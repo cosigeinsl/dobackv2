@@ -15,6 +15,8 @@ export interface User {
   organizationId: string | null;
   /** Nombre de la organización (p. ej. para menú full en org demo) */
   organizationName?: string | null;
+  /** Indica si la organización tiene formación/ascensos habilitada */
+  formacionHabilitada?: boolean;
   status: string;
   createdAt: string;
   updatedAt: string;

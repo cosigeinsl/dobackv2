@@ -22,9 +22,15 @@ export class OrganizationService {
         name: string;
         apiKey: string;
         description?: string;
+        formacionHabilitada?: boolean;
     }): Promise<Organization> {
         return prisma.organization.create({
-            data: { name: data.name, apiKey: data.apiKey, updatedAt: new Date() }
+            data: {
+                name: data.name,
+                apiKey: data.apiKey,
+                formacionHabilitada: data.formacionHabilitada ?? false,
+                updatedAt: new Date()
+            }
         });
     }
 

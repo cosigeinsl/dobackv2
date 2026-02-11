@@ -17,6 +17,10 @@ import type { RouteMetrics } from '../../types/debug';
 
 type RoutePoint = RouteMetrics['puntos'][0];
 
+/** Compatibilidad con lat/lon o latitude/longitude del backend */
+const getLat = (p: { lat?: number; latitude?: number } | undefined): number => p?.lat ?? p?.latitude ?? 0;
+const getLon = (p: { lon?: number; longitude?: number } | undefined): number => p?.lon ?? p?.longitude ?? 0;
+
 // Fix para iconos de Leaflet
 delete (L.Icon.Default.prototype as any)._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -73,15 +77,27 @@ function MapSizeHandler(props: {
     return null;
 }
 
-/** Centra el mapa cuando cambia currentIdx. Definido a nivel de módulo para evitar remounts. */
+/** Centra el mapa y sigue al vehículo cuando cambia currentIdx. Siempre activo para mantener el vehículo en el centro. */
 function MapCenterHandler(props: { center: [number, number]; onMapReady?: (map: L.Map) => void }) {
     const { center, onMapReady } = props;
     const map = useMap();
+    const onMapReadyRef = React.useRef(onMapReady);
+    const isFirstRun = React.useRef(true);
+    onMapReadyRef.current = onMapReady;
 
     React.useEffect(() => {
-        map.setView(center, map.getZoom());
-        if (onMapReady) onMapReady(map);
-    }, [center, map, onMapReady]);
+        const [lat, lon] = center;
+        if (typeof lat !== 'number' || typeof lon !== 'number' || isNaN(lat) || isNaN(lon)) return;
+        if (lat === 0 && lon === 0) return;
+        // Primera vez: setView inmediato sin animación para centrado rápido
+        if (isFirstRun.current) {
+            isFirstRun.current = false;
+            map.setView(center, map.getZoom());
+        } else {
+            map.panTo(center, { animate: true, duration: 0.3 });
+        }
+        onMapReadyRef.current?.(map);
+    }, [center, map]);
 
     return null;
 }
@@ -123,18 +139,19 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
     const mapRef = React.useRef<L.Map | null>(null);
     const containerRef = React.useRef<HTMLDivElement | null>(null);
 
-    // Calcular centro: si hay currentIdx y timeline, centrar en ese punto
+    // Calcular centro: si hay currentIdx y timeline, centrar en ese punto (siempre seguir al vehículo)
     const center: [number, number] = useMemo(() => {
         if (currentIdx !== undefined && timeline && timeline.length > 0 && currentIdx < timeline.length) {
-            const currentPoint = timeline[currentIdx];
-            return [currentPoint.lat, currentPoint.lon];
+            const currentPoint = timeline[currentIdx] as { lat?: number; lon?: number; latitude?: number; longitude?: number };
+            return [getLat(currentPoint), getLon(currentPoint)];
         }
-        // Si hay puntos GPS, calcular centro desde los puntos
-        if (ruta.puntos && ruta.puntos.length > 0) {
-            const validPoints = ruta.puntos.filter((p: RoutePoint) => p.lat !== 0 && p.lon !== 0);
+        // Si hay puntos GPS o timeline, calcular centro
+        const pts = (ruta.puntos?.length ? ruta.puntos : timeline ?? []) as Array<{ lat?: number; lon?: number; latitude?: number; longitude?: number }>;
+        if (pts.length > 0) {
+            const validPoints = pts.filter((p) => getLat(p) !== 0 || getLon(p) !== 0);
             if (validPoints.length > 0) {
-                const avgLat = validPoints.reduce((sum: number, p: RoutePoint) => sum + p.lat, 0) / validPoints.length;
-                const avgLon = validPoints.reduce((sum: number, p: RoutePoint) => sum + p.lon, 0) / validPoints.length;
+                const avgLat = validPoints.reduce((sum, p) => sum + getLat(p), 0) / validPoints.length;
+                const avgLon = validPoints.reduce((sum, p) => sum + getLon(p), 0) / validPoints.length;
                 return [avgLat, avgLon];
             }
         }
@@ -170,26 +187,27 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
             return segments;
         };
 
-        // Si showRouteUntilCurrent está activo, mostrar hasta currentIdx
-        if (showRouteUntilCurrent && currentIdx !== undefined && timeline && currentIdx > 10 && currentIdx < timeline.length) {
+        // Si showRouteUntilCurrent está activo y hay timeline, mostrar ruta hasta currentIdx (desde el inicio)
+        if (showRouteUntilCurrent && currentIdx !== undefined && timeline && timeline.length > 0 && currentIdx < timeline.length) {
             const points = timeline.slice(0, currentIdx + 1);
             const subsampled = points.length > 1000
                 ? points.filter((_: unknown, idx: number) => idx % 10 === 0 || idx === points.length - 1)
                 : points;
-            const withTime: PointWithTime[] = subsampled.map((p: { lat: number; lon: number; tMs: number }) => ({ lat: p.lat, lon: p.lon, tMs: p.tMs }));
+            const withTime: PointWithTime[] = subsampled.map((p: { lat?: number; lon?: number; latitude?: number; longitude?: number; tMs?: number; timestamp?: string }) => ({
+                lat: getLat(p),
+                lon: getLon(p),
+                tMs: (p as { tMs?: number }).tMs ?? (p.timestamp ? new Date(p.timestamp).getTime() : 0)
+            }));
             return toSegments(withTime);
         }
 
-        // Usar puntos de ruta (todos o desde timeline)
-        let puntosFuente: PointWithTime[] = ruta.puntos.map((p: { lat: number; lon: number; timestamp?: string }) => ({
-            lat: p.lat,
-            lon: p.lon,
-            tMs: (p as { timestamp?: string }).timestamp ? new Date((p as { timestamp: string }).timestamp).getTime() : 0
+        // Usar puntos de ruta o timeline como fallback
+        const puntosSrc = (ruta.puntos?.length ? ruta.puntos : (timeline ?? [])) as Array<{ lat?: number; lon?: number; latitude?: number; longitude?: number; timestamp?: string; tMs?: number }>;
+        const puntosFuente: PointWithTime[] = puntosSrc.map((p) => ({
+            lat: getLat(p),
+            lon: getLon(p),
+            tMs: p.tMs ?? (p.timestamp ? new Date(p.timestamp).getTime() : 0)
         }));
-
-        if (timeline && timeline.length > 0 && timeline.length >= ruta.puntos.length) {
-            puntosFuente = timeline.map(tp => ({ lat: tp.lat, lon: tp.lon, tMs: tp.tMs }));
-        }
 
         const subsampled = puntosFuente.length > 2000
             ? puntosFuente.filter((_, idx) => idx % 5 === 0 || idx === puntosFuente.length - 1)
@@ -267,21 +285,28 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         });
     }, [ruta, geofences, geofenceEvents, timeline, polylineSegments, center]);
 
-    if (!ruta.puntos || ruta.puntos.length === 0) {
-        logger.warn('⚠️ RouteMap - No hay puntos GPS, retornando null');
+    // Renderizar mapa si hay puntos en ruta O en timeline (fallback)
+    const hasPuntos = ruta.puntos && ruta.puntos.length > 0;
+    const hasTimeline = timeline && timeline.length > 0;
+    if (!hasPuntos && !hasTimeline) {
+        logger.warn('⚠️ RouteMap - No hay puntos GPS ni timeline, retornando null');
         return null;
     }
 
+    const puntosParaRuta = (ruta.puntos?.length ? ruta.puntos : (timeline ?? [])) as Array<{ lat?: number; lon?: number; latitude?: number; longitude?: number; timestamp?: string; speed?: number | null }>;
+
     return (
-        <Box sx={{ height: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-            <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0, padding: '0' }}>
-                {/* Contenedor mapa con altura flexible */}
+        <Box sx={{ height: '100%', width: '100%', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+            <Box sx={{ flex: 1, width: '100%', minWidth: 0, display: 'flex', flexDirection: 'column', overflow: 'hidden', minHeight: 0, padding: '0' }}>
+                {/* Contenedor mapa: ocupa todo el ancho disponible */}
                 <Box
                     ref={containerRef}
                     sx={{
                         flex: 1,
                         minHeight: 400,
                         height: '100%',
+                        width: '100%',
+                        minWidth: 0,
                         borderRadius: 1,
                         overflow: 'hidden',
                         border: '1px solid #e0e0e0',
@@ -349,70 +374,67 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
 
                         {/* Ruta del recorrido coloreada por velocidad/clave operativa - puntos clickeables */}
                         {/* Optimización: Solo mostrar puntos individuales si hay pocos, sino solo la polyline */}
-                        {ruta.puntos.length <= 500 ? (
-                            ruta.puntos
-                                .filter((_: RoutePoint, idx: number) => {
-                                    // Subsampling más agresivo: cada 20 puntos si hay muchos
-                                    if (ruta.puntos.length > 200) {
-                                        return idx % 20 === 0 || idx === ruta.puntos.length - 1;
+                        {puntosParaRuta.length <= 500 && puntosParaRuta.length > 0 ? (
+                            puntosParaRuta
+                                .filter((_: unknown, idx: number) => {
+                                    if (puntosParaRuta.length > 200) {
+                                        return idx % 20 === 0 || idx === puntosParaRuta.length - 1;
                                     }
-                                    // Cada 10 puntos si hay pocos
-                                    return idx % 10 === 0 || idx === ruta.puntos.length - 1;
+                                    return idx % 10 === 0 || idx === puntosParaRuta.length - 1;
                                 })
-                                .map((punto: RoutePoint, idx: number) => {
+                                .map((punto: { lat?: number; lon?: number; latitude?: number; longitude?: number; timestamp?: string; speed?: number | null }, idx: number) => {
+                                    const plat = getLat(punto);
+                                    const plon = getLon(punto);
+                                    if (plat === 0 && plon === 0) return null;
 
                                     // ✅ Colorear según clave operativa si hay timeline, sino por velocidad
-                                    let fillColor = "#3388ff"; // Azul por defecto
+                                    let fillColor = "#3388ff";
                                     if (timeline && timeline.length > 0) {
-                                        // Buscar punto correspondiente en timeline por timestamp
-                                        const timelinePoint = timeline.find(tp => {
+                                        const timelinePoint = timeline.find((tp: { timestamp?: string }) => {
                                             const tpTime = new Date(tp.timestamp).getTime();
-                                            const puntoTime = new Date(punto.timestamp).getTime();
-                                            return Math.abs(tpTime - puntoTime) < 1000; // 1 segundo de tolerancia
-                                        });
+                                            const puntoTime = punto.timestamp ? new Date(punto.timestamp).getTime() : 0;
+                                            return Math.abs(tpTime - puntoTime) < 1000;
+                                        }) as { opKey?: number } | undefined;
 
                                         if (timelinePoint) {
-                                            // Colorear según clave operativa
                                             const opKey = timelinePoint.opKey;
-                                            if (opKey === 0) fillColor = "#6366f1"; // TALLER - indigo
-                                            else if (opKey === 1) fillColor = "#0ea5e9"; // PARQUE - cyan
-                                            else if (opKey === 2) fillColor = "#ec4899"; // EMERGENCIA - rosa
-                                            else if (opKey === 3) fillColor = "#f59e0b"; // INCENDIO - ámbar
-                                            else fillColor = "#6b7280"; // REGRESO - gray
-                                        } else if (punto.speed !== null && punto.speed !== undefined) {
-                                            // Fallback: colorear por velocidad si no hay timeline
-                                            const speed = punto.speed;
-                                            if (speed < 10) fillColor = "#10b981"; // Verde - lento
-                                            else if (speed < 30) fillColor = "#3b82f6"; // Azul - medio
-                                            else if (speed < 60) fillColor = "#f59e0b"; // Amarillo - rápido
-                                            else fillColor = "#ef4444"; // Rojo - muy rápido
+                                            if (opKey === 0) fillColor = "#6366f1";
+                                            else if (opKey === 1) fillColor = "#0ea5e9";
+                                            else if (opKey === 2) fillColor = "#ec4899";
+                                            else if (opKey === 3) fillColor = "#f59e0b";
+                                            else fillColor = "#6b7280";
+                                        } else if (punto.speed != null) {
+                                            const speed = punto.speed!;
+                                            if (speed < 10) fillColor = "#10b981";
+                                            else if (speed < 30) fillColor = "#3b82f6";
+                                            else if (speed < 60) fillColor = "#f59e0b";
+                                            else fillColor = "#ef4444";
                                         }
-                                    } else if (punto.speed !== null && punto.speed !== undefined) {
-                                        // Colorear por velocidad si no hay timeline
-                                        const speed = punto.speed;
-                                        if (speed < 10) fillColor = "#10b981"; // Verde - lento
-                                        else if (speed < 30) fillColor = "#3b82f6"; // Azul - medio
-                                        else if (speed < 60) fillColor = "#f59e0b"; // Amarillo - rápido
-                                        else fillColor = "#ef4444"; // Rojo - muy rápido
+                                    } else if (punto.speed != null) {
+                                        const speed = punto.speed!;
+                                        if (speed < 10) fillColor = "#10b981";
+                                        else if (speed < 30) fillColor = "#3b82f6";
+                                        else if (speed < 60) fillColor = "#f59e0b";
+                                        else fillColor = "#ef4444";
                                     }
 
                                     return (
                                         <CircleMarker
                                             key={`gps-${idx}`}
-                                            center={[punto.lat, punto.lon]}
+                                            center={[plat, plon]}
                                             radius={3}
                                             fillColor={fillColor}
                                             fillOpacity={0.6}
                                             color="#fff"
                                             weight={1}
                                             eventHandlers={{
-                                                click: () => handlePointClick(punto, idx)
+                                                click: () => handlePointClick(punto as RoutePoint, idx)
                                             }}
                                         >
                                             <Tooltip>
                                                 <strong>Punto GPS</strong><br />
-                                                {new Date(punto.timestamp).toLocaleTimeString('es-ES')}<br />
-                                                Velocidad: {punto.speed !== undefined && punto.speed !== null ? `${punto.speed.toFixed(1)} km/h` : 'N/A'}
+                                                {punto.timestamp ? new Date(punto.timestamp).toLocaleTimeString('es-ES') : 'N/A'}<br />
+                                                Velocidad: {punto.speed != null ? `${Number(punto.speed).toFixed(1)} km/h` : 'N/A'}
                                             </Tooltip>
                                         </CircleMarker>
                                     );
@@ -432,32 +454,29 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                             ) : null
                         )}
 
-                        {/* ✅ NUEVO: Marker del punto actual si hay currentIdx */}
+                        {/* Centrar y seguir siempre al vehículo: cuando hay currentIdx+timeline sigue al vehículo, si no centra en la ruta */}
+                        <MapCenterHandler center={center} onMapReady={onMapReady} />
+
+                        {/* Marker del punto actual (posición del vehículo) */}
                         {currentIdx !== undefined && timeline && currentIdx < timeline.length && (
-                            <>
-                                <Marker
-                                    position={[timeline[currentIdx].lat, timeline[currentIdx].lon]}
-                                    icon={L.icon({
-                                        iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
-                                        shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
-                                        iconSize: [25, 41],
-                                        iconAnchor: [12, 41],
-                                        popupAnchor: [1, -34],
-                                        shadowSize: [41, 41]
-                                    })}
-                                >
-                                    <Popup>
+                            <Marker
+                                position={[getLat(timeline[currentIdx]), getLon(timeline[currentIdx])]}
+                                icon={L.icon({
+                                    iconUrl: 'https://raw.githubusercontent.com/pointhi/leaflet-color-markers/master/img/marker-icon-2x-blue.png',
+                                    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/0.7.7/images/marker-shadow.png',
+                                    iconSize: [25, 41],
+                                    iconAnchor: [12, 41],
+                                    popupAnchor: [1, -34],
+                                    shadowSize: [41, 41]
+                                })}
+                            >
+                                <Popup>
                                         <strong>Punto Actual</strong><br />
-                                        {new Date(timeline[currentIdx].timestamp).toLocaleTimeString('es-ES')}<br />
-                                        Clave: {timeline[currentIdx].opKey}<br />
-                                        Velocidad: {timeline[currentIdx].speedKmh !== null ? `${timeline[currentIdx].speedKmh.toFixed(1)} km/h` : 'N/A'}
+                                        {(timeline[currentIdx] as { timestamp?: string }).timestamp ? new Date((timeline[currentIdx] as { timestamp: string }).timestamp).toLocaleTimeString('es-ES') : 'N/A'}<br />
+                                        Clave: {(timeline[currentIdx] as { opKey?: number }).opKey ?? 'N/A'}<br />
+                                        Velocidad: {(timeline[currentIdx] as { speedKmh?: number | null }).speedKmh != null ? `${Number((timeline[currentIdx] as { speedKmh: number }).speedKmh).toFixed(1)} km/h` : 'N/A'}
                                     </Popup>
-                                </Marker>
-                                <MapCenterHandler
-                                    center={[timeline[currentIdx].lat, timeline[currentIdx].lon]}
-                                    onMapReady={onMapReady}
-                                />
-                            </>
+                            </Marker>
                         )}
 
                         {/* Eventos de estabilidad */}

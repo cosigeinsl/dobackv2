@@ -207,6 +207,8 @@ interface OperationalTimelinePlayerProps {
     onPlayingChange?: (isPlaying: boolean) => void; // ✅ NUEVO: Callback para cambios de isPlaying
     /** Cuando true, el root no usa overflow:auto (evita scroll interno en visor embebido) */
     noRootScroll?: boolean;
+    /** En vista avanzada: dar más espacio al mapa (40% timeline / 60% mapa) */
+    preferMapWidth?: boolean;
 }
 
 // ✅ NUEVO: Interface para métodos imperativos (ref)
@@ -258,7 +260,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     hideMap = false,
     onCurrentIdxChange,
     onPlayingChange,
-    noRootScroll = false
+    noRootScroll = false,
+    preferMapWidth = false
 }, ref) => {
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -1083,7 +1086,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 }
             }}>
                 {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
-                <Grid item xs={12} md={hideMap ? 12 : 6} sx={{
+                <Grid item xs={12} md={hideMap ? 12 : (preferMapWidth ? 4 : 6)} sx={{
                     p: 0,
                     m: 0,
                     display: 'flex',
@@ -1355,7 +1358,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
                 {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
                 {!hideMap && (
-                    <Grid item xs={12} md={6} sx={{
+                    <Grid item xs={12} md={preferMapWidth ? 8 : 6} sx={{
                         p: 0,
                         m: 0,
                         display: 'flex',
@@ -1364,7 +1367,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         boxSizing: 'border-box',
                         alignItems: 'stretch',
                         order: isMobile ? 2 : 0,
-                        minHeight: isMobile ? '400px' : '600px'
+                        minHeight: isMobile ? '400px' : '600px',
+                        minWidth: 0,
+                        flex: 1
                     }}>
                         {/* 1. Stabilometre HUD */}
                         {stabilometreSettings.enabled && (
@@ -1397,11 +1402,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                             )
                         )}
 
-                        {/* Mapa */}
+                        {/* Mapa - más altura en vista avanzada (preferMapWidth) para mejor visualización */}
                         <Box
                             sx={{
                                 flex: 1,
-                                minHeight: isMobile ? 300 : 200,
+                                minHeight: isMobile ? 300 : (preferMapWidth ? 420 : 200),
                                 height: isMobile ? '400px' : '100%',
                                 display: 'flex',
                                 flexDirection: 'column',

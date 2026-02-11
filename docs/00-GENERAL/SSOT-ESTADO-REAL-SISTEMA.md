@@ -381,16 +381,19 @@ Todos protegidos. **OK**.
 | spatial_ref_sys | Tabla sistema PostGIS | **MUERTO** (sistema) |
 | debug_overspeed | Debug velocidad (@@ignore) | **MUERTO** |
 
-### Incoherencias detectadas en schema
+### Incoherencias detectadas en schema (corregidas feb 2026)
 
-| Modelo | Campo | Problema |
-|--------|-------|---------|
-| **evaluations** | `instructor_id` | `onDelete: SetNull` en campo `String` (required) — no puede ser null |
-| **evaluations** | multiples FK | `onDelete: Cascade` + `onDelete: SetNull` en misma tabla — inconsistente |
-| **GestorDeEvento** | `organizationId` | `onDelete: NoAction, onUpdate: NoAction` — impide borrar orgs |
-| **student_exercises** | multiples FK | `onDelete: NoAction, onUpdate: NoAction` — impide limpieza |
-| **ProcessingLog** vs **processing_log** | — | Dos modelos con mismo proposito y nombres similares |
-| **VehicleKPI** vs **AdvancedVehicleKPI** vs **daily_kpi** | — | Tres modelos de KPI — solapamiento funcional |
+| Modelo | Campo | Problema | Estado |
+|--------|-------|---------|--------|
+| **evaluations** | `instructor_id` | `onDelete: SetNull` en campo `String` (required) — no puede ser null | **CORREGIDO** — `onDelete: Restrict` |
+| **GeofenceEvent** | `sessionId` ausente | BD tenia columna, schema no | **CORREGIDO** — `sessionId String?` + FK Session |
+| **ArchivoSubido, AuditLog, EjecucionEvento, InformeGenerado, SessionUploadLog, SugerenciaIA** | FK a Session sin onDelete | Bloqueaba borrado de sesiones | **CORREGIDO** — `onDelete: Cascade` |
+| **evaluations** | multiples FK | `onDelete: Cascade` + `onDelete: SetNull` en misma tabla — inconsistente | PENDIENTE |
+| **GestorDeEvento** | `organizationId` | `onDelete: Cascade` (plan auditoría) | CORREGIDO |
+| **student_exercises** | `reviewed_by` → User | `onDelete: SetNull` — permite borrar usuarios que revisaron | **CORREGIDO** feb 2026 |
+| **User** | `organizationId` → Organization | `onDelete: SetNull` — permite borrar org sin fallar | **CORREGIDO** feb 2026 |
+| **ProcessingLog** vs **processing_log** | — | Dos modelos con mismo proposito y nombres similares | PENDIENTE |
+| **VehicleKPI** vs **AdvancedVehicleKPI** vs **daily_kpi** | — | Tres modelos de KPI — solapamiento funcional | PENDIENTE |
 
 ---
 

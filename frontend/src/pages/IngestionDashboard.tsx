@@ -23,6 +23,8 @@ import TimelineIcon from '@mui/icons-material/Timeline';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
 import WarningIcon from '@mui/icons-material/Warning';
+import Checkbox from '@mui/material/Checkbox';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -53,11 +55,28 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useEffect, useState } from 'react';
+import BusinessIcon from '@mui/icons-material/Business';
+import React, { useCallback, useEffect, useState } from 'react';
+import { AdminAPI } from '../api/admin';
 import { INGESTION_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
+
+interface OrgOption {
+    id: string;
+    name: string;
+}
+
+const ALL_ORGS = '__ALL_ORGS__';
+
+interface OrgData {
+    orgId: string;
+    orgName: string;
+    dailySummary: DailySummary | null;
+    summary: IngestionSummary | null;
+    jobs: IngestionJob[];
+}
 
 interface IngestionSummary {
     totalDetected: number;
@@ -144,6 +163,10 @@ const IngestionDashboard: React.FC = () => {
     const [forceRescanDialogOpen, setForceRescanDialogOpen] = useState(false);
     const [scanStartDate, setScanStartDate] = useState<string>('');
     const [forceStartDate, setForceStartDate] = useState<string>('');
+    const [scanAllOrgs, setScanAllOrgs] = useState(false);
+    const [ingestIntoAllOrgs, setIngestIntoAllOrgs] = useState(false);
+    const [forceScanAllOrgs, setForceScanAllOrgs] = useState(false);
+    const [forceIngestIntoAllOrgs, setForceIngestIntoAllOrgs] = useState(false);
     const [selectedDate, setSelectedDate] = useState<string>(
         new Date().toISOString().split('T')[0]
     );
@@ -158,10 +181,26 @@ const IngestionDashboard: React.FC = () => {
     const [fileWatcherLoading, setFileWatcherLoading] = useState(false);
     const [deletingSessions, setDeletingSessions] = useState(false);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
+    const [selectedOrgsToDelete, setSelectedOrgsToDelete] = useState<string[]>([]);
     const [vehiclesList, setVehiclesList] = useState<{ id: string; name: string; identifier: string }[]>([]);
     const [vehicleToDeleteId, setVehicleToDeleteId] = useState<string>('');
     const [deletingVehicleData, setDeletingVehicleData] = useState(false);
     const [deleteVehicleConfirmOpen, setDeleteVehicleConfirmOpen] = useState(false);
+    const [organizations, setOrganizations] = useState<OrgOption[]>([]);
+    const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
+    const [selectedOrgName, setSelectedOrgName] = useState<string>('');
+    const [multiOrgData, setMultiOrgData] = useState<OrgData[]>([]);
+
+    const isViewingAllOrgs = selectedOrgId === ALL_ORGS;
+
+    // Config de requests con org seleccionada (ADMIN puede ver otras orgs)
+    const getOrgConfig = useCallback((orgId?: string) => {
+        const id = orgId || selectedOrgId;
+        if (id && id !== ALL_ORGS) {
+            return { headers: { 'X-Organization-ID': id } as Record<string, string> };
+        }
+        return {};
+    }, [selectedOrgId]);
 
     // Verificar que sea ADMIN o MANAGER (solo ahermoso@rugexport.de)
     useEffect(() => {
@@ -182,11 +221,11 @@ const IngestionDashboard: React.FC = () => {
         const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
 
         // ✅ CORRECCIÓN: Precedencia de operadores correcta
-        if ((isAdmin || (isManager && isAllowedEmail)) && !dailySummary) {
+        if ((isAdmin || (isManager && isAllowedEmail)) && !dailySummary && !multiOrgData.length) {
             setAutoFindData(true);
             loadData();
             loadFileWatcherStatus();
-            loadVehicles();
+            if (!isViewingAllOrgs) loadVehicles();
             // ✅ CORRECCIÓN: NO usar setInterval automático - solo recargar manualmente
             // El auto-refresh cada 30s causaba problemas cuando el backend se reiniciaba
         }
@@ -197,20 +236,52 @@ const IngestionDashboard: React.FC = () => {
         const isAdmin = user?.role === 'ADMIN';
         const isManager = user?.role === 'MANAGER';
         const isAllowedEmail = user?.email === 'ahermoso@rugexport.de';
+        const hasData = dailySummary || multiOrgData.length > 0;
 
         // ✅ CORRECCIÓN: Precedencia de operadores correcta
-        if ((isAdmin || (isManager && isAllowedEmail)) && dailySummary && !autoFindData) {
+        if ((isAdmin || (isManager && isAllowedEmail)) && hasData && !autoFindData) {
             loadData();
         }
     }, [selectedDate]);
 
+    // Sincronizar org seleccionada con usuario
+    useEffect(() => {
+        if (user?.organizationId) {
+            setSelectedOrgId(user.organizationId);
+            setSelectedOrgName(user.organizationName || user.organizationId);
+        }
+    }, [user?.organizationId, user?.organizationName]);
+
+    // Cargar organizaciones para ADMIN (selector)
+    useEffect(() => {
+        if (user?.role === 'ADMIN') {
+            AdminAPI.getOrganizations()
+                .then((orgs) => setOrganizations(orgs.map((o) => ({ id: o.id, name: o.name }))))
+                .catch(() => setOrganizations([]));
+        }
+    }, [user?.role]);
+
+    // Actualizar nombre de org cuando cambia la selección
+    useEffect(() => {
+        if (selectedOrgId && organizations.length > 0) {
+            const found = organizations.find((o) => o.id === selectedOrgId);
+            setSelectedOrgName(found?.name || selectedOrgId);
+        } else if (selectedOrgId && user?.organizationId === selectedOrgId) {
+            setSelectedOrgName(user?.organizationName || selectedOrgId);
+        }
+    }, [selectedOrgId, organizations, user?.organizationId, user?.organizationName]);
+
+
     const loadFileWatcherStatus = async () => {
         try {
-            const response = await apiService.get<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean } }>(INGESTION_ENDPOINTS.FILEWATCHER_STATUS);
+            const response = await apiService.get<{ success: boolean; status: { isWatching: boolean; autoProcess: boolean } }>(
+                INGESTION_ENDPOINTS.FILEWATCHER_STATUS,
+                getOrgConfig()
+            );
             if (response.success && response.status) {
                 setFileWatcherStatus(response.status);
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.warn('Error cargando estado de FileWatcher', err);
             // No es crítico, continuar sin estado
         }
@@ -218,12 +289,19 @@ const IngestionDashboard: React.FC = () => {
 
     const loadVehicles = async () => {
         try {
-            const res = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>('/api/dashboard/vehicles');
+            const cfg = getOrgConfig();
+            const res = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>(
+                '/api/dashboard/vehicles',
+                cfg
+            );
             if (res?.success && Array.isArray(res?.data)) {
                 setVehiclesList(res.data);
                 return;
             }
-            const r2 = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>('/api/vehicles');
+            const r2 = await apiService.get<{ success: boolean; data?: { id: string; name: string; identifier: string }[] }>(
+                '/api/vehicles',
+                cfg
+            );
             if (r2?.success && Array.isArray(r2?.data)) {
                 setVehiclesList(r2.data);
             }
@@ -238,7 +316,8 @@ const IngestionDashboard: React.FC = () => {
             setDeletingVehicleData(true);
             const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
                 INGESTION_ENDPOINTS.DELETE_VEHICLE_ALL_DATA,
-                { vehicleId: vehicleToDeleteId }
+                { vehicleId: vehicleToDeleteId },
+                getOrgConfig()
             );
             if (response?.success) {
                 setSnackbar({
@@ -274,7 +353,8 @@ const IngestionDashboard: React.FC = () => {
             setFileWatcherLoading(true);
             const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
                 INGESTION_ENDPOINTS.FILEWATCHER_START,
-                { autoProcess }
+                { autoProcess },
+                getOrgConfig()
             );
 
             if (response.success) {
@@ -303,7 +383,9 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFileWatcherLoading(true);
             const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
-                INGESTION_ENDPOINTS.FILEWATCHER_STOP
+                INGESTION_ENDPOINTS.FILEWATCHER_STOP,
+                {},
+                getOrgConfig()
             );
 
             if (response.success) {
@@ -333,74 +415,107 @@ const IngestionDashboard: React.FC = () => {
             setLoading(true);
             setError(null);
 
-            // Cargar resumen diario (con búsqueda automática si es necesario)
-            let dateToUse = selectedDate;
-            if (autoFindData) {
-                logger.info('🔍 Buscando datos recientes de los últimos 7 días...');
-                const today = new Date();
-                let dataFound = false;
-
-                // ✅ CORRECCIÓN: Buscar solo los últimos 7 días (no 30) para evitar sobrecarga
-                for (let i = 0; i < 7 && !dataFound; i++) {
-                    const testDate = new Date(today);
-                    testDate.setDate(today.getDate() - i);
-                    const dateStr = testDate.toISOString().split('T')[0];
-
-                    try {
-                        logger.info(`🔍 Probando fecha: ${dateStr}`);
-                        const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
-                            INGESTION_ENDPOINTS.DAILY_SUMMARY(dateStr)
-                        );
-
-                        if (dailyResponse.success && dailyResponse.data && dailyResponse.data.summary.totalVehicles > 0) {
-                            logger.info(`✅ Datos encontrados para: ${dateStr}`);
-                            setSelectedDate(dateStr);
-                            setDailySummary(dailyResponse.data);
-                            setAutoFindData(false);
-                            dateToUse = dateStr;
-                            dataFound = true;
-                            break;
+            if (isViewingAllOrgs && organizations.length > 0) {
+                // Vista "Todas": cargar datos de cada org en paralelo
+                const dateToUse = selectedDate;
+                const results: OrgData[] = await Promise.all(
+                    organizations.map(async (org) => {
+                        const cfg = getOrgConfig(org.id);
+                        const [dailyRes, summaryRes, jobsRes] = await Promise.all([
+                            apiService.get<{ success: boolean; data: DailySummary }>(
+                                INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse),
+                                cfg
+                            ),
+                            apiService.get<{ success: boolean; data: IngestionSummary }>(
+                                INGESTION_ENDPOINTS.SUMMARY,
+                                cfg
+                            ),
+                            apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(
+                                `${INGESTION_ENDPOINTS.JOBS}?limit=50`,
+                                cfg
+                            )
+                        ]);
+                        const jobs = (jobsRes.success && jobsRes.data?.jobs)
+                            ? jobsRes.data.jobs.filter((j) => j.fileType && !j.fileType.toUpperCase().includes('CAN'))
+                            : [];
+                        return {
+                            orgId: org.id,
+                            orgName: org.name,
+                            dailySummary: dailyRes.success && dailyRes.data ? dailyRes.data : null,
+                            summary: summaryRes.success && summaryRes.data ? summaryRes.data : null,
+                            jobs
+                        };
+                    })
+                );
+                setMultiOrgData(results);
+                setDailySummary(null);
+                setSummary(null);
+                setJobs([]);
+            } else {
+                // Vista una sola org
+                setMultiOrgData([]);
+                let dateToUse = selectedDate;
+                if (autoFindData) {
+                    logger.info('🔍 Buscando datos recientes de los últimos 7 días...');
+                    const today = new Date();
+                    let dataFound = false;
+                    for (let i = 0; i < 7 && !dataFound; i++) {
+                        const testDate = new Date(today);
+                        testDate.setDate(today.getDate() - i);
+                        const dateStr = testDate.toISOString().split('T')[0];
+                        try {
+                            const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
+                                INGESTION_ENDPOINTS.DAILY_SUMMARY(dateStr),
+                                getOrgConfig()
+                            );
+                            if (dailyResponse.success && dailyResponse.data && dailyResponse.data.summary.totalVehicles > 0) {
+                                setSelectedDate(dateStr);
+                                setDailySummary(dailyResponse.data);
+                                setAutoFindData(false);
+                                dateToUse = dateStr;
+                                dataFound = true;
+                                break;
+                            }
+                        } catch {
+                            continue;
                         }
-                    } catch (err: any) {
-                        logger.warn(`⚠️ Error buscando datos para ${dateStr}:`, err.message);
-                        continue;
+                    }
+                    if (!dataFound) {
+                        setAutoFindData(false);
+                        setError('No se encontraron datos de los últimos 7 días. Usa el selector de fecha para buscar en un rango específico.');
+                        setLoading(false);
+                        return;
+                    }
+                } else {
+                    const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
+                        INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse),
+                        getOrgConfig()
+                    );
+                    if (dailyResponse.success && dailyResponse.data) {
+                        setDailySummary(dailyResponse.data);
                     }
                 }
-
-                // ✅ CORRECCIÓN: Si no se encontraron datos, mostrar mensaje claro
-                if (!dataFound) {
-                    setAutoFindData(false);
-                    setError('No se encontraron datos de los últimos 7 días. Usa el selector de fecha para buscar en un rango específico.');
-                    setLoading(false);
-                    return;
-                }
-            } else {
-                const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
-                    INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse)
+                const summaryResponse = await apiService.get<{ success: boolean; data: IngestionSummary }>(
+                    INGESTION_ENDPOINTS.SUMMARY,
+                    getOrgConfig()
                 );
-                if (dailyResponse.success && dailyResponse.data) {
-                    setDailySummary(dailyResponse.data);
+                if (summaryResponse.success && summaryResponse.data) {
+                    setSummary(summaryResponse.data);
+                }
+                const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(
+                    `${INGESTION_ENDPOINTS.JOBS}?limit=50`,
+                    getOrgConfig()
+                );
+                if (jobsResponse.success && jobsResponse.data) {
+                    const filteredJobs = jobsResponse.data.jobs.filter(
+                        (job) => job.fileType && !job.fileType.toUpperCase().includes('CAN')
+                    );
+                    setJobs(filteredJobs);
                 }
             }
-
-            // Cargar resumen original
-            const summaryResponse = await apiService.get<{ success: boolean; data: IngestionSummary }>(INGESTION_ENDPOINTS.SUMMARY);
-            if (summaryResponse.success && summaryResponse.data) {
-                setSummary(summaryResponse.data);
-            }
-
-            // Cargar últimos jobs (filtrar CAN - no se procesa)
-            const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(`${INGESTION_ENDPOINTS.JOBS}?limit=50`);
-            if (jobsResponse.success && jobsResponse.data) {
-                // Filtrar CAN ya que no se procesa en el sistema de ingesta
-                const filteredJobs = jobsResponse.data.jobs.filter(job =>
-                    job.fileType && !job.fileType.toUpperCase().includes('CAN')
-                );
-                setJobs(filteredJobs);
-            }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error cargando datos de ingesta', err);
-            setError(err.message || 'Error cargando datos. Verifica que el backend esté funcionando correctamente.');
+            setError(err instanceof Error ? err.message : 'Error cargando datos. Verifica que el backend esté funcionando correctamente.');
         } finally {
             setLoading(false);
         }
@@ -462,8 +577,20 @@ const IngestionDashboard: React.FC = () => {
             if (scanStartDate) {
                 payload.startDate = scanStartDate;
             }
+            if (user?.role === 'ADMIN' && scanAllOrgs) {
+                if (ingestIntoAllOrgs && organizations.length > 0) {
+                    payload.organizationIds = organizations.map((o) => o.id);
+                    payload.ingestIntoAllOrgs = true;
+                } else {
+                    payload.scanAll = true;
+                }
+            }
 
-            const response = await apiService.post<{ success: boolean; data: any }>(INGESTION_ENDPOINTS.SCAN, payload);
+            const response = await apiService.post<{ success: boolean; data: any }>(
+                INGESTION_ENDPOINTS.SCAN,
+                payload,
+                getOrgConfig()
+            );
 
             if (response.success) {
                 setSnackbar({
@@ -487,13 +614,16 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
-    const runProcess = async (limit?: number) => {
+    const runProcess = async (limit?: number, concurrency?: number) => {
+        const payload: Record<string, number> = {};
+        if (limit !== undefined) payload.limit = limit;
+        if (concurrency !== undefined && concurrency > 1) payload.concurrency = concurrency;
         const response = await apiService.post<{
             success: boolean;
             data: any;
             pendingJobsRemaining?: number;
             suggestContinue?: boolean;
-        }>(INGESTION_ENDPOINTS.PROCESS, limit !== undefined ? { limit } : {});
+        }>(INGESTION_ENDPOINTS.PROCESS, payload, getOrgConfig());
         if (!response.success) throw new Error(response.error || 'Error en procesamiento');
         return response;
     };
@@ -522,7 +652,7 @@ const IngestionDashboard: React.FC = () => {
     const handleProcessAll = async () => {
         try {
             setProcessing(true);
-            const response = await runProcess(999);
+            const response = await runProcess(999, 4);
             const data = response.data;
             setSnackbar({
                 open: true,
@@ -552,8 +682,20 @@ const IngestionDashboard: React.FC = () => {
             if (forceStartDate) {
                 payload.startDate = forceStartDate;
             }
+            if (user?.role === 'ADMIN' && forceScanAllOrgs) {
+                if (forceIngestIntoAllOrgs && organizations.length > 0) {
+                    payload.organizationIds = organizations.map((o) => o.id);
+                    payload.ingestIntoAllOrgs = true;
+                } else {
+                    payload.scanAll = true;
+                }
+            }
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(INGESTION_ENDPOINTS.FORCE_RESCAN, payload);
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(
+                INGESTION_ENDPOINTS.FORCE_RESCAN,
+                payload,
+                getOrgConfig()
+            );
 
             if (response.success) {
                 setSnackbar({
@@ -581,7 +723,11 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFixingPending(true);
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(INGESTION_ENDPOINTS.FIX_PENDING, {});
+            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(
+                INGESTION_ENDPOINTS.FIX_PENDING,
+                {},
+                getOrgConfig()
+            );
 
             if (response.success) {
                 const fixedCount = response.data?.fixed || 0;
@@ -606,15 +752,21 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
-    const handleDeleteAllSessions = async () => {
+    const handleDeleteAllSessions = async (orgsToDelete?: string[]) => {
+        const orgIds = orgsToDelete ?? selectedOrgsToDelete;
         try {
             setDeletingSessions(true);
             setDeleteDialogOpen(false);
 
+            const body: { organizationIds?: string[] } = {};
+            if (user?.role === 'ADMIN' && orgIds.length > 0) {
+                body.organizationIds = orgIds;
+            }
+
             // ✅ Aumentar timeout a 150 segundos (backend tiene 120s, dar margen)
             const response = await apiService.post<{ success: boolean; data: any; error?: string }>(
                 '/api/clean-all-sessions',
-                {},
+                body,
                 { timeout: 150000 } // 150 segundos (2.5 minutos) - suficiente para operaciones de limpieza masiva
             );
 
@@ -622,7 +774,7 @@ const IngestionDashboard: React.FC = () => {
                 const deleted = response.data?.deleted || {};
                 setSnackbar({
                     open: true,
-                    message: `✅ Todas las sesiones eliminadas: ${deleted.sessions || 0} sesiones, ${deleted.events || 0} eventos, ${deleted.gps || 0} GPS, ${deleted.can || 0} CAN`,
+                    message: `✅ Todas las sesiones eliminadas: ${deleted.sessions || 0} sesiones, ${deleted.events || 0} eventos, ${deleted.gps || 0} GPS, ${deleted.can || 0} CAN, ${deleted.geofenceEvents || 0} geocercas`,
                     severity: 'success'
                 });
                 await loadData();
@@ -665,7 +817,7 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
-    if (loading && !summary) {
+    if (loading && !summary && !multiOrgData.length) {
         return (
             <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
                 <Box display="flex" justifyContent="center" alignItems="center" minHeight="400px">
@@ -675,7 +827,7 @@ const IngestionDashboard: React.FC = () => {
         );
     }
 
-    if (error && !summary) {
+    if (error && !summary && !multiOrgData.length) {
         return (
             <Container maxWidth="lg" sx={{ mt: 4, mb: 4 }}>
                 <Alert severity="error">{error}</Alert>
@@ -698,6 +850,53 @@ const IngestionDashboard: React.FC = () => {
                         </Typography>
                     </Box>
                 </Box>
+
+                {/* Banner: Organización actual — siempre visible */}
+                <Alert
+                    severity="info"
+                    icon={<BusinessIcon />}
+                    sx={{
+                        mb: 2,
+                        py: 1,
+                        '& .MuiAlert-message': { width: '100%' }
+                    }}
+                >
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 2 }}>
+                        <Typography variant="subtitle1" fontWeight="600">
+                            📍 Viendo datos de: <strong>{selectedOrgName || user?.organizationName || 'Seleccionar organización'}</strong>
+                        </Typography>
+                        {user?.role === 'ADMIN' && organizations.length > 0 && (
+                            <FormControl size="small" sx={{ minWidth: 260 }}>
+                                <InputLabel id="ingestion-org-select-label">Cambiar organización</InputLabel>
+                                <Select
+                                    labelId="ingestion-org-select-label"
+                                    value={selectedOrgId || ''}
+                                    label="Cambiar organización"
+                                    onChange={(e) => {
+                                        const id = e.target.value as string;
+                                        setSelectedOrgId(id);
+                                        if (id === ALL_ORGS) {
+                                            setSelectedOrgName('Todas las organizaciones');
+                                        } else {
+                                            const found = organizations.find((o) => o.id === id);
+                                            setSelectedOrgName(found?.name || id);
+                                        }
+                                        loadData();
+                                    }}
+                                >
+                                    <MenuItem value={ALL_ORGS}>
+                                        📊 Todas las organizaciones
+                                    </MenuItem>
+                                    {organizations.map((org) => (
+                                        <MenuItem key={org.id} value={org.id}>
+                                            {org.name}
+                                        </MenuItem>
+                                    ))}
+                                </Select>
+                            </FormControl>
+                        )}
+                    </Box>
+                </Alert>
 
                 {/* Selector de fecha para resumen diario */}
                 <Card sx={{ mb: 2, p: 1.5 }}>
@@ -950,7 +1149,18 @@ const IngestionDashboard: React.FC = () => {
                                     size="small"
                                     color="error"
                                     startIcon={deletingSessions ? <CircularProgress size={16} /> : <DeleteIcon />}
-                                    onClick={() => setDeleteDialogOpen(true)}
+                                    onClick={() => {
+                                        if (user?.role === 'ADMIN' && organizations.length > 0) {
+                                            setSelectedOrgsToDelete(
+                                                selectedOrgId && selectedOrgId !== ALL_ORGS
+                                                    ? [selectedOrgId]
+                                                    : organizations.map((o) => o.id)
+                                            );
+                                        } else {
+                                            setSelectedOrgsToDelete([]);
+                                        }
+                                        setDeleteDialogOpen(true);
+                                    }}
                                     disabled={scanning || processing || forceRescanning || deletingSessions}
                                     sx={{
                                         background: 'linear-gradient(135deg, #f44336 0%, #d32f2f 100%)',
@@ -977,7 +1187,8 @@ const IngestionDashboard: React.FC = () => {
                     </CardContent>
                 </Card>
 
-                {/* Eliminar todos los datos de un vehículo */}
+                {/* Eliminar todos los datos de un vehículo (solo cuando se ve una org) */}
+                {!isViewingAllOrgs && (
                 <Card sx={{ mb: 2, background: 'linear-gradient(135deg, #fff3e0 0%, #ffe0b2 100%)', border: '1px solid #FF9800' }}>
                     <CardContent sx={{ p: 2 }}>
                         <Typography variant="subtitle1" fontWeight="600" gutterBottom sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
@@ -1028,15 +1239,131 @@ const IngestionDashboard: React.FC = () => {
                         </Grid>
                     </CardContent>
                 </Card>
+                )}
             </Box>
 
             {/* SECCIÓN 2: KPIs y Estadísticas */}
             <Box sx={{ mb: 2 }}>
-                {/* KPIs del resumen diario - Una sola línea horizontal compacta */}
-                {dailySummary && (
+                {/* Vista multi-org: cada organización en su propia tarjeta */}
+                {isViewingAllOrgs && multiOrgData.length > 0 && (
+                    <>
+                        <Typography variant="h6" fontWeight="600" sx={{ mb: 2 }}>
+                            📊 Resumen por organización — {selectedDate && new Date(selectedDate).toLocaleDateString('es-ES', {
+                                weekday: 'long',
+                                year: 'numeric',
+                                month: 'long',
+                                day: 'numeric'
+                            })}
+                        </Typography>
+                        {multiOrgData.map((orgData) => (
+                            <Card key={orgData.orgId} sx={{ mb: 2, borderLeft: '4px solid', borderColor: 'primary.main' }}>
+                                <CardContent sx={{ p: 2 }}>
+                                    <Typography variant="subtitle1" fontWeight="700" sx={{ mb: 1.5, color: 'primary.main' }}>
+                                        🏢 {orgData.orgName}
+                                    </Typography>
+                                    <Grid container spacing={2}>
+                                        {orgData.dailySummary && (
+                                            <Grid item xs={12} md={6}>
+                                                <Typography variant="caption" color="text.secondary" fontWeight="600">
+                                                    Resumen diario
+                                                </Typography>
+                                                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 0.5 }}>
+                                                    <Chip size="small" label={`Vehículos: ${orgData.dailySummary.summary.totalVehicles}`} />
+                                                    <Chip size="small" color="success" label={`Sesiones: ${orgData.dailySummary.summary.totalSuccessfulSessions}`} />
+                                                    <Chip size="small" color="error" label={`Fallidas: ${orgData.dailySummary.summary.totalFailedUploads}`} />
+                                                    <Chip size="small" color="warning" label={`Con problemas: ${orgData.dailySummary.summary.vehiclesWithIssues}`} />
+                                                </Box>
+                                                {orgData.dailySummary.summary.vehiclesWithIssues > 0 && orgData.dailySummary.vehicles && (
+                                                    <Box sx={{ mt: 1, pl: 0.5 }}>
+                                                        <Typography variant="caption" color="text.secondary" fontWeight="600">
+                                                            Detalle de problemas:
+                                                        </Typography>
+                                                        <Box component="ul" sx={{ m: 0, pl: 2, mt: 0.25 }}>
+                                                            {orgData.dailySummary.vehicles
+                                                                .filter((v: VehicleSummary) => v.failedUploads > 0 || (v.missingFiles && v.missingFiles.length > 0))
+                                                                .map((v: VehicleSummary) => (
+                                                                    <Typography key={v.vehicleId} component="li" variant="caption" color="text.secondary">
+                                                                        <strong>{v.vehicleName || v.vehicleId}</strong>
+                                                                        {v.missingFiles?.length > 0 && ` — Faltan: ${v.missingFiles.join(', ')}`}
+                                                                        {v.failedUploads > 0 && ` — ${v.failedUploads} subida(s) fallida(s)`}
+                                                                    </Typography>
+                                                                ))}
+                                                        </Box>
+                                                    </Box>
+                                                )}
+                                            </Grid>
+                                        )}
+                                        {orgData.summary && (
+                                            <Grid item xs={12} md={6}>
+                                                <Typography variant="caption" color="text.secondary" fontWeight="600">
+                                                    Estadísticas
+                                                </Typography>
+                                                <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 0.5 }}>
+                                                    <Chip size="small" label={`Detectados: ${orgData.summary.totalDetected}`} />
+                                                    <Chip size="small" color="success" label={`Procesados: ${orgData.summary.totalProcessed}`} />
+                                                    <Chip size="small" color="error" label={`Fallidos: ${orgData.summary.totalFailed}`} />
+                                                    <Chip size="small" color="warning" label={`Pendientes: ${orgData.summary.totalPending}`} />
+                                                </Box>
+                                            </Grid>
+                                        )}
+                                        <Grid item xs={12}>
+                                            <Typography variant="caption" color="text.secondary" fontWeight="600">
+                                                Últimos jobs ({orgData.jobs.length})
+                                            </Typography>
+                                            {orgData.jobs.length === 0 ? (
+                                                <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                                                    Sin jobs
+                                                </Typography>
+                                            ) : (
+                                                <TableContainer component={Paper} variant="outlined" sx={{ mt: 0.5 }}>
+                                                    <Table size="small">
+                                                        <TableHead>
+                                                            <TableRow>
+                                                                <TableCell>Archivo</TableCell>
+                                                                <TableCell>Tipo</TableCell>
+                                                                <TableCell>Vehículo</TableCell>
+                                                                <TableCell>Estado</TableCell>
+                                                            </TableRow>
+                                                        </TableHead>
+                                                        <TableBody>
+                                                            {orgData.jobs.slice(0, 10).map((job) => (
+                                                                <TableRow key={job.id}>
+                                                                    <TableCell>{job.fileName}</TableCell>
+                                                                    <TableCell>
+                                                                        <Chip label={job.fileType} size="small" />
+                                                                    </TableCell>
+                                                                    <TableCell>{job.Vehicle?.name || '-'}</TableCell>
+                                                                    <TableCell>
+                                                                        <Chip
+                                                                            label={job.status}
+                                                                            size="small"
+                                                                            color={getStatusColor(job.status) as any}
+                                                                        />
+                                                                    </TableCell>
+                                                                </TableRow>
+                                                            ))}
+                                                        </TableBody>
+                                                    </Table>
+                                                </TableContainer>
+                                            )}
+                                            {orgData.jobs.length > 10 && (
+                                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>
+                                                    … y {orgData.jobs.length - 10} más. Selecciona una org para ver el detalle completo.
+                                                </Typography>
+                                            )}
+                                        </Grid>
+                                    </Grid>
+                                </CardContent>
+                            </Card>
+                        ))}
+                    </>
+                )}
+
+                {/* Vista una sola org: KPIs del resumen diario */}
+                {!isViewingAllOrgs && dailySummary && (
                     <Card sx={{ mb: 2, p: 1.5 }}>
                         <Typography variant="subtitle2" fontWeight="600" color="text.secondary" gutterBottom>
-                            📊 Resumen Diario - {new Date(dailySummary.date).toLocaleDateString('es-ES', {
+                            📊 Resumen Diario de <strong>{selectedOrgName || user?.organizationName}</strong> — {new Date(dailySummary.date).toLocaleDateString('es-ES', {
                                 weekday: 'long',
                                 year: 'numeric',
                                 month: 'long',
@@ -1073,14 +1400,32 @@ const IngestionDashboard: React.FC = () => {
                                 </Typography>
                             </Box>
                         </Box>
+                        {dailySummary.summary.vehiclesWithIssues > 0 && dailySummary.vehicles && (
+                            <Box sx={{ mt: 1.5, pt: 1, borderTop: 1, borderColor: 'divider' }}>
+                                <Typography variant="caption" color="text.secondary" fontWeight="600">
+                                    Detalle de problemas:
+                                </Typography>
+                                <Box component="ul" sx={{ m: 0, pl: 2, mt: 0.25 }}>
+                                    {dailySummary.vehicles
+                                        .filter((v: VehicleSummary) => v.failedUploads > 0 || (v.missingFiles && v.missingFiles.length > 0))
+                                        .map((v: VehicleSummary) => (
+                                            <Typography key={v.vehicleId} component="li" variant="caption" color="text.secondary">
+                                                <strong>{v.vehicleName || v.vehicleId}</strong>
+                                                {v.missingFiles?.length > 0 && ` — Faltan: ${v.missingFiles.join(', ')}`}
+                                                {v.failedUploads > 0 && ` — ${v.failedUploads} subida(s) fallida(s)`}
+                                            </Typography>
+                                        ))}
+                                </Box>
+                            </Box>
+                        )}
                     </Card>
                 )}
 
                 {/* Resumen de estadísticas generales - Una sola línea horizontal compacta */}
-                {summary && (
+                {!isViewingAllOrgs && summary && (
                     <Card sx={{ mb: 2, p: 1.5 }}>
                         <Typography variant="subtitle2" fontWeight="600" color="text.secondary" gutterBottom>
-                            📈 Estadísticas Generales
+                            📈 Estadísticas de <strong>{selectedOrgName || user?.organizationName}</strong>
                         </Typography>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
                             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -1117,11 +1462,11 @@ const IngestionDashboard: React.FC = () => {
             </Box>
 
             {/* SECCIÓN 3: Detalle por Vehículo del Resumen Diario */}
-            {dailySummary && dailySummary.vehicles.length > 0 && (
+            {!isViewingAllOrgs && dailySummary && dailySummary.vehicles.length > 0 && (
                 <Card sx={{ mb: 2 }}>
                     <CardContent sx={{ p: 2 }}>
                         <Typography variant="subtitle1" fontWeight="600" gutterBottom>
-                            📋 Detalle por Vehículo
+                            📋 Detalle por Vehículo — {selectedOrgName || user?.organizationName}
                         </Typography>
                         {dailySummary.vehicles.map((vehicle) => (
                             <Accordion
@@ -1297,11 +1642,11 @@ const IngestionDashboard: React.FC = () => {
             )}
 
             {/* Estadísticas por tipo (solo tipos válidos: GPS, ESTABILIDAD, ROTATIVO) */}
-            {summary && (
+            {!isViewingAllOrgs && summary && (
                 <Card sx={{ mb: 2 }}>
                     <CardContent sx={{ p: 2 }}>
                         <Typography variant="subtitle1" fontWeight="600" gutterBottom>
-                            Estadísticas por Tipo de Archivo
+                            Estadísticas por Tipo de Archivo — {selectedOrgName || user?.organizationName}
                         </Typography>
                         <Grid container spacing={1.5}>
                             {Object.entries(summary.byType)
@@ -1334,10 +1679,11 @@ const IngestionDashboard: React.FC = () => {
             )}
 
             {/* Lista de últimos jobs - Agrupados por día de hoy y sub-agrupados por día del archivo */}
+            {!isViewingAllOrgs && (
             <Card>
                 <CardContent sx={{ p: 2 }}>
                     <Typography variant="subtitle1" fontWeight="600" gutterBottom>
-                        Últimos Jobs Procesados
+                        Últimos Jobs Procesados — {selectedOrgName || user?.organizationName}
                     </Typography>
                     {jobs.length === 0 ? (
                         <Alert severity="info" sx={{ mt: 2 }}>
@@ -1554,6 +1900,7 @@ const IngestionDashboard: React.FC = () => {
                     )}
                 </CardContent>
             </Card>
+            )}
 
             {/* Dialog para escaneo manual */}
             <Dialog
@@ -1569,6 +1916,32 @@ const IngestionDashboard: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                         Selecciona el día a partir del cual buscar archivos al ejecutar el escaneo manual.
                     </Typography>
+                    {user?.role === 'ADMIN' && (
+                        <Box sx={{ mb: 1 }}>
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={scanAllOrgs}
+                                        onChange={(e) => setScanAllOrgs(e.target.checked)}
+                                    />
+                                }
+                                label="Escanear todas las organizaciones"
+                                sx={{ display: 'block' }}
+                            />
+                            {scanAllOrgs && (
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={ingestIntoAllOrgs}
+                                            onChange={(e) => setIngestIntoAllOrgs(e.target.checked)}
+                                        />
+                                    }
+                                    label="Ingestar en todas las orgs (usar una carpeta como fuente)"
+                                    sx={{ display: 'block', ml: 2 }}
+                                />
+                            )}
+                        </Box>
+                    )}
                     <TextField
                         label="Fecha de inicio"
                         type="date"
@@ -1591,7 +1964,7 @@ const IngestionDashboard: React.FC = () => {
                     <Button
                         onClick={handleScan}
                         variant="contained"
-                        disabled={scanning || !scanStartDate}
+                        disabled={scanning || (!scanStartDate && !scanAllOrgs)}
                         startIcon={scanning ? <CircularProgress size={20} /> : <RefreshIcon />}
                     >
                         {scanning ? 'Escaneando...' : 'Ejecutar Escaneo'}
@@ -1613,6 +1986,32 @@ const IngestionDashboard: React.FC = () => {
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                         Opcional: selecciona una fecha para procesar solo archivos desde ese día. Si dejas la fecha vacía, se procesarán todos los archivos de la carpeta.
                     </Typography>
+                    {user?.role === 'ADMIN' && (
+                        <Box sx={{ mb: 1 }}>
+                            <FormControlLabel
+                                control={
+                                    <Checkbox
+                                        checked={forceScanAllOrgs}
+                                        onChange={(e) => setForceScanAllOrgs(e.target.checked)}
+                                    />
+                                }
+                                label="Todas las organizaciones"
+                                sx={{ display: 'block' }}
+                            />
+                            {forceScanAllOrgs && (
+                                <FormControlLabel
+                                    control={
+                                        <Checkbox
+                                            checked={forceIngestIntoAllOrgs}
+                                            onChange={(e) => setForceIngestIntoAllOrgs(e.target.checked)}
+                                        />
+                                    }
+                                    label="Ingestar en todas las orgs (usar una carpeta como fuente)"
+                                    sx={{ display: 'block', ml: 2 }}
+                                />
+                            )}
+                        </Box>
+                    )}
                     <TextField
                         label="Fecha de inicio (opcional)"
                         type="date"
@@ -1655,12 +2054,44 @@ const IngestionDashboard: React.FC = () => {
                     ⚠️ Confirmar Borrado de Sesiones
                 </DialogTitle>
                 <DialogContent>
+                    {user?.role === 'ADMIN' && organizations.length > 0 && (
+                        <Box sx={{ mb: 2 }}>
+                            <Typography variant="subtitle2" fontWeight="600" gutterBottom>
+                                Selecciona las organizaciones cuyas sesiones quieres borrar:
+                            </Typography>
+                            <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5, mt: 1 }}>
+                                {organizations.map((org) => (
+                                    <FormControlLabel
+                                        key={org.id}
+                                        control={
+                                            <Checkbox
+                                                checked={selectedOrgsToDelete.includes(org.id)}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setSelectedOrgsToDelete((prev) => [...prev, org.id]);
+                                                    } else {
+                                                        setSelectedOrgsToDelete((prev) => prev.filter((id) => id !== org.id));
+                                                    }
+                                                }}
+                                                color="error"
+                                            />
+                                        }
+                                        label={org.name}
+                                    />
+                                ))}
+                            </Box>
+                        </Box>
+                    )}
                     <Alert severity="error" sx={{ mb: 2 }}>
                         <Typography variant="subtitle2" fontWeight="600" gutterBottom>
                             Esta acción es IRREVERSIBLE
                         </Typography>
                         <Typography variant="body2">
-                            Se eliminarán <strong>TODAS</strong> las sesiones y datos relacionados de tu organización:
+                            Se eliminarán <strong>TODAS</strong> las sesiones y datos relacionados
+                            {user?.role === 'ADMIN' && selectedOrgsToDelete.length > 0
+                                ? ` de ${selectedOrgsToDelete.length} organización(es) seleccionada(s)`
+                                : ' de tu organización'}
+                            :
                         </Typography>
                         <Box component="ul" sx={{ mt: 1, pl: 2 }}>
                             <li><Typography variant="body2">Todas las sesiones</Typography></li>
@@ -1687,10 +2118,13 @@ const IngestionDashboard: React.FC = () => {
                         Cancelar
                     </Button>
                     <Button
-                        onClick={handleDeleteAllSessions}
+                        onClick={() => handleDeleteAllSessions(selectedOrgsToDelete)}
                         variant="contained"
                         color="error"
-                        disabled={deletingSessions}
+                        disabled={
+                            deletingSessions ||
+                            (user?.role === 'ADMIN' && selectedOrgsToDelete.length === 0)
+                        }
                         startIcon={deletingSessions ? <CircularProgress size={20} /> : <DeleteIcon />}
                     >
                         {deletingSessions ? 'Borrando...' : 'Sí, Borrar Todo'}

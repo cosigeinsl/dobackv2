@@ -67,6 +67,8 @@ interface DualTimelineViewerProps {
     onComparisonSelect: (sessionId: string | null) => void;
     /** Callback con el índice actual del timeline principal (para sincronizar HUD 3D en vista avanzada) */
     onPrimaryCurrentIdxChange?: (currentIdx: number) => void;
+    /** En vista avanzada: dar más espacio al mapa (40% timeline / 60% mapa) */
+    preferMapWidth?: boolean;
 }
 
 export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
@@ -76,7 +78,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     primarySessionId,
     comparisonSessionId,
     onComparisonSelect,
-    onPrimaryCurrentIdxChange
+    onPrimaryCurrentIdxChange,
+    preferMapWidth = false
 }) => {
     const primaryTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
     const comparisonTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
@@ -448,7 +451,11 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                         geofences={(primaryTimelineData?.geofences ?? []) as any}
                                         ruta={{
                                             puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
-                                            bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
+                                            bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
+                                            eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
+                                            eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as any,
+                                            eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as any,
+                                            geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as any
                                         }}
                                         onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                     />
@@ -504,7 +511,11 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                         geofences={(comparisonTimelineData?.geofences ?? []) as any}
                                         ruta={{
                                             puntos: (comparisonTimelineData?.ruta?.puntos ?? []) as any,
-                                            bounds: comparisonTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
+                                            bounds: comparisonTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
+                                            eventosEstabilidad: (comparisonTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
+                                            eventosVelocidad: (comparisonTimelineData?.ruta?.eventosVelocidad ?? []) as any,
+                                            eventosGeocerca: (comparisonTimelineData?.ruta?.eventosGeocerca ?? []) as any,
+                                            geocercas: (comparisonTimelineData?.ruta?.geocercas ?? comparisonTimelineData?.geofences ?? []) as any
                                         }}
                                     />
                                 </Box>
@@ -527,10 +538,15 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 geofences={(primaryTimelineData?.geofences ?? []) as any}
                                 ruta={{
                                     puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
-                                    bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
+                                    bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
+                                    eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
+                                    eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as any,
+                                    eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as any,
+                                    geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as any
                                 }}
                                 onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                 noRootScroll
+                                preferMapWidth={preferMapWidth}
                             />
                         </Box>
 

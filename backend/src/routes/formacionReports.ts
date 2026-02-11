@@ -4,15 +4,17 @@
 
 import { Router, Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireFormacion } from '../middleware/requireFormacion';
 import { requireOrg } from '../middleware/requireOrg';
 import { FormacionReportService, FormacionReportConfig } from '../services/FormacionReportService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Aplicar middleware de autenticación y organización
+// Aplicar middleware de autenticación, organización y formación habilitada
 router.use(authenticate);
 router.use(requireOrg);
+router.use(requireFormacion);
 
 /**
  * POST /api/formacion/reports/generate

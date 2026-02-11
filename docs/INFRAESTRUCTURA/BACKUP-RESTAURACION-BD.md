@@ -143,6 +143,7 @@ Misma lógica que en Windows: detecta contenedor `db`, crea BD si hace falta y r
 
 | Script | Uso |
 |--------|-----|
+| `scripts/backup/backup-completo-vpn.ps1` | **Backup completo para VPN:** BD + Redis (opcional) + instrucciones de restauración. Genera ZIP listo para subir. |
 | `scripts/backup/backup-bbdd-desde-windows.ps1` | Backup desde Windows (lee `.env`, escribe en `.\backups\`) |
 | `scripts/backup/run-backup-programado.ps1` | Backup programable (comprueba .env y db, ejecuta backup comprimido, escribe log en `.\backups\backup-YYYYMMDD.log`) |
 | `scripts/backup/restore-backup-en-docker.ps1` | Restaurar en contenedor db (Windows) |

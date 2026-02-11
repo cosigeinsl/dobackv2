@@ -49,6 +49,7 @@ interface ProcessResult {
 interface VehicleProcessingSummary {
     vehicleId: string;
     vehicleName?: string;
+    organizationId?: string;  // ✅ Para resumen por organización
     date: string; // YYYYMMDD
     filesProcessed: number;
     sessionsCreated: number;
@@ -253,6 +254,26 @@ export class IngestionService {
     }
 
     /**
+     * Devuelve la primera carpeta existente entre las organizaciones dadas.
+     * Usado para ingestIntoAllOrgs cuando se escanea una carpeta para múltiples orgs.
+     */
+    getSourceFolderForOrgs(organizationIds: string[], basePath?: string): Promise<string | null> {
+        const targetFolder = basePath || this.dataFolder;
+        return (async () => {
+            const orgs = await prisma.organization.findMany({
+                where: { id: { in: organizationIds } },
+                select: { name: true }
+            });
+            for (const o of orgs) {
+                const folderName = this.getFolderNameForOrganization(o.name);
+                const candidate = path.join(targetFolder, folderName);
+                if (fs.existsSync(candidate)) return candidate;
+            }
+            return null;
+        })();
+    }
+
+    /**
      * Mapeo nombre organización (BD) -> nombre de carpeta bajo datosDoback.
      * Carpetas existentes: CMadrid, demo, "CMadrid 28".
      */
@@ -261,6 +282,7 @@ export class IngestionService {
         if (n.toLowerCase() === 'demo') return 'demo';
         if (n === 'Bomberos Madrid' || n.toLowerCase() === 'cmadrid') return 'CMadrid';
         if (n === 'CMadrid 28') return 'CMadrid 28';
+        if (n.toLowerCase().includes('formacion') || n === 'Formación') return 'Formacion';
         return n || 'CMadrid';
     }
 
@@ -361,6 +383,91 @@ export class IngestionService {
         }
         logger.info('Vehículo creado desde ingesta', { organizationId, identifier: idUpper, name: displayName, vehicleId: vehicle.id });
         return vehicle;
+    }
+
+    /**
+     * Escanea UNA carpeta y crea jobs para MÚLTIPLES organizaciones.
+     * Útil cuando los archivos están en una sola carpeta y se quieren ingestar en varias orgs.
+     * @param sourceFolder - Ruta de la carpeta con los archivos
+     * @param organizationIds - IDs de organizaciones destino
+     * @param startDate - Fecha de inicio opcional
+     */
+    async scanFolderForMultipleOrgs(
+        sourceFolder: string,
+        organizationIds: string[],
+        startDate?: string
+    ): Promise<ScanResult> {
+        const result: ScanResult = { filesDetected: 0, jobsCreated: 0, errors: [] };
+        if (organizationIds.length === 0) return result;
+
+        const targetFolder = sourceFolder || this.dataFolder;
+        if (!fs.existsSync(targetFolder)) {
+            result.errors.push(`Carpeta no encontrada: ${targetFolder}`);
+            return result;
+        }
+
+        const entries = fs.readdirSync(targetFolder, { withFileTypes: true });
+        const vehicleDirs = entries.filter(e => e.isDirectory());
+
+        for (const vehicleDir of vehicleDirs) {
+            const vehiclePath = path.join(targetFolder, vehicleDir.name);
+            const files = this.findFilesRecursive(vehiclePath, ['.txt']);
+
+            for (const filePath of files) {
+                try {
+                    const fileName = path.basename(filePath);
+                    if (fileName.toUpperCase().includes('CAN_')) continue;
+                    if (/^(GPS|ESTABILIDAD|ROTATIVO)_(DOBACK\d+)_(\d{8})_\d+\.txt$/i.test(fileName)) continue;
+                    if (fileName.toUpperCase().includes('_AUTO.TXT') || fileName.match(/_\d+_AUTO\.txt$/i)) continue;
+                    if (fileName.toLowerCase().includes('realtime')) continue;
+
+                    result.filesDetected++;
+                    const parsed = this.parseFileName(fileName);
+                    if (!parsed) continue;
+
+                    const fileHash = await this.calculateFileHash(filePath);
+                    if (!prisma?.ingestionJob) continue;
+
+                    for (const organizationId of organizationIds) {
+                        const existing = await prisma.ingestionJob.findUnique({
+                            where: { fileHash_organizationId: { fileHash, organizationId } }
+                        });
+                        if (existing && (existing.status === 'COMPLETED' || existing.status === 'PENDING' || existing.status === 'PROCESSING')) continue;
+
+                        if (startDate) {
+                            const minDate = this.parseStartDate(startDate);
+                            if (!this.isOnOrAfterMinProcessingDate(parsed.date, minDate)) continue;
+                        }
+
+                        let vehicle = await prisma.vehicle.findFirst({
+                            where: { identifier: parsed.vehicleId.toUpperCase(), organizationId },
+                            select: { id: true }
+                        });
+                        if (!vehicle) vehicle = await this.getOrCreateVehicleInternal(organizationId, parsed.vehicleId.toUpperCase());
+
+                        await prisma.ingestionJob.create({
+                            data: {
+                                organizationId,
+                                vehicleId: vehicle.id,
+                                filePath,
+                                fileName,
+                                fileType: parsed.type,
+                                fileHash,
+                                status: 'PENDING',
+                                priority: this.calculatePriority(parsed.type),
+                                detectedAt: new Date(),
+                                updatedAt: new Date()
+                            }
+                        });
+                        result.jobsCreated++;
+                    }
+                } catch (error: any) {
+                    result.errors.push(`Error en ${path.basename(filePath)}: ${error?.message || 'Error desconocido'}`);
+                }
+            }
+        }
+        logger.info(`Scan multiorg: ${result.filesDetected} archivos, ${result.jobsCreated} jobs para ${organizationIds.length} orgs`);
+        return result;
     }
 
     /**
@@ -541,11 +648,14 @@ export class IngestionService {
 
     /**
      * Procesa jobs PENDING
-     * Agrupa archivos por vehículo y fecha para procesarlos juntos
+     * Agrupa archivos por vehículo y fecha para procesarlos juntos.
+     * @param limit - Límite de grupos a procesar (opcional). Si no se pasa, procesa todos.
+     * @param concurrency - Grupos a procesar en paralelo (1-8). Por defecto 1 (secuencial).
      */
-    async processPendingJobs(limit?: number): Promise<ProcessResult> {
+    async processPendingJobs(limit?: number, concurrency: number = 1): Promise<ProcessResult> {
         // ✅ CRÍTICO: Verificación explícita del límite (declarar UNA SOLA VEZ al inicio)
         const hasLimit = limit !== undefined && limit !== null && limit > 0;
+        const effectiveConcurrency = Math.min(Math.max(1, Math.floor(concurrency)), 8);
 
         // ✅ CRÍTICO: Log explícito del límite recibido + stack trace para identificar origen
         const stackTrace = new Error().stack;
@@ -641,8 +751,14 @@ export class IngestionService {
                 groupedJobs.get(groupKey)!.push({ job, parsed });
             }
 
-            logger.info(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
-            addLog(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`);
+            logger.info(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`, {
+                concurrency: effectiveConcurrency,
+                parallel: effectiveConcurrency > 1
+            });
+            addLog(`📦 Agrupados en ${groupedJobs.size} grupos (vehículo + fecha)`, {
+                concurrency: effectiveConcurrency,
+                parallel: effectiveConcurrency > 1
+            });
 
             // ✅ CRÍTICO: Si hay un límite, procesar solo los primeros N grupos
             // Si NO hay límite (undefined), procesar TODOS los grupos
@@ -671,15 +787,45 @@ export class IngestionService {
             // ✅ MEJORA: Cachear admin users por organización para evitar queries repetidas
             const adminUsersCache = new Map<string, string>();
 
-            // ✅ MEJORA: Contador real de grupos completados
-            let gruposCompletadosReal = 0;
-            let gruposFallidosReal = 0;
-
             // ✅ NUEVO: Resumen detallado por vehículo y fecha
             const vehicleSummaryMap = new Map<string, VehicleProcessingSummary>();
 
-            // Procesar cada grupo
-            for (const [groupKey, jobsWithParsed] of gruposAProcesar) {
+            // Objeto colector para evitar condiciones de carrera en procesamiento paralelo
+            type GroupCollector = {
+                result: ProcessResult;
+                addLog: (msg: string, data?: any) => void;
+                logs: string[];
+                vehicleSummaryMap: Map<string, VehicleProcessingSummary>;
+                completed: number;
+                failed: number;
+            };
+            const createCollector = (): GroupCollector => {
+                const logs: string[] = [];
+                return {
+                    result: { jobsProcessed: 0, jobsCompleted: 0, jobsFailed: 0, sessionIds: [], errors: [] },
+                    logs,
+                    addLog: (msg: string, data?: any) => {
+                        const timestamp = new Date().toISOString();
+                        logs.push(data ? `[${timestamp}] ${msg} ${JSON.stringify(data, null, 2)}` : `[${timestamp}] ${msg}`);
+                    },
+                    vehicleSummaryMap: new Map(),
+                    completed: 0,
+                    failed: 0
+                };
+            };
+
+            const mainCollector = createCollector();
+            mainCollector.result = result;
+            mainCollector.addLog = addLog;
+            (mainCollector as any).logs = detailedLogs;
+            mainCollector.vehicleSummaryMap = vehicleSummaryMap;
+
+            const processGroup = async (
+                groupKey: string,
+                jobsWithParsed: Array<{ job: (typeof pendingJobs)[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>,
+                processorInstance: UnifiedFileProcessorV2,
+                collector: GroupCollector
+            ) => {
                 // ✅ Declarar variables fuera del try para que estén disponibles en el catch
                 let jobsToProcess: typeof jobsWithParsed[0]['job'][] = [];
                 let jobsWithoutCAN: typeof jobsWithParsed = [];
@@ -690,7 +836,7 @@ export class IngestionService {
                 let fileTypes = new Set<string>();
 
                 try {
-                    if (jobsWithParsed.length === 0) continue;
+                    if (jobsWithParsed.length === 0) return;
 
                     const jobs = jobsWithParsed.map(item => item.job);
                     firstJob = jobs[0];
@@ -698,7 +844,7 @@ export class IngestionService {
 
                     if (!parsed) {
                         logger.warn(`No se pudo parsear archivo en grupo ${groupKey}`);
-                        continue;
+                        return;
                     }
 
                     // ✅ NUEVO: Extraer información del vehículo y fecha para logs detallados
@@ -727,7 +873,7 @@ export class IngestionService {
                     // Si después de filtrar CAN no quedan archivos, saltar este grupo
                     if (jobsWithoutCAN.length === 0) {
                         logger.debug(`Grupo ${groupKey} ignorado: solo contenía archivos CAN`);
-                        continue;
+                        return;
                     }
 
                     // ✅ Definir jobsToProcess después del filtro
@@ -762,7 +908,7 @@ export class IngestionService {
                             hasEstabilidad,
                             hasCAN: false // ✅ CAN siempre filtrado
                         });
-                        addLog(`❌ [${vehicleId}] [${dateFormatted}] SESIÓN RECHAZADA - Faltan archivos obligatorios: ${missing.join(', ')}`, {
+                        collector.addLog(`❌ [${vehicleId}] [${dateFormatted}] SESIÓN RECHAZADA - Faltan archivos obligatorios: ${missing.join(', ')}`, {
                             filesInGroup: jobsWithoutCAN.map(item => item.job.fileName),
                             missingTypes: missing,
                             reason: 'Archivos obligatorios faltantes'
@@ -770,9 +916,9 @@ export class IngestionService {
 
                         // ✅ IMPORTANTE: NO procesar, mantener jobs como PENDING para próximos intentos
                         // Los jobs permanecerán en estado PENDING hasta que llegue el grupo completo
-                        result.errors.push(`[${vehicleId}] [${dateFormatted}] Sesión rechazada por archivos faltantes: ${missing.join(', ')}`);
-                        gruposFallidosReal++;
-                        continue; // Saltar al siguiente grupo
+                        collector.result.errors.push(`[${vehicleId}] [${dateFormatted}] Sesión rechazada por archivos faltantes: ${missing.join(', ')}`);
+                        collector.failed++;
+                        return; // Saltar al siguiente grupo
                     }
 
                     // ✅ Solo procesar si tiene todos los archivos obligatorios
@@ -785,7 +931,7 @@ export class IngestionService {
                         hasEstabilidad,
                         hasCAN: false // ✅ CAN siempre filtrado
                     });
-                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobsToProcess.length} archivos`, {
+                    collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completo y válido. Procesando ${jobsToProcess.length} archivos`, {
                         files: jobsToProcess.map(j => j.fileName),
                         fileTypes: Array.from(fileTypes)
                     });
@@ -819,7 +965,7 @@ export class IngestionService {
                         }
                     });
 
-                    result.jobsProcessed += jobsToProcess.length;
+                    collector.result.jobsProcessed += jobsToProcess.length;
 
                     // Validar todos los archivos del grupo (sin CAN)
                     for (const job of jobsToProcess) {
@@ -859,7 +1005,7 @@ export class IngestionService {
                             existingSessionCreated: existingSession.createdAt,
                             filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
-                        addLog(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
+                        collector.addLog(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
                             existingSessionId: existingSession.id,
                             filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
@@ -891,8 +1037,8 @@ export class IngestionService {
                             }
                         );
 
-                        result.errors.push(`[${vehicleId}] [${dateFormatted}] Archivos tardíos rechazados - sesión ya existe: ${existingSession.id}`);
-                        continue; // Saltar al siguiente grupo
+                        collector.result.errors.push(`[${vehicleId}] [${dateFormatted}] Archivos tardíos rechazados - sesión ya existe: ${existingSession.id}`);
+                        return; // Saltar al siguiente grupo
                     }
 
                     // Actualizar todos los jobs (sin CAN) con vehicleId si no tenían
@@ -918,7 +1064,7 @@ export class IngestionService {
                         date: dateFormatted,
                         files: archivosSubida.map(a => a.nombre)
                     });
-                    addLog(`📦 [${vehicleId}] [${dateFormatted}] Procesando ${archivosSubida.length} archivos`, {
+                    collector.addLog(`📦 [${vehicleId}] [${dateFormatted}] Procesando ${archivosSubida.length} archivos`, {
                         files: archivosSubida.map(a => a.nombre)
                     });
 
@@ -940,15 +1086,15 @@ export class IngestionService {
                         adminUsersCache.set(firstJob.organizationId, adminUserId);
                     }
 
-                    // Procesar todos los archivos del grupo juntos
-                    const processingResult = await this.processor.procesarArchivos(
+                    // Procesar todos los archivos del grupo juntos (usa instancia dedicada en paralelo)
+                    const processingResult = await processorInstance.procesarArchivos(
                         archivosSubida,
                         firstJob.organizationId,
                         adminUserId
                     );
 
                     // ✅ NUEVO: Capturar información detallada del procesamiento
-                    addLog(`📊 [${vehicleId}] [${dateFormatted}] Estadísticas de procesamiento:`, {
+                    collector.addLog(`📊 [${vehicleId}] [${dateFormatted}] Estadísticas de procesamiento:`, {
                         archivos_procesados: archivosSubida.length,
                         sesiones_creadas: processingResult.sesionesCreadas,
                         sesiones_rechazadas: processingResult.sesionesRechazadasPorFiltro,
@@ -962,7 +1108,7 @@ export class IngestionService {
                     // ✅ NUEVO: Información detallada de parsing por archivo
                     if (processingResult.sessionDetails && processingResult.sessionDetails.length > 0) {
                         for (const sessionDetail of processingResult.sessionDetails) {
-                            addLog(`  📋 Sesión ${sessionDetail.sessionNumber} (${sessionDetail.sessionId?.substring(0, 8)}...):`, {
+                            collector.addLog(`  📋 Sesión ${sessionDetail.sessionNumber} (${sessionDetail.sessionId?.substring(0, 8)}...):`, {
                                 estado: sessionDetail.status,
                                 razon: sessionDetail.reason,
                                 duracion: sessionDetail.durationFormatted,
@@ -1008,7 +1154,7 @@ export class IngestionService {
 
                         const totalRejected = rejectedDetails.length > 0 ? rejectedDetails.length : processingResult.sesionesRechazadasPorFiltro;
 
-                        addLog(`  ⚠️ Sesiones rechazadas por filtro automático (${totalRejected}):`, {
+                        collector.addLog(`  ⚠️ Sesiones rechazadas por filtro automático (${totalRejected}):`, {
                             total_rechazadas: totalRejected,
                             contador_sistema: processingResult.sesionesRechazadasPorFiltro,
                             detalles_encontrados: rejectedDetails.length,
@@ -1054,7 +1200,7 @@ export class IngestionService {
                     const totalInvalid = invalidDetails.length > 0 ? invalidDetails.length : invalidSessionsFromDetails.length;
 
                     if (totalInvalid > 0) {
-                        addLog(`  ❌ Sesiones inválidas por estructura (${totalInvalid}):`, {
+                        collector.addLog(`  ❌ Sesiones inválidas por estructura (${totalInvalid}):`, {
                             total_invalidas: totalInvalid,
                             detalles_encontrados: invalidDetails.length,
                             detalles: invalidDetails.length > 0 ? invalidDetails.map((s) => {
@@ -1094,7 +1240,7 @@ export class IngestionService {
                             return acc;
                         }, {});
 
-                        addLog(`  📋 Resumen de problemas encontrados (${processingResult.problemas.length} total):`, {
+                        collector.addLog(`  📋 Resumen de problemas encontrados (${processingResult.problemas.length} total):`, {
                             problemas_por_tipo: problemasPorTipo,
                             total_problemas: processingResult.problemas.length,
                             primeros_10_problemas: processingResult.problemas.slice(0, 10).map(p => {
@@ -1106,7 +1252,7 @@ export class IngestionService {
 
                     // ✅ NUEVO: Warnings del procesamiento
                     if (processingResult.warnings && processingResult.warnings.length > 0) {
-                        addLog(`  ⚠️ Advertencias del procesamiento (${processingResult.warnings.length}):`, {
+                        collector.addLog(`  ⚠️ Advertencias del procesamiento (${processingResult.warnings.length}):`, {
                             warnings: processingResult.warnings
                         });
                     }
@@ -1118,7 +1264,7 @@ export class IngestionService {
                         const porcentajeGPSValido = totalGPS > 0 ? ((stats.gpsValido / totalGPS) * 100).toFixed(2) : '0.00';
                         const puntosDescartados = stats.gpsSinSenal || 0;
 
-                        addLog(`  📊 Estadísticas detalladas de parsing:`, {
+                        collector.addLog(`  📊 Estadísticas detalladas de parsing:`, {
                             gps: {
                                 total_procesado: totalGPS,
                                 puntos_validos: stats.gpsValido,
@@ -1147,7 +1293,7 @@ export class IngestionService {
                         // ✅ NUEVO: Alertar si hay muchos GPS descartados con detalles
                         if (puntosDescartados > 500) {
                             const porcentajeDescartado = totalGPS > 0 ? ((puntosDescartados / totalGPS) * 100).toFixed(2) : '0.00';
-                            addLog(`  ⚠️ ALERTA CRÍTICA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
+                            collector.addLog(`  ⚠️ ALERTA CRÍTICA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
                                 total_procesado: totalGPS,
                                 puntos_descartados: puntosDescartados,
                                 puntos_validos: stats.gpsValido,
@@ -1165,7 +1311,7 @@ export class IngestionService {
                             });
                         } else if (puntosDescartados > 100) {
                             const porcentajeDescartado = totalGPS > 0 ? ((puntosDescartados / totalGPS) * 100).toFixed(2) : '0.00';
-                            addLog(`  ⚠️ ADVERTENCIA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
+                            collector.addLog(`  ⚠️ ADVERTENCIA: Se descartaron ${puntosDescartados} puntos GPS (${porcentajeDescartado}% del total)`, {
                                 total_procesado: totalGPS,
                                 puntos_descartados: puntosDescartados,
                                 puntos_validos: stats.gpsValido,
@@ -1186,9 +1332,9 @@ export class IngestionService {
                         }
                     });
 
-                    result.jobsCompleted += jobsToProcess.length;
-                    result.sessionIds.push(...processingResult.sessionIds);
-                    gruposCompletadosReal++;
+                    collector.result.jobsCompleted += jobsToProcess.length;
+                    collector.result.sessionIds.push(...processingResult.sessionIds);
+                    collector.completed++;
 
                     // 📝 REGISTRAR EN HISTORIAL: Procesamiento completado exitosamente
                     const processingStartTime = new Date(); // Esto debería ser el tiempo real de inicio
@@ -1216,7 +1362,7 @@ export class IngestionService {
                                 date: dateFormatted,
                                 sessionIds: processingResult.sessionIds
                             });
-                            addLog(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`);
+                            collector.addLog(`🔄 [${vehicleId}] [${dateFormatted}] Iniciando post-procesamiento para ${processingResult.sessionIds.length} sesiones...`);
 
                             const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
                             let postProcessResult: Awaited<ReturnType<typeof UploadPostProcessor.process>>;
@@ -1224,7 +1370,7 @@ export class IngestionService {
                                 postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
                             } catch (firstError: any) {
                                 logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`, { error: firstError?.message });
-                                addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`);
+                                collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`);
                                 postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
                             }
 
@@ -1297,13 +1443,13 @@ export class IngestionService {
                                         segments: segmentsCount
                                     });
 
-                                    addLog(`  📊 Sesión ${sessionId}:`, {
+                                    collector.addLog(`  📊 Sesión ${sessionId}:`, {
                                         eventos_estabilidad: eventCounts,
                                         segmentos_operacionales: segmentsCount
                                     });
                                 } catch (detailError: any) {
                                     logger.warn(`⚠️ Error obteniendo detalles de sesión ${sessionId}:`, detailError);
-                                    addLog(`  ⚠️ Error obteniendo detalles de sesión ${sessionId}: ${detailError.message}`);
+                                    collector.addLog(`  ⚠️ Error obteniendo detalles de sesión ${sessionId}: ${detailError.message}`);
                                 }
                             }
 
@@ -1315,7 +1461,7 @@ export class IngestionService {
                                 duration: postProcessResult.duration,
                                 sessionDetails
                             });
-                            addLog(`✅ [${vehicleId}] [${dateFormatted}] Post-procesamiento completado: ${postProcessResult.eventsGenerated} eventos, ${postProcessResult.segmentsGenerated} segmentos`, {
+                            collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] Post-procesamiento completado: ${postProcessResult.eventsGenerated} eventos, ${postProcessResult.segmentsGenerated} segmentos`, {
                                 eventsGenerated: postProcessResult.eventsGenerated,
                                 segmentsGenerated: postProcessResult.segmentsGenerated,
                                 duration: postProcessResult.duration,
@@ -1328,7 +1474,7 @@ export class IngestionService {
                                 name: postProcessError.name,
                                 sessionIds: processingResult.sessionIds
                             });
-                            addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR EN POST-PROCESAMIENTO:`, {
+                            collector.addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR EN POST-PROCESAMIENTO:`, {
                                 error_message: postProcessError.message,
                                 error_name: postProcessError.name,
                                 error_stack: postProcessError.stack || 'No stack trace disponible',
@@ -1355,7 +1501,7 @@ export class IngestionService {
                     ) || [];
 
                     if (rejectedSessionsDetails.length > 0 || invalidSessionsDetails.length > 0) {
-                        addLog(`  ⚠️ Sesiones descartadas:`, {
+                        collector.addLog(`  ⚠️ Sesiones descartadas:`, {
                             rechazadas_por_filtro: rejectedSessionsDetails.map(s => {
                                 const d = s as ProblemDetail;
                                 return { sesion: d.archivo, razon: d.error };
@@ -1370,7 +1516,7 @@ export class IngestionService {
                     // ✅ NUEVO: Log de sesiones omitidas
                     if (sessionsOmitted > 0 || omittedSessionsFromDetails.length > 0) {
                         const totalOmitted = sessionsOmitted || omittedSessionsFromDetails.length;
-                        addLog(`  ⏭️ Sesiones omitidas (duplicados): ${totalOmitted}`, {
+                        collector.addLog(`  ⏭️ Sesiones omitidas (duplicados): ${totalOmitted}`, {
                             total_omitidas: totalOmitted,
                             contador_sistema: sessionsOmitted,
                             detalles: omittedSessionsFromDetails.map((s: any) => ({
@@ -1381,13 +1527,14 @@ export class IngestionService {
                         });
                     }
 
-                    // ✅ Definir summaryKey antes de usarlo
-                    const summaryKey = `${vehicleId}_${parsed.date}`;
+                    // ✅ Definir summaryKey antes de usarlo (incluye org para resumen por organización)
+                    const summaryKey = `${firstJob.organizationId || 'unknown'}_${vehicleId}_${parsed.date}`;
 
-                    if (!vehicleSummaryMap.has(summaryKey)) {
-                        vehicleSummaryMap.set(summaryKey, {
+                    if (!collector.vehicleSummaryMap.has(summaryKey)) {
+                        collector.vehicleSummaryMap.set(summaryKey, {
                             vehicleId,
                             vehicleName: vehicle?.name,
+                            organizationId: firstJob.organizationId,
                             date: parsed.date,
                             filesProcessed: 0,
                             sessionsCreated: 0,
@@ -1398,7 +1545,7 @@ export class IngestionService {
                             errors: []
                         });
                     }
-                    const summary = vehicleSummaryMap.get(summaryKey)!;
+                    const summary = collector.vehicleSummaryMap.get(summaryKey)!;
                     summary.filesProcessed += jobsToProcess.length;
                     summary.sessionsCreated += sessionsCreated;
                     summary.sessionsRejected += sessionsRejected;
@@ -1425,7 +1572,7 @@ export class IngestionService {
                         sessionsOmitted,  // ✅ NUEVO
                         sessionIds: processingResult.sessionIds
                     });
-                    addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado`, {
+                    collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] Grupo completado`, {
                         filesProcessed: jobsToProcess.length,
                         sessionsCreated,
                         sessionsRejected,
@@ -1437,9 +1584,9 @@ export class IngestionService {
                     const jobsForError = jobsToProcess.length > 0 ? jobsToProcess : jobsWithParsed.map(item => item.job);
 
                     // Marcar todos los jobs del grupo (sin CAN) como FAILED
-                    result.jobsFailed += jobsForError.length;
-                    gruposFallidosReal++;
-                    result.errors.push(`Grupo ${groupKey}: ${error.message}`);
+                    collector.result.jobsFailed += jobsForError.length;
+                    collector.failed++;
+                    collector.result.errors.push(`Grupo ${groupKey}: ${error.message}`);
 
                     // 📝 REGISTRAR EN HISTORIAL: Error en procesamiento
                     if (firstJob && vehicleId && dateFormatted) {
@@ -1458,13 +1605,14 @@ export class IngestionService {
                     }
 
                     // ✅ NUEVO: Actualizar resumen por vehículo (error)
-                    if (parsed && vehicleId) {
-                        const summaryKey = `${vehicleId}_${parsed.date}`;
+                    if (parsed && vehicleId && firstJob) {
+                        const summaryKey = `${firstJob.organizationId || 'unknown'}_${vehicleId}_${parsed.date}`;
 
-                        if (!vehicleSummaryMap.has(summaryKey)) {
-                            vehicleSummaryMap.set(summaryKey, {
+                        if (!collector.vehicleSummaryMap.has(summaryKey)) {
+                            collector.vehicleSummaryMap.set(summaryKey, {
                                 vehicleId,
                                 vehicleName: firstJob?.Vehicle?.name,
+                                organizationId: firstJob.organizationId,
                                 date: parsed.date,
                                 filesProcessed: 0,
                                 sessionsCreated: 0,
@@ -1475,7 +1623,7 @@ export class IngestionService {
                                 errors: []
                             });
                         }
-                        const summary = vehicleSummaryMap.get(summaryKey)!;
+                        const summary = collector.vehicleSummaryMap.get(summaryKey)!;
                         summary.filesProcessed += jobsForError.length;
                         summary.sessionsFailed += 1;
                         summary.errors.push(error.message);
@@ -1519,7 +1667,7 @@ export class IngestionService {
                             name: error.name,
                             files: jobsForError.map(j => j.fileName)
                         });
-                        addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
+                        collector.addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
                             error_message: error.message,
                             error_name: error.name,
                             error_stack: error.stack || 'No stack trace disponible',
@@ -1535,13 +1683,55 @@ export class IngestionService {
                         });
                     }
                 }
+            };
+
+            // Invocar processGroup: secuencial (concurrency 1) o en paralelo
+            if (effectiveConcurrency <= 1) {
+                for (const [groupKey, jobsWithParsed] of gruposAProcesar) {
+                    await processGroup(groupKey, jobsWithParsed, this.processor, mainCollector);
+                }
+            } else {
+                for (let i = 0; i < gruposAProcesar.length; i += effectiveConcurrency) {
+                    const batch = gruposAProcesar.slice(i, i + effectiveConcurrency);
+                    const batchCollectors = batch.map(() => createCollector());
+                    await Promise.all(
+                        batch.map(([groupKey, jobsWithParsed], idx) =>
+                            processGroup(groupKey, jobsWithParsed, new UnifiedFileProcessorV2(), batchCollectors[idx])
+                        )
+                    );
+                    // Merge batch collectors into main
+                    for (const c of batchCollectors) {
+                        result.jobsProcessed += c.result.jobsProcessed;
+                        result.jobsCompleted += c.result.jobsCompleted;
+                        result.jobsFailed += c.result.jobsFailed;
+                        result.sessionIds.push(...c.result.sessionIds);
+                        result.errors.push(...c.result.errors);
+                        mainCollector.completed += c.completed;
+                        mainCollector.failed += c.failed;
+                        detailedLogs.push(...c.logs);
+                        for (const [k, v] of c.vehicleSummaryMap) {
+                            const existing = vehicleSummaryMap.get(k);
+                            if (existing) {
+                                existing.filesProcessed += v.filesProcessed;
+                                existing.sessionsCreated += v.sessionsCreated;
+                                existing.sessionsRejected += v.sessionsRejected;
+                                existing.sessionsOmitted += (v.sessionsOmitted || 0);
+                                existing.sessionsFailed += v.sessionsFailed;
+                                existing.sessionIds.push(...v.sessionIds);
+                                existing.errors.push(...v.errors);
+                            } else {
+                                vehicleSummaryMap.set(k, { ...v });
+                            }
+                        }
+                    }
+                }
             }
 
             // ✅ NUEVO: Generar reporte detallado al final
             const totalSesiones = result.sessionIds.length;
             const gruposProcesados = gruposAProcesar.length;
-            const gruposCompletados = gruposCompletadosReal; // ✅ MEJORA: Contador real, no aproximado
-            const gruposFallidos = gruposFallidosReal; // ✅ MEJORA: Contador real
+            const gruposCompletados = mainCollector.completed; // ✅ Contador real (secuencial o merge de paralelo)
+            const gruposFallidos = mainCollector.failed;
 
             // ✅ NUEVO: Convertir resumen por vehículo a array
             const vehicleSummary = Array.from(vehicleSummaryMap.values());
@@ -1552,9 +1742,25 @@ export class IngestionService {
             const totalSesionesFallidas = vehicleSummary.reduce((sum, v) => sum + v.sessionsFailed, 0);
             const totalSesionesOmitidas = vehicleSummary.reduce((sum, v) => sum + (v.sessionsOmitted || 0), 0); // ✅ CORRECCIÓN: Calcular total de omitidas
 
+            // ✅ NUEVO: Recoger organizaciones procesadas para el reporte
+            const orgIdsProcessed = new Set<string>();
+            for (const [, jobsWithParsed] of gruposAProcesar) {
+                for (const { job } of jobsWithParsed) {
+                    if (job.organizationId) orgIdsProcessed.add(job.organizationId);
+                }
+            }
+            let orgNamesStr = '';
+            if (orgIdsProcessed.size > 0) {
+                const orgs = await prisma.organization.findMany({
+                    where: { id: { in: Array.from(orgIdsProcessed) } },
+                    select: { name: true }
+                });
+                orgNamesStr = orgs.map((o) => o.name).join(', ');
+            }
+
             // ✅ NUEVO: Generar archivo de log detallado
             const logFileName = `ingestion_${new Date().toISOString().replace(/[:.]/g, '-').slice(0, -5)}.log`;
-            const logFilePath = path.join(this.dataFolder, 'logs', logFileName);
+            const logFilePath = path.resolve(path.join(this.dataFolder, 'logs', logFileName));
             const logDir = path.dirname(logFilePath);
             if (!fs.existsSync(logDir)) {
                 fs.mkdirSync(logDir, { recursive: true });
@@ -1565,6 +1771,9 @@ export class IngestionService {
             logLines.push('📊 REPORTE DETALLADO DE INGESTA AUTOMÁTICA');
             logLines.push('='.repeat(80));
             logLines.push(`Fecha: ${new Date().toISOString()}`);
+            if (orgNamesStr) {
+                logLines.push(`Organizaciones procesadas: ${orgNamesStr}`);
+            }
             logLines.push(`Ubicación del log detallado: ${logFilePath}`);
             logLines.push(`Ubicación del log completo del backend (Windows): ${path.join(this.dataFolder, 'logs')}`);
             logLines.push(`Ubicación del log general del backend (Windows): ${path.join(__dirname, '../../logs')}`);
@@ -1593,6 +1802,44 @@ export class IngestionService {
             logLines.push(`Grupos completados: ${gruposCompletados}`);
             logLines.push(`Grupos fallidos: ${gruposFallidos}`);
             logLines.push('');
+
+            // ✅ NUEVO: Resumen por organización
+            const byOrg = new Map<string, VehicleProcessingSummary[]>();
+            for (const summary of vehicleSummary) {
+                const orgId = summary.organizationId || 'unknown';
+                if (!byOrg.has(orgId)) byOrg.set(orgId, []);
+                byOrg.get(orgId)!.push(summary);
+            }
+            if (byOrg.size > 0) {
+                const orgIdToName = new Map<string, string>();
+                for (const org of await prisma.organization.findMany({
+                    where: { id: { in: Array.from(byOrg.keys()).filter(id => id !== 'unknown') } },
+                    select: { id: true, name: true }
+                })) {
+                    orgIdToName.set(org.id, org.name);
+                }
+                logLines.push('='.repeat(80));
+                logLines.push('🏢 RESUMEN POR ORGANIZACIÓN');
+                logLines.push('='.repeat(80));
+                for (const [orgId, summaries] of byOrg.entries()) {
+                    const orgName = orgIdToName.get(orgId) || orgId;
+                    const sessionsCreated = summaries.reduce((s, v) => s + v.sessionsCreated, 0);
+                    const sessionsRejected = summaries.reduce((s, v) => s + v.sessionsRejected, 0);
+                    const sessionsOmitted = summaries.reduce((s, v) => s + (v.sessionsOmitted || 0), 0);
+                    const sessionsFailed = summaries.reduce((s, v) => s + v.sessionsFailed, 0);
+                    const vehiclesCount = new Set(summaries.map(v => v.vehicleId)).size;
+                    const filesProcessed = summaries.reduce((s, v) => s + v.filesProcessed, 0);
+                    logLines.push('');
+                    logLines.push(`🏢 ${orgName}`);
+                    logLines.push(`   Vehículos: ${vehiclesCount}`);
+                    logLines.push(`   Archivos procesados: ${filesProcessed}`);
+                    logLines.push(`   Sesiones creadas: ${sessionsCreated}`);
+                    if (sessionsRejected > 0) logLines.push(`   Sesiones rechazadas: ${sessionsRejected}`);
+                    if (sessionsOmitted > 0) logLines.push(`   Sesiones omitidas (duplicados): ${sessionsOmitted}`);
+                    if (sessionsFailed > 0) logLines.push(`   Sesiones fallidas: ${sessionsFailed}`);
+                }
+                logLines.push('');
+            }
 
             // ✅ NUEVO: Sección de errores detallados con stack traces
             if (result.errors.length > 0) {
@@ -1872,12 +2119,15 @@ export class IngestionService {
             // Escribir archivo de log
             fs.writeFileSync(logFilePath, logLines.join('\n'), 'utf-8');
             logger.info(`📄 Log detallado guardado en: ${logFilePath}`);
-            logger.info(`📁 Ubicación del log completo del backend (Windows): ${path.join(this.dataFolder, 'logs')}`);
+            logger.info(`📁 Ubicación del log completo del backend (Windows): ${path.resolve(path.join(this.dataFolder, 'logs'))}`);
 
             // ✅ MEJORADO: Mostrar resumen detallado en consola con eventos de estabilidad
             logger.info('='.repeat(80));
             logger.info('📊 REPORTE DE INGESTA AUTOMÁTICA');
             logger.info('='.repeat(80));
+            if (orgNamesStr) {
+                logger.info(`🏢 Organizaciones procesadas: ${orgNamesStr}`);
+            }
             logger.info(`Archivos procesados: ${result.jobsProcessed}`);
             logger.info(`Archivos completados: ${result.jobsCompleted}`);
             logger.info(`Archivos fallidos: ${result.jobsFailed}`);
@@ -1889,6 +2139,35 @@ export class IngestionService {
             logger.info(`Grupos completados: ${gruposCompletados}`);
             logger.info(`Grupos fallidos: ${gruposFallidos}`);
             logger.info('');
+
+            // ✅ NUEVO: Resumen por organización en consola
+            const byOrgConsole = new Map<string, VehicleProcessingSummary[]>();
+            for (const summary of vehicleSummary) {
+                const orgId = summary.organizationId || 'unknown';
+                if (!byOrgConsole.has(orgId)) byOrgConsole.set(orgId, []);
+                byOrgConsole.get(orgId)!.push(summary);
+            }
+            if (byOrgConsole.size > 0) {
+                const orgIdToNameConsole = new Map<string, string>();
+                for (const org of await prisma.organization.findMany({
+                    where: { id: { in: Array.from(byOrgConsole.keys()).filter(id => id !== 'unknown') } },
+                    select: { id: true, name: true }
+                })) {
+                    orgIdToNameConsole.set(org.id, org.name);
+                }
+                logger.info('🏢 RESUMEN POR ORGANIZACIÓN');
+                for (const [orgId, summaries] of byOrgConsole.entries()) {
+                    const orgName = orgIdToNameConsole.get(orgId) || orgId;
+                    const sessionsCreated = summaries.reduce((s, v) => s + v.sessionsCreated, 0);
+                    const sessionsRejected = summaries.reduce((s, v) => s + v.sessionsRejected, 0);
+                    const sessionsOmitted = summaries.reduce((s, v) => s + (v.sessionsOmitted || 0), 0);
+                    const sessionsFailed = summaries.reduce((s, v) => s + v.sessionsFailed, 0);
+                    const vehiclesCount = new Set(summaries.map(v => v.vehicleId)).size;
+                    const filesProcessed = summaries.reduce((s, v) => s + v.filesProcessed, 0);
+                    logger.info(`  🏢 ${orgName}: ${vehiclesCount} vehículos, ${filesProcessed} archivos, ${sessionsCreated} sesiones creadas${sessionsRejected > 0 ? `, ${sessionsRejected} rechazadas` : ''}${sessionsOmitted > 0 ? `, ${sessionsOmitted} omitidas` : ''}${sessionsFailed > 0 ? `, ${sessionsFailed} fallidas` : ''}`);
+                }
+                logger.info('');
+            }
 
             // ✅ NUEVO: Resumen de eventos de estabilidad
             if (totalSesiones > 0) {

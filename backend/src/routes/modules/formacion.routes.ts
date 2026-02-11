@@ -4,8 +4,8 @@
  * Consolida:
  * - caseStudies.ts
  * - evaluations.ts
- * - students.ts
- * - studentExercises.ts
+ * - conductores.ts
+ * - conductorExercises.ts
  */
 
 import { Router } from 'express';
@@ -21,13 +21,13 @@ router.use(requireOrg);
 // Importar y consolidar rutas de formación
 import caseStudiesRoutes from '../caseStudies';
 import evaluationsRoutes from '../evaluations';
-import studentsRoutes from '../students';
-import studentExercisesRoutes from '../studentExercises';
+import conductoresRoutes from '../conductores';
+import conductorExercisesRoutes from '../conductorExercises';
 
 // Rutas consolidadas
 router.use('/case-studies', caseStudiesRoutes);
 router.use('/evaluations', evaluationsRoutes);
-router.use('/students', studentsRoutes);
-router.use('/student-exercises', studentExercisesRoutes);
+router.use('/conductores', conductoresRoutes);
+router.use('/conductor-exercises', conductorExercisesRoutes);
 
 export default router;

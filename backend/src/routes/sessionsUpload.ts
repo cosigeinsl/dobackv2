@@ -6,6 +6,7 @@ import path from 'path';
 import Joi from 'joi';
 import { SessionsUploadController } from '../controllers/SessionsUploadController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { validate } from '../middleware/validation';
 import { logger } from '../utils/logger';
 
@@ -77,6 +78,7 @@ router.get('/read-file-header', readFileHeader);
 router.get('/download-file', downloadFile);
 
 router.use(authenticate);
+router.use(requireOrg);
 
 router.post(
     '/upload',
@@ -94,13 +96,17 @@ router.post(
 router.delete('/:sessionId', async (req, res) => {
     try {
         const { sessionId } = req.params;
-        const { organizationId } = req.user!;
+        const organizationId = (req as any).orgId;
+
+        if (!organizationId) {
+            return res.status(400).json({ error: 'Organización no determinada' });
+        }
 
         // Verificar que la sesión pertenece a la organización del usuario
         const session = await prisma.session.findFirst({
             where: {
                 id: sessionId,
-                organizationId: organizationId || undefined
+                organizationId
             }
         });
 

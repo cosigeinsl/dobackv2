@@ -207,7 +207,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
             return sendUnauthorizedError(res, 'Usuario no autenticado');
         }
 
-        // Consulta con nombre de org (para menú demo / formación)
+        // Consulta con nombre de org y formacionHabilitada (para menú demo / formación)
         const userRow = await prisma.user.findUnique({
             where: { id: userId },
             select: {
@@ -219,7 +219,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 status: true,
                 createdAt: true,
                 updatedAt: true,
-                Organization: { select: { name: true } }
+                Organization: { select: { name: true, formacionHabilitada: true } }
             }
         });
 
@@ -238,6 +238,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 role: user.role,
                 organizationId: user.organizationId,
                 organizationName: Organization?.name ?? null,
+                formacionHabilitada: Organization?.formacionHabilitada ?? false,
                 status: user.status,
                 settings: {
                     language: 'es',
@@ -295,7 +296,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
 
         logger.info('🔄 Forzando actualización de perfil para usuario:', userId);
 
-        // Forzar recarga desde base de datos (incluye nombre de org para menú demo)
+        // Forzar recarga desde base de datos (incluye nombre de org y formacionHabilitada)
         const userRow = await prisma.user.findUnique({
             where: { id: userId },
             select: {
@@ -307,7 +308,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
                 status: true,
                 createdAt: true,
                 updatedAt: true,
-                Organization: { select: { id: true, name: true } }
+                Organization: { select: { id: true, name: true, formacionHabilitada: true } }
             }
         });
 
@@ -316,7 +317,11 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
         }
 
         const { Organization, ...user } = userRow;
-        const data = { ...user, organizationName: Organization?.name ?? null };
+        const data = {
+            ...user,
+            organizationName: Organization?.name ?? null,
+            formacionHabilitada: Organization?.formacionHabilitada ?? false
+        };
 
         logger.info('✅ Perfil actualizado forzosamente:', { email: user.email, role: user.role });
 

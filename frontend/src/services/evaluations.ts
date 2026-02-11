@@ -14,8 +14,8 @@ export interface Evaluation {
     id: string;
     sessionId: string;
     instructorId: string;
-    studentId?: string;
-    studentName?: string;
+    conductorId?: string;
+    conductorName?: string;
     score: number;
     status: 'aprobado' | 'mejorable' | 'suspendido';
     eventCount?: number;
@@ -34,8 +34,8 @@ export interface Evaluation {
 
 export interface CreateEvaluationData {
     sessionId: string;
-    studentName?: string;
-    studentId?: string;
+    conductorName?: string;
+    conductorId?: string;
     score: number;
     status: 'aprobado' | 'mejorable' | 'suspendido';
     eventCount?: number;
@@ -60,7 +60,7 @@ export interface UpdateEvaluationData {
 
 export interface EvaluationFilters {
     instructorId?: string;
-    studentId?: string;
+    conductorId?: string;
     status?: 'aprobado' | 'mejorable' | 'suspendido';
     minScore?: number;
     maxScore?: number;
@@ -80,7 +80,7 @@ export const evaluationsService = {
 
             const params = new URLSearchParams();
             if (filters?.instructorId) params.append('instructorId', filters.instructorId);
-            if (filters?.studentId) params.append('studentId', filters.studentId);
+            if (filters?.conductorId) params.append('conductorId', filters.conductorId);
             if (filters?.status) params.append('status', filters.status);
             if (filters?.minScore !== undefined) params.append('minScore', filters.minScore.toString());
             if (filters?.maxScore !== undefined) params.append('maxScore', filters.maxScore.toString());
@@ -191,13 +191,13 @@ export const evaluationsService = {
     },
 
     /**
-     * Obtener progreso de estudiante
+     * Obtener progreso de conductor
      */
-    async getStudentProgress(studentId: string): Promise<any> {
+    async getConductorProgress(conductorId: string): Promise<any> {
         try {
-            logger.info('📊 Obteniendo progreso de estudiante', { studentId });
+            logger.info('📊 Obteniendo progreso de conductor', { conductorId });
 
-            const response = await apiService.get(`/api/evaluations/student/${studentId}/progress`);
+            const response = await apiService.get(`/api/evaluations/conductor/${conductorId}/progress`);
 
             if (response.success) {
                 logger.info('✅ Progreso obtenido');

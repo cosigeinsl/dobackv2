@@ -99,7 +99,7 @@ model ArchivoSubido {
   lineasInvalidas     Int?     @default(0)
   porcentajeValido    Float?   @default(0.0)
   problemasDetectados Json?    @default("[]")
-  Session             Session? @relation(fields: [sessionId], references: [id])
+  Session             Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id])
 }
 
@@ -222,7 +222,7 @@ model AuditLog {
   sessionId      String?
 
   Organization Organization? @relation(fields: [organizationId], references: [id])
-  Session      Session?      @relation(fields: [sessionId], references: [id])
+  Session      Session?      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([decision])
   @@index([when(sort: Desc)])
@@ -245,7 +245,7 @@ model EjecucionEvento {
   updatedAt       DateTime
   AccionDisparada AccionDisparada[]
   GestorDeEvento  GestorDeEvento    @relation(fields: [eventId], references: [id])
-  Session         Session?          @relation(fields: [sessionId], references: [id])
+  Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle         Vehicle           @relation(fields: [vehicleId], references: [id])
   InformeGenerado InformeGenerado[]
 }
@@ -387,6 +387,7 @@ model GeofenceEvent {
   geofenceId     String
   vehicleId      String
   organizationId String
+  sessionId      String?
   type           GeofenceEventType
   status         GeofenceEventStatus @default(ACTIVE)
   timestamp      DateTime
@@ -400,9 +401,11 @@ model GeofenceEvent {
   updatedAt      DateTime
   Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
   Organization   Organization        @relation(fields: [organizationId], references: [id])
+  Session        Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
   Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
 
   @@index([geofenceId])
+  @@index([sessionId])
   @@index([organizationId])
   @@index([status])
   @@index([timestamp])
@@ -465,7 +468,7 @@ model GestorDeEvento {
   EventCondition        EventCondition[]
   EventoVariableVisible EventoVariableVisible[]
   User                  User                    @relation(fields: [createdById], references: [id])
-  Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: NoAction, onUpdate: NoAction, map: "fk_gestorevento_organization")
+  Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gestorevento_organization")
   GestorDeEventoVehicle GestorDeEventoVehicle[]
 }
 
@@ -526,7 +529,7 @@ model InformeGenerado {
   createdAt         DateTime         @default(now())
   updatedAt         DateTime
   EjecucionEvento   EjecucionEvento? @relation(fields: [ejecucionEventoId], references: [id])
-  Session           Session?         @relation(fields: [sessionId], references: [id])
+  Session           Session?         @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id])
   User              User             @relation(fields: [userId], references: [id])
   Vehicle           Vehicle?         @relation(fields: [vehicleId], references: [id])
@@ -728,6 +731,7 @@ model Organization {
   id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
   name                  String
   apiKey                String                  @unique
+  formacionHabilitada   Boolean                 @default(false)
   createdAt             DateTime                @default(now())
   updatedAt             DateTime
   AdvancedVehicleKPI    AdvancedVehicleKPI[]
@@ -756,8 +760,8 @@ model Organization {
   daily_kpi             daily_kpi[]
   evaluations           evaluations[]
   speed_violations      SpeedViolation[]
-  student_exercises     student_exercises[]
-  students              students[]
+  conductores           conductores[]
+  conductor_exercises   conductor_exercises[]
   Lens                  Lens[] // ✅ PLASMA: Lentes de interpretación de la organización
   AuditLog              AuditLog[] // ✅ PLASMA: Auditoría de decisiones de la organización
   KnowledgeDocument     KnowledgeDocument[] // Base de conocimiento por organización
@@ -994,6 +998,7 @@ model Session {
   id                         String                       @id @default(dbgenerated("gen_random_uuid()"))
   vehicleId                  String
   userId                     String
+  conductorId                String?                      @db.Uuid
   endTime                    DateTime?
   startTime                  DateTime
   createdAt                  DateTime                     @default(now())
@@ -1018,6 +1023,7 @@ model Session {
   DataQualityMetrics         DataQualityMetrics?
   EjecucionEvento            EjecucionEvento[]
   GpsMeasurement             GpsMeasurement[]
+  GeofenceEvent              GeofenceEvent[]
   InformeGenerado            InformeGenerado[]
   OperationalKey             OperationalKey[]
   ProcessingLog              ProcessingLog[]
@@ -1028,6 +1034,7 @@ model Session {
   Park                       Park?                        @relation(fields: [parkId], references: [id])
   User                       User                         @relation(fields: [userId], references: [id])
   Vehicle                    Vehicle                      @relation(fields: [vehicleId], references: [id])
+  conductores                conductores?                 @relation(fields: [conductorId], references: [id], onDelete: SetNull)
   Zone                       Zone?                        @relation(fields: [zoneId], references: [id])
   SessionProcessingReport    SessionProcessingReport?
   SessionUploadLog           SessionUploadLog[]
@@ -1082,7 +1089,7 @@ model SessionUploadLog {
   status    String
   error     String?
   source    String
-  Session   Session  @relation(fields: [sessionId], references: [id])
+  Session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   User      User     @relation(fields: [userId], references: [id])
 }
 
@@ -1140,7 +1147,7 @@ model SugerenciaIA {
   createdAt       DateTime          @default(now())
   updatedAt       DateTime
   InformeGenerado InformeGenerado[]
-  Session         Session?          @relation(fields: [sessionId], references: [id])
+  Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id])
 }
 
@@ -1173,15 +1180,15 @@ model User {
   ScheduledReport_ScheduledReport_userIdToUser          ScheduledReport[]   @relation("ScheduledReport_userIdToUser")
   Session                                               Session[]
   SessionUploadLog                                      SessionUploadLog[]
-  Organization                                          Organization?       @relation(fields: [organizationId], references: [id])
+  Organization                                          Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
   UserConfig                                            UserConfig?
   Vehicle                                               Vehicle[]
   ZoneAudit                                             ZoneAudit[]
   case_studies                                          case_studies[]
   evaluations                                           evaluations[]
-  student_exercises_student_exercises_reviewed_byToUser student_exercises[] @relation("student_exercises_reviewed_byToUser")
-  student_exercises_student_exercises_student_idToUser  student_exercises[] @relation("student_exercises_student_idToUser")
-  students                                              students[]
+  conductor_exercises_reviewed_byToUser conductor_exercises[] @relation("conductor_exercises_reviewed_byToUser")
+  conductor_exercises_conductor_idToUser conductor_exercises[] @relation("conductor_exercises_conductor_idToUser")
+  conductores                           conductores[]
 
   @@index([email])
   @@index([organizationId, role])
@@ -1355,14 +1362,14 @@ model case_studies {
   thumbnail_url     String?
   is_favorite       Boolean?            @default(false)
   created_by        String?
-  organization_id   String?
+  organization_id   String
   created_at        DateTime?           @default(now()) @db.Timestamp(6)
   updated_at        DateTime?           @default(now()) @db.Timestamp(6)
   correct_answers   Json?
   User              User?               @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  Organization      Organization?       @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Organization      Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   Session           Session?            @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  student_exercises student_exercises[]
+  conductor_exercises conductor_exercises[]
 
   @@index([created_by], map: "idx_case_studies_created_by")
   @@index([session_date(sort: Desc)], map: "idx_case_studies_date")
@@ -1438,30 +1445,30 @@ model error_events {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model evaluations {
-  id                String             @id @default(dbgenerated("(gen_random_uuid())::text"))
-  session_id        String
-  instructor_id     String
-  student_id        String?
-  student_name      String?            @db.VarChar(200)
-  score             Int
-  status            String             @db.VarChar(50)
-  event_count       Int?               @default(0)
-  duration          Int?
-  notes             String
-  rating            Int?
-  strong_points     String[]
-  improvement_areas String[]
-  vehicle_id        String?            @db.VarChar(50)
-  vehicle_name      String?            @db.VarChar(200)
-  session_date      DateTime?          @db.Timestamp(6)
-  organization_id   String
-  created_at        DateTime?          @default(now()) @db.Timestamp(6)
-  updated_at        DateTime?          @default(now()) @db.Timestamp(6)
-  exercise_id       String?
-  student_exercises student_exercises? @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
-  User              User               @relation(fields: [instructor_id], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  Organization      Organization       @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Session           Session            @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  session_id          String
+  instructor_id       String
+  conductor_id        String?
+  conductor_name      String?             @db.VarChar(200)
+  score               Int
+  status              String             @db.VarChar(50)
+  event_count         Int?                @default(0)
+  duration            Int?
+  notes               String
+  rating              Int?
+  strong_points       String[]
+  improvement_areas   String[]
+  vehicle_id          String?             @db.VarChar(50)
+  vehicle_name        String?             @db.VarChar(200)
+  session_date        DateTime?           @db.Timestamp(6)
+  organization_id     String
+  created_at          DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at          DateTime?            @default(now()) @db.Timestamp(6)
+  exercise_id         String?
+  conductor_exercises conductor_exercises? @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
+  User                User                @relation(fields: [instructor_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
+  Organization        Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session             Session             @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([session_date], map: "idx_evaluations_date")
   @@index([instructor_id], map: "idx_evaluations_instructor")
@@ -1687,55 +1694,55 @@ model stability_events {
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model student_badges {
-  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  student_id        String    @db.Uuid
-  badge_code        String    @db.VarChar(50)
-  badge_name        String    @db.VarChar(100)
+model conductor_badges {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conductor_id      String       @db.Uuid
+  badge_code        String       @db.VarChar(50)
+  badge_name        String       @db.VarChar(100)
   badge_description String?
-  badge_icon        String?   @db.VarChar(50)
-  badge_category    String?   @db.VarChar(50)
-  earned_at         DateTime? @default(now()) @db.Timestamp(6)
+  badge_icon        String?      @db.VarChar(50)
+  badge_category    String?      @db.VarChar(50)
+  earned_at         DateTime?    @default(now()) @db.Timestamp(6)
   session_id        String?
-  students          students  @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conductores       conductores  @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@unique([student_id, badge_code], map: "student_badges_unique")
-  @@index([badge_code], map: "idx_student_badges_code")
-  @@index([student_id], map: "idx_student_badges_student")
+  @@unique([conductor_id, badge_code], map: "conductor_badges_unique")
+  @@index([badge_code], map: "idx_conductor_badges_code")
+  @@index([conductor_id], map: "idx_conductor_badges_conductor")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model student_exercises {
-  id                                       String        @id @default(dbgenerated("(gen_random_uuid())::text"))
-  case_study_id                            String
-  student_id                               String?
-  student_name                             String?       @db.VarChar(200)
-  identified_events                        String[]
-  identified_issues                        String[]
-  status                                   String?       @default("pending") @db.VarChar(50)
-  organization_id                          String
-  submitted_at                             DateTime?     @default(now()) @db.Timestamp(6)
-  reviewed_at                              DateTime?     @db.Timestamp(6)
-  reviewed_by                              String?
-  created_at                               DateTime?     @default(now()) @db.Timestamp(6)
-  updated_at                               DateTime?     @default(now()) @db.Timestamp(6)
-  evaluations                              evaluations[]
-  case_studies                             case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Organization                             Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  User_student_exercises_reviewed_byToUser User?         @relation("student_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onDelete: NoAction, onUpdate: NoAction)
-  User_student_exercises_student_idToUser  User?         @relation("student_exercises_student_idToUser", fields: [student_id], references: [id], onUpdate: NoAction)
+model conductor_exercises {
+  id                                String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  case_study_id                     String
+  conductor_id                      String?
+  conductor_name                    String?       @db.VarChar(200)
+  identified_events                 String[]
+  identified_issues                 String[]
+  status                            String?       @default("pending") @db.VarChar(50)
+  organization_id                  String
+  submitted_at                      DateTime?     @default(now()) @db.Timestamp(6)
+  reviewed_at                       DateTime?     @db.Timestamp(6)
+  reviewed_by                       String?
+  created_at                        DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at                        DateTime?     @default(now()) @db.Timestamp(6)
+  evaluations                      evaluations[]
+  case_studies                      case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Organization                      Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  User_reviewed_by                  User?         @relation("conductor_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
+  User_conductor_id                 User?         @relation("conductor_exercises_conductor_idToUser", fields: [conductor_id], references: [id], onUpdate: NoAction)
 
-  @@index([case_study_id], map: "idx_student_exercises_case")
-  @@index([organization_id], map: "idx_student_exercises_org")
-  @@index([status], map: "idx_student_exercises_status")
-  @@index([submitted_at(sort: Desc)], map: "idx_student_exercises_submitted")
+  @@index([case_study_id], map: "idx_conductor_exercises_case")
+  @@index([organization_id], map: "idx_conductor_exercises_org")
+  @@index([status], map: "idx_conductor_exercises_status")
+  @@index([submitted_at(sort: Desc)], map: "idx_conductor_exercises_submitted")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model student_progress {
+model conductor_progress {
   id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  student_id         String    @unique(map: "student_progress_unique") @db.Uuid
+  conductor_id       String    @unique(map: "conductor_progress_unique") @db.Uuid
   total_hours        Decimal?  @default(0) @db.Decimal(8, 2)
   total_km           Decimal?  @default(0) @db.Decimal(10, 2)
   total_sessions     Int?      @default(0)
@@ -1752,40 +1759,41 @@ model student_progress {
   first_session_date DateTime? @db.Timestamp(6)
   last_session_date  DateTime? @db.Timestamp(6)
   updated_at         DateTime? @default(now()) @db.Timestamp(6)
-  students           students  @relation(fields: [student_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conductores        conductores @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([average_score], map: "idx_student_progress_score")
-  @@index([student_id], map: "idx_student_progress_student")
+  @@index([average_score], map: "idx_conductor_progress_score")
+  @@index([conductor_id], map: "idx_conductor_progress_conductor")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
-model students {
-  id               String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name             String            @db.VarChar(200)
-  email            String?           @db.VarChar(200)
-  phone            String?           @db.VarChar(50)
-  dni              String?           @db.VarChar(20)
-  license_type     String?           @db.VarChar(50)
-  license_number   String?           @db.VarChar(50)
-  license_expiry   DateTime?         @db.Date
-  status           String?           @default("activo") @db.VarChar(50)
-  level            String?           @default("novato") @db.VarChar(50)
-  notes            String?
-  photo_url        String?
-  organization_id  String
-  instructor_id    String?
-  created_at       DateTime?         @default(now()) @db.Timestamp(6)
-  updated_at       DateTime?         @default(now()) @db.Timestamp(6)
-  student_badges   student_badges[]
-  student_progress student_progress?
-  User             User?             @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
-  Organization     Organization      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+model conductores {
+  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String             @db.VarChar(200)
+  email              String?            @db.VarChar(200)
+  phone              String?            @db.VarChar(50)
+  dni                String?            @db.VarChar(20)
+  license_type       String?            @db.VarChar(50)
+  license_number     String?            @db.VarChar(50)
+  license_expiry     DateTime?          @db.Date
+  status             String?           @default("activo") @db.VarChar(50)
+  level              String?           @default("novato") @db.VarChar(50)
+  notes              String?
+  photo_url          String?
+  organization_id    String
+  instructor_id      String?
+  created_at         DateTime?         @default(now()) @db.Timestamp(6)
+  updated_at         DateTime?         @default(now()) @db.Timestamp(6)
+  conductor_badges   conductor_badges[]
+  conductor_progress conductor_progress?
+  Session           Session[]
+  User               User?             @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
+  Organization       Organization      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
-  @@index([instructor_id], map: "idx_students_instructor")
-  @@index([level], map: "idx_students_level")
-  @@index([organization_id], map: "idx_students_org")
-  @@index([status], map: "idx_students_status")
+  @@index([instructor_id], map: "idx_conductores_instructor")
+  @@index([level], map: "idx_conductores_level")
+  @@index([organization_id], map: "idx_conductores_org")
+  @@index([status], map: "idx_conductores_status")
 }
 
 model web_vitals {

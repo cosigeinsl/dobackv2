@@ -10,7 +10,7 @@
  * 
  * REGLAS:
  * - Requiere que `authenticate` se haya ejecutado antes
- * - ADMIN: Puede acceder a cualquier organización (si se especifica en query/body)
+ * - ADMIN: Puede acceder a cualquier organización (si se especifica en query/body o header X-Organization-ID)
  * - MANAGER/USER: Solo puede acceder a su propia organización
  * - Siempre asigna `req.orgId` para uso downstream
  *
@@ -82,9 +82,10 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
             });
         }
 
-        // 3. Verificar si se solicita otra organización (solo en query o body)
-        const requestedOrgId = (req.query.organizationId as string) || 
-                              (req.body?.organizationId as string);
+        // 3. Verificar si se solicita otra organización (query, body o header X-Organization-ID)
+        const requestedOrgId = (req.query.organizationId as string) ||
+                              (req.body?.organizationId as string) ||
+                              (req.get('x-organization-id') as string);
 
         // 4. Determinar orgId final según rol
         let finalOrgId: string;

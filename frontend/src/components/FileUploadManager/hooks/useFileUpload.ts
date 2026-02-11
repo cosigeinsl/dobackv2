@@ -11,6 +11,7 @@ import { useRef, useState } from 'react';
 import { FEATURE_FLAGS, isFeatureEnabled } from '../../../config/features';
 import { apiService } from '../../../services/api';
 import { logger } from '../../../utils/logger';
+import { transformUploadUnifiedResponse } from '../../../hooks/useFileUpload';
 
 export interface UploadedFile {
     name: string;
@@ -110,13 +111,14 @@ export function useFileUpload() {
                 formData.append('files', file);
             });
 
-            const response = await apiService.post('/api/upload/multiple', formData, {
+            const response = await apiService.post<any>('/api/upload-unified/unified', formData, {
                 headers: { 'Content-Type': 'multipart/form-data' },
                 timeout: FEATURE_FLAGS.uploadTimeoutMs
             });
 
             if (response.success) {
-                setUploadResult(response.data as UploadResult);
+                const transformed = transformUploadUnifiedResponse(response, selectedFiles.length);
+                setUploadResult(transformed);
                 setSelectedFiles([]);
                 if (fileInputRef.current) {
                     fileInputRef.current.value = '';

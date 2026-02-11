@@ -1448,6 +1448,7 @@ export class ObservabilityController {
                 can: 0,
                 rotativo: 0,
                 estabilidad: 0,
+                geofenceEvents: 0,
                 operationalKeys: 0,
                 dataQualityMetrics: 0,
                 speedViolations: 0,
@@ -1481,6 +1482,12 @@ export class ObservabilityController {
                     where: { sessionId: { in: sessionIds } }
                 });
                 deletedCounts.segments = seg.count;
+
+                // 3b. Eliminar GeofenceEvent (vinculados por organizationId, no por Session)
+                const gfe = await tx.geofenceEvent.deleteMany({
+                    where: { organizationId: orgId }
+                });
+                deletedCounts.geofenceEvents = gfe.count;
 
                 // 4. Eliminar OperationalKeys (dependen de Session)
                 try {

@@ -24,6 +24,7 @@ import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import FormControl from '@mui/material/FormControl';
+import FormControlLabel from '@mui/material/FormControlLabel';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
@@ -32,6 +33,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Paper from '@mui/material/Paper';
 import Select from '@mui/material/Select';
 import Snackbar from '@mui/material/Snackbar';
+import Switch from '@mui/material/Switch';
 import Stack from '@mui/material/Stack';
 import Tab from '@mui/material/Tab';
 import Table from '@mui/material/Table';
@@ -89,6 +91,7 @@ interface Department {
     vehicleCount: number;
     userCount: number;
     status: 'active' | 'inactive';
+    formacionHabilitada?: boolean;
 }
 
 interface SystemStats {
@@ -186,7 +189,8 @@ const UnifiedAdmin: React.FC = () => {
                 manager: '-',
                 vehicleCount: 0,
                 userCount: 0,
-                status: 'active' as const
+                status: 'active' as const,
+                formacionHabilitada: o.formacionHabilitada ?? false
             }));
 
             setUsers(mappedUsers);
@@ -297,6 +301,19 @@ const UnifiedAdmin: React.FC = () => {
         } catch (error) {
             logger.error('Error eliminando vehículo:', error);
             setError('Error al eliminar el vehículo');
+        }
+    };
+
+    const handleFormacionToggle = async (deptId: string, formacionHabilitada: boolean) => {
+        try {
+            await AdminAPI.updateOrganization(deptId, { formacionHabilitada });
+            setDepartments(prev =>
+                prev.map(d => (d.id === deptId ? { ...d, formacionHabilitada } : d))
+            );
+            setSuccess(formacionHabilitada ? 'Formación habilitada' : 'Formación deshabilitada');
+        } catch (err) {
+            logger.error('Error actualizando formación:', err);
+            setError('Error al actualizar formación');
         }
     };
 
@@ -748,13 +765,26 @@ const UnifiedAdmin: React.FC = () => {
                                             </Typography>
                                         </Stack>
 
-                                        <Stack direction="row" spacing={1}>
+                                        <Stack direction="row" spacing={1} sx={{ mb: 2 }}>
                                             <Chip
                                                 label={dept.status === 'active' ? 'Activo' : 'Inactivo'}
                                                 size="small"
                                                 color={dept.status === 'active' ? 'success' : 'default'}
                                             />
                                         </Stack>
+
+                                        <FormControlLabel
+                                            control={
+                                                <Switch
+                                                    checked={dept.formacionHabilitada ?? false}
+                                                    onChange={(_, checked) =>
+                                                        handleFormacionToggle(dept.id, checked)
+                                                    }
+                                                    color="primary"
+                                                />
+                                            }
+                                            label="Formación habilitada"
+                                        />
                                     </CardContent>
                                 </Card>
                             </Grid>

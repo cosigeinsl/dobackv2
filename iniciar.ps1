@@ -542,9 +542,10 @@ Write-Host "  Backend API: http://localhost:$backendPort" -ForegroundColor White
 Write-Host "  Swagger UI: http://localhost:$backendPort/api-docs/" -ForegroundColor White
 Write-Host "  Backend Health: http://localhost:$backendPort/health" -ForegroundColor Gray
 Write-Host ""
-Write-Host "Credenciales de login (si ejecutaste seed/initial):" -ForegroundColor Yellow
-Write-Host "  admin@cosigein.com / admin123" -ForegroundColor Gray
-Write-Host "  admin@demo.com / admin123   |   manager@demo.com / admin123" -ForegroundColor Gray
+Write-Host "Credenciales de login (si ejecutaste seed):" -ForegroundColor Yellow
+Write-Host "  CMadrid:    admin@cmadrid.com / admin123   |   manager@cmadrid.com / admin123" -ForegroundColor Gray
+Write-Host "  Demo:       admin@demo.com / admin123   |   manager@demo.com / admin123" -ForegroundColor Gray
+Write-Host "  Formación: admin@formacion.com / admin123   |   manager@formacion.com / admin123" -ForegroundColor Gray
 Write-Host "  (Pruebas: usuario@pruebas.com / user123 si usaste createTestOrganization)" -ForegroundColor DarkGray
 Write-Host ""
 Write-Host "Ventanas PowerShell abiertas:" -ForegroundColor Yellow

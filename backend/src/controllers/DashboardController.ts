@@ -22,7 +22,7 @@ export class DashboardController {
                 });
             }
 
-            logger.info('Obteniendo estadísticas del dashboard para organización:', organizationId);
+            logger.info(`Obteniendo estadísticas del dashboard para organización: ${organizationId}`);
             const stats = await this.dashboardService.getDashboardStats(organizationId);
 
             logger.info('Estadísticas obtenidas exitosamente');
@@ -58,7 +58,7 @@ export class DashboardController {
                 });
             }
 
-            logger.info('Obteniendo estadísticas de vehículos para organización:', organizationId);
+            logger.info(`Obteniendo estadísticas de vehículos para organización: ${organizationId}`);
             const stats = await this.dashboardService.getVehicleStats(organizationId);
 
             logger.info('Estadísticas de vehículos obtenidas exitosamente');
@@ -89,7 +89,7 @@ export class DashboardController {
                 });
             }
 
-            logger.info('Obteniendo sesiones recientes para organización:', organizationId);
+            logger.info(`Obteniendo sesiones recientes para organización: ${organizationId}`);
             const sessions = await this.dashboardService.getRecentSessions(organizationId, limit);
 
             logger.info('Sesiones recientes obtenidas exitosamente');

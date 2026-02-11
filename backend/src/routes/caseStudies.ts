@@ -16,6 +16,7 @@
 import { Request, Response, Router } from 'express';
 import pool from '../config/database';
 import { authenticate } from '../middleware/auth';
+import { requireFormacion } from '../middleware/requireFormacion';
 import { requireOrg } from '../middleware/requireOrg';
 import { CaseStudyService } from '../services/CaseStudyService';
 import { logger } from '../utils/logger';
@@ -23,9 +24,10 @@ import { logger } from '../utils/logger';
 const router = Router();
 const caseStudyService = new CaseStudyService(pool);
 
-// Middleware de autenticación y organización para todas las rutas
+// Middleware de autenticación, organización y formación habilitada
 router.use(authenticate);
 router.use(requireOrg);
+router.use(requireFormacion);
 
 /**
  * GET /api/case-studies/stats

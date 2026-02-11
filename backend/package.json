@@ -14,8 +14,21 @@
     "prisma:generate": "prisma generate --schema=../prisma/schema.prisma",
     "prisma:migrate": "prisma migrate dev",
     "prisma:studio": "prisma studio",
+    "prisma:seed": "ts-node prisma/seed.ts",
     "test:smtp": "node scripts/test-smtp.js",
-    "check-user-role": "node scripts/check-user-role.js"
+    "check-user-role": "node scripts/check-user-role.js",
+    "clean-all-org-data": "ts-node -r tsconfig-paths/register src/scripts/clean-all-org-data.ts",
+    "delete-orgs-except-allowed": "ts-node --transpile-only src/scripts/delete-orgs-except-allowed.ts",
+    "restore-vehicles-parks": "ts-node --transpile-only src/scripts/restore-vehicles-parks-alcobendas.ts",
+    "clean-all-sessions-global": "ts-node --transpile-only src/scripts/clean-all-sessions-global.ts",
+    "audit:case-studies-org": "ts-node --transpile-only scripts/audit-case-studies-org.ts",
+    "audit:bbdd-completa": "ts-node --transpile-only scripts/audit-bbdd-completa.ts",
+    "audit:schema-consistency": "ts-node --transpile-only scripts/audit-schema-consistency.ts",
+    "validate:post-upload": "ts-node --transpile-only scripts/validate-post-upload.ts",
+    "maintenance:analyze-stale": "ts-node --transpile-only scripts/run-analyze-stale-tables.ts"
+  },
+  "prisma": {
+    "seed": "ts-node prisma/seed.ts"
   },
   "keywords": [
     "dobacksoft",
