@@ -7,6 +7,8 @@
  */
 
 import path from 'path';
+
+const normalizePathFromEnv = (value: string): string => value.trim().replace(/[\/]+$/, '');
 // No importar env aquí para evitar dependencia circular - usar process.env directamente
 
 /**
@@ -19,11 +21,11 @@ export const getDataDir = (): string => {
     // Acceder directamente a process.env para evitar problemas de importación circular
     const dataDir = process.env.DATA_DIR;
     if (dataDir) {
-        return dataDir;
+        return normalizePathFromEnv(dataDir);
     }
     
-    // Por defecto, usar ruta relativa (Windows desarrollo)
-    return path.join(__dirname, '../../data/datosDoback/CMadrid');
+    // Por defecto, usar cwd del proceso para evitar rutas incorrectas en build (dist/)
+    return path.join(process.cwd(), 'data', 'datosDoback', 'CMadrid');
 };
 
 /**
@@ -41,11 +43,11 @@ export const getDatosDobackPath = (): string => {
     const dataDir = process.env.DATA_DIR;
     if (dataDir) {
         // Si DATA_DIR es /home/doback/datosDoback/CMadrid, quitar /CMadrid
-        return dataDir.replace(/\/CMadrid\/?$/, '');
+        return normalizePathFromEnv(dataDir).replace(/\/CMadrid\/?$/, '');
     }
     
-    // Por defecto, usar ruta relativa
-    return path.join(__dirname, '../../data/datosDoback');
+    // Por defecto, usar cwd del proceso para evitar rutas incorrectas en build (dist/)
+    return path.join(process.cwd(), 'data', 'datosDoback');
 };
 
 /**
@@ -55,7 +57,7 @@ export const getIngestionDataFolder = (): string => {
     // Acceder directamente a process.env para evitar problemas de importación circular
     const ingestionFolder = process.env.INGESTION_DATA_FOLDER;
     if (ingestionFolder) {
-        return ingestionFolder;
+        return normalizePathFromEnv(ingestionFolder);
     }
     
     // Por defecto, usar datosDoback (sin CMadrid)
@@ -75,4 +77,3 @@ export const getCMadridFilePath = (relativePath: string): string => {
 export const getDatosDobackFilePath = (relativePath: string): string => {
     return path.join(getDatosDobackPath(), relativePath);
 };
-
