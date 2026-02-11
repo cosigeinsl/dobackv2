@@ -6,6 +6,10 @@ name: Deploy to Production
 on:
   push:
     branches: [ main ]
+  # Ejecutar deploy también al cerrar PR mergeado hacia main
+  pull_request:
+    branches: [ main ]
+    types: [opened, synchronize, reopened, closed]
   # Permitir ejecución manual desde GitHub
   workflow_dispatch:
 
@@ -19,6 +23,7 @@ jobs:
   build:
     name: 🏗️ Build
     runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged == true))
     # Necesitamos permisos sudo para instalar Node.js
     
     steps:
@@ -70,6 +75,7 @@ jobs:
     name: 🚀 Deploy a Producción
     runs-on: ubuntu-latest
     needs: build
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged == true))
     environment:
       name: srv844849.hstgr.cloud
     

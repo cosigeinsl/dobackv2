@@ -53,6 +53,9 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:5174}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
+      # Ruta de datos para producción en host Ubuntu (ajustable por .env)
+      DATA_DIR: ${DATA_DIR:-/home/doback/datosDoback/CMadrid}
+      INGESTION_DATA_FOLDER: ${INGESTION_DATA_FOLDER:-/home/doback/datosDoback}
     env_file:
       - .env
     depends_on:
@@ -70,6 +73,8 @@ services:
     restart: unless-stopped
     ports:
       - "9998:9998"
+    volumes:
+      - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:ro
 
   frontend:
     build:
