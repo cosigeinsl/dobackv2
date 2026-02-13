@@ -23,16 +23,18 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import html2canvas from 'html2canvas';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../../components/debug/OperationalTimelinePlayer';
 import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
 import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
 import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
-import { useFormacionReport } from '../../hooks/useFormacionReport';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -141,22 +143,96 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { generateReport, isGenerating } = useFormacionReport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { getOptions } = usePDFExportOptions();
+
+    const captureComparisonMap = async (): Promise<string | undefined> => {
+        try {
+            const mapElement = document.querySelector('.comparison-shared-map .leaflet-container') as HTMLElement | null;
+            if (!mapElement) return undefined;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const canvas = await html2canvas(mapElement, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                allowTaint: true
+            });
+            return canvas.toDataURL('image/png');
+        } catch (error) {
+            logger.warn('No se pudo capturar mapa del comparador, se usará placeholder', { error });
+            return undefined;
+        }
+    };
 
     // Registrar función de exportación PDF para GlobalFiltersBar
     useEffect(() => {
         const handleExportPDF = async () => {
-            if (!sessionA?.sessionId || !sessionB?.sessionId) {
-                logger.warn('Comparador: no hay ambas sesiones seleccionadas para exportar PDF');
+            if (!sessionA?.sessionId || !sessionB?.sessionId || !primaryTimelineData || !comparisonTimelineData) {
+                logger.warn('Comparador: faltan datos para exportar PDF dual');
                 return;
             }
+
+            const options = getOptions();
+            const safe = (value: any, fallback: string = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
+
+            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
+                const metrics = timelineData?.officialMetrics || {};
+                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    type: e.type || e.tipo || 'N/D',
+                    severity: e.severity || e.severidad || 'leve',
+                    si: Number(e.si ?? e.details?.si ?? 0)
+                }));
+                const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    speed: Number(e.speed ?? e.velocidad ?? 0),
+                    limit: Number(e.speedLimit ?? e.limite ?? 0),
+                    excess: Number((e.speed ?? e.velocidad ?? 0) - (e.speedLimit ?? e.limite ?? 0)),
+                    roadType: e.roadType || e.tipoVia || 'N/D'
+                }));
+                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    action: e.type || 'N/D',
+                    geofenceName: e.geofenceName || 'N/D'
+                }));
+
+                return {
+                    label,
+                    sessionId: session.sessionId,
+                    vehicleName: safe(session.vehicleName),
+                    date: safe(session.date),
+                    startTime: timelineData?.timeline?.[0]?.timestamp || session.date,
+                    endTime: timelineData?.timeline?.[timelineData.timeline.length - 1]?.timestamp || session.date,
+                    duration: safe(metrics?.durationFormatted || metrics?.totalDuration || metrics?.duracionFormateada || 'N/D'),
+                    metrics: {
+                        distance: Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? 0),
+                        durationSeconds: Number(metrics?.totalDurationSeconds ?? metrics?.durationSeconds ?? 0),
+                        avgSpeed: Number(metrics?.avgSpeed ?? 0),
+                        maxSpeed: Number(metrics?.maxSpeed ?? 0),
+                        rotativoPercentage: Number(metrics?.rotativoPercentage ?? 0),
+                        totalEvents: stabilityEvents.length + speedViolations.length + geofenceEvents.length,
+                        stabilityEvents: stabilityEvents.length,
+                        speedViolations: speedViolations.length
+                    },
+                    events: { stabilityEvents, speedViolations, geofenceEvents },
+                    routePoints: (timelineData?.ruta?.puntos || []).map((p: any) => ({ lat: p.lat, lng: p.lon }))
+                };
+            };
+
             setIsExporting(true);
             try {
-                await generateReport('comparison', [sessionA.sessionId, sessionB.sessionId], 'pdf');
-                logger.info('PDF del comparador generado exitosamente');
+                const mapImage = options.includeMaps ? await captureComparisonMap() : undefined;
+                await enhancedPDFExportService.generateDualComparatorReport({
+                    sessionA: buildSessionPayload('A', sessionA, primaryTimelineData),
+                    sessionB: buildSessionPayload('B', sessionB, comparisonTimelineData),
+                    mapImage,
+                    exportOptions: options,
+                    generatedAt: new Date()
+                });
+                logger.info('PDF premium del comparador generado exitosamente');
             } catch (err) {
-                logger.error('Error generando PDF del comparador', { error: err });
+                logger.error('Error generando PDF premium del comparador', { error: err });
                 throw err;
             } finally {
                 setIsExporting(false);
@@ -164,7 +240,7 @@ export const ComparisonPage: React.FC = () => {
         };
         registerExportFunction(handleExportPDF);
         return () => unregisterExportFunction();
-    }, [sessionA?.sessionId, sessionB?.sessionId, registerExportFunction, unregisterExportFunction, setIsExporting, generateReport]);
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
 
     // Cargar sesión A inicial si viene en la URL
     useEffect(() => {
@@ -670,7 +746,7 @@ export const ComparisonPage: React.FC = () => {
                             }
                         }}>
                             {/* MAPA COMPARTIDO ARRIBA */}
-                            <Box sx={{
+                            <Box className="comparison-shared-map" sx={{
                                 width: '100%',
                                 height: '30vh',
                                 minHeight: 250,
