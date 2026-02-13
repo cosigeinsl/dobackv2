@@ -1,13 +1,14 @@
 /**
  * 📈 SERVICIO DE ACTIVIDAD DE KPIs
- * 
+ *
  * Calcula métricas de actividad: distancia, tiempo de conducción, rotativo, emergencias.
- * 
+ * ✅ FASE 1: km_total, driving_hours, average_speed desde DailySummaryUnifiedService.
+ *
  * @version 1.0 - Refactor Profundo 2026-01-05
  */
 
 import { DurationMap, formatDuration } from '../KPIsCalculatorService';
-import { calculateDailySummariesForKPIs } from '../KPIsCalculatorService';
+import { getDailySummaryUnified } from '../DailySummaryUnifiedService';
 import { kpisRepository } from '../../repositories/KPIsRepository';
 import { calculateDistanceFromGPS } from '../../utils/distanceCalculator';
 import { createLogger } from '../../utils/logger';
@@ -44,29 +45,37 @@ export class KPIActivityService {
     async computeActivity(params: ActivityParams): Promise<ActivityResult> {
         const { organizationId, sessionIds, vehicleIds, dateFrom, dateToExclusive, durations, movementSeconds, timeOutside } = params;
 
-        // 1. Calcular distancia desde daily-summary validado
+        // 1. ✅ FASE 1: Métricas unificadas desde DailySummaryUnifiedService (Panel/Visor/Sesiones)
         let kmTotal = 0;
-        let drivingSeconds = timeOutside; // Usar tiempo fuera de parque como tiempo de operación
+        let drivingSeconds = 0;
+        let averageSpeed = 0;
 
         try {
-            const dailySummaries = await calculateDailySummariesForKPIs({
-                organizationId,
+            const { totals } = await getDailySummaryUnified({
+                orgId: organizationId,
                 vehicleIds,
-                dateFrom,
-                dateToExclusive,
                 sessionIds
             });
 
-            kmTotal = dailySummaries.reduce((sum, d) => sum + (d.totalDistanceKm || 0), 0);
+            kmTotal = totals.totalDistanceKm;
+            drivingSeconds = totals.totalDurationSeconds;
+            averageSpeed = totals.avgSpeed;
 
-            logger.info('✅ Distancia desde daily-summary validado', {
+            logger.info('✅ Métricas desde DailySummaryUnifiedService', {
                 kmTotal: Math.round(kmTotal * 10) / 10,
-                daysCount: dailySummaries.length
+                drivingSeconds,
+                averageSpeed
             });
-        } catch (dailySummaryError: any) {
-            logger.warn('⚠️ Error obteniendo daily-summary, usando fallback GPS', {
-                error: dailySummaryError?.message
+        } catch (unifiedError: unknown) {
+            const err = unifiedError as { message?: string };
+            logger.warn('⚠️ Error obteniendo DailySummaryUnified, usando fallback', {
+                error: err?.message
             });
+            drivingSeconds = timeOutside;
+        }
+
+        if (drivingSeconds <= 0) {
+            drivingSeconds = timeOutside;
         }
 
         // 2. Fallback: calcular desde GPS si no hay distancia
@@ -184,11 +193,12 @@ export class KPIActivityService {
             emergencyDepartures = params.counts[2] || 0;
         }
 
-        // 5. Calcular velocidad promedio y porcentaje rotativo
+        // 5. Velocidad promedio: usar la del unified service si está disponible, si no calcular
         const speedSeconds = movementSeconds > 0 ? movementSeconds : drivingSeconds;
-        const averageSpeed = speedSeconds > 0 && kmTotal > 0
+        const computedAverageSpeed = speedSeconds > 0 && kmTotal > 0
             ? kmTotal / (speedSeconds / 3600)
             : 0;
+        const finalAverageSpeed = averageSpeed > 0 ? averageSpeed : computedAverageSpeed;
 
         const tiempoConRotativoSeg = durations[2] + durations[3];
         const tiempoFueraParque = tiempoConRotativoSeg + durations[5];
@@ -216,8 +226,8 @@ export class KPIActivityService {
             rotativo_on_seconds: Math.round(rotativoSeconds),
             rotativo_on_percentage: Math.round(rotativoPercentage * 10) / 10,
             rotativo_on_formatted: formatDuration(rotativoSeconds),
-            emergency_departures: emergencyDepartures, // ✅ CORRECCIÓN: Usar la variable correcta (camelCase)
-            average_speed: Math.round(averageSpeed * 10) / 10
+            emergency_departures: emergencyDepartures,
+            average_speed: Math.round(finalAverageSpeed * 10) / 10
         };
     }
 }

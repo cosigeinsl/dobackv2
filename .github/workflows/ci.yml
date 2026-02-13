@@ -34,6 +34,10 @@ jobs:
       working-directory: ./backend
       run: npm ci
       
+    - name: 🗄️ Generar Prisma Client (requerido antes de build)
+      working-directory: ./backend
+      run: npx prisma generate --schema=../prisma/schema.prisma
+      
     - name: 🔍 Lint Backend
       working-directory: ./backend
       run: npm run lint || echo "⚠️ Lint no configurado"
