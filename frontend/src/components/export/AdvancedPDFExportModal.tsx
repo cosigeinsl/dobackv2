@@ -125,11 +125,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             // Puntos Negros
             setOptions({
                 includeKPIs: true,
-                includeCharts: true,
+                includeCharts: false,
                 includeMaps: true,
                 includeEvents: true,
                 includeTables: true,
-                includeAllEvents: true, // Ranking completo
+                includeAllEvents: false, // Ranking completo
                 includeOperationalKeys: false,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
@@ -138,11 +138,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             // Velocidad
             setOptions({
                 includeKPIs: true,
-                includeCharts: true,
+                includeCharts: false,
                 includeMaps: true,
                 includeEvents: true,
                 includeTables: true,
-                includeAllEvents: true, // Todos los excesos
+                includeAllEvents: false, // Todos los excesos
                 includeOperationalKeys: false,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
@@ -164,11 +164,11 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             // Comparador
             setOptions({
                 includeKPIs: true,
-                includeCharts: true,
+                includeCharts: false,
                 includeMaps: true,
                 includeEvents: true,
                 includeTables: true,
-                includeAllEvents: true,
+                includeAllEvents: false,
                 includeOperationalKeys: false,
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
@@ -290,6 +290,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             return 'Velocidad: Análisis completo de excesos de velocidad con todos los detalles.';
         } else if (path === '/dashboard/sesiones' || path === '/dashboard/visor-operativo' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo') {
             return 'Visor Operativo: Análisis completo del día con mapa día completo y análisis de cada salida.';
+        } else if (path === '/formacion/comparador') {
+            return 'Comparador Dual: incluye resumen ejecutivo, mapa comparado y tablas de eventos para sesión A y B.';
         } else {
             return 'Panel de Control: Reporte completo con todos los KPIs, claves operacionales y eventos.';
         }
@@ -304,7 +306,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         const isPuntosNegros = path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros';
         const isVelocidad = path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad';
         const isSesiones = path === '/dashboard/sesiones' || path === '/dashboard/visor-operativo' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo';
-        const isPanelControl = !isEstadosTiempos && !isPuntosNegros && !isVelocidad && !isSesiones;
+        const isComparador = path === '/formacion/comparador';
+        const isPanelControl = !isEstadosTiempos && !isPuntosNegros && !isVelocidad && !isSesiones && !isComparador;
 
         return {
             showKPIs: true, // Siempre visible
@@ -315,7 +318,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             showTables: true, // Siempre visible
             showOperationalKeys: isPanelControl || isEstadosTiempos,
             showFullDayMap: isSesiones,
-            showSessionAnalysis: isSesiones // Visor Operativo / Sesiones
+            showSessionAnalysis: isSesiones && !isComparador // Visor Operativo / Sesiones
         };
     };
 
