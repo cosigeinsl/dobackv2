@@ -93,33 +93,43 @@ export class DailyMissionAnalyzer {
         };
     }
 
-    async analyzeDay(vehicleId: string, date: Date, organizationId?: string | null): Promise<Mission[]> {
-        // ✅ CORRECCIÓN: Usar UTC para las fechas ya que las sesiones están almacenadas en UTC
-        // Pero primero normalizar la fecha de entrada a UTC
-        const dateUTC = new Date(Date.UTC(
-            date.getUTCFullYear() || date.getFullYear(),
-            date.getUTCMonth() || date.getMonth(),
-            date.getUTCDate() || date.getDate(),
-            0, 0, 0, 0
-        ));
+    async analyzeDay(
+        vehicleId: string,
+        date: Date,
+        organizationId?: string | null,
+        bounds?: { start: Date; end: Date }
+    ): Promise<Mission[]> {
+        let startOfDay: Date;
+        let endOfDay: Date;
 
-        const startOfDay = new Date(Date.UTC(
-            dateUTC.getUTCFullYear(),
-            dateUTC.getUTCMonth(),
-            dateUTC.getUTCDate(),
-            0, 0, 0, 0
-        ));
-        const endOfDay = new Date(Date.UTC(
-            dateUTC.getUTCFullYear(),
-            dateUTC.getUTCMonth(),
-            dateUTC.getUTCDate(),
-            23, 59, 59, 999
-        ));
+        if (bounds) {
+            startOfDay = bounds.start;
+            endOfDay = bounds.end;
+        } else {
+            // Fallback: UTC (legacy)
+            const dateUTC = new Date(Date.UTC(
+                date.getUTCFullYear() || date.getFullYear(),
+                date.getUTCMonth() || date.getMonth(),
+                date.getUTCDate() || date.getDate(),
+                0, 0, 0, 0
+            ));
+            startOfDay = new Date(Date.UTC(
+                dateUTC.getUTCFullYear(),
+                dateUTC.getUTCMonth(),
+                dateUTC.getUTCDate(),
+                0, 0, 0, 0
+            ));
+            endOfDay = new Date(Date.UTC(
+                dateUTC.getUTCFullYear(),
+                dateUTC.getUTCMonth(),
+                dateUTC.getUTCDate(),
+                23, 59, 59, 999
+            ));
+        }
 
         logger.info('Rango de fechas para análisis diario', {
             vehicleId,
             inputDate: date.toISOString(),
-            dateUTC: dateUTC.toISOString(),
             startOfDay: startOfDay.toISOString(),
             endOfDay: endOfDay.toISOString(),
             organizationId

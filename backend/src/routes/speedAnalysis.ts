@@ -6,6 +6,7 @@ import { requireOrg } from '../middleware/requireOrg';
 import { agruparPorEpisodios, speedAnalyzer } from '../services/speedAnalyzer';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
+import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import { sendSuccess, sendError, sendValidationError } from '../utils/apiResponse';
 import { dashboardCache } from '../services/CacheService';
 
@@ -404,18 +405,7 @@ router.get('/violations',
             // Aceptar ambos formatos: from/to y startDate/endDate
             const from = (req.query.from as string) || (req.query.startDate as string);
             const to = (req.query.to as string) || (req.query.endDate as string);
-            // Hacer 'to' inclusivo convirtiéndolo a límite exclusivo (lt next day)
-            // ✅ CORRECCIÓN: Usar UTC explícitamente para evitar problemas de zona horaria
-            const dateFrom = from ? (() => {
-                const d = new Date(from + 'T00:00:00.000Z');
-                return isNaN(d.getTime()) ? undefined : d;
-            })() : undefined;
-            const dateToExclusive = to ? (() => {
-                const d = new Date(to + 'T00:00:00.000Z');
-                if (isNaN(d.getTime())) return undefined;
-                d.setUTCDate(d.getUTCDate() + 1);
-                return d;
-            })() : undefined;
+            const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
             const minLatMadrid = 40.15;
             const maxLatMadrid = 40.80;
             const minLonMadrid = -4.10;
@@ -915,8 +905,7 @@ router.get('/violations',
             const diag = (req.query.diag as string) === 'true';
             let diagnostics: Array<{ ts: string; speed: number; limit: number; excess: number; lat: number; lon: number; source: string }> | undefined;
             if (diag) {
-                const dateFrom = filters.startDate ? new Date(filters.startDate) : undefined;
-                const dateToExclusive = filters.endDate ? (() => { const d = new Date(filters.endDate as string); d.setDate(d.getDate() + 1); return d; })() : undefined;
+                // Usar dateFrom/dateToExclusive del scope (parseDateRangeForFilter) para consistencia
                 try {
                     const gpsDiag = await prisma.gpsMeasurement.findMany({
                         where: {
@@ -1002,16 +991,7 @@ router.get('/summary',
             }
             const from = (req.query.from as string) || (req.query.startDate as string);
             const to = (req.query.to as string) || (req.query.endDate as string);
-            const dateFrom = from ? (() => {
-                const d = new Date(from + 'T00:00:00.000Z');
-                return isNaN(d.getTime()) ? undefined : d;
-            })() : undefined;
-            const dateToExclusive = to ? (() => {
-                const d = new Date(to + 'T00:00:00.000Z');
-                if (isNaN(d.getTime())) return undefined;
-                d.setUTCDate(d.getUTCDate() + 1);
-                return d;
-            })() : undefined;
+            const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
             const normalizeRoadTypeQuery = (value: unknown): 'all' | RoadTypeCode => {
                 if (typeof value !== 'string') return 'all';
                 const upper = (value as string).toUpperCase();
@@ -1198,13 +1178,13 @@ router.get('/statistics', authenticate, requireOrg, async (req, res) => {
         }
 
         if (startDate && endDate) {
-            const dateFrom = new Date(startDate + (startDate.includes('T') ? '' : 'T00:00:00'));
-            const dateToEnd = new Date(endDate + (endDate.includes('T') ? '' : 'T00:00:00'));
-            dateToEnd.setHours(23, 59, 59, 999); // Incluir todo el día fin
-            whereConditions.timestamp = {
-                gte: dateFrom,
-                lte: dateToEnd
-            };
+            const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
+            if (dateFrom && dateToExclusive) {
+                whereConditions.timestamp = {
+                    gte: dateFrom,
+                    lt: dateToExclusive
+                };
+            }
         }
 
         // Obtener eventos de estabilidad con velocidad
@@ -1312,20 +1292,10 @@ router.get('/critical-zones',
 
             logger.info('Obteniendo zonas críticas de velocidad (usando episodios)', { organizationId, limit });
 
-            // ✅ CORRECCIÓN CRÍTICA: Usar los mismos filtros y lógica que /violations
+            // ✅ CORRECCIÓN CRÍTICA: Usar los mismos filtros que /violations (parseDateRangeForFilter → Madrid para un día)
             const from = startDate;
             const to = endDate;
-            // ✅ CORRECCIÓN: Usar UTC explícitamente para evitar problemas de zona horaria
-            const dateFrom = from ? (() => {
-                const d = new Date(from + 'T00:00:00.000Z');
-                return isNaN(d.getTime()) ? undefined : d;
-            })() : undefined;
-            const dateToExclusive = to ? (() => {
-                const d = new Date(to + 'T00:00:00.000Z');
-                if (isNaN(d.getTime())) return undefined;
-                d.setUTCDate(d.getUTCDate() + 1);
-                return d;
-            })() : undefined;
+            const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
             const filters: SpeedFilters = {
                 rotativoFilter: rotativoFilter as any || 'all',
@@ -1340,15 +1310,13 @@ router.get('/critical-zones',
                 organizationId
             };
 
-            // ✅ CORRECCIÓN: Incluir todo el día final (hasta 23:59:59.999)
-            // Usar UTC explícitamente para evitar problemas de zona horaria
+            // ✅ CORRECCIÓN: Incluir todo el día final (parseDateRangeForFilter → Madrid para un día)
             if (dateFrom || dateToExclusive) {
                 baseViolationWhere.timestamp = {};
                 if (dateFrom) {
                     baseViolationWhere.timestamp.gte = dateFrom;
                 }
                 if (dateToExclusive) {
-                    // dateToExclusive ya es el día siguiente a las 00:00:00 UTC
                     baseViolationWhere.timestamp.lt = dateToExclusive;
                 }
             }

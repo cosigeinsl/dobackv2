@@ -7,6 +7,7 @@ import { requireOrg } from '../middleware/requireOrg';
 import { mapDataCache } from '../services/CacheService';
 import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
 import { logger } from '../utils/logger';
+import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import {
     classifySeverityFromSILower,
     normalizeSeverityLower,
@@ -35,12 +36,6 @@ function normalizeVehicleIdsParam(raw: unknown): string[] | undefined {
         .filter(id => id && id.toLowerCase() !== 'all' && id.toLowerCase() !== 'undefined' && id.toLowerCase() !== 'null');
     const unique = Array.from(new Set(normalized));
     return unique.length > 0 ? unique : undefined;
-}
-
-function toDateOrUndefined(input?: string): Date | undefined {
-    if (!input) return undefined;
-    const parsed = new Date(input);
-    return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
 function mapSeverityFilter(filter?: string): string | undefined {
@@ -108,24 +103,21 @@ async function clusterEventsPostGIS(
 ): Promise<any[]> {
     const { from, to, vehicleIds, severity, rotativo, turnDirection, eventType } = filters;
 
-    const fromDate = toDateOrUndefined(from);
-    const toDate = toDateOrUndefined(to);
+    const fromNorm = from || to;
+    const toNorm = to || from;
+    const { dateFrom, dateToExclusive } = parseDateRangeForFilter(fromNorm, toNorm);
     const severityValue = mapSeverityFilter(severity);
 
-    // ✅ CORRECCIÓN CRÍTICA: Aceptar eventos con coordenadas válidas (lat/lon) aunque no tengan geog
-    // Muchos eventos tienen lat/lon pero no tienen geog poblado
+    // ✅ UNIFICACIÓN: Usar parseDateRangeForFilter (Madrid para un solo día, UTC para rango)
     const conditions: Prisma.Sql[] = [
         Prisma.sql`(se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL))`,
         Prisma.sql`s."organizationId" = ${organizationId}`
     ];
-    if (fromDate) {
-        conditions.push(Prisma.sql`se.timestamp >= ${fromDate}`);
+    if (dateFrom) {
+        conditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
     }
-    if (toDate) {
-        // Incluir todo el día fin: usar inicio del día siguiente como límite (igual que critical-points)
-        const endOfDayExclusive = new Date(toDate.getTime());
-        endOfDayExclusive.setDate(endOfDayExclusive.getDate() + 1);
-        conditions.push(Prisma.sql`se.timestamp <= ${endOfDayExclusive}`);
+    if (dateToExclusive) {
+        conditions.push(Prisma.sql`se.timestamp < ${dateToExclusive}`);
     }
     if (vehicleIds && vehicleIds.length > 0) {
         const uniqueVehicleIds = Array.from(new Set(vehicleIds.filter(Boolean)));
@@ -192,8 +184,8 @@ async function clusterEventsPostGIS(
         logger.info('🔍 [DEBUG clusterEventsPostGIS] WHERE clause construido', {
             whereConditionsCount: conditions.length,
             organizationId,
-            fromDate: fromDate?.toISOString(),
-            toDate: toDate?.toISOString(),
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString(),
             vehicleIdsCount: vehicleIds?.length || 0,
             vehicleIds: vehicleIds,
             severityValue,
@@ -209,12 +201,8 @@ async function clusterEventsPostGIS(
             logger.info('🔍 [DEBUG clusterEventsPostGIS] Valores de entrada', {
                 organizationId,
                 organizationIdType: typeof organizationId,
-                fromDate: fromDate?.toISOString(),
-                fromDateType: typeof fromDate,
-                fromDateIsDate: fromDate instanceof Date,
-                toDate: toDate?.toISOString(),
-                toDateType: typeof toDate,
-                toDateIsDate: toDate instanceof Date,
+                dateFrom: dateFrom?.toISOString(),
+                dateToExclusive: dateToExclusive?.toISOString(),
                 vehicleIds,
                 vehicleIdsType: typeof vehicleIds,
                 vehicleIdsIsArray: Array.isArray(vehicleIds),
@@ -237,14 +225,13 @@ async function clusterEventsPostGIS(
                 countConditionsLength: countConditions.length
             });
             
-            if (fromDate) {
-                logger.info('✅ [DEBUG clusterEventsPostGIS] Agregando condición fromDate', { fromDate: fromDate.toISOString() });
-                countConditions.push(Prisma.sql`se.timestamp >= ${fromDate}`);
+            if (dateFrom) {
+                logger.info('✅ [DEBUG clusterEventsPostGIS] Agregando condición dateFrom', { dateFrom: dateFrom.toISOString() });
+                countConditions.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
             }
-            if (toDate) {
-                const inclusiveTo = new Date(toDate.getTime());
-                logger.info('✅ [DEBUG clusterEventsPostGIS] Agregando condición toDate', { inclusiveTo: inclusiveTo.toISOString() });
-                countConditions.push(Prisma.sql`se.timestamp <= ${inclusiveTo}`);
+            if (dateToExclusive) {
+                logger.info('✅ [DEBUG clusterEventsPostGIS] Agregando condición dateToExclusive', { dateToExclusive: dateToExclusive.toISOString() });
+                countConditions.push(Prisma.sql`se.timestamp < ${dateToExclusive}`);
             }
             if (vehicleIds && vehicleIds.length > 0) {
                 const uniqueVehicleIds = Array.from(new Set(vehicleIds.filter(Boolean)));
@@ -492,8 +479,8 @@ async function clusterEventsPostGIS(
                 totalEventsInQuery,
                 filters: {
                     organizationId,
-                    fromDate: fromDate?.toISOString(),
-                    toDate: toDate?.toISOString(),
+                    dateFrom: dateFrom?.toISOString(),
+                    dateToExclusive: dateToExclusive?.toISOString(),
                     vehicleIds,
                     severity,
                     rotativo,
@@ -516,8 +503,8 @@ async function clusterEventsPostGIS(
                         FROM stability_events se
                         JOIN "Session" s ON se."session_id" = s.id
                         WHERE s."organizationId" = ${organizationId}
-                        ${fromDate ? Prisma.sql`AND se.timestamp >= ${fromDate}` : Prisma.empty}
-                        ${toDate ? Prisma.sql`AND se.timestamp <= ${new Date(toDate.getTime())}` : Prisma.empty}
+                        ${dateFrom ? Prisma.sql`AND se.timestamp >= ${dateFrom}` : Prisma.empty}
+                        ${dateToExclusive ? Prisma.sql`AND se.timestamp < ${dateToExclusive}` : Prisma.empty}
                         ${vehicleIds && vehicleIds.length > 0 ? (() => {
                             const vehicleList = vehicleIds.filter(Boolean).map(id => Prisma.sql`${id}`);
                             return Prisma.sql`AND s."vehicleId" = ANY(ARRAY[${Prisma.join(vehicleList, ', ')}]::text[])`;
@@ -535,8 +522,8 @@ async function clusterEventsPostGIS(
                         JOIN "Session" s ON se."session_id" = s.id
                         WHERE s."organizationId" = ${organizationId}
                         AND (se.geog IS NOT NULL OR (se.lat != 0 AND se.lon != 0 AND se.lat IS NOT NULL AND se.lon IS NOT NULL))
-                        ${fromDate ? Prisma.sql`AND se.timestamp >= ${fromDate}` : Prisma.empty}
-                        ${toDate ? Prisma.sql`AND se.timestamp <= ${new Date(toDate.getTime())}` : Prisma.empty}
+                        ${dateFrom ? Prisma.sql`AND se.timestamp >= ${dateFrom}` : Prisma.empty}
+                        ${dateToExclusive ? Prisma.sql`AND se.timestamp < ${dateToExclusive}` : Prisma.empty}
                         ${vehicleIds && vehicleIds.length > 0 ? (() => {
                             const vehicleList = vehicleIds.filter(Boolean).map(id => Prisma.sql`${id}`);
                             return Prisma.sql`AND s."vehicleId" = ANY(ARRAY[${Prisma.join(vehicleList, ', ')}]::text[])`;
@@ -549,8 +536,8 @@ async function clusterEventsPostGIS(
                     
                     logger.warn('⚠️ No se encontraron eventos en clusterEventsPostGIS con los filtros aplicados', {
                         organizationId,
-                        fromDate: fromDate?.toISOString(),
-                        toDate: toDate?.toISOString(),
+                        dateFrom: dateFrom?.toISOString(),
+                        dateToExclusive: dateToExclusive?.toISOString(),
                         vehicleIds,
                         severity,
                         rotativo,
@@ -748,8 +735,8 @@ async function clusterEventsPostGIS(
             code: sqlError.code,
             stack: sqlError.stack?.split('\n').slice(0, 5),
             organizationId,
-            fromDate: fromDate?.toISOString(),
-            toDate: toDate?.toISOString(),
+            dateFrom: dateFrom?.toISOString(),
+            dateToExclusive: dateToExclusive?.toISOString(),
             vehicleIdsCount: vehicleIds?.length || 0
         });
         throw sqlError;
@@ -1351,12 +1338,9 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
             queryKeys: Object.keys(req.query)
         });
 
-        const dateFrom = from ? new Date(from) : undefined;
-        const dateToExclusive = to ? (() => {
-            const date = new Date(to);
-            date.setDate(date.getDate() + 1);
-            return date;
-        })() : undefined;
+        const fromNorm = from || to;
+        const toNorm = to || from;
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(fromNorm, toNorm);
 
         const cacheKey = buildHotspotCacheKey('critical', {
             organizationId,
@@ -1968,7 +1952,7 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
                         ...(dateFrom || dateToExclusive ? {
                             timestamp: {
                                 ...(dateFrom ? { gte: dateFrom } : {}),
-                                ...(dateToExclusive ? { lte: dateToExclusive } : {})
+                                ...(dateToExclusive ? { lt: dateToExclusive } : {})
                             }
                         } : {}),
                         Session: {
@@ -2665,13 +2649,9 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                 // ✅ Si PostGIS devolvió 0 clusters pero SÍ hay eventos: usar clustering JS (mismo fallback que critical-points)
                 if (clusters.length === 0) {
                     try {
-                        // Contar eventos primero para verificar si hay datos
-                        const dateFrom = startDate ? new Date(startDate) : undefined;
-                        const dateToExclusive = endDate ? (() => {
-                            const date = new Date(endDate);
-                            date.setDate(date.getDate() + 1);
-                            return date;
-                        })() : undefined;
+                        const startNorm = startDate || endDate;
+                        const endNorm = endDate || startDate;
+                        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startNorm, endNorm);
                         const uniqueVehicleIdsRanking = vehicleIds && vehicleIds.length > 0
                             ? Array.from(new Set(vehicleIds.filter(Boolean)))
                             : [];
@@ -2688,7 +2668,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                             countConditionsRanking.push(Prisma.sql`se.timestamp >= ${dateFrom}`);
                         }
                         if (dateToExclusive) {
-                            countConditionsRanking.push(Prisma.sql`se.timestamp <= ${dateToExclusive}`);
+                            countConditionsRanking.push(Prisma.sql`se.timestamp < ${dateToExclusive}`);
                         }
                         if (uniqueVehicleIdsRanking.length > 0) {
                             const vehicleListRanking = uniqueVehicleIdsRanking.map(id => Prisma.sql`${id}`);
@@ -2726,7 +2706,7 @@ router.get('/ranking', authenticate, requireOrg, unifiedCacheMiddleware, async (
                                     lat: { not: 0 },
                                     lon: { not: 0 },
                                     ...(dateFrom ? { timestamp: { gte: dateFrom } } : {}),
-                                    ...(dateToExclusive ? { timestamp: { lte: dateToExclusive } } : {}),
+                                    ...(dateToExclusive ? { timestamp: { lt: dateToExclusive } } : {}),
                                     ...(severityInRanking && severityInRanking.length > 0 ? { severity: { in: severityInRanking } } : {}),
                                     ...(rotativoFilter === 'on' ? { rotativoState: 1 } : rotativoFilter === 'off' ? { rotativoState: 0 } : {}),
                                     ...(turnDirectionFilter !== 'all' ? { turn_direction: turnDirectionFilter } : {}),

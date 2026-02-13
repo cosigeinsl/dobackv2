@@ -1,51 +1,85 @@
+# Dockerfile para producción - Backend DobackSoft
+
+# =========================
+# Builder
+# =========================
 FROM node:20-alpine AS builder
 
-RUN apk add --no-cache python3 make g++ postgresql-client
+# Dependencias nativas necesarias para deps (bcrypt, sharp, etc.) y prisma
+RUN apk add --no-cache \
+  python3 \
+  make \
+  g++ \
+  postgresql-client
 
+# Repo root
 WORKDIR /app
 
-COPY backend/package*.json ./
+# 1) Copiamos manifests del backend (para cachear npm ci)
+COPY backend/package*.json ./backend/
+
+# 2) Copiamos Prisma schema (está en /prisma en el repo)
 COPY prisma/schema.prisma ./prisma/schema.prisma
 
-RUN npm ci
+# 3) Instalamos deps del backend en su carpeta real
+WORKDIR /app/backend
+RUN npm ci && npm cache clean --force
 
+# 4) Copiamos el código del backend
 COPY backend/ ./
-COPY prisma/schema.prisma ./prisma/schema.prisma
 
-RUN npx prisma generate --schema=prisma/schema.prisma
+# 5) Generamos Prisma Client usando el schema del repo
+#    (IMPORTANTE: schema está en /app/prisma/schema.prisma)
+RUN npx prisma generate --schema=../prisma/schema.prisma
+
+# 6) Build TS
 RUN npm run build
 
 
+# =========================
+# Production
+# =========================
 FROM node:20-alpine AS production
 
 RUN apk add --no-cache \
-    postgresql-client \
-    curl \
-    dumb-init \
-    chromium \
-    nss \
-    freetype \
-    harfbuzz \
-    ca-certificates \
-    ttf-freefont \
-    fontconfig
+  postgresql-client \
+  curl \
+  dumb-init \
+  chromium \
+  nss \
+  freetype \
+  harfbuzz \
+  ca-certificates \
+  ttf-freefont \
+  fontconfig
 
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
 WORKDIR /app
 
-COPY backend/package*.json ./
-RUN npm ci --omit=dev
+# instalamos solo prod deps del backend
+COPY backend/package*.json ./backend/
+WORKDIR /app/backend
+RUN npm ci --omit=dev && npm cache clean --force
 
-COPY --from=builder /app/dist ./dist
+# copiamos dist + prisma client generado
+COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/prisma ./prisma
-COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
 
-RUN addgroup -S nodejs && adduser -S nodejs -G nodejs
+RUN mkdir -p uploads logs reports && chown -R nodejs:nodejs /app
 USER nodejs
 
 EXPOSE 9998
+ENV NODE_ENV=production
+ENV PORT=9998
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=10s --retries=3 \
+  CMD curl -f http://localhost:9998/api/health || exit 1
 
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/src/index.js"]

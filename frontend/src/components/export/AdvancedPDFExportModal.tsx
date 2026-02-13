@@ -147,8 +147,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
-        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo') {
-            // Visor Operativo
+        } else if (path === '/dashboard/sesiones' || path === '/dashboard/visor-operativo' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo') {
+            // Visor Operativo / Sesiones
             setOptions({
                 includeKPIs: true,
                 includeCharts: true,
@@ -288,7 +288,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             return 'Puntos Negros: Ranking completo de zonas críticas con análisis detallado.';
         } else if (path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad') {
             return 'Velocidad: Análisis completo de excesos de velocidad con todos los detalles.';
-        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+        } else if (path === '/dashboard/sesiones' || path === '/dashboard/visor-operativo' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo') {
             return 'Visor Operativo: Análisis completo del día con mapa día completo y análisis de cada salida.';
         } else {
             return 'Panel de Control: Reporte completo con todos los KPIs, claves operacionales y eventos.';
@@ -303,7 +303,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         const isEstadosTiempos = path === '/dashboard/estados-tiempos' || fullPath.includes('dashboard?tab=1') || path === '/estados-tiempos';
         const isPuntosNegros = path === '/dashboard/puntos-negros' || fullPath.includes('dashboard?tab=2') || path === '/puntos-negros';
         const isVelocidad = path === '/dashboard/velocidad' || fullPath.includes('dashboard?tab=3') || path === '/velocidad';
-        const isSesiones = path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones';
+        const isSesiones = path === '/dashboard/sesiones' || path === '/dashboard/visor-operativo' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo';
         const isPanelControl = !isEstadosTiempos && !isPuntosNegros && !isVelocidad && !isSesiones;
 
         return {
@@ -315,7 +315,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             showTables: true, // Siempre visible
             showOperationalKeys: isPanelControl || isEstadosTiempos,
             showFullDayMap: isSesiones,
-            showSessionAnalysis: isSesiones // Solo Sesiones
+            showSessionAnalysis: isSesiones // Visor Operativo / Sesiones
         };
     };
 
