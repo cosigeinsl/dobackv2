@@ -39,7 +39,7 @@ services:
     restart: unless-stopped
 
   backend:
-    image: ghcr.io/hermoso92/dobacksoft-backend:latest
+    image: ${BACKEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-backend:latest}
     container_name: dobacksoft-backend
     environment:
       NODE_ENV: production
@@ -76,7 +76,7 @@ services:
       - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:ro
 
   frontend:
-    image: ghcr.io/hermoso92/dobacksoft-frontend:latest
+    image: ${FRONTEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-frontend:latest}
     container_name: dobacksoft-frontend
     ports:
       - "5174:80"
