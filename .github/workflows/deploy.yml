@@ -18,7 +18,6 @@ env:
   IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/dobacksoft-frontend
 
 jobs:
-
   build_and_push:
     name: 🏗️ Build & Push Images (GHCR, SHA)
     runs-on: ubuntu-latest
@@ -26,6 +25,28 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      # 🔎 Debug para confirmar que el runner "ve" prisma/schema.prisma
+      - name: 🔎 Debug: comprobar prisma y estructura
+        run: |
+          set -e
+          echo "PWD: $(pwd)"
+          echo "ROOT:"
+          ls -la
+          echo ""
+          echo "PRISMA:"
+          ls -la prisma || true
+          echo ""
+          echo "BACKEND:"
+          ls -la backend || true
+          echo ""
+          echo "FRONTEND:"
+          ls -la frontend || true
+          echo ""
+          echo "Try cat prisma/schema.prisma (first lines):"
+          test -f prisma/schema.prisma && head -n 20 prisma/schema.prisma || (echo "❌ prisma/schema.prisma NO existe en workspace" && exit 1)
 
       - name: 🧰 Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -48,11 +69,12 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE_BACKEND }}:${{ github.sha }}
+            ${{ env.IMAGE_BACKEND }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       # ---------------------------
-      # FRONTEND
+      # FRONTEND (context = ./frontend)
       # ---------------------------
       - name: 🐳 Build & Push Frontend
         uses: docker/build-push-action@v6
@@ -62,9 +84,9 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE_FRONTEND }}:${{ github.sha }}
+            ${{ env.IMAGE_FRONTEND }}:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-
 
   deploy:
     name: 🚀 Deploy to VPS (SHA version)
@@ -85,14 +107,17 @@ jobs:
           SSH_PORT="${{ secrets.SSH_PORT }}"
           if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
 
-          ssh-keyscan -p $SSH_PORT -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh-keyscan -p "$SSH_PORT" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          echo "✅ SSH configured on port $SSH_PORT"
 
-      - name: 🚀 Pull & Restart Containers
+      - name: 🚀 Pull & Restart Containers (SHA)
         run: |
+          set -e
+
           SSH_PORT="${{ secrets.SSH_PORT }}"
           if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
 
-          ssh -p $SSH_PORT \
+          ssh -p "$SSH_PORT" \
             -o StrictHostKeyChecking=no \
             -o ConnectTimeout=30 \
             -o ServerAliveInterval=30 \
@@ -103,6 +128,7 @@ jobs:
               cd ${{ secrets.APP_DIR }}
 
               mkdir -p deploy
+
               echo BACKEND_IMAGE=${{ env.IMAGE_BACKEND }}:${{ github.sha }} > deploy/version.env
               echo FRONTEND_IMAGE=${{ env.IMAGE_FRONTEND }}:${{ github.sha }} >> deploy/version.env
 
@@ -110,7 +136,14 @@ jobs:
               . deploy/version.env
               set +a
 
+              echo '📦 Pulling images...'
               docker compose pull
+
+              echo '♻️ Restarting containers...'
               docker compose up -d --remove-orphans
+
+              echo '🧹 Pruning old images...'
               docker image prune -af
+
+              echo '✅ Deploy OK'
             "
