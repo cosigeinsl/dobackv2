@@ -1,5 +1,9 @@
 # Dockerfile para producción - Backend DobackSoft
-FROM node:18-alpine AS builder
+
+# =========================
+# Builder
+# =========================
+FROM node:20-alpine AS builder
 
 # Instalar dependencias del sistema
 RUN apk add --no-cache \
@@ -18,7 +22,7 @@ COPY prisma/schema.prisma ./prisma/schema.prisma
 # Instalar todas las deps (incl. dev) para que tsc resuelva tipos y módulos
 RUN npm ci && npm cache clean --force
 
-# Copiar código fuente del backend (incluye backend/prisma/migrations)
+# Copiar código fuente del backend
 COPY backend/ ./
 # Restaurar schema desde raíz (backend/prisma no tiene schema.prisma)
 COPY prisma/schema.prisma ./prisma/schema.prisma
@@ -32,8 +36,11 @@ RUN npx prisma generate --schema=prisma/schema.prisma
 # Compilar TypeScript
 RUN npm run build
 
-# Etapa de producción
-FROM node:18-alpine AS production
+
+# =========================
+# Production
+# =========================
+FROM node:20-alpine AS production
 
 # Instalar dependencias del sistema + Chromium para Puppeteer (generación PDF)
 RUN apk add --no-cache \
@@ -63,10 +70,11 @@ WORKDIR /app
 # Copiar archivos de dependencias (solo package*.json del backend)
 COPY backend/package*.json ./
 
-# Instalar solo dependencias de producción; pg explícito (requerido por src/config/database.ts)
-RUN npm ci --omit=dev && npm install pg && npm cache clean --force
+# Instalar solo dependencias de producción
+# Nota: ya no instalo "pg" aparte; si backend/package.json lo declara (debería), entra aquí.
+RUN npm ci --omit=dev && npm cache clean --force
 
-# Copiar código compilado
+# Copiar código compilado + prisma
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma

@@ -1,5 +1,9 @@
 # Dockerfile para producción - Frontend DobackSoft
-FROM node:18-alpine AS builder
+
+# =========================
+# Builder
+# =========================
+FROM node:20-alpine AS builder
 
 # Establecer directorio de trabajo
 WORKDIR /app
@@ -13,11 +17,13 @@ RUN npm ci && npm cache clean --force
 # Copiar código fuente
 COPY . .
 
-# Construir aplicación (aumentar heap para evitar "JavaScript heap out of memory" en portátiles)
+# Construir aplicación (aumentar heap para evitar "JavaScript heap out of memory")
 ENV NODE_OPTIONS="--max-old-space-size=4096"
 RUN npm run build
 
-# Etapa de producción con Nginx
+# =========================
+# Production (Nginx)
+# =========================
 FROM nginx:alpine AS production
 
 # Instalar dependencias adicionales
