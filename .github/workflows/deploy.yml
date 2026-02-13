@@ -19,7 +19,6 @@ env:
   IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/dobacksoft-frontend
 
 jobs:
-
   build_and_push:
     name: 🏗️ Build & Push Images (GHCR)
     runs-on: ubuntu-latest
@@ -31,7 +30,7 @@ jobs:
       - name: 🧰 Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
 
-      - name: 🔐 Login to GHCR (secure)
+      - name: 🔐 Login to GHCR (GITHUB_TOKEN)
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -62,9 +61,8 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-
   deploy:
-    name: 🚀 Deploy to VPS
+    name: 🚀 Deploy to VPS (with rollback)
     runs-on: ubuntu-latest
     needs: build_and_push
     environment:
@@ -84,7 +82,7 @@ jobs:
 
           ssh-keyscan -p $SSH_PORT -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
 
-      - name: 🚀 Pull & Restart Containers
+      - name: 🚀 Pull & Restart Containers (rollback if unhealthy)
         run: |
           SSH_PORT="${{ secrets.SSH_PORT }}"
           if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
@@ -98,7 +96,40 @@ jobs:
             ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
               set -e
               cd ${{ secrets.APP_DIR }}
+
+              echo '==> Guardando imágenes actuales (para rollback)...'
+              PREV_BACK=\$(docker inspect --format='{{.Config.Image}}' dobacksoft-backend 2>/dev/null || echo '')
+              PREV_FRONT=\$(docker inspect --format='{{.Config.Image}}' dobacksoft-frontend 2>/dev/null || echo '')
+
+              echo 'Prev backend: ' \$PREV_BACK
+              echo 'Prev frontend: ' \$PREV_FRONT
+
+              echo '==> Pull + Up...'
               docker compose pull
               docker compose up -d --remove-orphans
-              docker image prune -af
+
+              echo '==> Esperando health del backend (max 120s)...'
+              for i in \$(seq 1 24); do
+                STATUS=\$(docker inspect --format='{{.State.Health.Status}}' dobacksoft-backend 2>/dev/null || echo 'none')
+                echo \"Health: \$STATUS\"
+                if [ \"\$STATUS\" = \"healthy\" ]; then
+                  echo '✅ Backend healthy'
+                  exit 0
+                fi
+                sleep 5
+              done
+
+              echo '❌ Backend no se puso healthy. ROLLBACK...'
+              if [ -n \"\$PREV_BACK\" ]; then
+                docker pull \"\$PREV_BACK\" || true
+                docker stop dobacksoft-backend || true
+                docker rm dobacksoft-backend || true
+                docker run -d --name dobacksoft-backend --restart unless-stopped \
+                  --network \$(docker inspect --format='{{range \$k,\$v := .NetworkSettings.Networks}}{{\$k}}{{end}}' dobacksoft-db) \
+                  -p 9998:9998 \
+                  \"\$PREV_BACK\" || true
+              fi
+
+              echo 'Rollback terminado (revisa logs).'
+              exit 1
             "
