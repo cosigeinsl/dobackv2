@@ -171,3 +171,4 @@ config.env.backup
 docker-compose.yml.*
 .env.backup.*
 backups/
+deploy/version.env
