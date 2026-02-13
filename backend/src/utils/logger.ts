@@ -1,8 +1,10 @@
 import fs from 'fs';
 import path from 'path';
 import winston from 'winston';
-import { prisma } from '../lib/prisma';
 import { debugLog, isDebugModeEnabled } from './debugLogger';
+
+// ✅ FASE 3: NO importar prisma aquí - evita ciclo logger↔prisma (prisma importa logger).
+// El transporte DB usa import dinámico dentro del callback.
 
 // Configuración por defecto para tests
 const defaultConfig = {
@@ -183,6 +185,8 @@ if (process.env.ENABLE_DB_LOGGING === 'true') {
                         // ✅ IMPLEMENTADO: Guardar log en base de datos
                         // application_logs existe en el schema de Prisma (actualizado después de db pull)
                         // ✅ CRÍTICO: Generar ID único para application_logs (requerido, no tiene default)
+                        // Import dinámico para evitar ciclo logger↔prisma
+                        const { prisma } = await import('../lib/prisma');
                         const crypto = await import('crypto');
                         await prisma.application_logs.create({
                             data: {

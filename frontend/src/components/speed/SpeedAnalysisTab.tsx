@@ -1,5 +1,6 @@
 import {
     ExclamationTriangleIcon,
+    InformationCircleIcon,
     MapIcon
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
@@ -990,7 +991,15 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             {/* Estadísticas */}
             <div className="grid grid-cols-2 md:grid-cols-6 gap-4">
                 <div className="rounded-lg border border-slate-100 bg-white p-4 shadow-[0_1px_3px_rgba(0,0,0,0.06)]">
-                    <div className="text-sm font-medium text-slate-700 mb-1">Total</div>
+                    <div className="flex items-center gap-1.5 text-sm font-medium text-slate-700 mb-1">
+                        Total
+                        <span
+                            title="Episodios: excesos cercanos en tiempo se agrupan en uno. En Sesiones y Visor se muestran violaciones individuales."
+                            className="cursor-help"
+                        >
+                            <InformationCircleIcon className="h-4 w-4 text-slate-400" />
+                        </span>
+                    </div>
                     <div className="text-2xl font-bold text-slate-800">{stats.total}</div>
                 </div>
 

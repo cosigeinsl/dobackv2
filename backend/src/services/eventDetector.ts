@@ -1616,7 +1616,7 @@ export async function generateStabilityEventsForSession(
                         gpsInterpolados++;
                     } else {
                         // ✅ Usar el GPS más cercano si está dentro de ±30 segundos
-                        const closest = findClosestPoint(allGpsPoints, evento.timestamp, 30000);
+                        const closest = findClosestPoint<typeof allGpsPoints[number]>(allGpsPoints, evento.timestamp, 30000);
                         if (closest && closest.latitude !== 0 && closest.longitude !== 0) {
                             evento.lat = closest.latitude;
                             evento.lon = closest.longitude;
@@ -1720,7 +1720,7 @@ export async function generateStabilityEventsForSession(
 
         let rotativoCorrelated = 0;
         for (const evento of eventos) {
-            const closest = findClosestPoint(allRotativoPoints, evento.timestamp, 60000);
+            const closest = findClosestPoint<typeof allRotativoPoints[number]>(allRotativoPoints, evento.timestamp, 60000);
             if (closest) {
                 const stateStr = closest.state.toString().toLowerCase().trim();
                 // ✅ CORRECCIÓN: rotativo = true solo si está encendido (1)

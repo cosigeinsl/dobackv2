@@ -18,8 +18,8 @@ WORKDIR /app
 # 1) Copiamos manifests del backend (para cachear npm ci)
 COPY backend/package*.json ./backend/
 
-# 2) Copiamos Prisma schema (está en /prisma en el repo)
-COPY prisma/schema.prisma ./prisma/schema.prisma
+# 2) Copiamos Prisma schema y migraciones (requerido para migrate deploy en runtime)
+COPY prisma/ ./prisma/
 
 # 3) Instalamos deps del backend en su carpeta real
 WORKDIR /app/backend

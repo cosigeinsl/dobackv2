@@ -152,7 +152,77 @@ function findPreviousSIWithinGap(
 }
 
 /**
+ * ✅ FASE 2: Obtiene segmentos desde operational_state_segments (fuente única Panel/Visor).
+ * Si hay segmentos, los usa. Si no, retorna null para hacer fallback a processGPSRotativoArrays.
+ */
+async function fetchSegmentsFromOperationalStateSegments(
+    sessionIds: string[]
+): Promise<{
+    segmentos: ClaveOperativa[];
+    distribucion: Record<number, { cantidad: number; duracionTotal: number }>;
+    tiempoTotal: number;
+} | null> {
+    if (sessionIds.length === 0) return null;
+
+    const rawSegments = await prisma.$queryRaw<Array<{
+        sessionId: string;
+        clave: number;
+        startTime: Date;
+        endTime: Date | null;
+    }>>(Prisma.sql`
+        SELECT oss."sessionId", oss.clave, oss."startTime", oss."endTime"
+        FROM operational_state_segments oss
+        WHERE oss."sessionId"::text = ANY(${sessionIds}::text[])
+        ORDER BY oss."startTime" ASC
+    `);
+
+    if (rawSegments.length === 0) return null;
+
+    const CLAVES: Record<number, string> = {
+        0: 'TALLER',
+        1: 'PARQUE',
+        2: 'EMERGENCIA',
+        3: 'INCENDIO',
+        5: 'REGRESO'
+    };
+
+    const segmentos: ClaveOperativa[] = rawSegments.map((seg) => {
+        const endTime = seg.endTime || new Date();
+        return {
+            clave: seg.clave,
+            nombre: CLAVES[seg.clave] || `CLAVE_${seg.clave}`,
+            startTime: seg.startTime,
+            endTime,
+            duracionSegundos: Math.round((endTime.getTime() - seg.startTime.getTime()) / 1000)
+        };
+    });
+
+    const distribucion: Record<number, { cantidad: number; duracionTotal: number }> = {
+        0: { cantidad: 0, duracionTotal: 0 },
+        1: { cantidad: 0, duracionTotal: 0 },
+        2: { cantidad: 0, duracionTotal: 0 },
+        3: { cantidad: 0, duracionTotal: 0 },
+        5: { cantidad: 0, duracionTotal: 0 }
+    };
+
+    let tiempoTotal = 0;
+    for (const seg of segmentos) {
+        distribucion[seg.clave].cantidad++;
+        distribucion[seg.clave].duracionTotal += seg.duracionSegundos;
+        tiempoTotal += seg.duracionSegundos;
+    }
+
+    logger.info('🔑 FASE 2: Segmentos desde operational_state_segments', {
+        totalSegmentos: segmentos.length,
+        tiempoTotal: `${Math.round(tiempoTotal / 60)} min`
+    });
+
+    return { segmentos, distribucion, tiempoTotal };
+}
+
+/**
  * Calcula claves operativas desde datos de GPS y rotativo (adaptada del debug.ts)
+ * ✅ FASE 2: Fallback cuando operational_state_segments no tiene datos
  */
 async function calcularClavesOperativasFromSessions(
     gpsMediciones: GPSPoint[],
@@ -699,12 +769,16 @@ export async function generateTimelineFromSessions(
         } : null
     });
 
-    const clavesAnalisis = await calcularClavesOperativasFromSessions(
-        gpsPuntos,
-        rotMediciones,
-        geofences,
-        organizationId
-    );
+    // ✅ FASE 2: Usar operational_state_segments (fuente única con Panel), fallback a processGPSRotativoArrays
+    let clavesAnalisis = await fetchSegmentsFromOperationalStateSegments(sessionIds);
+    if (!clavesAnalisis) {
+        clavesAnalisis = await calcularClavesOperativasFromSessions(
+            gpsPuntos,
+            rotMediciones,
+            geofences,
+            organizationId
+        );
+    }
 
     // 9. Cargar StabilityMeasurements para JOIN temporal SI
     // ✅ OPTIMIZACIÓN: Calcular rango de fechas de los GPS para filtrar SI measurements
