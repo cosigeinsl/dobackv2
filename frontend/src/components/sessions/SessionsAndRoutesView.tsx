@@ -681,6 +681,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             .filter((point: StabilityDataPoint | null): point is StabilityDataPoint => point !== null);
     }, [fullStabilityData, timelineData]);
 
+    const stabilityDataForChartsRef = useRef<StabilityDataPoint[]>([]);
+    useEffect(() => {
+        stabilityDataForChartsRef.current = stabilityDataForCharts;
+    }, [stabilityDataForCharts]);
+
     const {
         narrativas,
         isLoading: loadingNarrativas,
@@ -1904,6 +1909,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             setContextExporting(true);
             try {
+                if (!currentRouteData) {
+                    toast.error('No hay datos de ruta para exportar.');
+                    return;
+                }
                 // Calcular velocidad máxima real desde los puntos GPS (filtrar valores incorrectos)
                 const calculateRealMaxSpeed = (routePoints: any[]): number => {
                     if (!routePoints || routePoints.length === 0) {
@@ -2091,8 +2100,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     eventDisplayMode: eventModeForExport // ✅ Pasar el modo de eventos para capturar el mapa correcto
                 });
 
-                // ✅ CORRECCIÓN: Pasar eventDisplayMode para que capture el mapa correcto según el contexto
-                await exportFunction(exportContext, currentRouteData, exportViewMode, sessionsToInclude, eventModeForExport);
+                // ✅ Fase 1.5: Incluir datos de estabilidad para gráficas SI, Roll/Pitch, Angular en PDF
+                const routeDataWithCharts = {
+                    ...currentRouteData,
+                    stabilityChartData: stabilityDataForChartsRef.current ?? stabilityDataForCharts ?? []
+                };
+                await exportFunction(exportContext, routeDataWithCharts, exportViewMode, sessionsToInclude, eventModeForExport);
 
                 logger.info('Reporte exportado exitosamente desde modal');
             } catch (error: any) {
@@ -2111,7 +2124,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             unregisterExportFunction();
         };
-    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData]);
+    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 

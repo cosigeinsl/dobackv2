@@ -17,7 +17,7 @@ function appendDebugLog(payload: Record<string, unknown>): void {
     try { fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n'); } catch (_) {}
 }
 
-import { getMadridDayBounds } from '../utils/dateFormatters';
+import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
 
 export class TelemetryV2Controller {
     /**
@@ -297,13 +297,10 @@ export class TelemetryV2Controller {
             }
 
             if (from || to) {
+                const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from as string, to as string);
                 where.startTime = {};
-                if (from) where.startTime.gte = new Date(from as string);
-                if (to) {
-                    const toDate = new Date(to as string);
-                    toDate.setHours(23, 59, 59, 999);
-                    where.startTime.lte = toDate;
-                }
+                if (dateFrom) where.startTime.gte = dateFrom;
+                if (dateToExclusive) where.startTime.lt = dateToExclusive;
             }
 
             logger.info('Consultando TODAS las sesiones sin filtros', { where });
@@ -880,9 +877,10 @@ export class TelemetryV2Controller {
             }
 
             if (from || to) {
+                const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from as string, to as string);
                 where.timestamp = {};
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
+                if (dateFrom) where.timestamp.gte = dateFrom;
+                if (dateToExclusive) where.timestamp.lt = dateToExclusive;
             }
 
             const events = await prisma.event.findMany({

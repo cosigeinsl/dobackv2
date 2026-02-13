@@ -19,6 +19,8 @@ import type { PDFExportOptions } from '../types/pdfExport';
 import { pdfTheme } from './pdfExport/theme';
 import { renderEnhancedCover as renderCoverImpl } from './pdfExport/renderCover';
 import { renderMapFallback as renderMapFallbackImpl } from './pdfExport/renderMap';
+import { renderSectionHeader } from './pdfExport/renderSectionHeader';
+import { PDF_CHART_HEIGHT_MM } from './pdfExport/constants';
 import { removeEmojis } from './pdfExport/utils';
 
 /** Opciones con campos internos/legacy (calidad/resolución) no expuestos en la UI; el servicio aplica defaults si no vienen */
@@ -2137,6 +2139,11 @@ class EnhancedPDFExportService {
             eventsCount: number;
         }>;
         exportOptions?: PDFExportOptions;
+        reportId?: string;
+        generatedAt?: Date;
+        generatedBy?: string;
+        organizationName?: string;
+        filters?: { vehicle?: string; dateRange?: { start: string; end: string }; company?: string };
     }): Promise<void> {
         try {
             logger.info('Generando reporte de recorrido', {
@@ -2165,72 +2172,44 @@ class EnhancedPDFExportService {
             const contentWidth = pageWidth - (2 * margin);
             let yPosition = margin;
 
-            // PORTADA DEL RECORRIDO
-            pdf.setFillColor(...this.colors.info);
-            pdf.rect(0, 0, pageWidth, 70, 'F');
-
-            pdf.setFontSize(26);
-            pdf.setTextColor(255, 255, 255);
-            const reportTitle = routeData.dailyMode
-                ? 'REPORTE DE DÍA COMPLETO'
-                : 'REPORTE DE RECORRIDO COMPLETO';
-            pdf.text(reportTitle, pageWidth / 2, yPosition + 15, { align: 'center' });
-
-            // ✅ CORRECCIÓN: Mostrar identificador y matrícula en lugar del nombre
+            // PORTADA COMPLETA (unificada con generateEnhancedTabPDF)
             const getVehicleDisplayText = (): string => {
                 const identifier = routeData.vehicleIdentifier || routeData.vehicleName?.split(' - ')[0] || 'N/A';
                 const licensePlate = routeData.vehicleLicensePlate || routeData.vehicleName?.split(' - ')[1] || '';
-                
                 if (licensePlate && licensePlate !== 'N/A') {
                     return `${identifier} - ${licensePlate}`;
                 }
                 return identifier;
             };
-
             const displayVehicleName = getVehicleDisplayText();
-
-            pdf.setFontSize(16);
-            pdf.text(displayVehicleName, pageWidth / 2, yPosition + 25, { align: 'center' });
-
-            pdf.setFontSize(11);
+            const dateStr = routeData.startTime ? formatDate(routeData.startTime) : 'N/A';
+            const subtitleParts = [`Vehículo: ${displayVehicleName}`, `Fecha: ${dateStr}`];
             if (routeData.dailyMode && routeData.totalSessions) {
-                // ✅ Formatear fecha correctamente (extraer solo la fecha sin hora UTC)
-                const dateStr = routeData.startTime ? formatDate(routeData.startTime) : 'N/A';
-                pdf.text(`Día: ${dateStr} · ${routeData.totalSessions} sesión(es)`, pageWidth / 2, yPosition + 32, { align: 'center' });
-            } else {
-                // ✅ No mostrar Session ID, solo el nombre del vehículo y fecha ya están en vehicleName
-                // El vehicleName ya incluye la fecha legible
+                subtitleParts.push(`${routeData.totalSessions} sesión(es)`);
             }
-
-            yPosition += 50;
-
-            // Periodo del recorrido - ✅ Formatear fechas correctamente
-            pdf.setFillColor(...this.colors.light);
-            pdf.roundedRect(pageWidth / 2 - 60, yPosition, 120, 15, 3, 3, 'F');
-            pdf.setFontSize(9);
-            pdf.setTextColor(...this.colors.text);
-
-            // ✅ Formatear fechas en hora local española
-            const formatDateTime = (dateStr: string): string => {
+            const formatDateTimeLocal = (s: string): string => {
                 try {
-                    const date = new Date(dateStr);
-                    return date.toLocaleString('es-ES', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit'
+                    return new Date(s).toLocaleString('es-ES', {
+                        day: '2-digit', month: '2-digit', year: 'numeric',
+                        hour: '2-digit', minute: '2-digit'
                     });
                 } catch {
-                    return dateStr;
+                    return s;
                 }
             };
+            const periodDesc = `${formatDateTimeLocal(routeData.startTime)} - ${formatDateTimeLocal(routeData.endTime)}`;
 
-            const startTimeFormatted = formatDateTime(routeData.startTime);
-            const endTimeFormatted = formatDateTime(routeData.endTime);
-            pdf.text(`${startTimeFormatted} - ${endTimeFormatted}`, pageWidth / 2, yPosition + 10, { align: 'center' });
+            renderCoverImpl(pdf, {
+                tabName: routeData.dailyMode ? 'Reporte de Día Completo' : 'Reporte de Recorrido',
+                subtitle: subtitleParts.join(' | '),
+                description: `Período: ${periodDesc}`,
+                reportId: routeData.reportId,
+                generatedAt: routeData.generatedAt,
+                generatedBy: routeData.generatedBy,
+                organizationName: routeData.organizationName,
+                filters: routeData.filters
+            }, pageWidth, yPosition, pdfTheme);
 
-            // Nueva página para contenido
             pdf.addPage();
             yPosition = margin;
 
@@ -2243,11 +2222,8 @@ class EnhancedPDFExportService {
                 return false;
             };
 
-            // ESTADÍSTICAS DEL RECORRIDO
-            pdf.setFontSize(16);
-            pdf.setTextColor(...this.colors.text);
-            pdf.text('DATOS DEL RECORRIDO', margin, yPosition);
-            yPosition += 10;
+            // ESTADÍSTICAS DEL RECORRIDO (barra coloreada unificada)
+            yPosition = renderSectionHeader(pdf, 'DATOS DEL RECORRIDO', margin, contentWidth, yPosition, this.colors.primary, pdfTheme);
 
             // ✅ Filtrar velocidad máxima incorrecta (valores > 200 km/h son probablemente errores GPS)
             const calculateRealMaxSpeed = (): number => {
@@ -2351,13 +2327,7 @@ class EnhancedPDFExportService {
 
             // MAPA DEL RECORRIDO
             checkPageBreak(110);
-
-            pdf.setFillColor(...this.colors.success);
-            pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-            pdf.setFontSize(14);
-            pdf.setTextColor(255, 255, 255);
-            pdf.text('MAPA DEL RECORRIDO', margin + 3, yPosition + 5);
-            yPosition += 10;
+            yPosition = renderSectionHeader(pdf, 'MAPA DEL RECORRIDO', margin, contentWidth, yPosition, this.colors.success, pdfTheme);
 
             const mapWidth = contentWidth;
             const mapHeight = 100;
@@ -2568,13 +2538,7 @@ class EnhancedPDFExportService {
             // ANÁLISIS DE EVENTOS - ✅ MEJORADO: Agrupado por tipo y severidad
             if (routeData.events && routeData.events.length > 0) {
                 checkPageBreak(60);
-
-                pdf.setFillColor(...this.colors.warning);
-                pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-                pdf.setFontSize(14);
-                pdf.setTextColor(255, 255, 255);
-                pdf.text(`EVENTOS DEL RECORRIDO (${routeData.events.length})`, margin + 3, yPosition + 5);
-                yPosition += 12;
+                yPosition = renderSectionHeader(pdf, `EVENTOS DEL RECORRIDO (${routeData.events.length})`, margin, contentWidth, yPosition, this.colors.warning, pdfTheme);
 
                 // ✅ NUEVO: Agrupar eventos por categoría (Estabilidad, Velocidad, Geocercas, Operacionales)
                 const stabilityEvents = routeData.events.filter(e => {
@@ -2675,9 +2639,10 @@ class EnhancedPDFExportService {
                     );
                 }
 
-                // ✅ MEJORA: Añadir gráficas de eventos solo si hay datos y la opción está habilitada
+                // ✅ MEJORA: Añadir gráficas de eventos si hay datos (eventos o stabilityChartData) y la opción está habilitada
                 const routeIncludeCharts = routeData.exportOptions?.includeCharts !== false;
-                if (routeIncludeCharts && routeData.events && routeData.events.length > 0) {
+                const hasEventsForCharts = (routeData.events && routeData.events.length > 0) || (routeData.stabilityChartData && routeData.stabilityChartData.length > 0);
+                if (routeIncludeCharts && hasEventsForCharts) {
                     yPosition = await this.renderEventCharts(
                         pdf,
                         routeData,
@@ -2820,8 +2785,8 @@ class EnhancedPDFExportService {
 
             // Guardar
             const now = new Date();
-            const dateStr = now.toISOString().split('T')[0];
-            const fileName = `DobackSoft_Recorrido_${routeData.vehicleIdentifier || routeData.vehicleName}_${routeData.sessionId}_${dateStr}.pdf`;
+            const fileDateStr = now.toISOString().split('T')[0];
+            const fileName = `DobackSoft_Recorrido_${routeData.vehicleIdentifier || routeData.vehicleName}_${routeData.sessionId}_${fileDateStr}.pdf`;
 
             logger.info('Guardando PDF', { fileName, sessionId: routeData.sessionId });
 
@@ -3160,7 +3125,7 @@ class EnhancedPDFExportService {
     }
 
     /**
-     * ✅ NUEVO: Renderiza tabla de eventos
+     * ✅ NUEVO: Renderiza tabla de eventos (con columnas SI y aceleraciones cuando existen)
      */
     private renderEventsTable(
         pdf: jsPDF,
@@ -3175,26 +3140,43 @@ class EnhancedPDFExportService {
         const rowHeight = 6;
         const headerHeight = 7;
 
-        // Header
+        const hasSi = events.some((e: any) => e.si !== undefined && e.si !== null && !isNaN(Number(e.si)));
+        const hasLateralAccel = events.some((e: any) => {
+            const v = e.lateralAccel ?? e.lateral_accel ?? (e.ax != null && !isNaN(Number(e.ax)) ? e.ax : null);
+            return v != null;
+        });
+        const hasLongitudinalAccel = events.some((e: any) => {
+            const v = e.longitudinalAccel ?? e.longitudinal_accel ?? (e.ay != null && !isNaN(Number(e.ay)) ? e.ay : null);
+            return v != null;
+        });
+
+        const extraCols: { key: string; header: string; width: number }[] = [];
+        if (hasSi) extraCols.push({ key: 'si', header: 'SI', width: 12 });
+        if (hasLateralAccel) extraCols.push({ key: 'lateral', header: 'Acel. lat', width: 14 });
+        if (hasLongitudinalAccel) extraCols.push({ key: 'longitudinal', header: 'Acel. long', width: 14 });
+
+        const baseWidth = contentWidth - extraCols.reduce((s, c) => s + c.width, 0);
+        const colWidths: number[] = [
+            Math.floor(baseWidth * 0.12),
+            Math.floor(baseWidth * 0.28),
+            Math.floor(baseWidth * 0.42),
+            Math.floor(baseWidth * 0.18)
+        ];
+        const headers = ['Hora', 'Tipo', 'Ubicación', 'Severidad', ...extraCols.map(c => c.header)];
+        colWidths.push(...extraCols.map(c => c.width));
+
         pdf.setFillColor(248, 250, 252);
         pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
-
         pdf.setFontSize(7);
         pdf.setTextColor(...this.colors.text);
         pdf.setFont('helvetica', 'bold');
-
-        const colWidths = [22, 40, 72, 26];
-        const headers = ['Hora', 'Tipo', 'Ubicación', 'Severidad'];
         let xPos = margin + 2;
-
         headers.forEach((header, i) => {
             pdf.text(header, xPos, yPosition + 5);
             xPos += colWidths[i] || 20;
         });
-
         yPosition += headerHeight;
 
-        // Filas de datos
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(6);
 
@@ -3204,7 +3186,6 @@ class EnhancedPDFExportService {
                 yPosition = margin;
             }
 
-            // Fondo alternado
             if (index % 2 === 0) {
                 pdf.setFillColor(249, 250, 251);
                 pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
@@ -3217,12 +3198,10 @@ class EnhancedPDFExportService {
 
             xPos = margin + 2;
 
-            // Hora - ✅ CORRECCIÓN P1: Usar formateador estándar
             const time = formatTimeOnly(event.timestamp);
             pdf.text(time, xPos, yPosition + 4);
             xPos += colWidths[0] || 22;
 
-            // Tipo
             pdf.setTextColor(...this.colors.text);
             let typeWithoutSeverity = event.type || 'N/A';
             typeWithoutSeverity = typeWithoutSeverity.replace(/^(Leve|Moderada|Grave):\s*/i, '');
@@ -3232,7 +3211,6 @@ class EnhancedPDFExportService {
             pdf.text(type, xPos, yPosition + 4);
             xPos += colWidths[1] || 40;
 
-            // Ubicación
             const location = event.location || (event.lat && event.lng ? `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}` : 'N/A');
             const locationText = location.length > 50
                 ? location.substring(0, 48) + '...'
@@ -3240,9 +3218,29 @@ class EnhancedPDFExportService {
             pdf.text(locationText, xPos, yPosition + 4);
             xPos += colWidths[2] || 72;
 
-            // Severidad
             pdf.setTextColor(...textColor);
             pdf.text((event.severity || 'N/A').toUpperCase(), xPos, yPosition + 4);
+            xPos += colWidths[3] || 26;
+
+            let colIdx = 4;
+            if (hasSi) {
+                const siVal = event.si != null && !isNaN(Number(event.si))
+                    ? (Number(event.si) * 100).toFixed(1) + '%'
+                    : '—';
+                pdf.text(siVal, xPos, yPosition + 4);
+                xPos += colWidths[colIdx++] || 12;
+            }
+            if (hasLateralAccel) {
+                const v = event.lateralAccel ?? event.lateral_accel ?? event.ax;
+                const latVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) + ' m/s²' : '—';
+                pdf.text(latVal, xPos, yPosition + 4);
+                xPos += colWidths[colIdx++] || 14;
+            }
+            if (hasLongitudinalAccel) {
+                const v = event.longitudinalAccel ?? event.longitudinal_accel ?? event.ay;
+                const longVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) + ' m/s²' : '—';
+                pdf.text(longVal, xPos, yPosition + 4);
+            }
 
             yPosition += rowHeight;
         });
@@ -3263,20 +3261,15 @@ class EnhancedPDFExportService {
         pageHeight: number
     ): Promise<number> {
         checkPageBreak(100);
-
-        pdf.setFillColor(...this.colors.info);
-        pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-        pdf.setFontSize(14);
-        pdf.setTextColor(255, 255, 255);
-        pdf.text('GRÁFICAS DE ANÁLISIS', margin + 3, yPosition + 5);
-        yPosition += 12;
+        yPosition = renderSectionHeader(pdf, 'GRÁFICAS DE ANÁLISIS', margin, contentWidth, yPosition, this.colors.info, pdfTheme);
 
         // Separar eventos de estabilidad y velocidad
-        const stabilityEvents = routeData.events.filter((e: any) => {
+        const eventsList = routeData.events || [];
+        const stabilityEvents = eventsList.filter((e: any) => {
             const type = (e.type || '').toLowerCase();
             return !type.includes('velocidad') && !type.includes('speed') && !type.includes('violation');
         });
-        const speedEvents = routeData.events.filter((e: any) => {
+        const speedEvents = eventsList.filter((e: any) => {
             const type = (e.type || '').toLowerCase();
             return type.includes('velocidad') || type.includes('speed') || type.includes('violation');
         });
@@ -3334,10 +3327,8 @@ class EnhancedPDFExportService {
                     img.src = base64Image;
                     await new Promise<void>((resolve) => {
                         img.onload = () => {
-                            const chartHeight = 60;
-                            const chartWidth = contentWidth;
-                            pdf.addImage(base64Image, 'PNG', margin, yPosition, chartWidth, chartHeight);
-                            yPosition += chartHeight + 10;
+                            pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, PDF_CHART_HEIGHT_MM);
+                            yPosition += PDF_CHART_HEIGHT_MM + 10;
                             resolve();
                         };
                         img.onerror = () => resolve();
@@ -3349,6 +3340,142 @@ class EnhancedPDFExportService {
                     pdf.setTextColor(...this.colors.textSecondary);
                     pdf.text('Gráfica no disponible – comprobar conexión', margin, yPosition);
                     yPosition += 10;
+                }
+            }
+        }
+
+        // ✅ Fase 1.5: Gráficas SI, Roll/Pitch, Velocidad angular cuando hay stabilityChartData
+        const stabilityChartData = routeData.stabilityChartData as Array<{ timestamp: string; time?: number; si?: number; roll?: number; pitch?: number; gx?: number; gy?: number; gz?: number }> | undefined;
+        const chartHeight = PDF_CHART_HEIGHT_MM;
+
+        if (stabilityChartData && stabilityChartData.length > 0) {
+            const hasSi = stabilityChartData.some((p: any) => p.si != null && !isNaN(Number(p.si)));
+            const hasRollPitch = stabilityChartData.some((p: any) => (p.roll != null && !isNaN(Number(p.roll))) || (p.pitch != null && !isNaN(Number(p.pitch))));
+            const hasAngular = stabilityChartData.some((p: any) => (p.gx != null && !isNaN(Number(p.gx))) || (p.gy != null && !isNaN(Number(p.gy))) || (p.gz != null && !isNaN(Number(p.gz))));
+
+            const sampleSize = Math.min(80, stabilityChartData.length);
+            const step = Math.max(1, Math.floor(stabilityChartData.length / sampleSize));
+            const sampled = stabilityChartData.filter((_: any, i: number) => i % step === 0).slice(0, sampleSize);
+            const labels = sampled.map((_: any, i: number) => String(i));
+
+            if (hasSi) {
+                try {
+                    const siData = sampled.map((p: any) => (p.si != null && !isNaN(Number(p.si))) ? Number((Number(p.si) * 100).toFixed(1)) : null);
+                    const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [{ label: 'SI (%)', data: siData, borderColor: '#059669', backgroundColor: 'rgba(5, 150, 105, 0.1)', fill: true }]
+                        },
+                        options: {
+                            title: { display: true, text: 'Índice de Estabilidad (SI) vs Tiempo', fontSize: 12, fontColor: '#000000' },
+                            scales: {
+                                yAxes: [{ ticks: { beginAtZero: true, fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }],
+                                xAxes: [{ ticks: { fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }]
+                            }
+                        }
+                    }))}&backgroundColor=white`;
+                    const response = await fetch(chartUrl);
+                    if (response.ok) {
+                        const blob = await response.blob();
+                        const base64Image = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onloadend = () => resolve(reader.result as string);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(blob);
+                        });
+                        checkPageBreak(chartHeight + 25);
+                        pdf.setFontSize(11);
+                        pdf.setTextColor(...this.colors.text);
+                        pdf.text('Índice de Estabilidad (SI) vs Tiempo', margin, yPosition);
+                        yPosition += 8;
+                        pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, chartHeight);
+                        yPosition += chartHeight + 10;
+                    }
+                } catch (err) {
+                    logger.warn('Error gráfica SI (QuickChart)', { error: err });
+                }
+            }
+
+            if (hasRollPitch) {
+                try {
+                    const rollData = sampled.map((p: any) => (p.roll != null && !isNaN(Number(p.roll))) ? Number(Number(p.roll).toFixed(2)) : null);
+                    const pitchData = sampled.map((p: any) => (p.pitch != null && !isNaN(Number(p.pitch))) ? Number(Number(p.pitch).toFixed(2)) : null);
+                    const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [
+                                { label: 'Roll (°)', data: rollData, borderColor: '#7c3aed', fill: false },
+                                { label: 'Pitch (°)', data: pitchData, borderColor: '#2563eb', fill: false }
+                            ]
+                        },
+                        options: {
+                            title: { display: true, text: 'Roll y Pitch vs Tiempo', fontSize: 12, fontColor: '#000000' },
+                            scales: {
+                                yAxes: [{ ticks: { fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }],
+                                xAxes: [{ ticks: { fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }]
+                            }
+                        }
+                    }))}&backgroundColor=white`;
+                    const response = await fetch(chartUrl);
+                    if (response.ok) {
+                        const blob = await response.blob();
+                        const base64Image = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onloadend = () => resolve(reader.result as string);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(blob);
+                        });
+                        checkPageBreak(chartHeight + 25);
+                        pdf.setFontSize(11);
+                        pdf.setTextColor(...this.colors.text);
+                        pdf.text('Roll y Pitch vs Tiempo', margin, yPosition);
+                        yPosition += 8;
+                        pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, chartHeight);
+                        yPosition += chartHeight + 10;
+                    }
+                } catch (err) {
+                    logger.warn('Error gráfica Roll/Pitch (QuickChart)', { error: err });
+                }
+            }
+
+            if (hasAngular) {
+                try {
+                    const gxData = sampled.map((p: any) => (p.gx != null && !isNaN(Number(p.gx))) ? Number(Number(p.gx).toFixed(1)) : null);
+                    const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
+                        type: 'line',
+                        data: {
+                            labels,
+                            datasets: [{ label: 'Velocidad angular Gx (°/s)', data: gxData, borderColor: '#dc2626', backgroundColor: 'rgba(220, 38, 38, 0.1)', fill: true }]
+                        },
+                        options: {
+                            title: { display: true, text: 'Velocidad Angular vs Tiempo', fontSize: 12, fontColor: '#000000' },
+                            scales: {
+                                yAxes: [{ ticks: { fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }],
+                                xAxes: [{ ticks: { fontColor: '#000000' }, gridLines: { color: '#e0e0e0' } }]
+                            }
+                        }
+                    }))}&backgroundColor=white`;
+                    const response = await fetch(chartUrl);
+                    if (response.ok) {
+                        const blob = await response.blob();
+                        const base64Image = await new Promise<string>((resolve, reject) => {
+                            const reader = new FileReader();
+                            reader.onloadend = () => resolve(reader.result as string);
+                            reader.onerror = reject;
+                            reader.readAsDataURL(blob);
+                        });
+                        checkPageBreak(chartHeight + 25);
+                        pdf.setFontSize(11);
+                        pdf.setTextColor(...this.colors.text);
+                        pdf.text('Velocidad Angular vs Tiempo', margin, yPosition);
+                        yPosition += 8;
+                        pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, chartHeight);
+                        yPosition += chartHeight + 10;
+                    }
+                } catch (err) {
+                    logger.warn('Error gráfica velocidad angular (QuickChart)', { error: err });
                 }
             }
         }
@@ -3425,10 +3552,8 @@ class EnhancedPDFExportService {
                 img.src = base64Image;
                 await new Promise<void>((resolve) => {
                     img.onload = () => {
-                        const chartHeight = 60;
-                        const chartWidth = contentWidth;
-                        pdf.addImage(base64Image, 'PNG', margin, yPosition, chartWidth, chartHeight);
-                        yPosition += chartHeight + 10;
+                        pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, PDF_CHART_HEIGHT_MM);
+                        yPosition += PDF_CHART_HEIGHT_MM + 10;
                         resolve();
                     };
                     img.onerror = () => resolve();

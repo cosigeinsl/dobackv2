@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
 import { GEOCODING_ENDPOINTS } from '../config/api';
+import { useAuth } from '../contexts/AuthContext';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { logger } from '../utils/logger';
+import { generateReportId } from '../utils/report/getSystemVersion';
 import { usePDFExport } from './usePDFExport';
 
 interface Session {
@@ -26,7 +28,8 @@ interface Session {
 export const useRouteExportFunction = () => {
     const { exportRouteReport, captureElementEnhanced } = usePDFExport();
     const { getOptions } = usePDFExportOptions();
-    const { vehicles = [] } = useGlobalFilters(); // ✅ CORRECCIÓN: Usar vehicles de useGlobalFilters como en BlackSpotsTab y SpeedAnalysisTab
+    const { vehicles = [], filters } = useGlobalFilters();
+    const { user } = useAuth();
 
     return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
         const exportOptions = getOptions();
@@ -640,6 +643,8 @@ export const useRouteExportFunction = () => {
                 mapImage: (exportOptions?.includeFullDayMap && fullDayMapImage) ? fullDayMapImage : (mapImage || undefined),
                 // ✅ Pasar todas las imágenes de mapa para comparación
                 allMapImages: (routeData as any).allMapImages || undefined,
+                // ✅ Fase 1.5: Datos de estabilidad para gráficas SI, Roll/Pitch, Angular
+                stabilityChartData: (routeData as any).stabilityChartData || undefined,
                 // Si se solicita análisis de sesiones, incluir información adicional
                 ...(exportOptions?.includeSessionAnalysis && allSessions ? {
                     dailyMode: true,
@@ -656,7 +661,21 @@ export const useRouteExportFunction = () => {
                         eventsCount: session.events?.length || 0
                     }))
                 } : {}),
-                exportOptions: exportOptions ? { ...exportOptions } : undefined
+                exportOptions: exportOptions ? { ...exportOptions } : undefined,
+                // Metadatos para portada unificada
+                reportId: generateReportId(),
+                generatedAt: new Date(),
+                generatedBy: user?.name || user?.email || '',
+                organizationName: user?.organizationName || '',
+                filters: {
+                    vehicle: vehicleInfo.displayText,
+                    dateRange: filters?.dateRange?.start && (filters.dateRange.end || filters.dateRange.start)
+                        ? {
+                            start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'),
+                            end: new Date(filters.dateRange.end || filters.dateRange.start).toLocaleDateString('es-ES')
+                        }
+                        : undefined
+                }
             };
 
             logger.info('Llamando a exportRouteReport', {
@@ -704,6 +723,6 @@ export const useRouteExportFunction = () => {
             // Re-lanzar el error para que se muestre al usuario
             throw error;
         }
-    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles]);
+    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles, user, filters]);
 };
 

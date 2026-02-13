@@ -86,6 +86,8 @@ import { kpiCacheService } from '../services/KPICacheService';
 import { haversineDistance } from '../services/parsers/gpsUtils';
 import { generateTimelineFromSessions } from '../services/TimelineGeneratorService';
 import { logger } from '../utils/logger';
+import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
+import { resolveStabilitySeverityForEvent } from '../utils/severity';
 import alertEscalationRoutes from './alertEscalation';
 // ❌ DESACTIVADO: Rutas de emergencias no utilizadas según reglas del proyecto
 // (Emergencias NO es módulo, la info se refleja en KPIs)
@@ -150,38 +152,6 @@ function formatDuration(totalSeconds: number): string {
     }
 
     return parts.join(' ');
-}
-
-/**
- * Severidad de evento de estabilidad: BD primero, luego SI, luego type+SI.
- * Usado por summary-by-session y session-route para que lista y mapa coincidan.
- */
-function resolveStabilitySeverityForEvent(event: { severity: string | null; details: any; type?: string }): 'grave' | 'moderada' | 'leve' {
-    const severityRaw = (event.severity || '').trim().toUpperCase();
-    const graveMatch = severityRaw === 'GRAVE' || severityRaw === 'CRITICAL' || severityRaw === 'HIGH' ||
-        severityRaw === 'CRITICA' || severityRaw === 'CRÍTICA' || /^CRITIC/.test(severityRaw);
-    if (graveMatch) return 'grave';
-    if (severityRaw === 'MODERADA' || severityRaw === 'MODERATE' || severityRaw === 'MEDIUM') return 'moderada';
-    const si = (event.details as any)?.valores?.si ?? (event.details as any)?.si;
-    if (si != null && typeof si === 'number') {
-        if (si < 0.20) return 'grave';
-        if (si < 0.35) return 'moderada';
-    }
-    const eventTypes = (event.type || '').toString().toUpperCase().split(',').map((t: string) => t.trim());
-    const hasCriticalType = eventTypes.some((t: string) =>
-        t === 'VUELCO_INMINENTE' || t === 'RIESGO_VUELCO' || t === 'DERIVA_PELIGROSA' ||
-        t === 'DANGEROUS_DRIFT' || t === 'ROLLOVER_IMMINENT' || t === 'ROLLOVER_RISK'
-    );
-    const hasModerateType = eventTypes.some((t: string) =>
-        t === 'MANIOBRA_BRUSCA' || t === 'HARSH_MANEUVER' || t === 'ABRUPT_MANEUVER'
-    );
-    if (hasCriticalType) return 'grave';
-    if (hasModerateType) return 'moderada';
-    if (si != null && typeof si === 'number') {
-        if (si <= 0.20) return 'grave';
-        if (si <= 0.35) return 'moderada';
-    }
-    return 'leve';
 }
 
 // Rutas de autenticación
@@ -279,15 +249,15 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             whereClause.vehicleId = { in: vehicleIds };
         }
 
-        // Filtro de fechas
-        if (startDate || endDate) {
-            whereClause.startTime = {};
-            if (startDate) whereClause.startTime.gte = new Date(startDate);
-            if (endDate) {
-                const endDateObj = new Date(endDate);
-                endDateObj.setHours(23, 59, 59, 999); // Incluir todo el día
-                whereClause.startTime.lte = endDateObj;
-            }
+        // Filtro de fechas (Madrid para un solo día, UTC para rango)
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
+        if (dateFrom) {
+            whereClause.startTime = whereClause.startTime || {};
+            whereClause.startTime.gte = dateFrom;
+        }
+        if (dateToExclusive) {
+            whereClause.startTime = whereClause.startTime || {};
+            whereClause.startTime.lt = dateToExclusive;
         }
 
         // ✅ Cuando hay sessionIds, no aplicar take (devolver todas las solicitadas); si no, usar limit
@@ -348,15 +318,9 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
         // Cargar eventos de estabilidad:
         // - Si se pidieron sessionIds (Visor Operativo): contar TODOS los eventos de cada sesión (igual que session-route y BBDD).
         // - Si no (ranking genérico): filtrar por timestamp en rango (alineado con Puntos Negros).
-        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lte?: Date } } = { session_id: { in: sessionIds } };
-        if (!requestedSessionIds?.length && (startDate || endDate)) {
-            eventsWhere.timestamp = {};
-            if (startDate) eventsWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
-            if (endDate) {
-                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
-                endDateObj.setHours(23, 59, 59, 999);
-                eventsWhere.timestamp.lte = endDateObj;
-            }
+        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lt?: Date } } = { session_id: { in: sessionIds } };
+        if (!requestedSessionIds?.length && dateFrom && dateToExclusive) {
+            eventsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
         }
         const allEvents = await prisma.stability_events.findMany({
             where: eventsWhere,
@@ -614,6 +578,8 @@ router.get('/sessions/summary-by-session', authenticate, requireOrg, unifiedCach
         const sessionIdsParam = req.query.sessionIds as string | undefined;
         const requestedSessionIds = sessionIdsParam ? sessionIdsParam.split(',').filter(Boolean) : undefined;
 
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
+
         const whereClause: any = { organizationId: orgId };
         if (requestedSessionIds && requestedSessionIds.length > 0) {
             whereClause.id = { in: requestedSessionIds };
@@ -621,14 +587,13 @@ router.get('/sessions/summary-by-session', authenticate, requireOrg, unifiedCach
         if (vehicleIds && vehicleIds.length > 0) {
             whereClause.vehicleId = { in: vehicleIds };
         }
-        if (startDate || endDate) {
-            whereClause.startTime = {};
-            if (startDate) whereClause.startTime.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
-            if (endDate) {
-                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
-                endDateObj.setHours(23, 59, 59, 999);
-                whereClause.startTime.lte = endDateObj;
-            }
+        if (dateFrom) {
+            whereClause.startTime = whereClause.startTime || {};
+            whereClause.startTime.gte = dateFrom;
+        }
+        if (dateToExclusive) {
+            whereClause.startTime = whereClause.startTime || {};
+            whereClause.startTime.lt = dateToExclusive;
         }
 
         const sessions = await prisma.session.findMany({
@@ -647,27 +612,20 @@ router.get('/sessions/summary-by-session', authenticate, requireOrg, unifiedCach
 
         const sessionIds = sessions.map(s => s.id);
 
-        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lte?: Date } } = { session_id: { in: sessionIds } };
-        if (!requestedSessionIds?.length && (startDate || endDate)) {
-            eventsWhere.timestamp = {};
-            if (startDate) eventsWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
-            if (endDate) {
-                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
-                endDateObj.setHours(23, 59, 59, 999);
-                eventsWhere.timestamp.lte = endDateObj;
-            }
+        const eventsWhere: { session_id: { in: string[] }; timestamp?: { gte?: Date; lt?: Date } } = { session_id: { in: sessionIds } };
+        if (!requestedSessionIds?.length && dateFrom && dateToExclusive) {
+            eventsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
         }
 
         const speedViolationWhere: any = { organizationId: orgId };
         if (vehicleIds?.length) speedViolationWhere.vehicleId = { in: vehicleIds };
-        if (startDate || endDate) {
-            speedViolationWhere.timestamp = {};
-            if (startDate) speedViolationWhere.timestamp.gte = new Date(startDate.includes('T') ? startDate : startDate + 'T00:00:00');
-            if (endDate) {
-                const endDateObj = new Date(endDate.includes('T') ? endDate : endDate + 'T00:00:00');
-                endDateObj.setHours(23, 59, 59, 999);
-                speedViolationWhere.timestamp.lte = endDateObj;
-            }
+        if (dateFrom) {
+            speedViolationWhere.timestamp = speedViolationWhere.timestamp || {};
+            speedViolationWhere.timestamp.gte = dateFrom;
+        }
+        if (dateToExclusive) {
+            speedViolationWhere.timestamp = speedViolationWhere.timestamp || {};
+            speedViolationWhere.timestamp.lt = dateToExclusive;
         }
 
         const [allEvents, speedViolations] = await Promise.all([
@@ -1112,9 +1070,11 @@ router.get('/sessions/daily-report', authenticate, requireOrg, async (req, res) 
 
         // ✅ Mejorar parsing de fecha - aceptar formato YYYY-MM-DD o ISO completo
         let parsedDate: Date;
+        let dayBounds: { start: Date; end: Date } | undefined;
         if (date.match(/^\d{4}-\d{2}-\d{2}$/)) {
-            // Formato YYYY-MM-DD - usar UTC para evitar problemas de zona horaria
-            parsedDate = new Date(`${date}T00:00:00Z`);
+            // Formato YYYY-MM-DD - usar Europe/Madrid para consistencia con Panel/Visor
+            dayBounds = getMadridDayBounds(date);
+            parsedDate = dayBounds.start;
         } else {
             parsedDate = new Date(date);
         }
@@ -1147,7 +1107,7 @@ router.get('/sessions/daily-report', authenticate, requireOrg, async (req, res) 
                 orgId
             });
 
-            const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId);
+            const missions = await analyzer.analyzeDay(vehicleId, parsedDate, orgId, dayBounds);
 
             logger.info('Reporte diario generado exitosamente', {
                 vehicleId,
@@ -1223,9 +1183,8 @@ router.get('/sessions/events-summary', authenticate, requireOrg, async (req, res
 
                 logger.info('Procesando sesión virtual (día completo)', { vehicleId, date, sessionIdStr });
 
-                // Obtener todas las sesiones del día para ese vehículo
-                const startOfDay = new Date(`${date}T00:00:00`);
-                const endOfDay = new Date(`${date}T23:59:59`);
+                // Obtener todas las sesiones del día para ese vehículo (Europe/Madrid para consistencia)
+                const { start: startOfDay, end: endOfDay } = getMadridDayBounds(date);
 
                 const sessions = await prisma.session.findMany({
                     where: {

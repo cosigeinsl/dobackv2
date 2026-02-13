@@ -262,6 +262,45 @@ export function isSeverity(value: string): value is Severity {
 }
 
 /**
+ * Severidad de evento de estabilidad: BD primero, luego SI, luego type+SI.
+ * Fuente única de verdad para Panel, Puntos Negros y Sesiones.
+ * Cuenta TODOS los eventos (no omite por SI null o >= 0.50).
+ */
+export function resolveStabilitySeverityForEvent(event: {
+    severity?: string | null;
+    details?: unknown;
+    type?: string | null;
+    raw_si?: number | null;
+}): 'grave' | 'moderada' | 'leve' {
+    const severityRaw = (event.severity || '').trim().toUpperCase();
+    const graveMatch = severityRaw === 'GRAVE' || severityRaw === 'CRITICAL' || severityRaw === 'HIGH' ||
+        severityRaw === 'CRITICA' || severityRaw === 'CRÍTICA' || /^CRITIC/.test(severityRaw);
+    if (graveMatch) return 'grave';
+    if (severityRaw === 'MODERADA' || severityRaw === 'MODERATE' || severityRaw === 'MEDIUM') return 'moderada';
+    const d = event.details as { si?: number; valores?: { si?: number } } | null | undefined;
+    const si = event.raw_si ?? d?.valores?.si ?? d?.si;
+    if (si != null && typeof si === 'number') {
+        if (si < 0.20) return 'grave';
+        if (si < 0.35) return 'moderada';
+    }
+    const eventTypes = (event.type || '').toString().toUpperCase().split(',').map((t: string) => t.trim());
+    const hasCriticalType = eventTypes.some((t: string) =>
+        t === 'VUELCO_INMINENTE' || t === 'RIESGO_VUELCO' || t === 'DERIVA_PELIGROSA' ||
+        t === 'DANGEROUS_DRIFT' || t === 'ROLLOVER_IMMINENT' || t === 'ROLLOVER_RISK'
+    );
+    const hasModerateType = eventTypes.some((t: string) =>
+        t === 'MANIOBRA_BRUSCA' || t === 'HARSH_MANEUVER' || t === 'ABRUPT_MANEUVER'
+    );
+    if (hasCriticalType) return 'grave';
+    if (hasModerateType) return 'moderada';
+    if (si != null && typeof si === 'number') {
+        if (si <= 0.20) return 'grave';
+        if (si <= 0.35) return 'moderada';
+    }
+    return 'leve';
+}
+
+/**
  * Normalizar severidad string a enum Severity
  */
 export function normalizeSeverityToEnum(severity: string | null | undefined): Severity | null {

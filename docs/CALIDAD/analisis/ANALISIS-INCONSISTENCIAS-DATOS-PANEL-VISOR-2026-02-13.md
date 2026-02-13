@@ -187,6 +187,41 @@ Si el Panel aplica filtros más restrictivos, mostrará menos excesos que el map
 1. **Clasificación de severidad:** `getDailySummaryPayload` ahora usa `normalizeSI` + `classifySeverityFromSILower` (misma lógica que Panel y Puntos Negros). Solo cuenta eventos con SI ≤ 0.50.
 2. **Distancia:** Parámetros de `calculateDistanceFromGPS` alineados con Panel (smoothingAlpha: 0.6, zona Madrid por defecto).
 
+### 5.3 Unificación de filtrado de fechas (2026-02-13)
+
+**Problema:** Estados y Tiempos, Puntos Negros, Velocidad y summary-by-session usaban UTC para interpretar fechas; Panel, Sesiones y Visor usaban Madrid. Conjuntos de sesiones distintos para el mismo día.
+
+**Solución:** Función compartida `parseDateRangeForFilter` en `backend/src/utils/dateFormatters.ts`:
+- Un solo día (from === to, sin 'T') → Europe/Madrid
+- Rango multi-día o con hora → UTC
+
+**Archivos modificados:**
+
+| Archivo | Cambio |
+|---------|--------|
+| `backend/src/utils/dateFormatters.ts` | Nueva función `parseDateRangeForFilter` |
+| `backend/src/routes/kpis/helpers.ts` | `parseDates` delega en `parseDateRangeForFilter` |
+| `backend/src/routes/operationalKeys.ts` | estados-summary usa `parseDateRangeForFilter` |
+| `backend/src/routes/hotspots.ts` | clusterEventsPostGIS usa `parseDateRangeForFilter` |
+| `backend/src/routes/speedAnalysis.ts` | speed/summary usa `parseDateRangeForFilter` |
+| `backend/src/routes/index.ts` | sessions/summary-by-session usa `parseDateRangeForFilter` |
+
+**Efecto:** Todas las pestañas del dashboard (Panel, Estados y Tiempos, Puntos Negros, Velocidad, Sesiones, Visor) filtran por el mismo conjunto de sesiones cuando el usuario selecciona un solo día.
+
+### 5.4 Corrección adicional - Rutas restantes (2026-02-13)
+
+**Problema:** La corrección 5.3 dejó sin corregir 6 rutas/ramas que seguían usando UTC o `new Date()`.
+
+**Archivos modificados:**
+
+| Archivo | Ruta/Rama | Cambio |
+|---------|-----------|--------|
+| `backend/src/routes/index.ts` | /sessions/ranking | parseDateRangeForFilter para sesiones y eventos |
+| `backend/src/routes/operationalKeys.ts` | /summary, /timeline | parseDateRangeForFilter |
+| `backend/src/routes/speedAnalysis.ts` | /violations | parseDateRangeForFilter |
+| `backend/src/routes/hotspots.ts` | critical-points (fallback JS) | parseDateRangeForFilter, lt en lugar de lte |
+| `backend/src/routes/hotspots.ts` | ranking (fallback cuando PostGIS devuelve 0) | parseDateRangeForFilter, lt en lugar de lte |
+
 ---
 
 ## 6. Próximos Pasos Sugeridos

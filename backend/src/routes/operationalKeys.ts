@@ -21,6 +21,7 @@ import { requireOrg } from '../middleware/requireOrg';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { unifiedMetricsService } from '../services/UnifiedMetricsService';
 import { createLogger } from '../utils/logger';
+import { parseDateRangeForFilter } from '../utils/dateFormatters';
 
 const router = Router();
 const logger = createLogger('OperationalKeysAPI');
@@ -57,23 +58,22 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
 
         logger.info('Obteniendo resumen de claves', { from, to, vehicleIds });
 
-        // Construir filtros para sesiones
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
+
+        // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
         const sessionFilters: any = { organizationId };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
         }
 
-        if (from) {
-            sessionFilters.startTime = { gte: new Date(from) };
+        if (dateFrom) {
+            sessionFilters.startTime = { gte: dateFrom };
         }
-
-        if (to) {
-            if (sessionFilters.startTime) {
-                sessionFilters.startTime = { ...sessionFilters.startTime, lte: new Date(to) };
-            } else {
-                sessionFilters.startTime = { lte: new Date(to) };
-            }
+        if (dateToExclusive) {
+            sessionFilters.startTime = sessionFilters.startTime
+                ? { ...sessionFilters.startTime, lt: dateToExclusive }
+                : { lt: dateToExclusive };
         }
 
         // Obtener sesiones
@@ -103,13 +103,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
             });
         }
 
-        // ✅ P0 CRÍTICO: Convertir 'to' a exclusivo para recorte de segmentos
-        const dateFrom = from ? new Date(from) : undefined;
-        const dateToExclusive = to ? (() => {
-            const d = new Date(to);
-            d.setDate(d.getDate() + 1);
-            return d;
-        })() : undefined;
+        // dateFrom y dateToExclusive ya vienen de parseDateRangeForFilter (Madrid/UTC unificado)
 
         // ✅ Paralelizar: segmentos y eventos solo dependen de sessionIds
         const tBeforeDb = Date.now();
@@ -398,23 +392,22 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
 
         logger.info('Obteniendo resumen de claves', { from, to, vehicleIds });
 
-        // Construir filtros para sesiones
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
+
+        // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
         const sessionFilters: any = { organizationId };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
         }
 
-        if (from) {
-            sessionFilters.startTime = { gte: new Date(from) };
+        if (dateFrom) {
+            sessionFilters.startTime = { gte: dateFrom };
         }
-
-        if (to) {
-            if (sessionFilters.startTime) {
-                sessionFilters.startTime = { ...sessionFilters.startTime, lte: new Date(to) };
-            } else {
-                sessionFilters.startTime = { lte: new Date(to) };
-            }
+        if (dateToExclusive) {
+            sessionFilters.startTime = sessionFilters.startTime
+                ? { ...sessionFilters.startTime, lt: dateToExclusive }
+                : { lt: dateToExclusive };
         }
 
         // Obtener sesiones
@@ -525,15 +518,22 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
 
         logger.info('Obteniendo timeline de claves', { from, to, vehicleId });
 
-        // Construir filtros
+        const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
+
+        // Construir filtros (Madrid para un solo día, UTC para rango)
         const sessionFilters: any = { organizationId };
 
         if (vehicleId) {
             sessionFilters.vehicleId = vehicleId;
         }
 
-        if (from && to) {
-            sessionFilters.startTime = { gte: new Date(from), lte: new Date(to) };
+        if (dateFrom) {
+            sessionFilters.startTime = { gte: dateFrom };
+        }
+        if (dateToExclusive) {
+            sessionFilters.startTime = sessionFilters.startTime
+                ? { ...sessionFilters.startTime, lt: dateToExclusive }
+                : { lt: dateToExclusive };
         }
 
         // Obtener sesiones

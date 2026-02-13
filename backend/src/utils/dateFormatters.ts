@@ -29,6 +29,55 @@ export function getMadridDayBounds(dateStr: string): { start: Date; end: Date } 
 }
 
 /**
+ * Parsea from/to para filtrado de sesiones/eventos.
+ * Un solo día (from === to, sin 'T') → Europe/Madrid.
+ * Rango multi-día o con hora → UTC.
+ * Usar en todos los endpoints que filtran por fecha para consistencia Panel/Visor.
+ */
+export function parseDateRangeForFilter(from?: string, to?: string): { dateFrom?: Date; dateToExclusive?: Date } {
+    let dateFrom: Date | undefined;
+    let dateToExclusive: Date | undefined;
+
+    if (from && to) {
+        if (from === to && !from.includes('T')) {
+            const { start, end } = getMadridDayBounds(from);
+            dateFrom = start;
+            dateToExclusive = new Date(end.getTime() + 1);
+            return { dateFrom, dateToExclusive };
+        }
+
+        let fromDate: Date;
+        let toDate: Date;
+
+        if (from.includes('T')) {
+            fromDate = new Date(from);
+        } else {
+            const [year, month, day] = from.split('-').map(Number);
+            fromDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        }
+
+        if (to.includes('T')) {
+            toDate = new Date(to);
+        } else {
+            const [year, month, day] = to.split('-').map(Number);
+            toDate = new Date(Date.UTC(year, month - 1, day, 0, 0, 0, 0));
+        }
+
+        if (fromDate.getTime() > toDate.getTime()) {
+            const temp = fromDate;
+            fromDate = toDate;
+            toDate = temp;
+        }
+
+        dateFrom = fromDate;
+        dateToExclusive = new Date(toDate.getTime());
+        dateToExclusive.setUTCDate(dateToExclusive.getUTCDate() + 1);
+    }
+
+    return { dateFrom, dateToExclusive };
+}
+
+/**
  * Formatea fecha y hora completa en español
  * @param date - Fecha a formatear (Date, string o timestamp)
  * @returns String formateado: "20/12/2025, 14:30:45"
