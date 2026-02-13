@@ -1,3 +1,5 @@
+# 🚀 Deploy to Production (Build GHCR + Deploy VPS by SHA)
+
 name: 🚀 Deploy to Production
 
 on:
@@ -36,6 +38,9 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      # ---------------------------
+      # BACKEND (context = root)
+      # ---------------------------
       - name: 🐳 Build & Push Backend
         uses: docker/build-push-action@v6
         with:
@@ -47,6 +52,9 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
+      # ---------------------------
+      # FRONTEND (context = ./frontend)
+      # ---------------------------
       - name: 🐳 Build & Push Frontend
         uses: docker/build-push-action@v6
         with:
@@ -76,7 +84,7 @@ jobs:
 
           SSH_PORT="${{ secrets.SSH_PORT }}"
           if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
-          ssh-keyscan -p $SSH_PORT -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh-keyscan -p "$SSH_PORT" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
 
       - name: 🚀 Pull & Restart Containers
         run: |
@@ -92,12 +100,12 @@ jobs:
             "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "
               set -e
               cd '${{ secrets.APP_DIR }}'
-
               mkdir -p deploy
-              cat > deploy/version.env << 'EOF'
-              BACKEND_IMAGE=${{ env.IMAGE_BACKEND }}:${{ github.sha }}
-              FRONTEND_IMAGE=${{ env.IMAGE_FRONTEND }}:${{ github.sha }}
-              EOF
+
+              printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' \
+                '${{ env.IMAGE_BACKEND }}:${{ github.sha }}' \
+                '${{ env.IMAGE_FRONTEND }}:${{ github.sha }}' \
+                > deploy/version.env
 
               set -a
               . deploy/version.env
