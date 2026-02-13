@@ -21,8 +21,10 @@ import {
 } from '@heroicons/react/24/outline';
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { ExecutiveDashboardData } from '../../api/kpi';
 import { apiService } from '../../services/api';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 import UnifiedMapComponent from '../maps/UnifiedMapComponent';
 import { AdvancedHeatmapView } from '../panel/AdvancedHeatmapView';
@@ -86,6 +88,7 @@ const KPICard: React.FC<{
 );
 
 export const ExecutiveKPIDashboard: React.FC = () => {
+    const { anonymize } = useAppMode();
     const [data, setData] = useState<ExecutiveDashboardData | null>(null);
     const [loading, setLoading] = useState(true);
     const [selectedPeriod, setSelectedPeriod] = useState<'day' | 'week' | 'month' | 'all'>('day');
@@ -455,7 +458,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                 <option value="">Seleccionar vehículo</option>
                                 {vehicles.map((vehicle) => (
                                     <option key={vehicle.id} value={vehicle.id}>
-                                        {vehicle.name} - {vehicle.licensePlate}
+                                        {getVehicleDisplayName(vehicle, anonymize)} - {vehicle.licensePlate}
                                     </option>
                                 ))}
                             </select>
@@ -474,7 +477,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                             >
                                 {vehicles.map((vehicle) => (
                                     <option key={vehicle.id} value={vehicle.id}>
-                                        {vehicle.name} - {vehicle.licensePlate}
+                                        {getVehicleDisplayName(vehicle, anonymize)} - {vehicle.licensePlate}
                                     </option>
                                 ))}
                             </select>
@@ -677,7 +680,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                         <option value="">Todos los vehículos</option>
                                         {vehicles.map((vehicle) => (
                                             <option key={vehicle.id} value={vehicle.id}>
-                                                {vehicle.name} - {vehicle.licensePlate}
+                                                {getVehicleDisplayName(vehicle, anonymize)} - {vehicle.licensePlate}
                                             </option>
                                         ))}
                                     </select>
@@ -962,7 +965,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                     <option value="">Seleccionar vehículo</option>
                                     {vehicles.map((vehicle) => (
                                         <option key={vehicle.id} value={vehicle.id}>
-                                            {vehicle.name} - {vehicle.licensePlate}
+                                            {getVehicleDisplayName(vehicle, anonymize)} - {vehicle.licensePlate}
                                         </option>
                                     ))}
                                 </select>

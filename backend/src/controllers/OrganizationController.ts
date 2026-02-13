@@ -59,11 +59,23 @@ export class OrganizationController {
     public updateOrganization = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationData = req.body;
-            const organization = await this.organizationService.updateOrganization(
-                id,
-                organizationData
-            );
+            const body = req.body;
+            const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION'];
+            const organizationData: Record<string, unknown> = { ...body };
+            if (organizationData.viewMode !== undefined) {
+                const vm = String(organizationData.viewMode).toUpperCase();
+                if (!validViewModes.includes(vm)) {
+                    return res.status(400).json({
+                        success: false,
+                        error: `viewMode debe ser uno de: ${validViewModes.join(', ')}`
+                    });
+                }
+                organizationData.viewMode = vm;
+            }
+            if (organizationData.anonymize !== undefined) {
+                organizationData.anonymize = Boolean(organizationData.anonymize);
+            }
+            const organization = await this.organizationService.updateOrganization(id, organizationData as any);
 
             res.json({
                 success: true,

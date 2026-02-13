@@ -32,10 +32,14 @@ export interface UserMetadata {
     sessionTimeout: number; // minutes
 }
 
+export type ViewMode = 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+
 export interface OrganizationDTO {
     id: string;
     name: string;
     formacionHabilitada?: boolean;
+    viewMode?: ViewMode;
+    anonymize?: boolean;
     type: 'enterprise' | 'business' | 'startup';
     status: 'active' | 'inactive' | 'suspended';
     plan: 'basic' | 'professional' | 'enterprise';

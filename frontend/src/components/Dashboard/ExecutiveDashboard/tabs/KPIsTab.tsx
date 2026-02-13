@@ -14,6 +14,7 @@ import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
 import { toast } from 'react-hot-toast';
+import { useAppMode } from '../../../../contexts/AppModeContext';
 import { useAuth } from '../../../../contexts/AuthContext';
 import { usePDFExportContext } from '../../../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContext';
@@ -22,6 +23,7 @@ import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { useKPIsData, useTimeDistribution } from '../../../../hooks/useUnifiedDataLoader';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
 import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../services/kpiService';
+import { getVehicleDisplayName } from '../../../../utils/displayNames';
 import { logger } from '../../../../utils/logger';
 import { NormalizedStabilityMetrics, normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { KPICard } from '../components/KPICard';
@@ -136,7 +138,8 @@ const buildKPIsExportData = async (
     states: StatesSummary | undefined,
     stability: NormalizedStabilityMetrics,
     exportOptions?: { includeAllEvents?: boolean; includeOperationalKeys?: boolean; includeCharts?: boolean },
-    captureElementEnhanced?: (elementId: string, scale?: number) => Promise<string | null>
+    captureElementEnhanced?: (elementId: string, scale?: number) => Promise<string | null>,
+    anonymize?: boolean
 ): Promise<EnhancedTabExportData> => {
     const exportDate = new Date();
     const stateIntervals = states?.states ?? [];
@@ -281,11 +284,20 @@ const buildKPIsExportData = async (
             lightCount: stability.eventos_detallados.light?.length || 0
         });
 
+        // Helper para nombre de vehículo (modo feria)
+        const getVehicleName = (event: EventDetail) =>
+            anonymize
+                ? getVehicleDisplayName(
+                    { id: event.vehicle_identifier || 'unknown', name: event.vehicle_name || event.vehicle_identifier || '' },
+                    true
+                )
+                : (event.vehicle_identifier || 'N/A');
+
         // Eventos críticos
         const criticalEvents = stability.eventos_detallados.critical || [];
         if (criticalEvents.length > 0) {
             const criticalRows = criticalEvents.map((event: EventDetail) => [
-                event.vehicle_identifier || 'N/A',
+                getVehicleName(event),
                 event.tipo || 'N/A',
                 event.si ? event.si.toFixed(3) : 'N/A',
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
@@ -305,7 +317,7 @@ const buildKPIsExportData = async (
         const moderateEvents = stability.eventos_detallados.moderate || [];
         if (moderateEvents.length > 0) {
             const moderateRows = moderateEvents.map((event: EventDetail) => [
-                event.vehicle_identifier || 'N/A',
+                getVehicleName(event),
                 event.tipo || 'N/A',
                 event.si ? event.si.toFixed(3) : 'N/A',
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
@@ -326,7 +338,7 @@ const buildKPIsExportData = async (
         const lightEvents = stability.eventos_detallados.light || [];
         if (lightEvents.length > 0) {
             const lightRows = lightEvents.map((event: EventDetail) => [
-                event.vehicle_identifier || 'N/A',
+                getVehicleName(event),
                 event.tipo || 'N/A',
                 event.si ? event.si.toFixed(3) : 'N/A',
                 event.timestamp ? formatDateTime(event.timestamp) : 'N/A',
@@ -395,6 +407,7 @@ const buildKPIsExportData = async (
 export const KPIsTab: React.FC = () => {
     const theme = useTheme();
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
 
     // Usar hook unificado para cargar KPIs (refetchWithForce para Actualizar/Reintentar y bypass de caché)
@@ -699,7 +712,8 @@ export const KPIsTab: React.FC = () => {
                     states as StatesSummary | undefined,
                     stabilityNormalized,
                     exportOptions,
-                    captureElementEnhanced
+                    captureElementEnhanced,
+                    anonymize
                 );
                 // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
                 exportData.exportOptions = exportOptions;
@@ -717,7 +731,7 @@ export const KPIsTab: React.FC = () => {
         return () => {
             unregisterExportFunction();
         };
-    }, [activity, states, stabilityNormalized, avgSpeed, getOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [activity, states, stabilityNormalized, avgSpeed, anonymize, getOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {

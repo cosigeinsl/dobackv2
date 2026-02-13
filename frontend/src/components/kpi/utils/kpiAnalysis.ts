@@ -2,6 +2,7 @@
  * Utilidades para análisis de KPIs
  * Extraídas de NewExecutiveKPIDashboard.tsx para modularidad
  */
+import { getVehicleDisplayName } from '../../../utils/displayNames';
 
 /**
  * Genera comentario automático para análisis de KPIs del Panel de Control
@@ -81,18 +82,26 @@ export function generateKPIAnalysisComment(
 }
 
 /**
- * Formatea la etiqueta de vehículos seleccionados
+ * Formatea la etiqueta de vehículos seleccionados.
+ * Si anonymize es true (modo feria), usa nombres genéricos (DEMO1, DEMO2, etc.).
  */
-export function formatSelectedVehicleLabel(selectedIds: string[] | undefined, vehiclesList: any[] | undefined): string {
+export function formatSelectedVehicleLabel(
+    selectedIds: string[] | undefined,
+    vehiclesList: any[] | undefined,
+    anonymize?: boolean
+): string {
     if (!selectedIds || selectedIds.length === 0) {
         return 'Todos los vehículos';
     }
 
     const labels = selectedIds
         .map(id => {
-            const vehicle = vehiclesList?.find(v => v.id === id);
+            const vehicle = vehiclesList?.find(v => v.id === id || v.identifier === id || v.dobackId === id);
             if (!vehicle) {
                 return id;
+            }
+            if (anonymize) {
+                return getVehicleDisplayName(vehicle, true);
             }
             const name = vehicle.name || vehicle.vehicleName || vehicle.identifier;
             const plate = vehicle.licensePlate || vehicle.plate;

@@ -21,13 +21,16 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React from 'react';
 import { useParams } from 'react-router-dom';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { t } from "../../i18n";
 import { VehicleWithStats } from '../../types/vehicle';
 import { getVehicleWithStats } from '../../services/vehicles';
 import { formatDate } from '../../utils/date';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 
 const VehicleDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const { anonymize } = useAppMode();
   const vehicleId = parseInt(id || '0', 10);
 
   const { data: vehicle, isLoading, error } = useQuery<VehicleWithStats>({
@@ -63,7 +66,7 @@ const VehicleDetails: React.FC = () => {
                 <CarIcon sx={{ fontSize: 40, color: 'primary.main', mr: 2 }} />
                 <Box>
                   <Typography variant="h5" component="div">
-                    {vehicle.name}
+                    {getVehicleDisplayName(vehicle, anonymize)}
                   </Typography>
                   <Typography variant="body1" color="text.secondary">
                     {vehicle.brand} {vehicle.model}

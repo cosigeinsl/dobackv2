@@ -10,8 +10,10 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemText from '@mui/material/ListItemText';
 import TextField from '@mui/material/TextField';
 import React from 'react';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { t } from "../../i18n";
 import { Vehicle } from '../../types/vehicle';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { formatDate } from '../../utils/date';
 
 interface Session {
@@ -41,14 +43,18 @@ const VehicleList: React.FC<VehicleListProps> = ({
   onSelectSession,
   selectedSession
 }) => {
+  const { anonymize } = useAppMode();
   const [expandedVehicle, setExpandedVehicle] = React.useState<string | null>(null);
   const [search, setSearch] = React.useState<string>('');
 
   const filteredVehicles = React.useMemo(() => {
     if (!search) return vehicles;
     const s = search.toLowerCase();
-    return vehicles.filter(v => (v.licensePlate || v.plate || '').toLowerCase().includes(s));
-  }, [vehicles, search]);
+    return vehicles.filter(v => {
+      const displayName = getVehicleDisplayName(v, anonymize);
+      return (v.licensePlate || v.plate || displayName || '').toLowerCase().includes(s);
+    });
+  }, [vehicles, search, anonymize]);
 
   const handleVehicleClick = (vehicle: Vehicle) => {
     if (expandedVehicle === vehicle.id) {
@@ -103,7 +109,7 @@ const VehicleList: React.FC<VehicleListProps> = ({
               }}
             >
               <ListItemText
-                primary={vehicle.licensePlate || vehicle.plate || vehicle.name}
+                primary={vehicle.licensePlate || vehicle.plate || getVehicleDisplayName(vehicle, anonymize)}
                 primaryTypographyProps={{
                   variant: 'h6',
                   style: { fontWeight: 'bold' }

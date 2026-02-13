@@ -18,6 +18,7 @@ import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
 import { MAP_CONFIG } from '../../config/api';
 import { SEVERITY_COLORS_SPEED } from '../../constants/severityColors';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -33,6 +34,7 @@ import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { formatNumber, formatPercentage, formatTimestamp } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import { PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../utils/pdfLimits';
 import LocationDisplay from '../LocationDisplay';
@@ -59,7 +61,8 @@ const ViolationMarker: React.FC<{
     violation: SpeedViolation;
     getViolationColor: (type: string) => string;
     getRoadTypeText: (roadType: string) => string;
-}> = React.memo(({ violation, getViolationColor, getRoadTypeText }) => {
+    vehicleDisplayName?: string;
+}> = React.memo(({ violation, getViolationColor, getRoadTypeText, vehicleDisplayName }) => {
     const violationColor = getViolationColor(violation.violationType);
     const pathOptions = useMemo(() => ({
         color: violationColor,
@@ -95,10 +98,11 @@ const ViolationMarker: React.FC<{
                 <SpeedViolationPopup
                     violation={violation}
                     getRoadTypeText={getRoadTypeText}
+                    vehicleDisplayName={vehicleDisplayName}
                 />
             </Popup>
             <LeafletTooltip>
-                {violation.vehicleName} - {violation.speed} km/h
+                {vehicleDisplayName ?? violation.vehicleName} - {violation.speed} km/h
             </LeafletTooltip>
         </CircleMarker>
     );
@@ -174,7 +178,16 @@ function generateSpeedAnalysisComment(
 const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
+
+    const getViolationVehicleDisplayName = useCallback((v: SpeedViolation) => {
+        const vehicle = vehicles.find(ve => ve.id === v.vehicleId || ve.identifier === v.vehicleId);
+        return getVehicleDisplayName(
+            vehicle ? { id: vehicle.id, name: vehicle.name } : { id: v.vehicleId, name: v.vehicleName },
+            anonymize
+        );
+    }, [vehicles, anonymize]);
 
     const organizationId = user?.organizationId || '';
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
@@ -523,7 +536,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                         const violationsData = violationsToInclude.map(v => ({
                             timestamp: formatTimestamp(v.timestamp), // ✅ Usa función helper con validación
-                            vehicleName: v.vehicleName || 'N/A',
+                            vehicleName: getViolationVehicleDisplayName(v) || 'N/A',
                             location: `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                             speed: v.speed,
                             speedLimit: v.speedLimit,
@@ -557,7 +570,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     .slice(0, exportOptions?.includeAllEvents ? graveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
-                                        v.vehicleName || 'N/A',
+                                        getViolationVehicleDisplayName(v) || 'N/A',
                                         v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
@@ -581,7 +594,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     .slice(0, exportOptions?.includeAllEvents ? moderadaViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
-                                        v.vehicleName || 'N/A',
+                                        getViolationVehicleDisplayName(v) || 'N/A',
                                         v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
@@ -605,7 +618,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                     .slice(0, exportOptions?.includeAllEvents ? leveViolations.length : PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE)
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
-                                        v.vehicleName || 'N/A',
+                                        getViolationVehicleDisplayName(v) || 'N/A',
                                         v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
@@ -625,7 +638,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
                             // Tabla de análisis por vehículo
                             const vehicleStats = violations.reduce((acc, v) => {
-                                const vehicle = v.vehicleName || 'Desconocido';
+                                const vehicle = getViolationVehicleDisplayName(v) || 'Desconocido';
                                 if (!acc[vehicle]) {
                                     acc[vehicle] = { total: 0, grave: 0, moderada: 0, leve: 0, avgExcess: 0, excessSum: 0 };
                                 }
@@ -1154,6 +1167,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                                 violation={violation}
                                                 getViolationColor={getViolationColor}
                                                 getRoadTypeText={getRoadTypeText}
+                                                vehicleDisplayName={getViolationVehicleDisplayName(violation)}
                                             />
                                         ))}
                                 </MarkerClusterGroup>
@@ -1332,7 +1346,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                                 <div className="text-sm text-slate-600 space-y-1">
                                                     <div className="flex justify-between">
                                                         <span>Vehículo:</span>
-                                                        <span className="font-bold">{incident.vehicleName || 'N/A'}</span>
+                                                        <span className="font-bold">{getViolationVehicleDisplayName(incident) || 'N/A'}</span>
                                                     </div>
                                                     <div className="flex justify-between">
                                                         <span>Fecha/Hora:</span>

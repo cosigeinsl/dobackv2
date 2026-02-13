@@ -12,9 +12,14 @@ import { PrismaClient } from '@prisma/client';
 import { Response, Router } from 'express';
 import { AuthRequest } from '../types/auth';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { createLogger } from '../utils/logger';
 
 const router = Router();
+
+// ✅ authenticate + requireOrg para que req.orgId esté disponible (evita 400 "organizationId requerido")
+router.use(authenticate);
+router.use(requireOrg);
 const prisma = new PrismaClient();
 const logger = createLogger('ProcessingStats');
 
@@ -22,7 +27,7 @@ const logger = createLogger('ProcessingStats');
  * GET /api/processing-stats/summary
  * Resumen general de procesamiento
  */
-router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/summary', async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.orgId;
 
@@ -140,7 +145,7 @@ router.get('/summary', authenticate, async (req: AuthRequest, res: Response) => 
  * GET /api/processing-stats/recent
  * Logs recientes de procesamiento (últimos 50)
  */
-router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/recent', async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.orgId;
         const limit = parseInt(req.query.limit as string) || 50;
@@ -179,21 +184,26 @@ router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
 
         res.json({
             success: true,
-            data: logs.map(log => ({
-                id: log.id,
-                sessionId: log.sessionId,
-                vehicleName: log.Session.Vehicle?.name,
-                licensePlate: log.Session.Vehicle?.licensePlate,
-                parserVersion: log.parserVersion,
-                status: log.status,
-                startedAt: log.startedAt,
-                finishedAt: log.finishedAt,
-                durationMs: log.durationMs,
-                measurementsProcessed: log.measurementsProcessed,
-                eventsGenerated: log.eventsGenerated,
-                physicsValidationPassed: log.physicsValidationPassed,
-                errorMessage: log.errorMessage
-            }))
+            data: logs.map(log => {
+                const vehicleName = log.Session?.Vehicle?.name || 'sesión';
+                return {
+                    id: log.id,
+                    sessionId: log.sessionId,
+                    vehicleName: log.Session?.Vehicle?.name,
+                    licensePlate: log.Session?.Vehicle?.licensePlate,
+                    parserVersion: log.parserVersion,
+                    status: log.status,
+                    startedAt: log.startedAt,
+                    finishedAt: log.finishedAt,
+                    durationMs: log.durationMs,
+                    measurementsProcessed: log.measurementsProcessed,
+                    eventsGenerated: log.eventsGenerated,
+                    physicsValidationPassed: log.physicsValidationPassed,
+                    errorMessage: log.errorMessage,
+                    timestamp: log.startedAt || log.createdAt,
+                    description: log.errorMessage || `Procesamiento ${log.status}: ${vehicleName}`
+                };
+            })
         });
 
     } catch (error: any) {
@@ -210,7 +220,7 @@ router.get('/recent', authenticate, async (req: AuthRequest, res: Response) => {
  * GET /api/processing-stats/health
  * Health check del sistema de procesamiento
  */
-router.get('/health', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/health', async (req: AuthRequest, res: Response) => {
     try {
         const organizationId = req.orgId;
 
@@ -284,7 +294,7 @@ router.get('/health', authenticate, async (req: AuthRequest, res: Response) => {
  * GET /api/processing-stats/by-vehicle/:vehicleId
  * Estadísticas de procesamiento por vehículo
  */
-router.get('/by-vehicle/:vehicleId', authenticate, async (req: AuthRequest, res: Response) => {
+router.get('/by-vehicle/:vehicleId', async (req: AuthRequest, res: Response) => {
     try {
         const { vehicleId } = req.params;
         const organizationId = req.orgId;

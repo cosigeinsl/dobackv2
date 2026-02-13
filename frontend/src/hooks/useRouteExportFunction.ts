@@ -1,8 +1,10 @@
 import { useCallback } from 'react';
 import { GEOCODING_ENDPOINTS } from '../config/api';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
+import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 import { generateReportId } from '../utils/report/getSystemVersion';
 import { usePDFExport } from './usePDFExport';
@@ -30,6 +32,7 @@ export const useRouteExportFunction = () => {
     const { getOptions } = usePDFExportOptions();
     const { vehicles = [], filters } = useGlobalFilters();
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
 
     return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
         const exportOptions = getOptions();
@@ -429,22 +432,24 @@ export const useRouteExportFunction = () => {
                     return { identifier: 'N/A', licensePlate: 'N/A', displayText: 'Vehículo Desconocido' };
                 }
                 const vehicle = vehicles.find(v => v.id === vehicleId);
-                // ✅ Buscar identifier en varios campos posibles
-                const identifier = vehicle?.identifier || 
-                    (vehicle?.name && /^\d+\.\d+$/.test(vehicle.name) ? vehicle.name : null) || 
-                    vehicle?.id?.substring(0, 8) || 
+                const displayName = vehicle ? getVehicleDisplayName(vehicle, anonymize) : 'Vehículo Desconocido';
+                if (anonymize) {
+                    return { identifier: displayName, licensePlate: 'N/A', displayText: displayName };
+                }
+                const identifier = vehicle?.identifier ||
+                    (vehicle?.name && /^\d+\.\d+$/.test(vehicle.name) ? vehicle.name : null) ||
+                    vehicle?.id?.substring(0, 8) ||
                     'N/A';
-                // ✅ Buscar matrícula en varios campos posibles
-                const licensePlate = vehicle?.licensePlate || 
-                    vehicle?.plate || 
-                    vehicle?.plateNumber || 
+                const licensePlate = vehicle?.licensePlate ||
+                    vehicle?.plate ||
+                    vehicle?.plateNumber ||
                     'N/A';
                 const displayText = licensePlate !== 'N/A' && licensePlate ? `${identifier} - ${licensePlate}` : identifier;
                 
                 logger.info('🔍 [getVehicleDisplayInfo] Buscando vehículo', {
                     vehicleId,
                     found: !!vehicle,
-                    vehicleName: vehicle?.name,
+                    vehicleName: displayName,
                     identifier,
                     licensePlate,
                     displayText,
@@ -723,6 +728,6 @@ export const useRouteExportFunction = () => {
             // Re-lanzar el error para que se muestre al usuario
             throw error;
         }
-    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles, user, filters]);
+    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles, user, filters, anonymize]);
 };
 

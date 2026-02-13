@@ -41,15 +41,17 @@ import TableRow from '@mui/material/TableRow';
 import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import toast from 'react-hot-toast';
 import { GeofencesManagement } from '../components/admin/GeofencesManagement';
 import { VehiclesManagement } from '../components/admin/VehiclesManagement';
 import { ZonesManagement } from '../components/admin/ZonesManagement';
 import FilteredPageWrapper from '../components/filters/FilteredPageWrapper';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { usePermissions } from '../hooks/usePermissions';
 import { apiService } from '../services/api';
+import { getParkDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
 interface TabPanelProps {
@@ -94,6 +96,7 @@ interface ManagerUser {
 
 const ManagerAdministration: React.FC = () => {
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const { isManager } = usePermissions();
     const [activeTab, setActiveTab] = useState(0);
 
@@ -189,6 +192,9 @@ const ManagerAdministration: React.FC = () => {
             logger.error('Error cargando configuración', error);
         }
     };
+
+    const parksSorted = useMemo(() => [...parks].sort((a, b) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p, i) => [p.id, i])), [parksSorted]);
 
     const handleUpdateProfile = async () => {
         try {
@@ -451,9 +457,9 @@ const ManagerAdministration: React.FC = () => {
                                                 </TableCell>
                                             </TableRow>
                                         ) : (
-                                            parks.map((park) => (
+                                            parksSorted.map((park) => (
                                                 <TableRow key={park.id}>
-                                                    <TableCell>{park.name}</TableCell>
+                                                    <TableCell>{getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}</TableCell>
                                                     <TableCell>{park.identifier ?? '-'}</TableCell>
                                                     <TableCell>
                                                         {park.geometry?.type === 'Point' && park.geometry?.coordinates?.length >= 2

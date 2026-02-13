@@ -219,7 +219,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 status: true,
                 createdAt: true,
                 updatedAt: true,
-                Organization: { select: { name: true, formacionHabilitada: true } }
+                Organization: { select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true } }
             }
         });
 
@@ -239,6 +239,8 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 organizationId: user.organizationId,
                 organizationName: Organization?.name ?? null,
                 formacionHabilitada: Organization?.formacionHabilitada ?? false,
+                viewMode: Organization?.viewMode ?? 'STANDARD',
+                anonymize: Organization?.anonymize ?? false,
                 status: user.status,
                 settings: {
                     language: 'es',
@@ -308,7 +310,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
                 status: true,
                 createdAt: true,
                 updatedAt: true,
-                Organization: { select: { id: true, name: true, formacionHabilitada: true } }
+                Organization: { select: { id: true, name: true, formacionHabilitada: true, viewMode: true, anonymize: true } }
             }
         });
 
@@ -320,7 +322,9 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
         const data = {
             ...user,
             organizationName: Organization?.name ?? null,
-            formacionHabilitada: Organization?.formacionHabilitada ?? false
+            formacionHabilitada: Organization?.formacionHabilitada ?? false,
+            viewMode: Organization?.viewMode ?? 'STANDARD',
+            anonymize: Organization?.anonymize ?? false
         };
 
         logger.info('✅ Perfil actualizado forzosamente:', { email: user.email, role: user.role });
@@ -338,6 +342,53 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
 });
 
 router.get('/me', authenticate, authController.getCurrentUser);
+
+// MANAGER y ADMIN: actualizar viewMode/anonymize de la propia organización
+router.put('/me/organization-settings', authenticate, async (req: Request, res: Response) => {
+    try {
+        const orgId = (req as any).user?.organizationId;
+        if (!orgId) {
+            return res.status(403).json({
+                success: false,
+                error: 'Usuario sin organización asignada'
+            });
+        }
+        const body = req.body as { viewMode?: string; anonymize?: boolean };
+        const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION'];
+        const organizationData: Record<string, unknown> = {};
+        if (body.viewMode !== undefined) {
+            const vm = String(body.viewMode).toUpperCase();
+            if (!validViewModes.includes(vm)) {
+                return res.status(400).json({
+                    success: false,
+                    error: `viewMode debe ser uno de: ${validViewModes.join(', ')}`
+                });
+            }
+            organizationData.viewMode = vm;
+        }
+        if (body.anonymize !== undefined) {
+            organizationData.anonymize = Boolean(body.anonymize);
+        }
+        if (Object.keys(organizationData).length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'Debe enviar viewMode y/o anonymize'
+            });
+        }
+        organizationData.updatedAt = new Date();
+        const organization = await prisma.organization.update({
+            where: { id: orgId },
+            data: organizationData
+        });
+        return res.json({
+            success: true,
+            data: organization
+        });
+    } catch (error: any) {
+        logger.error('Error actualizando configuración de organización', { error });
+        sendError(res, error?.message || 'Error interno del servidor', 500);
+    }
+});
 
 router.post('/logout', authenticate, authController.logout);
 

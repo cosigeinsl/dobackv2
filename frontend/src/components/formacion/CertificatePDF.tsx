@@ -21,7 +21,9 @@ import DialogTitle from '@mui/material/DialogTitle';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { Conductor, ConductorProgress } from '../../services/conductores';
+import { getDriverDisplayName } from '../../utils/displayNames';
 
 interface CertificatePDFProps {
     open: boolean;
@@ -40,6 +42,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
     programName = 'Formación en Conducción de Vehículos de Emergencia',
     certificateNumber
 }) => {
+    const { anonymize } = useAppMode();
     const [generating, setGenerating] = useState(false);
     const [customProgramName, setCustomProgramName] = useState(programName);
     const [instructorName, setInstructorName] = useState('');
@@ -63,7 +66,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
 <html>
 <head>
     <meta charset="UTF-8">
-    <title>Certificado - ${conductor.name}</title>
+    <title>Certificado - ${getDriverDisplayName(conductor, anonymize)}</title>
     <style>
         @import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@400;700&family=Montserrat:wght@300;400;600&display=swap');
         
@@ -342,7 +345,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
             <!-- Body -->
             <div class="body">
                 <div class="subtitle">Se certifica que</div>
-                <div class="recipient-name">${conductor.name}</div>
+                <div class="recipient-name">${getDriverDisplayName(conductor, anonymize)}</div>
                 <div class="description">
                     Ha completado satisfactoriamente el programa de formación
                 </div>
@@ -435,7 +438,7 @@ export const CertificatePDF: React.FC<CertificatePDFProps> = ({
             </DialogTitle>
             <DialogContent>
                 <Alert severity="info" sx={{ mb: 2 }}>
-                    Se generará un certificado PDF para <strong>{conductor.name}</strong>
+                    Se generará un certificado PDF para <strong>{getDriverDisplayName(conductor, anonymize)}</strong>
                 </Alert>
 
                 <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>

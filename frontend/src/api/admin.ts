@@ -180,6 +180,29 @@ export class AdminAPI {
         }
     }
 
+    /** MANAGER y ADMIN: actualizar viewMode/anonymize de la propia organización */
+    static async updateMyOrganizationSettings(orgData: { viewMode?: string; anonymize?: boolean }): Promise<OrganizationDTO> {
+        try {
+            const response = await apiService.put<AdminApiResponse<OrganizationDTO>>(
+                '/api/auth/me/organization-settings',
+                orgData
+            );
+
+            if (!response?.success) {
+                throw new Error((response as any)?.error || 'Error actualizando configuración');
+            }
+
+            if (!response.data) {
+                throw new Error('Error al actualizar la configuración');
+            }
+
+            return response.data as unknown as OrganizationDTO;
+        } catch (error) {
+            logger.error('Error actualizando configuración de organización', { error, orgData });
+            throw error;
+        }
+    }
+
     // Gestión de API Keys (stub: backend no expone /api/admin/api-keys)
     static async getApiKeys(_orgId?: string): Promise<ApiKeyDTO[]> {
         return Promise.resolve([]);

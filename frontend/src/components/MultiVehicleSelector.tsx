@@ -10,8 +10,10 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
+import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
 export interface VehicleSelection {
@@ -43,6 +45,7 @@ const MultiVehicleSelector: React.FC<MultiVehicleSelectorProps> = ({
     initialSelection = { type: 'select', vehicleIds: [] }
 }) => {
     const { isAuthenticated, isLoading: authLoading } = useAuth();
+    const { anonymize } = useAppMode();
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(false);
     const [selection, setSelection] = useState<VehicleSelection>(initialSelection);
@@ -176,7 +179,7 @@ const MultiVehicleSelector: React.FC<MultiVehicleSelectorProps> = ({
                             renderValue={(selected) => {
                                 return (selected as string[]).map(id => {
                                     const vehicle = vehicles.find(v => v.id === id);
-                                    return vehicle ? vehicle.name : id;
+                                    return vehicle ? getVehicleDisplayName(vehicle, anonymize) : id;
                                 }).join(', ');
                             }}
                         >
@@ -185,7 +188,7 @@ const MultiVehicleSelector: React.FC<MultiVehicleSelectorProps> = ({
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, width: '100%' }}>
                                         <CarIcon fontSize="small" />
                                         <Box sx={{ flexGrow: 1 }}>
-                                            <Typography variant="body2">{vehicle.name}</Typography>
+                                            <Typography variant="body2">{getVehicleDisplayName(vehicle, anonymize)}</Typography>
                                             {vehicle.parkName && (
                                                 <Typography variant="caption" color="text.secondary">
                                                     {vehicle.parkName}
@@ -210,7 +213,7 @@ const MultiVehicleSelector: React.FC<MultiVehicleSelectorProps> = ({
                         {selectedVehicles.map((vehicle) => (
                             <Chip
                                 key={vehicle.id}
-                                label={vehicle.name}
+                                label={getVehicleDisplayName(vehicle, anonymize)}
                                 onDelete={() => handleVehicleChange(vehicle.id)}
                                 color="primary"
                                 variant="outlined"

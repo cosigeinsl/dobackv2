@@ -53,8 +53,10 @@ import React, { useCallback, useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useEmergencyDashboard } from '../hooks/useEmergencyDashboard';
 import type { DashboardStats, VehicleStatus } from '../hooks/useEmergencyDashboard';
+import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
 // Tipos
@@ -140,6 +142,7 @@ function TabPanel(props: TabPanelProps) {
 const EmergencyDashboard: React.FC = () => {
     const theme = useTheme();
     const navigate = useNavigate();
+    const { anonymize } = useAppMode();
 
     // Estados adicionales
     const [tabValue, setTabValue] = useState(0);
@@ -197,10 +200,11 @@ const EmergencyDashboard: React.FC = () => {
 
         // Filtro por búsqueda
         if (searchTerm) {
-            filtered = filtered.filter(vehicle =>
-                vehicle.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                vehicle.vehicleId.toLowerCase().includes(searchTerm.toLowerCase())
-            );
+            filtered = filtered.filter(vehicle => {
+                const displayName = getVehicleDisplayName({ id: vehicle.vehicleId, name: vehicle.name }, anonymize);
+                return displayName.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                    vehicle.vehicleId.toLowerCase().includes(searchTerm.toLowerCase());
+            });
         }
 
         // Filtro por estado
@@ -209,7 +213,7 @@ const EmergencyDashboard: React.FC = () => {
         }
 
         return filtered;
-    }, [vehicles, searchTerm, statusFilter]);
+    }, [vehicles, searchTerm, statusFilter, anonymize]);
 
     // Configuración del mapa (Madrid)
     const mapCenter: [number, number] = [40.4168, -3.7038];
@@ -554,7 +558,7 @@ const EmergencyDashboard: React.FC = () => {
                                                         <Popup>
                                                             <Box sx={{ minWidth: 200 }}>
                                                                 <Typography variant="h6" gutterBottom>
-                                                                    {vehicle.name}
+                                                                    {getVehicleDisplayName({ id: vehicle.vehicleId, name: vehicle.name }, anonymize)}
                                                                 </Typography>
                                                                 <Typography variant="body2" color="text.secondary">
                                                                     {vehicle.vehicleId}
@@ -642,7 +646,7 @@ const EmergencyDashboard: React.FC = () => {
                                                         <TableCell>
                                                             <Box>
                                                                 <Typography variant="body2" fontWeight="medium">
-                                                                    {vehicle.name}
+                                                                    {getVehicleDisplayName({ id: vehicle.vehicleId, name: vehicle.name }, anonymize)}
                                                                 </Typography>
                                                                 <Typography variant="caption" color="text.secondary">
                                                                     {vehicle.vehicleId}
@@ -726,7 +730,7 @@ const EmergencyDashboard: React.FC = () => {
                                                 <Popup>
                                                     <Box sx={{ minWidth: 250 }}>
                                                         <Typography variant="h6" gutterBottom>
-                                                            {vehicle.name}
+                                                            {getVehicleDisplayName({ id: vehicle.vehicleId, name: vehicle.name }, anonymize)}
                                                         </Typography>
                                                         <Typography variant="body2" color="text.secondary" gutterBottom>
                                                             {vehicle.vehicleId}

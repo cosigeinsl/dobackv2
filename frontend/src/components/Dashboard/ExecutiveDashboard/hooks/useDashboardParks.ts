@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useAppMode } from '../../../../contexts/AppModeContext';
 import { apiService } from '../../../../services/api';
+import { getParkDisplayName } from '../../../../utils/displayNames';
 import { logger } from '../../../../utils/logger';
 import { ParksKPIs } from '../types';
 
@@ -7,6 +9,7 @@ import { ParksKPIs } from '../types';
  * Hook personalizado para gestionar KPIs de parques
  */
 export const useDashboardParks = () => {
+    const { anonymize } = useAppMode();
     const [parksKPIs, setParksKPIs] = useState<ParksKPIs>({
         vehiclesInParks: 0,
         vehiclesOutOfParks: 0,
@@ -72,8 +75,9 @@ export const useDashboardParks = () => {
                     averageTimeOutside = Math.round((outsideHours.reduce((a, b) => a + b, 0) / outsideHours.length) * 10) / 10;
                 }
 
-                // Datos por parque
-                const parksData = parks.map(park => {
+                const parksSorted = [...parks].sort((a, b) => a.id.localeCompare(b.id));
+                const parkIndexMap = new Map(parksSorted.map((p, i) => [p.id, i]));
+                const parksData = parksSorted.map(park => {
                     const parkVehicles = vehicles.filter(v => v.parkId === park.id);
                     const parkEvents = todayEvents.filter(event =>
                         event.geofence?.name?.includes(park.name)
@@ -81,7 +85,7 @@ export const useDashboardParks = () => {
 
                     return {
                         id: park.id,
-                        name: park.name,
+                        name: getParkDisplayName(park, anonymize, parkIndexMap.get(park.id)),
                         vehiclesCount: parkVehicles.length,
                         entriesToday: parkEvents.filter(e => e.event_type === 'ENTER').length,
                         exitsToday: parkEvents.filter(e => e.event_type === 'EXIT').length

@@ -52,10 +52,13 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { t } from "../i18n";
+import { AdminAPI } from '../api/admin';
 import { apiService } from '../services/api';
 import { authService } from '../services/auth';
+import type { ViewMode } from '../types/auth';
 import { logger } from '../utils/logger';
 
 // Interfaz para estadísticas del usuario
@@ -90,7 +93,8 @@ interface UserPreferences {
 }
 
 const Perfil = () => {
-    const { user, logout, switchRole } = useAuth();
+    const { user, logout, switchRole, refreshProfile } = useAuth();
+    const { viewMode: orgViewMode, anonymize: orgAnonymize, organizationId } = useAppMode();
     const navigate = useNavigate();
 
     // Estados principales
@@ -99,6 +103,10 @@ const Perfil = () => {
     const [isSwitchingRole, setIsSwitchingRole] = useState(false);
     const [showChangePassword, setShowChangePassword] = useState(false);
     const [isChangingPassword, setIsChangingPassword] = useState(false);
+
+    const [orgViewModeLocal, setOrgViewModeLocal] = useState<ViewMode>(orgViewMode ?? 'STANDARD');
+    const [orgAnonymizeLocal, setOrgAnonymizeLocal] = useState(orgAnonymize ?? false);
+    const [savingOrgMode, setSavingOrgMode] = useState(false);
 
     // Estados de feedback
     const [passwordError, setPasswordError] = useState<string | null>(null);
@@ -251,7 +259,7 @@ const Perfil = () => {
             let recentActivity = [];
             try {
                 const processingStats = await apiService.get('/api/processing-stats/recent');
-                recentActivity = processingStats.data?.slice(0, 10) || [];
+                recentActivity = processingStats.data?.data?.slice(0, 10) || [];
             } catch (error) {
                 logger.warn('Endpoint de processing stats no disponible:', error);
                 recentActivity = [
@@ -321,6 +329,36 @@ const Perfil = () => {
         sessions: false,
         activity: false
     });
+
+    useEffect(() => {
+        setOrgViewModeLocal(orgViewMode ?? 'STANDARD');
+        setOrgAnonymizeLocal(orgAnonymize ?? false);
+    }, [orgViewMode, orgAnonymize]);
+
+    const handleSaveOrgMode = async () => {
+        if (!organizationId) return;
+        if (user?.role !== 'ADMIN' && user?.role !== 'MANAGER') return;
+        try {
+            setSavingOrgMode(true);
+            await AdminAPI.updateMyOrganizationSettings({
+                viewMode: orgViewModeLocal,
+                anonymize: orgAnonymizeLocal
+            });
+            const updatedUser = await refreshProfile();
+            if (updatedUser) {
+                setOrgViewModeLocal((updatedUser.viewMode as ViewMode) ?? 'STANDARD');
+                setOrgAnonymizeLocal(updatedUser.anonymize ?? false);
+            }
+            setSaveSuccess('Modo de vista y feria actualizados correctamente');
+            setTimeout(() => setSaveSuccess(null), 3000);
+        } catch (err) {
+            logger.error('Error guardando modo organización', err);
+            setSaveError('Error al guardar. Inténtalo de nuevo.');
+            setTimeout(() => setSaveError(null), 3000);
+        } finally {
+            setSavingOrgMode(false);
+        }
+    };
 
     // Cargar datos iniciales con delay mínimo para mejor UX
     useEffect(() => {
@@ -690,6 +728,9 @@ const Perfil = () => {
                     <Tab icon={<PersonIcon />} label="Perfil" />
                     <Tab icon={<StatsIcon />} label="Estadísticas" />
                     <Tab icon={<SettingsIcon />} label="Preferencias" />
+                    {(user?.role === 'ADMIN' || user?.role === 'MANAGER') && (
+                        <Tab icon={<BusinessIcon />} label="Organización" />
+                    )}
                     <Tab icon={<HistoryIcon />} label="Actividad" />
                     <Tab icon={<SecurityIcon />} label="Seguridad" />
                     <Tab icon={<HelpIcon />} label="Ayuda" />
@@ -1138,7 +1179,53 @@ const Perfil = () => {
                 </Grid>
             )}
 
-            {activeTab === 3 && (
+            {(user?.role === 'ADMIN' || user?.role === 'MANAGER') && activeTab === 3 && organizationId && (
+                /* PESTAÑA ORGANIZACIÓN - Modo vista y feria */
+                <Grid container spacing={3}>
+                    <Grid item xs={12} md={6}>
+                        <Card>
+                            <CardHeader title="Modo de vista y feria" />
+                            <CardContent>
+                                <FormControl fullWidth sx={{ mb: 3 }}>
+                                    <Typography variant="body2" color="text.secondary" gutterBottom>
+                                        Modo de vista
+                                    </Typography>
+                                    <Select
+                                        value={orgViewModeLocal}
+                                        onChange={(e) => setOrgViewModeLocal(e.target.value as ViewMode)}
+                                    >
+                                        <MenuItem value="STANDARD">Estándar (Puntos negros, Velocidad, Sesiones)</MenuItem>
+                                        <MenuItem value="OPERATIVO">Operativo (+ Visor, Casos, Comparador, Subida)</MenuItem>
+                                        <MenuItem value="EVALUACION">Evaluación (+ Conductores, Evaluación)</MenuItem>
+                                    </Select>
+                                </FormControl>
+                                <FormControlLabel
+                                    control={
+                                        <Switch
+                                            checked={orgAnonymizeLocal}
+                                            onChange={(e) => setOrgAnonymizeLocal(e.target.checked)}
+                                            color="primary"
+                                        />
+                                    }
+                                    label="Modo Feria (anonimizar nombres de vehículos, parques y conductores)"
+                                />
+                                <Box sx={{ mt: 2 }}>
+                                    <Button
+                                        variant="contained"
+                                        onClick={handleSaveOrgMode}
+                                        disabled={savingOrgMode}
+                                        startIcon={<SaveIcon />}
+                                    >
+                                        {savingOrgMode ? 'Guardando...' : 'Guardar'}
+                                    </Button>
+                                </Box>
+                            </CardContent>
+                        </Card>
+                    </Grid>
+                </Grid>
+            )}
+
+            {activeTab === ((user?.role === 'ADMIN' || user?.role === 'MANAGER') ? 4 : 3) && (
                 /* PESTAÑA ACTIVIDAD */
                 <Card>
                     <CardHeader
@@ -1188,7 +1275,7 @@ const Perfil = () => {
                 </Card>
             )}
 
-            {activeTab === 4 && (
+            {activeTab === ((user?.role === 'ADMIN' || user?.role === 'MANAGER') ? 5 : 4) && (
                 /* PESTAÑA SEGURIDAD */
                 <Grid container spacing={3}>
                     {/* Cambio de contraseña */}
@@ -1334,7 +1421,7 @@ const Perfil = () => {
                 </Grid>
             )}
 
-            {activeTab === 5 && (
+            {activeTab === ((user?.role === 'ADMIN' || user?.role === 'MANAGER') ? 6 : 5) && (
                 /* PESTAÑA AYUDA */
                 <Grid container spacing={3}>
                     <Grid item xs={12} md={6}>

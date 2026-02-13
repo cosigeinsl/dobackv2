@@ -40,7 +40,7 @@ export class AuthService {
         try {
             const user = await prisma.user.findUnique({
                 where: { email: credentials.email },
-                include: { Organization: { select: { name: true, formacionHabilitada: true } } }
+                include: { Organization: { select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true } } }
             });
 
             if (!user) {
@@ -61,10 +61,13 @@ export class AuthService {
             });
 
             const sanitized = this.sanitizeUser(user);
+            const org = user.Organization as { name?: string; formacionHabilitada?: boolean; viewMode?: string; anonymize?: boolean } | null;
             const userWithOrg = {
                 ...sanitized,
-                organizationName: user.Organization?.name ?? null,
-                formacionHabilitada: user.Organization?.formacionHabilitada ?? false
+                organizationName: org?.name ?? null,
+                formacionHabilitada: org?.formacionHabilitada ?? false,
+                viewMode: (org?.viewMode ?? 'STANDARD') as 'STANDARD' | 'OPERATIVO' | 'EVALUACION',
+                anonymize: org?.anonymize ?? false
             };
 
             const result = {
@@ -555,14 +558,25 @@ export class AuthService {
 
     async getCurrentUser(userId: string): Promise<UserData> {
         try {
-            const result = await prisma.$queryRaw<User[]>`
-                SELECT * FROM users WHERE id = ${userId}::uuid
-            `;
-            const users = Array.isArray(result) ? result : [];
-            if (users.length === 0) {
+            const user = await prisma.user.findUnique({
+                where: { id: userId },
+                include: {
+                    Organization: {
+                        select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true }
+                    }
+                }
+            });
+            if (!user) {
                 throw ApiError.notFound('User not found');
             }
-            return this.sanitizeUser(users[0]) as UserData;
+            const sanitized = this.sanitizeUser(user) as UserData;
+            return {
+                ...sanitized,
+                organizationName: user.Organization?.name ?? null,
+                formacionHabilitada: user.Organization?.formacionHabilitada ?? false,
+                viewMode: (user.Organization as { viewMode?: string })?.viewMode ?? 'STANDARD',
+                anonymize: (user.Organization as { anonymize?: boolean })?.anonymize ?? false
+            } as UserData;
         } catch (error) {
             logger.error('Error getting current user', { error, userId });
             throw error;

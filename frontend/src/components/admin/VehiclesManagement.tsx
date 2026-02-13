@@ -33,8 +33,10 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { apiService } from '../../services/api';
+import { getParkDisplayName, getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 
 interface Vehicle {
@@ -58,6 +60,7 @@ interface Park {
 }
 
 export const VehiclesManagement: React.FC = () => {
+    const { anonymize } = useAppMode();
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [parks, setParks] = useState<Park[]>([]);
     const [loading, setLoading] = useState(true);
@@ -161,7 +164,7 @@ export const VehiclesManagement: React.FC = () => {
     };
 
     const handleDelete = async (vehicle: Vehicle) => {
-        if (!confirm(`¿Eliminar vehículo "${vehicle.name}"?`)) {
+        if (!confirm(`¿Eliminar vehículo "${getVehicleDisplayName(vehicle, anonymize)}"?`)) {
             return;
         }
 
@@ -183,8 +186,10 @@ export const VehiclesManagement: React.FC = () => {
         );
     }
 
-    // Estadísticas por parque
-    const vehiclesByPark = parks.map(park => ({
+    // Estadísticas por parque (parques ordenados por id para índice estable en Modo Feria)
+    const parksSorted = useMemo(() => [...parks].sort((a, b) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p, i) => [p.id, i])), [parksSorted]);
+    const vehiclesByPark = parksSorted.map(park => ({
         park,
         count: vehicles.filter(v => v.parkId === park.id).length
     }));
@@ -272,7 +277,7 @@ export const VehiclesManagement: React.FC = () => {
                             <CardContent>
                                 <Box display="flex" alignItems="center" justifyContent="space-between">
                                     <Box>
-                                        <Typography variant="h6">{park.name}</Typography>
+                                        <Typography variant="h6">{getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}</Typography>
                                         <Typography color="textSecondary" variant="caption">
                                             {park.identifier}
                                         </Typography>
@@ -316,7 +321,7 @@ export const VehiclesManagement: React.FC = () => {
                             vehicles.map((vehicle) => (
                                 <TableRow key={vehicle.id} hover>
                                     <TableCell>
-                                        <Typography fontWeight="medium">{vehicle.name}</Typography>
+                                        <Typography fontWeight="medium">{getVehicleDisplayName(vehicle, anonymize)}</Typography>
                                     </TableCell>
                                     <TableCell>
                                         <Chip label={vehicle.dobackId} size="small" color="primary" variant="outlined" />
@@ -324,7 +329,7 @@ export const VehiclesManagement: React.FC = () => {
                                     <TableCell>{vehicle.licensePlate}</TableCell>
                                     <TableCell>
                                         {vehicle.park ? (
-                                            <Chip label={vehicle.park.name} size="small" />
+                                            <Chip label={getParkDisplayName(vehicle.park, anonymize, parkIndexMap.get(vehicle.park.id))} size="small" />
                                         ) : (
                                             <Typography color="textSecondary" variant="caption">
                                                 Sin asignar
@@ -404,9 +409,9 @@ export const VehiclesManagement: React.FC = () => {
                                 <MenuItem value="">
                                     <em>Sin asignar</em>
                                 </MenuItem>
-                                {parks.map((park) => (
+                                {parksSorted.map((park) => (
                                     <MenuItem key={park.id} value={park.id}>
-                                        {park.name} ({park.identifier})
+                                        {getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))} ({park.identifier})
                                     </MenuItem>
                                 ))}
                             </Select>

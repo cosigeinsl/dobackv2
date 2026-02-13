@@ -2,10 +2,12 @@ import { useCallback, useMemo, useState } from 'react';
 import { enhancedPDFExportService, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { pdfExportService, TabExportData } from '../services/pdfExportService';
 import { logger } from '../utils/logger';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from './useAuth';
+import { getVehicleDisplayName } from '../utils/displayNames';
 import { useGlobalFilters } from './useGlobalFilters';
 
-const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[]) => {
+const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[], anonymize = false) => {
     if (!selectedIds || selectedIds.length === 0) {
         return undefined;
     }
@@ -16,7 +18,7 @@ const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[]) 
             if (!vehicle) {
                 return id;
             }
-            const name = vehicle.name || vehicle.vehicleName || vehicle.identifier;
+            const name = getVehicleDisplayName(vehicle, anonymize);
             const plate = vehicle.licensePlate || vehicle.plate;
             if (name && plate) {
                 return `${name} (${plate})`;
@@ -33,9 +35,10 @@ export const usePDFExport = () => {
     const [exportError, setExportError] = useState<string | null>(null);
     const { filters, vehicles } = useGlobalFilters();
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const vehicleFilterLabel = useMemo(
-        () => formatVehicleFilterLabel(filters.vehicles, vehicles),
-        [filters.vehicles, vehicles]
+        () => formatVehicleFilterLabel(filters.vehicles, vehicles, anonymize),
+        [filters.vehicles, vehicles, anonymize]
     );
 
     /**
