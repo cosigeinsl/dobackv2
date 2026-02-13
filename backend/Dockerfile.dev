@@ -1,0 +1,93 @@
+# syntax=docker/dockerfile:1.6
+
+# =========================
+# Builder
+# =========================
+FROM node:20-alpine AS builder
+
+# (Opcional) cache de apk para builds repetidos (BuildKit)
+RUN --mount=type=cache,target=/var/cache/apk \
+    apk add --no-cache \
+      python3 \
+      make \
+      g++ \
+      postgresql-client
+
+WORKDIR /app
+
+# Copiar solo manifests primero (para maximizar cache de npm)
+COPY backend/package*.json ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+
+# Cache de npm + cache prisma engines (acelera MUCHO en CI)
+RUN --mount=type=cache,target=/root/.npm \
+    --mount=type=cache,target=/root/.cache \
+    npm ci --no-audit --prefer-offline && npm cache clean --force
+
+# Copiar backend
+COPY backend/ ./
+COPY prisma/schema.prisma ./prisma/schema.prisma
+
+# Tu fix (ok)
+RUN sed -i.bak 's|../backend/node_modules|../node_modules|g' prisma/schema.prisma && rm -f prisma/schema.prisma.bak
+
+# Prisma generate + build (con cache de engines)
+RUN --mount=type=cache,target=/root/.cache \
+    npx prisma generate --schema=prisma/schema.prisma
+
+RUN npm run build
+
+
+# =========================
+# Production
+# =========================
+FROM node:20-alpine AS production
+
+# Instalar deps sistema lo más "arriba" posible para que cachee la capa
+RUN --mount=type=cache,target=/var/cache/apk \
+    apk add --no-cache \
+      postgresql-client \
+      curl \
+      dumb-init \
+      chromium \
+      nss \
+      freetype \
+      freetype-dev \
+      harfbuzz \
+      ca-certificates \
+      ttf-freefont \
+      fontconfig
+
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
+
+RUN addgroup -g 1001 -S nodejs && \
+    adduser -S nodejs -u 1001
+
+WORKDIR /app
+
+# Copiar manifests y reinstalar deps prod CON CACHE
+COPY backend/package*.json ./
+
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --omit=dev --no-audit --prefer-offline && npm cache clean --force
+
+# Copiar artefactos compilados
+COPY --from=builder /app/dist ./dist
+COPY --from=builder /app/prisma ./prisma
+COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
+
+RUN mkdir -p uploads logs reports && \
+    chown -R nodejs:nodejs /app
+
+USER nodejs
+
+EXPOSE 9998
+ENV NODE_ENV=production
+ENV PORT=9998
+
+HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+    CMD curl -f http://localhost:9998/api/health || exit 1
+
+ENTRYPOINT ["dumb-init", "--"]
+CMD ["node", "dist/src/index.js"]

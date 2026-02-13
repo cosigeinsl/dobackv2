@@ -1,26 +1,19 @@
-# DobackSoft - Dev: solo PostgreSQL + Redis
-# Backend y frontend se ejecutan en local con iniciar.ps1
-# Uso: docker compose -f docker-compose.dev.yml up -d
-# (version obsoleto en Docker Compose v2, omitido)
+# DobackSoft - DEV
+# Solo base de datos y redis
+# Backend y frontend se ejecutan en Windows
 
 services:
   db:
-    image: postgres:17-alpine
+    image: postgis/postgis:17-3.5
     container_name: dobacksoft-db-dev
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-dobacksoft}
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dobacksoft
     ports:
-      - "5432:5432"
+      - "5433:5432"
     volumes:
       - dobacksoft_pgdata_dev:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-dobacksoft}"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-      start_period: 10s
     restart: unless-stopped
 
   redis:
@@ -30,12 +23,7 @@ services:
       - "6379:6379"
     volumes:
       - dobacksoft_redis_dev:/data
-    command: redis-server --appendonly yes --maxmemory 256mb --maxmemory-policy noeviction
-    healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
-      interval: 10s
-      timeout: 3s
-      retries: 3
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "allkeys-lru"]
     restart: unless-stopped
 
 volumes:

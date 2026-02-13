@@ -11,7 +11,7 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
       POSTGRES_DB: ${POSTGRES_DB:-dobacksoft}
     ports:
-      - "5433:5432"  # host:5433 -> contenedor:5432 (evita choque con postgres local)
+      - "5433:5432"
     volumes:
       - dobacksoft_pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -39,17 +39,13 @@ services:
     restart: unless-stopped
 
   backend:
-    build:
-      context: .
-      dockerfile: backend/Dockerfile.prod
+    image: ghcr.io/hermoso92/dobacksoft-backend:latest
     container_name: dobacksoft-backend
     environment:
       NODE_ENV: production
       PORT: 9998
 
-      # Dentro de la red de Docker SIEMPRE es db:5432 (aunque en el host sea 5433)
       DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-dobacksoft}
-
       REDIS_URL: redis://redis:6379
       JWT_SECRET: ${JWT_SECRET}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-${JWT_SECRET}}
@@ -57,7 +53,6 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-info}
       FRONTEND_URL: ${FRONTEND_URL:-http://localhost:5174}
 
-      # Datos
       DATA_DIR: ${DATA_DIR:-/home/doback/datosDoback/CMadrid}
       INGESTION_DATA_FOLDER: ${INGESTION_DATA_FOLDER:-/home/doback/datosDoback}
     env_file:
@@ -69,13 +64,7 @@ services:
         condition: service_healthy
     command: ["sh", "-c", "npx prisma migrate deploy --schema=prisma/schema.prisma && node dist/src/index.js"]
     healthcheck:
-      test:
-        [
-          "CMD",
-          "node",
-          "-e",
-          "require('http').get('http://127.0.0.1:9998/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"
-        ]
+      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:9998/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s
       timeout: 5s
       retries: 10
@@ -87,9 +76,7 @@ services:
       - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:ro
 
   frontend:
-    build:
-      context: ./frontend
-      dockerfile: Dockerfile.prod
+    image: ghcr.io/hermoso92/dobacksoft-frontend:latest
     container_name: dobacksoft-frontend
     ports:
       - "5174:80"
