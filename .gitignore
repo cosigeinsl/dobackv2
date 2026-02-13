@@ -165,3 +165,9 @@ config.env
 config.env.backup
 *.env
 !.env.example
+
+# local backups
+*.bak.*
+docker-compose.yml.*
+.env.backup.*
+backups/
