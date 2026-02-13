@@ -30,6 +30,8 @@ COPY backend/ ./
 
 # 5) Generamos Prisma Client usando el schema del repo
 #    (IMPORTANTE: schema está en /app/prisma/schema.prisma)
+#    DATABASE_URL dummy: prisma generate no conecta, solo necesita la env definida
+ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
 RUN npx prisma generate --schema=../prisma/schema.prisma
 
 # 6) Build TS
