@@ -1,76 +1,66 @@
 # 🚀 Deploy Automático a Producción - DobackSoft
-# Este workflow despliega automáticamente al hacer push a main
 
 name: Deploy to Production
 
 on:
   push:
     branches: [ main ]
-  # Ejecutar deploy también al cerrar PR mergeado hacia main
   pull_request:
     branches: [ main ]
     types: [opened, synchronize, reopened, closed]
-  # Permitir ejecución manual desde GitHub
   workflow_dispatch:
 
-# Solo permitir un deploy a la vez
 concurrency:
   group: production-deploy
   cancel-in-progress: false
 
 jobs:
-  # ✅ Build
+
+  # ===============================
+  # 🏗️ BUILD
+  # ===============================
   build:
     name: 🏗️ Build
     runs-on: ubuntu-latest
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged == true))
-    # Necesitamos permisos sudo para instalar Node.js
-    
-    steps:
-    - name: 📥 Checkout código
-      uses: actions/checkout@v4
-      
-    - name: 🟢 Instalar Node.js manualmente
-      run: |
-        # Instalar Node.js 20.x usando nvm (no requiere sudo)
-        curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.0/install.sh | bash
-        export NVM_DIR="$HOME/.nvm"
-        [ -s "$NVM_DIR/nvm.sh" ] && \. "$NVM_DIR/nvm.sh"
-        nvm install 20
-        nvm use 20
-        
-        # Verificar instalación
-        node --version
-        npm --version
-        
-        # Añadir al PATH para los siguientes steps
-        echo "$HOME/.nvm/versions/node/$(node --version)/bin" >> $GITHUB_PATH
-        
-    - name: 📦 Instalar dependencias Backend
-      working-directory: ./backend
-      run: npm ci
-      
-    - name: 📦 Instalar dependencias Frontend
-      working-directory: ./frontend
-      run: npm ci
-      
-    - name: 🏗️ Build Frontend
-      working-directory: ./frontend
-      run: npm run build
-      env:
-        # Variable de entorno para producción
-        VITE_API_URL: ${{ secrets.PRODUCTION_API_URL }}
-        
-    - name: 📦 Subir artefacto
-      uses: actions/upload-artifact@v4
-      with:
-        name: production-build
-        path: |
-          frontend/dist/
-          backend/
-        retention-days: 7
 
-  # ✅ Deploy
+    steps:
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      - name: 🟢 Instalar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: 📦 Instalar dependencias Backend
+        working-directory: ./backend
+        run: npm ci
+
+      - name: 📦 Instalar dependencias Frontend
+        working-directory: ./frontend
+        run: npm ci
+
+      - name: 🏗️ Build Frontend
+        working-directory: ./frontend
+        run: npm run build
+        env:
+          VITE_API_URL: ${{ secrets.PRODUCTION_API_URL }}
+
+      - name: 📦 Subir artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: production-build
+          path: |
+            frontend/dist/
+            backend/
+          retention-days: 7
+
+
+  # ===============================
+  # 🚀 DEPLOY
+  # ===============================
   deploy:
     name: 🚀 Deploy a Producción
     runs-on: ubuntu-latest
@@ -78,267 +68,69 @@ jobs:
     if: github.event_name == 'push' || github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && (github.event.action != 'closed' || github.event.pull_request.merged == true))
     environment:
       name: srv844849.hstgr.cloud
-    
-    steps:
-    - name: 📥 Checkout código completo
-      uses: actions/checkout@v4
-      with:
-        fetch-depth: 1
-        submodules: false  # Ignorar submodules para evitar warnings
-        
-    - name: 🔐 Validar Secrets Requeridos
-      run: |
-        echo "🔍 Validando secrets requeridos del environment 'srv844849.hstgr.cloud'..."
-        echo ""
-        echo "⚠️  IMPORTANTE: Los secrets deben estar en Environment Secrets, no Repository Secrets"
-        echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-        echo ""
-        
-        # Debug: Verificar si el secret existe (sin mostrar su contenido)
-        if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-          echo "❌ ERROR: SSH_PRIVATE_KEY no está configurado en environment 'srv844849.hstgr.cloud'"
-          echo ""
-          echo "🔍 Diagnóstico:"
-          echo "   - El secret está vacío o no existe en el environment 'srv844849.hstgr.cloud'"
-          echo "   - Verifica que esté en Environment Secrets, NO en Repository Secrets"
-          echo ""
-          echo "📖 Pasos para corregir:"
-          echo "   1. Ve a: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          echo "   2. Si no existe el environment 'srv844849.hstgr.cloud', créalo primero"
-          echo "   3. Agrega el secret SSH_PRIVATE_KEY en la sección 'Environment secrets'"
-          echo "   4. Pega la clave privada completa (con -----BEGIN y -----END)"
-          echo ""
-          echo "⚠️  NOTA: Si el secret está en Repository Secrets, muévelo a Environment Secrets"
-          exit 1
-        else
-          echo "✅ SSH_PRIVATE_KEY encontrado (longitud: ${#SSH_PRIVATE_KEY} caracteres)"
-          # Verificar que empiece con BEGIN
-          if echo "${{ secrets.SSH_PRIVATE_KEY }}" | grep -q "BEGIN OPENSSH PRIVATE KEY"; then
-            echo "✅ Formato correcto: Contiene 'BEGIN OPENSSH PRIVATE KEY'"
-          else
-            echo "⚠️  ADVERTENCIA: El secret no parece tener el formato correcto"
-            echo "   Debe empezar con: -----BEGIN OPENSSH PRIVATE KEY-----"
-          fi
-        fi
-        
-        if [ -z "${{ secrets.SSH_HOST }}" ]; then
-          echo "❌ ERROR: SSH_HOST no está configurado en environment 'srv844849.hstgr.cloud'"
-          echo "📖 Valor recomendado: 31.97.54.148 (IP directa)"
-          echo "📖 Alternativa: srv844849.hstgr.cloud (dominio)"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          exit 1
-        fi
-        
-        # SSH_PORT es opcional, por defecto 22
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-          echo "ℹ️  SSH_PORT no configurado, usando puerto por defecto: 22"
-        else
-          echo "✅ SSH_PORT configurado: $SSH_PORT"
-        fi
-        
-        if [ -z "${{ secrets.SSH_USER }}" ]; then
-          echo "❌ ERROR: SSH_USER no está configurado en environment 'srv844849.hstgr.cloud'"
-          echo "📖 Valor esperado: root"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          exit 1
-        fi
-        
-        if [ -z "${{ secrets.APP_DIR }}" ]; then
-          echo "❌ ERROR: APP_DIR no está configurado en environment 'srv844849.hstgr.cloud'"
-          echo "📖 Valor esperado: /root/dobacksoft"
-          echo "📖 Configura en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          exit 1
-        fi
-        
-        echo "✅ Todos los secrets requeridos están configurados"
-        echo "🔍 SSH_HOST: ${{ secrets.SSH_HOST }}"
-        echo "🔍 SSH_PORT: ${SSH_PORT:-22} (por defecto si no está configurado)"
-        echo "🔍 SSH_USER: ${{ secrets.SSH_USER }}"
-        echo "🔍 APP_DIR: ${{ secrets.APP_DIR }}"
-    
-    - name: 🔐 Configurar SSH
-      run: |
-        set -e
-        mkdir -p ~/.ssh
-        chmod 700 ~/.ssh
-        
-        # Verificar que SSH_PRIVATE_KEY no esté vacío
-        if [ -z "${{ secrets.SSH_PRIVATE_KEY }}" ]; then
-          echo "❌ ERROR CRÍTICO: SSH_PRIVATE_KEY está vacío o no está configurado"
-          echo "📖 Configura el secret en: https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          exit 1
-        fi
-        
-        # Guardar clave privada
-        echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
-        chmod 600 ~/.ssh/id_ed25519
-        
-        # Verificar formato de la clave
-        echo "🔍 Verificando formato de la clave SSH..."
-        if ! head -1 ~/.ssh/id_ed25519 | grep -q "BEGIN"; then
-          echo "❌ ERROR: La clave SSH no tiene el formato correcto"
-          echo "   Debe empezar con: -----BEGIN OPENSSH PRIVATE KEY-----"
-          echo "   O: -----BEGIN RSA PRIVATE KEY-----"
-          echo "   Valor actual (primeras 50 caracteres):"
-          head -1 ~/.ssh/id_ed25519 | cut -c1-50
-          exit 1
-        fi
-        
-        if ! tail -1 ~/.ssh/id_ed25519 | grep -q "END"; then
-          echo "❌ ERROR: La clave SSH no termina correctamente"
-          echo "   Debe terminar con: -----END OPENSSH PRIVATE KEY-----"
-          echo "   O: -----END RSA PRIVATE KEY-----"
-          exit 1
-        fi
-        
-        echo "✅ Formato de clave SSH correcto"
-        
-        # SSH_PORT es opcional, por defecto 22
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        
-        SSH_HOST="${{ secrets.SSH_HOST }}"
-        SSH_USER="${{ secrets.SSH_USER }}"
-        
-        echo "🔍 Configuración SSH:"
-        echo "   Host: $SSH_HOST"
-        echo "   Port: $SSH_PORT"
-        echo "   User: $SSH_USER"
-        
-        # Agregar host a known_hosts con el puerto correcto
-        echo "🔍 Agregando host a known_hosts..."
-        ssh-keyscan -p $SSH_PORT -H $SSH_HOST >> ~/.ssh/known_hosts 2>&1 || {
-          echo "⚠️  Advertencia: No se pudo agregar a known_hosts (continuando...)"
-        }
-        
-        # Verificar que la clave se guardó correctamente
-        echo "🔍 Verificando archivo de clave..."
-        if [ ! -f ~/.ssh/id_ed25519 ]; then
-          echo "❌ ERROR: No se pudo crear el archivo de clave"
-          exit 1
-        fi
-        
-        KEY_SIZE=$(wc -c < ~/.ssh/id_ed25519)
-        echo "✅ Clave guardada (tamaño: $KEY_SIZE bytes)"
-        
-        # Probar conexión SSH con diagnóstico detallado
-        echo "🔍 Probando conexión SSH..."
-        echo "   Comando: ssh -p $SSH_PORT -o ConnectTimeout=10 -o StrictHostKeyChecking=no $SSH_USER@$SSH_HOST"
-        
-        # Intentar conexión con salida detallada
-        ssh -p $SSH_PORT \
-            -o ConnectTimeout=10 \
-            -o StrictHostKeyChecking=no \
-            -o LogLevel=DEBUG3 \
-            -v \
-            $SSH_USER@$SSH_HOST \
-            "echo '✅ Conexion SSH exitosa'" 2>&1 | tee /tmp/ssh-debug.log || {
-          
-          echo ""
-          echo "❌ ERROR: Falló la conexión SSH"
-          echo ""
-          echo "📋 Diagnóstico:"
-          echo "   - Verificando si el servidor está accesible..."
-          
-          # Intentar ping o verificar conectividad
-          if command -v nc >/dev/null 2>&1; then
-            if nc -z -w5 $SSH_HOST $SSH_PORT 2>/dev/null; then
-              echo "   ✅ El puerto $SSH_PORT está abierto en $SSH_HOST"
-            else
-              echo "   ❌ El puerto $SSH_PORT NO está abierto o accesible en $SSH_HOST"
-            fi
-          fi
-          
-          echo ""
-          echo "🔍 Últimas líneas del log SSH:"
-          tail -20 /tmp/ssh-debug.log || echo "   (No se pudo leer el log)"
-          
-          echo ""
-          echo "📖 Pasos para resolver:"
-          echo "   1. Verifica que SSH_PRIVATE_KEY esté completo en Environment Secrets"
-          echo "   2. Verifica que la clave pública esté en ~/.ssh/authorized_keys del servidor"
-          echo "   3. Verifica que SSH_HOST sea correcto: $SSH_HOST"
-          echo "   4. Verifica que SSH_PORT sea correcto: $SSH_PORT"
-          echo "   5. Verifica que SSH_USER sea correcto: $SSH_USER"
-          echo "   6. Prueba la conexión manualmente desde tu máquina:"
-          echo "      ssh -p $SSH_PORT $SSH_USER@$SSH_HOST"
-          echo ""
-          echo "📖 URL de configuración:"
-          echo "   https://github.com/hermoso92/dobackv2/settings/environments/srv844849.hstgr.cloud"
-          
-          exit 1
-        }
-        
-        echo "✅ Conexión SSH exitosa"
-        
-    - name: 🐳 Ejecutar actualizar-vps-docker.sh en servidor
-      run: |
-        echo "🐳 Ejecutando actualizar-vps-docker.sh en el VPS (Opción B: Docker)..."
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no -o ConnectTimeout=30 ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          set -e
-          cd ${{ secrets.APP_DIR }}
-          git pull origin main || { echo '⚠️ git pull falló'; exit 1; }
-          chmod +x scripts/deploy/actualizar-vps-docker.sh
-          ./scripts/deploy/actualizar-vps-docker.sh
-        " || {
-          echo "❌ Error al ejecutar actualizar-vps-docker.sh"
-          echo "Verifica que en el VPS: Docker y Docker Compose estén instalados, .env exista en la raíz y el script scripts/deploy/actualizar-vps-docker.sh esté en el repo."
-          exit 1
-        }
-        
-    - name: ✅ Verificar cambios en servidor
-      run: |
-        echo "✅ Verificando contenedores Docker en el servidor..."
-        SSH_PORT="${{ secrets.SSH_PORT }}"
-        if [ -z "$SSH_PORT" ]; then
-          SSH_PORT="22"
-        fi
-        ssh -p $SSH_PORT -o StrictHostKeyChecking=no ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
-          echo '🔍 Contenedores Docker (Opción B):'
-          cd ${{ secrets.APP_DIR }} && docker compose ps 2>/dev/null || docker-compose ps 2>/dev/null || echo '   ⚠️ docker compose no disponible'
-          echo ''
-          echo '📁 Proyecto:'
-          ls -la ${{ secrets.APP_DIR }}/docker-compose.yml 2>/dev/null && echo '   ✅ docker-compose.yml existe' || echo '   ⚠️ docker-compose.yml no encontrado'
-          ls -la ${{ secrets.APP_DIR }}/scripts/deploy/actualizar-vps-docker.sh 2>/dev/null && echo '   ✅ actualizar-vps-docker.sh existe' || echo '   ⚠️ script no encontrado'
-        "
-        
-    - name: ✅ Verificar deploy
-      run: |
-        echo "✅ Verificando servicios..."
-        sleep 10
-        
-        # Health check Backend
-        if curl -f ${{ secrets.BACKEND_URL }}/api/health > /dev/null 2>&1; then
-          echo "✅ Backend saludable"
-        else
-          echo "⚠️ Backend no responde (puede estar iniciando)"
-        fi
-        
-        # Health check Frontend
-        if curl -f ${{ secrets.FRONTEND_URL }} > /dev/null 2>&1; then
-          echo "✅ Frontend accesible"
-        else
-          echo "⚠️ Frontend no accesible"
-        fi
-        
-    - name: 📧 Notificar éxito
-      if: success()
-      run: |
-        echo "✅ Deploy completado exitosamente"
-        echo "Backend: ${{ secrets.BACKEND_URL }}"
-        echo "Frontend: ${{ secrets.FRONTEND_URL }}"
-        
-    - name: 📧 Notificar error
-      if: failure()
-      run: |
-        echo "❌ Deploy falló - revisar logs"
-        exit 1
 
+    steps:
+      - name: 📥 Checkout código
+        uses: actions/checkout@v4
+
+      - name: 🔐 Configurar SSH
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+
+          SSH_PORT="${{ secrets.SSH_PORT }}"
+          if [ -z "$SSH_PORT" ]; then
+            SSH_PORT="22"
+          fi
+
+          ssh-keyscan -p $SSH_PORT -H ${{ secrets.SSH_HOST }} >> ~/.ssh/known_hosts 2>/dev/null || true
+
+      - name: 🐳 Ejecutar actualizar-vps-docker.sh en servidor
+        run: |
+          echo "🐳 Ejecutando actualizar-vps-docker.sh en el VPS..."
+
+          SSH_PORT="${{ secrets.SSH_PORT }}"
+          if [ -z "$SSH_PORT" ]; then
+            SSH_PORT="22"
+          fi
+
+          ssh -p $SSH_PORT \
+            -o StrictHostKeyChecking=no \
+            -o ConnectTimeout=30 \
+            -o ServerAliveInterval=30 \
+            -o ServerAliveCountMax=120 \
+            -o TCPKeepAlive=yes \
+            ${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }} "
+              set -e
+              cd ${{ secrets.APP_DIR }}
+              git pull origin main
+              chmod +x scripts/deploy/actualizar-vps-docker.sh
+              ./scripts/deploy/actualizar-vps-docker.sh
+            "
+
+      - name: ✅ Verificar servicios
+        run: |
+          echo "⏳ Esperando servicios..."
+          sleep 10
+
+          if curl -f ${{ secrets.BACKEND_URL }}/api/health > /dev/null 2>&1; then
+            echo "✅ Backend saludable"
+          else
+            echo "⚠️ Backend no responde"
+          fi
+
+          if curl -f ${{ secrets.FRONTEND_URL }} > /dev/null 2>&1; then
+            echo "✅ Frontend accesible"
+          else
+            echo "⚠️ Frontend no accesible"
+          fi
+
+      - name: 📧 Notificar error
+        if: failure()
+        run: |
+          echo "❌ Deploy falló - revisar logs"
+          exit 1
