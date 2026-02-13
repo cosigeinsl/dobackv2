@@ -7,6 +7,8 @@ export enum UserRole {
   USER = 'USER'         // Rol legacy - mantener compatibilidad
 }
 
+export type ViewMode = 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+
 export interface User {
   id: string;
   email: string;
@@ -17,6 +19,10 @@ export interface User {
   organizationName?: string | null;
   /** Indica si la organización tiene formación/ascensos habilitada */
   formacionHabilitada?: boolean;
+  /** Modo de vista: controla qué módulos están visibles */
+  viewMode?: ViewMode;
+  /** Modo feria: oculta nombres reales de vehículos, parques y conductores */
+  anonymize?: boolean;
   status: string;
   createdAt: string;
   updatedAt: string;
@@ -56,6 +62,8 @@ export interface AuthContextType extends AuthState {
   register: (payload: RegisterPayload) => Promise<void>;
   logout: () => Promise<void>;
   refreshToken: () => Promise<void>;
+  /** Actualiza el usuario desde el backend (viewMode, anonymize, etc.). Usar tras guardar org settings. */
+  refreshProfile: () => Promise<User | null>;
   hasRole: (role: UserRole) => boolean;
   isAdmin: () => boolean;
   switchRole: (newRole: string) => Promise<{ success: boolean; message: string; data?: any }>;

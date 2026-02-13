@@ -55,11 +55,13 @@ class ApiService {
             async (config: ExtendedAxiosRequestConfig) => {
                 this.requestCount += 1;
 
-                if (config.url?.includes('/auth/login') || config.url?.includes('/auth/refresh')) {
+                // Solo login y refresh-token no llevan Bearer; refresh-profile SÍ requiere token
+                const isLogin = config.url?.includes('/auth/login');
+                const isRefreshToken = config.url?.includes('/auth/refresh-token') || config.url?.endsWith('/auth/refresh');
+                if (isLogin || isRefreshToken) {
                     if (config.headers) {
                         delete config.headers.Authorization;
                     }
-                    // Usar timeout específico para autenticación
                     config.timeout = API_CONFIG.TIMEOUTS.AUTH;
                     if (import.meta.env.DEV && this.shouldLog()) {
                         logger.info('Request configurada para auth', {
@@ -88,8 +90,8 @@ class ApiService {
                     };
                 };
 
-                // ✅ CORRECCIÓN: Siempre intentar obtener el token y organización más recientes
-                const token = tokenStore.getToken();
+                // ✅ Usar getAuthToken (incluye authToken en memoria + tokenStore) para evitar 401 en refresh-profile
+                const token = this.getAuthToken();
                 const currentUser = tokenStore.getCurrentUser();
                 const organizationId = currentUser?.organizationId;
 
@@ -167,7 +169,10 @@ class ApiService {
                     return Promise.reject(error);
                 }
 
-                if (originalRequest.url?.includes('/auth/login') || originalRequest.url?.includes('/auth/refresh')) {
+                const isLoginOrRefreshToken = originalRequest.url?.includes('/auth/login') ||
+                    originalRequest.url?.includes('/auth/refresh-token') ||
+                    originalRequest.url?.endsWith('/auth/refresh');
+                if (isLoginOrRefreshToken) {
                     if (import.meta.env.DEV && this.shouldLog()) {
                         logger.info('Error en request de auth', {
                             url: originalRequest.url,

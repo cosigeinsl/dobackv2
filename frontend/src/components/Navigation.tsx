@@ -53,6 +53,7 @@ import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import React, { ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useMaintenanceMode } from '../contexts/MaintenanceModeContext';
 import { useNotifications } from '../hooks/useNotifications';
@@ -95,6 +96,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const navigate = useNavigate();
     const { user, logout, switchRole } = useAuth();
     const { hasPermission } = usePermissions();
+    const { hasViewModeModule, viewMode } = useAppMode();
     const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuAnchor, setCategoryMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
@@ -524,12 +526,14 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         const useDashboardMenu = isManager || isDemoOrFormacionOrg;
         const itemsToFilter = useDashboardMenu ? dashboardTabs : navItems;
 
-        return itemsToFilter.filter(item => {
+        const result = itemsToFilter.filter(item => {
             if (HIDE_MENU_PATHS.includes(item.path)) return false;
-            // Formación: visible si formacionHabilitada o si org Demo/Formación (fallback)
-            if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg) return false;
-            // Evaluación, Conductores: solo org Formación
-            if (item.formacionOnly && !isFormacionOrg) return false;
+            // ViewMode: filtrar rutas de dashboard/formación según viewMode de la org
+            if (item.path && !hasViewModeModule(item.path)) return false;
+            // Formación: visible si formacionHabilitada, org Demo/Formación, O si viewMode permite la ruta (OPERATIVO/EVALUACION)
+            if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg && !hasViewModeModule(item.path)) return false;
+            // Evaluación, Conductores: solo org Formación, salvo si viewMode EVALUACION los permite
+            if (item.formacionOnly && !isFormacionOrg && !hasViewModeModule(item.path)) return false;
             // En menú dashboard: MANAGER o Demo/Formación ve tabs
             if (useDashboardMenu) {
                 if (item.requiredPermission) {
@@ -557,7 +561,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
 
             return true;
         });
-    }, [navItems, dashboardTabs, isManager, isDemoOrFormacionOrg, isFormacionOrg, user?.role, user?.formacionHabilitada, hasPermission]);
+        return result;
+    }, [navItems, dashboardTabs, isManager, isDemoOrFormacionOrg, isFormacionOrg, user?.role, user?.formacionHabilitada, user?.viewMode, hasPermission, hasViewModeModule, viewMode]);
 
     // ✅ Filtrar categorías para ADMIN: cada ítem por rol/permiso; quitar categorías sin ítems visibles
     const filteredNavCategories = useMemo(() => {
@@ -567,14 +572,15 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 ...cat,
                 items: cat.items.filter(item => {
                     if (HIDE_MENU_PATHS.includes(item.path)) return false;
-                    if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg) return false;
+                    if (item.path && !hasViewModeModule(item.path)) return false;
+                    if (item.path?.startsWith('/formacion') && !user?.formacionHabilitada && !isDemoOrFormacionOrg && !hasViewModeModule(item.path)) return false;
                     if (item.allowedRoles && user?.role && !item.allowedRoles.includes(user.role as UserRole)) return false;
                     if (item.requiredPermission && !hasPermission(item.requiredPermission)) return false;
                     return true;
                 })
             }))
             .filter(cat => cat.items.length > 0);
-    }, [isAdmin, navCategories, user?.role, user?.formacionHabilitada, isDemoOrFormacionOrg, hasPermission]);
+    }, [isAdmin, navCategories, user?.role, user?.formacionHabilitada, user?.viewMode, isDemoOrFormacionOrg, hasPermission, hasViewModeModule, viewMode]);
 
     // M3-4: Menú ADMIN — exactamente 6 bloques MVP (Vehículos, Geofences, Usuarios/Org, Ingesta, Diagnóstico, Reportes)
     const adminMenuMvpCategories: NavCategory[] = useMemo(() => [

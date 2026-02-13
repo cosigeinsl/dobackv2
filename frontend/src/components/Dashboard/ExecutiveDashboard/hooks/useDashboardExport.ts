@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState } from 'react';
+import { useAppMode } from '../../../../contexts/AppModeContext';
 import { useAuth } from '../../../../hooks/useAuth';
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
 import { useKPIsData } from '../../../../hooks/useUnifiedDataLoader';
@@ -21,6 +22,7 @@ import {
     StateInterval,
     kpiService
 } from '../../../../services/kpiService';
+import { getParkDisplayName, getVehicleDisplayName } from '../../../../utils/displayNames';
 import { logger } from '../../../../utils/logger';
 import { normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { PDF_BLACKSPOT_LIMITS, PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../../../utils/pdfLimits';
@@ -106,40 +108,33 @@ const formatSecondsToClock = (seconds: number | null | undefined): string => {
 /**
  * ✅ CORRECCIÓN: Formatea el nombre del vehículo mostrando nombre + matrícula
  * Nunca muestra IDs, siempre muestra información legible para el cliente
+ * Con anonymize usa getVehicleDisplayName para Modo Feria
  */
-const formatVehicleLabel = (vehicle: {
-    vehicleName?: string;
-    vehicleId?: string;
-    name?: string;
-    plate?: string;
-    licensePlate?: string;
-    identifier?: string;
-}): string => {
-    // Intentar obtener nombre y matrícula
+const formatVehicleLabel = (
+    vehicle: {
+        id?: string;
+        vehicleId?: string;
+        vehicleName?: string;
+        name?: string;
+        plate?: string;
+        licensePlate?: string;
+        identifier?: string;
+    },
+    anonymize?: boolean
+): string => {
+    if (anonymize && (vehicle.id || vehicle.vehicleId)) {
+        return getVehicleDisplayName(
+            { id: vehicle.id || vehicle.vehicleId || '', name: vehicle.vehicleName || vehicle.name },
+            true
+        );
+    }
     const name = vehicle.vehicleName || vehicle.name || '';
     const plate = vehicle.plate || vehicle.licensePlate || '';
 
-    // Si tenemos nombre y matrícula, mostrar ambos
-    if (name && plate) {
-        return `${name} (${plate})`;
-    }
-
-    // Si solo tenemos nombre
-    if (name) {
-        return name;
-    }
-
-    // Si solo tenemos matrícula
-    if (plate) {
-        return plate;
-    }
-
-    // Si tenemos identifier (DOBACK024, etc.)
-    if (vehicle.identifier) {
-        return vehicle.identifier;
-    }
-
-    // Último recurso: nunca mostrar IDs UUID, mostrar mensaje genérico
+    if (name && plate) return `${name} (${plate})`;
+    if (name) return name;
+    if (plate) return plate;
+    if (vehicle.identifier) return vehicle.identifier;
     return 'Vehículo sin identificar';
 };
 
@@ -227,6 +222,7 @@ export const useDashboardExport = () => {
     const stability = kpisData?.stability;
     const { filters } = useGlobalFilters();
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
 
     const normalizedStability = useMemo(() => normalizeStabilityMetrics(stability), [stability]);
     const stateIntervals = useMemo<StateInterval[]>(() => states?.states ?? [], [states]);
@@ -364,7 +360,7 @@ export const useDashboardExport = () => {
                             vehicleName: event.vehicle_name || event.vehicleName,
                             vehicleId: event.vehicle_id || event.vehicleId,
                             identifier: event.vehicle_identifier || event.vehicleIdentifier
-                        });
+                        }, anonymize);
                         // Formatear el tipo de evento para que sea más legible
                         const eventType = (event.event_type || event.type || 'N/A').toString().replace(/_/g, ' ');
                         return [
@@ -796,12 +792,11 @@ export const useDashboardExport = () => {
 
             const violationDetails: SpeedViolationDetail[] = violations.slice(0, PDF_SPEED_VIOLATION_LIMITS.MAX_VIOLATIONS_IN_TABLE).map(violation => {
                 const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
-                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: (violation as any).vehicleId || violation.id, // Usar vehicleId si existe, sino el id como fallback
+                    vehicleId: (violation as any).vehicleId || violation.id,
                     identifier: violation.vehicleIdentifier
-                });
+                }, anonymize);
 
                 return {
                     timestamp: violation.timestamp instanceof Date ? violation.timestamp.toISOString() : new Date(violation.timestamp).toISOString(),
@@ -829,12 +824,11 @@ export const useDashboardExport = () => {
             };
 
             const topRows = violations.slice(0, Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, violations.length)).map((violation, index) => {
-                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo - usar vehicleId real, no violation.id
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: (violation as any).vehicleId || violation.id, // Usar vehicleId si existe, sino el id como fallback
+                    vehicleId: (violation as any).vehicleId || violation.id,
                     identifier: violation.vehicleIdentifier
-                });
+                }, anonymize);
                 return [
                     index + 1,
                     vehicleLabel,
@@ -871,9 +865,9 @@ export const useDashboardExport = () => {
                     content: [
                         topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${formatVehicleLabel({
                             vehicleName: topExcess.vehicleName,
-                            vehicleId: (topExcess as any).vehicleId || topExcess.id, // Usar vehicleId si existe, sino el id como fallback
+                            vehicleId: (topExcess as any).vehicleId || topExcess.id,
                             identifier: topExcess.vehicleIdentifier
-                        })}.` : 'Sin registros destacados.',
+                        }, anonymize)}.` : 'Sin registros destacados.',
                         `Promedio de exceso global: ${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h.`,
                         `${formatNumber(withRotativo)} eventos se produjeron con prioridad activada.`
                     ]
@@ -950,8 +944,10 @@ export const useDashboardExport = () => {
                 ];
             });
 
-            const parkRows = parks.parksData.slice(0, 12).map(park => [
-                park.name,
+            const parksSorted = [...parks.parksData].sort((a, b) => (a.id || '').localeCompare(b.id || ''));
+            const parkIndexMap = new Map(parksSorted.map((p, i) => [p.id, i]));
+            const parkRows = parksSorted.slice(0, 12).map(park => [
+                getParkDisplayName(park, anonymize, parkIndexMap.get(park.id)),
                 formatNumber(park.vehiclesCount),
                 formatNumber(park.entriesToday),
                 formatNumber(park.exitsToday)
@@ -1106,16 +1102,16 @@ export const useDashboardExport = () => {
                     ? `${dominantEntry.clave.toUpperCase()} (${formatNumber(dominantEntry.muestras ?? 0)} muestras)`
                     : 'Sin datos';
 
-                // ✅ CORRECCIÓN: Usar función helper para formatear vehículo
-                const v = vehicle as { name?: string | null; plate?: string | null; licensePlate?: string | null; identifier?: string | null };
+                const v = vehicle as { id?: string; name?: string | null; plate?: string | null; licensePlate?: string | null; identifier?: string | null };
                 const vehicleLabel = formatVehicleLabel({
+                    id: vehicle.vehicleId || v.id,
                     vehicleName: vehicle.vehicleName != null ? vehicle.vehicleName : undefined,
                     vehicleId: vehicle.vehicleId != null ? vehicle.vehicleId : undefined,
                     name: v.name != null ? v.name : undefined,
                     plate: v.plate != null ? v.plate : undefined,
                     licensePlate: v.licensePlate != null ? v.licensePlate : undefined,
                     identifier: v.identifier != null ? v.identifier : undefined
-                });
+                }, anonymize);
 
                 const firstCell = (vehicleLabel == null || vehicleLabel === '') ? undefined : String(vehicleLabel);
                 return [
@@ -1261,7 +1257,7 @@ export const useDashboardExport = () => {
             default:
                 return await buildPanelGeneralExport();
         }
-    }, [activity, normalizedStability, stateIntervals, states]);
+    }, [activity, normalizedStability, stateIntervals, states, anonymize]);
 
     const exportTab = useCallback(async (tabIndex: number, data: Partial<ExportData>) => {
         try {

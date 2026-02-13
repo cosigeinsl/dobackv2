@@ -60,7 +60,9 @@ import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { CertificatePDF } from '../../components/formacion';
 import { useAuth } from '../../contexts/AuthContext';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { CreateConductorData, Conductor, ConductorBadge, ConductorProgress, conductoresService, UpdateConductorData } from '../../services/conductores';
+import { getDriverDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 
 // Configuración de niveles
@@ -84,6 +86,7 @@ const licenseTypes = ['B', 'C', 'C+E', 'D', 'D+E'];
 
 export const ConductoresPage: React.FC = () => {
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const isAdmin = user?.role === 'ADMIN';
 
     // Estados principales
@@ -487,19 +490,20 @@ export const ConductoresPage: React.FC = () => {
                                     </TableCell>
                                 </TableRow>
                             ) : (
-                                conductores.map((conductor) => {
+                                conductores.map((conductor, idx) => {
                                     const level = levelConfig[conductor.level];
                                     const status = statusConfig[conductor.status];
+                                    const displayName = getDriverDisplayName(conductor, anonymize, idx);
                                     return (
                                         <TableRow key={conductor.id} hover>
                                             <TableCell>
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                                                     <Avatar sx={{ bgcolor: level.color }}>
-                                                        {conductor.name.charAt(0).toUpperCase()}
+                                                        {displayName.charAt(0).toUpperCase()}
                                                     </Avatar>
                                                     <Box>
                                                         <Typography variant="body2" fontWeight="medium">
-                                                            {conductor.name}
+                                                            {displayName}
                                                         </Typography>
                                                         <Typography variant="caption" color="text.secondary">
                                                             {conductor.dni || 'Sin DNI'}

@@ -20,6 +20,7 @@ import { HelmetProvider } from 'react-helmet-async';
 import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
+import { AppModeProvider } from './contexts/AppModeContext';
 import { AuthProvider } from './contexts/AuthContext';
 import { FiltersProvider } from './contexts/FiltersContext';
 import { ThemeModeProvider } from './contexts/ThemeModeContext';
@@ -118,6 +119,7 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                                 }}
                             >
                                 <AuthProvider>
+                                    <AppModeProvider>
                                     <FiltersProvider>
                                         <ThemeModeProvider>
                                             <Suspense fallback={<div>Cargando traducciones...</div>}>
@@ -125,7 +127,8 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
                                             </Suspense>
                                         </ThemeModeProvider>
                                     </FiltersProvider>
-                                </AuthProvider>
+                                    </AppModeProvider>
+                                    </AuthProvider>
                             </BrowserRouter>
                         </QueryClientProvider>
                     </Provider>

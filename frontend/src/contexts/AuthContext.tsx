@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiService } from '../services/api';
 import { authService } from '../services/auth';
 import { AuthContextType, AuthState, RegisterPayload, User, UserRole } from '../types/auth';
@@ -16,9 +16,10 @@ const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [state, setState] = useState<AuthState>(initialState);
+  const lastExplicitRefreshRef = useRef<number>(0);
 
   useEffect(() => {
-    const initialize = () => {
+    const initialize = async () => {
       try {
         // 🆕 Capturar token de Google OAuth si existe en la URL
         const urlParams = new URLSearchParams(window.location.search);
@@ -78,9 +79,38 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           isInitialized
         });
 
-        // Si ya tenemos un usuario válido en localStorage, usarlo inmediatamente y refrescar perfil en segundo plano
+        // Si ya tenemos un usuario válido en localStorage, usarlo inmediatamente
         if (user && user.role && token) {
           logger.info('✅ Usuario válido encontrado, inicializando con datos locales');
+
+          // Configurar token en apiService
+          apiService.setAuthToken(token);
+          logger.info('🔑 Token configurado en apiService durante inicialización');
+
+          // Si el usuario local no tiene viewMode/anonymize (formato antiguo), forzar refresh antes de inicializar
+          const needsRefreshForViewMode = user.viewMode === undefined || user.anonymize === undefined;
+          if (needsRefreshForViewMode) {
+            try {
+              const profileResponse = await apiService.post<{ success: boolean; data?: User }>('/api/auth/refresh-profile');
+              if (profileResponse?.success && profileResponse?.data) {
+                const userData = profileResponse.data;
+                authService['currentUser'] = userData;
+                localStorage.setItem('auth_user', JSON.stringify(userData));
+                setState((prev) => ({
+                  ...prev,
+                  user: userData,
+                  isAuthenticated: true,
+                  isLoading: false,
+                  isInitialized: true,
+                }));
+                logger.info('✅ Perfil actualizado desde backend (viewMode, anonymize, etc.)');
+                return;
+              }
+            } catch (err) {
+              logger.debug('Refresh perfil al arranque falló, usando usuario local', err);
+            }
+          }
+
           setState((prev) => ({
             ...prev,
             user,
@@ -89,29 +119,23 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             isInitialized: true,
           }));
 
-          // Configurar token en apiService
-          apiService.setAuthToken(token);
-          logger.info('🔑 Token configurado en apiService durante inicialización');
-
-          // Refrescar perfil desde BD para tener organizationId y datos actualizados (p. ej. tras cambio de org)
+          // Refrescar perfil en segundo plano para tener datos actualizados (viewMode, anonymize, etc.)
           apiService.post('/api/auth/refresh-profile')
             .then(profileResponse => {
               if (profileResponse.success && profileResponse.data) {
                 const userData = profileResponse.data as User;
+                const now = Date.now();
+                if (now - lastExplicitRefreshRef.current < 3000) {
+                  return;
+                }
                 authService['currentUser'] = userData;
                 localStorage.setItem('auth_user', JSON.stringify(userData));
-                setState((prev) => ({
-                  ...prev,
-                  user: userData,
-                }));
-                logger.info('✅ Perfil actualizado desde backend (organizationId y datos al día)');
+                setState((prev) => ({ ...prev, user: userData }));
+                logger.info('✅ Perfil actualizado desde backend (organizationId, viewMode, anonymize)');
               }
             })
             .catch(err => {
               logger.debug('Refresh perfil al arranque falló (token puede haber expirado)', err);
-              // No limpiar sesión aquí: el token puede ser válido para otras rutas (p. ej. /api/dashboard/vehicles)
-              // y solo fallar refresh-profile por timing o configuración; si el token está realmente expirado,
-              // las peticiones posteriores devolverán 401 y el interceptor de api podrá actuar.
             });
 
           return; // Salir temprano con usuario local válido
@@ -371,6 +395,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  /** Actualiza el usuario desde el backend (viewMode, anonymize, organizationId, etc.). Retorna el usuario actualizado. */
+  const refreshProfile = useCallback(async (): Promise<User | null> => {
+    lastExplicitRefreshRef.current = Date.now();
+    try {
+      const profileResponse = await apiService.post<{ success: boolean; data?: User }>('/api/auth/refresh-profile');
+      if (profileResponse?.success && profileResponse?.data) {
+        const userData: User = profileResponse.data;
+        authService['currentUser'] = userData;
+        localStorage.setItem('auth_user', JSON.stringify(userData));
+        setState((prev) => ({
+          ...prev,
+          user: userData,
+        }));
+        logger.info('✅ Perfil actualizado (viewMode, anonymize, etc.)');
+        return userData;
+      }
+      return null;
+    } catch (err) {
+      logger.warn('Error refrescando perfil', err);
+      throw err;
+    }
+  }, []);
+
   const hasRole = useCallback((role: UserRole): boolean => authService.hasRole(role), []);
   const isAdmin = useCallback((): boolean => authService.hasRole(UserRole.ADMIN), []);
 
@@ -407,6 +454,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     register,
     logout,
     refreshToken,
+    refreshProfile,
     hasRole,
     isAdmin,
     switchRole,
@@ -420,6 +468,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     register,
     logout,
     refreshToken,
+    refreshProfile,
     hasRole,
     isAdmin,
     switchRole

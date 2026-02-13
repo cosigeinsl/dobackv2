@@ -11,6 +11,7 @@ import {
 } from '@heroicons/react/24/outline';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useDashboardExport } from '../../hooks/useDashboardExport';
 import { useExecutiveDashboardData } from '../../hooks/useExecutiveDashboardData';
@@ -33,6 +34,7 @@ import { formatSelectedVehicleLabel } from './utils/kpiAnalysis';
 // Componente principal del dashboard TV Wall
 export const NewExecutiveKPIDashboard: React.FC = () => {
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [activeTab, setActiveTab] = useState(0);
@@ -43,8 +45,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
 
     const { filters, updateFilters, vehicles } = useGlobalFilters();
     const vehicleFilterLabel = useMemo(
-        () => formatSelectedVehicleLabel(filters.vehicles, vehicles),
-        [filters.vehicles, vehicles]
+        () => formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize),
+        [filters.vehicles, vehicles, anonymize]
     );
 
     const {

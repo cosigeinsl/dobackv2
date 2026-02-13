@@ -17,6 +17,7 @@ import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
 import { MAP_CONFIG } from '../../config/api';
 import { SEVERITY_COLORS_STABILITY } from '../../constants/severityColors';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -121,11 +122,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 }) => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
 
     const vehicleFilterLabel = useMemo(
-        () => formatSelectedVehicleLabel(filters.vehicles, vehicles),
-        [filters.vehicles, vehicles]
+        () => formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize),
+        [filters.vehicles, vehicles, anonymize]
     );
 
     const organizationId = user?.organizationId || '';

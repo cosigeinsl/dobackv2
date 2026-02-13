@@ -27,6 +27,7 @@ import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useState } from 'react';
 import { Bar, Pie } from 'react-chartjs-2';
 import { toast } from 'react-hot-toast';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
@@ -36,6 +37,7 @@ import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
 import { formatDuration, formatPercentage } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
+import { formatSelectedVehicleLabel } from '../kpi/utils/kpiAnalysis';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 
@@ -87,6 +89,7 @@ interface EstadosData {
 const EstadosYTiemposTab: React.FC = () => {
     const theme = useTheme();
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [data, setData] = useState<EstadosData | null>(null);
@@ -493,6 +496,7 @@ const EstadosYTiemposTab: React.FC = () => {
             }
         ];
 
+        const vehicleFilterLabel = formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize);
         return {
             tabName: 'Estados y Tiempos',
             tabIndex: 0,
@@ -501,9 +505,15 @@ const EstadosYTiemposTab: React.FC = () => {
             kpis,
             sections,
             tables,
-            charts
+            charts,
+            filters: {
+                vehicle: vehicleFilterLabel,
+                dateRange: filters.dateRange?.start && filters.dateRange?.end
+                    ? { start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'), end: new Date(filters.dateRange.end).toLocaleDateString('es-ES') }
+                    : undefined
+            }
         };
-    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, captureElementEnhanced, emergenciasState]);
+    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, captureElementEnhanced, emergenciasState, filters.vehicles, filters.dateRange, vehicles, anonymize]);
 
     // Registrar función de exportación en el contexto
     useEffect(() => {

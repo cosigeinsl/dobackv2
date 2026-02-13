@@ -1,7 +1,7 @@
 /**
- * Gate de modo mantenimiento: si está activo (API o VITE_MAINTENANCE_MODE) y el usuario no es ADMIN,
+ * Gate de modo mantenimiento: si está activo (API o VITE_MAINTENANCE_MODE) y el usuario no puede hacer bypass,
  * muestra la pantalla amigable; en caso contrario renderiza children.
- * Los administradores que usan "Cambio de rol temporal" (originalRole === ADMIN) siguen pudiendo trabajar.
+ * Pueden hacer bypass: ADMIN, usuarios con originalRole === ADMIN, y únicamente manager@cmadrid.com (MANAGER).
  */
 
 import React from 'react';
@@ -17,6 +17,7 @@ const isMaintenanceModeFromEnv = (): boolean =>
 interface UserWithOriginalRole {
     role?: string;
     originalRole?: string;
+    email?: string;
 }
 
 const toUserWithOriginalRole = (user: unknown): UserWithOriginalRole | null => {
@@ -24,10 +25,15 @@ const toUserWithOriginalRole = (user: unknown): UserWithOriginalRole | null => {
     return user as UserWithOriginalRole;
 };
 
+/** Email del único MANAGER que puede ver la app durante modo mantenimiento */
+const MAINTENANCE_BYPASS_MANAGER_EMAIL = 'manager@cmadrid.com';
+
 function canBypassMaintenance(user: UserWithOriginalRole | null): boolean {
     if (!user) return false;
     if (user.role === 'ADMIN') return true;
-    return user.originalRole === 'ADMIN';
+    if (user.originalRole === 'ADMIN') return true;
+    const email = (user.email ?? '').toLowerCase().trim();
+    return email === MAINTENANCE_BYPASS_MANAGER_EMAIL.toLowerCase();
 }
 
 interface MaintenanceGateProps {

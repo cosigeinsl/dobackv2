@@ -5,6 +5,7 @@ import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Outlet, useLocation } from 'react-router-dom';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { FormacionProvider } from '../../contexts/FormacionContext';
 import { MaintenanceModeProvider } from '../../contexts/MaintenanceModeContext';
 import { VisorOperativoProvider } from '../../contexts/VisorOperativoContext';
@@ -15,6 +16,7 @@ import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
 export const MainLayout: React.FC = () => {
     const { ready } = useTranslation();
+    const { viewMode } = useAppMode();
     const location = useLocation();
     const [isI18nReady, setIsI18nReady] = useState(false);
     const [outletKey, setOutletKey] = useState(location.pathname);
@@ -65,6 +67,7 @@ export const MainLayout: React.FC = () => {
             {/* Navegación fija */}
             <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
                 <Navigation
+                    key={viewMode}
                     isMobile={isMobile}
                     isOpen={isNavigationOpen}
                     onToggle={handleNavigationToggle}

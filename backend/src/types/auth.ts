@@ -38,6 +38,10 @@ export interface UserData {
     name: string;
     role: UserRole;
     organizationId: string | null;
+    organizationName?: string | null;
+    formacionHabilitada?: boolean;
+    viewMode?: 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+    anonymize?: boolean;
     status: string;
     createdAt: Date;
     updatedAt: Date;
@@ -206,6 +210,9 @@ export interface UserWithoutPassword {
     organizationId: string | null;
     /** Nombre de la organización (p. ej. para menú full en org demo) */
     organizationName?: string | null;
+    formacionHabilitada?: boolean;
+    viewMode?: 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+    anonymize?: boolean;
     status: string;
     createdAt: Date;
     updatedAt: Date;

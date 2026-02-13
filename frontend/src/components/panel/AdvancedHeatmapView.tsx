@@ -22,6 +22,7 @@ import Typography from '@mui/material/Typography';
 import L from 'leaflet';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAppMode } from '../../contexts/AppModeContext';
 import {
     CircleMarker,
     Tooltip as LeafletTooltip,
@@ -33,6 +34,7 @@ import {
     TileLayer,
     useMap
 } from 'react-leaflet';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 // import { VehicleSelector } from './VehicleSelector';
 
@@ -123,6 +125,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
     onVehicleSelectionChange
 }) => {
     const { t } = useTranslation();
+    const { anonymize } = useAppMode();
 
     // Estados del mapa
     const [mapCenter] = useState<[number, number]>([40.4168, -3.7038]); // Madrid
@@ -162,11 +165,15 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
 
         logger.info('📊 Puntos originales:', data.points.length);
 
-        const points: HeatmapPoint[] = data.points.map(point => ({
-            ...point,
-            vehicleName: vehicles.find(v => v.id === point.vehicleId)?.name || point.vehicleId,
-            street: point.street || 'Dirección no disponible'
-        }));
+        const points: HeatmapPoint[] = data.points.map(point => {
+            const v = vehicles.find(vv => vv.id === point.vehicleId);
+            const displayName = v ? getVehicleDisplayName(v, anonymize) : point.vehicleId;
+            return {
+                ...point,
+                vehicleName: displayName,
+                street: point.street || 'Dirección no disponible'
+            };
+        });
 
         logger.info('🚗 Puntos procesados:', points.length);
 
@@ -234,7 +241,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
 
             return {
                 vehicleId: vehicle.id,
-                vehicleName: vehicle.name,
+                vehicleName: getVehicleDisplayName(vehicle, anonymize),
                 segments,
                 color: vehicle.id === selectedVehicles[0] ? '#ff0000' : '#0066cc'
             };
@@ -250,7 +257,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
 
         logger.info('✅ Resultado final:', result);
         return result;
-    }, [data, vehicles, selectedVehicles, selectedType, rotativoFilter]);
+    }, [data, vehicles, selectedVehicles, selectedType, rotativoFilter, anonymize]);
 
     // Función para obtener color basado en intensidad
     const getIntensityColor = useCallback((intensity: number) => {
@@ -615,7 +622,7 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                                     <Popup>
                                         <Box className="p-2">
                                             <Typography variant="subtitle2" className="mb-1 font-bold">
-                                                {vehicle.name}
+                                                {getVehicleDisplayName(vehicle, anonymize)}
                                             </Typography>
                                             <Typography variant="body2" className="mb-1">
                                                 <strong>ID:</strong> {vehicle.id}

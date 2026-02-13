@@ -30,8 +30,10 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { apiService } from '../../services/api';
+import { getParkDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 import UnifiedMapComponent from '../maps/UnifiedMapComponent';
 
@@ -51,6 +53,7 @@ interface Park {
 }
 
 export const ParksManagement: React.FC = () => {
+    const { anonymize } = useAppMode();
     const [parks, setParks] = useState<Park[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -84,6 +87,9 @@ export const ParksManagement: React.FC = () => {
     useEffect(() => {
         fetchParks();
     }, [fetchParks]);
+
+    const parksSorted = useMemo(() => [...parks].sort((a, b) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p, i) => [p.id, i])), [parksSorted]);
 
     const handleOpenDialog = (park?: Park) => {
         if (park) {
@@ -145,7 +151,7 @@ export const ParksManagement: React.FC = () => {
     };
 
     const handleDelete = async (park: Park) => {
-        if (!confirm(`¿Eliminar parque "${park.name}"? Esto desvinculará todos los vehículos asociados.`)) {
+        if (!confirm(`¿Eliminar parque "${getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}"? Esto desvinculará todos los vehículos asociados.`)) {
             return;
         }
 
@@ -241,12 +247,12 @@ export const ParksManagement: React.FC = () => {
                             center={[40.4168, -3.7038]}
                             zoom={11}
                             height="100%"
-                            points={parks.map(park => ({
+                            points={parksSorted.map(park => ({
                                 id: park.id,
                                 lat: park.geometry.coordinates[1],
                                 lng: park.geometry.coordinates[0],
                                 type: 'location' as const,
-                                title: park.name,
+                                title: getParkDisplayName(park, anonymize, parkIndexMap.get(park.id)),
                                 description: `ID: ${park.identifier}\nVehículos: ${park._count?.vehicles || 0}\nZonas: ${park._count?.zones || 0}`
                             }))}
                             showControls={true}
@@ -278,10 +284,10 @@ export const ParksManagement: React.FC = () => {
                                 </TableCell>
                             </TableRow>
                         ) : (
-                            parks.map((park) => (
+                            parksSorted.map((park) => (
                                 <TableRow key={park.id} hover>
                                     <TableCell>
-                                        <Typography fontWeight="medium">{park.name}</Typography>
+                                        <Typography fontWeight="medium">{getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}</Typography>
                                     </TableCell>
                                     <TableCell>
                                         <Chip label={park.identifier} size="small" />

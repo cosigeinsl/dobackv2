@@ -7,8 +7,10 @@ import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
+import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
 interface Vehicle {
@@ -34,6 +36,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
 }) => {
     const { t } = useTranslation();
     const { isAuthenticated, isLoading: authLoading } = useAuth();
+    const { anonymize } = useAppMode();
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -158,7 +161,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
                     )}
                     {vehicles.map((vehicle) => (
                         <MenuItem key={vehicle.id} value={vehicle.id}>
-                            {vehicle.name} ({vehicle.licensePlate})
+                            {getVehicleDisplayName(vehicle, anonymize)} ({vehicle.licensePlate})
                         </MenuItem>
                     ))}
                 </Select>

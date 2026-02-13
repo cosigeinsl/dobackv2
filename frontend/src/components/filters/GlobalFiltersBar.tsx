@@ -26,6 +26,7 @@ import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFormacionContextOptional } from '../../contexts/FormacionContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
@@ -33,6 +34,7 @@ import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import '../../styles/global-filters-override.css';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 import AdvancedPDFExportModal from '../export/AdvancedPDFExportModal';
 
@@ -82,6 +84,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     showFormacionButtons = false
 }) => {
     const { user } = useAuth();
+    const { anonymize } = useAppMode();
     const isManager = user?.role === 'MANAGER';
     const {
         filters,
@@ -262,12 +265,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
         if (selectedVehiclesList.length === 1) {
             const vehicle = selectedVehiclesList[0];
-            return `Vehículo seleccionado: ${vehicle.identifier || vehicle.id} – ${vehicle.name}`;
+            return `Vehículo seleccionado: ${vehicle.identifier || vehicle.id} – ${getVehicleDisplayName(vehicle, anonymize)}`;
         }
 
         const vehicleNames = selectedVehiclesList
             .slice(0, 3)
-            .map(v => `${v.identifier || v.id} – ${v.name}`)
+            .map(v => `${v.identifier || v.id} – ${getVehicleDisplayName(v, anonymize)}`)
             .join(' · ');
 
         const remaining = selectedVehiclesList.length > 3
@@ -275,7 +278,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             : '';
 
         return `Vehículos seleccionados (${selectedVehiclesList.length}): ${vehicleNames}${remaining}`;
-    }, [filters.vehicles, vehicles]);
+    }, [filters.vehicles, vehicles, anonymize]);
 
     // ✅ ESTILOS COMPARTIDOS - Altura mínima para barra compacta (28px)
     const commonInputStyles = {
@@ -551,7 +554,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 );
                             })()}
                             options={vehicles}
-                            getOptionLabel={(vehicle: any) => `${vehicle.name} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
+                            getOptionLabel={(vehicle: any) => `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
                             onChange={(_, newValue: any) => {
                                 if (singleVehicle) {
                                     const v = newValue;

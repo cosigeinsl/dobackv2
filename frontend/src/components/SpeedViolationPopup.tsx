@@ -5,6 +5,7 @@ import { useGeocoding } from '../hooks/useGeocoding';
 interface SpeedViolationPopupProps {
     violation: any;
     getRoadTypeText: (roadType: string) => string;
+    vehicleDisplayName?: string;
 }
 
 // Formatear duración en segundos a formato legible
@@ -18,7 +19,7 @@ const formatDuration = (seconds: number): string => {
     return mins > 0 ? `${hours}h ${mins}m` : `${hours}h`;
 };
 
-const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, getRoadTypeText }) => {
+const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, getRoadTypeText, vehicleDisplayName }) => {
     // Memoizar las coordenadas para evitar re-renderizados innecesarios
     const coords = useMemo(() => ({
         lat: violation.lat,
@@ -185,7 +186,7 @@ const SpeedViolationPopup: React.FC<SpeedViolationPopupProps> = ({ violation, ge
                 lineHeight: '1.5'
             }}>
                 <div style={{ marginBottom: '4px' }}>
-                    📍 <strong>Vehículo:</strong> {violation.vehicleName}
+                    📍 <strong>Vehículo:</strong> {vehicleDisplayName ?? violation.vehicleName}
                 </div>
                 <div style={{ marginBottom: '4px' }}>
                     🚨 <strong>Rotativo:</strong> {violation.rotativoOn ? '🔴 Encendido' : '⚪ Apagado'}

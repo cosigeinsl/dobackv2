@@ -4,6 +4,8 @@ import Typography from '@mui/material/Typography';
 import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
+import { ViewModeRoute } from './components/ViewModeRoute';
+import { useAppMode } from './contexts/AppModeContext';
 import { useAuth } from './contexts/AuthContext';
 
 // Layouts
@@ -73,8 +75,10 @@ const UploadPage = lazy(() => import('./pages/UploadPage'));
 
 // Wrapper para rutas de formación: requiere formacionHabilitada o estar en org Demo/Formación (fallback).
 // Evaluación y Conductores: solo org Formación (Demo tiene formación básica sin conductores).
+// ViewMode: redirige si la ruta no está permitida por viewMode de la organización.
 const FormacionRoutesWrapper: React.FC = () => {
     const { user } = useAuth();
+    const { hasViewModeModule } = useAppMode();
     const location = useLocation();
     const orgName = (user?.organizationName ?? '').toLowerCase();
     const isDemoOrg = orgName === 'demo';
@@ -89,6 +93,18 @@ const FormacionRoutesWrapper: React.FC = () => {
                 </Typography>
                 <Typography variant="body2" color="text.secondary">
                     La formación no está habilitada para esta organización. Contacte con el administrador.
+                </Typography>
+            </Box>
+        );
+    }
+    if (!hasViewModeModule(location.pathname)) {
+        return (
+            <Box sx={{ p: 3, textAlign: 'center' }}>
+                <Typography variant="h6" color="text.secondary" gutterBottom>
+                    Módulo no disponible
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                    Este módulo no está incluido en el modo de vista actual de la organización.
                 </Typography>
             </Box>
         );
@@ -185,59 +201,75 @@ export const AppRoutes: React.FC = () => {
                 } />
                 <Route path="/dashboard" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 {/* Rutas amigables del dashboard */}
                 <Route path="/dashboard/panel" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/estados-tiempos" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/puntos-negros" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/velocidad" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/sesiones" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/visor-operativo" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/tendencias" element={
                     <ProtectedRoute>
+                        <ViewModeRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <UnifiedDashboard />
                         </Suspense>
+                        </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/vehicles" element={

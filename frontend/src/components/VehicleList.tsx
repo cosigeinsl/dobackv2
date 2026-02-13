@@ -12,7 +12,9 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useVehicles, Vehicle as VehicleType } from '../hooks/useVehicles';
+import { getVehicleDisplayName } from '../utils/displayNames';
 
 interface VehicleListProps {
     onEdit?: (vehicle: VehicleType) => void;
@@ -27,6 +29,7 @@ const vehicleStatuses = [
 ];
 
 export const VehicleList: React.FC<VehicleListProps> = ({ onEdit, onDelete }) => {
+    const { anonymize } = useAppMode();
     const { data: vehicles = [], isLoading: loading, error, refetch } = useVehicles();
     // Filtros persistentes
     const [filterName, setFilterName] = useState('');
@@ -38,21 +41,22 @@ export const VehicleList: React.FC<VehicleListProps> = ({ onEdit, onDelete }) =>
     const filteredVehicles = useMemo(() => {
         const safeVehicles = Array.isArray(vehicles) ? vehicles : [];
         return safeVehicles.filter((vehicle: any) => {
-            const matchesName = filterName ? vehicle.name.toLowerCase().includes(filterName.toLowerCase()) : true;
+            const displayName = getVehicleDisplayName(vehicle, anonymize);
+            const matchesName = filterName ? displayName.toLowerCase().includes(filterName.toLowerCase()) : true;
             const matchesIdentifier = filterIdentifier ? (vehicle.identifier || '').toLowerCase().includes(filterIdentifier.toLowerCase()) : true;
             const matchesType = filterType ? vehicle.type === filterType : true;
             const matchesStatus = filterStatus ? vehicle.status === filterStatus : true;
             const matchesSearch = search ? (
-                vehicle.name.toLowerCase().includes(search.toLowerCase()) ||
+                displayName.toLowerCase().includes(search.toLowerCase()) ||
                 (vehicle.identifier || '').toLowerCase().includes(search.toLowerCase()) ||
-                (vehicle.plate || vehicle.name || '').toLowerCase().includes(search.toLowerCase())
+                (vehicle.plate || displayName || '').toLowerCase().includes(search.toLowerCase())
             ) : true;
             return matchesName && matchesIdentifier && matchesType && matchesStatus && matchesSearch;
         });
-    }, [vehicles, filterName, filterIdentifier, filterType, filterStatus, search]);
+    }, [vehicles, filterName, filterIdentifier, filterType, filterStatus, search, anonymize]);
 
     const handleDelete = async (vehicle: any) => {
-        if (window.confirm(`¿Eliminar vehículo "${vehicle.name}"?`)) {
+        if (window.confirm(`¿Eliminar vehículo "${getVehicleDisplayName(vehicle, anonymize)}"?`)) {
             if (onDelete) await onDelete(vehicle);
             refetch();
         }
@@ -94,7 +98,7 @@ export const VehicleList: React.FC<VehicleListProps> = ({ onEdit, onDelete }) =>
                     <TableBody>
                         {filteredVehicles.map((vehicle: any) => (
                             <TableRow key={vehicle.id}>
-                                <TableCell>{vehicle.name}</TableCell>
+                                <TableCell>{getVehicleDisplayName(vehicle, anonymize)}</TableCell>
                                 <TableCell>{vehicle.identifier}</TableCell>
                                 <TableCell>{vehicle.plate ?? vehicle.name}</TableCell>
                                 <TableCell>{vehicle.type}</TableCell>

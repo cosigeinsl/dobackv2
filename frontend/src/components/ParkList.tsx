@@ -10,7 +10,9 @@ import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
+import { useAppMode } from '../contexts/AppModeContext';
 import { useParks } from '../hooks/useParks';
+import { getParkDisplayName } from '../utils/displayNames';
 
 interface ParkListProps {
     token: string;
@@ -19,26 +21,30 @@ interface ParkListProps {
 }
 
 export const ParkList: React.FC<ParkListProps> = ({ token, onEdit, onDelete }) => {
+    const { anonymize } = useAppMode();
     const { parks, loading, error, refetch } = useParks(token);
     // Filtros persistentes
     const [filterName, setFilterName] = useState('');
     const [filterIdentifier, setFilterIdentifier] = useState('');
     const [search, setSearch] = useState('');
 
+    const parksSorted = useMemo(() => [...parks].sort((a: any, b: any) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p: any, i: number) => [p.id, i])), [parksSorted]);
     const filteredParks = useMemo(() => {
-        return parks.filter((park: any) => {
-            const matchesName = filterName ? park.name.toLowerCase().includes(filterName.toLowerCase()) : true;
+        return parksSorted.filter((park: any) => {
+            const displayName = getParkDisplayName(park, anonymize, parkIndexMap.get(park.id));
+            const matchesName = filterName ? displayName.toLowerCase().includes(filterName.toLowerCase()) : true;
             const matchesIdentifier = filterIdentifier ? park.identifier.toLowerCase().includes(filterIdentifier.toLowerCase()) : true;
             const matchesSearch = search ? (
-                park.name.toLowerCase().includes(search.toLowerCase()) ||
+                displayName.toLowerCase().includes(search.toLowerCase()) ||
                 park.identifier.toLowerCase().includes(search.toLowerCase())
             ) : true;
             return matchesName && matchesIdentifier && matchesSearch;
         });
-    }, [parks, filterName, filterIdentifier, search]);
+    }, [parksSorted, filterName, filterIdentifier, search, anonymize, parkIndexMap]);
 
     const handleDelete = async (park: any) => {
-        if (window.confirm(`¿Eliminar parque "${park.name}"?`)) {
+        if (window.confirm(`¿Eliminar parque "${getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}"?`)) {
             if (onDelete) await onDelete(park);
             refetch();
         }
@@ -69,7 +75,7 @@ export const ParkList: React.FC<ParkListProps> = ({ token, onEdit, onDelete }) =
                     <TableBody>
                         {filteredParks.map((park: any) => (
                             <TableRow key={park.id}>
-                                <TableCell>{park.name}</TableCell>
+                                <TableCell>{getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}</TableCell>
                                 <TableCell>{park.identifier}</TableCell>
                                 <TableCell>
                                     {onEdit && <Button size="small" onClick={() => onEdit(park)}>Editar</Button>}
