@@ -307,7 +307,8 @@ export async function correlacionarEmergencias(
         select: { id: true, startTime: true, endTime: true }
     });
 
-    const sessionMap = new Map(sessions.map(s => [s.id, s]));
+    type SessionInfo = { id: string; startTime: Date; endTime: Date | null };
+    const sessionMap = new Map<string, SessionInfo>(sessions.map(s => [s.id, s]));
 
     const salidas = clasificaciones.filter(c => c.tipo === 'SALIDA_EMERGENCIA');
     const vueltas = clasificaciones.filter(c => c.tipo === 'VUELTA_EMERGENCIA');
