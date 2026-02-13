@@ -26,16 +26,17 @@ export const useShouldShowFiltersBar = (): boolean => {
         '/perfil',
     ];
 
-    // Si la ruta empieza con /formacion, verificar primero si es una ruta de visor que necesita la barra
-    // Estos visores necesitan la barra pero con configuración especial
+    // Si la ruta empieza con /formacion, verificar si necesita la barra (visor, comparador, casos)
     if (pathname.startsWith('/formacion')) {
-        // Permitir la barra en /formacion/visor y /formacion/visor-operativo
+        // Permitir la barra en visor, comparador y casos (para botón PDF)
         if (pathname === '/formacion/visor' ||
             pathname === '/formacion/visor-operativo' ||
-            pathname.startsWith('/formacion/visor-operativo')) {
+            pathname.startsWith('/formacion/visor-operativo') ||
+            pathname === '/formacion/comparador' ||
+            pathname === '/formacion/casos') {
             return true;
         }
-        // Para todas las demás rutas de formación, ocultar la barra
+        // Para subida-manual, evaluacion, conductores: ocultar la barra
         return false;
     }
 

@@ -14,11 +14,14 @@ import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { FixedSizeList } from 'react-window';
 import { SEVERITY_COLORS_SPEED, SEVERITY_COLORS_STABILITY } from '../../constants/severityColors';
 import { useAuth } from '../../contexts/AuthContext';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
@@ -191,6 +194,9 @@ export const SessionsSimpleView: React.FC = () => {
 
     const sessions = enabled ? (sessionsData?.sessions ?? []) : [];
     const paginationTotal = enabled ? (sessionsData?.paginationTotal ?? 0) : 0;
+
+    const exportFunction = useRouteExportFunction();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
     useEffect(() => {
         setPage(1);
@@ -385,6 +391,41 @@ export const SessionsSimpleView: React.FC = () => {
 
         loadRouteData();
     }, [selectedSessionId, sessions]);
+
+    // Registrar función de exportación PDF para GlobalFiltersBar
+    useEffect(() => {
+        const handleExport = async () => {
+            if (!routeData || !routeData.route || routeData.route.length === 0) {
+                toast.error('Seleccione una sesión con ruta GPS para exportar a PDF.');
+                return;
+            }
+            const session = sessions.find(s => s.id === selectedSessionId);
+            if (!session) {
+                toast.error('Sesión no encontrada. Recargue la página.');
+                return;
+            }
+            setContextExporting(true);
+            try {
+                const durationParts = session.duration?.split(':') ?? ['0', '0'];
+                const durationSeconds = (parseInt(durationParts[0], 10) || 0) * 3600 + (parseInt(durationParts[1], 10) || 0) * 60;
+                const sessionForExport = {
+                    ...session,
+                    durationSeconds,
+                    avgSpeed: routeData.route?.length ? routeData.route.reduce((a: number, p: any) => a + (p.speed || 0), 0) / routeData.route.length : 0,
+                    maxSpeed: routeData.route?.length ? Math.max(...routeData.route.map((p: any) => p.speed || 0)) : 0
+                };
+                await exportFunction(sessionForExport, routeData, 'session', undefined, 'stability');
+                logger.info('PDF de sesión exportado desde SessionsSimpleView');
+            } catch (err: any) {
+                logger.error('Error exportando PDF desde SessionsSimpleView', { error: err });
+                toast.error(err?.message || 'Error al exportar PDF');
+            } finally {
+                setContextExporting(false);
+            }
+        };
+        registerExportFunction(handleExport);
+        return () => unregisterExportFunction();
+    }, [routeData, selectedSessionId, sessions, exportFunction, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Sesiones del día seleccionado
     // Nota: El backend ya filtra por fecha cuando se pasa startDate en la query,

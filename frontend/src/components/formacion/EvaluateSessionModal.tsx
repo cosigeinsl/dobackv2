@@ -29,6 +29,7 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import Divider from '@mui/material/Divider';
+import Checkbox from '@mui/material/Checkbox';
 import FormControlLabel from '@mui/material/FormControlLabel';
 import IconButton from '@mui/material/IconButton';
 import Paper from '@mui/material/Paper';
@@ -58,6 +59,8 @@ interface EvaluateSessionModalProps {
         eventCount: number;
         rotativoTime?: number;
     };
+    /** IDs de todas las sesiones del mismo día/vehículo; si se indica "todas del día son de este conductor", se asignará el conductor a todas */
+    sessionIdsOfDay?: string[];
     onSuccess?: () => void;
 }
 
@@ -91,6 +94,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
     open,
     onClose,
     sessionData,
+    sessionIdsOfDay,
     onSuccess
 }) => {
     const [score, setScore] = useState<number>(75);
@@ -104,8 +108,10 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
     const [loadingConductores, setLoadingConductores] = useState(false);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [applyConductorToAllSessionsOfDay, setApplyConductorToAllSessionsOfDay] = useState(false);
 
     const conductorName = typeof conductorValue === 'string' ? conductorValue : (conductorValue?.name ?? '');
+    const conductorId = typeof conductorValue === 'object' && conductorValue?.id ? conductorValue.id : undefined;
 
     const loadConductores = useCallback(async () => {
         setLoadingConductores(true);
@@ -123,6 +129,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
         if (open) {
             loadConductores();
             setConductorValue(null);
+            setApplyConductorToAllSessionsOfDay(false);
         }
     }, [open, loadConductores]);
 
@@ -185,6 +192,16 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
 
             if (response.success) {
                 logger.info('✅ Evaluación creada exitosamente');
+                if (applyConductorToAllSessionsOfDay && conductorId && sessionIdsOfDay && sessionIdsOfDay.length > 0) {
+                    try {
+                        for (const sid of sessionIdsOfDay) {
+                            await apiService.patch(`/api/sessions/${sid}/conductor`, { conductorId });
+                        }
+                        logger.info('✅ Conductor asignado a todas las sesiones del día', { count: sessionIdsOfDay.length });
+                    } catch (assignErr: any) {
+                        logger.warn('No se pudo asignar conductor a todas las sesiones (no crítico):', assignErr);
+                    }
+                }
                 onSuccess?.();
                 onClose();
             } else {
@@ -303,6 +320,26 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     )}
                     sx={{ mb: 3 }}
                 />
+
+                {/* Opción: todas las sesiones del día son de este conductor */}
+                {sessionIdsOfDay && sessionIdsOfDay.length > 1 && (
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={applyConductorToAllSessionsOfDay}
+                                onChange={(e) => setApplyConductorToAllSessionsOfDay(e.target.checked)}
+                                disabled={!conductorId}
+                                color="primary"
+                            />
+                        }
+                        label={
+                            <Typography variant="body2">
+                                Todas las sesiones del día son de este conductor ({sessionIdsOfDay.length} sesiones) — se asignará el conductor a todas
+                            </Typography>
+                        }
+                        sx={{ mb: 2 }}
+                    />
+                )}
 
                 {/* Puntuación con slider */}
                 <Box sx={{ mb: 3 }}>

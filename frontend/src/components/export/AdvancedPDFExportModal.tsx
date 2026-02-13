@@ -42,7 +42,9 @@ const PAGE_NAMES: Record<string, string> = {
     '/dashboard/estados-tiempos': 'Estados y Tiempos',
     '/dashboard/puntos-negros': 'Puntos Negros',
     '/dashboard/velocidad': 'Velocidad',
-    '/dashboard/sesiones': 'Visor Operativo',
+    '/dashboard/sesiones': 'Sesiones',
+    '/dashboard/visor-operativo': 'Visor Operativo',
+    '/dashboard/tendencias': 'Tendencias KPIs',
     '/dashboard/documentacion-kpis': 'Documentación KPIs',
     '/dashboard/geocercas': 'Geocercas + Rotativo + GPS',
     // Retrocompatibilidad con query params
@@ -57,7 +59,12 @@ const PAGE_NAMES: Record<string, string> = {
     '/estados-tiempos': 'Estados y Tiempos',
     '/puntos-negros': 'Puntos Negros',
     '/velocidad': 'Velocidad',
-    '/sesiones': 'Visor Operativo'
+    '/sesiones': 'Visor Operativo',
+    // Rutas formación
+    '/formacion/visor': 'Visor Operativo',
+    '/formacion/visor-operativo': 'Visor Operativo',
+    '/formacion/comparador': 'Comparador',
+    '/formacion/casos': 'Casos de Estudio'
 };
 
 const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
@@ -140,7 +147,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeFullDayMap: false,
                 includeSessionAnalysis: false
             });
-        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones') {
+        } else if (path === '/dashboard/sesiones' || fullPath.includes('dashboard?tab=4') || path === '/sesiones' || path === '/formacion/visor' || path === '/formacion/visor-operativo') {
             // Visor Operativo
             setOptions({
                 includeKPIs: true,
@@ -152,6 +159,45 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeOperationalKeys: false,
                 includeFullDayMap: true,
                 includeSessionAnalysis: true
+            });
+        } else if (path === '/formacion/comparador') {
+            // Comparador
+            setOptions({
+                includeKPIs: true,
+                includeCharts: true,
+                includeMaps: true,
+                includeEvents: true,
+                includeTables: true,
+                includeAllEvents: true,
+                includeOperationalKeys: false,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        } else if (path === '/formacion/casos') {
+            // Casos de Estudio
+            setOptions({
+                includeKPIs: true,
+                includeCharts: false,
+                includeMaps: false,
+                includeEvents: false,
+                includeTables: true,
+                includeAllEvents: true,
+                includeOperationalKeys: false,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
+            });
+        } else if (path === '/dashboard/tendencias' || fullPath.includes('dashboard?tab=6')) {
+            // Tendencias KPIs
+            setOptions({
+                includeKPIs: true,
+                includeCharts: false,
+                includeMaps: false,
+                includeEvents: false,
+                includeTables: true,
+                includeAllEvents: true,
+                includeOperationalKeys: false,
+                includeFullDayMap: false,
+                includeSessionAnalysis: false
             });
         } else {
             // Panel de Control (por defecto)

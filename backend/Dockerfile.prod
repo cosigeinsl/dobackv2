@@ -1,48 +1,23 @@
-# Dockerfile para producción - Backend DobackSoft
-
-# =========================
-# Builder
-# =========================
 FROM node:20-alpine AS builder
 
-# Instalar dependencias del sistema
-RUN apk add --no-cache \
-    python3 \
-    make \
-    g++ \
-    postgresql-client
+RUN apk add --no-cache python3 make g++ postgresql-client
 
-# Establecer directorio de trabajo (contexto de build = raíz del repo)
 WORKDIR /app
 
-# Copiar archivos de dependencias (desde raíz: backend/ y prisma/)
 COPY backend/package*.json ./
 COPY prisma/schema.prisma ./prisma/schema.prisma
 
-# Instalar todas las deps (incl. dev) para que tsc resuelva tipos y módulos
-RUN npm ci && npm cache clean --force
+RUN npm ci
 
-# Copiar código fuente del backend
 COPY backend/ ./
-# Restaurar schema desde raíz (backend/prisma no tiene schema.prisma)
 COPY prisma/schema.prisma ./prisma/schema.prisma
 
-# Ajustar output del cliente Prisma (en contenedor /app = backend root, no hay ../backend)
-RUN sed -i.bak 's|../backend/node_modules|../node_modules|g' prisma/schema.prisma && rm -f prisma/schema.prisma.bak
-
-# Generar cliente Prisma (schema en /app/prisma)
 RUN npx prisma generate --schema=prisma/schema.prisma
-
-# Compilar TypeScript
 RUN npm run build
 
 
-# =========================
-# Production
-# =========================
 FROM node:20-alpine AS production
 
-# Instalar dependencias del sistema + Chromium para Puppeteer (generación PDF)
 RUN apk add --no-cache \
     postgresql-client \
     curl \
@@ -50,53 +25,27 @@ RUN apk add --no-cache \
     chromium \
     nss \
     freetype \
-    freetype-dev \
     harfbuzz \
     ca-certificates \
     ttf-freefont \
     fontconfig
 
-# Puppeteer: usar Chromium del sistema (no descargar el del paquete)
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
 
-# Crear usuario no-root
-RUN addgroup -g 1001 -S nodejs && \
-    adduser -S nodejs -u 1001
-
-# Establecer directorio de trabajo
 WORKDIR /app
 
-# Copiar archivos de dependencias (solo package*.json del backend)
 COPY backend/package*.json ./
+RUN npm ci --omit=dev
 
-# Instalar solo dependencias de producción
-# Nota: ya no instalo "pg" aparte; si backend/package.json lo declara (debería), entra aquí.
-RUN npm ci --omit=dev && npm cache clean --force
-
-# Copiar código compilado + prisma
 COPY --from=builder /app/dist ./dist
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/node_modules/.prisma ./node_modules/.prisma
 
-# Crear directorios necesarios
-RUN mkdir -p uploads logs reports && \
-    chown -R nodejs:nodejs /app
-
-# Cambiar a usuario no-root
+RUN addgroup -S nodejs && adduser -S nodejs -G nodejs
 USER nodejs
 
-# Exponer puerto
 EXPOSE 9998
 
-# Variables de entorno
-ENV NODE_ENV=production
-ENV PORT=9998
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:9998/api/health || exit 1
-
-# Comando de inicio
 ENTRYPOINT ["dumb-init", "--"]
 CMD ["node", "dist/src/index.js"]

@@ -154,6 +154,24 @@ useEffect(() => {
 - Geocodifica eventos
 - Genera PDF de ruta con eventos
 
+#### **4.5. Comparador (ComparisonPage)**
+**Ubicación:** `frontend/src/pages/formacion/ComparisonPage.tsx`
+
+**Flujo:**
+- Usa `useFormacionReport()` para `generateReport()`
+- Registra función que llama a `generateReport('comparison', [sessionA.sessionId, sessionB.sessionId], 'pdf')`
+- Requiere ambas sesiones (A y B) seleccionadas
+- Backend: `POST /api/formacion/reports/generate`
+
+#### **4.6. Casos de Estudio (CasosEstudioPage)**
+**Ubicación:** `frontend/src/pages/formacion/CasosEstudioPage.tsx`
+
+**Flujo:**
+- Usa `enhancedPDFExportService.generateEnhancedTabPDF()` con `EnhancedTabExportData`
+- KPIs: total, buenas prácticas, errores comunes, casos críticos, favoritos
+- Tabla: título, tipo, vehículo, fecha, puntuación, etiquetas (hasta 50 casos)
+- Sección de análisis: resumen ejecutivo de la biblioteca
+
 ---
 
 ### **5. SERVICIO DE EXPORTACIÓN MEJORADO**
@@ -272,9 +290,11 @@ Usuario hace clic en "PDF" (GlobalFiltersBar)
     │  - Puntos Negros: Ranking        │
     │  - Velocidad: Violaciones        │
     │  - Sesiones: Ruta + eventos     │
+    │  - Comparador: Backend report    │
+    │  - Casos: KPIs + tabla + narrativa│
     └─────────────────────────────────┘
            ↓
-    EnhancedPDFExportService.generateEnhancedTabPDF()
+    EnhancedPDFExportService.generateEnhancedTabPDF() / generateReport()
            ↓
     ┌─────────────────────────────────┐
     │  1. Validar datos               │
@@ -313,6 +333,8 @@ Usuario hace clic en "PDF" (GlobalFiltersBar)
 - `frontend/src/components/speed/SpeedAnalysisTab.tsx` - Velocidad
 - `frontend/src/components/sessions/SessionsAndRoutesView.tsx` - Sesiones
 - `frontend/src/components/Dashboard/EstadosYTiemposTab.tsx` - Estados y Tiempos
+- `frontend/src/pages/formacion/ComparisonPage.tsx` - Comparador
+- `frontend/src/pages/formacion/CasosEstudioPage.tsx` - Casos de Estudio
 
 ### **Backend (no usado desde modal):**
 - `backend/src/controllers/PDFExportController.ts` - Controladores

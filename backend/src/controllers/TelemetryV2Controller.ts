@@ -17,27 +17,7 @@ function appendDebugLog(payload: Record<string, unknown>): void {
     try { fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n'); } catch (_) {}
 }
 
-/** Para fechas solo-día (YYYY-MM-DD), devuelve [inicio, fin] del día en Europe/Madrid como Date UTC (alineado con getLocalDateKey) */
-function getMadridDayBounds(dateStr: string): { start: Date; end: Date } {
-    if (dateStr.includes('T')) {
-        const d = new Date(dateStr);
-        return { start: d, end: new Date(d.getTime() + 86400000 - 1) };
-    }
-    const [y, m, d] = dateStr.split('-').map(Number);
-    const noonUtc = new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
-    const madridHour = parseInt(
-        new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }).format(noonUtc),
-        10
-    );
-    const madridMinute = parseInt(
-        new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', minute: '2-digit' }).format(noonUtc),
-        10
-    );
-    const startMs = noonUtc.getTime() - (madridHour * 3600 + madridMinute * 60) * 1000;
-    const start = new Date(startMs);
-    const end = new Date(startMs + 86400000 - 1);
-    return { start, end };
-}
+import { getMadridDayBounds } from '../utils/dateFormatters';
 
 export class TelemetryV2Controller {
     /**
@@ -1661,14 +1641,11 @@ export class TelemetryV2Controller {
                 let sessionDistanceKm = 0;
                 const points = gpsBySession.get(session.id) || [];
                 if (points.length > 1) {
+                    // ✅ UNIFICACIÓN: Mismos parámetros que calculateDailySummariesForKPIs (Panel)
                     const distanceResult = calculateDistanceFromGPS(points, {
                         enableSmoothing: true,
-                        smoothingAlpha: 0.6,
-                        maxJumpKm: 10,
-                        minLat: 35,
-                        maxLat: 45,
-                        minLon: -10,
-                        maxLon: 5
+                        smoothingAlpha: 0.6
+                        // Zona Madrid por defecto (minLat: 40.15, maxLat: 40.80, minLon: -4.10, maxLon: -3.30)
                     });
                     sessionDistanceKm = distanceResult.totalDistanceKm;
                 }
@@ -1723,7 +1700,8 @@ export class TelemetryV2Controller {
                 }
             }
 
-            // Clasificar eventos por severidad
+            // ✅ UNIFICACIÓN: Clasificar eventos con classifySeverityFromSI (misma lógica que Panel/Puntos Negros)
+            const { normalizeSI, classifySeverityFromSILower } = await import('../utils/severity');
             for (const event of allEvents) {
                 const session = sessions.find(s => s.id === event.session_id);
                 if (!session) continue;
@@ -1731,36 +1709,18 @@ export class TelemetryV2Controller {
                 const dateKey = getLocalDateKey(session.startTime);
                 const summaryKey = `${session.vehicleId}_${dateKey}`;
                 const summary = summaryMap.get(summaryKey);
-                
                 if (!summary) continue;
 
-                summary.totalEvents++;
+                const details = event.details as Record<string, any> | null;
+                const rawSi = details?.si ?? details?.valores?.si ?? null;
+                const normalizedSi = normalizeSI(rawSi);
+                const severityClass = classifySeverityFromSILower(normalizedSi, event.severity);
 
-                const severity = event.severity?.toUpperCase() || '';
-                const si = (event.details as any)?.si;
-                
-                // Si no hay severity, calcular desde SI
-                if (!severity || severity === 'NULL') {
-                    if (si !== null && si !== undefined) {
-                        if (si < 0.20) {
-                            summary.severity.grave++;
-                        } else if (si < 0.35) {
-                            summary.severity.moderada++;
-                        } else {
-                            summary.severity.leve++;
-                        }
-                    } else {
-                        summary.severity.leve++; // Default
-                    }
-                } else {
-                    if (severity === 'GRAVE' || severity === 'CRITICAL' || severity === 'HIGH') {
-                        summary.severity.grave++;
-                    } else if (severity === 'MODERADA' || severity === 'MODERATE' || severity === 'MEDIUM') {
-                        summary.severity.moderada++;
-                    } else {
-                        summary.severity.leve++;
-                    }
-                }
+                // Solo contar si classifySeverityFromSI devuelve severidad (SI <= 0.50)
+                if (severityClass === null) continue;
+
+                summary.totalEvents++;
+                summary.severity[severityClass]++;
             }
 
         const summaries = Array.from(summaryMap.values()).map(summary => {

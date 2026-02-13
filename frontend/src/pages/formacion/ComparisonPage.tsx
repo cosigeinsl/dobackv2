@@ -29,8 +29,10 @@ import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
 import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
 import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
+import { useFormacionReport } from '../../hooks/useFormacionReport';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -139,6 +141,30 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
+    const { generateReport, isGenerating } = useFormacionReport();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+
+    // Registrar función de exportación PDF para GlobalFiltersBar
+    useEffect(() => {
+        const handleExportPDF = async () => {
+            if (!sessionA?.sessionId || !sessionB?.sessionId) {
+                logger.warn('Comparador: no hay ambas sesiones seleccionadas para exportar PDF');
+                return;
+            }
+            setIsExporting(true);
+            try {
+                await generateReport('comparison', [sessionA.sessionId, sessionB.sessionId], 'pdf');
+                logger.info('PDF del comparador generado exitosamente');
+            } catch (err) {
+                logger.error('Error generando PDF del comparador', { error: err });
+                throw err;
+            } finally {
+                setIsExporting(false);
+            }
+        };
+        registerExportFunction(handleExportPDF);
+        return () => unregisterExportFunction();
+    }, [sessionA?.sessionId, sessionB?.sessionId, registerExportFunction, unregisterExportFunction, setIsExporting, generateReport]);
 
     // Cargar sesión A inicial si viene en la URL
     useEffect(() => {

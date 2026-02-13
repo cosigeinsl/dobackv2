@@ -1750,6 +1750,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const selectedVehicleIdRef = useRef(selectedVehicleId);
     const selectedDayRef = useRef(selectedDay);
     const eventDisplayModeRef = useRef(eventDisplayMode);
+    const timelineDataRef = useRef(timelineData);
 
     // ✅ Actualizar refs cuando cambian los valores
     // Nota: sessionsRef.current ya se actualiza en otro useEffect (línea 102)
@@ -1760,6 +1761,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         selectedVehicleIdRef.current = selectedVehicleId;
         selectedDayRef.current = selectedDay;
         eventDisplayModeRef.current = eventDisplayMode;
+        timelineDataRef.current = timelineData;
 
         // ✅ Log para verificar que los refs se actualizan correctamente
         logger.debug('🔄 Refs actualizados', {
@@ -1770,20 +1772,68 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             selectedVehicleId,
             selectedDay
         });
-    }, [routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, eventDisplayMode]);
+    }, [routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, eventDisplayMode, timelineData]);
 
     // ✅ CORRECCIÓN: Registrar función de exportación en el contexto para el modal
     useEffect(() => {
         const handleExport = async () => {
             // ✅ CORRECCIÓN: Leer valores actuales desde refs Y desde el estado directamente como fallback
             // Nota: Usar nombres diferentes para evitar colisión con variables del scope externo
-            const currentRouteData = routeDataRef.current || routeData;
+            let currentRouteData = routeDataRef.current || routeData;
             const dailySummaryForExport = currentDailySummaryRef.current || currentDailySummary;
             const sessionForExport = selectedSessionRef.current || selectedSession;
             const vehicleIdForExport = selectedVehicleIdRef.current || selectedVehicleId;
             const dayForExport = selectedDayRef.current || selectedDay;
             const sessionsForExport = sessionsRef.current || sessions;
             const eventModeForExport = eventDisplayModeRef.current || eventDisplayMode;
+
+            // ✅ CORRECCIÓN P0: Si routeData está vacío pero el timeline tiene ruta (mapa visible),
+            // usar timelineData.ruta.puntos como fallback - misma fuente que el mapa del visor
+            const tlData = timelineDataRef.current || timelineData;
+            const rutaPuntos = (tlData as any)?.ruta?.puntos;
+            if ((!currentRouteData || !Array.isArray(currentRouteData.route) || currentRouteData.route.length === 0) &&
+                Array.isArray(rutaPuntos) && rutaPuntos.length > 0) {
+                logger.info('🔧 [MODAL] Usando timelineData.ruta.puntos como fallback para exportación PDF', {
+                    puntosCount: rutaPuntos.length
+                });
+                const routeFromTimeline = rutaPuntos.map((p: { lat: number; lon?: number; lng?: number; timestamp?: string; speed?: number | null }) => ({
+                    lat: p.lat,
+                    lng: p.lon ?? p.lng ?? 0,
+                    speed: (p.speed != null && p.speed > 0 && p.speed < 200) ? p.speed : 0,
+                    timestamp: p.timestamp ? new Date(p.timestamp) : new Date()
+                }));
+                const eventosEstab = (tlData as any)?.ruta?.eventosEstabilidad || [];
+                const eventosVel = (tlData as any)?.ruta?.eventosVelocidad || [];
+                const eventsForExport = [
+                    ...eventosEstab.map((e: any) => ({
+                        id: e.id || `est-${e.timestamp}`,
+                        lat: e.lat,
+                        lng: e.lon ?? e.lng,
+                        type: 'STABILITY',
+                        severity: e.severidad || e.severity || 'medium',
+                        timestamp: new Date(e.timestamp)
+                    })),
+                    ...eventosVel.map((e: any) => ({
+                        id: e.id || `vel-${e.timestamp}`,
+                        lat: e.lat,
+                        lng: e.lon ?? e.lng,
+                        type: 'SPEED_VIOLATION',
+                        severity: 'high',
+                        timestamp: new Date(e.timestamp)
+                    }))
+                ];
+                currentRouteData = {
+                    route: routeFromTimeline,
+                    events: eventsForExport,
+                    session: null,
+                    stats: {
+                        validRoutePoints: routeFromTimeline.length,
+                        validEvents: eventsForExport.length,
+                        totalGpsPoints: routeFromTimeline.length,
+                        totalEvents: eventsForExport.length
+                    }
+                };
+            }
 
             // ✅ CORRECCIÓN: Validación más robusta - verificar que routeData tenga puntos válidos
             // Permitir exportar si hay routeData válido Y (sesión explícita O vehículo+día seleccionados)
@@ -2061,7 +2111,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             unregisterExportFunction();
         };
-    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration]);
+    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
@@ -3025,6 +3075,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         eventCount: currentDailySummary.totalEvents || 0,
                         rotativoTime: undefined // No disponible en DailySummary
                     }}
+                    sessionIdsOfDay={currentDailySummary.sessionIds ?? undefined}
                     onSuccess={() => {
                         setSnackbar({
                             open: true,

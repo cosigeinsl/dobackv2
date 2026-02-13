@@ -812,9 +812,15 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean
     ): number {
-        // Caja de resumen ejecutivo
+        const summary = this.generateExecutiveSummary(exportData);
+        const summaryLines = pdf.splitTextToSize(summary, contentWidth - 10);
+        const lineHeight = 5;
+        const boxHeight = Math.max(30, 14 + summaryLines.length * lineHeight);
+        checkPageBreak(boxHeight + 5);
+
+        // Caja de resumen ejecutivo (altura dinámica)
         pdf.setFillColor(254, 249, 235); // Amarillo suave
-        pdf.roundedRect(margin, yPosition, contentWidth, 30, 3, 3, 'F');
+        pdf.roundedRect(margin, yPosition, contentWidth, boxHeight, 3, 3, 'F');
 
         pdf.setFontSize(12);
         pdf.setTextColor(...this.colors.warning);
@@ -822,18 +828,25 @@ class EnhancedPDFExportService {
 
         pdf.setFontSize(9);
         pdf.setTextColor(...this.colors.text);
-
-        // Generar resumen basado en los datos
-        const summary = this.generateExecutiveSummary(exportData);
-        const summaryLines = pdf.splitTextToSize(summary, contentWidth - 10);
         pdf.text(summaryLines, margin + 5, yPosition + 14);
 
-        yPosition += 35;
+        yPosition += boxHeight + 5;
         return yPosition;
     }
 
     private generateExecutiveSummary(exportData: EnhancedTabExportData): string {
-        // ✅ CORRECCIÓN: Simplificar resumen ejecutivo
+        // Usar sección de análisis si existe (ya contiene narrativa contextual)
+        const analysisSection = exportData.sections?.find(s => s.type === 'analysis');
+        if (analysisSection && typeof analysisSection.content === 'string') {
+            return analysisSection.content;
+        }
+        // Construir desde KPIs principales
+        const kpis = exportData.kpis || [];
+        if (kpis.length > 0) {
+            const topKpis = kpis.slice(0, 4);
+            const parts = topKpis.map(k => `${k.title}: ${k.value}${k.unit ? ' ' + k.unit : ''}`);
+            return `Resumen según los filtros aplicados. ${parts.join('. ')}.`;
+        }
         return 'Los datos reflejan el estado actual del sistema según los filtros aplicados.';
     }
 

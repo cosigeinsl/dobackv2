@@ -4,6 +4,31 @@
  */
 
 /**
+ * Devuelve [inicio, fin] del día en Europe/Madrid como Date (alineado con getLocalDateKey del Visor).
+ * Usar para filtrar sesiones por día local y garantizar consistencia Panel/Visor.
+ */
+export function getMadridDayBounds(dateStr: string): { start: Date; end: Date } {
+    if (dateStr.includes('T')) {
+        const d = new Date(dateStr);
+        return { start: d, end: new Date(d.getTime() + 86400000 - 1) };
+    }
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const noonUtc = new Date(Date.UTC(y, m - 1, d, 12, 0, 0, 0));
+    const madridHour = parseInt(
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', hour: '2-digit', hour12: false }).format(noonUtc),
+        10
+    );
+    const madridMinute = parseInt(
+        new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', minute: '2-digit' }).format(noonUtc),
+        10
+    );
+    const startMs = noonUtc.getTime() - (madridHour * 3600 + madridMinute * 60) * 1000;
+    const start = new Date(startMs);
+    const end = new Date(startMs + 86400000 - 1);
+    return { start, end };
+}
+
+/**
  * Formatea fecha y hora completa en español
  * @param date - Fecha a formatear (Date, string o timestamp)
  * @returns String formateado: "20/12/2025, 14:30:45"
