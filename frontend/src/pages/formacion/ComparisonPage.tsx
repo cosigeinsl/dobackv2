@@ -250,13 +250,33 @@ export const ComparisonPage: React.FC = () => {
                     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
                 })();
 
-                const timelineRotativoSamples = timelinePoints
-                    .map((p: any) => String(p?.rotativo || '').toUpperCase())
-                    .filter((state: string) => state === 'ON' || state === 'OFF');
+                const derivedRotativoPercentage = (() => {
+                    if (timelinePoints.length < 2) return undefined;
 
-                const derivedRotativoPercentage = timelineRotativoSamples.length > 0
-                    ? (timelineRotativoSamples.filter((state: string) => state === 'ON').length / timelineRotativoSamples.length) * 100
-                    : undefined;
+                    let totalSec = 0;
+                    let onSec = 0;
+
+                    for (let i = 1; i < timelinePoints.length; i++) {
+                        const prevPoint = timelinePoints[i - 1];
+                        const currPoint = timelinePoints[i];
+                        const prevTms = Number(prevPoint?.tMs);
+                        const currTms = Number(currPoint?.tMs);
+
+                        if (!Number.isFinite(prevTms) || !Number.isFinite(currTms)) continue;
+
+                        const dtSec = (currTms - prevTms) / 1000;
+                        // Ignorar deltas inválidos y outliers para no sesgar el porcentaje
+                        if (!Number.isFinite(dtSec) || dtSec <= 0 || dtSec > 300) continue;
+
+                        totalSec += dtSec;
+                        if (String(prevPoint?.rotativo || '').toUpperCase() === 'ON') {
+                            onSec += dtSec;
+                        }
+                    }
+
+                    if (totalSec <= 0) return undefined;
+                    return (onSec / totalSec) * 100;
+                })();
 
                 const rotativoPercentage = Number.isFinite(Number(metrics?.rotativoPercentage))
                     ? Number(metrics.rotativoPercentage)
