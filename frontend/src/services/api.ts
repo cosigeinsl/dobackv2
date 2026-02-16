@@ -350,6 +350,21 @@ class ApiService {
 
 
 
+    /**
+     * GET que devuelve blob (para descargas). Usa el mismo interceptor que añade Bearer token.
+     */
+    async getBlob(url: string, config?: AxiosRequestConfig): Promise<{ ok: boolean; status: number; blob: Blob }> {
+        const response = await this.api.get<Blob>(url, {
+            ...config,
+            responseType: 'blob'
+        });
+        return {
+            ok: response.status >= 200 && response.status < 300,
+            status: response.status,
+            blob: response.data
+        };
+    }
+
     async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
         try {
             const response = await this.api.get<ApiResponse<T>>(url, config);

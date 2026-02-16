@@ -14,6 +14,8 @@ export interface PDFExportOptions {
     includeOperationalKeys: boolean;
     includeFullDayMap: boolean;
     includeSessionAnalysis: boolean;
+    /** Incluir narrativas del día en PDF (visor/sesiones). Expandir Narrativas o se cargarán al exportar. */
+    includeNarratives?: boolean;
     pageSpecific?: Record<string, unknown>;
 }
 
@@ -26,5 +28,6 @@ export const DEFAULT_PDF_EXPORT_OPTIONS: PDFExportOptions = {
     includeAllEvents: false,
     includeOperationalKeys: true,
     includeFullDayMap: false,
-    includeSessionAnalysis: false
+    includeSessionAnalysis: false,
+    includeNarratives: false
 };

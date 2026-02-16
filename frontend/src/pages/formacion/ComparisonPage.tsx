@@ -635,7 +635,7 @@ export const ComparisonPage: React.FC = () => {
                     width: '100%',
                     maxWidth: '100%',
                     overflow: 'hidden'
-                }}>
+                }} data-tour="comparador-select">
                     {/* Selector Sesión A */}
                     <NoPaddingPaper elevation={0} sx={{
                         flex: 1,
