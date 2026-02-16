@@ -178,6 +178,15 @@ export interface DualComparatorSessionData {
         geofenceEvents: Array<{ timestamp: string; action: string; geofenceName: string }>;
     };
     routePoints?: Array<{ lat: number; lng: number }>;
+    charts?: {
+        speedSeries?: number[];
+        siSeries?: number[];
+        eventDistribution?: {
+            stability: number;
+            speed: number;
+            geofence: number;
+        };
+    };
 }
 
 export interface DualComparatorExportData {
@@ -186,6 +195,7 @@ export interface DualComparatorExportData {
     mapImage?: string;
     exportOptions?: PDFExportOptions;
     conclusions?: string[];
+    recommendations?: string[];
     generatedAt?: Date;
 }
 
@@ -598,6 +608,7 @@ class EnhancedPDFExportService {
             const includeMaps = opts.includeMaps !== false;
             const includeEvents = opts.includeEvents !== false;
             const includeTables = opts.includeTables !== false;
+            const includeAllEvents = opts.includeAllEvents === true;
 
             // ✅ CORRECCIÓN: Filtrar datos ANTES de renderizar según opciones
             if (!includeCharts) {
@@ -658,7 +669,7 @@ class EnhancedPDFExportService {
             if (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) {
                 checkPageBreak(80);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
-                yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak);
+                yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, includeAllEvents);
 
                 // ✅ NUEVO: Tablas separadas por tipo de exceso
                 checkPageBreak(100);
@@ -670,7 +681,7 @@ class EnhancedPDFExportService {
             if (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) {
                 checkPageBreak(80);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
-                yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+                yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight, includeAllEvents);
                 yPosition += 10; // ✅ MEJORA: Espaciado después de sección
             }
 
@@ -847,7 +858,8 @@ class EnhancedPDFExportService {
         margin: number,
         contentWidth: number,
         yPosition: number,
-        checkPageBreak: (height: number) => boolean
+        checkPageBreak: (height: number) => boolean,
+        includeAllEvents: boolean = false
     ): number {
         const summary = this.generateExecutiveSummary(exportData);
         const summaryLines = pdf.splitTextToSize(summary, contentWidth - 10);
@@ -974,7 +986,8 @@ class EnhancedPDFExportService {
         margin: number,
         contentWidth: number,
         yPosition: number,
-        checkPageBreak: (height: number) => boolean
+        checkPageBreak: (height: number) => boolean,
+        includeAllEvents: boolean = false
     ): number {
         // Título de sección
         pdf.setFillColor(...this.colors.danger);
@@ -1025,7 +1038,9 @@ class EnhancedPDFExportService {
         // Agrupar excesos por vehículo
         const vehicleStats = this.groupViolationsByVehicle(violations);
         // ✅ CORRECCIÓN P1: Usar límite unificado
-        const topVehicles = vehicleStats.slice(0, PDF_VEHICLE_LIMITS.MAX_VEHICLES_IN_RANKING);
+        const topVehicles = includeAllEvents
+            ? vehicleStats
+            : vehicleStats.slice(0, PDF_VEHICLE_LIMITS.MAX_VEHICLES_IN_RANKING);
 
         topVehicles.forEach((vehicleStat, index) => {
             checkPageBreak(15);
@@ -1090,7 +1105,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Título de sección
         pdf.setFillColor(...this.colors.warning);
@@ -1123,11 +1139,15 @@ class EnhancedPDFExportService {
         pdf.rect(margin, yPosition, contentWidth, 7, 'F');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        pdf.text(`DESGLOSE INDIVIDUAL DE TODAS LAS ZONAS CRITICAS (${blackSpots.length} ZONAS)`, margin + 3, yPosition + 5);
+        const spotsToRender = includeAllEvents
+            ? blackSpots
+            : blackSpots.slice(0, PDF_BLACKSPOT_LIMITS.MAX_TOP_BLACK_SPOTS);
+
+        pdf.text(`DESGLOSE INDIVIDUAL DE ZONAS CRITICAS (${spotsToRender.length} DE ${blackSpots.length})`, margin + 3, yPosition + 5);
         yPosition += 10;
 
         // Renderizar TODOS los puntos negros con detalles individuales
-        blackSpots.forEach((spot, index) => {
+        spotsToRender.forEach((spot, index) => {
             // ✅ CORRECCIÓN: Calcular altura real del contenido antes de verificar el salto de página
             const boxHeight = 32;
             const footerHeight = 20; // Altura del pie de página
@@ -1416,7 +1436,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // ✅ CORRECCIÓN: Validar que table tiene los datos necesarios
         if (!table) {
@@ -2956,7 +2977,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Agrupar por tipo
         const grave = violations.filter(v => v.violationType === 'grave');
@@ -3020,7 +3042,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         const footerHeight = 20;
         const rowHeight = 6;
@@ -3114,7 +3137,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Agrupar por severidad
         const grave = events.filter(e => (e.severity || '').toLowerCase() === 'grave');
@@ -3175,7 +3199,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         const footerHeight = 20;
         const rowHeight = 6;
@@ -3918,263 +3943,583 @@ class EnhancedPDFExportService {
         const bottomReserved = 18;
         const contentWidth = pageWidth - margin * 2;
         const options = data.exportOptions || {} as PDFExportOptions;
-        const fmtDateTime = (v?: string) => {
-            if (!v) return 'N/D';
-            const d = new Date(v);
-            if (Number.isNaN(d.getTime())) return 'N/D';
-            return d.toLocaleString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' });
-        };
-        const fmtNum = (v?: number, dec: number = 2, suf = '') => Number.isFinite(v as number) ? `${Number(v).toFixed(dec)}${suf}` : 'N/D';
-        const shortId = (id: string) => id ? id.slice(0, 8) : 'N/D';
-        let y = margin;
+        const includeKPIs = options.includeKPIs !== false;
+        const includeCharts = options.includeCharts !== false;
+        const includeEvents = options.includeEvents !== false;
+        const includeTables = options.includeTables !== false;
+        const includeAllEvents = options.includeAllEvents === true;
+        const reportId = generateReportId();
+        const generatedAt = data.generatedAt || new Date();
+        const systemVersion = getSystemVersion();
+        let sectionCounter = 0;
 
-        const ensureSpace = (height: number) => {
-            if (y + height > pageHeight - bottomReserved) {
-                pdf.addPage();
-                y = margin;
+        const safeText = (value?: string) => {
+            if (!value || typeof value !== 'string') return 'N/D';
+            const trimmed = value.trim();
+            return trimmed.length > 0 ? trimmed : 'N/D';
+        };
+
+        const parseDate = (value?: string): Date | null => {
+            if (!value) return null;
+            const date = new Date(value);
+            return Number.isNaN(date.getTime()) ? null : date;
+        };
+
+        const fmtDateTime = (value?: string): string => {
+            const date = parseDate(value);
+            if (!date) return 'N/D';
+            return date.toLocaleString('es-ES', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        };
+
+        const fmtNum = (value?: number, decimals: number = 2, suffix = ''): string => {
+            if (value === undefined || value === null || !Number.isFinite(value)) return 'N/D';
+            return `${value.toFixed(decimals)}${suffix}`;
+        };
+
+        const getWinnerLabel = (valueA?: number, valueB?: number, higherIsBetter: boolean = true): string => {
+            if (!Number.isFinite(valueA) || !Number.isFinite(valueB)) return 'N/D';
+            if (valueA === valueB) return 'Empate';
+            if (higherIsBetter) return valueA! > valueB! ? 'Sesión A' : 'Sesión B';
+            return valueA! < valueB! ? 'Sesión A' : 'Sesión B';
+        };
+
+        const shortId = (id: string) => safeText(id).slice(0, 8);
+
+        const toDurationText = (session: DualComparatorSessionData): string => {
+            const durationInput = safeText(session.duration);
+            if (durationInput !== 'N/D') return durationInput;
+            const sec = session.metrics?.durationSeconds;
+            if (!Number.isFinite(sec) || !sec || sec <= 0) return 'N/D';
+            const h = Math.floor(sec / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            const s = Math.floor(sec % 60);
+            return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+        };
+
+        const buildConclusions = (): string[] => {
+            if (data.conclusions && data.conclusions.length > 0) return data.conclusions.slice(0, 5);
+            const a = data.sessionA.metrics;
+            const b = data.sessionB.metrics;
+            const conclusions: string[] = [];
+
+            const diffEvents = (a.totalEvents || 0) - (b.totalEvents || 0);
+            if (diffEvents !== 0) {
+                const winner = diffEvents < 0 ? 'Sesión A' : 'Sesión B';
+                conclusions.push(`${winner} muestra menor carga de eventos totales (${Math.abs(diffEvents)} de diferencia).`);
             }
-        };
-        const addSectionTitle = (text: string) => {
-            ensureSpace(12);
-            pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(15);
-            pdf.setTextColor(...this.colors.primary);
-            pdf.text(text, margin, y);
-            y += 8;
-            pdf.setDrawColor(...this.colors.border);
-            pdf.line(margin, y, pageWidth - margin, y);
-            y += 6;
-        };
-        const addParagraph = (text: string) => {
-            const lines = pdf.splitTextToSize(text || 'N/D', contentWidth);
-            ensureSpace(lines.length * 5 + 4);
-            pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(10);
-            pdf.setTextColor(...this.colors.text);
-            pdf.text(lines, margin, y);
-            y += lines.length * 5 + 2;
-        };
-        const addSessionBlock = (s: DualComparatorSessionData, x: number, width: number) => {
-            const blockHeight = 42;
-            pdf.setFillColor(248, 250, 252);
-            pdf.setDrawColor(...this.colors.border);
-            pdf.roundedRect(x, y, width, blockHeight, 2, 2, 'FD');
-            pdf.setFont('helvetica', 'bold');
-            pdf.setFontSize(11);
-            pdf.text(`Sesión ${s.label}`, x + 3, y + 6);
-            pdf.setFont('helvetica', 'normal');
-            pdf.setFontSize(9);
-            const lines = [
-                `Vehículo: ${s.vehicleName || 'N/D'}`,
-                `Fecha: ${fmtDateTime(s.date)}`,
-                `Horario: ${fmtDateTime(s.startTime)} - ${fmtDateTime(s.endTime)}`,
-                `Duración: ${s.duration || 'N/D'}`,
-                `ID: ${shortId(s.sessionId)}`
-            ];
-            lines.forEach((line, idx) => pdf.text(line, x + 3, y + 12 + idx * 6));
+
+            const diffAvg = (a.avgSpeed || 0) - (b.avgSpeed || 0);
+            if (Math.abs(diffAvg) > 1) {
+                conclusions.push(`Diferencia de velocidad media: ${Math.abs(diffAvg).toFixed(1)} km/h (${diffAvg > 0 ? 'A mayor' : 'B mayor'}).`);
+            }
+
+            const diffStability = (a.stabilityEvents || 0) - (b.stabilityEvents || 0);
+            if (diffStability !== 0) {
+                conclusions.push(`Eventos de estabilidad: ${diffStability > 0 ? 'Sesión B mejora' : 'Sesión A mejora'} en ${Math.abs(diffStability)} eventos.`);
+            }
+
+            const maxSpeedDelta = Math.abs((a.maxSpeed || 0) - (b.maxSpeed || 0));
+            if (maxSpeedDelta > 5) {
+                conclusions.push(`Existe variación relevante en velocidad máxima (${maxSpeedDelta.toFixed(1)} km/h).`);
+            }
+
+            if (conclusions.length === 0) {
+                conclusions.push('Las sesiones muestran comportamientos operativos similares según los KPIs comparados.');
+            }
+
+            return conclusions.slice(0, 5);
         };
 
-        addSectionTitle('Informe Comparativo de Sesiones');
-        addParagraph('Comparación dual premium de desempeño y eventos operativos entre sesión A y sesión B.');
+        const buildRecommendations = (): string[] => {
+            if (data.recommendations && data.recommendations.length > 0) return data.recommendations.slice(0, 6);
+            const recs: string[] = [];
+            const a = data.sessionA;
+            const b = data.sessionB;
 
-        ensureSpace(48);
-        const gap = 6;
-        const blockW = (contentWidth - gap) / 2;
-        addSessionBlock(data.sessionA, margin, blockW);
-        addSessionBlock(data.sessionB, margin + blockW + gap, blockW);
-        y += 48;
+            if ((a.metrics.speedViolations || 0) > (b.metrics.speedViolations || 0)) {
+                recs.push('Priorizar entrenamiento de control de velocidad para la sesión A.');
+            } else if ((b.metrics.speedViolations || 0) > (a.metrics.speedViolations || 0)) {
+                recs.push('Priorizar entrenamiento de control de velocidad para la sesión B.');
+            }
 
-        const kpiRows = [
+            if ((a.metrics.stabilityEvents || 0) > (b.metrics.stabilityEvents || 0)) {
+                recs.push('Reforzar maniobras de estabilidad y anticipación de curvas para la sesión A.');
+            } else if ((b.metrics.stabilityEvents || 0) > (a.metrics.stabilityEvents || 0)) {
+                recs.push('Reforzar maniobras de estabilidad y anticipación de curvas para la sesión B.');
+            }
+
+            if ((a.metrics.rotativoPercentage || 0) < 5 || (b.metrics.rotativoPercentage || 0) < 5) {
+                recs.push('Revisar el uso de rotativo en escenarios operativos para mejorar cumplimiento de protocolo.');
+            }
+
+            recs.push('Programar revisión de telemetría semanal para seguimiento de KPIs y tendencia de eventos.');
+            return recs.slice(0, 6);
+        };
+
+        const kpiRows: string[][] = [
             ['Distancia', fmtNum(data.sessionA.metrics.distance, 2, ' km'), fmtNum(data.sessionB.metrics.distance, 2, ' km')],
-            ['Duración', data.sessionA.duration || 'N/D', data.sessionB.duration || 'N/D'],
-            ['Vel. media', fmtNum(data.sessionA.metrics.avgSpeed, 1, ' km/h'), fmtNum(data.sessionB.metrics.avgSpeed, 1, ' km/h')],
-            ['Vel. máx', fmtNum(data.sessionA.metrics.maxSpeed, 1, ' km/h'), fmtNum(data.sessionB.metrics.maxSpeed, 1, ' km/h')],
+            ['Duración', toDurationText(data.sessionA), toDurationText(data.sessionB)],
+            ['Velocidad media', fmtNum(data.sessionA.metrics.avgSpeed, 1, ' km/h'), fmtNum(data.sessionB.metrics.avgSpeed, 1, ' km/h')],
+            ['Velocidad máxima', fmtNum(data.sessionA.metrics.maxSpeed, 1, ' km/h'), fmtNum(data.sessionB.metrics.maxSpeed, 1, ' km/h')],
             ['Rotativo %', fmtNum(data.sessionA.metrics.rotativoPercentage, 1, '%'), fmtNum(data.sessionB.metrics.rotativoPercentage, 1, '%')],
             ['Eventos totales', String(data.sessionA.metrics.totalEvents ?? 0), String(data.sessionB.metrics.totalEvents ?? 0)],
             ['Eventos estabilidad', String(data.sessionA.metrics.stabilityEvents ?? 0), String(data.sessionB.metrics.stabilityEvents ?? 0)],
             ['Excesos velocidad', String(data.sessionA.metrics.speedViolations ?? 0), String(data.sessionB.metrics.speedViolations ?? 0)]
         ];
 
-        const drawSimpleTable = (title: string, headers: string[], rows: string[][]) => {
-            addSectionTitle(title);
-            const rowH = 7;
-            const colW = [contentWidth * 0.34, contentWidth * 0.33, contentWidth * 0.33];
-            const drawHead = () => {
-                ensureSpace(rowH + 2);
-                pdf.setFillColor(30, 58, 138);
-                pdf.rect(margin, y, contentWidth, rowH, 'F');
+        const winnerRows: string[][] = [
+            ['Mayor distancia', fmtNum(data.sessionA.metrics.distance, 2, ' km'), fmtNum(data.sessionB.metrics.distance, 2, ' km'), getWinnerLabel(data.sessionA.metrics.distance, data.sessionB.metrics.distance, true)],
+            ['Mayor velocidad media', fmtNum(data.sessionA.metrics.avgSpeed, 2, ' km/h'), fmtNum(data.sessionB.metrics.avgSpeed, 2, ' km/h'), getWinnerLabel(data.sessionA.metrics.avgSpeed, data.sessionB.metrics.avgSpeed, true)],
+            ['Menor total de eventos', fmtNum(data.sessionA.metrics.totalEvents, 0), fmtNum(data.sessionB.metrics.totalEvents, 0), getWinnerLabel(data.sessionA.metrics.totalEvents, data.sessionB.metrics.totalEvents, false)],
+            ['Menor exceso de velocidad', fmtNum(data.sessionA.metrics.speedViolations, 0), fmtNum(data.sessionB.metrics.speedViolations, 0), getWinnerLabel(data.sessionA.metrics.speedViolations, data.sessionB.metrics.speedViolations, false)],
+            ['Mayor % uso rotativo', fmtNum(data.sessionA.metrics.rotativoPercentage, 1, '%'), fmtNum(data.sessionB.metrics.rotativoPercentage, 1, '%'), getWinnerLabel(data.sessionA.metrics.rotativoPercentage, data.sessionB.metrics.rotativoPercentage, true)]
+        ];
+
+        const executiveSummaryRows: string[][] = [
+            ['Sesiones comparadas', `${safeText(data.sessionA.sessionId)} vs ${safeText(data.sessionB.sessionId)}`],
+            ['Ventana temporal', `${fmtDateTime(data.sessionA.startTime)} → ${fmtDateTime(data.sessionA.endTime)} | ${fmtDateTime(data.sessionB.startTime)} → ${fmtDateTime(data.sessionB.endTime)}`],
+            ['Eventos analizados', `${fmtNum(data.sessionA.metrics.totalEvents, 0)} (A) / ${fmtNum(data.sessionB.metrics.totalEvents, 0)} (B)`],
+            ['Muestreo aplicado', includeAllEvents ? 'Todos los eventos disponibles' : 'Top eventos priorizados por severidad/impacto']
+        ];
+
+        let y = margin;
+
+        const ensureSpace = (requiredHeight: number) => {
+            if (y + requiredHeight > pageHeight - bottomReserved) {
+                pdf.addPage();
+                y = margin;
+            }
+        };
+
+        const addSectionTitle = (text: string, numbered: boolean = true) => {
+            ensureSpace(15);
+            const title = numbered ? `${++sectionCounter}. ${text}` : text;
+            pdf.setFont('helvetica', 'bold');
+            pdf.setTextColor(...this.colors.primary);
+            pdf.setFontSize(14);
+            pdf.text(safeText(title), margin, y);
+            y += 5;
+            pdf.setDrawColor(...this.colors.border);
+            pdf.line(margin, y, pageWidth - margin, y);
+            y += 6;
+        };
+
+        const addParagraph = (text: string) => {
+            const lines = pdf.splitTextToSize(safeText(text), contentWidth);
+            ensureSpace(lines.length * 5 + 3);
+            pdf.setFont('helvetica', 'normal');
+            pdf.setTextColor(...this.colors.text);
+            pdf.setFontSize(9.5);
+            pdf.text(lines, margin, y);
+            y += lines.length * 5 + 2;
+        };
+
+        const addBullets = (items: string[]) => {
+            items.forEach((item, idx) => {
+                const bulletText = `${idx + 1}. ${safeText(item)}`;
+                const lines = pdf.splitTextToSize(bulletText, contentWidth - 4);
+                ensureSpace(lines.length * 5 + 2);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(9.5);
+                pdf.setTextColor(...this.colors.text);
+                pdf.text(lines, margin + 2, y);
+                y += lines.length * 5 + 1;
+            });
+        };
+
+        const drawSessionCard = (session: DualComparatorSessionData, x: number, width: number) => {
+            const cardHeight = 44;
+            pdf.setFillColor(248, 250, 252);
+            pdf.setDrawColor(...this.colors.border);
+            pdf.roundedRect(x, y, width, cardHeight, 2, 2, 'FD');
+
+            pdf.setFont('helvetica', 'bold');
+            pdf.setFontSize(10.5);
+            pdf.setTextColor(...this.colors.primary);
+            pdf.text(`Sesión ${session.label}`, x + 3, y + 6);
+
+            const lines = [
+                `Vehículo: ${safeText(session.vehicleName)}`,
+                `Fecha: ${fmtDateTime(session.date)}`,
+                `Horario: ${fmtDateTime(session.startTime)} - ${fmtDateTime(session.endTime)}`,
+                `Duración: ${toDurationText(session)}`,
+                `ID: ${shortId(session.sessionId)}`
+            ];
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(8.2);
+            pdf.setTextColor(...this.colors.text);
+            lines.forEach((line, index) => {
+                const lineText = line.length > 70 ? `${line.slice(0, 67)}...` : line;
+                pdf.text(lineText, x + 3, y + 11 + index * 6);
+            });
+        };
+
+        const drawSimpleTable = (headers: string[], rows: string[][], colWidths: number[]) => {
+            const headerHeight = 7;
+            const rowHeight = 6.5;
+
+            const drawHeader = () => {
+                ensureSpace(headerHeight + rowHeight);
+                pdf.setFillColor(...this.colors.primary);
+                pdf.rect(margin, y, contentWidth, headerHeight, 'F');
                 pdf.setFont('helvetica', 'bold');
-                pdf.setFontSize(9);
                 pdf.setTextColor(255, 255, 255);
-                let x = margin + 2;
-                headers.forEach((h, i) => { pdf.text(h, x, y + 5); x += colW[i]; });
-                y += rowH;
+                pdf.setFontSize(8.8);
+                let x = margin + 1.8;
+                headers.forEach((header, idx) => {
+                    pdf.text(header, x, y + 4.8);
+                    x += colWidths[idx] || 20;
+                });
+                y += headerHeight;
             };
-            drawHead();
-            rows.forEach((row, idx) => {
-                if (y + rowH > pageHeight - bottomReserved) {
+
+            drawHeader();
+
+            rows.forEach((row, rowIndex) => {
+                if (y + rowHeight > pageHeight - bottomReserved) {
                     pdf.addPage();
                     y = margin;
-                    drawHead();
+                    drawHeader();
                 }
-                if (idx % 2 === 0) {
-                    pdf.setFillColor(248, 250, 252);
-                    pdf.rect(margin, y, contentWidth, rowH, 'F');
+
+                if (rowIndex % 2 === 0) {
+                    pdf.setFillColor(...this.colors.light);
+                    pdf.rect(margin, y, contentWidth, rowHeight, 'F');
                 }
+
                 pdf.setFont('helvetica', 'normal');
                 pdf.setTextColor(...this.colors.text);
-                pdf.setFontSize(9);
-                let x = margin + 2;
-                row.forEach((cell, i) => { pdf.text((cell || 'N/D').slice(0, 56), x, y + 5); x += colW[i]; });
-                y += rowH;
+                pdf.setFontSize(8.4);
+                let x = margin + 1.8;
+
+                row.forEach((cell, idx) => {
+                    const cellValue = safeText(cell);
+                    const maxChars = idx === 0 ? 38 : 28;
+                    const text = cellValue.length > maxChars ? `${cellValue.slice(0, maxChars - 3)}...` : cellValue;
+                    pdf.text(text, x, y + 4.6);
+                    x += colWidths[idx] || 20;
+                });
+
+                y += rowHeight;
             });
             y += 4;
         };
 
-        drawSimpleTable('KPIs comparativos', ['Métrica', 'Sesión A', 'Sesión B'], kpiRows);
-
-        if (data.conclusions && data.conclusions.length > 0) {
-            addSectionTitle('Conclusiones');
-            data.conclusions.slice(0, 5).forEach((c, idx) => addParagraph(`${idx + 1}. ${c}`));
-        }
-
-        const drawMap = (title: string) => {
-            addSectionTitle(title);
+        const drawBarComparisonChart = () => {
+            addSectionTitle('Gráficas comparativas de KPIs');
             ensureSpace(72);
+
+            const chartX = margin;
+            const chartY = y;
+            const chartW = contentWidth;
+            const chartH = 62;
+
+            pdf.setDrawColor(...this.colors.border);
+            pdf.setFillColor(250, 250, 250);
+            pdf.rect(chartX, chartY, chartW, chartH, 'FD');
+
+            const chartMetrics = [
+                { label: 'Dist (km)', a: data.sessionA.metrics.distance || 0, b: data.sessionB.metrics.distance || 0 },
+                { label: 'Vel med', a: data.sessionA.metrics.avgSpeed || 0, b: data.sessionB.metrics.avgSpeed || 0 },
+                { label: 'Vel max', a: data.sessionA.metrics.maxSpeed || 0, b: data.sessionB.metrics.maxSpeed || 0 },
+                { label: 'Eventos', a: data.sessionA.metrics.totalEvents || 0, b: data.sessionB.metrics.totalEvents || 0 }
+            ];
+
+            const maxVal = Math.max(1, ...chartMetrics.flatMap(m => [m.a, m.b]));
+            const groupWidth = chartW / chartMetrics.length;
+
+            chartMetrics.forEach((metric, idx) => {
+                const baseX = chartX + idx * groupWidth;
+                const barAreaBottom = chartY + chartH - 12;
+                const barMaxHeight = chartH - 22;
+
+                const aHeight = Math.max(1, (metric.a / maxVal) * barMaxHeight);
+                const bHeight = Math.max(1, (metric.b / maxVal) * barMaxHeight);
+
+                const aX = baseX + groupWidth * 0.24;
+                const bX = baseX + groupWidth * 0.52;
+                const barW = groupWidth * 0.18;
+
+                pdf.setFillColor(37, 99, 235);
+                pdf.rect(aX, barAreaBottom - aHeight, barW, aHeight, 'F');
+                pdf.setFillColor(249, 115, 22);
+                pdf.rect(bX, barAreaBottom - bHeight, barW, bHeight, 'F');
+
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(7.2);
+                pdf.setTextColor(...this.colors.textSecondary);
+                pdf.text(metric.label, baseX + groupWidth * 0.2, chartY + chartH - 4.2);
+            });
+
+            pdf.setFontSize(8);
+            pdf.setTextColor(37, 99, 235);
+            pdf.text('■ Sesión A', chartX + 2, chartY + 5.5);
+            pdf.setTextColor(249, 115, 22);
+            pdf.text('■ Sesión B', chartX + 26, chartY + 5.5);
+            pdf.setTextColor(...this.colors.text);
+
+            y += chartH + 6;
+        };
+
+        const drawMapSection = () => {
+            addSectionTitle('Mapa de Ruta - Sesión A/B');
+            ensureSpace(74);
+            const mapHeight = 64;
             if (data.mapImage && options.includeMaps !== false) {
                 try {
-                    pdf.addImage(data.mapImage, 'PNG', margin, y, contentWidth, 62, undefined, 'FAST');
-                } catch {
+                    pdf.addImage(data.mapImage, 'PNG', margin, y, contentWidth, mapHeight, undefined, 'FAST');
+                } catch (error) {
+                    logger.warn('No se pudo insertar mapa en comparador dual', { error });
                     pdf.setDrawColor(...this.colors.border);
-                    pdf.rect(margin, y, contentWidth, 62);
-                    pdf.text('Mapa no disponible', margin + 4, y + 10);
+                    pdf.rect(margin, y, contentWidth, mapHeight);
+                    pdf.setFont('helvetica', 'italic');
+                    pdf.setFontSize(9);
+                    pdf.text('Mapa no disponible. Se continúa con el reporte.', margin + 4, y + 10);
                 }
             } else {
                 pdf.setDrawColor(...this.colors.border);
-                pdf.rect(margin, y, contentWidth, 62);
-                pdf.setFontSize(10);
-                pdf.text('Mapa no disponible (se continúa con el reporte)', margin + 4, y + 10);
+                pdf.rect(margin, y, contentWidth, mapHeight);
+                pdf.setFont('helvetica', 'italic');
+                pdf.setFontSize(9);
+                pdf.text('Mapa no disponible o deshabilitado en opciones.', margin + 4, y + 10);
             }
-            y += 67;
+            y += mapHeight + 6;
         };
 
-        const sortStability = (events: any[]) => {
-            const weight = (s: string) => (s || '').toLowerCase() === 'grave' ? 3 : (s || '').toLowerCase() === 'moderada' ? 2 : 1;
-            return [...events].sort((a, b) => weight(b.severity) - weight(a.severity) || Number(b.si || 0) - Number(a.si || 0) || new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-        };
-        const sortSpeed = (events: any[]) => [...events].sort((a, b) => Number(b.excess || 0) - Number(a.excess || 0) || new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-        const sortGeofence = (events: any[]) => [...events].sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-
-        const capBySeverity = (events: any[]) => {
-            const grave = events.filter(e => (e.severity || '').toLowerCase() === 'grave').slice(0, 50);
-            const moderada = events.filter(e => (e.severity || '').toLowerCase() === 'moderada').slice(0, 50);
-            const leve = events.filter(e => !['grave', 'moderada'].includes((e.severity || '').toLowerCase())).slice(0, 20);
-            return [...grave, ...moderada, ...leve];
-        };
-
-        const drawEventTable = (title: string, headers: string[], rows: string[][], total: number) => {
-            addSectionTitle(title);
-            addParagraph(`Mostrando ${rows.length} de ${total} eventos.`);
-            const rowH = 6.5;
-            const headH = 7;
-            const colW = headers.length === 4
-                ? [contentWidth * 0.28, contentWidth * 0.24, contentWidth * 0.24, contentWidth * 0.24]
-                : headers.length === 5
-                    ? [contentWidth * 0.22, contentWidth * 0.17, contentWidth * 0.17, contentWidth * 0.17, contentWidth * 0.27]
-                    : [contentWidth * 0.28, contentWidth * 0.24, contentWidth * 0.24, contentWidth * 0.24];
-            const drawHead = () => {
-                ensureSpace(headH + rowH);
-                pdf.setFillColor(51, 65, 85);
-                pdf.rect(margin, y, contentWidth, headH, 'F');
-                pdf.setFont('helvetica', 'bold');
-                pdf.setFontSize(8.5);
-                pdf.setTextColor(255, 255, 255);
-                let x = margin + 1.5;
-                headers.forEach((h, i) => { pdf.text(h, x, y + 5); x += colW[i]; });
-                y += headH;
+        const sortStability = (events: Array<{ timestamp: string; type: string; severity: string; si?: number }>) => {
+            const rank = (sev?: string) => {
+                const s = (sev || '').toLowerCase();
+                if (s === 'grave') return 3;
+                if (s === 'moderada') return 2;
+                return 1;
             };
-            drawHead();
-            rows.forEach((row, idx) => {
-                if (y + rowH > pageHeight - bottomReserved) {
+
+            return [...events].sort((a, b) => {
+                const bySeverity = rank(b.severity) - rank(a.severity);
+                if (bySeverity !== 0) return bySeverity;
+                const bySi = (Number(b.si) || 0) - (Number(a.si) || 0);
+                if (bySi !== 0) return bySi;
+                return (parseDate(a.timestamp)?.getTime() || 0) - (parseDate(b.timestamp)?.getTime() || 0);
+            });
+        };
+
+        const capStability = (events: Array<{ timestamp: string; type: string; severity: string; si?: number }>) => {
+            if (includeAllEvents) return events;
+            const graves = events.filter(e => (e.severity || '').toLowerCase() === 'grave').slice(0, 50);
+            const moderadas = events.filter(e => (e.severity || '').toLowerCase() === 'moderada').slice(0, 50);
+            const leves = events.filter(e => !['grave', 'moderada'].includes((e.severity || '').toLowerCase())).slice(0, 20);
+            return [...graves, ...moderadas, ...leves];
+        };
+
+        const sortSpeed = (events: Array<{ timestamp: string; speed: number; limit: number; excess: number; roadType?: string }>) =>
+            [...events].sort((a, b) => {
+                const byExcess = (b.excess || 0) - (a.excess || 0);
+                if (byExcess !== 0) return byExcess;
+                return (parseDate(a.timestamp)?.getTime() || 0) - (parseDate(b.timestamp)?.getTime() || 0);
+            });
+
+        const sortGeofence = (events: Array<{ timestamp: string; action: string; geofenceName: string }>) =>
+            [...events].sort((a, b) => (parseDate(a.timestamp)?.getTime() || 0) - (parseDate(b.timestamp)?.getTime() || 0));
+
+        const drawEventTable = (title: string, headers: string[], rows: string[][], totalCount: number) => {
+            addSectionTitle(title);
+            addParagraph(`Mostrando ${rows.length} de ${totalCount} eventos.`);
+
+            const headerHeight = 7;
+            const rowHeight = 6.3;
+            const colWidths = headers.length === 5
+                ? [contentWidth * 0.23, contentWidth * 0.16, contentWidth * 0.16, contentWidth * 0.16, contentWidth * 0.29]
+                : [contentWidth * 0.30, contentWidth * 0.24, contentWidth * 0.24, contentWidth * 0.22];
+
+            const drawHeader = () => {
+                ensureSpace(headerHeight + rowHeight);
+                pdf.setFillColor(51, 65, 85);
+                pdf.rect(margin, y, contentWidth, headerHeight, 'F');
+                pdf.setFont('helvetica', 'bold');
+                pdf.setTextColor(255, 255, 255);
+                pdf.setFontSize(8.4);
+                let x = margin + 1.5;
+                headers.forEach((header, idx) => {
+                    pdf.text(header, x, y + 4.7);
+                    x += colWidths[idx] || 20;
+                });
+                y += headerHeight;
+            };
+
+            drawHeader();
+
+            rows.forEach((row, rowIndex) => {
+                if (y + rowHeight > pageHeight - bottomReserved) {
                     pdf.addPage();
                     y = margin;
-                    drawHead();
+                    drawHeader();
                 }
-                if (idx % 2 === 0) { pdf.setFillColor(248, 250, 252); pdf.rect(margin, y, contentWidth, rowH, 'F'); }
+
+                if (rowIndex % 2 === 0) {
+                    pdf.setFillColor(...this.colors.light);
+                    pdf.rect(margin, y, contentWidth, rowHeight, 'F');
+                }
+
                 pdf.setFont('helvetica', 'normal');
-                pdf.setFontSize(8);
                 pdf.setTextColor(...this.colors.text);
+                pdf.setFontSize(8.1);
+
                 let x = margin + 1.5;
-                row.forEach((cell, i) => { pdf.text((cell || 'N/D').toString().slice(0, 36), x, y + 4.5); x += colW[i] || 20; });
-                y += rowH;
+                row.forEach((cell, idx) => {
+                    const maxChars = headers.length === 5 ? (idx === 4 ? 22 : 18) : 26;
+                    const value = safeText(cell);
+                    const text = value.length > maxChars ? `${value.slice(0, maxChars - 3)}...` : value;
+                    pdf.text(text, x, y + 4.4);
+                    x += colWidths[idx] || 20;
+                });
+
+                y += rowHeight;
             });
-            y += 5;
+            y += 4;
         };
 
-        if (options.includeMaps !== false || options.includeEvents !== false) {
+        const formatEventDate = (value: string) => {
+            const date = parseDate(value);
+            if (!date) return 'N/D';
+            return date.toLocaleString('es-ES', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+        };
+
+        const addSessionEvents = (session: DualComparatorSessionData) => {
+            addSectionTitle(`Eventos de Sesión ${session.label}`);
+
+            const stabilitySorted = capStability(sortStability(session.events.stabilityEvents || []));
+            drawEventTable(
+                `Estabilidad - Sesión ${session.label}`,
+                ['Fecha/Hora', 'Tipo', 'Severidad', 'SI'],
+                stabilitySorted.map(e => [
+                    formatEventDate(e.timestamp),
+                    safeText(e.type),
+                    safeText((e.severity || 'N/D').toUpperCase()),
+                    Number.isFinite(Number(e.si)) ? Number(e.si).toFixed(3) : 'N/D'
+                ]),
+                (session.events.stabilityEvents || []).length
+            );
+
+            const speedSortedBase = sortSpeed(session.events.speedViolations || []);
+            const speedSorted = includeAllEvents ? speedSortedBase : speedSortedBase.slice(0, 120);
+            drawEventTable(
+                `Excesos de Velocidad - Sesión ${session.label}`,
+                ['Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Tipo vía'],
+                speedSorted.map(e => [
+                    formatEventDate(e.timestamp),
+                    fmtNum(e.speed, 1, ' km/h'),
+                    fmtNum(e.limit, 1, ' km/h'),
+                    fmtNum(e.excess, 1, ' km/h'),
+                    safeText(e.roadType || 'N/D')
+                ]),
+                (session.events.speedViolations || []).length
+            );
+
+            const geofenceSortedBase = sortGeofence(session.events.geofenceEvents || []);
+            const geofenceSorted = includeAllEvents ? geofenceSortedBase : geofenceSortedBase.slice(0, 120);
+            drawEventTable(
+                `Geocercas - Sesión ${session.label}`,
+                ['Fecha/Hora', 'Acción', 'Geocerca', 'Detalle'],
+                geofenceSorted.map(e => [
+                    formatEventDate(e.timestamp),
+                    safeText(e.action),
+                    safeText(e.geofenceName),
+                    'N/D'
+                ]),
+                (session.events.geofenceEvents || []).length
+            );
+        };
+
+        // Página 1: Resumen ejecutivo
+        addSectionTitle('Informe Comparativo de Sesiones', false);
+        addParagraph(`Reporte ID: ${reportId} · Versión: ${systemVersion}`);
+        addParagraph(`Generado: ${generatedAt.toLocaleString('es-ES')}`);
+        addParagraph('Reporte de evaluación comparativa entre dos sesiones operativas con KPIs, gráficas, conclusiones y análisis de eventos.');
+
+        addSectionTitle('Resumen ejecutivo');
+        drawSimpleTable(['Campo', 'Detalle'], executiveSummaryRows, [contentWidth * 0.30, contentWidth * 0.70]);
+
+        ensureSpace(50);
+        const cardsGap = 6;
+        const cardWidth = (contentWidth - cardsGap) / 2;
+        drawSessionCard(data.sessionA, margin, cardWidth);
+        drawSessionCard(data.sessionB, margin + cardWidth + cardsGap, cardWidth);
+        y += 50;
+
+        if (includeKPIs) {
+            addSectionTitle('KPIs comparativos');
+            drawSimpleTable(['Métrica', 'Sesión A', 'Sesión B'], kpiRows, [contentWidth * 0.34, contentWidth * 0.33, contentWidth * 0.33]);
+
+            addSectionTitle('Matriz de ganadores por KPI');
+            drawSimpleTable(['KPI', 'Sesión A', 'Sesión B', 'Mejor resultado'], winnerRows, [contentWidth * 0.31, contentWidth * 0.23, contentWidth * 0.23, contentWidth * 0.23]);
+        }
+
+        if (includeCharts) {
+            drawBarComparisonChart();
+        }
+
+        addSectionTitle('Conclusiones');
+        addBullets(buildConclusions());
+
+        addSectionTitle('Recomendaciones');
+        addBullets(buildRecommendations());
+
+        // Página 2+: Mapa y eventos (según opciones)
+        if (options.includeMaps !== false || includeEvents) {
             pdf.addPage();
             y = margin;
         }
 
         if (options.includeMaps !== false) {
-            drawMap('Mapa de Ruta - Sesión A/B');
+            drawMapSection();
         }
 
-        if (options.includeEvents !== false) {
-            const ts = (v: string) => {
-                const d = new Date(v);
-                return Number.isNaN(d.getTime()) ? 'N/D' : d.toLocaleString('es-ES');
-            };
-            const renderSessionEvents = (session: DualComparatorSessionData) => {
-                addSectionTitle(`Eventos Sesión ${session.label}`);
-
-                const stabilitySorted = capBySeverity(sortStability(session.events.stabilityEvents || []));
-                drawEventTable(
-                    `Estabilidad - Sesión ${session.label}`,
-                    ['Fecha/Hora', 'Tipo', 'Severidad', 'SI'],
-                    stabilitySorted.map(e => [ts(e.timestamp), e.type || 'N/D', (e.severity || 'N/D').toUpperCase(), Number.isFinite(e.si as number) ? Number(e.si).toFixed(3) : 'N/D']),
-                    (session.events.stabilityEvents || []).length
-                );
-
-                const speedSorted = sortSpeed(session.events.speedViolations || []).slice(0, 120);
-                drawEventTable(
-                    `Excesos Velocidad - Sesión ${session.label}`,
-                    ['Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Tipo vía'],
-                    speedSorted.map(e => [ts(e.timestamp), fmtNum(e.speed, 1, ' km/h'), fmtNum(e.limit, 1, ' km/h'), fmtNum(e.excess, 1, ' km/h'), e.roadType || 'N/D']),
-                    (session.events.speedViolations || []).length
-                );
-
-                const geofenceSorted = sortGeofence(session.events.geofenceEvents || []).slice(0, 120);
-                drawEventTable(
-                    `Geocercas - Sesión ${session.label}`,
-                    ['Fecha/Hora', 'Acción', 'Geocerca', '—'],
-                    geofenceSorted.map(e => [ts(e.timestamp), e.action || 'N/D', e.geofenceName || 'N/D', '']),
-                    (session.events.geofenceEvents || []).length
-                );
-            };
-            renderSessionEvents(data.sessionA);
-            renderSessionEvents(data.sessionB);
+        if (includeEvents && includeTables) {
+            addSessionEvents(data.sessionA);
+            addSessionEvents(data.sessionB);
+        } else if (includeEvents && !includeTables) {
+            addSectionTitle('Resumen de eventos (tablas deshabilitadas)');
+            addBullets([
+                `Sesión A: ${data.sessionA.metrics.totalEvents || 0} eventos (Estabilidad: ${data.sessionA.metrics.stabilityEvents || 0}, Velocidad: ${data.sessionA.metrics.speedViolations || 0}, Geocercas: ${(data.sessionA.events.geofenceEvents || []).length})`,
+                `Sesión B: ${data.sessionB.metrics.totalEvents || 0} eventos (Estabilidad: ${data.sessionB.metrics.stabilityEvents || 0}, Velocidad: ${data.sessionB.metrics.speedViolations || 0}, Geocercas: ${(data.sessionB.events.geofenceEvents || []).length})`
+            ]);
         }
 
-        const total = pdf.getNumberOfPages();
-        const generated = (data.generatedAt || new Date()).toLocaleString('es-ES');
-        for (let i = 1; i <= total; i++) {
-            pdf.setPage(i);
+        // Footer global
+        const totalPages = pdf.getNumberOfPages();
+        const generatedText = generatedAt.toLocaleString('es-ES');
+        for (let page = 1; page <= totalPages; page++) {
+            pdf.setPage(page);
             pdf.setDrawColor(...this.colors.border);
             pdf.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);
+
             pdf.setFont('helvetica', 'normal');
             pdf.setFontSize(8);
             pdf.setTextColor(...this.colors.textSecondary);
-            pdf.text('DobackSoft', margin, pageHeight - 9);
-            pdf.text(generated, pageWidth / 2, pageHeight - 9, { align: 'center' });
-            pdf.text(`Página ${i} de ${total}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
+            pdf.text(`DobackSoft · ${reportId}`, margin, pageHeight - 9);
+            pdf.text(generatedText, pageWidth / 2, pageHeight - 9, { align: 'center' });
+            pdf.text(`Página ${page} de ${totalPages}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
         }
 
-        const now = new Date().toISOString().slice(0, 10);
-        pdf.save(`DobackSoft_ComparadorDual_${now}.pdf`);
+        const date = new Date().toISOString().slice(0, 10);
+        pdf.save(`DobackSoft_ComparadorDual_${date}.pdf`);
     }
+
 
 }
 
 export const enhancedPDFExportService = new EnhancedPDFExportService();
-

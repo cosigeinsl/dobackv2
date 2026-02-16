@@ -324,8 +324,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             showTables: true, // Siempre visible
             showOperationalKeys: isPanelControl || isEstadosTiempos,
             showFullDayMap: isSesiones,
-            showSessionAnalysis: isSesiones && !isComparador, // Visor Operativo / Sesiones
-            showNarratives: isSesiones // Narrativas del día (visor/sesiones)
+            showSessionAnalysis: isSesiones && !isComparador // Visor Operativo / Sesiones
         };
 
     };
