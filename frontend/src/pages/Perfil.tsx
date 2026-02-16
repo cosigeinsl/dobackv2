@@ -1194,9 +1194,14 @@ const Perfil = () => {
                                         value={orgViewModeLocal}
                                         onChange={(e) => setOrgViewModeLocal(e.target.value as ViewMode)}
                                     >
-                                        <MenuItem value="STANDARD">Estándar (Puntos negros, Velocidad, Sesiones)</MenuItem>
+                                        <MenuItem value="STANDARD">Estándar (Panel, Puntos negros, Velocidad, Sesiones)</MenuItem>
                                         <MenuItem value="OPERATIVO">Operativo (+ Visor, Casos, Comparador, Subida)</MenuItem>
                                         <MenuItem value="EVALUACION">Evaluación (+ Conductores, Evaluación)</MenuItem>
+                                        <MenuItem value="ANALISTA">Analista (Panel + Estabilidad + Telemetría + IA)</MenuItem>
+                                        <MenuItem value="OPERACIONES">Operaciones (Panel + Operaciones + Reportes + Subida + Ingestión)</MenuItem>
+                                        <MenuItem value="GEOFENCES">Geofences (Panel + Geocercas + Estabilidad)</MenuItem>
+                                        <MenuItem value="GESTION">Gestión (Panel + Formación + Operaciones + Reportes)</MenuItem>
+                                        <MenuItem value="COMPLETO">Completo (todas las funcionalidades)</MenuItem>
                                     </Select>
                                 </FormControl>
                                 <FormControlLabel

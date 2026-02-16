@@ -1,6 +1,7 @@
 /**
- * Requiere que la organización sea Formación (completa).
- * Solo org Formación tiene Conductores y Evaluación; Demo tiene formación básica (Visor, Casos, Comparador, Subida).
+ * Requiere que la organización tenga formación completa habilitada.
+ * Usa el campo formacionHabilitada del schema (no el nombre de la org).
+ * Conductores y Evaluación solo disponibles si formacionHabilitada=true.
  * Debe ejecutarse después de authenticate y requireOrg.
  */
 
@@ -22,14 +23,13 @@ export const requireFormacionCompleta = async (req: Request, res: Response, next
 
         const org = await prisma.organization.findUnique({
             where: { id: orgId },
-            select: { name: true }
+            select: { name: true, formacionHabilitada: true }
         });
 
-        const orgNameNorm = (org?.name ?? '').toLowerCase().normalize('NFD').replace(/\p{M}/gu, '');
-        const isFormacionOrg = orgNameNorm.includes('formacion');
+        const formacionHabilitada = org?.formacionHabilitada ?? false;
 
-        if (!isFormacionOrg) {
-            logger.info('Acceso a formación completa denegado: solo org Formación', {
+        if (!formacionHabilitada) {
+            logger.info('Acceso a formación completa denegado: formacionHabilitada=false', {
                 orgId,
                 orgName: org?.name,
                 path: req.path
@@ -37,7 +37,7 @@ export const requireFormacionCompleta = async (req: Request, res: Response, next
             return res.status(403).json({
                 success: false,
                 error: 'Formación no disponible',
-                message: 'Conductores y Evaluación solo están disponibles para la organización Formación'
+                message: 'Conductores y Evaluación requieren que la organización tenga formación habilitada. Contacte al administrador.'
             });
         }
 

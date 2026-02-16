@@ -32,7 +32,15 @@ export interface UserMetadata {
     sessionTimeout: number; // minutes
 }
 
-export type ViewMode = 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+export type ViewMode =
+  | 'STANDARD'
+  | 'OPERATIVO'
+  | 'EVALUACION'
+  | 'ANALISTA'
+  | 'OPERACIONES'
+  | 'GEOFENCES'
+  | 'GESTION'
+  | 'COMPLETO';
 
 export interface OrganizationDTO {
     id: string;

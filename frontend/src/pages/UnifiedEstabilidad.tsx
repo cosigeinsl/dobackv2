@@ -35,7 +35,7 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import VehicleSelector from '../components/VehicleSelector';
 import { useAuth } from '../contexts/AuthContext';
@@ -47,6 +47,23 @@ import { Vehicle as VehicleType } from '../types/vehicle';
 import { logger } from '../utils/logger';
 
 // Importaciones lazy para componentes pesados
+// Rutas amigables por tab
+const STABILITY_TAB_ROUTES: Record<number, string> = {
+    0: '/stability/analisis',
+    1: '/stability/comparacion',
+    2: '/stability/mapa',
+    3: '/stability/metricas',
+    4: '/stability/graficas',
+};
+const STABILITY_PATH_TO_TAB: Record<string, number> = {
+    '/stability': 0,
+    '/stability/analisis': 0,
+    '/stability/comparacion': 1,
+    '/stability/mapa': 2,
+    '/stability/metricas': 3,
+    '/stability/graficas': 4,
+};
+
 const StabilityChart = lazy(() => import('../components/StabilityChart'));
 const GPSMap = lazy(() => import('../components/GPSMap'));
 const StabilityChartsPanel = lazy(() => import('../components/stability/StabilityChartsPanel'));
@@ -175,7 +192,9 @@ const UnifiedEstabilidad: React.FC = () => {
     const [sessions, setSessions] = useState<StabilitySession[]>([]);
     const [loadingSessions, setLoadingSessions] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [currentTab, setCurrentTab] = useState(0);
+    const location = useLocation();
+    const pathTab = STABILITY_PATH_TO_TAB[location.pathname] ?? 0;
+    const [currentTab, setCurrentTab] = useState(pathTab);
 
     // Estados de zoom y visualización
     const [chartZoom, setChartZoom] = useState({ x: 0, y: 0, scale: 1 });
@@ -402,8 +421,14 @@ const UnifiedEstabilidad: React.FC = () => {
         }));
     }, []);
 
+    useEffect(() => {
+        setCurrentTab(pathTab);
+    }, [pathTab]);
+
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
+        const route = STABILITY_TAB_ROUTES[newValue] ?? '/stability';
+        navigate(route, { replace: true });
     };
 
     const handleZoomIn = () => {

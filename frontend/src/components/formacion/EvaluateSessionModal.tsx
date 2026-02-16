@@ -44,9 +44,27 @@ import { apiService } from '../../services/api';
 import { conductoresService, type Conductor } from '../../services/conductores';
 import { logger } from '../../utils/logger';
 
+export interface SessionItemForEvaluation {
+    sessionId: string;
+    vehicleId: string;
+    vehicleName: string;
+    date: string;
+    /** Hora de inicio (ISO string) para mostrar en la lista */
+    startTime?: string;
+    /** Hora de fin (ISO string) para mostrar en la lista */
+    endTime?: string;
+    duration: number;
+    distance: number;
+    avgSpeed: number;
+    maxSpeed: number;
+    eventCount: number;
+    rotativoTime?: number;
+}
+
 interface EvaluateSessionModalProps {
     open: boolean;
     onClose: () => void;
+    /** Una sola sesión (compatibilidad) o null si se usa solo sessionsOfDay */
     sessionData: {
         sessionId: string;
         vehicleId: string;
@@ -58,7 +76,9 @@ interface EvaluateSessionModalProps {
         maxSpeed: number;
         eventCount: number;
         rotativoTime?: number;
-    };
+    } | null;
+    /** Lista de sesiones del día con detalles; si se pasa, el usuario puede elegir qué sesión(es) evaluar */
+    sessionsOfDay?: SessionItemForEvaluation[];
     /** IDs de todas las sesiones del mismo día/vehículo; si se indica "todas del día son de este conductor", se asignará el conductor a todas */
     sessionIdsOfDay?: string[];
     onSuccess?: () => void;
@@ -94,6 +114,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
     open,
     onClose,
     sessionData,
+    sessionsOfDay,
     sessionIdsOfDay,
     onSuccess
 }) => {
@@ -109,6 +130,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [applyConductorToAllSessionsOfDay, setApplyConductorToAllSessionsOfDay] = useState(false);
+    const [selectedSessionIds, setSelectedSessionIds] = useState<string[]>([]);
 
     const conductorName = typeof conductorValue === 'string' ? conductorValue : (conductorValue?.name ?? '');
     const conductorId = typeof conductorValue === 'object' && conductorValue?.id ? conductorValue.id : undefined;
@@ -130,8 +152,15 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
             loadConductores();
             setConductorValue(null);
             setApplyConductorToAllSessionsOfDay(false);
+            if (sessionsOfDay && sessionsOfDay.length > 0) {
+                setSelectedSessionIds(sessionsOfDay.map((s) => s.sessionId));
+            } else if (sessionData?.sessionId) {
+                setSelectedSessionIds([sessionData.sessionId]);
+            } else {
+                setSelectedSessionIds([]);
+            }
         }
-    }, [open, loadConductores]);
+    }, [open, loadConductores, sessionsOfDay, sessionData?.sessionId]);
 
     // Auto-determinar status basado en score
     React.useEffect(() => {
@@ -144,12 +173,36 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
         }
     }, [score]);
 
+    const sessionsToEvaluate = React.useMemo(() => {
+        if (sessionsOfDay && sessionsOfDay.length > 0) {
+            return sessionsOfDay.filter((s) => selectedSessionIds.includes(s.sessionId));
+        }
+        if (sessionData && selectedSessionIds.includes(sessionData.sessionId)) {
+            return [{
+                sessionId: sessionData.sessionId,
+                vehicleId: sessionData.vehicleId,
+                vehicleName: sessionData.vehicleName,
+                date: sessionData.date,
+                duration: sessionData.duration,
+                distance: sessionData.distance,
+                avgSpeed: sessionData.avgSpeed,
+                maxSpeed: sessionData.maxSpeed,
+                eventCount: sessionData.eventCount,
+                rotativoTime: sessionData.rotativoTime
+            }];
+        }
+        return [];
+    }, [sessionsOfDay, sessionData, selectedSessionIds]);
+
     const handleSubmit = async () => {
+        if (sessionsToEvaluate.length === 0) {
+            setError('Selecciona al menos una sesión para evaluar');
+            return;
+        }
         try {
             setLoading(true);
             setError(null);
 
-            // Validar campos obligatorios
             if (!notes.trim()) {
                 setError('Los comentarios son obligatorios');
                 return;
@@ -160,53 +213,46 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 return;
             }
 
-            logger.info('📝 Creando evaluación', {
-                sessionId: sessionData.sessionId,
-                score,
-                status,
-                rating
-            });
+            let successCount = 0;
+            for (const session of sessionsToEvaluate) {
+                const evaluationData = {
+                    sessionId: session.sessionId,
+                    conductorId,
+                    conductorName: conductorName.trim(),
+                    score: Number(score),
+                    status,
+                    rating: Number(rating),
+                    notes: notes.trim(),
+                    strongPoints: strongPoints.filter(p => p.trim()),
+                    improvementAreas: improvementAreas.filter(a => a.trim()),
+                    eventCount: session.eventCount || 0,
+                    duration: session.duration || 0,
+                    vehicleId: session.vehicleId,
+                    vehicleName: session.vehicleName,
+                    sessionDate: session.date
+                };
 
-            const evaluationData = {
-                sessionId: sessionData.sessionId,
-                conductorId: typeof conductorValue === 'object' && conductorValue?.id ? conductorValue.id : undefined,
-                conductorName: conductorName.trim(),
-                score: Number(score), // Asegurar que es número
-                status,
-                rating: Number(rating), // Asegurar que es número
-                notes: notes.trim(),
-                strongPoints: strongPoints.filter(p => p.trim()),
-                improvementAreas: improvementAreas.filter(a => a.trim()),
-                eventCount: sessionData.eventCount || 0,
-                duration: sessionData.duration || 0,
-                vehicleId: sessionData.vehicleId,
-                vehicleName: sessionData.vehicleName,
-                sessionDate: sessionData.date
-            };
-
-            logger.info('📤 Enviando evaluación al backend:', evaluationData);
-
-            const response = await apiService.post('/api/evaluations', evaluationData);
-
-            logger.info('📥 Respuesta del backend:', response);
-
-            if (response.success) {
-                logger.info('✅ Evaluación creada exitosamente');
-                if (applyConductorToAllSessionsOfDay && conductorId && sessionIdsOfDay && sessionIdsOfDay.length > 0) {
-                    try {
-                        for (const sid of sessionIdsOfDay) {
-                            await apiService.patch(`/api/sessions/${sid}/conductor`, { conductorId });
-                        }
-                        logger.info('✅ Conductor asignado a todas las sesiones del día', { count: sessionIdsOfDay.length });
-                    } catch (assignErr: any) {
-                        logger.warn('No se pudo asignar conductor a todas las sesiones (no crítico):', assignErr);
-                    }
+                const response = await apiService.post('/api/evaluations', evaluationData);
+                if (response.success) {
+                    successCount += 1;
+                } else {
+                    throw new Error(response.message || 'Error creando evaluación');
                 }
-                onSuccess?.();
-                onClose();
-            } else {
-                throw new Error(response.message || 'Error creando evaluación');
             }
+
+            logger.info('✅ Evaluaciones creadas', { count: successCount });
+            if (applyConductorToAllSessionsOfDay && conductorId && sessionIdsOfDay && sessionIdsOfDay.length > 0) {
+                try {
+                    for (const sid of sessionIdsOfDay) {
+                        await apiService.patch(`/api/sessions/${sid}/conductor`, { conductorId });
+                    }
+                    logger.info('✅ Conductor asignado a todas las sesiones del día', { count: sessionIdsOfDay.length });
+                } catch (assignErr: any) {
+                    logger.warn('No se pudo asignar conductor a todas las sesiones (no crítico):', assignErr);
+                }
+            }
+            onSuccess?.();
+            onClose();
         } catch (err: any) {
             logger.error('❌ Error creando evaluación:', err);
             setError(err.message || 'Error al crear la evaluación');
@@ -272,17 +318,109 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     </Alert>
                 )}
 
-                {/* Resumen de sesión */}
+                {!sessionData && (!sessionsOfDay || sessionsOfDay.length === 0) && (
+                    <Box
+                        sx={{
+                            mb: 2,
+                            p: 2,
+                            borderRadius: 1,
+                            border: '1px solid #fcd34d',
+                            bgcolor: '#fffbeb',
+                            color: '#92400e'
+                        }}
+                    >
+                        <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                            Selecciona un vehículo y un día con sesiones en el visor para poder evaluar.
+                        </Typography>
+                    </Box>
+                )}
+
+                {(sessionData || (sessionsOfDay && sessionsOfDay.length > 0)) && (
+                    <>
+                {/* Selección de sesiones a evaluar */}
+                {sessionsOfDay && sessionsOfDay.length >= 1 && (
+                    <Paper elevation={1} sx={{ p: 2, mb: 2, bgcolor: '#f8fafc' }}>
+                        <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
+                            Sesiones a evaluar
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 1 }}>
+                            Marca la o las sesiones del día que corresponden a esta evaluación.
+                        </Typography>
+                        <Box sx={{ display: 'flex', gap: 1, mb: 1 }}>
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => setSelectedSessionIds(sessionsOfDay.map((s) => s.sessionId))}
+                            >
+                                Seleccionar todas
+                            </Button>
+                            <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => setSelectedSessionIds([])}
+                            >
+                                Desmarcar todas
+                            </Button>
+                        </Box>
+                        <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.5 }}>
+                            {sessionsOfDay.map((s, index) => {
+                                const formatTime = (iso?: string) => {
+                                    if (!iso) return '';
+                                    try {
+                                        const d = new Date(iso);
+                                        return isNaN(d.getTime()) ? '' : d.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                                    } catch {
+                                        return '';
+                                    }
+                                };
+                                const startStr = formatTime(s.startTime);
+                                const endStr = formatTime(s.endTime);
+                                const timeLabel = startStr && endStr ? `${startStr} - ${endStr}` : startStr || endStr || `Sesión ${index + 1}`;
+                                return (
+                                    <FormControlLabel
+                                        key={s.sessionId}
+                                        control={
+                                            <Checkbox
+                                                checked={selectedSessionIds.includes(s.sessionId)}
+                                                onChange={(e) => {
+                                                    if (e.target.checked) {
+                                                        setSelectedSessionIds((prev) => [...prev, s.sessionId]);
+                                                    } else {
+                                                        setSelectedSessionIds((prev) => prev.filter((id) => id !== s.sessionId));
+                                                    }
+                                                }}
+                                                color="primary"
+                                                size="small"
+                                            />
+                                        }
+                                        label={
+                                            <Typography variant="body2">
+                                                {timeLabel} — {Math.floor((s.duration || 0) / 60)} min · {(s.distance ?? 0).toFixed(1)} km · {(s.eventCount ?? 0)} eventos
+                                            </Typography>
+                                        }
+                                    />
+                                );
+                            })}
+                        </Box>
+                        {selectedSessionIds.length === 0 && (
+                            <Typography variant="caption" color="error">
+                                Selecciona al menos una sesión
+                            </Typography>
+                        )}
+                    </Paper>
+                )}
+
+                {/* Resumen de sesión(es) */}
                 <Paper elevation={2} sx={{ p: 2, mb: 3, bgcolor: '#f5f5f5' }}>
                     <Typography variant="subtitle1" fontWeight="bold" gutterBottom>
-                        📊 Resumen de Sesión
+                        📊 Resumen {sessionsToEvaluate.length > 1 ? `(${sessionsToEvaluate.length} sesiones)` : 'de sesión'}
                     </Typography>
                     <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap', mt: 1 }}>
-                        <Chip label={`🚒 ${sessionData.vehicleName || 'N/A'}`} size="small" />
-                        <Chip label={`📅 ${sessionData.date ? new Date(sessionData.date).toLocaleDateString('es-ES') : 'N/A'}`} size="small" />
-                        <Chip label={`⏱️ ${sessionData.duration ? Math.floor(sessionData.duration / 60) : 0} min`} size="small" />
-                        <Chip label={`📍 ${(sessionData.distance ?? 0).toFixed(1)} km`} size="small" />
-                        <Chip label={`🚨 ${sessionData.eventCount ?? 0} eventos`} size="small" color="warning" />
+                        <Chip label={`🚒 ${sessionsToEvaluate[0]?.vehicleName || sessionData?.vehicleName || 'N/A'}`} size="small" />
+                        <Chip label={`📅 ${(sessionsToEvaluate[0]?.date || sessionData?.date) ? new Date(sessionsToEvaluate[0]?.date || sessionData?.date || '').toLocaleDateString('es-ES') : 'N/A'}`} size="small" />
+                        <Chip label={`⏱️ ${Math.floor((sessionsToEvaluate.reduce((a, s) => a + (s.duration || 0), 0)) / 60)} min`} size="small" />
+                        <Chip label={`📍 ${sessionsToEvaluate.reduce((a, s) => a + (s.distance ?? 0), 0).toFixed(1)} km`} size="small" />
+                        <Chip label={`🚨 ${sessionsToEvaluate.reduce((a, s) => a + (s.eventCount ?? 0), 0)} eventos`} size="small" color="warning" />
                     </Box>
                 </Paper>
 
@@ -438,6 +576,8 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     rows={4}
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
+                    onKeyDown={(e) => e.key === ' ' && e.stopPropagation()}
+                    InputProps={{ onKeyDown: (e) => e.stopPropagation() }}
                     placeholder="Describe el desempeño, observaciones importantes, recomendaciones..."
                     sx={{ mb: 3 }}
                     helperText={`${notes.length} caracteres`}
@@ -489,6 +629,8 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         />
                     )}
                 />
+                    </>
+                )}
             </DialogContent>
 
             <DialogActions sx={{ p: 2, gap: 1 }}>
@@ -498,7 +640,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 <Button
                     variant="contained"
                     onClick={handleSubmit}
-                    disabled={loading || !notes.trim() || !conductorName.trim()}
+                    disabled={loading || sessionsToEvaluate.length === 0 || !notes.trim() || !conductorName.trim()}
                     startIcon={loading ? <CircularProgress size={20} /> : getStatusIcon(status)}
                     sx={{
                         bgcolor: getStatusColor(status),

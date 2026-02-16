@@ -60,7 +60,7 @@ export class OrganizationController {
         try {
             const { id } = req.params;
             const body = req.body;
-            const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION'];
+            const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION', 'ANALISTA', 'OPERACIONES', 'GEOFENCES', 'GESTION', 'COMPLETO'];
             const organizationData: Record<string, unknown> = { ...body };
             if (organizationData.viewMode !== undefined) {
                 const vm = String(organizationData.viewMode).toUpperCase();

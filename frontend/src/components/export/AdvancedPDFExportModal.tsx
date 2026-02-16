@@ -98,7 +98,8 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
         includeAllEvents: false,
         includeOperationalKeys: true,
         includeFullDayMap: false,
-        includeSessionAnalysis: false
+        includeSessionAnalysis: false,
+        includeNarratives: false
     });
 
     // Actualizar opciones según la página
@@ -158,13 +159,14 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 includeAllEvents: true,
                 includeOperationalKeys: false,
                 includeFullDayMap: true,
-                includeSessionAnalysis: true
+                includeSessionAnalysis: true,
+                includeNarratives: true
             });
         } else if (path === '/formacion/comparador') {
             // Comparador
             setOptions({
                 includeKPIs: true,
-                includeCharts: true,
+                includeCharts: false,
                 includeMaps: true,
                 includeEvents: true,
                 includeTables: true,
@@ -264,11 +266,15 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                 options
             });
 
-            let userMessage = `Error al exportar PDF: ${errorMessage}`;
-            if (errorMessage.includes('ruta no tiene puntos GPS')) {
-                userMessage += ' Asegúrate de que la ruta tenga puntos GPS válidos.';
-            } else if (errorMessage.includes('sesión') || errorMessage.includes('ruta seleccionada')) {
-                userMessage += ' Selecciona un vehículo y un día con datos disponibles.';
+            let userMessage: string;
+            if (errorMessage.includes('ruta no tiene puntos GPS') || errorMessage.includes('puntos GPS válidos')) {
+                userMessage = 'La ruta no tiene puntos GPS válidos para exportar. Asegúrate de que la sesión tenga datos de ruta.';
+            } else if (errorMessage.includes('No hay datos de ruta')) {
+                userMessage = 'No hay datos de ruta para exportar. Selecciona una sesión con datos para exportar.';
+            } else if (errorMessage.includes('sesión seleccionada') || errorMessage.includes('ruta seleccionada') || errorMessage.includes('No hay datos')) {
+                userMessage = 'Selecciona una sesión con datos para exportar. Elige un vehículo y un día con sesiones disponibles.';
+            } else {
+                userMessage = `Error al exportar PDF: ${errorMessage}`;
             }
             toast.error(userMessage);
         } finally {
@@ -320,6 +326,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             showFullDayMap: isSesiones,
             showSessionAnalysis: isSesiones && !isComparador // Visor Operativo / Sesiones
         };
+
     };
 
     const visibleOptions = getVisibleOptions();
@@ -546,6 +553,28 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
                                     </Typography>
                                     <Typography variant="caption" color="text.secondary">
                                         Mapa con todos los tramos del día seleccionado
+                                    </Typography>
+                                </Box>
+                            }
+                            sx={{ mb: 1.5 }}
+                        />
+                    )}
+
+                    {visibleOptions.showNarratives && (
+                        <FormControlLabel
+                            control={
+                                <Checkbox
+                                    checked={options.includeNarratives ?? true}
+                                    onChange={() => handleOptionChange('includeNarratives' as keyof PDFExportOptions)}
+                                />
+                            }
+                            label={
+                                <Box>
+                                    <Typography variant="body2" sx={{ fontWeight: 500 }}>
+                                        Incluir Narrativas
+                                    </Typography>
+                                    <Typography variant="caption" color="text.secondary">
+                                        Resumen del día, salidas e intervenciones (expandir Narrativas antes o se cargarán al exportar)
                                     </Typography>
                                 </Box>
                             }
