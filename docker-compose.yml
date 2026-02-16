@@ -76,7 +76,7 @@ services:
     ports:
       - "9998:9998"
     volumes:
-      - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:ro
+      - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:rw
 
   frontend:
     image: ${FRONTEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-frontend:latest}

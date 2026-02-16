@@ -11,7 +11,6 @@ import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
-import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import {
     CartesianGrid,
     Legend,
@@ -22,6 +21,8 @@ import {
     XAxis,
     YAxis,
 } from 'recharts';
+import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { apiService } from '../../services/api';
 import {
     enhancedPDFExportService,
     type EnhancedKPIData,
@@ -29,7 +30,6 @@ import {
     type EnhancedTableData,
     type PDFSection
 } from '../../services/enhancedPDFExportService';
-import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
 const PERIODS = [30, 90, 365] as const;
@@ -166,7 +166,7 @@ export const TrendsTab: React.FC = () => {
     }));
 
     return (
-        <Box sx={{ p: 2, width: '100%' }}>
+        <Box sx={{ p: 2, width: '100%' }} data-tour="tendencias-content">
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 2, flexWrap: 'wrap', gap: 1 }}>
                 <Typography variant="h6" color="text.primary">
                     Tendencias KPIs

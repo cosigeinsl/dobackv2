@@ -42,7 +42,7 @@ import Typography from '@mui/material/Typography';
 import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { OptimizedAIAnalysis } from '../components/ai/OptimizedAIAnalysis';
 import { RealAIExplanation } from '../components/ai/RealAIExplanation';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -53,6 +53,23 @@ import { AIChatMessage, AIExplanationDTO } from '../types/ai';
 import { logger } from '../utils/logger';
 
 const SpeedIcon = Speed;
+
+// Rutas amigables por tab: /ai, /ai/explicaciones, /ai/chat, /ai/sugerencias, /ai/analisis, /ai/diagnostico
+const AI_TAB_ROUTES: Record<number, string> = {
+    0: '/ai/explicaciones',
+    1: '/ai/chat',
+    2: '/ai/sugerencias',
+    3: '/ai/analisis',
+    4: '/ai/diagnostico',
+};
+const AI_PATH_TO_TAB: Record<string, number> = {
+    '/ai': 0,
+    '/ai/explicaciones': 0,
+    '/ai/chat': 1,
+    '/ai/sugerencias': 2,
+    '/ai/analisis': 3,
+    '/ai/diagnostico': 4,
+};
 
 // Componentes styled
 const MainContainer = styled(Box)(({ theme }) => ({
@@ -123,12 +140,14 @@ interface AIModule {
 }
 
 const UnifiedAI: React.FC = () => {
+    const location = useLocation();
     const navigate = useNavigate();
     const { t: _translate } = useTranslation();
     const { isAuthenticated } = useAuth();
 
-    // Estados principales
-    const [currentTab, setCurrentTab] = useState(0);
+    // Estados principales - tab sincronizado con URL
+    const pathTab = AI_PATH_TO_TAB[location.pathname] ?? 0;
+    const [currentTab, setCurrentTab] = useState(pathTab);
     const [selectedModule, setSelectedModule] = useState<string>('general');
     const [chatMessage, setChatMessage] = useState('');
     const [error, setError] = useState<string | null>(null);
@@ -322,8 +341,15 @@ const UnifiedAI: React.FC = () => {
         }
     }, [explanationsData, statsData, patternsData, vehicleRecommendationsData]);
 
+    // Sincronizar tab con URL al cambiar de ruta
+    useEffect(() => {
+        setCurrentTab(pathTab);
+    }, [pathTab]);
+
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
+        const route = AI_TAB_ROUTES[newValue] ?? '/ai';
+        navigate(route, { replace: true });
     };
 
     const handleModuleChange = (moduleId: string) => {

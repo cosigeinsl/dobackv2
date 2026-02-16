@@ -293,46 +293,73 @@ export const ConductoresPage: React.FC = () => {
         setPage(0);
     };
 
+    const statCardSx = {
+        borderRadius: 2,
+        border: '1px solid',
+        borderColor: 'rgba(0,0,0,0.06)',
+        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+        transition: 'box-shadow 0.15s ease',
+        '&:hover': { boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }
+    };
+
     return (
-        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: 'background.default' }}>
+        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: '#f8fafc' }}>
             {/* Header */}
-            <Box sx={{ mb: 3, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
                 <Box>
-                    <Typography variant="h5" fontWeight="bold" gutterBottom sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                        <SchoolIcon color="primary" />
-                        Gestión de Conductores
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary">
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+                        <SchoolIcon sx={{ color: 'primary.main', fontSize: 28 }} />
+                        <Typography variant="h5" fontWeight={600} color="text.primary" letterSpacing="-0.02em">
+                            Gestión de Conductores
+                        </Typography>
+                    </Box>
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: 4.5 }}>
                         {total} conductores registrados en el sistema
                     </Typography>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1 }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
                     <Tooltip title="Refrescar">
-                        <IconButton onClick={loadConductores} disabled={loading}>
-                            <RefreshIcon />
-                        </IconButton>
+                        <span>
+                            <IconButton
+                                size="small"
+                                onClick={loadConductores}
+                                disabled={loading}
+                                sx={{
+                                    bgcolor: 'white',
+                                    border: '1px solid',
+                                    borderColor: 'rgba(0,0,0,0.08)',
+                                    width: 32,
+                                    height: 32,
+                                    '&:hover': { bgcolor: '#f8fafc' }
+                                }}
+                            >
+                                <RefreshIcon sx={{ fontSize: 18 }} />
+                            </IconButton>
+                        </span>
                     </Tooltip>
                     <Button
                         variant="outlined"
-                        startIcon={<FilterIcon />}
+                        size="small"
+                        startIcon={<FilterIcon sx={{ fontSize: 18 }} />}
                         onClick={() => setShowFilters(!showFilters)}
+                        sx={{ borderRadius: 2, textTransform: 'none', py: 0.75, px: 1.5 }}
                     >
                         Filtros
                     </Button>
-                    {isAdmin && (
-                        <Button
-                            variant="contained"
-                            startIcon={<PersonAddIcon />}
-                            onClick={handleNewConductor}
-                        >
-                            Nuevo Conductor
-                        </Button>
-                    )}
+                    <Button
+                        variant="contained"
+                        size="small"
+                        startIcon={<PersonAddIcon sx={{ fontSize: 18 }} />}
+                        onClick={handleNewConductor}
+                        sx={{ borderRadius: 2, textTransform: 'none', py: 0.75, px: 1.5 }}
+                    >
+                        Nuevo Conductor
+                    </Button>
                 </Box>
             </Box>
 
             {error && (
-                <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
+                <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setError(null)}>
                     {error}
                 </Alert>
             )}
@@ -341,52 +368,52 @@ export const ConductoresPage: React.FC = () => {
             {stats && (
                 <Grid container spacing={2} sx={{ mb: 3 }}>
                     <Grid item xs={6} md={2.4}>
-                        <Card elevation={1}>
-                            <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                                <Typography variant="h4" fontWeight="bold" color="primary">
+                        <Card elevation={0} sx={{ ...statCardSx }}>
+                            <CardContent sx={{ textAlign: 'center', py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                <Typography variant="h4" fontWeight={700} color="primary.main" sx={{ letterSpacing: '-0.03em' }}>
                                     {stats.total || 0}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">Total</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>Total</Typography>
                             </CardContent>
                         </Card>
                     </Grid>
                     <Grid item xs={6} md={2.4}>
-                        <Card elevation={1} sx={{ bgcolor: '#22c55e15' }}>
-                            <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                                <Typography variant="h4" fontWeight="bold" sx={{ color: '#22c55e' }}>
+                        <Card elevation={0} sx={{ ...statCardSx, bgcolor: 'rgba(34,197,94,0.05)' }}>
+                            <CardContent sx={{ textAlign: 'center', py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                <Typography variant="h4" fontWeight={700} sx={{ color: '#16a34a', letterSpacing: '-0.03em' }}>
                                     {stats.activos || 0}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">Activos</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>Activos</Typography>
                             </CardContent>
                         </Card>
                     </Grid>
                     <Grid item xs={6} md={2.4}>
-                        <Card elevation={1} sx={{ bgcolor: '#3b82f615' }}>
-                            <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                                <Typography variant="h4" fontWeight="bold" sx={{ color: '#3b82f6' }}>
+                        <Card elevation={0} sx={{ ...statCardSx, bgcolor: 'rgba(59,130,246,0.05)' }}>
+                            <CardContent sx={{ textAlign: 'center', py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                <Typography variant="h4" fontWeight={700} sx={{ color: '#2563eb', letterSpacing: '-0.03em' }}>
                                     {stats.graduados || 0}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">Graduados</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>Graduados</Typography>
                             </CardContent>
                         </Card>
                     </Grid>
                     <Grid item xs={6} md={2.4}>
-                        <Card elevation={1} sx={{ bgcolor: '#9e9e9e15' }}>
-                            <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                                <Typography variant="h4" fontWeight="bold" color="text.secondary">
+                        <Card elevation={0} sx={{ ...statCardSx, bgcolor: 'rgba(0,0,0,0.02)' }}>
+                            <CardContent sx={{ textAlign: 'center', py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                <Typography variant="h4" fontWeight={700} color="text.secondary" sx={{ letterSpacing: '-0.03em' }}>
                                     {stats.novatos || 0}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">Novatos</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>Novatos</Typography>
                             </CardContent>
                         </Card>
                     </Grid>
                     <Grid item xs={6} md={2.4}>
-                        <Card elevation={1} sx={{ bgcolor: '#ff980015' }}>
-                            <CardContent sx={{ textAlign: 'center', py: 2 }}>
-                                <Typography variant="h4" fontWeight="bold" sx={{ color: '#ff9800' }}>
+                        <Card elevation={0} sx={{ ...statCardSx, bgcolor: 'rgba(245,158,11,0.05)' }}>
+                            <CardContent sx={{ textAlign: 'center', py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                                <Typography variant="h4" fontWeight={700} sx={{ color: '#d97706', letterSpacing: '-0.03em' }}>
                                     {stats.avanzados || 0}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary">Avanzados+</Typography>
+                                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: 'block' }}>Avanzados+</Typography>
                             </CardContent>
                         </Card>
                     </Grid>
@@ -395,7 +422,17 @@ export const ConductoresPage: React.FC = () => {
 
             {/* Filtros */}
             <Collapse in={showFilters}>
-                <Paper elevation={1} sx={{ p: 2, mb: 2, border: '1px solid', borderColor: 'divider' }}>
+                <Paper
+                    elevation={0}
+                    sx={{
+                        p: 2,
+                        mb: 2,
+                        borderRadius: 2,
+                        border: '1px solid',
+                        borderColor: 'rgba(0,0,0,0.06)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
+                    }}
+                >
                     <Grid container spacing={2} alignItems="center">
                         <Grid item xs={12} md={4}>
                             <TextField
@@ -448,10 +485,10 @@ export const ConductoresPage: React.FC = () => {
                         </Grid>
                         <Grid item xs={12} md={4}>
                             <Box sx={{ display: 'flex', gap: 1 }}>
-                                <Button variant="contained" onClick={loadConductores} disabled={loading}>
+                                <Button variant="contained" size="small" onClick={loadConductores} disabled={loading} sx={{ py: 0.75 }}>
                                     Aplicar
                                 </Button>
-                                <Button variant="outlined" onClick={clearFilters}>
+                                <Button variant="outlined" size="small" onClick={clearFilters} sx={{ py: 0.75 }}>
                                     Limpiar
                                 </Button>
                             </Box>
@@ -461,32 +498,48 @@ export const ConductoresPage: React.FC = () => {
             </Collapse>
 
             {/* Tabla de conductores */}
-            <Paper elevation={1} sx={{ border: '1px solid', borderColor: 'divider' }}>
+            <Paper
+                elevation={0}
+                sx={{
+                    borderRadius: 2,
+                    border: '1px solid',
+                    borderColor: 'rgba(0,0,0,0.06)',
+                    boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                    overflow: 'hidden'
+                }}
+                data-tour="conductores-list"
+            >
                 <TableContainer>
-                    <Table>
+                    <Table size="medium">
                         <TableHead>
-                            <TableRow sx={{ bgcolor: 'background.default' }}>
-                                <TableCell>Conductor</TableCell>
-                                <TableCell>Contacto</TableCell>
-                                <TableCell align="center">Nivel</TableCell>
-                                <TableCell align="center">Estado</TableCell>
-                                <TableCell align="center">Licencia</TableCell>
-                                <TableCell align="right">Acciones</TableCell>
+                            <TableRow sx={{ bgcolor: '#fafbfc' }}>
+                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Conductor</TableCell>
+                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Contacto</TableCell>
+                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Nivel</TableCell>
+                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Estado</TableCell>
+                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Licencia</TableCell>
+                                <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Acciones</TableCell>
                             </TableRow>
                         </TableHead>
                         <TableBody>
                             {loading && conductores.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 4 }}>
-                                        <CircularProgress />
+                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
+                                        <CircularProgress size={32} sx={{ color: 'primary.main' }} />
                                     </TableCell>
                                 </TableRow>
                             ) : conductores.length === 0 ? (
                                 <TableRow>
-                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 4 }}>
-                                        <Typography color="text.secondary">
-                                            No hay conductores registrados
-                                        </Typography>
+                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
+                                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                                            <SchoolIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
+                                            <Typography color="text.secondary" variant="body2">
+                                                No hay conductores registrados
+                                            </Typography>
+                                            <Typography color="text.secondary" variant="caption">
+                                                Añade el primer conductor con el botón superior
+                                            </Typography>
+                                        </Box>
                                     </TableCell>
                                 </TableRow>
                             ) : (
@@ -522,9 +575,11 @@ export const ConductoresPage: React.FC = () => {
                                                     label={`${level.icon} ${level.label}`}
                                                     size="small"
                                                     sx={{
-                                                        bgcolor: `${level.color}20`,
+                                                        bgcolor: `${level.color}18`,
                                                         color: level.color,
-                                                        fontWeight: 'medium'
+                                                        fontWeight: 500,
+                                                        border: 'none',
+                                                        fontSize: '0.75rem'
                                                     }}
                                                 />
                                             </TableCell>
@@ -534,7 +589,10 @@ export const ConductoresPage: React.FC = () => {
                                                     size="small"
                                                     sx={{
                                                         bgcolor: `${status.color}15`,
-                                                        color: status.color
+                                                        color: status.color,
+                                                        fontWeight: 500,
+                                                        border: 'none',
+                                                        fontSize: '0.75rem'
                                                     }}
                                                 />
                                             </TableCell>
@@ -545,8 +603,8 @@ export const ConductoresPage: React.FC = () => {
                                             </TableCell>
                                             <TableCell align="right">
                                                 <Tooltip title="Ver detalle">
-                                                    <IconButton size="small" onClick={() => handleViewConductor(conductor)}>
-                                                        <ViewIcon />
+                                                    <IconButton size="small" sx={{ width: 32, height: 32 }} onClick={() => handleViewConductor(conductor)}>
+                                                        <ViewIcon sx={{ fontSize: 18 }} />
                                                     </IconButton>
                                                 </Tooltip>
                                                 {isAdmin && (
@@ -555,19 +613,20 @@ export const ConductoresPage: React.FC = () => {
                                                             <IconButton
                                                                 size="small"
                                                                 color="warning"
+                                                                sx={{ width: 32, height: 32 }}
                                                                 onClick={() => handleGenerateCertificate(conductor)}
                                                             >
-                                                                <CertificateIcon />
+                                                                <CertificateIcon sx={{ fontSize: 18 }} />
                                                             </IconButton>
                                                         </Tooltip>
                                                         <Tooltip title="Editar">
-                                                            <IconButton size="small" onClick={() => handleEditConductor(conductor)}>
-                                                                <EditIcon />
+                                                            <IconButton size="small" sx={{ width: 32, height: 32 }} onClick={() => handleEditConductor(conductor)}>
+                                                                <EditIcon sx={{ fontSize: 18 }} />
                                                             </IconButton>
                                                         </Tooltip>
                                                         <Tooltip title="Eliminar">
-                                                            <IconButton size="small" color="error" onClick={() => handleDeleteClick(conductor)}>
-                                                                <DeleteIcon />
+                                                            <IconButton size="small" color="error" sx={{ width: 32, height: 32 }} onClick={() => handleDeleteClick(conductor)}>
+                                                                <DeleteIcon sx={{ fontSize: 18 }} />
                                                             </IconButton>
                                                         </Tooltip>
                                                     </>
@@ -594,17 +653,30 @@ export const ConductoresPage: React.FC = () => {
                     }}
                     labelRowsPerPage="Filas:"
                     labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
+                    sx={{ borderTop: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}
                 />
             </Paper>
 
             {/* Diálogo de Crear/Editar */}
-            <Dialog open={editDialogOpen} onClose={() => !saving && setEditDialogOpen(false)} maxWidth="sm" fullWidth>
-                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    {editingConductor ? <EditIcon color="primary" /> : <PersonAddIcon color="primary" />}
-                    {editingConductor ? 'Editar Conductor' : 'Nuevo Conductor'}
+            <Dialog
+                open={editDialogOpen}
+                onClose={() => !saving && setEditDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+                PaperProps={{
+                    sx: {
+                        borderRadius: 2,
+                        boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                        border: '1px solid rgba(0,0,0,0.06)'
+                    }
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 2, borderBottom: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
+                    {editingConductor ? <EditIcon color="primary" sx={{ fontSize: 24 }} /> : <PersonAddIcon color="primary" sx={{ fontSize: 24 }} />}
+                    <Typography variant="h6" fontWeight={600}>{editingConductor ? 'Editar Conductor' : 'Nuevo Conductor'}</Typography>
                 </DialogTitle>
-                <DialogContent>
-                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, mt: 1 }}>
+                <DialogContent sx={{ py: 3 }}>
+                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                         <TextField
                             label="Nombre completo *"
                             fullWidth
@@ -703,15 +775,16 @@ export const ConductoresPage: React.FC = () => {
                         />
                     </Box>
                 </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
-                    <Button onClick={() => setEditDialogOpen(false)} disabled={saving}>
+                <DialogActions sx={{ px: 3, py: 2, borderTop: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
+                    <Button size="small" onClick={() => setEditDialogOpen(false)} disabled={saving}>
                         Cancelar
                     </Button>
                     <Button
+                        size="small"
                         onClick={handleSaveConductor}
                         variant="contained"
                         disabled={saving || !formData.name.trim()}
-                        startIcon={saving ? <CircularProgress size={20} /> : <SaveIcon />}
+                        startIcon={saving ? <CircularProgress size={18} /> : <SaveIcon sx={{ fontSize: 18 }} />}
                     >
                         {saving ? 'Guardando...' : 'Guardar'}
                     </Button>
@@ -719,8 +792,20 @@ export const ConductoresPage: React.FC = () => {
             </Dialog>
 
             {/* Diálogo de Detalle */}
-            <Dialog open={detailDialogOpen} onClose={() => setDetailDialogOpen(false)} maxWidth="md" fullWidth>
-                <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <Dialog
+                open={detailDialogOpen}
+                onClose={() => setDetailDialogOpen(false)}
+                maxWidth="md"
+                fullWidth
+                PaperProps={{
+                    sx: {
+                        borderRadius: 2,
+                        boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                        border: '1px solid rgba(0,0,0,0.06)'
+                    }
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', py: 2, borderBottom: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
                         {selectedConductor && (
                             <>
@@ -738,11 +823,11 @@ export const ConductoresPage: React.FC = () => {
                             </>
                         )}
                     </Box>
-                    <IconButton onClick={() => setDetailDialogOpen(false)}>
-                        <CloseIcon />
+                    <IconButton size="small" onClick={() => setDetailDialogOpen(false)} sx={{ width: 32, height: 32 }}>
+                        <CloseIcon sx={{ fontSize: 20 }} />
                     </IconButton>
                 </DialogTitle>
-                <DialogContent dividers>
+                <DialogContent dividers sx={{ py: 3 }}>
                     {selectedConductor && (
                         <Grid container spacing={3}>
                             {/* Progreso */}
@@ -751,7 +836,7 @@ export const ConductoresPage: React.FC = () => {
                                     <TrendingUpIcon fontSize="small" color="primary" />
                                     Progreso
                                 </Typography>
-                                <Paper elevation={1} sx={{ p: 2 }}>
+                                <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
                                     {conductorProgress ? (
                                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                                             <Box sx={{ display: 'flex', justifyContent: 'space-between' }}>
@@ -808,7 +893,7 @@ export const ConductoresPage: React.FC = () => {
                                     <TrophyIcon fontSize="small" color="warning" />
                                     Logros ({conductorBadges.length})
                                 </Typography>
-                                <Paper elevation={1} sx={{ p: 2, maxHeight: 300, overflow: 'auto' }}>
+                                <Paper elevation={0} sx={{ p: 2, maxHeight: 300, overflow: 'auto', borderRadius: 1.5, border: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
                                     {conductorBadges.length > 0 ? (
                                         <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                                             {conductorBadges.map((badge) => (
@@ -818,9 +903,11 @@ export const ConductoresPage: React.FC = () => {
                                                         display: 'flex',
                                                         alignItems: 'center',
                                                         gap: 2,
-                                                        p: 1,
-                                                        bgcolor: 'background.default',
-                                                        borderRadius: 1
+                                                        p: 1.5,
+                                                        bgcolor: '#fafbfc',
+                                                        borderRadius: 1.5,
+                                                        border: '1px solid',
+                                                        borderColor: 'rgba(0,0,0,0.04)'
                                                     }}
                                                 >
                                                     <Typography variant="h5">{badge.badgeIcon}</Typography>
@@ -851,7 +938,7 @@ export const ConductoresPage: React.FC = () => {
                                 <Typography variant="subtitle2" fontWeight="bold" gutterBottom>
                                     Información de contacto
                                 </Typography>
-                                <Paper elevation={1} sx={{ p: 2 }}>
+                                <Paper elevation={0} sx={{ p: 2, borderRadius: 1.5, border: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
                                     <Grid container spacing={2}>
                                         <Grid item xs={6} md={3}>
                                             <Typography variant="caption" color="text.secondary">Email</Typography>
@@ -880,10 +967,20 @@ export const ConductoresPage: React.FC = () => {
             </Dialog>
 
             {/* Diálogo de Eliminar */}
-            <Dialog open={deleteDialogOpen} onClose={() => !deleting && setDeleteDialogOpen(false)}>
-                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                    <DeleteIcon color="error" />
-                    Eliminar Conductor
+            <Dialog
+                open={deleteDialogOpen}
+                onClose={() => !deleting && setDeleteDialogOpen(false)}
+                PaperProps={{
+                    sx: {
+                        borderRadius: 2,
+                        boxShadow: '0 8px 32px rgba(0,0,0,0.12)',
+                        border: '1px solid rgba(0,0,0,0.06)'
+                    }
+                }}
+            >
+                <DialogTitle sx={{ display: 'flex', alignItems: 'center', gap: 1.5, py: 2, borderBottom: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}>
+                    <DeleteIcon color="error" sx={{ fontSize: 24 }} />
+                    <Typography variant="h6" fontWeight={600}>Eliminar Conductor</Typography>
                 </DialogTitle>
                 <DialogContent>
                     <Alert severity="warning" sx={{ mb: 2 }}>
@@ -896,15 +993,16 @@ export const ConductoresPage: React.FC = () => {
                     )}
                 </DialogContent>
                 <DialogActions>
-                    <Button onClick={() => setDeleteDialogOpen(false)} disabled={deleting}>
+                    <Button size="small" onClick={() => setDeleteDialogOpen(false)} disabled={deleting}>
                         Cancelar
                     </Button>
                     <Button
+                        size="small"
                         onClick={handleConfirmDelete}
                         variant="contained"
                         color="error"
                         disabled={deleting}
-                        startIcon={deleting ? <CircularProgress size={20} /> : <DeleteIcon />}
+                        startIcon={deleting ? <CircularProgress size={18} /> : <DeleteIcon sx={{ fontSize: 18 }} />}
                     >
                         {deleting ? 'Eliminando...' : 'Eliminar'}
                     </Button>

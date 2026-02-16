@@ -13,19 +13,22 @@ import Paper from '@mui/material/Paper';
 import Snackbar from '@mui/material/Snackbar';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import { useQuery } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { TelemetryAPI } from '../../api/telemetry-v2';
 import { SESSION_ENDPOINTS, SPEED_ENDPOINTS } from '../../config/api';
 import { getOrganizationId } from '../../config/organization';
 import { useFormacionContextOptional } from '../../contexts/FormacionContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import { useNarratives } from '../../hooks/useNarratives';
 import { useRouteExportFunction } from '../../hooks/useRouteExportFunction';
 import { useSessionDaySync } from '../../hooks/useSessionDaySync';
-import { useNarratives } from '../../hooks/useNarratives';
 import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession, useStabilityMeasurementsForSessions, useVisorBootstrap } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
@@ -34,14 +37,14 @@ import { StabilityDataPoint } from '../../types/stability';
 import { formatDuration } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import { DualTimelineViewer } from '../formacion/DualTimelineViewer';
-import { EvaluateSessionModal } from '../formacion/EvaluateSessionModal';
+import { EvaluateSessionModal, type SessionItemForEvaluation } from '../formacion/EvaluateSessionModal';
 import { FormacionReportButton } from '../formacion/FormacionReportButton';
 import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
+import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 
 interface Session {
@@ -131,6 +134,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [location.pathname, filters.vehicles?.[0], filters.dateRange?.start]);
 
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { getOptions } = usePDFExportOptions();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
 
     // ✅ CORRECCIÓN: Estado para rastrear si los datos iniciales están listos
@@ -287,24 +291,29 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
         const t = (s: any) => s.startTime ?? s.startedAt;
         const e = (s: any) => s.endTime ?? s.endedAt;
-        return sessionsData.map((s: any) => ({
-            id: s.id || s.sessionId,
-            vehicleId: s.vehicleId,
-            vehicleName: s.vehicleName || (s.Vehicle?.name) || 'Vehículo',
-            startTime: t(s),
-            endTime: e(s),
-            startDateIso: s.startDateIso || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
-            endDateIso: s.endDateIso || (e(s) ? new Date(e(s)).toISOString().split('T')[0] : ''),
-            dateKey: s.dateKey || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
-            duration: s.duration || s.summary?.duration || '00:00:00',
-            durationSeconds: s.durationSeconds ?? s.summary?.durationSeconds ?? 0,
-            distance: s.distance ?? s.summary?.distanceKm ?? 0,
-            status: s.status || 'completed',
-            route: s.route || [],
-            events: s.events || [],
-            avgSpeed: s.avgSpeed ?? s.summary?.avgSpeed ?? 0,
-            maxSpeed: s.maxSpeed ?? s.summary?.maxSpeed ?? 0
-        } as Session));
+        return sessionsData.map((s: any) => {
+            const summary = s.summary;
+            const durationSec = s.durationSeconds ?? summary?.durationSeconds ?? (summary?.durationMinutes != null ? Math.round(summary.durationMinutes * 60) : 0);
+            const dist = s.distance ?? summary?.distanceKm ?? summary?.km ?? 0;
+            return {
+                id: s.id || s.sessionId,
+                vehicleId: s.vehicleId,
+                vehicleName: s.vehicleName || (s.Vehicle?.name) || 'Vehículo',
+                startTime: t(s),
+                endTime: e(s),
+                startDateIso: s.startDateIso || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
+                endDateIso: s.endDateIso || (e(s) ? new Date(e(s)).toISOString().split('T')[0] : ''),
+                dateKey: s.dateKey || (t(s) ? new Date(t(s)).toISOString().split('T')[0] : ''),
+                duration: s.duration || summary?.duration || '00:00:00',
+                durationSeconds: durationSec,
+                distance: dist,
+                status: s.status || 'completed',
+                route: s.route || [],
+                events: s.events || [],
+                avgSpeed: s.avgSpeed ?? summary?.avgSpeed ?? 0,
+                maxSpeed: s.maxSpeed ?? summary?.maxSpeed ?? 0
+            } as Session;
+        });
     }, [sessionsData]);
 
     // ✅ Ref para mantener las sesiones
@@ -343,6 +352,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // Estado para modales de formación
     const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
     const [evaluateModalOpen, setEvaluateModalOpen] = useState(false);
+
+    // ✅ Petición explícita de sesiones del día al abrir "Evaluar sesión": evita depender del bootstrap y muestra hora inicio/fin, duración, km y eventos por sesión
+    const { data: sessionsForEvaluateModal } = useQuery({
+        queryKey: ['sessions-for-evaluate-modal', selectedVehicleId, selectedDay],
+        queryFn: () => TelemetryAPI.getSessions({
+            from: selectedDay!,
+            to: selectedDay!,
+            vehicleId: selectedVehicleId!,
+            limit: 50
+        }),
+        enabled: evaluateModalOpen && !!selectedVehicleId && !!selectedDay,
+        staleTime: 30 * 1000,
+        gcTime: 2 * 60 * 1000
+    });
 
     // Estado para gráficas avanzadas
     const [chartsExpanded, setChartsExpanded] = useState(false);
@@ -1249,6 +1272,90 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return relevantSessions.map(s => s.id).sort().join(',');
     }, [selectedVehicleId, selectedDay, summarySessionIdsHash, sessions.length]); // ✅ Usar hash del summary
 
+    // ✅ Lista de sesiones del día para el modal: priorizar petición explícita (hora inicio/fin, duración, km, eventos por sesión); si no, usar sesiones en memoria o fallback por resumen
+    const sessionsOfDayForModal = useMemo((): SessionItemForEvaluation[] => {
+        if (!selectedVehicleId || !selectedDay) return [];
+        const summary = dailySummaries.find(s => s.vehicleId === selectedVehicleId && s.date === selectedDay);
+        const sessionIds = summary?.sessionIds ?? [];
+        const idSet = new Set(sessionIds.map((id: string) => String(id).toLowerCase()));
+        const vehicleName = summary?.vehicleName ?? '';
+
+        // ✅ Prioridad 1: datos de la petición explícita al abrir el modal (cada sesión con su startedAt, endedAt, summary)
+        if (Array.isArray(sessionsForEvaluateModal) && sessionsForEvaluateModal.length > 0) {
+            const sorted = [...sessionsForEvaluateModal].sort((a, b) => {
+                const ta = a.startedAt ? new Date(a.startedAt).getTime() : 0;
+                const tb = b.startedAt ? new Date(b.startedAt).getTime() : 0;
+                return ta - tb;
+            });
+            return sorted.map((dto: any) => {
+                const sum = dto.summary ?? {};
+                const durationSec = sum.durationMinutes != null ? Math.round(sum.durationMinutes * 60) : 0;
+                const sev = sum.eventsBySeverity ?? {};
+                const eventsSum = (sev.LOW ?? 0) + (sev.MEDIUM ?? 0) + (sev.HIGH ?? 0) + (sev.CRITICAL ?? 0);
+                const eventCount = (sum.violationsCount ?? 0) + eventsSum;
+                return {
+                    sessionId: dto.id,
+                    vehicleId: dto.vehicleId,
+                    vehicleName,
+                    date: dto.dateKey ?? selectedDay,
+                    startTime: dto.startedAt,
+                    endTime: dto.endedAt ?? undefined,
+                    duration: durationSec,
+                    distance: sum.km ?? 0,
+                    avgSpeed: sum.avgSpeed ?? 0,
+                    maxSpeed: sum.maxSpeed ?? 0,
+                    eventCount
+                };
+            });
+        }
+
+        // Prioridad 2: sesiones ya cargadas en memoria (visor/bootstrap o API)
+        let daySessions = sessions.filter(
+            s => String(s.vehicleId) === String(selectedVehicleId) && String(s.dateKey) === String(selectedDay)
+        );
+        if (daySessions.length === 0 && sessionIds.length > 0) {
+            daySessions = sessions.filter(
+                s => String(s.vehicleId) === String(selectedVehicleId) && idSet.has(String(s.id).toLowerCase())
+            );
+        }
+        if (daySessions.length > 0) {
+            const sorted = [...daySessions].sort((a, b) => {
+                const ta = a.startTime ? new Date(a.startTime).getTime() : 0;
+                const tb = b.startTime ? new Date(b.startTime).getTime() : 0;
+                return ta - tb;
+            });
+            return sorted.map(s => ({
+                sessionId: s.id,
+                vehicleId: s.vehicleId,
+                vehicleName: s.vehicleName,
+                date: s.dateKey,
+                startTime: s.startTime,
+                endTime: s.endTime,
+                duration: s.durationSeconds ?? 0,
+                distance: s.distance ?? 0,
+                avgSpeed: s.avgSpeed ?? 0,
+                maxSpeed: s.maxSpeed ?? 0,
+                eventCount: Array.isArray(s.events) ? s.events.length : 0
+            }));
+        }
+        if (sessionIds.length === 0) return [];
+        const n = sessionIds.length;
+        const totalDuration = summary?.totalDurationSeconds ?? 0;
+        const totalDistance = summary?.totalDistanceKm ?? 0;
+        const totalEvents = summary?.totalEvents ?? 0;
+        return sessionIds.map((sessionId) => ({
+            sessionId,
+            vehicleId: selectedVehicleId,
+            vehicleName,
+            date: selectedDay,
+            duration: n > 0 ? Math.floor(totalDuration / n) : 0,
+            distance: n > 0 ? totalDistance / n : 0,
+            avgSpeed: summary?.avgSpeed ?? 0,
+            maxSpeed: summary?.maxSpeed ?? 0,
+            eventCount: n > 0 ? Math.round(totalEvents / n) : 0
+        }));
+    }, [sessions, selectedVehicleId, selectedDay, dailySummaries, sessionsForEvaluateModal]);
+
     useEffect(() => {
         if (!selectedVehicleId || !selectedDay) {
             setRouteData(null);
@@ -2100,10 +2207,28 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     eventDisplayMode: eventModeForExport // ✅ Pasar el modo de eventos para capturar el mapa correcto
                 });
 
+                // ✅ Si includeNarrativas y no están cargadas, fetchear antes de exportar
+                let narrativasForExport = narrativas ?? undefined;
+                const exportOpts = getOptions?.();
+                if (exportOpts?.includeNarratives && !narrativasForExport && sessionsToInclude.length > 0) {
+                    try {
+                        const sessionIdsParam = sessionsToInclude.map(s => s.id).join(',');
+                        const raw = await apiService.get<{ success: boolean; narrativas?: typeof narrativas }>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`, { timeout: 120000 });
+                        if (raw?.success && (raw as any).narrativas) {
+                            narrativasForExport = (raw as any).narrativas;
+                            logger.info('Narrativas cargadas para exportación', { salidas: narrativasForExport?.totalSalidas });
+                        }
+                    } catch (err) {
+                        logger.warn('No se pudieron cargar narrativas para exportación', { error: err });
+                    }
+                }
+
                 // ✅ Fase 1.5: Incluir datos de estabilidad para gráficas SI, Roll/Pitch, Angular en PDF
+                // ✅ Incluir narrativas si están cargadas o se fetchearon
                 const routeDataWithCharts = {
                     ...currentRouteData,
-                    stabilityChartData: stabilityDataForChartsRef.current ?? stabilityDataForCharts ?? []
+                    stabilityChartData: stabilityDataForChartsRef.current ?? stabilityDataForCharts ?? [],
+                    narrativas: narrativasForExport ?? undefined
                 };
                 await exportFunction(exportContext, routeDataWithCharts, exportViewMode, sessionsToInclude, eventModeForExport);
 
@@ -2124,7 +2249,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             unregisterExportFunction();
         };
-    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts]);
+    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
@@ -2614,14 +2739,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return (
             <PageLoadingMessage
                 message={filtersLoading || !isInitialDataReady ? 'Preparando datos iniciales' : 'Cargando sesiones y recorridos'}
-                subtitle={filtersLoading || !isInitialDataReady ? 'Vehículos y filtros…' : 'Un momento, por favor.'}
+                subtitle={filtersLoading || !isInitialDataReady ? 'Vehículos y filtros…' : 'Cargando datos… Esto puede tardar unos segundos.'}
                 minHeight={260}
             />
         );
     }
 
+    const isFormacionVisorPage = location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/dashboard/visor-operativo';
     return (
-        <div className="space-y-0" id="sesiones-tab-content" style={{ padding: '24px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}>
+        <div
+            className="space-y-0"
+            id="sesiones-tab-content"
+            {...(isFormacionVisorPage ? { 'data-tour': 'formacion-timeline' } : {})}
+            style={{ padding: '24px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}
+        >
             {/* Espacio superior para que el botón Vista Básica/Avanzada no se corte con la barra de filtros/tabs */}
             <div>
 
@@ -2756,7 +2887,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             maxWidth: '100%'
                         }}>
                             {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
-                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }}>
+                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
                                 <DualTimelineViewer
                                     mode="single"
                                     preferMapWidth={true}
@@ -2867,6 +2998,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 return (
                                     <Paper
                                         elevation={2}
+                                        data-tour="formacion-hud3d"
                                         sx={{
                                             width: 280,
                                             flexShrink: 0,
@@ -2899,7 +3031,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
                 {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
-                    <Box sx={{ mx: 1, my: 1 }}>
+                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-graficas">
                         <Accordion
                             expanded={chartsExpanded}
                             onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
@@ -2929,6 +3061,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
                                             Preparando gráficas de estabilidad
                                         </Typography>
+                                        <Typography variant="caption" color="text.secondary" sx={{ opacity: 0.8 }}>
+                                            Cargando datos… Esto puede tardar unos segundos.
+                                        </Typography>
                                     </Box>
                                 ) : stabilityDataForCharts.length > 0 ? (
                                     <React.Suspense fallback={
@@ -2952,7 +3087,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* ✅ Reporte narrativo del día (DESPUÉS de gráficas; el de antes de gráficas está quitado en DailyTimelineContainer) */}
                 {timelineData && timelineSessionIds.length > 0 && (
-                    <Box sx={{ mx: 1, my: 1 }}>
+                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-narrativas">
                         <Accordion
                             expanded={narrativesExpanded}
                             onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
@@ -3027,7 +3162,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     const hasWordData = hasWordSessions && (currentDailySummary || selectedSession);
 
                     return hasWordData ? (
-                        <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                        <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)]" data-tour="formacion-exportar">
                             <div className="flex justify-between items-center">
                                 <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
                                     Exportar Word
@@ -3071,33 +3206,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 }}
             />
 
-            {/* Modal para evaluar sesión */}
-            {currentDailySummary && routeData && (
-                <EvaluateSessionModal
-                    open={evaluateModalOpen}
-                    onClose={() => setEvaluateModalOpen(false)}
-                    sessionData={{
-                        sessionId: currentDailySummary.sessionIds?.[0] || '',
-                        vehicleId: selectedVehicleId,
-                        vehicleName: currentDailySummary.vehicleName,
-                        date: selectedDay,
-                        duration: currentDailySummary.totalDurationSeconds || 0,
-                        distance: currentDailySummary.totalDistanceKm || 0,
-                        avgSpeed: currentDailySummary.avgSpeed || 0,
-                        maxSpeed: currentDailySummary.maxSpeed || 0,
-                        eventCount: currentDailySummary.totalEvents || 0,
-                        rotativoTime: undefined // No disponible en DailySummary
-                    }}
-                    sessionIdsOfDay={currentDailySummary.sessionIds ?? undefined}
-                    onSuccess={() => {
-                        setSnackbar({
-                            open: true,
-                            message: '✅ Evaluación guardada correctamente',
-                            severity: 'success'
-                        });
-                    }}
-                />
-            )}
+            {/* Modal para evaluar sesión - siempre montado para que "Evaluar sesión" lo abra */}
+            <EvaluateSessionModal
+                open={evaluateModalOpen}
+                onClose={() => setEvaluateModalOpen(false)}
+                sessionData={currentDailySummary && routeData && selectedVehicleId && selectedDay ? {
+                    sessionId: currentDailySummary.sessionIds?.[0] || '',
+                    vehicleId: selectedVehicleId,
+                    vehicleName: currentDailySummary.vehicleName,
+                    date: selectedDay,
+                    duration: currentDailySummary.totalDurationSeconds || 0,
+                    distance: currentDailySummary.totalDistanceKm || 0,
+                    avgSpeed: currentDailySummary.avgSpeed || 0,
+                    maxSpeed: currentDailySummary.maxSpeed || 0,
+                    eventCount: currentDailySummary.totalEvents || 0,
+                    rotativoTime: undefined // No disponible en DailySummary
+                } : null}
+                sessionsOfDay={sessionsOfDayForModal.length > 0 ? sessionsOfDayForModal : undefined}
+                sessionIdsOfDay={currentDailySummary?.sessionIds ?? undefined}
+                onSuccess={() => {
+                    setSnackbar({
+                        open: true,
+                        message: '✅ Evaluación guardada correctamente',
+                        severity: 'success'
+                    });
+                }}
+            />
 
             {/* ✅ MEJORA: Snackbar para mensajes (reemplazo de alert()) */}
             <Snackbar
