@@ -153,22 +153,51 @@ jobs:
           . deploy/version.env
           set +a
 
-          # Services in your docker-compose.yml are named: backend, frontend
+          # Decide targets
           PULL_TARGETS=""
+          UP_TARGETS=""
+
           if [ "$CHANGED_CRITICAL" = "true" ]; then
             PULL_TARGETS="backend frontend"
+            UP_TARGETS="backend frontend"
           else
-            if [ "$CHANGED_BACKEND" = "true" ]; then PULL_TARGETS="$PULL_TARGETS backend"; fi
-            if [ "$CHANGED_FRONTEND" = "true" ]; then PULL_TARGETS="$PULL_TARGETS frontend"; fi
+            if [ "$CHANGED_BACKEND" = "true" ]; then
+              PULL_TARGETS="$PULL_TARGETS backend"
+              UP_TARGETS="$UP_TARGETS backend"
+            fi
+            if [ "$CHANGED_FRONTEND" = "true" ]; then
+              PULL_TARGETS="$PULL_TARGETS frontend"
+              UP_TARGETS="$UP_TARGETS frontend"
+            fi
           fi
 
           echo "Pull targets: ${PULL_TARGETS:-ALL}"
+          echo "Up targets:   ${UP_TARGETS:-ALL}"
 
+          # OPTIONAL: si no cambió nada relevante, salimos
+          if [ -z "$PULL_TARGETS" ] && [ "$CHANGED_CRITICAL" != "true" ]; then
+            echo "No backend/frontend changes detected. Skipping deploy."
+            exit 0
+          fi
+
+          # Pull
           if [ -n "$PULL_TARGETS" ]; then
             docker compose pull $PULL_TARGETS
           else
             docker compose pull
           fi
 
-          docker compose up -d --remove-orphans
+          # Up (IMPORTANTE: no arrastrar deps cuando solo es frontend)
+          if [ "$CHANGED_CRITICAL" = "true" ]; then
+            docker compose up -d --remove-orphans
+          else
+            if echo "$UP_TARGETS" | grep -qw backend; then
+              docker compose up -d backend
+            fi
+
+            if echo "$UP_TARGETS" | grep -qw frontend; then
+              docker compose up -d --no-deps frontend
+            fi
+          fi
+
           docker image prune -af --filter "until=168h"
