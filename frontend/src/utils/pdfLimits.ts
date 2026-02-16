@@ -32,7 +32,7 @@ export const PDF_SPEED_VIOLATION_LIMITS = {
  */
 export const PDF_BLACKSPOT_LIMITS = {
     /** Máximo de puntos negros a mostrar en tablas del PDF */
-    MAX_BLACKSPOTS_IN_TABLE: 50,
+    MAX_BLACKSPOTS_IN_TABLE: 100,
     
     /** Máximo de puntos negros de muestra en resúmenes */
     MAX_SAMPLE_BLACKSPOTS: 10,
@@ -54,7 +54,7 @@ export const PDF_VEHICLE_LIMITS = {
  */
 export const PDF_TABLE_LIMITS = {
     /** Máximo de filas en una tabla del PDF */
-    MAX_ROWS_IN_TABLE: 50,
+    MAX_ROWS_IN_TABLE: 100,
     
     /** Máximo de columnas en una tabla del PDF */
     MAX_COLUMNS_IN_TABLE: 10,

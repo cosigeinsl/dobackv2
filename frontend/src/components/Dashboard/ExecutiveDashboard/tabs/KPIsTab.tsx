@@ -404,7 +404,7 @@ const buildKPIsExportData = async (
  * Tab principal de KPIs ejecutivos
  * Muestra métricas generales, claves operacionales e incidencias
  */
-export const KPIsTab: React.FC = () => {
+export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false }) => {
     const theme = useTheme();
     const { user } = useAuth();
     const { anonymize } = useAppMode();
@@ -821,7 +821,7 @@ export const KPIsTab: React.FC = () => {
 
     return (
         <div
-            className="relative flex flex-col w-full pb-0 bg-slate-50 min-h-full overflow-auto"
+            className={`relative flex flex-col w-full pb-0 min-h-full overflow-auto ${tvWallMode ? 'bg-transparent text-slate-100' : 'bg-slate-50'}`}
             id="kpis-tab-content"
             style={{
                 padding: 0,
@@ -891,8 +891,8 @@ export const KPIsTab: React.FC = () => {
                 </Alert>
             )}
 
-            {/* ✅ Barra compacta unificada: vehículos + fechas + estado datos */}
-            {(() => {
+            {/* ✅ Barra compacta unificada: vehículos + fechas + estado datos (oculta en TV Wall) */}
+            {!tvWallMode && (() => {
                 // Calcular info de vehículos
                 const vehicleCount = vehicles.length;
                 const selectedCount = filters.vehicles?.length || 0;
@@ -967,9 +967,10 @@ export const KPIsTab: React.FC = () => {
 
             {/* Grid de cajas de KPIs */}
             <div
-                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'}`}
+                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'} ${tvWallMode ? 'xl:grid-cols-2 gap-8 text-lg' : ''}`}
                 id="kpis-main-grid"
-                style={{ padding: `${theme.spacing(2)}` }}
+                data-tour="kpis-grid"
+                style={{ padding: tvWallMode ? 32 : theme.spacing(2) }}
             >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
                 <div className={PANEL_UI.cardWrapper}>
