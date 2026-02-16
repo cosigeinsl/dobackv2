@@ -322,6 +322,7 @@ export const SubidaManualPage = () => {
         <Box sx={{ minHeight: '100%', bgcolor: '#f8fafc', p: { xs: 2, md: 3 } }}>
             <Card
                 elevation={0}
+                data-tour="subida-form"
                 sx={{
                     borderRadius: 2,
                     border: '1px solid #f1f5f9',

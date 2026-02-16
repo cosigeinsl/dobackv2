@@ -8,15 +8,18 @@ import { Outlet, useLocation } from 'react-router-dom';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { FormacionProvider } from '../../contexts/FormacionContext';
 import { MaintenanceModeProvider } from '../../contexts/MaintenanceModeContext';
+import { useTVWallMode } from '../../contexts/TVWallModeContext';
 import { VisorOperativoProvider } from '../../contexts/VisorOperativoContext';
 import { useShouldShowFiltersBar } from '../../hooks/useShouldShowFiltersBar';
 import { MaintenanceGate } from '../MaintenanceGate';
 import Navigation from '../Navigation';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
+import { TVWallOverlay } from '../Dashboard/TVWallOverlay';
 
 export const MainLayout: React.FC = () => {
     const { ready } = useTranslation();
     const { viewMode } = useAppMode();
+    const { isTVWall } = useTVWallMode();
     const location = useLocation();
     const [isI18nReady, setIsI18nReady] = useState(false);
     const [outletKey, setOutletKey] = useState(location.pathname);
@@ -58,8 +61,8 @@ export const MainLayout: React.FC = () => {
         );
     }
 
-    // Calcular margin-top dinámico: 117px si hay barra (60px nav + 52px filters + 5px separación), 60px si no
-    const mainContentMarginTop = shouldShowFiltersBar ? 117 : 60;
+    // Calcular margin-top dinámico: 130px si hay barra (60px nav + 65px filters + 5px separación) para evitar que títulos se corten
+    const mainContentMarginTop = shouldShowFiltersBar ? 130 : 60;
     const isFormacionRoute = location.pathname.startsWith('/formacion');
 
     const layoutContent = (
@@ -77,7 +80,9 @@ export const MainLayout: React.FC = () => {
             {/* Barra de filtros global - Centralizada en el layout */}
             {/* En rutas /formacion la barra debe estar dentro de FormacionProvider para que "Añadir nuevo caso" abra el modal */}
             {shouldShowFiltersBar && (
-                <div style={{
+                <div
+                    data-tour={(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/dashboard/visor-operativo') ? 'formacion-filters' : undefined}
+                    style={{
                     position: 'fixed',
                     top: '60px',
                     left: 0,
@@ -102,6 +107,9 @@ export const MainLayout: React.FC = () => {
                     />
                 </div>
             )}
+
+            {/* Overlay modo TV Wall (cuando está activo) */}
+            {isTVWall && <TVWallOverlay />}
 
             {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
             <div

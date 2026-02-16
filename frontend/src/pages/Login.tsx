@@ -616,15 +616,15 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                 </Alert>
             )}
 
-            <Box component="form" onSubmit={handleLogin} noValidate>
+            <Box component="form" onSubmit={handleLogin} noValidate autoComplete="new-password">
                 <TextField
                     margin="none"
                     required
                     fullWidth
                     label="Correo electrónico *"
-                    autoComplete="email"
+                    autoComplete="off"
                     autoFocus
-                    placeholder="ahermoso@rugexport.de"
+                    placeholder="Introduce su correo"
                     value={loginData.email}
                     onChange={handleEmailChange}
                     error={!!emailError}
@@ -691,8 +691,8 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
                     fullWidth
                     label="Contraseña *"
                     type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    placeholder="•••••••••••••••"
+                    autoComplete="off"
+                    placeholder="Introduce su contraseña"
                     value={loginData.password}
                     onChange={handlePasswordChange}
                     error={!!passwordError}
