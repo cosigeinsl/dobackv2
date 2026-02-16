@@ -165,83 +165,6 @@ export const ComparisonPage: React.FC = () => {
         }
     };
 
-    // Registrar función de exportación PDF para GlobalFiltersBar
-    useEffect(() => {
-        const handleExportPDF = async () => {
-            if (!sessionA?.sessionId || !sessionB?.sessionId || !primaryTimelineData || !comparisonTimelineData) {
-                logger.warn('Comparador: faltan datos para exportar PDF dual');
-                return;
-            }
-
-            const options = getOptions();
-            const safe = (value: any, fallback: string = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
-
-            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
-                const metrics = timelineData?.officialMetrics || {};
-                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
-                    timestamp: e.timestamp,
-                    type: e.type || e.tipo || 'N/D',
-                    severity: e.severity || e.severidad || 'leve',
-                    si: Number(e.si ?? e.details?.si ?? 0)
-                }));
-                const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
-                    timestamp: e.timestamp,
-                    speed: Number(e.speed ?? e.velocidad ?? 0),
-                    limit: Number(e.speedLimit ?? e.limite ?? 0),
-                    excess: Number((e.speed ?? e.velocidad ?? 0) - (e.speedLimit ?? e.limite ?? 0)),
-                    roadType: e.roadType || e.tipoVia || 'N/D'
-                }));
-                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: any) => ({
-                    timestamp: e.timestamp,
-                    action: e.type || 'N/D',
-                    geofenceName: e.geofenceName || 'N/D'
-                }));
-
-                return {
-                    label,
-                    sessionId: session.sessionId,
-                    vehicleName: safe(session.vehicleName),
-                    date: safe(session.date),
-                    startTime: timelineData?.timeline?.[0]?.timestamp || session.date,
-                    endTime: timelineData?.timeline?.[timelineData.timeline.length - 1]?.timestamp || session.date,
-                    duration: safe(metrics?.durationFormatted || metrics?.totalDuration || metrics?.duracionFormateada || 'N/D'),
-                    metrics: {
-                        distance: Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? 0),
-                        durationSeconds: Number(metrics?.totalDurationSeconds ?? metrics?.durationSeconds ?? 0),
-                        avgSpeed: Number(metrics?.avgSpeed ?? 0),
-                        maxSpeed: Number(metrics?.maxSpeed ?? 0),
-                        rotativoPercentage: Number(metrics?.rotativoPercentage ?? 0),
-                        totalEvents: stabilityEvents.length + speedViolations.length + geofenceEvents.length,
-                        stabilityEvents: stabilityEvents.length,
-                        speedViolations: speedViolations.length
-                    },
-                    events: { stabilityEvents, speedViolations, geofenceEvents },
-                    routePoints: (timelineData?.ruta?.puntos || []).map((p: any) => ({ lat: p.lat, lng: p.lon }))
-                };
-            };
-
-            setIsExporting(true);
-            try {
-                const mapImage = options.includeMaps ? await captureComparisonMap() : undefined;
-                await enhancedPDFExportService.generateDualComparatorReport({
-                    sessionA: buildSessionPayload('A', sessionA, primaryTimelineData),
-                    sessionB: buildSessionPayload('B', sessionB, comparisonTimelineData),
-                    mapImage,
-                    exportOptions: options,
-                    generatedAt: new Date()
-                });
-                logger.info('PDF premium del comparador generado exitosamente');
-            } catch (err) {
-                logger.error('Error generando PDF premium del comparador', { error: err });
-                throw err;
-            } finally {
-                setIsExporting(false);
-            }
-        };
-        registerExportFunction(handleExportPDF);
-        return () => unregisterExportFunction();
-    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
-
     // Cargar sesión A inicial si viene en la URL
     useEffect(() => {
         if (initialSessionIdA) {
@@ -348,6 +271,83 @@ export const ComparisonPage: React.FC = () => {
         sessionIds: sessionB?.sessionId ? [sessionB.sessionId] : [],
         enabled: !!sessionB?.sessionId
     });
+
+    // Registrar función de exportación PDF para GlobalFiltersBar
+    useEffect(() => {
+        const handleExportPDF = async () => {
+            if (!sessionA?.sessionId || !sessionB?.sessionId || !primaryTimelineData || !comparisonTimelineData) {
+                logger.warn('Comparador: faltan datos para exportar PDF dual');
+                return;
+            }
+
+            const options = getOptions();
+            const safe = (value: any, fallback: string = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
+
+            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
+                const metrics = timelineData?.officialMetrics || {};
+                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    type: e.type || e.tipo || 'N/D',
+                    severity: e.severity || e.severidad || 'leve',
+                    si: Number(e.si ?? e.details?.si ?? 0)
+                }));
+                const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    speed: Number(e.speed ?? e.velocidad ?? 0),
+                    limit: Number(e.speedLimit ?? e.limite ?? 0),
+                    excess: Number((e.speed ?? e.velocidad ?? 0) - (e.speedLimit ?? e.limite ?? 0)),
+                    roadType: e.roadType || e.tipoVia || 'N/D'
+                }));
+                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    action: e.type || 'N/D',
+                    geofenceName: e.geofenceName || 'N/D'
+                }));
+
+                return {
+                    label,
+                    sessionId: session.sessionId,
+                    vehicleName: safe(session.vehicleName),
+                    date: safe(session.date),
+                    startTime: timelineData?.timeline?.[0]?.timestamp || session.date,
+                    endTime: timelineData?.timeline?.[timelineData.timeline.length - 1]?.timestamp || session.date,
+                    duration: safe(metrics?.durationFormatted || metrics?.totalDuration || metrics?.duracionFormateada || 'N/D'),
+                    metrics: {
+                        distance: Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? 0),
+                        durationSeconds: Number(metrics?.totalDurationSeconds ?? metrics?.durationSeconds ?? 0),
+                        avgSpeed: Number(metrics?.avgSpeed ?? 0),
+                        maxSpeed: Number(metrics?.maxSpeed ?? 0),
+                        rotativoPercentage: Number(metrics?.rotativoPercentage ?? 0),
+                        totalEvents: stabilityEvents.length + speedViolations.length + geofenceEvents.length,
+                        stabilityEvents: stabilityEvents.length,
+                        speedViolations: speedViolations.length
+                    },
+                    events: { stabilityEvents, speedViolations, geofenceEvents },
+                    routePoints: (timelineData?.ruta?.puntos || []).map((p: any) => ({ lat: p.lat, lng: p.lon }))
+                };
+            };
+
+            setIsExporting(true);
+            try {
+                const mapImage = options.includeMaps ? await captureComparisonMap() : undefined;
+                await enhancedPDFExportService.generateDualComparatorReport({
+                    sessionA: buildSessionPayload('A', sessionA, primaryTimelineData),
+                    sessionB: buildSessionPayload('B', sessionB, comparisonTimelineData),
+                    mapImage,
+                    exportOptions: options,
+                    generatedAt: new Date()
+                });
+                logger.info('PDF premium del comparador generado exitosamente');
+            } catch (err) {
+                logger.error('Error generando PDF premium del comparador', { error: err });
+                throw err;
+            } finally {
+                setIsExporting(false);
+            }
+        };
+        registerExportFunction(handleExportPDF);
+        return () => unregisterExportFunction();
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
 
     // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)
     const canRenderMap = useMemo(() => {
