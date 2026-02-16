@@ -83,11 +83,12 @@ export const useRouteExportFunction = () => {
 
             // ✅ CORRECCIÓN: Capturar el mapa específico de sesiones usando ID único
             // ✅ CORRECCIÓN: Usar el mismo selector simple que BlackSpotsTab y SpeedAnalysisTab
-            const mapElement = document.querySelector('.leaflet-container');
+            const mapElement = document.querySelector('.comparison-shared-map .leaflet-container') || document.querySelector('.leaflet-container');
 
             logger.info('Buscando elemento del mapa', {
                 hasSessionsRouteMap: !!document.querySelector('#sessions-route-map-container'),
                 hasRouteMapContainer: !!document.querySelector('.route-map-container'),
+                hasComparatorMap: !!document.querySelector('.comparison-shared-map .leaflet-container'),
                 hasLeafletContainer: !!document.querySelector('.leaflet-container'),
                 foundMapElement: !!mapElement,
                 eventDisplayMode
