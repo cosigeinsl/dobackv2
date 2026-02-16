@@ -329,10 +329,6 @@ export class FormacionReportService {
                 }
             }
 
-            const stabilityMeasurements = await prisma.stabilityMeasurement.count({
-                where: { sessionId }
-            });
-
             const gpsPoints = await prisma.gpsMeasurement.findMany({
                 where: { sessionId },
                 select: {
