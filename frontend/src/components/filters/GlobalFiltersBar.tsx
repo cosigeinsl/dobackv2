@@ -14,10 +14,12 @@ import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControl from '@mui/material/FormControl';
+import FormHelperText from '@mui/material/FormHelperText';
 import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
+import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
@@ -126,10 +128,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         location.pathname === '/formacion/visor-operativo';
     // Mostrar botón "Añadir nuevo caso" en la barra del visor operativo (formación)
     const showAddCaseButton = location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo';
-    // "Evaluar sesión" solo org Formación (Demo no tiene Evaluación)
-    const orgName = (user?.organizationName ?? '').toLowerCase();
-    const isFormacionOrg = orgName.includes('formación') || orgName.normalize('NFD').replace(/\p{M}/gu, '').includes('formacion');
-    const showEvaluateButton = showAddCaseButton && isFormacionOrg;
+    // "Evaluar sesión" solo si formación está habilitada para la organización
+    const showEvaluateButton = showAddCaseButton && (user?.formacionHabilitada ?? false);
     // Modo compacto en visor para evitar superposición de iconos por falta de espacio
     const isVisorBar = showVistaToggle || showAddCaseButton;
 
@@ -342,6 +342,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             <Box
                 className="global-filters-bar"
                 component="div"
+                data-tour="filters-bar"
                 sx={{
                     width: '100%',
                     minHeight: '36px',
@@ -458,24 +459,26 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 ))}
                             </Select>
                         </FormControl>
-                        <Button
-                            variant="outlined"
-                            size="small"
-                            onClick={() => setShowSaveDialog(true)}
-                            sx={{
-                                ...commonButtonStyles,
-                                minWidth: '52px',
-                                borderColor: '#10b981',
-                                color: '#10b981',
-                                '&:hover': {
-                                    borderColor: '#059669',
-                                    backgroundColor: '#ecfdf5'
-                                }
-                            }}
-                            startIcon={<SaveIcon sx={{ fontSize: '0.875rem' }} />}
-                        >
-                            Guardar
-                        </Button>
+                        <Tooltip title="Guardar filtros actuales como plantilla">
+                            <Button
+                                variant="outlined"
+                                size="small"
+                                onClick={() => setShowSaveDialog(true)}
+                                sx={{
+                                    ...commonButtonStyles,
+                                    minWidth: '52px',
+                                    borderColor: '#10b981',
+                                    color: '#10b981',
+                                    '&:hover': {
+                                        borderColor: '#059669',
+                                        backgroundColor: '#ecfdf5'
+                                    }
+                                }}
+                                startIcon={<SaveIcon sx={{ fontSize: '0.875rem' }} />}
+                            >
+                                Guardar
+                            </Button>
+                        </Tooltip>
                     </Box>
                 )}
 
@@ -538,100 +541,110 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
                     {/* Autocomplete Vehículos - mismo ancho fijo y estilo que parque */}
                     {!hideVehicles && (
-                        <Autocomplete
-                            className="global-filters-vehicles-autocomplete"
-                            multiple={!singleVehicle}
-                            value={(() => {
-                                const selectedIds = filters.vehicles || [];
-                                if (selectedIds.length === 0) return singleVehicle ? null : [];
-                                const match = (v: any, id: string) =>
-                                    String(v.id) === String(id) || String(v.identifier) === String(id) || String(v.dobackId) === String(id);
-                                if (singleVehicle) {
-                                    return vehicles.find(v => match(v, selectedIds[0])) || { id: selectedIds[0], name: `Vehículo ${selectedIds[0]}`, licensePlate: '' };
-                                }
-                                return selectedIds.map(id =>
-                                    vehicles.find(v => match(v, id)) || { id, name: `Vehículo ${id}`, licensePlate: '' }
-                                );
-                            })()}
-                            options={vehicles}
-                            getOptionLabel={(vehicle: any) => `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
-                            onChange={(_, newValue: any) => {
-                                if (singleVehicle) {
-                                    const v = newValue;
-                                    const id = v ? (v.id ?? v.identifier ?? v.dobackId) : '';
-                                    updateFilters({ vehicles: id ? [id] : [] });
-                                } else {
-                                    const ids = (Array.isArray(newValue) ? newValue : []).map((v: any) => v.id ?? v.identifier ?? v.dobackId).filter(Boolean);
-                                    updateFilters({ vehicles: ids });
-                                }
-                            }}
-                            disableCloseOnSelect
-                            disableClearable
+                        <FormControl
                             size="small"
-                            sx={{
-                                minWidth: '220px',
-                                width: '220px',
-                                flexShrink: 0,
-                                ...commonInputStyles,
-                                '& .MuiOutlinedInput-root': {
-                                    height: '28px',
-                                    minHeight: '28px',
-                                    maxHeight: '28px'
-                                },
-                                '& .MuiAutocomplete-input': {
-                                    minWidth: 0
-                                }
-                            }}
-                            renderTags={(value) => {
-                                if (value.length === 0) return null;
-                                const first = value[0];
-                                const shortName = first.name || first.identifier || String(first.id);
-                                const label = value.length === 1 ? shortName : `${shortName} +${value.length - 1}`;
-                                return (
-                                    <Chip
-                                        size="small"
-                                        label={label}
-                                        onDelete={() => updateFilters({ vehicles: [] })}
-                                        sx={{
-                                            fontSize: '0.75rem',
-                                            fontWeight: 700,
-                                            maxWidth: '100%',
-                                            '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' }
+                            sx={{ minWidth: '220px', flexShrink: 0 }}
+                        >
+                            <Autocomplete
+                                className="global-filters-vehicles-autocomplete"
+                                multiple={!singleVehicle}
+                                value={(() => {
+                                    const selectedIds = filters.vehicles || [];
+                                    if (selectedIds.length === 0) return singleVehicle ? null : [];
+                                    const match = (v: any, id: string) =>
+                                        String(v.id) === String(id) || String(v.identifier) === String(id) || String(v.dobackId) === String(id);
+                                    if (singleVehicle) {
+                                        return vehicles.find(v => match(v, selectedIds[0])) || { id: selectedIds[0], name: `Vehículo ${selectedIds[0]}`, licensePlate: '' };
+                                    }
+                                    return selectedIds.map(id =>
+                                        vehicles.find(v => match(v, id)) || { id, name: `Vehículo ${id}`, licensePlate: '' }
+                                    );
+                                })()}
+                                options={vehicles}
+                                getOptionLabel={(vehicle: any) => `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
+                                onChange={(_, newValue: any) => {
+                                    if (singleVehicle) {
+                                        const v = newValue;
+                                        const id = v ? (v.id ?? v.identifier ?? v.dobackId) : '';
+                                        updateFilters({ vehicles: id ? [id] : [] });
+                                    } else {
+                                        const ids = (Array.isArray(newValue) ? newValue : []).map((v: any) => v.id ?? v.identifier ?? v.dobackId).filter(Boolean);
+                                        updateFilters({ vehicles: ids });
+                                    }
+                                }}
+                                disableCloseOnSelect
+                                disableClearable
+                                size="small"
+                                sx={{
+                                    minWidth: '220px',
+                                    width: '220px',
+                                    flexShrink: 0,
+                                    ...commonInputStyles,
+                                    '& .MuiOutlinedInput-root': {
+                                        height: '28px',
+                                        minHeight: '28px',
+                                        maxHeight: '28px'
+                                    },
+                                    '& .MuiAutocomplete-input': {
+                                        minWidth: 0
+                                    }
+                                }}
+                                renderTags={(value) => {
+                                    if (value.length === 0) return null;
+                                    const first = value[0];
+                                    const shortName = first.name || first.identifier || String(first.id);
+                                    const label = value.length === 1 ? shortName : `${shortName} +${value.length - 1}`;
+                                    return (
+                                        <Chip
+                                            size="small"
+                                            label={label}
+                                            onDelete={() => updateFilters({ vehicles: [] })}
+                                            sx={{
+                                                fontSize: '0.75rem',
+                                                fontWeight: 700,
+                                                maxWidth: '100%',
+                                                '& .MuiChip-label': { overflow: 'hidden', textOverflow: 'ellipsis' }
+                                            }}
+                                        />
+                                    );
+                                }}
+                                slotProps={{
+                                    popper: {
+                                        disablePortal: false,
+                                        sx: { zIndex: 10000 },
+                                        placement: 'bottom-start',
+                                        modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
+                                    },
+                                    paper: {
+                                        sx: {
+                                            zIndex: 10000,
+                                            minWidth: 220,
+                                            maxWidth: 320,
+                                            maxHeight: '70vh',
+                                            backgroundColor: '#ffffff',
+                                            boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
+                                        }
+                                    }
+                                }}
+                                renderInput={(params) => (
+                                    <TextField
+                                        {...params}
+                                        label="Vehículos"
+                                        placeholder={filters.vehicles?.length ? '' : 'Selecciona vehículos para filtrar'}
+                                        InputLabelProps={{ ...params.InputLabelProps, shrink: true }}
+                                        inputProps={{
+                                            ...params.inputProps,
+                                            style: { ...(params.inputProps?.style as object), minWidth: 0 }
                                         }}
                                     />
-                                );
-                            }}
-                            slotProps={{
-                                popper: {
-                                    disablePortal: false,
-                                    sx: { zIndex: 10000 },
-                                    placement: 'bottom-start',
-                                    modifiers: [{ name: 'offset', options: { offset: [0, 4] } }]
-                                },
-                                paper: {
-                                    sx: {
-                                        zIndex: 10000,
-                                        minWidth: 220,
-                                        maxWidth: 320,
-                                        maxHeight: '70vh',
-                                        backgroundColor: '#ffffff',
-                                        boxShadow: '0 4px 6px rgba(0, 0, 0, 0.1)'
-                                    }
-                                }
-                            }}
-                            renderInput={(params) => (
-                                <TextField
-                                    {...params}
-                                    label="Vehículos"
-                                    placeholder={filters.vehicles?.length ? '' : 'Buscar o seleccionar'}
-                                    InputLabelProps={{ ...params.InputLabelProps, shrink: true }}
-                                    inputProps={{
-                                        ...params.inputProps,
-                                        style: { ...(params.inputProps?.style as object), minWidth: 0 }
-                                    }}
-                                />
+                                )}
+                            />
+                            {!filters.vehicles?.length && (
+                                <FormHelperText sx={{ mx: 0, mt: 0.5, fontSize: '0.7rem' }}>
+                                    Selecciona al menos un vehículo para ver datos
+                                </FormHelperText>
                             )}
-                        />
+                        </FormControl>
                     )}
 
                     {/* DatePicker Inicio - con puntos azules en días con sesiones */}
@@ -647,30 +660,30 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 ? { day: renderSessionDay }
                                 : undefined
                         }
-                            slotProps={{
-                                textField: {
-                                    size: 'small',
-                                    sx: {
-                                        ...commonInputStyles,
-                                        minWidth: '118px',
-                                        flexShrink: 0
-                                    }
-                                },
-                                popper: {
-                                    sx: { zIndex: 10000 },
-                                    placement: 'bottom-start'
-                                },
-                                actionBar: {
-                                    actions: ['clear', 'today', 'cancel', 'accept']
+                        slotProps={{
+                            textField: {
+                                size: 'small',
+                                sx: {
+                                    ...commonInputStyles,
+                                    minWidth: '118px',
+                                    flexShrink: 0
                                 }
-                            }}
-                            onChange={(date) => {
-                                if (date) {
-                                    const year = date.getFullYear();
-                                    const month = String(date.getMonth() + 1).padStart(2, '0');
-                                    const day = String(date.getDate()).padStart(2, '0');
-                                    const newStartDate = `${year}-${month}-${day}`;
-                                    logger.info('📅 Cambiando fecha inicio:', { date, newStartDate, currentFilters: filters.dateRange });
+                            },
+                            popper: {
+                                sx: { zIndex: 10000 },
+                                placement: 'bottom-start'
+                            },
+                            actionBar: {
+                                actions: ['clear', 'today', 'cancel', 'accept']
+                            }
+                        }}
+                        onChange={(date) => {
+                            if (date) {
+                                const year = date.getFullYear();
+                                const month = String(date.getMonth() + 1).padStart(2, '0');
+                                const day = String(date.getDate()).padStart(2, '0');
+                                const newStartDate = `${year}-${month}-${day}`;
+                                logger.info('📅 Cambiando fecha inicio:', { date, newStartDate, currentFilters: filters.dateRange });
                                 updateFilters({
                                     dateRange: {
                                         ...filters.dateRange,
@@ -704,22 +717,22 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     : undefined
                             }
                             slotProps={{
-                                    textField: {
-                                        size: 'small',
-                                        sx: {
-                                            ...commonInputStyles,
-                                            minWidth: '118px',
-                                            flexShrink: 0
-                                        }
-                                    },
-                                    popper: {
-                                        sx: { zIndex: 10000 },
-                                        placement: 'bottom-start'
-                                    },
-                                    actionBar: {
-                                        actions: ['clear', 'today', 'cancel', 'accept']
+                                textField: {
+                                    size: 'small',
+                                    sx: {
+                                        ...commonInputStyles,
+                                        minWidth: '118px',
+                                        flexShrink: 0
                                     }
-                                }}
+                                },
+                                popper: {
+                                    sx: { zIndex: 10000 },
+                                    placement: 'bottom-start'
+                                },
+                                actionBar: {
+                                    actions: ['clear', 'today', 'cancel', 'accept']
+                                }
+                            }}
                             onChange={(date) => {
                                 if (date) {
                                     const year = date.getFullYear();
@@ -747,7 +760,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* ✅ GRUPO 3: Acciones (Vista Básica/Avanzada, Limpiar, PDF) - tamaños uniformes */}
+                {/* ✅ GRUPO 3: Acciones (TV Wall, Vista Básica/Avanzada, Limpiar, PDF) - tamaños uniformes */}
                 {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
@@ -757,125 +770,136 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     }}>
                         {/* Botón Vista Básica/Avanzada */}
                         {showVistaToggle && (
-                            <Button
-                                variant={useAdvancedTimeline ? 'contained' : 'outlined'}
-                                size="small"
-                                onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
-                                startIcon={useAdvancedTimeline ? <TableChartIcon sx={{ fontSize: '1rem' }} /> : <ViewTimelineIcon sx={{ fontSize: '1rem' }} />}
-                                sx={{
-                                    ...commonButtonStyles,
-                                    px: 2
-                                }}
-                            >
-                                {useAdvancedTimeline ? 'Vista Básica' : 'Vista Avanzada'}
-                            </Button>
+                            <Tooltip title="Cambiar entre timeline simplificado y vista con HUD 3D">
+                                <Button
+                                    variant={useAdvancedTimeline ? 'contained' : 'outlined'}
+                                    size="small"
+                                    onClick={() => setUseAdvancedTimeline(!useAdvancedTimeline)}
+                                    startIcon={useAdvancedTimeline ? <TableChartIcon sx={{ fontSize: '1rem' }} /> : <ViewTimelineIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        px: 2
+                                    }}
+                                >
+                                    {useAdvancedTimeline ? 'Vista Básica' : 'Vista Avanzada'}
+                                </Button>
+                            </Tooltip>
                         )}
                         {/* Botón Añadir nuevo caso */}
                         {showAddCaseButton && (
-                            <Button
-                                variant="contained"
-                                size="small"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (formacionOptional?.triggerAddCase) {
-                                        formacionOptional.triggerAddCase();
-                                    } else {
-                                        navigate('/formacion/casos');
-                                    }
-                                }}
-                                startIcon={<AddCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
-                                sx={{
-                                    ...commonButtonStyles,
-                                    px: 2,
-                                    backgroundColor: '#2563eb',
-                                    color: 'white',
-                                    '&:hover': { backgroundColor: '#1d4ed8' }
-                                }}
-                            >
-                                Añadir nuevo caso
-                            </Button>
+                            <Tooltip title="Guardar esta sesión como caso de estudio">
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (formacionOptional?.triggerAddCase) {
+                                            formacionOptional.triggerAddCase();
+                                        } else {
+                                            navigate('/formacion/casos');
+                                        }
+                                    }}
+                                    startIcon={<AddCircleOutlineIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        px: 2,
+                                        backgroundColor: '#2563eb',
+                                        color: 'white',
+                                        '&:hover': { backgroundColor: '#1d4ed8' }
+                                    }}
+                                >
+                                    Añadir nuevo caso
+                                </Button>
+                            </Tooltip>
                         )}
                         {/* Botón Evaluar sesión (solo org Formación) */}
                         {showEvaluateButton && (
-                            <Button
-                                variant="contained"
-                                size="small"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    if (formacionOptional?.triggerEvaluate) {
-                                        formacionOptional.triggerEvaluate();
-                                    } else {
-                                        navigate('/formacion/evaluacion');
-                                    }
-                                }}
-                                startIcon={<AssessmentIcon sx={{ fontSize: '1rem' }} />}
-                                sx={{
-                                    ...commonButtonStyles,
-                                    px: 2,
-                                    backgroundColor: '#ea580c',
-                                    color: 'white',
-                                    '&:hover': { backgroundColor: '#c2410c' }
-                                }}
-                            >
-                                Evaluar sesión
-                            </Button>
+                            <Tooltip title="Abrir evaluación de conductor">
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        if (formacionOptional?.triggerEvaluate) {
+                                            formacionOptional.triggerEvaluate();
+                                        } else {
+                                            navigate('/formacion/evaluacion');
+                                        }
+                                    }}
+                                    startIcon={<AssessmentIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        px: 2,
+                                        backgroundColor: '#ea580c',
+                                        color: 'white',
+                                        '&:hover': { backgroundColor: '#c2410c' }
+                                    }}
+                                >
+                                    Evaluar sesión
+                                </Button>
+                            </Tooltip>
                         )}
                         {/* Botón Limpiar todo */}
                         {!hidePDFButton && (
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    logger.info('Limpiando todos los filtros');
-                                    updateFilters({
-                                        vehicles: [],
-                                        dateRange: { start: '', end: '' }
-                                    });
-                                }}
-                                startIcon={<DeleteIcon sx={{ fontSize: '1rem' }} />}
-                                sx={{
-                                    ...commonButtonStyles,
-                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                    minWidth: isVisorBar ? 'auto' : undefined,
-                                    px: isVisorBar ? 1 : 2,
-                                    borderColor: '#ef4444',
-                                    color: '#ef4444',
-                                    '&:hover': { borderColor: '#dc2626', backgroundColor: '#fef2f2' }
-                                }}
-                            >
-                                Limpiar todo
-                            </Button>
+                            <Tooltip title="Borrar vehículos y fechas seleccionados">
+                                <Button
+                                    variant="outlined"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        logger.info('Limpiando todos los filtros');
+                                        updateFilters({
+                                            vehicles: [],
+                                            dateRange: { start: '', end: '' }
+                                        });
+                                    }}
+                                    startIcon={<DeleteIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                        minWidth: isVisorBar ? 'auto' : undefined,
+                                        px: isVisorBar ? 1 : 2,
+                                        borderColor: '#ef4444',
+                                        color: '#ef4444',
+                                        '&:hover': { borderColor: '#dc2626', backgroundColor: '#fef2f2' }
+                                    }}
+                                >
+                                    Limpiar todo
+                                </Button>
+                            </Tooltip>
                         )}
                         {/* Botón PDF */}
                         {!hidePDFButton && (
-                            <Button
-                                variant="outlined"
-                                size="small"
-                                onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
-                                    setShowAdvancedExportModal(true);
-                                }}
-                                disabled={isExporting}
-                                startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
-                                sx={{
-                                    ...commonButtonStyles,
-                                    fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                    minWidth: isVisorBar ? 'auto' : '48px',
-                                    px: isVisorBar ? 1 : 1.5,
-                                    borderColor: '#3b82f6',
-                                    color: '#3b82f6',
-                                    '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
-                                    '&:disabled': { opacity: 0.5 }
-                                }}
-                            >
-                                {isExporting ? '...' : 'PDF'}
-                            </Button>
+                            <Tooltip title="Exportar reporte en PDF">
+                                <Button
+                                    data-tour="export-button"
+                                    variant="outlined"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
+                                        setShowAdvancedExportModal(true);
+                                    }}
+                                    disabled={isExporting}
+                                    startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                        minWidth: isVisorBar ? 'auto' : '48px',
+                                        px: isVisorBar ? 1 : 1.5,
+                                        borderColor: '#3b82f6',
+                                        color: '#3b82f6',
+                                        '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
+                                        '&:disabled': { opacity: 0.5 }
+                                    }}
+                                >
+                                    {isExporting ? '...' : 'PDF'}
+                                </Button>
+                            </Tooltip>
                         )}
 
                         {/* Botón Reportes del Mes - Solo para ADMIN */}

@@ -37,8 +37,8 @@ import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
 import { formatDuration, formatPercentage } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
-import { formatSelectedVehicleLabel } from '../kpi/utils/kpiAnalysis';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
+import { formatSelectedVehicleLabel } from '../kpi/utils/kpiAnalysis';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 
 interface TabPanelProps {
@@ -630,7 +630,7 @@ const EstadosYTiemposTab: React.FC = () => {
             </div>
 
             {/* FILA 1: Gráficos con altura fija - Layout Modular */}
-            <Grid container spacing={2}>
+            <Grid container spacing={2} data-tour="estados-content">
                 <Grid item xs={12} md={6}>
                     <Card sx={{ height: 400, minHeight: 400, border: '1px solid', borderColor: 'divider' }}>
                         <CardContent sx={{ p: 3 }}>

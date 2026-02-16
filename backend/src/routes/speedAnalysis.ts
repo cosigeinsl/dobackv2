@@ -215,8 +215,8 @@ async function getParksFromDB(organizationId: string): Promise<Array<{ lat: numb
                 organizationId,
                 enabled: true,
                 OR: [
-                    { tag: 'PARQUE' },
-                    { tag: 'TALLER' }
+                    { tag: { startsWith: 'PARQUE', mode: 'insensitive' } },
+                    { tag: { equals: 'TALLER', mode: 'insensitive' } }
                 ]
             },
             select: {

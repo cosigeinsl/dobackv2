@@ -248,6 +248,9 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 <Typography variant="body2" color="text.secondary">
                     Cargando datos del timeline...
                 </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ opacity: 0.8 }}>
+                    Cargando datos… Esto puede tardar unos segundos.
+                </Typography>
             </Box>
         );
     }

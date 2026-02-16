@@ -124,6 +124,35 @@ export class EvaluationService {
                 status: params.status
             });
 
+            // Evitar duplicados: una sola evaluación por sesión por organización
+            const existingQuery = `
+                SELECT id FROM evaluations
+                WHERE session_id = $1 AND organization_id = $2
+                LIMIT 1
+            `;
+            const existingResult = await client.query(existingQuery, [params.sessionId, params.organizationId]);
+            if (existingResult.rows.length > 0) {
+                logger.warn('⚠️ Ya existe evaluación para esta sesión, actualizando', {
+                    sessionId: params.sessionId,
+                    existingId: existingResult.rows[0].id
+                });
+                const updateResult = await client.query(
+                    `UPDATE evaluations SET
+                        score = $1, status = $2, event_count = $3, duration = $4,
+                        notes = $5, rating = $6, strong_points = $7, improvement_areas = $8,
+                        vehicle_id = $9, vehicle_name = $10, session_date = $11, updated_at = now()
+                    WHERE id = $12 AND organization_id = $13
+                    RETURNING *`,
+                    [
+                        params.score, params.status, params.eventCount || null, params.duration || null,
+                        params.notes || null, params.rating || null, params.strongPoints || null, params.improvementAreas || null,
+                        params.vehicleId || null, params.vehicleName || null, params.sessionDate || null,
+                        existingResult.rows[0].id, params.organizationId
+                    ]
+                );
+                return this.mapToEvaluation(updateResult.rows[0]);
+            }
+
             const query = `
                 INSERT INTO evaluations (
                     session_id, instructor_id, conductor_id, conductor_name,

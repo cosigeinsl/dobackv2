@@ -1,4 +1,5 @@
 import React from 'react';
+import { shadows, transitions } from '../../../../theme/designTokens';
 
 export interface KPICardProps {
     title: string;
@@ -12,6 +13,9 @@ export interface KPICardProps {
     onClick?: () => void;
     children?: React.ReactNode;
     subtitleInline?: boolean;
+    /** Indicador de tendencia (flecha arriba/abajo) si hay datos históricos */
+    trend?: 'up' | 'down' | 'stable';
+    trendValue?: string;
 }
 
 /**
@@ -28,7 +32,9 @@ export const KPICard: React.FC<KPICardProps> = ({
     formula,
     onClick,
     children,
-    subtitleInline = true
+    subtitleInline = true,
+    trend,
+    trendValue
 }) => {
     const getBackgroundClass = (color: string): string => {
         if (color.includes('red')) return 'bg-red-50 text-red-600';
@@ -98,12 +104,19 @@ export const KPICard: React.FC<KPICardProps> = ({
         return 'border-[3px] border-t-slate-300 border-r-slate-600 border-b-slate-800 border-l-slate-500 shadow-[inset_0_2px_4px_rgba(100,116,139,0.1),0_4px_8px_rgba(100,116,139,0.3)]';
     };
 
+    const trendIcon = trend === 'up' ? '↑' : trend === 'down' ? '↓' : trend === 'stable' ? '→' : null;
+    const trendColor = trend === 'up' ? 'text-green-600' : trend === 'down' ? 'text-red-600' : 'text-slate-500';
+
     return (
         <div
-            className={`${getCardBackgroundClass(colorClass)} p-2.5 rounded-xl ${getBorder3DStyles(colorClass)} transition-all duration-200 min-h-[115px] flex flex-col justify-between shadow-md ${onClick ? 'cursor-pointer hover:shadow-lg hover:-translate-y-0.5' : ''}`}
+            className={`${getCardBackgroundClass(colorClass)} p-2.5 rounded-xl ${getBorder3DStyles(colorClass)} min-h-[115px] flex flex-col justify-between ${onClick ? 'cursor-pointer hover:-translate-y-0.5' : ''}`}
             style={{
-                border: `2px solid ${getBorderColor(colorClass)}`
+                border: `2px solid ${getBorderColor(colorClass)}`,
+                boxShadow: shadows.card,
+                transition: `all ${transitions.card}`,
             }}
+            onMouseEnter={(e) => { e.currentTarget.style.boxShadow = shadows.cardHover; }}
+            onMouseLeave={(e) => { e.currentTarget.style.boxShadow = shadows.card; }}
             onClick={onClick}
         >
             <div className="flex items-center justify-between mb-2">
@@ -111,10 +124,15 @@ export const KPICard: React.FC<KPICardProps> = ({
                     {icon}
                 </div>
                 <div className="text-right">
-                    <p className={`text-2xl font-bold ${colorClass}`}>
+                    <p className={`text-2xl font-bold ${colorClass}`} style={{ transition: `opacity ${transitions.default}` }}>
                         {value}
                     </p>
                     {unit && <span className="text-sm text-slate-500 ml-1">{unit}</span>}
+                    {trendIcon && (
+                        <span className={`block text-xs font-medium mt-0.5 ${trendColor}`}>
+                            {trendIcon} {trendValue}
+                        </span>
+                    )}
                 </div>
             </div>
             <h3 className="text-sm font-semibold text-slate-700">

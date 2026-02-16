@@ -11,12 +11,10 @@ import {
     CircleMarker,
     Tooltip as LeafletTooltip,
     MapContainer,
-    Popup,
-    TileLayer
+    Popup
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
-import { MAP_CONFIG } from '../../config/api';
 import { SEVERITY_COLORS_SPEED } from '../../constants/severityColors';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -30,15 +28,15 @@ import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../..
 import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
 import { SpeedViolation, SpeedViolationRoadType } from '../../types/deviceControl';
-import { PageLoadingMessage } from '../ui/PageLoadingMessage';
+import { getVehicleDisplayName } from '../../utils/displayNames';
 import { formatNumber, formatPercentage, formatTimestamp } from '../../utils/formatters';
 import { normalizeBackendViolations } from '../../utils/kpiTransformers';
 import { logger } from '../../utils/logger';
-import { getVehicleDisplayName } from '../../utils/displayNames';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import { PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../utils/pdfLimits';
 import LocationDisplay from '../LocationDisplay';
 import SpeedViolationPopup from '../SpeedViolationPopup';
+import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 
 /** Generic coordinate validity check: lat ∈ [-90, 90], lng ∈ [-180, 180] */
 const isValidCoordinate = (lat: number, lng: number): boolean => {
@@ -48,10 +46,13 @@ const isValidCoordinate = (lat: number, lng: number): boolean => {
 // ✅ P0 CRÍTICO: Usar componentes compartidos en lugar de duplicados locales
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import { MapControls } from '../maps/MapControls';
+import { MapLayerControl } from '../maps/MapLayerControl';
+import { MapLegend } from '../maps/MapLegend';
 import { MapUpdater } from '../maps/MapUpdater';
 
 interface SpeedAnalysisTabProps {
-    // ✅ P0 CRÍTICO: Props eliminadas, ahora usa useGlobalFilters()
+    /** Modo TV Wall: solo mapa fullscreen */
+    tvWallMode?: boolean;
 }
 
 // ✅ P0 CRÍTICO: MapUpdater movido a componente compartido en components/maps/MapUpdater.tsx
@@ -175,7 +176,7 @@ function generateSpeedAnalysisComment(
 
 // ✅ FASE 4 - PUNTO 8: Usar formateador global de timestamp (eliminada función local duplicada)
 
-const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
+const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false }) => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { anonymize } = useAppMode();
@@ -884,16 +885,30 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
 
 
     if (loading) {
+        if (tvWallMode) {
+            return (
+                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-400">
+                    Cargando excesos de velocidad…
+                </div>
+            );
+        }
         return (
             <PageLoadingMessage
                 message="Preparando análisis de velocidad"
-                subtitle="Cargando excesos y estadísticas por vía…"
+                subtitle="Cargando datos… Esto puede tardar unos segundos."
                 minHeight={280}
             />
         );
     }
 
     if (error) {
+        if (tvWallMode) {
+            return (
+                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-red-400">
+                    Error al cargar datos
+                </div>
+            );
+        }
         return (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 text-red-700">
@@ -916,13 +931,62 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
     }
 
     if (violations.length === 0) {
+        const hasFilters = vehicleIds && vehicleIds.length > 0 && (startDate || endDate);
+        const emptyMsg = !hasFilters
+            ? 'Selecciona al menos un vehículo y un rango de fechas para ver excesos de velocidad.'
+            : 'No hay excesos de velocidad para los filtros seleccionados. Prueba otro rango de fechas o vehículos.';
+        if (tvWallMode) {
+            return (
+                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-400">
+                    {!hasFilters ? 'Selecciona vehículo y fechas para ver excesos de velocidad' : 'No hay excesos de velocidad para mostrar'}
+                </div>
+            );
+        }
         return (
             <div className="min-h-full bg-slate-50 p-6">
                 <div className="mb-4">
                     <SelectedFiltersBar
-                        emptyStateMessage="Sin excesos de velocidad. No se detectaron excesos para los filtros seleccionados. Prueba otro rango de fechas o vehículos."
+                        emptyStateMessage={emptyMsg}
                     />
                 </div>
+            </div>
+        );
+    }
+
+    if (tvWallMode) {
+        return (
+            <div className="h-full w-full" data-tour="velocidad-mapa">
+                <MapContainer
+                    center={mapCenter}
+                    zoom={mapZoom}
+                    className="h-full w-full"
+                    style={{ height: '100%', width: '100%' }}
+                    zoomControl={true}
+                    ref={mapRef}
+                    key={`map-tvwall-${mapCenter[0]}-${mapCenter[1]}`}
+                >
+                    <MapLayerControl />
+                    <MapUpdater center={mapCenter} zoom={mapZoom} />
+                    <MapLegend />
+                    <MarkerClusterGroup
+                        chunkedLoading
+                        zoomToBoundsOnClick={false}
+                        spiderfyOnMaxZoom={true}
+                        maxClusterRadius={80}
+                    >
+                        {violations
+                            .filter((v) => isValidCoordinate(v.lat, v.lng))
+                            .map((violation) => (
+                                <ViolationMarker
+                                    key={`violation-${violation.id}`}
+                                    violation={violation}
+                                    getViolationColor={getViolationColor}
+                                    getRoadTypeText={getRoadTypeText}
+                                    vehicleDisplayName={getViolationVehicleDisplayName(violation)}
+                                />
+                            ))}
+                    </MarkerClusterGroup>
+                </MapContainer>
             </div>
         );
     }
@@ -935,7 +999,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             </div>
 
             {/* Filtros (mismo lenguaje visual que Panel de Control y Puntos Negros) */}
-            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-4">
+            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-4" data-tour="velocidad-filters">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de rotativo */}
                     <div>
@@ -1091,7 +1155,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
             {/* Grid de mapa y ranking (mismo lenguaje visual que Panel de Control) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ minHeight: '600px' }}>
                 {/* Mapa de calor con clustering */}
-                <div className="lg:col-span-2">
+                <div className="lg:col-span-2" data-tour="velocidad-mapa">
                     <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
                         <div className="flex items-center gap-2 mb-3 px-4 py-3 rounded-t-lg text-white text-sm font-semibold uppercase tracking-wide" style={{ backgroundColor: '#1e3a8a' }}>
                             <MapIcon className="h-4 w-4 text-white" />
@@ -1130,17 +1194,14 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                                 ref={mapRef}
                                 key={`map-${mapCenter[0]}-${mapCenter[1]}`}
                             >
-                                <TileLayer
-                                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`}
-                                    attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
-                                />
-
+                                <MapLayerControl />
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
                                 <MapControls
                                     onFullscreen={handleFullscreen}
                                     isFullscreen={isFullscreen}
                                     onResetView={handleResetView}
                                 />
+                                <MapLegend />
 
                                 {/* Excesos con clustering */}
                                 <MarkerClusterGroup
@@ -1177,7 +1238,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = () => {
                 </div>
 
                 {/* Ranking de tramos con excesos */}
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1" data-tour="velocidad-ranking">
                     <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
                         <div className="mb-3 flex-shrink-0">
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>

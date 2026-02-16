@@ -183,6 +183,19 @@ class ApiService {
                 }
 
                 if (error.response?.status === 401) {
+                    // Nota: si no hay refresh token, evitar ciclo 401->refresh->401 y forzar re-login.
+                    const authSvc = await getAuthService();
+                    const hasRefreshToken = Boolean(authSvc.getRefreshToken());
+
+                    if (!hasRefreshToken) {
+                        logger.warn('401 recibido sin refresh token disponible; cerrando sesión', {
+                            url: originalRequest.url
+                        });
+                        this.processQueue(new Error('No hay refresh token disponible'), null);
+                        this.redirectToLogin();
+                        return Promise.reject(error);
+                    }
+
                     // Si ya estamos refrescando el token, encolar esta petición para procesarla después
                     if (this.isRefreshing) {
                         if (import.meta.env.DEV) {
@@ -204,7 +217,6 @@ class ApiService {
                     this.isRefreshing = true;
 
                     try {
-                        const authSvc = await getAuthService();
                         await authSvc.refreshToken();
                         const token = this.authToken ?? tokenStore.getToken();
 
@@ -349,6 +361,21 @@ class ApiService {
     }
 
 
+
+    /**
+     * GET que devuelve blob (para descargas). Usa el mismo interceptor que añade Bearer token.
+     */
+    async getBlob(url: string, config?: AxiosRequestConfig): Promise<{ ok: boolean; status: number; blob: Blob }> {
+        const response = await this.api.get<Blob>(url, {
+            ...config,
+            responseType: 'blob'
+        });
+        return {
+            ok: response.status >= 200 && response.status < 300,
+            status: response.status,
+            blob: response.data
+        };
+    }
 
     async get<T>(url: string, config?: AxiosRequestConfig): Promise<ApiResponse<T>> {
         try {

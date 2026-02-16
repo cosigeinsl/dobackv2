@@ -4,12 +4,26 @@
 
 @layer base {
   :root {
-    --color-primary: #1e40af;
-    --color-secondary: #9333ea;
-    --color-success: #16a34a;
+    /* Design tokens - alineados con frontend/src/theme/designTokens.ts */
+    --color-primary: #1976d2;
+    --color-secondary: #dc004e;
+    --color-success: #22c55e;
     --color-danger: #dc2626;
-    --color-warning: #d97706;
-    --color-info: #0891b2;
+    --color-warning: #f59e0b;
+    --color-info: #2196f3;
+    --severity-grave: #dc2626;
+    --severity-moderada: #f59e0b;
+    --severity-leve: #22c55e;
+    --spacing-xs: 4px;
+    --spacing-sm: 8px;
+    --spacing-md: 16px;
+    --spacing-lg: 24px;
+    --spacing-xl: 32px;
+    --shadow-card: 0 2px 4px rgba(0,0,0,0.1);
+    --shadow-card-hover: 0 4px 12px rgba(0,0,0,0.15);
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 12px;
   }
 
   html {

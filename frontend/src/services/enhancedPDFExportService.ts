@@ -2711,6 +2711,12 @@ class EnhancedPDFExportService {
                 }
             }
 
+            // ✅ NARRATIVAS: Resumen del día y salidas (expandir Narrativas antes de exportar para incluirlas)
+            const narrativas = routeData.narrativas as { resumenDia?: string[]; salidas?: Array<{ numero: number; titulo: string; horaInicio: string; horaFin: string; duracionMinutos: number; distanciaKm: number; intervenciones?: Array<{ hora: string; ubicacion: string; duracionMinutos: number }>; segmentos?: Array<{ tipo: string; tipoNombre: string; horaInicio: string; horaFin: string; duracionSegundos: number; distanciaMetros: number; rotativoOn: boolean }>; timeline?: string[] }>; totalSalidas?: number; totalIntervenciones?: number } | undefined;
+            if (narrativas && (narrativas.resumenDia?.length || narrativas.salidas?.length)) {
+                yPosition = this.renderNarrativasSection(pdf, narrativas, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+            }
+
             // ✅ CORRECCIÓN: ANÁLISIS DE CADA SALIDA - Página separada por sesión
             if (routeData.dailyMode && routeData.sessionAnalyses && routeData.sessionAnalyses.length > 0) {
                 // Primero: Página de resumen general
@@ -3304,6 +3310,125 @@ class EnhancedPDFExportService {
 
             yPosition += rowHeight;
         });
+
+        return yPosition;
+    }
+
+    /**
+     * ✅ Renderiza sección de narrativas (resumen del día y salidas con intervenciones)
+     */
+    private renderNarrativasSection(
+        pdf: jsPDF,
+        narrativas: { resumenDia?: string[]; salidas?: Array<{ numero: number; titulo: string; horaInicio: string; horaFin: string; duracionMinutos: number; distanciaKm: number; intervenciones?: Array<{ hora: string; ubicacion: string; duracionMinutos: number }>; segmentos?: Array<{ tipo: string; tipoNombre: string; horaInicio: string; horaFin: string; duracionSegundos: number; distanciaMetros: number; rotativoOn: boolean }>; timeline?: string[] }>; totalSalidas?: number; totalIntervenciones?: number },
+        margin: number,
+        contentWidth: number,
+        yPosition: number,
+        checkPageBreak: (height: number) => boolean,
+        pageHeight: number
+    ): number {
+        const lineHeight = 5;
+        const sectionGap = 8;
+
+        checkPageBreak(80);
+        yPosition = renderSectionHeader(pdf, 'NARRATIVAS DEL DÍA', margin, contentWidth, yPosition, this.colors.info, pdfTheme);
+
+        pdf.setFontSize(9);
+        pdf.setTextColor(...this.colors.secondary);
+        const totalSalidas = narrativas.totalSalidas ?? narrativas.salidas?.length ?? 0;
+        const totalIntervenciones = narrativas.totalIntervenciones ?? narrativas.salidas?.reduce((sum, s) => sum + (s.intervenciones?.length ?? 0), 0) ?? 0;
+        pdf.text(`Resumen: ${totalSalidas} salida(s), ${totalIntervenciones} intervención(es)`, margin, yPosition);
+        yPosition += lineHeight + sectionGap;
+
+        // Resumen del día
+        if (narrativas.resumenDia && narrativas.resumenDia.length > 0) {
+            checkPageBreak(30);
+            pdf.setFontSize(10);
+            pdf.setTextColor(...this.colors.text);
+            pdf.setFont('helvetica', 'bold');
+            pdf.text('Resumen del día:', margin, yPosition);
+            yPosition += lineHeight + 2;
+
+            pdf.setFont('helvetica', 'normal');
+            pdf.setFontSize(9);
+            for (const line of narrativas.resumenDia) {
+                checkPageBreak(lineHeight + 2);
+                const wrapped = this.wrapText(line, contentWidth - 4, pdf);
+                for (const w of wrapped) {
+                    pdf.setTextColor(...this.colors.text);
+                    pdf.text(w, margin + 3, yPosition);
+                    yPosition += lineHeight;
+                }
+                yPosition += 2;
+            }
+            yPosition += sectionGap;
+        }
+
+        // Salidas con intervenciones y segmentos
+        if (narrativas.salidas && narrativas.salidas.length > 0) {
+            for (const salida of narrativas.salidas) {
+                checkPageBreak(50);
+                pdf.setFillColor(...this.colors.light);
+                pdf.roundedRect(margin, yPosition, contentWidth, 8, 2, 2, 'F');
+                pdf.setFontSize(10);
+                pdf.setTextColor(...this.colors.primary);
+                pdf.setFont('helvetica', 'bold');
+                const titulo = (salida.titulo || `Salida ${salida.numero}`).substring(0, 80);
+                pdf.text(titulo, margin + 4, yPosition + 5);
+                pdf.setFont('helvetica', 'normal');
+                pdf.setFontSize(8);
+                pdf.setTextColor(...this.colors.secondary);
+                pdf.text(`${salida.horaInicio} - ${salida.horaFin} · ${salida.duracionMinutos} min · ${salida.distanciaKm?.toFixed(2) ?? '—'} km`, margin + 4, yPosition + 7);
+                yPosition += 12;
+
+                if (salida.intervenciones && salida.intervenciones.length > 0) {
+                    pdf.setFontSize(9);
+                    pdf.setTextColor(...this.colors.text);
+                    for (const interv of salida.intervenciones) {
+                        checkPageBreak(lineHeight + 2);
+                        const loc = (interv.ubicacion || 'Ubicación desconocida').length > 60 ? interv.ubicacion.substring(0, 58) + '...' : interv.ubicacion;
+                        pdf.text(`• ${interv.hora} - ${loc} (${interv.duracionMinutos} min)`, margin + 4, yPosition);
+                        yPosition += lineHeight + 1;
+                    }
+                    yPosition += 4;
+                }
+
+                if (salida.segmentos && salida.segmentos.length > 0) {
+                    pdf.setFontSize(8);
+                    pdf.setTextColor(...this.colors.secondary);
+                    for (const seg of salida.segmentos.slice(0, 10)) {
+                        checkPageBreak(lineHeight + 1);
+                        const rot = seg.rotativoOn ? ' [rotativo]' : '';
+                        pdf.text(`  ${seg.tipoNombre}: ${seg.horaInicio}-${seg.horaFin} · ${(seg.distanciaMetros / 1000).toFixed(2)} km${rot}`, margin + 4, yPosition);
+                        yPosition += lineHeight;
+                    }
+                    if (salida.segmentos.length > 10) {
+                        pdf.text(`  ... y ${salida.segmentos.length - 10} segmentos más`, margin + 4, yPosition);
+                        yPosition += lineHeight;
+                    }
+                    yPosition += 4;
+                }
+
+                if (salida.timeline && salida.timeline.length > 0) {
+                    for (const t of salida.timeline.slice(0, 5)) {
+                        checkPageBreak(lineHeight + 1);
+                        const wrapped = this.wrapText(t, contentWidth - 8, pdf);
+                        for (const w of wrapped) {
+                            pdf.setTextColor(...this.colors.text);
+                            pdf.text('  ' + w, margin + 4, yPosition);
+                            yPosition += lineHeight;
+                        }
+                    }
+                    if (salida.timeline.length > 5) {
+                        pdf.setTextColor(...this.colors.secondary);
+                        pdf.text(`  ... y ${salida.timeline.length - 5} líneas más`, margin + 4, yPosition);
+                        yPosition += lineHeight;
+                    }
+                    yPosition += sectionGap;
+                }
+
+                yPosition += sectionGap;
+            }
+        }
 
         return yPosition;
     }
