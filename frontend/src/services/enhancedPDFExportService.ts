@@ -4338,10 +4338,10 @@ class EnhancedPDFExportService {
         if (includeKPIs) {
             addSectionTitle('KPIs comparativos');
             drawSimpleTable(['Métrica', 'Sesión A', 'Sesión B'], kpiRows, [contentWidth * 0.34, contentWidth * 0.33, contentWidth * 0.33]);
-        }
 
-        addSectionTitle('Matriz de ganadores por KPI');
-        drawSimpleTable(['KPI', 'Sesión A', 'Sesión B', 'Mejor resultado'], winnerRows, [contentWidth * 0.31, contentWidth * 0.23, contentWidth * 0.23, contentWidth * 0.23]);
+            addSectionTitle('Matriz de ganadores por KPI');
+            drawSimpleTable(['KPI', 'Sesión A', 'Sesión B', 'Mejor resultado'], winnerRows, [contentWidth * 0.31, contentWidth * 0.23, contentWidth * 0.23, contentWidth * 0.23]);
+        }
 
         if (includeCharts) {
             drawBarComparisonChart();
