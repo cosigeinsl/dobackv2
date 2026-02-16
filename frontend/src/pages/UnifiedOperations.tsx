@@ -10,7 +10,7 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { Suspense, lazy, useEffect, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { OptimizedLoadingSpinner } from '../components/ui/OptimizedLoadingSpinner';
 import { useAuth } from '../hooks/useAuth';
@@ -45,33 +45,42 @@ const TabPanel = React.memo<TabPanelProps>(({ children, value, index }) => {
 
 TabPanel.displayName = 'TabPanel';
 
+// Rutas amigables por tab
+const OPERATIONS_TAB_ROUTES: Record<number, string> = {
+    0: '/operations/eventos',
+    1: '/operations/alertas',
+    2: '/operations/mantenimiento',
+    3: '/operations/ingestion',
+};
+const OPERATIONS_PATH_TO_TAB: Record<string, number> = {
+    '/operations': 0,
+    '/operations/eventos': 0,
+    '/operations/alertas': 1,
+    '/operations/mantenimiento': 2,
+    '/operations/ingestion': 3,
+};
+
 /**
  * Módulo Operaciones - Unifica Eventos, Alertas y Mantenimiento
  * Según estructura V3: Un solo módulo con pestañas internas
  */
 const UnifiedOperations: React.FC = () => {
     const theme = useTheme();
+    const location = useLocation();
+    const navigate = useNavigate();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const [searchParams, setSearchParams] = useSearchParams();
-    const [currentTab, setCurrentTab] = useState(0);
+    const pathTab = OPERATIONS_PATH_TO_TAB[location.pathname] ?? 0;
+    const [currentTab, setCurrentTab] = useState(pathTab);
     const { user } = useAuth();
 
-    // Leer pestaña inicial desde parámetros de query
     useEffect(() => {
-        const tabParam = searchParams.get('tab');
-        if (tabParam) {
-            const tabIndex = parseInt(tabParam, 10);
-            if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 3) {
-                setCurrentTab(tabIndex);
-                logger.info(`[UnifiedOperations] Pestaña inicial desde query: ${tabIndex}`);
-            }
-        }
-    }, [searchParams]);
+        setCurrentTab(pathTab);
+    }, [pathTab]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
-        // Actualizar URL con la nueva pestaña
-        setSearchParams({ tab: newValue.toString() });
+        const route = OPERATIONS_TAB_ROUTES[newValue] ?? '/operations';
+        navigate(route, { replace: true });
         logger.info(`[UnifiedOperations] Cambio a pestaña: ${newValue}`);
     };
 

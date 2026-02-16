@@ -3,7 +3,7 @@
  */
 
 import { useCallback, useState } from 'react';
-import { FORMATION_REPORT_ENDPOINTS } from '../config/api';
+import { API_CONFIG, FORMATION_REPORT_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -78,13 +78,23 @@ export const useFormacionReport = (): UseFormacionReportResult => {
                 size: response.data.size
             });
 
-            // Descargar archivo automáticamente
+            // Descargar archivo usando apiService para enviar Bearer token (el backend requiere Authorization header)
+            const baseUrl = API_CONFIG.BASE_URL || '';
+            const downloadUrl = response.data.downloadUrl.startsWith('http')
+                ? response.data.downloadUrl
+                : `${baseUrl}${response.data.downloadUrl}`;
+            const downloadFileName = `informe-formacion-${type}-${Date.now()}.${format === 'word' ? 'docx' : 'pdf'}`;
+            const blobRes = await apiService.getBlob(downloadUrl);
+            if (!blobRes.ok) throw new Error(`Error descargando archivo: ${blobRes.status}`);
+            const blob = blobRes.blob;
+            const blobUrl = URL.createObjectURL(blob);
             const link = document.createElement('a');
-            link.href = response.data.downloadUrl;
-            link.download = `informe-formacion-${type}-${Date.now()}.${format === 'word' ? 'docx' : 'pdf'}`;
+            link.href = blobUrl;
+            link.download = downloadFileName;
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            URL.revokeObjectURL(blobUrl);
 
             return response.data;
         } catch (err: any) {

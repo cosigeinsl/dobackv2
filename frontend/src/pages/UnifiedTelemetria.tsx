@@ -38,7 +38,7 @@ import { styled } from '@mui/material/styles';
 import { useQueryClient } from '@tanstack/react-query';
 import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import VehicleSelector from '../components/VehicleSelector';
 import { useAuth } from '../contexts/AuthContext';
@@ -49,6 +49,23 @@ import { useSessionsData } from '../hooks/useUnifiedDataLoader';
 import { apiService } from '../services/api';
 import { Alarm, EventDTO, ExportOptions, TelemetryFilters, TelemetryPointDTO, TelemetrySessionDTO, Vehicle } from '../types/telemetry';
 import { logger } from '../utils/logger';
+
+// Rutas amigables por tab
+const TELEMETRY_TAB_ROUTES: Record<number, string> = {
+    0: '/telemetry/tiempo-real',
+    1: '/telemetry/mapa',
+    2: '/telemetry/comparador',
+    3: '/telemetry/replay',
+    4: '/telemetry/metricas',
+};
+const TELEMETRY_PATH_TO_TAB: Record<string, number> = {
+    '/telemetry': 0,
+    '/telemetry/tiempo-real': 0,
+    '/telemetry/mapa': 1,
+    '/telemetry/comparador': 2,
+    '/telemetry/replay': 3,
+    '/telemetry/metricas': 4,
+};
 
 // Importaciones lazy para componentes pesados
 const TelemetryMapAdvanced = lazy(() => import('../components/telemetry/TelemetryMapAdvanced'));
@@ -133,7 +150,9 @@ const UnifiedTelemetria: React.FC = () => {
     const [telemetryData, setTelemetryData] = useState<TelemetrySessionDTO | null>(null);
     const [loading, setLoading] = useState<boolean>(false);
     const [error, setError] = useState<string>('');
-    const [currentTab, setCurrentTab] = useState(0);
+    const location = useLocation();
+    const pathTab = TELEMETRY_PATH_TO_TAB[location.pathname] ?? 0;
+    const [currentTab, setCurrentTab] = useState(pathTab);
 
     // Limpiar localStorage al inicializar para evitar conflictos
     useEffect(() => {
@@ -378,8 +397,14 @@ const UnifiedTelemetria: React.FC = () => {
         setError('');
     };
 
-    const handleTabChange = (event: React.SyntheticEvent, newValue: number) => {
+    useEffect(() => {
+        setCurrentTab(pathTab);
+    }, [pathTab]);
+
+    const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setCurrentTab(newValue);
+        const route = TELEMETRY_TAB_ROUTES[newValue] ?? '/telemetry';
+        navigate(route, { replace: true });
     };
 
 
