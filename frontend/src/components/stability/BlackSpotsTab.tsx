@@ -10,12 +10,10 @@ import {
     CircleMarker,
     Tooltip as LeafletTooltip,
     MapContainer,
-    Popup,
-    TileLayer
+    Popup
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
 import { FixedSizeList } from 'react-window';
-import { MAP_CONFIG } from '../../config/api';
 import { SEVERITY_COLORS_STABILITY } from '../../constants/severityColors';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -31,7 +29,6 @@ import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 import { getVehicleParkCenter } from '../../utils/mapHelpers';
 import { PDF_BLACKSPOT_LIMITS } from '../../utils/pdfLimits';
-import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
 import EventDetailsModal from '../EventDetailsModal';
@@ -39,9 +36,12 @@ import SelectedFiltersBar from '../filters/SelectedFiltersBar';
 import { formatSelectedVehicleLabel } from '../kpi/utils/kpiAnalysis';
 import LocationDisplay from '../LocationDisplay';
 import { MapControls } from '../maps/MapControls';
+import { MapLayerControl } from '../maps/MapLayerControl';
+import { MapLegend } from '../maps/MapLegend';
 import { MapUpdater } from '../maps/MapUpdater';
 import StabilityEventDetailModal from '../StabilityEventDetailModal';
 import StabilityEventPopup from '../StabilityEventPopup';
+import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 
 /** Helper to satisfy ReactNode type when component return type is inferred as unknown */
 function toReactNode(x: unknown): React.ReactNode {
@@ -57,6 +57,8 @@ const isValidCoordinate = (lat: number, lng: number): boolean =>
 
 interface BlackSpotsTabProps {
     onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
+    /** Modo TV Wall: solo mapa fullscreen */
+    tvWallMode?: boolean;
 }
 
 type FiltersSnapshot = {
@@ -118,7 +120,8 @@ function generateBlackSpotsAnalysisComment(
 }
 
 const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
-    onDataLoaded
+    onDataLoaded,
+    tvWallMode = false
 }) => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
@@ -1268,16 +1271,30 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
 
     if (loading) {
+        if (tvWallMode) {
+            return (
+                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-400">
+                    Cargando puntos negros…
+                </div>
+            );
+        }
         return (
             <PageLoadingMessage
                 message="Preparando análisis de puntos negros"
-                subtitle="Agrupando eventos por ubicación y severidad…"
+                subtitle="Cargando datos… Esto puede tardar unos segundos."
                 minHeight={280}
             />
         );
     }
 
     if (error) {
+        if (tvWallMode) {
+            return (
+                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-red-400">
+                    Error al cargar datos
+                </div>
+            );
+        }
         return (
             <div className="bg-red-50 border border-red-200 rounded-lg p-4">
                 <div className="flex items-center gap-2 text-red-700">
@@ -1290,10 +1307,38 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         );
     }
 
+    if (tvWallMode) {
+        return (
+            <div className="h-full w-full" data-tour="puntos-mapa">
+                <MapContainer
+                    center={mapCenter}
+                    zoom={mapZoom}
+                    className="h-full w-full"
+                    style={{ height: '100%', width: '100%' }}
+                    zoomControl={true}
+                    ref={mapRef}
+                    key={`map-tvwall-${mapCenter[0]}-${mapCenter[1]}`}
+                >
+                    <MapLayerControl />
+                    <MapUpdater center={mapCenter} zoom={mapZoom} />
+                    <MapLegend />
+                    <MarkerClusterGroup
+                        chunkedLoading
+                        zoomToBoundsOnClick={false}
+                        spiderfyOnMaxZoom={true}
+                        maxClusterRadius={80}
+                    >
+                        {mapMarkers}
+                    </MarkerClusterGroup>
+                </MapContainer>
+            </div>
+        );
+    }
+
     return (
         <div className="min-h-full bg-slate-50 p-6">
             {/* Filtros - Unificados (mismo lenguaje visual que Panel de Control) */}
-            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mx-0 mb-4">
+            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mx-0 mb-4" data-tour="puntos-filters">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de severidad */}
                     <div>
@@ -1401,7 +1446,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             <div className="mb-4">
                 <SelectedFiltersBar
                     emptyStateMessage={!loading && clusters.length === 0 && stats.totalEvents === 0
-                        ? 'Sin datos. Elige un vehículo y un rango de fechas para ver puntos negros.'
+                        ? 'Selecciona al menos un vehículo y un rango de fechas para ver puntos negros.'
                         : undefined}
                 />
             </div>
@@ -1506,7 +1551,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             {/* Grid de mapa y ranking (misma estética que Sesiones) */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6" style={{ minHeight: '600px' }}>
                 {/* Mapa de calor con clustering */}
-                <div className="lg:col-span-2">
+                <div className="lg:col-span-2" data-tour="puntos-mapa">
                     <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
                         <div className="flex items-center gap-2 mb-3 px-4 py-3 rounded-t-lg text-white text-sm font-semibold uppercase tracking-wide" style={{ backgroundColor: '#1e3a8a' }}>
                             <MapIcon className="h-4 w-4 text-white" />
@@ -1544,17 +1589,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 ref={mapRef}
                                 key={`map-${mapCenter[0]}-${mapCenter[1]}`}
                             >
-                                <TileLayer
-                                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`}
-                                    attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
-                                />
-
+                                <MapLayerControl />
                                 <MapUpdater center={mapCenter} zoom={mapZoom} />
                                 <MapControls
                                     onFullscreen={handleFullscreen}
                                     isFullscreen={isFullscreen}
                                     onResetView={handleResetView}
                                 />
+                                <MapLegend />
 
                                 {/* Eventos individuales con MarkerClusterGroup - Igual que velocidad */}
                                 <MarkerClusterGroup
@@ -1571,7 +1613,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 </div>
 
                 {/* Ranking de zonas críticas (misma estética que Sesiones) */}
-                <div className="lg:col-span-1">
+                <div className="lg:col-span-1" data-tour="puntos-ranking">
                     <div className="rounded-lg border border-slate-100 bg-white p-4 h-full flex flex-col shadow-[0_1px_3px_rgba(0,0,0,0.06)]" style={{ minHeight: '600px' }}>
                         <div className="mb-3 flex-shrink-0">
                             <h3 className="text-sm font-semibold uppercase tracking-wide text-white px-4 py-3 rounded-t-lg" style={{ backgroundColor: '#1e3a8a' }}>
@@ -1740,7 +1782,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         </div>
                         <div className="flex-1 overflow-y-auto p-4">
                             <div className="space-y-3">
-                                {getIncidentsByCategory(expandedCategory).map((incident: { id?: string; lat?: number; lng?: number; severity_counts?: Record<string, number>; [key: string]: unknown }, index: number) => (
+                                {getIncidentsByCategory(expandedCategory).map((incident: { id?: string; lat?: number; lng?: number; severity_counts?: Record<string, number>;[key: string]: unknown }, index: number) => (
                                     <div
                                         key={`incident-${index}`}
                                         className="border border-slate-200 rounded-xl p-4 cursor-pointer hover:shadow-md transition-all"
