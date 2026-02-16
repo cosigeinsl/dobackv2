@@ -3803,6 +3803,11 @@ class EnhancedPDFExportService {
         const bottomReserved = 18;
         const contentWidth = pageWidth - margin * 2;
         const options = data.exportOptions || {} as PDFExportOptions;
+        const includeKPIs = options.includeKPIs !== false;
+        const includeCharts = options.includeCharts !== false;
+        const includeEvents = options.includeEvents !== false;
+        const includeTables = options.includeTables !== false;
+        const includeAllEvents = options.includeAllEvents === true;
 
         const safeText = (value?: string) => {
             if (!value || typeof value !== 'string') return 'N/D';
@@ -4139,6 +4144,7 @@ class EnhancedPDFExportService {
         };
 
         const capStability = (events: Array<{ timestamp: string; type: string; severity: string; si?: number }>) => {
+            if (includeAllEvents) return events;
             const graves = events.filter(e => (e.severity || '').toLowerCase() === 'grave').slice(0, 50);
             const moderadas = events.filter(e => (e.severity || '').toLowerCase() === 'moderada').slice(0, 50);
             const leves = events.filter(e => !['grave', 'moderada'].includes((e.severity || '').toLowerCase())).slice(0, 20);
@@ -4241,7 +4247,8 @@ class EnhancedPDFExportService {
                 (session.events.stabilityEvents || []).length
             );
 
-            const speedSorted = sortSpeed(session.events.speedViolations || []).slice(0, 120);
+            const speedSortedBase = sortSpeed(session.events.speedViolations || []);
+            const speedSorted = includeAllEvents ? speedSortedBase : speedSortedBase.slice(0, 120);
             drawEventTable(
                 `Excesos de Velocidad - Sesión ${session.label}`,
                 ['Fecha/Hora', 'Velocidad', 'Límite', 'Exceso', 'Tipo vía'],
@@ -4255,7 +4262,8 @@ class EnhancedPDFExportService {
                 (session.events.speedViolations || []).length
             );
 
-            const geofenceSorted = sortGeofence(session.events.geofenceEvents || []).slice(0, 120);
+            const geofenceSortedBase = sortGeofence(session.events.geofenceEvents || []);
+            const geofenceSorted = includeAllEvents ? geofenceSortedBase : geofenceSortedBase.slice(0, 120);
             drawEventTable(
                 `Geocercas - Sesión ${session.label}`,
                 ['Fecha/Hora', 'Acción', 'Geocerca', 'Detalle'],
@@ -4280,10 +4288,12 @@ class EnhancedPDFExportService {
         drawSessionCard(data.sessionB, margin + cardWidth + cardsGap, cardWidth);
         y += 50;
 
-        addSectionTitle('KPIs comparativos');
-        drawSimpleTable(['Métrica', 'Sesión A', 'Sesión B'], kpiRows, [contentWidth * 0.34, contentWidth * 0.33, contentWidth * 0.33]);
+        if (includeKPIs) {
+            addSectionTitle('KPIs comparativos');
+            drawSimpleTable(['Métrica', 'Sesión A', 'Sesión B'], kpiRows, [contentWidth * 0.34, contentWidth * 0.33, contentWidth * 0.33]);
+        }
 
-        if (options.includeCharts !== false) {
+        if (includeCharts) {
             drawBarComparisonChart();
         }
 
@@ -4294,7 +4304,7 @@ class EnhancedPDFExportService {
         addBullets(buildRecommendations());
 
         // Página 2+: Mapa y eventos (según opciones)
-        if (options.includeMaps !== false || options.includeEvents !== false) {
+        if (options.includeMaps !== false || includeEvents) {
             pdf.addPage();
             y = margin;
         }
@@ -4303,9 +4313,15 @@ class EnhancedPDFExportService {
             drawMapSection();
         }
 
-        if (options.includeEvents !== false) {
+        if (includeEvents && includeTables) {
             addSessionEvents(data.sessionA);
             addSessionEvents(data.sessionB);
+        } else if (includeEvents && !includeTables) {
+            addSectionTitle('Resumen de eventos (tablas deshabilitadas)');
+            addBullets([
+                `Sesión A: ${data.sessionA.metrics.totalEvents || 0} eventos (Estabilidad: ${data.sessionA.metrics.stabilityEvents || 0}, Velocidad: ${data.sessionA.metrics.speedViolations || 0}, Geocercas: ${(data.sessionA.events.geofenceEvents || []).length})`,
+                `Sesión B: ${data.sessionB.metrics.totalEvents || 0} eventos (Estabilidad: ${data.sessionB.metrics.stabilityEvents || 0}, Velocidad: ${data.sessionB.metrics.speedViolations || 0}, Geocercas: ${(data.sessionB.events.geofenceEvents || []).length})`
+            ]);
         }
 
         // Footer global
