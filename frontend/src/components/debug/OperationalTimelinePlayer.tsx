@@ -946,6 +946,10 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     useEffect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if (timeline.length === 0) return;
+            // Ignorar si el usuario está escribiendo en un input/textarea (ej. modal Evaluar sesión)
+            if (event.target instanceof HTMLInputElement || event.target instanceof HTMLTextAreaElement) {
+                return;
+            }
 
             switch (event.key) {
                 case ' ': // Espacio para Play/Pause

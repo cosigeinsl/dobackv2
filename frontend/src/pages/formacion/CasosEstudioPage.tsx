@@ -791,7 +791,7 @@ export const CasosEstudioPage: React.FC = () => {
                     </Alert>
                 ) : (
                     <>
-                        <Grid container spacing={2}>
+                        <Grid container spacing={2} data-tour="casos-list">
                             {paginatedCases.map((caseStudy) => {
                                 const config = typeConfig[caseStudy.type];
                                 return (

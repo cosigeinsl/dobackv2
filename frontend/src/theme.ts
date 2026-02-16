@@ -1,35 +1,28 @@
 import { createTheme } from '@mui/material/styles';
+import { palette, shadows, borderRadius } from './theme/designTokens';
 
 const theme = createTheme({
     palette: {
         mode: 'light',
-        primary: {
-            main: '#1976d2',
-            light: '#42a5f5',
-            dark: '#1565c0',
-        },
-        secondary: {
-            main: '#dc004e',
-            light: '#ff4081',
-            dark: '#c51162',
-        },
+        primary: palette.primary,
+        secondary: palette.secondary,
         error: {
-            main: '#f44336',
+            main: palette.error,
             light: '#e57373',
             dark: '#d32f2f',
         },
         warning: {
-            main: '#ff9800',
+            main: palette.warning,
             light: '#ffb74d',
             dark: '#f57c00',
         },
         info: {
-            main: '#2196f3',
+            main: palette.info,
             light: '#64b5f6',
             dark: '#1976d2',
         },
         success: {
-            main: '#4caf50',
+            main: palette.success,
             light: '#81c784',
             dark: '#388e3c',
         },
@@ -42,8 +35,8 @@ const theme = createTheme({
         MuiCard: {
             styleOverrides: {
                 root: {
-                    boxShadow: '0 2px 4px rgba(0,0,0,0.1)',
-                    borderRadius: 8,
+                    boxShadow: shadows.card,
+                    borderRadius: borderRadius.md,
                 },
             },
         },
@@ -60,7 +53,7 @@ const theme = createTheme({
             styleOverrides: {
                 root: {
                     textTransform: 'none',
-                    borderRadius: 8,
+                    borderRadius: borderRadius.md,
                 },
             },
         },
@@ -72,6 +65,23 @@ const theme = createTheme({
                 head: {
                     fontWeight: 600,
                     backgroundColor: '#f5f5f5',
+                },
+                body: {
+                    '&:hover': {
+                        backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                    },
+                },
+            },
+        },
+        MuiTableRow: {
+            styleOverrides: {
+                root: {
+                    '&:nth-of-type(even)': {
+                        backgroundColor: 'rgba(0, 0, 0, 0.02)',
+                    },
+                    '&:hover': {
+                        backgroundColor: 'rgba(0, 0, 0, 0.04)',
+                    },
                 },
             },
         },
@@ -89,7 +99,7 @@ const theme = createTheme({
         },
     },
     shape: {
-        borderRadius: 8,
+        borderRadius: borderRadius.md,
     },
 });
 

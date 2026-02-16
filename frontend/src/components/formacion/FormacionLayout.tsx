@@ -19,20 +19,26 @@ import Tabs from '@mui/material/Tabs';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { createTheme, ThemeProvider } from '@mui/material/styles';
+import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
 import React, { useMemo } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { FormacionProvider, useFormacionContext } from '../../contexts/FormacionContext';
 import GlobalFiltersBar from '../filters/GlobalFiltersBar';
 
-const theme = createTheme({
-    palette: {
-        mode: 'light',
-        primary: { main: '#ff6b35' },
-        background: { default: '#f5f7fa', paper: '#ffffff' }
-    }
-});
+/** Tema Formación: extiende el tema global (tipografía, espaciado) y solo sobrescribe paleta */
+function useFormacionTheme() {
+    const parentTheme = useTheme();
+    return useMemo(() => createTheme({
+        ...parentTheme,
+        palette: {
+            ...parentTheme.palette,
+            mode: 'light',
+            primary: { main: '#ff6b35', light: '#ff8c5a', dark: '#e55a2b' },
+            background: { default: '#f5f7fa', paper: '#ffffff' }
+        }
+    }), [parentTheme]);
+}
 
 const HEADER_HEIGHT = 64; // Header fijo con espacio para filtros sticky
 
@@ -133,7 +139,7 @@ const FormacionLayoutContent: React.FC = () => {
                         <Tab label="Visor" />
                         <Tab label="Casos" />
                         <Tab label="Comparador" />
-                        <Tab label="Subida manual" />
+                        <Tab label="Subida" />
                         <Tab label="Ir a DobackSoft" />
                     </Tabs>
 
@@ -164,6 +170,7 @@ const FormacionLayoutContent: React.FC = () => {
             {/* Barra de filtros global - Solo para rutas de visores */}
             {(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo') && (
                 <Box
+                    data-tour="formacion-filters"
                     sx={{
                         position: 'fixed',
                         top: `${HEADER_HEIGHT}px`,
@@ -206,15 +213,25 @@ const FormacionLayoutContent: React.FC = () => {
     );
 };
 
+/** Wrapper que extiende tema global con paleta Formación (tipografía heredada) */
+const FormacionThemeWrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const formacionTheme = useFormacionTheme();
+    return (
+        <ThemeProvider theme={formacionTheme}>
+            <CssBaseline />
+            {children}
+        </ThemeProvider>
+    );
+};
+
 // Componente principal que provee el context
 export const FormacionLayout: React.FC = () => {
     return (
-        <ThemeProvider theme={theme}>
-            <CssBaseline />
+        <FormacionThemeWrapper>
             <FormacionProvider>
                 <FormacionLayoutContent />
             </FormacionProvider>
-        </ThemeProvider>
+        </FormacionThemeWrapper>
     );
 };
 

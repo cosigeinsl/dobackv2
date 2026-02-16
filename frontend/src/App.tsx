@@ -3,6 +3,7 @@ import { Toaster } from 'react-hot-toast';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { PDFExportProvider } from './contexts/PDFExportContext';
 import { PDFExportOptionsProvider } from './contexts/PDFExportOptionsContext';
+import { TVWallModeProvider } from './contexts/TVWallModeContext';
 import { VehicleProvider } from './contexts/VehicleContext';
 import { AppRoutes } from './routes';
 import './styles/global.css';
@@ -13,6 +14,7 @@ import './styles/global.css';
 function App() {
     return (
         <ErrorBoundary>
+            <TVWallModeProvider>
             <PDFExportProvider>
                 <PDFExportOptionsProvider>
                     <VehicleProvider>
@@ -44,6 +46,7 @@ function App() {
                     </VehicleProvider>
                 </PDFExportOptionsProvider>
             </PDFExportProvider>
+            </TVWallModeProvider>
         </ErrorBoundary>
     );
 }

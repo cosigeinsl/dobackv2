@@ -47,87 +47,77 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
         let violacionesRegeneradas = 0;
         let errores = 0;
 
-        // 2. Procesar sesiones en lotes paralelos (más rápido)
-        const BATCH_SIZE = 3; // Procesar 3 sesiones en paralelo
-        const processSession = async (session: any, index: number) => {
-            const progress = `[${index + 1}/${sessions.length}]`;
-            try {
-                // 2.1. Regenerar eventos usando detector canónico
-                if (!options.onlySegments && !options.onlyViolations) {
-                    try {
-                        // ✅ ACTUALIZADO: Usar detector canónico EventDetectorWithGPS
-                        if (options.force) {
-                            await prisma.stability_events.deleteMany({
-                                where: { session_id: session.id }
-                            });
-                        }
-                        
-                        const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
-                        const detector = new EventDetectorWithGPS();
-                        const resultado = await detector.detectarYGuardarEventos(session.id);
-                        return { eventos: resultado.guardados, total: resultado.total, progress };
-                    } catch (error: any) {
-                        logger.error(`${progress} ❌ Error generando eventos: ${error.message}`);
-                        throw error;
+        // 2. Regenerar EVENTOS (solo si no es --only-segments ni --only-violations)
+        if (!options.onlySegments && !options.onlyViolations) {
+            logger.info('\n📌 Fase 1: Regenerando eventos de estabilidad...');
+            const BATCH_SIZE = 3;
+            const processSession = async (session: any, index: number) => {
+                const progress = `[${index + 1}/${sessions.length}]`;
+                try {
+                    if (options.force) {
+                        await prisma.stability_events.deleteMany({
+                            where: { session_id: session.id }
+                        });
                     }
+                    const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
+                    const detector = new EventDetectorWithGPS();
+                    const resultado = await detector.detectarYGuardarEventos(session.id);
+                    return { eventos: resultado.guardados, total: resultado.total, progress };
+                } catch (error: any) {
+                    logger.error(`${progress} ❌ Error generando eventos: ${error.message}`);
+                    throw error;
                 }
-                return { eventos: 0, total: 0, progress };
-            } catch (error: any) {
-                logger.error(`${progress} ❌ Error procesando sesión ${session.id}: ${error.message}`);
-                throw error;
-            }
-        };
+            };
 
-        // Procesar en lotes con timeout y mejor manejo de errores
-        for (let i = 0; i < sessions.length; i += BATCH_SIZE) {
-            const batch = sessions.slice(i, i + BATCH_SIZE);
-            
-            // Añadir timeout de 5 minutos por lote
-            const batchWithTimeout = batch.map((session, batchIndex) => {
-                const index = i + batchIndex + 1;
-                return Promise.race([
-                    processSession(session, index),
-                    new Promise<{ eventos: number; total: number; progress: string; error?: boolean }>((_, reject) => 
-                        setTimeout(() => reject(new Error(`Timeout después de 5 minutos`)), 5 * 60 * 1000)
-                    )
-                ]).catch((error: any) => {
-                    logger.error(`[${index}/${sessions.length}] ❌ Error o timeout: ${error.message}`);
-                    return { eventos: 0, total: 0, progress: `[${index}/${sessions.length}]`, error: true };
+            for (let i = 0; i < sessions.length; i += BATCH_SIZE) {
+                const batch = sessions.slice(i, i + BATCH_SIZE);
+                const batchWithTimeout = batch.map((session, batchIndex) => {
+                    const index = i + batchIndex + 1;
+                    return Promise.race([
+                        processSession(session, index),
+                        new Promise<{ eventos: number; total: number; progress: string; error?: boolean }>((_, reject) =>
+                            setTimeout(() => reject(new Error(`Timeout después de 5 minutos`)), 5 * 60 * 1000)
+                        )
+                    ]).catch((error: any) => {
+                        logger.error(`[${index}/${sessions.length}] ❌ Error o timeout: ${error.message}`);
+                        return { eventos: 0, total: 0, progress: `[${index}/${sessions.length}]`, error: true };
+                    });
                 });
-            });
-            
-            const batchResults = await Promise.allSettled(batchWithTimeout);
-            
-            batchResults.forEach((result, batchIndex) => {
-                if (result.status === 'fulfilled') {
-                    const value = result.value as { eventos: number; total: number; progress: string; error?: boolean };
-                    if (value.error) {
-                        errores++;
+
+                const batchResults = await Promise.allSettled(batchWithTimeout);
+                batchResults.forEach((result, batchIndex) => {
+                    if (result.status === 'fulfilled') {
+                        const value = result.value as { eventos: number; total: number; progress: string; error?: boolean };
+                        if (value.error) {
+                            errores++;
+                        } else {
+                            eventosRegenerados += value.eventos;
+                            logger.info(`${value.progress} ✅ Eventos: ${value.eventos} (de ${value.total} detectados) para sesión ${batch[batchIndex].id.substring(0, 8)}...`);
+                        }
                     } else {
-                        eventosRegenerados += value.eventos;
-                        logger.info(`${value.progress} ✅ Eventos: ${value.eventos} (de ${value.total} detectados) para sesión ${batch[batchIndex].id.substring(0, 8)}...`);
+                        errores++;
                     }
-                } else {
-                    errores++;
-                    const reason = result.reason as any;
-                    logger.error(`[${i + batchIndex + 1}/${sessions.length}] ❌ Error crítico: ${reason?.message || 'Error desconocido'}`);
-                }
-            });
-            
-            // Mostrar progreso cada lote
-            const progreso = Math.min(i + BATCH_SIZE, sessions.length);
-            const porcentaje = ((progreso / sessions.length) * 100).toFixed(1);
-            logger.info(`\n📊 Progreso: ${progreso}/${sessions.length} sesiones (${porcentaje}%) - ${eventosRegenerados} eventos - ${errores} errores`);
+                });
+                const progreso = Math.min(i + BATCH_SIZE, sessions.length);
+                const porcentaje = ((progreso / sessions.length) * 100).toFixed(1);
+                logger.info(`\n📊 Progreso eventos: ${progreso}/${sessions.length} (${porcentaje}%) - ${eventosRegenerados} eventos - ${errores} errores`);
+            }
+        } else {
+            logger.info('\n📌 Fase 1: Omitida (--only-segments o --only-violations activo)');
         }
-        
-        // Continuar con segmentos y violaciones (si se requieren) - procesamiento secuencial
+
+        // 3. Regenerar SEGMENTOS y VIOLACIONES - procesamiento secuencial
         if (!options.onlyEvents) {
+            const faseSegmentos = !options.onlyViolations;
+            const faseViolaciones = !options.onlySegments;
+            if (faseSegmentos) logger.info('\n📌 Fase 2: Regenerando segmentos operacionales (claves 0,1,2,3,5)...');
+            if (faseViolaciones) logger.info('📌 Fase 3: Regenerando violaciones de velocidad...');
             for (let i = 0; i < sessions.length; i++) {
                 const session = sessions[i];
                 const progress = `[${i + 1}/${sessions.length}]`;
 
                 try {
-                    // 2.2. Regenerar segmentos
+                    // 3.1. Regenerar segmentos
                     if (!options.onlyViolations) {
                         try {
                             // Eliminar segmentos existentes si se fuerza
@@ -140,7 +130,12 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                             const { generateOperationalSegments } = await import('../services/OperationalKeyCalculator');
                             const segmentos = await generateOperationalSegments(session.id);
                             segmentosRegenerados += segmentos.length;
-                            logger.info(`${progress} ✅ Segmentos: ${segmentos.length} para sesión ${session.id}`);
+                            const clave1Count = segmentos.filter(s => s.clave === 1).length;
+                            if ((i + 1) % 50 === 0) {
+                                logger.info(`${progress} 📊 Progreso segmentos: ${i + 1}/${sessions.length} - Total: ${segmentosRegenerados} segmentos`);
+                            } else if (clave1Count > 0) {
+                                logger.info(`${progress} ✅ Segmentos: ${segmentos.length} (clave 1 en parque: ${clave1Count}) sesión ${session.id.substring(0, 8)}...`);
+                            }
                         } catch (error: any) {
                             logger.error(`${progress} ❌ Error generando segmentos: ${error.message}`);
                             errores++;
