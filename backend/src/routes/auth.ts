@@ -354,7 +354,7 @@ router.put('/me/organization-settings', authenticate, async (req: Request, res: 
             });
         }
         const body = req.body as { viewMode?: string; anonymize?: boolean };
-        const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION'];
+        const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION', 'ANALISTA', 'OPERACIONES', 'GEOFENCES', 'GESTION', 'COMPLETO'];
         const organizationData: Record<string, unknown> = {};
         if (body.viewMode !== undefined) {
             const vm = String(body.viewMode).toUpperCase();

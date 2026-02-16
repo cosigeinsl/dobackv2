@@ -7,7 +7,15 @@ export enum UserRole {
   USER = 'USER'         // Rol legacy - mantener compatibilidad
 }
 
-export type ViewMode = 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+export type ViewMode =
+  | 'STANDARD'
+  | 'OPERATIVO'
+  | 'EVALUACION'
+  | 'ANALISTA'
+  | 'OPERACIONES'
+  | 'GEOFENCES'
+  | 'GESTION'
+  | 'COMPLETO';
 
 export interface User {
   id: string;
