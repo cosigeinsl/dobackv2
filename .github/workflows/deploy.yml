@@ -38,16 +38,11 @@ jobs:
         id: filter
         with:
           filters: |
-            # Backend-related changes
             backend:
               - 'backend/**'
               - 'prisma/**'
-
-            # Frontend-related changes
             frontend:
               - 'frontend/**'
-
-            # Critical changes: if these change, rebuild both images
             critical:
               - 'docker-compose.yml'
               - 'docker-compose.*.yml'
@@ -100,9 +95,6 @@ jobs:
           echo "Build backend: $BACKEND"
           echo "Build frontend: $FRONTEND"
 
-      # ---------------------------
-      # BACKEND (context = root, because it needs prisma/)
-      # ---------------------------
       - name: 🐳 Build & Push Backend
         if: steps.targets.outputs.backend == 'true'
         uses: docker/build-push-action@v6
@@ -115,9 +107,6 @@ jobs:
           cache-from: type=gha,scope=backend
           cache-to: type=gha,scope=backend,mode=max
 
-      # ---------------------------
-      # FRONTEND (context = ./frontend)
-      # ---------------------------
       - name: 🐳 Build & Push Frontend
         if: steps.targets.outputs.frontend == 'true'
         uses: docker/build-push-action@v6
@@ -131,36 +120,38 @@ jobs:
           cache-to: type=gha,scope=frontend,mode=max
 
   # --------------------------------------------------
-  # Deploy to VPS (pull only what was built; always up -d)
+  # Deploy on VPS via self-hosted runner (NO SSH)
   # --------------------------------------------------
   deploy:
-    name: 🚀 Deploy to VPS (SHA)
-    runs-on: ubuntu-latest
+    name: 🚀 Deploy to VPS (self-hosted, SHA)
+    runs-on: self-hosted
     needs: [changes, build_and_push]
     environment:
       name: production
 
     steps:
-      - name: 🔐 Configure SSH
-        run: |
-          set -e
-          mkdir -p ~/.ssh
-          chmod 700 ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
-          chmod 600 ~/.ssh/id_ed25519
-
-          SSH_PORT="${{ secrets.SSH_PORT }}"
-          if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
-          ssh-keyscan -p "$SSH_PORT" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
-
-      - name: 🚀 Pull & Restart Containers
+      - name: 🚀 Pull & Restart Containers (local on VPS)
         env:
           CHANGED_BACKEND: ${{ needs.changes.outputs.backend }}
           CHANGED_FRONTEND: ${{ needs.changes.outputs.frontend }}
           CHANGED_CRITICAL: ${{ needs.changes.outputs.critical }}
+          IMAGE_BACKEND: ${{ env.IMAGE_BACKEND }}
+          IMAGE_FRONTEND: ${{ env.IMAGE_FRONTEND }}
+          SHA: ${{ github.sha }}
+          APP_DIR: ${{ secrets.APP_DIR }}
         run: |
-          SSH_PORT="${{ secrets.SSH_PORT }}"
-          if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
+          set -e
+          cd "$APP_DIR"
+          mkdir -p deploy
+
+          printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' \
+            "${IMAGE_BACKEND}:${SHA}" \
+            "${IMAGE_FRONTEND}:${SHA}" \
+            > deploy/version.env
+
+          set -a
+          . deploy/version.env
+          set +a
 
           # Services in your docker-compose.yml are named: backend, frontend
           PULL_TARGETS=""
@@ -173,34 +164,11 @@ jobs:
 
           echo "Pull targets: ${PULL_TARGETS:-ALL}"
 
-          ssh -p "$SSH_PORT" \
-            -o StrictHostKeyChecking=no \
-            -o ConnectTimeout=30 \
-            -o ServerAliveInterval=30 \
-            -o ServerAliveCountMax=120 \
-            -o TCPKeepAlive=yes \
-            "${{ secrets.SSH_USER }}@${{ secrets.SSH_HOST }}" "
-              set -e
-              cd '${{ secrets.APP_DIR }}'
-              mkdir -p deploy
+          if [ -n "$PULL_TARGETS" ]; then
+            docker compose pull $PULL_TARGETS
+          else
+            docker compose pull
+          fi
 
-              printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' \
-                '${{ env.IMAGE_BACKEND }}:${{ github.sha }}' \
-                '${{ env.IMAGE_FRONTEND }}:${{ github.sha }}' \
-                > deploy/version.env
-
-              set -a
-              . deploy/version.env
-              set +a
-
-              if [ -n \"$PULL_TARGETS\" ]; then
-                docker compose pull $PULL_TARGETS
-              else
-                docker compose pull
-              fi
-
-              docker compose up -d --remove-orphans
-
-              # prune suave: conserva imágenes recientes para no perder caché en cada deploy
-              docker image prune -af --filter \"until=168h\"
-            "
+          docker compose up -d --remove-orphans
+          docker image prune -af --filter "until=168h"
