@@ -183,6 +183,18 @@ class ApiService {
                 }
 
                 if (error.response?.status === 401) {
+                    const authSvc = await getAuthService();
+                    const hasRefreshToken = Boolean(authSvc.getRefreshToken());
+
+                    if (!hasRefreshToken) {
+                        logger.warn('401 recibido sin refresh token disponible; cerrando sesión', {
+                            url: originalRequest.url
+                        });
+                        this.processQueue(new Error('No hay refresh token disponible'), null);
+                        this.redirectToLogin();
+                        return Promise.reject(error);
+                    }
+
                     // Si ya estamos refrescando el token, encolar esta petición para procesarla después
                     if (this.isRefreshing) {
                         if (import.meta.env.DEV) {
@@ -204,7 +216,6 @@ class ApiService {
                     this.isRefreshing = true;
 
                     try {
-                        const authSvc = await getAuthService();
                         await authSvc.refreshToken();
                         const token = this.authToken ?? tokenStore.getToken();
 
