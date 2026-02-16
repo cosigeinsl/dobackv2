@@ -4063,6 +4063,27 @@ class EnhancedPDFExportService {
             return recs.slice(0, 6);
         };
 
+        const buildPatternInsights = (): string[] => {
+            const a = data.sessionA.metrics;
+            const b = data.sessionB.metrics;
+            const insights: string[] = [];
+
+            const totalA = Math.max(1, Number(a.totalEvents || 0));
+            const totalB = Math.max(1, Number(b.totalEvents || 0));
+            const speedWeightA = ((Number(a.speedViolations || 0) / totalA) * 100).toFixed(1);
+            const speedWeightB = ((Number(b.speedViolations || 0) / totalB) * 100).toFixed(1);
+            insights.push(`Patrón de riesgo por velocidad: Sesión A ${speedWeightA}% vs Sesión B ${speedWeightB}% del total de eventos.`);
+
+            const stabilityWeightA = ((Number(a.stabilityEvents || 0) / totalA) * 100).toFixed(1);
+            const stabilityWeightB = ((Number(b.stabilityEvents || 0) / totalB) * 100).toFixed(1);
+            insights.push(`Patrón de estabilidad: Sesión A ${stabilityWeightA}% vs Sesión B ${stabilityWeightB}% de eventos de estabilidad.`);
+
+            const distanceDelta = Math.abs(Number(a.distance || 0) - Number(b.distance || 0));
+            insights.push(`Contexto operativo: diferencia de distancia ${distanceDelta.toFixed(2)} km; interpretar eventos junto a exposición de ruta.`);
+
+            return insights;
+        };
+
         const kpiRows: string[][] = [
             ['Distancia', fmtNum(data.sessionA.metrics.distance, 2, ' km'), fmtNum(data.sessionB.metrics.distance, 2, ' km')],
             ['Duración', toDurationText(data.sessionA), toDurationText(data.sessionB)],
@@ -4373,7 +4394,10 @@ class EnhancedPDFExportService {
 
                 let x = margin + 1.5;
                 row.forEach((cell, idx) => {
-                    const maxChars = headers.length === 5 ? (idx === 4 ? 22 : 18) : 26;
+                    const maxCharsByColumn = headers.length === 5
+                        ? [16, 12, 12, 12, 20]
+                        : [16, 18, 11, 8];
+                    const maxChars = maxCharsByColumn[idx] || 14;
                     const value = safeText(cell);
                     const text = value.length > maxChars ? `${value.slice(0, maxChars - 3)}...` : value;
                     pdf.text(text, x, y + 4.4);
@@ -4477,6 +4501,12 @@ class EnhancedPDFExportService {
 
         addSectionTitle('Recomendaciones');
         addBullets(buildRecommendations());
+
+        addSectionTitle('Insights de patrones detectados');
+        addBullets(buildPatternInsights());
+
+        addSectionTitle('Análisis comparativo inteligente');
+        addParagraph('Comparación dual premium de desempeño y eventos operativos entre sesión A y sesión B, con lectura cruzada de exposición de ruta, severidad y cumplimiento operativo.');
 
         // Página 2+: Mapa y eventos (según opciones)
         if (options.includeMaps !== false || includeEvents) {
