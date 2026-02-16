@@ -60,7 +60,6 @@ jobs:
     name: 🏗️ Build & Push Images (GHCR, SHA)
     runs-on: ubuntu-latest
     needs: changes
-
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
@@ -77,6 +76,7 @@ jobs:
 
       - name: 🧮 Decide build targets
         id: targets
+        shell: bash
         run: |
           set -euo pipefail
 
@@ -91,8 +91,8 @@ jobs:
             if [ "${{ needs.changes.outputs.frontend }}" = "true" ]; then FRONTEND="true"; fi
           fi
 
-          echo "backend=$BACKEND" >> $GITHUB_OUTPUT
-          echo "frontend=$FRONTEND" >> $GITHUB_OUTPUT
+          echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
+          echo "frontend=$FRONTEND" >> "$GITHUB_OUTPUT"
 
           echo "Build backend: $BACKEND"
           echo "Build frontend: $FRONTEND"
@@ -133,6 +133,7 @@ jobs:
 
     steps:
       - name: 🚀 Pull & Restart Containers (local on VPS)
+        shell: bash
         env:
           CHANGED_BACKEND: ${{ needs.changes.outputs.backend }}
           CHANGED_FRONTEND: ${{ needs.changes.outputs.frontend }}
@@ -143,8 +144,15 @@ jobs:
           APP_DIR: ${{ secrets.APP_DIR }}
         run: |
           set -euo pipefail
+
+          echo "APP_DIR=$APP_DIR"
           cd "$APP_DIR"
           mkdir -p deploy
+
+          echo "Docker:"
+          docker version || true
+          echo "Docker Compose:"
+          docker compose version || true
 
           # 1) Lee imagen actualmente corriendo (para NO romper cuando solo cambia frontend)
           CURRENT_BACKEND_IMAGE="$(docker inspect dobacksoft-backend --format '{{.Config.Image}}' 2>/dev/null || true)"
@@ -196,19 +204,30 @@ jobs:
             fi
           fi
 
+          # normaliza espacios
+          PULL_TARGETS="$(echo "$PULL_TARGETS" | xargs || true)"
+          UP_TARGETS="$(echo "$UP_TARGETS" | xargs || true)"
+
           echo "Pull targets: ${PULL_TARGETS:-NONE}"
           echo "Up targets:   ${UP_TARGETS:-NONE}"
           echo "Using BACKEND_IMAGE=$BACKEND_IMAGE"
           echo "Using FRONTEND_IMAGE=$FRONTEND_IMAGE"
 
-          # 4) Si no cambió nada relevante, salimos (solo pasa si push tocó cosas fuera de filtros)
-          if [ -z "${PULL_TARGETS// }" ] && [ "$CHANGED_CRITICAL" != "true" ]; then
+          # 4) Si no cambió nada relevante, salimos
+          if [ -z "${PULL_TARGETS:-}" ] && [ "$CHANGED_CRITICAL" != "true" ]; then
             echo "No backend/frontend changes detected. Skipping deploy."
             exit 0
           fi
 
+          # (Opcional) Ver config final que interpreta compose (sin imprimir secrets)
+          docker compose config >/dev/null
+
           # 5) Pull solo lo necesario
-          docker compose pull $PULL_TARGETS
+          if [ -n "${PULL_TARGETS:-}" ]; then
+            docker compose pull $PULL_TARGETS
+          else
+            echo "Nothing to pull."
+          fi
 
           # 6) Up selectivo (IMPORTANTE: frontend sin deps para no reiniciar backend)
           if [ "$CHANGED_CRITICAL" = "true" ]; then
