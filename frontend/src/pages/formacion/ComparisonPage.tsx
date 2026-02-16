@@ -250,6 +250,18 @@ export const ComparisonPage: React.FC = () => {
                     return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
                 })();
 
+                const timelineRotativoSamples = timelinePoints
+                    .map((p: any) => String(p?.rotativo || '').toUpperCase())
+                    .filter((state: string) => state === 'ON' || state === 'OFF');
+
+                const derivedRotativoPercentage = timelineRotativoSamples.length > 0
+                    ? (timelineRotativoSamples.filter((state: string) => state === 'ON').length / timelineRotativoSamples.length) * 100
+                    : undefined;
+
+                const rotativoPercentage = Number.isFinite(Number(metrics?.rotativoPercentage))
+                    ? Number(metrics.rotativoPercentage)
+                    : Number(derivedRotativoPercentage ?? 0);
+
                 return {
                     label,
                     sessionId: session.sessionId,
@@ -263,7 +275,7 @@ export const ComparisonPage: React.FC = () => {
                         durationSeconds,
                         avgSpeed,
                         maxSpeed,
-                        rotativoPercentage: Number(metrics?.rotativoPercentage ?? 0),
+                        rotativoPercentage,
                         totalEvents: stabilityEvents.length + speedViolations.length + geofenceEvents.length,
                         stabilityEvents: stabilityEvents.length,
                         speedViolations: speedViolations.length
