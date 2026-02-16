@@ -141,12 +141,27 @@ jobs:
           IMAGE_BACKEND: ${{ env.IMAGE_BACKEND }}
           IMAGE_FRONTEND: ${{ env.IMAGE_FRONTEND }}
           SHA: ${{ github.sha }}
-          APP_DIR: ${{ secrets.APP_DIR }}
+          # ✅ Ruta fija accesible por el usuario del runner (doback)
+          APP_DIR: /opt/dobacksoft
         run: |
           set -euo pipefail
 
           echo "APP_DIR=$APP_DIR"
+
+          # Guard rails
+          if [ ! -d "$APP_DIR" ]; then
+            echo "ERROR: APP_DIR does not exist: $APP_DIR"
+            exit 1
+          fi
+
           cd "$APP_DIR"
+
+          if [ ! -f "docker-compose.yml" ]; then
+            echo "ERROR: docker-compose.yml not found in $APP_DIR"
+            ls -la
+            exit 1
+          fi
+
           mkdir -p deploy
 
           echo "Docker:"
@@ -158,11 +173,8 @@ jobs:
           CURRENT_BACKEND_IMAGE="$(docker inspect dobacksoft-backend --format '{{.Config.Image}}' 2>/dev/null || true)"
           CURRENT_FRONTEND_IMAGE="$(docker inspect dobacksoft-frontend --format '{{.Config.Image}}' 2>/dev/null || true)"
 
-          BACKEND_TAG_DEFAULT="${CURRENT_BACKEND_IMAGE:-${IMAGE_BACKEND}:latest}"
-          FRONTEND_TAG_DEFAULT="${CURRENT_FRONTEND_IMAGE:-${IMAGE_FRONTEND}:latest}"
-
-          BACKEND_TAG="$BACKEND_TAG_DEFAULT"
-          FRONTEND_TAG="$FRONTEND_TAG_DEFAULT"
+          BACKEND_TAG="${CURRENT_BACKEND_IMAGE:-${IMAGE_BACKEND}:latest}"
+          FRONTEND_TAG="${CURRENT_FRONTEND_IMAGE:-${IMAGE_FRONTEND}:latest}"
 
           # 2) Solo asigna :SHA a lo que de verdad cambió (o critical)
           if [ "$CHANGED_CRITICAL" = "true" ]; then
@@ -204,7 +216,7 @@ jobs:
             fi
           fi
 
-          # normaliza espacios
+          # Normaliza espacios
           PULL_TARGETS="$(echo "$PULL_TARGETS" | xargs || true)"
           UP_TARGETS="$(echo "$UP_TARGETS" | xargs || true)"
 
@@ -219,17 +231,14 @@ jobs:
             exit 0
           fi
 
-          # (Opcional) Ver config final que interpreta compose (sin imprimir secrets)
-          docker compose config >/dev/null
-
-          # 5) Pull solo lo necesario
+          # 5) Pull solo lo necesario (evita manifest unknown en backend si no cambió)
           if [ -n "${PULL_TARGETS:-}" ]; then
             docker compose pull $PULL_TARGETS
           else
             echo "Nothing to pull."
           fi
 
-          # 6) Up selectivo (IMPORTANTE: frontend sin deps para no reiniciar backend)
+          # 6) Up selectivo
           if [ "$CHANGED_CRITICAL" = "true" ]; then
             docker compose up -d --remove-orphans
           else
