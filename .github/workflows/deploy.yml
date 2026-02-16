@@ -1,5 +1,4 @@
 # 🚀 Deploy to Production (Build GHCR + Deploy VPS by SHA)
-
 name: 🚀 Deploy to Production
 
 on:
@@ -20,9 +19,52 @@ env:
   IMAGE_FRONTEND: ghcr.io/${{ github.repository_owner }}/dobacksoft-frontend
 
 jobs:
+  # --------------------------------------------------
+  # Detect changes (always safe: critical -> build both)
+  # --------------------------------------------------
+  changes:
+    name: 🔎 Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+      critical: ${{ steps.filter.outputs.critical }}
+    steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
+      - name: 🧭 Paths filter
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            # Backend-related changes
+            backend:
+              - 'backend/**'
+              - 'prisma/**'
+
+            # Frontend-related changes
+            frontend:
+              - 'frontend/**'
+
+            # Critical changes: if these change, rebuild both images
+            critical:
+              - 'docker-compose.yml'
+              - 'docker-compose.*.yml'
+              - '.github/workflows/**'
+              - '**/*.sh'
+              - 'deploy/**'
+              - 'nginx/**'
+              - '.env.example'
+              - '.env.sample'
+
+  # --------------------------------------------------
+  # Build & Push images (build what changed, or both if critical)
+  # --------------------------------------------------
   build_and_push:
     name: 🏗️ Build & Push Images (GHCR, SHA)
     runs-on: ubuntu-latest
+    needs: changes
 
     steps:
       - name: 📥 Checkout
@@ -38,10 +80,31 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
+      - name: 🧮 Decide build targets
+        id: targets
+        run: |
+          BACKEND="false"
+          FRONTEND="false"
+
+          if [ "${{ needs.changes.outputs.critical }}" = "true" ]; then
+            BACKEND="true"
+            FRONTEND="true"
+          else
+            if [ "${{ needs.changes.outputs.backend }}" = "true" ]; then BACKEND="true"; fi
+            if [ "${{ needs.changes.outputs.frontend }}" = "true" ]; then FRONTEND="true"; fi
+          fi
+
+          echo "backend=$BACKEND" >> $GITHUB_OUTPUT
+          echo "frontend=$FRONTEND" >> $GITHUB_OUTPUT
+
+          echo "Build backend: $BACKEND"
+          echo "Build frontend: $FRONTEND"
+
       # ---------------------------
-      # BACKEND (context = root)
+      # BACKEND (context = root, because it needs prisma/)
       # ---------------------------
       - name: 🐳 Build & Push Backend
+        if: steps.targets.outputs.backend == 'true'
         uses: docker/build-push-action@v6
         with:
           context: .
@@ -49,13 +112,14 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE_BACKEND }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,scope=backend,mode=max
 
       # ---------------------------
       # FRONTEND (context = ./frontend)
       # ---------------------------
       - name: 🐳 Build & Push Frontend
+        if: steps.targets.outputs.frontend == 'true'
         uses: docker/build-push-action@v6
         with:
           context: ./frontend
@@ -63,13 +127,16 @@ jobs:
           push: true
           tags: |
             ${{ env.IMAGE_FRONTEND }}:${{ github.sha }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,scope=frontend,mode=max
 
+  # --------------------------------------------------
+  # Deploy to VPS (pull only what was built; always up -d)
+  # --------------------------------------------------
   deploy:
     name: 🚀 Deploy to VPS (SHA)
     runs-on: ubuntu-latest
-    needs: build_and_push
+    needs: [changes, build_and_push]
     environment:
       name: production
 
@@ -87,9 +154,24 @@ jobs:
           ssh-keyscan -p "$SSH_PORT" -H "${{ secrets.SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
 
       - name: 🚀 Pull & Restart Containers
+        env:
+          CHANGED_BACKEND: ${{ needs.changes.outputs.backend }}
+          CHANGED_FRONTEND: ${{ needs.changes.outputs.frontend }}
+          CHANGED_CRITICAL: ${{ needs.changes.outputs.critical }}
         run: |
           SSH_PORT="${{ secrets.SSH_PORT }}"
           if [ -z "$SSH_PORT" ]; then SSH_PORT="22"; fi
+
+          # Services in your docker-compose.yml are named: backend, frontend
+          PULL_TARGETS=""
+          if [ "$CHANGED_CRITICAL" = "true" ]; then
+            PULL_TARGETS="backend frontend"
+          else
+            if [ "$CHANGED_BACKEND" = "true" ]; then PULL_TARGETS="$PULL_TARGETS backend"; fi
+            if [ "$CHANGED_FRONTEND" = "true" ]; then PULL_TARGETS="$PULL_TARGETS frontend"; fi
+          fi
+
+          echo "Pull targets: ${PULL_TARGETS:-ALL}"
 
           ssh -p "$SSH_PORT" \
             -o StrictHostKeyChecking=no \
@@ -111,7 +193,14 @@ jobs:
               . deploy/version.env
               set +a
 
-              docker compose pull
+              if [ -n \"$PULL_TARGETS\" ]; then
+                docker compose pull $PULL_TARGETS
+              else
+                docker compose pull
+              fi
+
               docker compose up -d --remove-orphans
-              docker image prune -af
+
+              # prune suave: conserva imágenes recientes para no perder caché en cada deploy
+              docker image prune -af --filter \"until=168h\"
             "
