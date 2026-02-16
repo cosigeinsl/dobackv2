@@ -608,6 +608,7 @@ class EnhancedPDFExportService {
             const includeMaps = opts.includeMaps !== false;
             const includeEvents = opts.includeEvents !== false;
             const includeTables = opts.includeTables !== false;
+            const includeAllEvents = opts.includeAllEvents === true;
 
             // ✅ CORRECCIÓN: Filtrar datos ANTES de renderizar según opciones
             if (!includeCharts) {
@@ -668,7 +669,7 @@ class EnhancedPDFExportService {
             if (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) {
                 checkPageBreak(80);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
-                yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak);
+                yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, includeAllEvents);
 
                 // ✅ NUEVO: Tablas separadas por tipo de exceso
                 checkPageBreak(100);
@@ -680,7 +681,7 @@ class EnhancedPDFExportService {
             if (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) {
                 checkPageBreak(80);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
-                yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
+                yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight, includeAllEvents);
                 yPosition += 10; // ✅ MEJORA: Espaciado después de sección
             }
 
@@ -857,7 +858,8 @@ class EnhancedPDFExportService {
         margin: number,
         contentWidth: number,
         yPosition: number,
-        checkPageBreak: (height: number) => boolean
+        checkPageBreak: (height: number) => boolean,
+        includeAllEvents: boolean = false
     ): number {
         const summary = this.generateExecutiveSummary(exportData);
         const summaryLines = pdf.splitTextToSize(summary, contentWidth - 10);
@@ -984,7 +986,8 @@ class EnhancedPDFExportService {
         margin: number,
         contentWidth: number,
         yPosition: number,
-        checkPageBreak: (height: number) => boolean
+        checkPageBreak: (height: number) => boolean,
+        includeAllEvents: boolean = false
     ): number {
         // Título de sección
         pdf.setFillColor(...this.colors.danger);
@@ -1035,7 +1038,9 @@ class EnhancedPDFExportService {
         // Agrupar excesos por vehículo
         const vehicleStats = this.groupViolationsByVehicle(violations);
         // ✅ CORRECCIÓN P1: Usar límite unificado
-        const topVehicles = vehicleStats.slice(0, PDF_VEHICLE_LIMITS.MAX_VEHICLES_IN_RANKING);
+        const topVehicles = includeAllEvents
+            ? vehicleStats
+            : vehicleStats.slice(0, PDF_VEHICLE_LIMITS.MAX_VEHICLES_IN_RANKING);
 
         topVehicles.forEach((vehicleStat, index) => {
             checkPageBreak(15);
@@ -1100,7 +1105,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Título de sección
         pdf.setFillColor(...this.colors.warning);
@@ -1133,11 +1139,15 @@ class EnhancedPDFExportService {
         pdf.rect(margin, yPosition, contentWidth, 7, 'F');
         pdf.setFontSize(11);
         pdf.setTextColor(255, 255, 255);
-        pdf.text(`DESGLOSE INDIVIDUAL DE TODAS LAS ZONAS CRITICAS (${blackSpots.length} ZONAS)`, margin + 3, yPosition + 5);
+        const spotsToRender = includeAllEvents
+            ? blackSpots
+            : blackSpots.slice(0, PDF_BLACKSPOT_LIMITS.MAX_TOP_BLACK_SPOTS);
+
+        pdf.text(`DESGLOSE INDIVIDUAL DE ZONAS CRITICAS (${spotsToRender.length} DE ${blackSpots.length})`, margin + 3, yPosition + 5);
         yPosition += 10;
 
         // Renderizar TODOS los puntos negros con detalles individuales
-        blackSpots.forEach((spot, index) => {
+        spotsToRender.forEach((spot, index) => {
             // ✅ CORRECCIÓN: Calcular altura real del contenido antes de verificar el salto de página
             const boxHeight = 32;
             const footerHeight = 20; // Altura del pie de página
@@ -1426,7 +1436,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // ✅ CORRECCIÓN: Validar que table tiene los datos necesarios
         if (!table) {
@@ -2960,7 +2971,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Agrupar por tipo
         const grave = violations.filter(v => v.violationType === 'grave');
@@ -3024,7 +3036,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         const footerHeight = 20;
         const rowHeight = 6;
@@ -3118,7 +3131,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         // Agrupar por severidad
         const grave = events.filter(e => (e.severity || '').toLowerCase() === 'grave');
@@ -3179,7 +3193,8 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        pageHeight: number,
+        includeAllEvents: boolean = false
     ): number {
         const footerHeight = 20;
         const rowHeight = 6;
