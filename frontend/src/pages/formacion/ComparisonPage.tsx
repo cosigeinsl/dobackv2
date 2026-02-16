@@ -182,7 +182,7 @@ export const ComparisonPage: React.FC = () => {
                 const routePointsRaw = Array.isArray(timelineData?.ruta?.puntos) ? timelineData.ruta.puntos : [];
 
                 const validTimelinePoints = timelinePoints.filter((p: any) =>
-                    Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lon))
+                    Number.isFinite(Number(p?.lat ?? p?.latitude)) && Number.isFinite(Number(p?.lon ?? p?.lng ?? p?.longitude))
                 );
 
                 const speedSamples = validTimelinePoints
@@ -387,7 +387,7 @@ export const ComparisonPage: React.FC = () => {
         }
     };
 
-    const loadSessionInfo = async (sessionId: string, side: 'A' | 'B') => {
+    async function loadSessionInfo(sessionId: string, side: 'A' | 'B') {
         const setLoading = side === 'A' ? setLoadingA : setLoadingB;
         const setSession = side === 'A' ? setSessionA : setSessionB;
 
@@ -425,7 +425,7 @@ export const ComparisonPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    };
+    }
 
     const handleReset = () => {
         setVehicleIdB('');
