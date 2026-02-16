@@ -10,10 +10,11 @@ import VehiclesIcon from '@mui/icons-material/DirectionsCar';
 import EmailIcon from '@mui/icons-material/Email';
 import EventIcon from '@mui/icons-material/Event';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import HelpOutlineIcon from '@mui/icons-material/HelpOutline';
 import HistoryIcon from '@mui/icons-material/History';
 import HomeIcon from '@mui/icons-material/Home';
-import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import AnalyticsIcon from '@mui/icons-material/Insights';
+import LightbulbIcon from '@mui/icons-material/Lightbulb';
 import LogoIcon from '@mui/icons-material/LocalFireDepartment';
 import GeofenceIcon from '@mui/icons-material/LocationOn';
 import LogoutIcon from '@mui/icons-material/Logout';
@@ -27,10 +28,12 @@ import BellIcon from '@mui/icons-material/Notifications';
 import ProfileIcon from '@mui/icons-material/Person';
 import AIIcon from '@mui/icons-material/Psychology';
 import RouteAnalysisIcon from '@mui/icons-material/Route';
+import ScheduleIcon from '@mui/icons-material/Schedule';
 import FormacionIcon from '@mui/icons-material/School';
 import ManagementIcon from '@mui/icons-material/Settings';
 import StabilityIcon from '@mui/icons-material/ShowChart';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
+import TvIcon from '@mui/icons-material/Tv';
 import AppBar from '@mui/material/AppBar';
 import Avatar from '@mui/material/Avatar';
 import Badge from '@mui/material/Badge';
@@ -56,11 +59,14 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
 import { useMaintenanceMode } from '../contexts/MaintenanceModeContext';
+import { useTVWallMode } from '../contexts/TVWallModeContext';
 import { useNotifications } from '../hooks/useNotifications';
+import { usePageTour } from '../hooks/usePageTour';
 import { usePermissions } from '../hooks/usePermissions';
 import { t } from "../i18n";
 import { UserRole } from '../types/auth';
 import { Permission } from '../types/permissions';
+import { hasTVWallForPath } from './onboarding/pageTours';
 
 // ✅ Definición mejorada de ítems de navegación con permisos granulares
 interface NavItem {
@@ -82,7 +88,7 @@ interface NavCategory {
 }
 
 /** Rutas ocultas del menú hasta que estén listas (FAKE/PARCIAL). Siguen accesibles por URL. */
-const HIDE_MENU_PATHS = ['/admin', '/ai', '/alerts', '/maintenance', '/reports'];
+const HIDE_MENU_PATHS: string[] = [];
 
 interface NavigationProps {
     isMobile: boolean;
@@ -97,6 +103,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const { user, logout, switchRole } = useAuth();
     const { hasPermission } = usePermissions();
     const { hasViewModeModule, viewMode } = useAppMode();
+    const { toggleTVWall, isTVWall } = useTVWallMode();
+    const { startTour, hasTour } = usePageTour();
     const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuAnchor, setCategoryMenuAnchor] = useState<null | HTMLElement>(null);
     const [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
@@ -330,14 +338,17 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <ReportIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
+        { text: 'Estados y Tiempos', path: '/dashboard/estados-tiempos', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Visor (Panel)', path: '/dashboard/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Tendencias', path: '/dashboard/tendencias', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
         {
-            text: 'Visor Operativo',
+            text: 'Visor',
             path: '/formacion/visor',
             icon: <FormacionIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Casos de estudio',
+            text: 'Casos',
             path: '/formacion/casos',
             icon: <FormacionIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
@@ -349,7 +360,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
         },
         {
-            text: 'Subida manual',
+            text: 'Subida',
             path: '/formacion/subida-manual',
             icon: <FormacionIcon fontSize="small" />,
             allowedRoles: [UserRole.MANAGER],
@@ -368,6 +379,15 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             allowedRoles: [UserRole.MANAGER],
             formacionOnly: true,
         },
+        // ✅ COMPLETO: módulos adicionales (visibles solo con viewMode COMPLETO)
+        { text: 'Estabilidad', path: '/stability', icon: <StabilityIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Telemetría', path: '/telemetry', icon: <TelemetryIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Inteligencia Artificial', path: '/ai', icon: <AIIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Geofences', path: '/geofences', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Operaciones', path: '/operations', icon: <OperationsIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Reportes', path: '/reports', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Subir Archivos', path: '/upload', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
+        { text: 'Ingesta Automática', path: '/ingestion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.MANAGER] },
         // ✅ OCULTADO TEMPORALMENTE: Informe Diario Operativo
         // {
         //     text: 'Informe Diario Operativo',
@@ -398,7 +418,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 { text: 'Puntos Negros', path: '/dashboard/puntos-negros', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
                 { text: 'Velocidad', path: '/dashboard/velocidad', icon: <StabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
                 { text: 'Sesiones', path: '/dashboard/sesiones', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
-                { text: 'Visor Operativo', path: '/dashboard/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Visor', path: '/dashboard/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Tendencias', path: '/dashboard/tendencias', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN, UserRole.MANAGER, UserRole.OPERATOR, UserRole.VIEWER] },
             ]
         },
@@ -432,7 +452,17 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <StabilityIcon fontSize="small" />,
             items: [
                 { text: 'Estabilidad', path: '/stability', icon: <StabilityIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
+                { text: '  → Análisis', path: '/stability/analisis', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
+                { text: '  → Comparación', path: '/stability/comparacion', icon: <SwapHorizIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
+                { text: '  → Mapa GPS', path: '/stability/mapa', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
+                { text: '  → Métricas', path: '/stability/metricas', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
+                { text: '  → Gráficas', path: '/stability/graficas', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.STABILITY_VIEW },
                 { text: 'Telemetría', path: '/telemetry', icon: <TelemetryIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
+                { text: '  → Tiempo Real', path: '/telemetry/tiempo-real', icon: <TelemetryIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
+                { text: '  → Mapa', path: '/telemetry/mapa', icon: <GeofenceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
+                { text: '  → Comparador', path: '/telemetry/comparador', icon: <SwapHorizIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
+                { text: '  → Replay', path: '/telemetry/replay', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
+                { text: '  → Métricas', path: '/telemetry/metricas', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.TELEMETRY_VIEW },
                 { text: 'Vehículos', path: '/vehicles', icon: <VehiclesIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
@@ -441,7 +471,11 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             title: 'Inteligencia Artificial',
             icon: <AIIcon fontSize="small" />,
             items: [
-                { text: 'Copiloto IA', path: '/ai', icon: <AIIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
+                { text: 'Explicaciones', path: '/ai/explicaciones', icon: <AIIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
+                { text: 'Chat con IA', path: '/ai/chat', icon: <AIIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
+                { text: 'Sugerencias', path: '/ai/sugerencias', icon: <LightbulbIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
+                { text: 'Análisis Avanzado', path: '/ai/analisis', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
+                { text: 'Diagnóstico', path: '/ai/diagnostico', icon: <DiagnosticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.AI_VIEW },
             ]
         },
         {
@@ -467,9 +501,10 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <OperationsIcon fontSize="small" />,
             items: [
                 { text: 'Operaciones', path: '/operations', icon: <OperationsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.OPERATIONS_VIEW },
-                { text: 'Alertas', path: '/alerts', icon: <BellIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.ALERTS_VIEW },
-                { text: 'Mantenimiento', path: '/maintenance', icon: <MaintenanceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Eventos', path: '/events', icon: <EventIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: '  → Eventos', path: '/operations/eventos', icon: <EventIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.OPERATIONS_VIEW },
+                { text: '  → Alertas', path: '/operations/alertas', icon: <BellIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.ALERTS_VIEW },
+                { text: '  → Mantenimiento', path: '/operations/mantenimiento', icon: <MaintenanceIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: '  → Estado Ingesta', path: '/operations/ingestion', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Análisis de rutas', path: '/route-analysis', icon: <RouteAnalysisIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
@@ -479,6 +514,10 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <ReportIcon fontSize="small" />,
             items: [
                 { text: 'Reportes', path: '/reports', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
+                { text: '  → Generar', path: '/reports/generar', icon: <ReportIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
+                { text: '  → Envío Automático', path: '/reports/automatico', icon: <ScheduleIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
+                { text: '  → Plantillas', path: '/reports/plantillas', icon: <ManagementIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
+                { text: '  → Historial', path: '/reports/historial', icon: <HistoryIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN], requiredPermission: Permission.REPORTS_VIEW },
                 { text: 'Analytics', path: '/analytics', icon: <AnalyticsIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
@@ -488,12 +527,12 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             icon: <FormacionIcon fontSize="small" />,
             items: [
                 { text: 'Visor', path: '/formacion/visor', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Casos de estudio', path: '/formacion/casos', icon: <KnowledgeIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Casos', path: '/formacion/casos', icon: <KnowledgeIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Comparador', path: '/formacion/comparador', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Subida manual', path: '/formacion/subida-manual', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Subida', path: '/formacion/subida-manual', icon: <CloudUploadIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Evaluación', path: '/formacion/evaluacion', icon: <AssessmentIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
                 { text: 'Conductores', path: '/formacion/conductores', icon: <ProfileIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
-                { text: 'Visor operativo', path: '/formacion/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
+                { text: 'Visor', path: '/formacion/visor-operativo', icon: <FormacionIcon fontSize="small" />, allowedRoles: [UserRole.ADMIN] },
             ]
         },
         {
@@ -1033,6 +1072,36 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                             ))}
                         </Box>
                     </Menu>
+                )}
+
+                {/* Tour y TV Wall — solo en modo EVALUACION, específicos por página */}
+                {viewMode === 'EVALUACION' && (
+                    <>
+                        {hasTour && (
+                            <Tooltip title="Tour guiado">
+                                <IconButton
+                                    onClick={() => startTour()}
+                                    size="small"
+                                    sx={{ ml: 1 }}
+                                    aria-label="Iniciar tour"
+                                >
+                                    <HelpOutlineIcon sx={{ color: '#ffffff' }} fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                        {hasTVWallForPath(location.pathname) && (
+                            <Tooltip title={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}>
+                                <IconButton
+                                    onClick={() => toggleTVWall(isTVWall ? undefined : location.pathname)}
+                                    size="small"
+                                    sx={{ ml: 0.5 }}
+                                    aria-label={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}
+                                >
+                                    <TvIcon sx={{ color: isTVWall ? '#fbbf24' : '#ffffff' }} fontSize="small" />
+                                </IconButton>
+                            </Tooltip>
+                        )}
+                    </>
                 )}
 
                 {/* M5-2: Centro de notificaciones — badge y lista */}

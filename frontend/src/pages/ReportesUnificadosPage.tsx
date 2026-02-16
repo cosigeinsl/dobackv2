@@ -48,8 +48,24 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { memo, useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
+
+// Rutas amigables por tab
+const REPORTS_TAB_ROUTES: Record<number, string> = {
+    0: '/reports/generar',
+    1: '/reports/automatico',
+    2: '/reports/plantillas',
+    3: '/reports/historial',
+};
+const REPORTS_PATH_TO_TAB: Record<string, number> = {
+    '/reports': 0,
+    '/reports/generar': 0,
+    '/reports/automatico': 1,
+    '/reports/plantillas': 2,
+    '/reports/historial': 3,
+};
 
 // Interfaces combinadas
 interface TabPanelProps {
@@ -123,8 +139,11 @@ function TabPanel(props: TabPanelProps) {
 
 const ReportesUnificadosPage: React.FC = () => {
     const theme = useTheme();
+    const location = useLocation();
+    const navigate = useNavigate();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const [activeTab, setActiveTab] = useState(0);
+    const pathTab = REPORTS_PATH_TO_TAB[location.pathname] ?? 0;
+    const [activeTab, setActiveTab] = useState(pathTab);
 
     // Estados para reportes manuales
     const [reports, setReports] = useState<GeneratedReport[]>([]);
@@ -297,8 +316,14 @@ const ReportesUnificadosPage: React.FC = () => {
         }
     };
 
+    useEffect(() => {
+        setActiveTab(pathTab);
+    }, [pathTab]);
+
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {
         setActiveTab(newValue);
+        const route = REPORTS_TAB_ROUTES[newValue] ?? '/reports';
+        navigate(route, { replace: true });
     };
 
     const handleGenerateReport = (template: ReportTemplate) => {

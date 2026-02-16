@@ -1124,10 +1124,8 @@ export async function obtenerContextoGeocercas(
     try {
         const organizationIdString: string = String(organizationId);
 
-        // ... existing code ...
-        // cambio aquí
-        // ✅ NUEVO: Consultar PostGIS directamente para verificación precisa (con fallback a geometry GeoJSON si falta geometry_postgis)
-        // Verificar parques
+        // ✅ CORRECCIÓN CLAVE 1: Geofence con tag flexible (parque, PARQUE, PARQUE_CENTRAL, etc.) + tabla Park como fallback
+        // 1. Verificar parques en Geofence (tag = PARQUE o empieza por PARQUE)
         const parquesResult = await prisma.$queryRaw<Array<{
             id: string;
             name: string;
@@ -1146,7 +1144,7 @@ export async function obtenerContextoGeocercas(
             FROM "Geofence" g
             WHERE g."organizationId" = ${organizationIdString}
               AND g.enabled = true
-              AND UPPER(g.tag) = 'PARQUE'
+              AND (UPPER(TRIM(COALESCE(g.tag, ''))) = 'PARQUE' OR UPPER(TRIM(COALESCE(g.tag, ''))) LIKE 'PARQUE%')
               AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
               AND (
                     ST_Contains(
@@ -1168,6 +1166,28 @@ export async function obtenerContextoGeocercas(
             ORDER BY distancia ASC
             LIMIT 1
         `;
+
+        // 2. Fallback: verificar tabla Park (parques de Administración) si Geofence no encontró nada
+        let enParqueFromGeofence = parquesResult.length > 0;
+        let enParqueFromPark = false;
+        if (!enParqueFromGeofence) {
+            try {
+                const parkResult = await prisma.$queryRaw<Array<{ id: string }>>`
+                    SELECT p.id
+                    FROM "Park" p
+                    WHERE p."organizationId" = ${organizationIdString}
+                      AND p.geometry IS NOT NULL
+                      AND ST_Contains(
+                          ST_SetSRID(ST_GeomFromGeoJSON(p.geometry::text), 4326),
+                          ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                      )
+                    LIMIT 1
+                `;
+                enParqueFromPark = parkResult.length > 0;
+            } catch (parkErr: any) {
+                logger.debug('Fallback Park en obtenerContextoGeocercas:', parkErr?.message);
+            }
+        }
 
         // Verificar talleres
         const talleresResult = await prisma.$queryRaw<Array<{
@@ -1192,28 +1212,42 @@ export async function obtenerContextoGeocercas(
             LIMIT 1
         `;
 
-        // Calcular distancia al parque más cercano (incluso si no está dentro)
-        const distanciaParqueResult = await prisma.$queryRaw<Array<{
-            distancia: number;
-        }>>`
-            SELECT 
-                MIN(ST_Distance(
-                    COALESCE(
-                        g.geometry_postgis,
-                        ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)
-                    ),
-                    ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
-                ) * 111000) as distancia
-            FROM "Geofence" g
-            WHERE g."organizationId" = ${organizationIdString}
-              AND g.enabled = true
-              AND UPPER(g.tag) = 'PARQUE'
-              AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
-        `;
+        // Calcular distancia al parque más cercano (Geofence + Park)
+        let distanciaParqueActual = Number.POSITIVE_INFINITY;
+        try {
+            const distanciaParqueResult = await prisma.$queryRaw<Array<{
+                distancia: number | null;
+            }>>`
+                SELECT MIN(d) as distancia FROM (
+                    SELECT ST_Distance(
+                        COALESCE(g.geometry_postgis, ST_SetSRID(ST_GeomFromGeoJSON(g.geometry::text), 4326)),
+                        ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                    ) * 111000 as d
+                    FROM "Geofence" g
+                    WHERE g."organizationId" = ${organizationIdString}
+                      AND g.enabled = true
+                      AND (UPPER(TRIM(COALESCE(g.tag, ''))) = 'PARQUE' OR UPPER(TRIM(COALESCE(g.tag, ''))) LIKE 'PARQUE%')
+                      AND (g.geometry_postgis IS NOT NULL OR g.geometry IS NOT NULL)
+                    UNION ALL
+                    SELECT ST_Distance(
+                        ST_SetSRID(ST_GeomFromGeoJSON(p.geometry::text), 4326),
+                        ST_SetSRID(ST_MakePoint(${lon}, ${lat}), 4326)
+                    ) * 111000 as d
+                    FROM "Park" p
+                    WHERE p."organizationId" = ${organizationIdString}
+                      AND p.geometry IS NOT NULL
+                ) sub
+            `;
+            const d = distanciaParqueResult[0]?.distancia;
+            if (d != null && !Number.isNaN(d)) {
+                distanciaParqueActual = d;
+            }
+        } catch (distErr: any) {
+            logger.debug('Error calculando distancia a parque:', distErr?.message);
+        }
 
-        const enParque = parquesResult.length > 0;
+        const enParque = enParqueFromGeofence || enParqueFromPark;
         const enTaller = talleresResult.length > 0;
-        const distanciaParqueActual = distanciaParqueResult[0]?.distancia ?? Number.POSITIVE_INFINITY;
 
         return {
             enParque,

@@ -2,6 +2,8 @@
  * Rutas para generación de informes de formación
  */
 
+import * as fs from 'fs/promises';
+import * as path from 'path';
 import { Router, Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireFormacion } from '../middleware/requireFormacion';
@@ -15,6 +17,42 @@ const router = Router();
 router.use(authenticate);
 router.use(requireOrg);
 router.use(requireFormacion);
+
+/**
+ * GET /api/formacion/reports/download/:fileName
+ * Descarga un informe generado (PDF o Word)
+ */
+router.get('/download/:fileName', async (req: Request, res: Response) => {
+    try {
+        const { fileName } = req.params;
+        if (!fileName || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
+            return res.status(400).json({ success: false, error: 'Nombre de archivo inválido' });
+        }
+        const reportsDir = process.env.REPORTS_DIR || path.resolve('./reports');
+        const filePath = path.join(reportsDir, fileName);
+        const resolvedPath = path.resolve(filePath);
+        const resolvedDir = path.resolve(reportsDir);
+        if (!resolvedPath.startsWith(resolvedDir)) {
+            return res.status(403).json({ success: false, error: 'Acceso denegado' });
+        }
+        try {
+            await fs.access(resolvedPath);
+        } catch {
+            return res.status(404).json({ success: false, error: 'Archivo no encontrado' });
+        }
+        res.download(resolvedPath, fileName, (err) => {
+            if (err) {
+                logger.error('Error descargando informe formación', { error: err, fileName });
+                if (!res.headersSent) {
+                    res.status(500).json({ success: false, error: 'Error descargando archivo' });
+                }
+            }
+        });
+    } catch (error: any) {
+        logger.error('Error en descarga de informe formación', { error: error.message, fileName: req.params.fileName });
+        res.status(500).json({ success: false, error: 'Error interno del servidor' });
+    }
+});
 
 /**
  * POST /api/formacion/reports/generate

@@ -747,8 +747,12 @@ export async function generateTimelineFromSessions(
         }));
 
     // 8. Calcular claves operativas (usar función adaptada)
-    const parques = geofencesDebug.filter(g => (g.tag ?? '').toUpperCase() === 'PARQUE');
-    const talleres = geofencesDebug.filter(g => (g.tag ?? '').toUpperCase() === 'TALLER');
+    // ✅ Tag flexible: PARQUE, parque, PARQUE_CENTRAL, etc.
+    const parques = geofencesDebug.filter(g => {
+        const t = (g.tag ?? '').trim().toUpperCase();
+        return t === 'PARQUE' || t.startsWith('PARQUE');
+    });
+    const talleres = geofencesDebug.filter(g => (g.tag ?? '').trim().toUpperCase() === 'TALLER');
     const geofences = { parques, talleres };
 
     // ✅ LOG: Verificar que las geocercas tienen polígonos válidos
