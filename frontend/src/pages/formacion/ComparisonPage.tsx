@@ -23,16 +23,18 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import { styled } from '@mui/material/styles';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import html2canvas from 'html2canvas';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../../components/debug/OperationalTimelinePlayer';
 import { StabilometreHUD } from '../../components/debug/StabilometreHUD';
 import { FormacionReportButton } from '../../components/formacion/FormacionReportButton';
 import { SharedRouteMap } from '../../components/formacion/SharedRouteMap';
 import { VehicleSessionSelector } from '../../components/selectors/VehicleSessionSelector';
-import { useFormacionReport } from '../../hooks/useFormacionReport';
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -141,22 +143,204 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { generateReport, isGenerating } = useFormacionReport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { getOptions } = usePDFExportOptions();
+
+    const captureComparisonMap = async (): Promise<string | undefined> => {
+        try {
+            const mapElement = document.querySelector('.comparison-shared-map .leaflet-container') as HTMLElement | null;
+            if (!mapElement) return undefined;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const canvas = await html2canvas(mapElement, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                allowTaint: true
+            });
+            return canvas.toDataURL('image/png');
+        } catch (error) {
+            logger.warn('No se pudo capturar mapa del comparador, se usará placeholder', { error });
+            return undefined;
+        }
+    };
 
     // Registrar función de exportación PDF para GlobalFiltersBar
     useEffect(() => {
         const handleExportPDF = async () => {
-            if (!sessionA?.sessionId || !sessionB?.sessionId) {
-                logger.warn('Comparador: no hay ambas sesiones seleccionadas para exportar PDF');
+            if (!sessionA?.sessionId || !sessionB?.sessionId || !primaryTimelineData || !comparisonTimelineData) {
+                logger.warn('Comparador: faltan datos para exportar PDF dual');
                 return;
             }
+
+            const options = getOptions();
+            const safe = (value: any, fallback: string = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
+
+            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
+                const metrics = timelineData?.officialMetrics || {};
+                const timelinePoints = Array.isArray(timelineData?.timeline) ? timelineData.timeline : [];
+                const routePointsRaw = Array.isArray(timelineData?.ruta?.puntos) ? timelineData.ruta.puntos : [];
+
+                const validTimelinePoints = timelinePoints.filter((p: any) =>
+                    Number.isFinite(Number(p?.lat)) && Number.isFinite(Number(p?.lon))
+                );
+
+                const speedSamples = validTimelinePoints
+                    .map((p: any) => Number(p?.speedKmh ?? p?.speed))
+                    .filter((v: number) => Number.isFinite(v) && v >= 0 && v < 260);
+
+                const startTime = timelinePoints[0]?.timestamp || session.date;
+                const endTime = timelinePoints[timelinePoints.length - 1]?.timestamp || session.date;
+                const derivedDurationSeconds = (() => {
+                    if (timelinePoints.length >= 2) {
+                        const firstTms = Number(timelinePoints[0]?.tMs);
+                        const lastTms = Number(timelinePoints[timelinePoints.length - 1]?.tMs);
+                        if (Number.isFinite(firstTms) && Number.isFinite(lastTms) && lastTms > firstTms) {
+                            return Math.floor((lastTms - firstTms) / 1000);
+                        }
+                    }
+
+                    const startMs = new Date(startTime).getTime();
+                    const endMs = new Date(endTime).getTime();
+                    if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 0;
+                    return Math.floor((endMs - startMs) / 1000);
+                })();
+
+                const calculateDistanceKm = (rawPoints: any[]): number => {
+                    const points = rawPoints
+                        .map((p: any) => ({
+                            lat: Number(p?.lat ?? p?.latitude),
+                            lon: Number(p?.lon ?? p?.lng ?? p?.longitude)
+                        }))
+                        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+                    if (points.length < 2) return 0;
+                    const toRad = (deg: number) => (deg * Math.PI) / 180;
+                    let totalKm = 0;
+                    for (let i = 1; i < points.length; i++) {
+                        const a = points[i - 1];
+                        const b = points[i];
+                        const R = 6371;
+                        const dLat = toRad(b.lat - a.lat);
+                        const dLon = toRad(b.lon - a.lon);
+                        const aa = Math.sin(dLat / 2) ** 2 +
+                            Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) ** 2;
+                        const c = 2 * Math.atan2(Math.sqrt(aa), Math.sqrt(1 - aa));
+                        totalKm += R * c;
+                    }
+                    return totalKm;
+                };
+
+                const distanceFromRoute = calculateDistanceKm(routePointsRaw);
+                const distanceFromTimeline = calculateDistanceKm(timelinePoints);
+
+                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    type: String(e.type || e.tipo || 'N/D').split(',')[0]?.trim() || 'N/D',
+                    severity: String(e.severity || e.severidad || 'leve').split(',')[0]?.trim() || 'leve',
+                    si: Number(e.si ?? e.details?.si ?? 0)
+                }));
+                const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    speed: Number(e.speed ?? e.velocidad ?? 0),
+                    limit: Number(e.speedLimit ?? e.limite ?? 0),
+                    excess: Number(e.excess ?? ((e.speed ?? e.velocidad ?? 0) - (e.speedLimit ?? e.limite ?? 0))),
+                    roadType: e.roadType || e.tipoVia || 'N/D'
+                }));
+                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: any) => ({
+                    timestamp: e.timestamp,
+                    action: e.type || 'N/D',
+                    geofenceName: e.geofenceName || 'N/D'
+                }));
+
+                const durationSeconds = Number(metrics?.totalDurationSeconds ?? metrics?.durationSeconds ?? derivedDurationSeconds);
+                const distance = Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? (distanceFromRoute > 0 ? distanceFromRoute : distanceFromTimeline));
+                const avgSpeed = Number(metrics?.avgSpeed ?? (durationSeconds > 0 ? (distance / (durationSeconds / 3600)) : (speedSamples.length > 0 ? speedSamples.reduce((a: number, b: number) => a + b, 0) / speedSamples.length : 0)));
+                const maxSpeed = Number(metrics?.maxSpeed ?? (speedSamples.length > 0 ? Math.max(...speedSamples) : 0));
+                const durationFormatted = (() => {
+                    if (durationSeconds <= 0 || !Number.isFinite(durationSeconds)) return safe(metrics?.durationFormatted || metrics?.totalDuration || metrics?.duracionFormateada || 'N/D');
+                    const h = Math.floor(durationSeconds / 3600);
+                    const m = Math.floor((durationSeconds % 3600) / 60);
+                    const s = durationSeconds % 60;
+                    return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+                })();
+
+                const derivedRotativoPercentage = (() => {
+                    if (timelinePoints.length < 2) return undefined;
+
+                    let totalSec = 0;
+                    let onSec = 0;
+
+                    for (let i = 1; i < timelinePoints.length; i++) {
+                        const prevPoint = timelinePoints[i - 1];
+                        const currPoint = timelinePoints[i];
+                        const prevTms = Number(prevPoint?.tMs);
+                        const currTms = Number(currPoint?.tMs);
+
+                        if (!Number.isFinite(prevTms) || !Number.isFinite(currTms)) continue;
+
+                        const dtSec = (currTms - prevTms) / 1000;
+                        // Ignorar deltas inválidos y outliers para no sesgar el porcentaje
+                        if (!Number.isFinite(dtSec) || dtSec <= 0 || dtSec > 300) continue;
+
+                        totalSec += dtSec;
+                        if (String(prevPoint?.rotativo || '').toUpperCase() === 'ON') {
+                            onSec += dtSec;
+                        }
+                    }
+
+                    if (totalSec <= 0) return undefined;
+                    return (onSec / totalSec) * 100;
+                })();
+
+                const rotativoPercentage = Number.isFinite(Number(metrics?.rotativoPercentage))
+                    ? Number(metrics.rotativoPercentage)
+                    : Number(derivedRotativoPercentage ?? 0);
+
+                return {
+                    label,
+                    sessionId: session.sessionId,
+                    vehicleName: safe(session.vehicleName),
+                    date: safe(session.date),
+                    startTime,
+                    endTime,
+                    duration: durationFormatted,
+                    metrics: {
+                        distance,
+                        durationSeconds,
+                        avgSpeed,
+                        maxSpeed,
+                        rotativoPercentage,
+                        totalEvents: stabilityEvents.length + speedViolations.length + geofenceEvents.length,
+                        stabilityEvents: stabilityEvents.length,
+                        speedViolations: speedViolations.length
+                    },
+                    events: { stabilityEvents, speedViolations, geofenceEvents },
+                    routePoints: (routePointsRaw.length > 0 ? routePointsRaw : timelinePoints).map((p: any) => ({ lat: Number(p?.lat ?? p?.latitude), lng: Number(p?.lon ?? p?.lng ?? p?.longitude) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
+                    charts: {
+                        speedSeries: speedSamples,
+                        siSeries: (timelineData?.siSeries || []).map((p: any) => Number(p?.si)).filter((v: number) => Number.isFinite(v)),
+                        eventDistribution: {
+                            stability: stabilityEvents.length,
+                            speed: speedViolations.length,
+                            geofence: geofenceEvents.length
+                        }
+                    }
+                };
+            };
+
             setIsExporting(true);
             try {
-                await generateReport('comparison', [sessionA.sessionId, sessionB.sessionId], 'pdf');
-                logger.info('PDF del comparador generado exitosamente');
+                const mapImage = options.includeMaps ? await captureComparisonMap() : undefined;
+                await enhancedPDFExportService.generateDualComparatorReport({
+                    sessionA: buildSessionPayload('A', sessionA, primaryTimelineData),
+                    sessionB: buildSessionPayload('B', sessionB, comparisonTimelineData),
+                    mapImage,
+                    exportOptions: options,
+                    generatedAt: new Date()
+                });
+                logger.info('PDF premium del comparador generado exitosamente');
             } catch (err) {
-                logger.error('Error generando PDF del comparador', { error: err });
+                logger.error('Error generando PDF premium del comparador', { error: err });
                 throw err;
             } finally {
                 setIsExporting(false);
@@ -164,7 +348,7 @@ export const ComparisonPage: React.FC = () => {
         };
         registerExportFunction(handleExportPDF);
         return () => unregisterExportFunction();
-    }, [sessionA?.sessionId, sessionB?.sessionId, registerExportFunction, unregisterExportFunction, setIsExporting, generateReport]);
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
 
     // Cargar sesión A inicial si viene en la URL
     useEffect(() => {
@@ -670,7 +854,7 @@ export const ComparisonPage: React.FC = () => {
                             }
                         }}>
                             {/* MAPA COMPARTIDO ARRIBA */}
-                            <Box sx={{
+                            <Box className="comparison-shared-map" sx={{
                                 width: '100%',
                                 height: '30vh',
                                 minHeight: 250,
