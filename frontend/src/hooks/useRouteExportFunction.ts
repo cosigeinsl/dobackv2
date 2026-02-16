@@ -650,6 +650,8 @@ export const useRouteExportFunction = () => {
                 allMapImages: (routeData as any).allMapImages || undefined,
                 // ✅ Fase 1.5: Datos de estabilidad para gráficas SI, Roll/Pitch, Angular
                 stabilityChartData: (routeData as any).stabilityChartData || undefined,
+                // ✅ Narrativas del día (expandir sección Narrativas antes de exportar para incluirlas)
+                narrativas: (routeData as any).narrativas || undefined,
                 // Si se solicita análisis de sesiones, incluir información adicional
                 ...(exportOptions?.includeSessionAnalysis && allSessions ? {
                     dailyMode: true,

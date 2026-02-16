@@ -46,7 +46,7 @@ export interface FormacionReportData {
         endTime: string | null;
         date: string;
     }>;
-    
+
     // Métricas
     metrics: Array<{
         sessionId: string;
@@ -67,7 +67,7 @@ export interface FormacionReportData {
             percentage: number;
         }>;
     }>;
-    
+
     // Eventos
     events: Array<{
         sessionId: string;
@@ -97,7 +97,7 @@ export interface FormacionReportData {
             lon: number;
         }>;
     }>;
-    
+
     // Datos de estabilidad para gráficas
     stabilityData: Array<{
         sessionId: string;
@@ -111,7 +111,7 @@ export interface FormacionReportData {
             gz: number;
         }>;
     }>;
-    
+
     // Narrativas IA (si disponibles)
     narratives?: Array<{
         sessionId: string;
@@ -121,7 +121,7 @@ export interface FormacionReportData {
             type: string;
         }>;
     }>;
-    
+
     // Análisis comparativo (solo para comparison)
     comparison?: {
         differences: Array<{
@@ -133,7 +133,7 @@ export interface FormacionReportData {
         }>;
         recommendations: string[];
     };
-    
+
     // ✅ NUEVO: Estadísticas avanzadas
     advancedStatistics?: {
         temporal: {
@@ -174,7 +174,7 @@ export interface FormacionReportData {
             riskLevel: string;
         };
     };
-    
+
     // Análisis IA (si se generó)
     aiAnalysis?: {
         executiveSummary: {
@@ -279,48 +279,48 @@ export class FormacionReportService {
                     // Llamar al servicio de timeline para obtener métricas oficiales
                     const { generateTimelineFromSessions } = await import('./TimelineGeneratorService');
                     const timelineData = await generateTimelineFromSessions([sessionId], config.organizationId);
-                
-                // Calcular métricas desde el timeline generado
-                if (timelineData?.timeline && timelineData.timeline.length > 0) {
-                    // Calcular distancia desde puntos GPS del timeline
-                    const timelineGPSPoints = timelineData.timeline
-                        .filter(p => p.lat && p.lon)
-                        .map(p => ({ latitude: p.lat, longitude: p.lon }));
-                    
-                    const calculatedDistance = timelineGPSPoints.length > 1
-                        ? this.calculateDistance(timelineGPSPoints)
-                        : 0;
-                    
-                    // Calcular duración desde primer y último punto
-                    const firstPoint = timelineData.timeline[0];
-                    const lastPoint = timelineData.timeline[timelineData.timeline.length - 1];
-                    const calculatedDuration = firstPoint && lastPoint
-                        ? Math.floor((lastPoint.tMs - firstPoint.tMs) / 1000)
-                        : 0;
-                    
-                    // Calcular velocidades
-                    const speeds = timelineData.timeline
-                        .map(p => p.speedKmh)
-                        .filter((s): s is number => s !== null && s > 0 && s < 200);
-                    
-                    const calculatedAvgSpeed = calculatedDuration > 0 && calculatedDistance > 0
-                        ? (calculatedDistance / (calculatedDuration / 3600))
-                        : (speeds.length > 0 ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0);
-                    
-                    const calculatedMaxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
-                    
-                    officialMetrics = {
-                        totalDistanceKm: calculatedDistance,
-                        totalDurationSeconds: calculatedDuration,
-                        avgSpeed: calculatedAvgSpeed,
-                        maxSpeed: calculatedMaxSpeed
-                    };
-                    
-                    // Cachear métricas
-                    await ReportCache.cacheSessionMetrics(sessionId, officialMetrics);
-                    
-                    logger.info('Métricas calculadas desde timeline', { sessionId, officialMetrics });
-                }
+
+                    // Calcular métricas desde el timeline generado
+                    if (timelineData?.timeline && timelineData.timeline.length > 0) {
+                        // Calcular distancia desde puntos GPS del timeline
+                        const timelineGPSPoints = timelineData.timeline
+                            .filter(p => p.lat && p.lon)
+                            .map(p => ({ latitude: p.lat, longitude: p.lon }));
+
+                        const calculatedDistance = timelineGPSPoints.length > 1
+                            ? this.calculateDistance(timelineGPSPoints)
+                            : 0;
+
+                        // Calcular duración desde primer y último punto
+                        const firstPoint = timelineData.timeline[0];
+                        const lastPoint = timelineData.timeline[timelineData.timeline.length - 1];
+                        const calculatedDuration = firstPoint && lastPoint
+                            ? Math.floor((lastPoint.tMs - firstPoint.tMs) / 1000)
+                            : 0;
+
+                        // Calcular velocidades
+                        const speeds = timelineData.timeline
+                            .map(p => p.speedKmh)
+                            .filter((s): s is number => s !== null && s > 0 && s < 200);
+
+                        const calculatedAvgSpeed = calculatedDuration > 0 && calculatedDistance > 0
+                            ? (calculatedDistance / (calculatedDuration / 3600))
+                            : (speeds.length > 0 ? speeds.reduce((a, b) => a + b, 0) / speeds.length : 0);
+
+                        const calculatedMaxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
+
+                        officialMetrics = {
+                            totalDistanceKm: calculatedDistance,
+                            totalDurationSeconds: calculatedDuration,
+                            avgSpeed: calculatedAvgSpeed,
+                            maxSpeed: calculatedMaxSpeed
+                        };
+
+                        // Cachear métricas
+                        await ReportCache.cacheSessionMetrics(sessionId, officialMetrics);
+
+                        logger.info('Métricas calculadas desde timeline', { sessionId, officialMetrics });
+                    }
                 } catch (error) {
                     logger.warn('No se pudieron obtener métricas del timeline, usando cálculo desde BD', {
                         sessionId,
@@ -463,7 +463,7 @@ export class FormacionReportService {
                 });
 
                 const MAX_POINTS = 2000; // Máximo de puntos para gráficas
-                const step = totalMeasurements > MAX_POINTS 
+                const step = totalMeasurements > MAX_POINTS
                     ? Math.ceil(totalMeasurements / MAX_POINTS)
                     : 1;
 
@@ -484,7 +484,7 @@ export class FormacionReportService {
                         },
                         orderBy: { timestamp: 'asc' }
                     });
-                    
+
                     // Downsampling uniforme
                     stabilityMeasurements = allMeasurements.filter((_, idx) => idx % step === 0);
                     logger.debug('Downsampling aplicado a datos de estabilidad', {
@@ -597,7 +597,7 @@ export class FormacionReportService {
 
                 // Calcular estadísticas avanzadas
                 const stats = calculateAdvancedStatistics(allEvents, vehicles);
-                
+
                 advancedStatistics = {
                     temporal: {
                         byHour: stats.temporal.byHour,
@@ -737,11 +737,11 @@ export class FormacionReportService {
 
         for (const measurement of rotativoMeasurements) {
             // RotativoMeasurement.state puede ser string ('ON'/'OFF') o boolean
-            const stateValue = typeof measurement.state === 'boolean' 
+            const stateValue = typeof measurement.state === 'boolean'
                 ? (measurement.state ? 'ON' : 'OFF')
                 : String(measurement.state);
             const currentState = stateValue === 'ON' ? 'ON' : 'OFF';
-            
+
             if (lastState === 'ON' && currentState === 'ON') {
                 // Continuar contando
                 const duration = (measurement.timestamp.getTime() - lastTimestamp.getTime()) / 1000;
@@ -787,7 +787,7 @@ export class FormacionReportService {
 
         for (const segment of segments) {
             // Usar durationSeconds si está disponible, sino calcular
-            const duration = segment.durationSeconds || 
+            const duration = segment.durationSeconds ||
                 ((segment.endTime.getTime() - segment.startTime.getTime()) / 1000);
             segmentDurations[segment.clave] = (segmentDurations[segment.clave] || 0) + duration;
         }
@@ -904,7 +904,7 @@ export class FormacionReportService {
             for (const segmentName of segmentNames) {
                 const segmentA = metricsA.segments.find(s => s.nombre === segmentName);
                 const segmentB = metricsB.segments.find(s => s.nombre === segmentName);
-                
+
                 if (segmentA && segmentB) {
                     const pctDiff = segmentA.percentage - segmentB.percentage;
                     differences.push({
@@ -1046,7 +1046,7 @@ export class FormacionReportService {
         // Preparar datos para WordExportService con información completa
         const sessionMetrics = data.metrics[0];
         const sessionInfo = data.sessions[0];
-        
+
         const wordData: WordReportData = {
             summary: {
                 totalSamples: data.stabilityData[0]?.measurements.length || 0,
@@ -1103,7 +1103,7 @@ export class FormacionReportService {
                 // ✅ OPTIMIZACIÓN: Usar caché para gráficas
                 const sessionId = data.sessions[0]?.sessionId || 'unknown';
                 const dataHash = ReportCache.hashData(measurements);
-                
+
                 // Gráfica de SI
                 const siChartKey = ReportCache.generateChartKey('si', sessionId, dataHash);
                 let siChart = await ReportCache.getChart(siChartKey);
@@ -1232,8 +1232,8 @@ export class FormacionReportService {
 
         const { filePath, size } = await WordExportService.generateWordReport(wordConfig, wordData);
 
-        // Generar URL de descarga
-        const downloadUrl = `/api/files/download?path=${encodeURIComponent(filePath)}`;
+        const fileName = path.basename(filePath);
+        const downloadUrl = `/api/formacion/reports/download/${encodeURIComponent(fileName)}`;
 
         return { filePath, size, downloadUrl };
     }
@@ -1289,13 +1289,25 @@ export class FormacionReportService {
             let yPosition = 20;
             const margin = 20;
             const lineHeight = 7;
-            const sectionSpacing = 15;
+            const sectionSpacing = 25;
+            /** Espaciado tras títulos de sección (16pt) - evita solapamiento con contenido */
+            const titleSpacing = 22;
+            /** Espaciado tras subtítulos (14pt) */
+            const subtitleSpacing = 14;
+            const minSpaceBeforeSection = 50;
+
+            const ensureSpace = (required: number) => {
+                if (yPosition > pageHeight - required) {
+                    doc.addPage();
+                    yPosition = 20;
+                }
+            };
 
             // ✅ MEJORA: Portada profesional con metadatos completos
             // Header con fondo
             doc.setFillColor(30, 58, 138); // Azul primario
             doc.rect(0, 0, pageWidth, 50, 'F');
-            
+
             doc.setFontSize(24);
             doc.setTextColor(255, 255, 255);
             doc.setFont('helvetica', 'bold');
@@ -1303,149 +1315,280 @@ export class FormacionReportService {
                 ? 'Informe Comparativo de Sesiones'
                 : 'Informe de Sesión Operativa';
             doc.text(title, pageWidth / 2, 25, { align: 'center' });
-            
+
             doc.setFontSize(12);
             doc.setFont('helvetica', 'normal');
             doc.text('DobackSoft - Sistema de Análisis de Flota', pageWidth / 2, 35, { align: 'center' });
-            
+
             yPosition = 60;
 
-            // ✅ NUEVO: Caja de Metadatos del Reporte
+            const isComparison = config.type === 'comparison' && data.sessions.length >= 2;
+            const sessionA = data.sessions[0];
+            const sessionB = data.sessions[1];
+
+            // ✅ BLOQUE PRINCIPAL: Sesiones en comparación (solo comparison)
+            if (isComparison && sessionA && sessionB) {
+                const formatSessionTime = (s: { startTime?: string; endTime?: string }) => {
+                    if (!s.startTime) return '-';
+                    const start = new Date(s.startTime);
+                    const end = s.endTime ? new Date(s.endTime) : null;
+                    let out = start.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' });
+                    if (end) out += ` - ${end.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' })}`;
+                    return out;
+                };
+                const durationSec = (s: { startTime?: string; endTime?: string }) => {
+                    if (!s.startTime || !s.endTime) return 0;
+                    return Math.floor((new Date(s.endTime).getTime() - new Date(s.startTime).getTime()) / 1000);
+                };
+
+                doc.setFillColor(30, 58, 138);
+                doc.rect(margin, yPosition, pageWidth - (2 * margin), 6, 'F');
+                doc.setFontSize(11);
+                doc.setTextColor(255, 255, 255);
+                doc.setFont('helvetica', 'bold');
+                doc.text('SESIONES EN COMPARACIÓN', margin + 5, yPosition + 4);
+                yPosition += 12;
+
+                const colWidth = (pageWidth - 2 * margin - 15) / 2;
+                const leftX = margin + 5;
+                const rightX = margin + colWidth + 15;
+
+                doc.setFillColor(239, 246, 255);
+                doc.rect(margin, yPosition, colWidth + 5, 42, 'F');
+                doc.setFillColor(254, 249, 195);
+                doc.rect(margin + colWidth + 10, yPosition, colWidth + 5, 42, 'F');
+
+                doc.setFontSize(10);
+                doc.setTextColor(30, 58, 138);
+                doc.setFont('helvetica', 'bold');
+                doc.text('SESIÓN A (referencia)', leftX, yPosition + 8);
+                doc.text('SESIÓN B (comparada)', rightX, yPosition + 8);
+
+                doc.setFontSize(9);
+                doc.setTextColor(15, 23, 42);
+                doc.setFont('helvetica', 'normal');
+                doc.text(`Vehículo: ${sessionA.vehicleName}`, leftX, yPosition + 16);
+                doc.text(`Vehículo: ${sessionB.vehicleName}`, rightX, yPosition + 16);
+                doc.text(`Fecha: ${new Date(sessionA.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`, leftX, yPosition + 22);
+                doc.text(`Fecha: ${new Date(sessionB.date).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}`, rightX, yPosition + 22);
+                doc.text(`Horario: ${formatSessionTime(sessionA)}`, leftX, yPosition + 28);
+                doc.text(`Horario: ${formatSessionTime(sessionB)}`, rightX, yPosition + 28);
+                doc.text(`Duración: ${this.formatDuration(durationSec(sessionA))}`, leftX, yPosition + 34);
+                doc.text(`Duración: ${this.formatDuration(durationSec(sessionB))}`, rightX, yPosition + 34);
+                doc.text(`ID: ${sessionA.sessionId.substring(0, 8)}...`, leftX, yPosition + 40);
+                doc.text(`ID: ${sessionB.sessionId.substring(0, 8)}...`, rightX, yPosition + 40);
+
+                yPosition += 50;
+                doc.setFontSize(8);
+                doc.setTextColor(100, 116, 139);
+                doc.text('Este informe compara la Sesión A con la Sesión B para identificar diferencias en métricas, eventos y patrones de conducción.', margin, yPosition);
+                yPosition += 10;
+            }
+
+            // Caja de Metadatos del Reporte (versión, ID, fecha generación)
             doc.setFillColor(248, 250, 252);
-            const metadataBoxHeight = 50;
+            const metadataBoxHeight = 32;
             doc.roundedRect(margin, yPosition, pageWidth - (2 * margin), metadataBoxHeight, 3, 3, 'F');
-            
-            doc.setFontSize(10);
+            doc.setFontSize(9);
             doc.setTextColor(30, 58, 138);
             doc.setFont('helvetica', 'bold');
             doc.text('INFORMACIÓN DEL REPORTE', margin + 5, yPosition + 8);
-            
             doc.setFontSize(8);
             doc.setTextColor(15, 23, 42);
             doc.setFont('helvetica', 'normal');
-            let metadataY = yPosition + 15;
-            
-            // Versión del software
-            doc.text(`Versión del Software: ${systemVersion.full}`, margin + 5, metadataY);
-            metadataY += 5;
-            
-            // Fecha y hora de generación completa
-            doc.text(`Fecha de Generación: ${fullDate}`, margin + 5, metadataY);
-            metadataY += 5;
-            
-            // ID único del reporte
-            doc.text(`ID del Reporte: ${reportId}`, margin + 5, metadataY);
-            metadataY += 5;
-            
-            // Información de sesión
-            if (data.sessions.length > 0) {
-                const session = data.sessions[0];
-                doc.text(`Vehículo: ${session.vehicleName}`, margin + 5, metadataY);
-                metadataY += 5;
-                doc.text(`Fecha de Sesión: ${new Date(session.date).toLocaleDateString('es-ES')}`, margin + 5, metadataY);
-                metadataY += 5;
-                if (session.startTime && session.endTime) {
-                    doc.text(`Duración: ${this.formatDuration(
-                        Math.floor((new Date(session.endTime).getTime() - new Date(session.startTime).getTime()) / 1000)
-                    )}`, margin + 5, metadataY);
-                }
-            }
-            
+            doc.text(`Versión: ${systemVersion.full}  |  Fecha generación: ${fullDate}  |  ID: ${reportId}`, margin + 5, yPosition + 18);
             yPosition += metadataBoxHeight + sectionSpacing;
 
-            // Métricas de Estabilidad
-            if (data.metrics.length > 0) {
-                const metrics = data.metrics[0];
-                const stabilityData = data.stabilityData[0];
-                
+            // ✅ Resumen Comparativo (solo para comparison) - tabla Sesión A vs Sesión B
+            if (config.type === 'comparison' && data.metrics.length >= 2 && data.comparison) {
+                ensureSpace(minSpaceBeforeSection);
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
-                doc.text('Métricas de Estabilidad', margin, yPosition);
-                yPosition += lineHeight + 5;
+                doc.text('Resumen Comparativo de Métricas', margin, yPosition);
+                yPosition += titleSpacing;
 
-                doc.setFontSize(10);
+                doc.setFontSize(9);
                 doc.setFont('helvetica', 'normal');
-                
-                if (stabilityData && stabilityData.measurements.length > 0) {
-                    const samples = stabilityData.measurements.length;
-                    const siValues = stabilityData.measurements.map(m => m.si);
-                    const minSI = Math.min(...siValues);
-                    const avgSI = siValues.reduce((a, b) => a + b, 0) / siValues.length;
+                doc.setTextColor(71, 85, 105);
+                const compareIntro = `Comparando: ${sessionA?.vehicleName ?? 'Sesión A'} (${sessionA ? new Date(sessionA.date).toLocaleDateString('es-ES') : '-'}) vs ${sessionB?.vehicleName ?? 'Sesión B'} (${sessionB ? new Date(sessionB.date).toLocaleDateString('es-ES') : '-'})`;
+                const introLines = doc.splitTextToSize(compareIntro, pageWidth - 2 * margin);
+                doc.text(introLines, margin, yPosition);
+                yPosition += introLines.length * lineHeight + 8;
+                doc.setTextColor(0, 0, 0);
 
-                    doc.text(`Muestras: ${samples}`, margin + 10, yPosition);
-                    yPosition += lineHeight;
-                    doc.text(`Índice de estabilidad (mínimo): ${minSI.toFixed(3)}`, margin + 10, yPosition);
-                    yPosition += lineHeight;
-                    doc.text(`Índice de estabilidad (media): ${avgSI.toFixed(3)}`, margin + 10, yPosition);
-                    yPosition += lineHeight;
-                }
+                const m0 = data.metrics[0];
+                const m1 = data.metrics[1];
+                const labelA = `Sesión A: ${(sessionA?.vehicleName ?? 'N/A').substring(0, 14)}`;
+                const labelB = `Sesión B: ${(sessionB?.vehicleName ?? 'N/A').substring(0, 14)}`;
+                const tblColWidth = (pageWidth - 2 * margin - 20) / 3;
+                const headerY = yPosition;
 
-                doc.text(`Total de eventos: ${metrics.totalEvents}`, margin + 10, yPosition);
-                yPosition += lineHeight;
-                
-                const criticalEvents = data.events[0]?.stabilityEvents.filter(e => e.severidad === 'GRAVE').length || 0;
-                doc.text(`Eventos críticos: ${criticalEvents}`, margin + 10, yPosition);
+                doc.setFontSize(9);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Métrica', margin + 5, headerY);
+                doc.text(labelA, margin + 5 + tblColWidth, headerY);
+                doc.text(labelB, margin + 5 + 2 * tblColWidth, headerY);
+                yPosition += lineHeight + 2;
+
+                doc.setDrawColor(226, 232, 240);
+                doc.line(margin, yPosition, pageWidth - margin, yPosition);
+                yPosition += 5;
+
+                doc.setFont('helvetica', 'normal');
+                const rows: [string, string, string][] = [
+                    ['Distancia (km)', m0.totalDistanceKm.toFixed(2), m1.totalDistanceKm.toFixed(2)],
+                    ['Duración', this.formatDuration(m0.totalDurationSeconds), this.formatDuration(m1.totalDurationSeconds)],
+                    ['Vel. media (km/h)', m0.avgSpeed.toFixed(1), m1.avgSpeed.toFixed(1)],
+                    ['Vel. máx (km/h)', m0.maxSpeed.toFixed(1), m1.maxSpeed.toFixed(1)],
+                    ['Rotativo (%)', m0.rotativoPercentage.toFixed(1), m1.rotativoPercentage.toFixed(1)],
+                    ['Eventos totales', String(m0.totalEvents), String(m1.totalEvents)],
+                    ['Eventos estabilidad', String(m0.stabilityEvents), String(m1.stabilityEvents)],
+                    ['Excesos velocidad', String(m0.speedViolations), String(m1.speedViolations)]
+                ];
+                rows.forEach(([metric, vA, vB]) => {
+                    if (yPosition > pageHeight - 25) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+                    doc.text(metric, margin + 5, yPosition);
+                    doc.text(vA, margin + 5 + tblColWidth, yPosition);
+                    doc.text(vB, margin + 5 + 2 * tblColWidth, yPosition);
+                    yPosition += lineHeight;
+                });
                 yPosition += sectionSpacing;
             }
 
-            // Métricas Operativas
+            // Métricas de Estabilidad (para comparison: ambas sesiones con etiquetas)
             if (data.metrics.length > 0) {
-                const metrics = data.metrics[0];
-                
-                // Verificar si necesitamos nueva página
+                ensureSpace(minSpaceBeforeSection);
+                doc.setFontSize(16);
+                doc.setFont('helvetica', 'bold');
+                doc.text('Métricas de Estabilidad', margin, yPosition);
+                yPosition += titleSpacing;
+
+                doc.setFontSize(10);
+                doc.setFont('helvetica', 'normal');
+
+                for (let idx = 0; idx < (isComparison ? Math.min(2, data.metrics.length) : 1); idx++) {
+                    const metrics = data.metrics[idx];
+                    const stabilityData = data.stabilityData[idx];
+                    const sessionLabel = isComparison ? (idx === 0 ? `Sesión A (${sessionA?.vehicleName ?? 'N/A'})` : `Sesión B (${sessionB?.vehicleName ?? 'N/A'})`) : '';
+
+                    if (isComparison) {
+                        doc.setFont('helvetica', 'bold');
+                        doc.setTextColor(30, 58, 138);
+                        doc.text(sessionLabel, margin + 10, yPosition);
+                        yPosition += lineHeight + 2;
+                        doc.setFont('helvetica', 'normal');
+                        doc.setTextColor(0, 0, 0);
+                    }
+
+                    if (stabilityData && stabilityData.measurements.length > 0) {
+                        const samples = stabilityData.measurements.length;
+                        const siValues = stabilityData.measurements.map(m => m.si);
+                        const minSI = Math.min(...siValues);
+                        const avgSI = siValues.reduce((a, b) => a + b, 0) / siValues.length;
+                        doc.text(`  Muestras: ${samples}`, margin + 10, yPosition);
+                        yPosition += lineHeight;
+                        doc.text(`  Índice estabilidad (mín): ${minSI.toFixed(3)}`, margin + 10, yPosition);
+                        yPosition += lineHeight;
+                        doc.text(`  Índice estabilidad (media): ${avgSI.toFixed(3)}`, margin + 10, yPosition);
+                        yPosition += lineHeight;
+                    }
+                    doc.text(`  Total eventos: ${metrics.totalEvents}`, margin + 10, yPosition);
+                    yPosition += lineHeight;
+                    const criticalEvents = data.events[idx]?.stabilityEvents.filter(e => e.severidad === 'GRAVE').length || 0;
+                    doc.text(`  Eventos críticos: ${criticalEvents}`, margin + 10, yPosition);
+                    yPosition += isComparison ? sectionSpacing : lineHeight;
+                }
+                yPosition += sectionSpacing;
+            }
+
+            // Métricas Operativas (para comparison: ambas sesiones con etiquetas)
+            if (data.metrics.length > 0) {
                 if (yPosition > pageHeight - 60) {
                     doc.addPage();
                     yPosition = 20;
                 }
-
+                ensureSpace(minSpaceBeforeSection);
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
                 doc.text('Métricas Operativas', margin, yPosition);
-                yPosition += lineHeight + 5;
+                yPosition += titleSpacing;
 
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
-                doc.text(`Distancia total: ${metrics.totalDistanceKm.toFixed(2)} km`, margin + 10, yPosition);
-                yPosition += lineHeight;
-                doc.text(`Duración total: ${this.formatDuration(metrics.totalDurationSeconds)}`, margin + 10, yPosition);
-                yPosition += lineHeight;
-                doc.text(`Velocidad promedio: ${metrics.avgSpeed.toFixed(1)} km/h`, margin + 10, yPosition);
-                yPosition += lineHeight;
-                doc.text(`Velocidad máxima: ${metrics.maxSpeed.toFixed(1)} km/h`, margin + 10, yPosition);
-                yPosition += lineHeight;
-                doc.text(`Tiempo con rotativo: ${metrics.rotativoPercentage.toFixed(1)}%`, margin + 10, yPosition);
-                yPosition += sectionSpacing;
-            }
-
-            // Distribución por Clave Operativa
-            if (data.metrics.length > 0 && data.metrics[0].segments.length > 0) {
-                const segments = data.metrics[0].segments;
-                
-                if (yPosition > pageHeight - 80) {
-                    doc.addPage();
-                    yPosition = 20;
-                }
-
-                doc.setFontSize(16);
-                doc.setFont('helvetica', 'bold');
-                doc.text('Distribución por Clave Operativa', margin, yPosition);
-                yPosition += lineHeight + 5;
-
-                doc.setFontSize(10);
-                doc.setFont('helvetica', 'normal');
-                
-                for (const segment of segments) {
-                    doc.text(`${segment.nombre}: ${this.formatDuration(segment.duracionSegundos)} (${segment.percentage.toFixed(1)}%)`, 
-                        margin + 10, yPosition);
+                for (let idx = 0; idx < (isComparison ? Math.min(2, data.metrics.length) : 1); idx++) {
+                    const metrics = data.metrics[idx];
+                    const sessionLabel = isComparison ? (idx === 0 ? `Sesión A (${sessionA?.vehicleName ?? 'N/A'})` : `Sesión B (${sessionB?.vehicleName ?? 'N/A'})`) : '';
+                    if (isComparison) {
+                        doc.setFont('helvetica', 'bold');
+                        doc.setTextColor(30, 58, 138);
+                        doc.text(sessionLabel, margin + 10, yPosition);
+                        yPosition += lineHeight + 2;
+                        doc.setFont('helvetica', 'normal');
+                        doc.setTextColor(0, 0, 0);
+                    }
+                    doc.text(`  Distancia total: ${metrics.totalDistanceKm.toFixed(2)} km`, margin + 10, yPosition);
                     yPosition += lineHeight;
+                    doc.text(`  Duración total: ${this.formatDuration(metrics.totalDurationSeconds)}`, margin + 10, yPosition);
+                    yPosition += lineHeight;
+                    doc.text(`  Velocidad promedio: ${metrics.avgSpeed.toFixed(1)} km/h`, margin + 10, yPosition);
+                    yPosition += lineHeight;
+                    doc.text(`  Velocidad máxima: ${metrics.maxSpeed.toFixed(1)} km/h`, margin + 10, yPosition);
+                    yPosition += lineHeight;
+                    doc.text(`  Tiempo con rotativo: ${metrics.rotativoPercentage.toFixed(1)}%`, margin + 10, yPosition);
+                    yPosition += isComparison ? lineHeight + 4 : lineHeight;
                 }
                 yPosition += sectionSpacing;
             }
 
-            // ✅ MEJORA: Eventos de Estabilidad Separados por Tipo y Severidad
-            if (data.events.length > 0 && data.events[0].stabilityEvents.length > 0) {
-                const stabilityEvents = data.events[0].stabilityEvents;
-                
+            // Distribución por Clave Operativa (para comparison: ambas sesiones)
+            if (data.metrics.length > 0) {
+                const hasSegments = data.metrics.some(m => m.segments && m.segments.length > 0);
+                if (hasSegments) {
+                    if (yPosition > pageHeight - 80) {
+                        doc.addPage();
+                        yPosition = 20;
+                    }
+                    ensureSpace(minSpaceBeforeSection);
+                    doc.setFontSize(16);
+                    doc.setFont('helvetica', 'bold');
+                    doc.text('Distribución por Clave Operativa', margin, yPosition);
+                    yPosition += titleSpacing;
+
+                    doc.setFontSize(10);
+                    doc.setFont('helvetica', 'normal');
+                    for (let idx = 0; idx < (isComparison ? Math.min(2, data.metrics.length) : 1); idx++) {
+                        const segments = data.metrics[idx].segments;
+                        if (!segments || segments.length === 0) continue;
+                        const sessionLabel = isComparison ? (idx === 0 ? `Sesión A (${sessionA?.vehicleName ?? 'N/A'})` : `Sesión B (${sessionB?.vehicleName ?? 'N/A'})`) : '';
+                        if (isComparison) {
+                            doc.setFont('helvetica', 'bold');
+                            doc.setTextColor(30, 58, 138);
+                            doc.text(sessionLabel, margin + 10, yPosition);
+                            yPosition += lineHeight + 2;
+                            doc.setFont('helvetica', 'normal');
+                            doc.setTextColor(0, 0, 0);
+                        }
+                        for (const segment of segments) {
+                            doc.text(`  ${segment.nombre}: ${this.formatDuration(segment.duracionSegundos)} (${segment.percentage.toFixed(1)}%)`,
+                                margin + 10, yPosition);
+                            yPosition += lineHeight;
+                        }
+                        yPosition += isComparison ? 6 : 0;
+                    }
+                    yPosition += sectionSpacing;
+                }
+            }
+
+            // ✅ MEJORA: Eventos de Estabilidad Separados por Tipo y Severidad (para comparison: ambas sesiones)
+            for (let evIdx = 0; evIdx < (isComparison ? Math.min(2, data.events.length) : 1); evIdx++) {
+                const stabilityEvents = data.events[evIdx]?.stabilityEvents ?? [];
+                if (stabilityEvents.length === 0) continue;
+
+                const evSessionLabel = isComparison ? (evIdx === 0 ? ' [Sesión A]' : ' [Sesión B]') : '';
+
                 // Agrupar por severidad
                 const graveEvents = stabilityEvents.filter(e => e.severidad === 'GRAVE');
                 const moderadaEvents = stabilityEvents.filter(e => e.severidad === 'MODERADA');
@@ -1463,8 +1606,8 @@ export class FormacionReportService {
                     doc.setFontSize(14);
                     doc.setTextColor(255, 255, 255);
                     doc.setFont('helvetica', 'bold');
-                    doc.text(`EVENTOS DE ESTABILIDAD - GRAVES (${graveEvents.length})`, margin + 5, yPosition + 6);
-                    yPosition += 12;
+                    doc.text(`EVENTOS DE ESTABILIDAD - GRAVES (${graveEvents.length})${evSessionLabel}`, margin + 5, yPosition + 6);
+                    yPosition += 14;
 
                     yPosition = this.renderStabilityEventsTable(doc, graveEvents, margin, pageWidth, yPosition, pageHeight, lineHeight);
                     yPosition += sectionSpacing;
@@ -1482,8 +1625,8 @@ export class FormacionReportService {
                     doc.setFontSize(14);
                     doc.setTextColor(255, 255, 255);
                     doc.setFont('helvetica', 'bold');
-                    doc.text(`EVENTOS DE ESTABILIDAD - MODERADAS (${moderadaEvents.length})`, margin + 5, yPosition + 6);
-                    yPosition += 12;
+                    doc.text(`EVENTOS DE ESTABILIDAD - MODERADAS (${moderadaEvents.length})${evSessionLabel}`, margin + 5, yPosition + 6);
+                    yPosition += 14;
 
                     yPosition = this.renderStabilityEventsTable(doc, moderadaEvents, margin, pageWidth, yPosition, pageHeight, lineHeight);
                     yPosition += sectionSpacing;
@@ -1501,8 +1644,8 @@ export class FormacionReportService {
                     doc.setFontSize(14);
                     doc.setTextColor(255, 255, 255);
                     doc.setFont('helvetica', 'bold');
-                    doc.text(`EVENTOS DE ESTABILIDAD - LEVES (${leveEvents.length})`, margin + 5, yPosition + 6);
-                    yPosition += 12;
+                    doc.text(`EVENTOS DE ESTABILIDAD - LEVES (${leveEvents.length})${evSessionLabel}`, margin + 5, yPosition + 6);
+                    yPosition += 14;
 
                     yPosition = this.renderStabilityEventsTable(doc, leveEvents, margin, pageWidth, yPosition, pageHeight, lineHeight);
                 }
@@ -1515,19 +1658,32 @@ export class FormacionReportService {
                     yPosition = 20;
                 }
 
+                ensureSpace(minSpaceBeforeSection);
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
                 doc.text('Análisis Narrativo', margin, yPosition);
-                yPosition += lineHeight + 5;
+                yPosition += titleSpacing;
 
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
 
-                for (const sessionNarratives of data.narratives) {
+                for (let narIdx = 0; narIdx < data.narratives.length; narIdx++) {
+                    const sessionNarratives = data.narratives[narIdx];
+                    const narSessionLabel = isComparison && data.narratives.length >= 2
+                        ? (narIdx === 0 ? `Sesión A (${sessionA?.vehicleName ?? 'N/A'})` : `Sesión B (${sessionB?.vehicleName ?? 'N/A'})`)
+                        : '';
                     for (const narrative of sessionNarratives.narratives) {
                         if (yPosition > pageHeight - 20) {
                             doc.addPage();
                             yPosition = 20;
+                        }
+                        if (narSessionLabel && narrative === sessionNarratives.narratives[0]) {
+                            doc.setFont('helvetica', 'bold');
+                            doc.setTextColor(30, 58, 138);
+                            doc.text(narSessionLabel, margin, yPosition);
+                            yPosition += lineHeight + 2;
+                            doc.setFont('helvetica', 'normal');
+                            doc.setTextColor(0, 0, 0);
                         }
                         const lines = doc.splitTextToSize(narrative.text, pageWidth - margin * 2);
                         doc.text(lines, margin, yPosition);
@@ -1544,18 +1700,19 @@ export class FormacionReportService {
                     yPosition = 20;
                 }
 
+                ensureSpace(minSpaceBeforeSection);
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
                 doc.setTextColor(30, 58, 138);
                 doc.text('Análisis Inteligente', margin, yPosition);
-                yPosition += lineHeight + 10;
+                yPosition += titleSpacing;
 
                 // Resumen Ejecutivo
                 doc.setFontSize(14);
                 doc.setFont('helvetica', 'bold');
                 doc.setTextColor(0, 0, 0);
                 doc.text('Resumen Ejecutivo', margin, yPosition);
-                yPosition += lineHeight + 5;
+                yPosition += subtitleSpacing;
 
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
@@ -1565,12 +1722,12 @@ export class FormacionReportService {
                 yPosition += overviewLines.length * lineHeight + 5;
 
                 // Hallazgos Clave
-                if (data.aiAnalysis.executiveSummary.keyFindings.length > 0) {
+                if ((data.aiAnalysis.executiveSummary.keyFindings ?? []).length > 0) {
                     doc.setFont('helvetica', 'bold');
                     doc.text('Hallazgos Clave:', margin, yPosition);
-                    yPosition += lineHeight;
+                    yPosition += lineHeight + 2;
                     doc.setFont('helvetica', 'normal');
-                    
+
                     (data.aiAnalysis.executiveSummary.keyFindings ?? []).forEach(finding => {
                         if (yPosition > pageHeight - 20) {
                             doc.addPage();
@@ -1586,18 +1743,18 @@ export class FormacionReportService {
                 // Evaluación de Riesgo
                 doc.setFont('helvetica', 'bold');
                 doc.text('Evaluación de Riesgo:', margin, yPosition);
-                yPosition += lineHeight;
+                yPosition += lineHeight + 2;
                 doc.setFont('helvetica', 'normal');
-                
+
                 const riskLevel = data.aiAnalysis.executiveSummary.riskAssessment?.level ?? 'low';
                 const riskColor: [number, number, number] = riskLevel === 'critical' ? [220, 38, 38] :
                     riskLevel === 'high' ? [251, 146, 60] :
-                    riskLevel === 'medium' ? [234, 179, 8] : [34, 197, 94];
-                
+                        riskLevel === 'medium' ? [234, 179, 8] : [34, 197, 94];
+
                 doc.setTextColor(riskColor[0], riskColor[1], riskColor[2]);
                 doc.text(`Nivel: ${riskLevel.toUpperCase()}`, margin + 10, yPosition);
                 yPosition += lineHeight;
-                
+
                 doc.setTextColor(0, 0, 0);
                 const riskDesc = data.aiAnalysis.executiveSummary.riskAssessment?.description ?? '';
                 const riskDescLines = doc.splitTextToSize(riskDesc, pageWidth - (2 * margin) - 10);
@@ -1607,12 +1764,12 @@ export class FormacionReportService {
                 // Desempeño
                 doc.setFont('helvetica', 'bold');
                 doc.text('Desempeño:', margin, yPosition);
-                yPosition += lineHeight;
+                yPosition += lineHeight + 2;
                 doc.setFont('helvetica', 'normal');
-                
+
                 doc.text(`Puntuación: ${data.aiAnalysis.executiveSummary.performance.score}/100`, margin + 10, yPosition);
                 yPosition += lineHeight;
-                
+
                 const perfDesc = data.aiAnalysis.executiveSummary.performance.description ?? '';
                 const perfDescLines = doc.splitTextToSize(perfDesc, pageWidth - (2 * margin) - 10);
                 doc.text(perfDescLines, margin + 10, yPosition);
@@ -1628,7 +1785,7 @@ export class FormacionReportService {
                     doc.setFontSize(14);
                     doc.setFont('helvetica', 'bold');
                     doc.text('Recomendaciones', margin, yPosition);
-                    yPosition += lineHeight + 5;
+                    yPosition += subtitleSpacing;
 
                     doc.setFontSize(10);
                     doc.setFont('helvetica', 'normal');
@@ -1657,7 +1814,7 @@ export class FormacionReportService {
 
                         doc.setFont('helvetica', 'bold');
                         doc.text('Impacto:', margin + 10, yPosition);
-                        yPosition += lineHeight;
+                        yPosition += lineHeight + 2;
                         doc.setFont('helvetica', 'normal');
                         const impactLines = doc.splitTextToSize(rec.impact, pageWidth - (2 * margin) - 20);
                         doc.text(impactLines, margin + 20, yPosition);
@@ -1666,9 +1823,9 @@ export class FormacionReportService {
                         if ((rec.actionable?.length ?? 0) > 0) {
                             doc.setFont('helvetica', 'bold');
                             doc.text('Acciones:', margin + 10, yPosition);
-                            yPosition += lineHeight;
+                            yPosition += lineHeight + 2;
                             doc.setFont('helvetica', 'normal');
-                            
+
                             (rec.actionable ?? []).forEach(action => {
                                 if (yPosition > pageHeight - 20) {
                                     doc.addPage();
@@ -1694,7 +1851,7 @@ export class FormacionReportService {
                     doc.setFontSize(14);
                     doc.setFont('helvetica', 'bold');
                     doc.text('Insights de Patrones Detectados', margin, yPosition);
-                    yPosition += lineHeight + 5;
+                    yPosition += subtitleSpacing;
 
                     doc.setFontSize(10);
                     doc.setFont('helvetica', 'normal');
@@ -1712,7 +1869,7 @@ export class FormacionReportService {
 
                         if ((insight.evidence?.length ?? 0) > 0) {
                             doc.text('Evidencia:', margin + 20, yPosition);
-                            yPosition += lineHeight;
+                            yPosition += lineHeight + 2;
                             (insight.evidence ?? []).forEach((evidence: string) => {
                                 const evidenceLines = doc.splitTextToSize(`  • ${evidence}`, pageWidth - (2 * margin) - 30);
                                 doc.text(evidenceLines, margin + 30, yPosition);
@@ -1736,36 +1893,44 @@ export class FormacionReportService {
                     yPosition = 20;
                 }
 
+                ensureSpace(minSpaceBeforeSection);
                 doc.setFontSize(16);
                 doc.setFont('helvetica', 'bold');
                 doc.text('Análisis Comparativo', margin, yPosition);
-                yPosition += lineHeight + 5;
+                yPosition += titleSpacing;
 
                 doc.setFontSize(10);
                 doc.setFont('helvetica', 'normal');
+                doc.setTextColor(71, 85, 105);
+                const compIntro = `Este apartado compara la Sesión A (${sessionA?.vehicleName ?? 'N/A'}, ${sessionA ? new Date(sessionA.date).toLocaleDateString('es-ES') : '-'}) con la Sesión B (${sessionB?.vehicleName ?? 'N/A'}, ${sessionB ? new Date(sessionB.date).toLocaleDateString('es-ES') : '-'}).`;
+                const compIntroLines = doc.splitTextToSize(compIntro, pageWidth - 2 * margin);
+                doc.text(compIntroLines, margin, yPosition);
+                yPosition += compIntroLines.length * lineHeight + 8;
+                doc.setTextColor(0, 0, 0);
 
                 if (data.comparison.differences.length > 0) {
                     doc.setFont('helvetica', 'bold');
-                    doc.text('Diferencias:', margin + 10, yPosition);
-                    yPosition += lineHeight;
+                    doc.text('Diferencias detectadas (Sesión A vs Sesión B):', margin + 10, yPosition);
+                    yPosition += lineHeight + 3;
                     doc.setFont('helvetica', 'normal');
 
                     data.comparison.differences.forEach(diff => {
-                        if (yPosition > pageHeight - 20) {
+                        if (yPosition > pageHeight - 25) {
                             doc.addPage();
                             yPosition = 20;
                         }
-                        doc.text(`${diff.metric}: ${diff.sessionA} vs ${diff.sessionB} (${diff.difference})`, 
-                            margin + 15, yPosition);
-                        yPosition += lineHeight;
+                        const diffText = `• ${diff.metric}: Sesión A = ${diff.sessionA}  |  Sesión B = ${diff.sessionB}  →  ${diff.difference}`;
+                        const diffLines = doc.splitTextToSize(diffText, pageWidth - 2 * margin - 20);
+                        doc.text(diffLines, margin + 15, yPosition);
+                        yPosition += diffLines.length * lineHeight;
                     });
-                    yPosition += lineHeight;
+                    yPosition += 8;
                 }
 
                 if (data.comparison.recommendations.length > 0) {
                     doc.setFont('helvetica', 'bold');
                     doc.text('Recomendaciones:', margin + 10, yPosition);
-                    yPosition += lineHeight;
+                    yPosition += lineHeight + 3;
                     doc.setFont('helvetica', 'normal');
 
                     data.comparison.recommendations.forEach(rec => {
@@ -1784,15 +1949,15 @@ export class FormacionReportService {
             const totalPages = doc.getNumberOfPages();
             for (let i = 1; i <= totalPages; i++) {
                 doc.setPage(i);
-                
+
                 // Línea superior del footer
                 doc.setDrawColor(226, 232, 240);
                 doc.line(margin, pageHeight - 18, pageWidth - margin, pageHeight - 18);
-                
+
                 doc.setFontSize(7);
                 doc.setFont('helvetica', 'normal');
                 doc.setTextColor(100, 116, 139);
-                
+
                 // Versión del software (izquierda)
                 doc.text(
                     systemVersion.full,
@@ -1800,7 +1965,7 @@ export class FormacionReportService {
                     pageHeight - 12,
                     { align: 'left' }
                 );
-                
+
                 // Fecha de generación (centro)
                 doc.text(
                     `Generado: ${fullDate}`,
@@ -1808,7 +1973,7 @@ export class FormacionReportService {
                     pageHeight - 12,
                     { align: 'center' }
                 );
-                
+
                 // Página X de Y (derecha)
                 doc.text(
                     `Página ${i} de ${totalPages}`,
@@ -1816,7 +1981,7 @@ export class FormacionReportService {
                     pageHeight - 12,
                     { align: 'right' }
                 );
-                
+
                 // Copyright (centro, línea inferior)
                 doc.setFontSize(6);
                 doc.text(
@@ -1825,7 +1990,7 @@ export class FormacionReportService {
                     pageHeight - 6,
                     { align: 'center' }
                 );
-                
+
                 // ID del reporte (solo en primera página)
                 if (i === 1) {
                     doc.text(
@@ -1847,7 +2012,7 @@ export class FormacionReportService {
             await fs.writeFile(filePath, pdfBuffer);
 
             const size = pdfBuffer.length;
-            const downloadUrl = `/api/files/download?path=${encodeURIComponent(filePath)}`;
+            const downloadUrl = `/api/formacion/reports/download/${encodeURIComponent(fileName)}`;
 
             logger.info('PDF generado exitosamente', {
                 filePath,
