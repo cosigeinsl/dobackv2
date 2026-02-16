@@ -186,21 +186,32 @@ export const ComparisonPage: React.FC = () => {
                 );
 
                 const speedSamples = validTimelinePoints
-                    .map((p: any) => Number(p?.speedKmh))
+                    .map((p: any) => Number(p?.speedKmh ?? p?.speed))
                     .filter((v: number) => Number.isFinite(v) && v >= 0 && v < 260);
 
                 const startTime = timelinePoints[0]?.timestamp || session.date;
                 const endTime = timelinePoints[timelinePoints.length - 1]?.timestamp || session.date;
                 const derivedDurationSeconds = (() => {
+                    if (timelinePoints.length >= 2) {
+                        const firstTms = Number(timelinePoints[0]?.tMs);
+                        const lastTms = Number(timelinePoints[timelinePoints.length - 1]?.tMs);
+                        if (Number.isFinite(firstTms) && Number.isFinite(lastTms) && lastTms > firstTms) {
+                            return Math.floor((lastTms - firstTms) / 1000);
+                        }
+                    }
+
                     const startMs = new Date(startTime).getTime();
                     const endMs = new Date(endTime).getTime();
                     if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs) return 0;
                     return Math.floor((endMs - startMs) / 1000);
                 })();
 
-                const distanceFromRoute = (() => {
-                    const points = routePointsRaw
-                        .map((p: any) => ({ lat: Number(p?.lat), lon: Number(p?.lon) }))
+                const calculateDistanceKm = (rawPoints: any[]): number => {
+                    const points = rawPoints
+                        .map((p: any) => ({
+                            lat: Number(p?.lat ?? p?.latitude),
+                            lon: Number(p?.lon ?? p?.lng ?? p?.longitude)
+                        }))
                         .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
                     if (points.length < 2) return 0;
                     const toRad = (deg: number) => (deg * Math.PI) / 180;
@@ -217,12 +228,15 @@ export const ComparisonPage: React.FC = () => {
                         totalKm += R * c;
                     }
                     return totalKm;
-                })();
+                };
+
+                const distanceFromRoute = calculateDistanceKm(routePointsRaw);
+                const distanceFromTimeline = calculateDistanceKm(timelinePoints);
 
                 const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
                     timestamp: e.timestamp,
-                    type: e.type || e.tipo || 'N/D',
-                    severity: e.severity || e.severidad || 'leve',
+                    type: String(e.type || e.tipo || 'N/D').split(',')[0]?.trim() || 'N/D',
+                    severity: String(e.severity || e.severidad || 'leve').split(',')[0]?.trim() || 'leve',
                     si: Number(e.si ?? e.details?.si ?? 0)
                 }));
                 const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
@@ -239,7 +253,7 @@ export const ComparisonPage: React.FC = () => {
                 }));
 
                 const durationSeconds = Number(metrics?.totalDurationSeconds ?? metrics?.durationSeconds ?? derivedDurationSeconds);
-                const distance = Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? distanceFromRoute);
+                const distance = Number(metrics?.totalDistanceKm ?? metrics?.distanceKm ?? (distanceFromRoute > 0 ? distanceFromRoute : distanceFromTimeline));
                 const avgSpeed = Number(metrics?.avgSpeed ?? (durationSeconds > 0 ? (distance / (durationSeconds / 3600)) : (speedSamples.length > 0 ? speedSamples.reduce((a: number, b: number) => a + b, 0) / speedSamples.length : 0)));
                 const maxSpeed = Number(metrics?.maxSpeed ?? (speedSamples.length > 0 ? Math.max(...speedSamples) : 0));
                 const durationFormatted = (() => {
@@ -301,7 +315,7 @@ export const ComparisonPage: React.FC = () => {
                         speedViolations: speedViolations.length
                     },
                     events: { stabilityEvents, speedViolations, geofenceEvents },
-                    routePoints: routePointsRaw.map((p: any) => ({ lat: Number(p?.lat), lng: Number(p?.lon) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
+                    routePoints: (routePointsRaw.length > 0 ? routePointsRaw : timelinePoints).map((p: any) => ({ lat: Number(p?.lat ?? p?.latitude), lng: Number(p?.lon ?? p?.lng ?? p?.longitude) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
                     charts: {
                         speedSeries: speedSamples,
                         siSeries: (timelineData?.siSeries || []).map((p: any) => Number(p?.si)).filter((v: number) => Number.isFinite(v)),
