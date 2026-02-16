@@ -59,6 +59,38 @@ export const useDashboardExport = ({
                     : 'Severidad: Todas'
             };
 
+            const normalizedSpeedViolations = (speedViolations || []).map((v: any, idx: number) => ({
+                timestamp: v.timestamp || v.time || new Date().toISOString(),
+                vehicleName: v.vehicleName || v.vehicle || 'Vehículo',
+                vehicleIdentifier: v.vehicleIdentifier,
+                vehicleLicensePlate: v.vehicleLicensePlate,
+                location: v.location || (v.lat && v.lng ? `Coordenadas: ${v.lat}, ${v.lng}` : 'Ubicación no disponible'),
+                speed: Number(v.speed ?? 0),
+                speedLimit: Number(v.speedLimit ?? v.limit ?? 0),
+                excess: Number(v.excess ?? ((v.speed ?? 0) - (v.speedLimit ?? v.limit ?? 0))),
+                violationType: (v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve') ? v.violationType : 'leve',
+                rotativoOn: Boolean(v.rotativoOn),
+                roadType: v.roadType || 'N/D',
+                coordinates: (Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)))
+                    ? { lat: Number(v.lat), lng: Number(v.lng) }
+                    : undefined,
+                id: v.id || `v-${idx}`
+            }));
+
+            const normalizedBlackSpots = (blackSpotsData?.ranking || []).map((spot: any, idx: number) => ({
+                rank: Number(spot.rank ?? idx + 1),
+                location: spot.location || spot.name || 'Ubicación no disponible',
+                totalEvents: Number(spot.totalEvents ?? spot.count ?? 0),
+                grave: Number(spot.grave ?? 0),
+                moderada: Number(spot.moderada ?? 0),
+                leve: Number(spot.leve ?? 0),
+                frequency: Number(spot.frequency ?? 0),
+                dominantSeverity: spot.dominantSeverity || 'leve',
+                coordinates: spot.coordinates && Number.isFinite(Number(spot.coordinates.lat)) && Number.isFinite(Number(spot.coordinates.lng))
+                    ? { lat: Number(spot.coordinates.lat), lng: Number(spot.coordinates.lng) }
+                    : undefined
+            }));
+
             let exportData: EnhancedTabExportData;
 
             switch (activeTab) {
@@ -103,6 +135,17 @@ export const useDashboardExport = ({
                                 )
                             }
                         ],
+                        tables: [{
+                            title: 'Resumen operativo',
+                            headers: ['Indicador', 'Valor'],
+                            rows: [
+                                ['Horas de conducción', activity?.driving_hours_formatted || '00:00'],
+                                ['Km recorridos', `${activity?.km_total || 0} km`],
+                                ['% rotativo', `${activity?.rotativo_on_percentage || 0}%`],
+                                ['Incidencias totales', `${stability?.total_incidents || 0}`],
+                                ['Incidencias graves', `${stability?.critical || 0}`]
+                            ]
+                        }],
                         filters: {
                             vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
@@ -114,12 +157,13 @@ export const useDashboardExport = ({
                         reportId: generateReportId(),
                         generatedAt: new Date(),
                         generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined
+                        organizationName: user?.organizationName || undefined,
+                        appliedFilters
                     };
                     break;
 
                 case 1: // Puntos Negros
-                    const ranking = blackSpotsData.ranking || [];
+                    const ranking = blackSpotsData?.ranking || [];
                     const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
                     const graveSpots = ranking.filter((spot: any) => spot.grave > 0).length;
 
@@ -150,7 +194,12 @@ export const useDashboardExport = ({
                         subtitle: 'Análisis de Zonas Críticas',
                         description: 'Análisis detallado de puntos negros identificados en la red viaria.',
                         kpis: kpisPuntosNegros,
-                        sections: [],
+                        sections: [{
+                            title: 'Lectura rápida de riesgo',
+                            type: 'text',
+                            content: `Se identificaron ${ranking.length} zonas críticas con ${totalBlackSpotsEvents} eventos acumulados. ${graveSpots} zonas presentaron eventos graves.`
+                        }],
+                        blackSpots: normalizedBlackSpots,
                         filters: {
                             vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
@@ -162,7 +211,8 @@ export const useDashboardExport = ({
                         reportId: generateReportId(),
                         generatedAt: new Date(),
                         generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined
+                        organizationName: user?.organizationName || undefined,
+                        appliedFilters
                     };
                     break;
 
@@ -207,7 +257,12 @@ export const useDashboardExport = ({
                         subtitle: 'Control de Excesos de Velocidad según Normativa DGT',
                         description: 'Análisis detallado de excesos de velocidad detectados en la flota.',
                         kpis: kpisVelocidad,
-                        sections: [],
+                        sections: [{
+                            title: 'Lectura rápida de velocidad',
+                            type: 'text',
+                            content: `Se registraron ${speedViolations.length} excesos con un exceso medio de ${avgExcess.toFixed(2)} km/h.`
+                        }],
+                        speedViolations: normalizedSpeedViolations,
                         filters: {
                             vehicle: vehicleFilterLabel,
                             dateRange: filters.dateRange?.start && filters.dateRange?.end ? {
@@ -219,7 +274,8 @@ export const useDashboardExport = ({
                         reportId: generateReportId(),
                         generatedAt: new Date(),
                         generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined
+                        organizationName: user?.organizationName || undefined,
+                        appliedFilters
                     };
                     break;
 
