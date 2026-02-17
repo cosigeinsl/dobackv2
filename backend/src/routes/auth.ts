@@ -11,6 +11,10 @@ import { sendError, sendForbiddenError, sendNotFoundError, sendUnauthorizedError
 import { logger } from '../utils/logger';
 
 const router = Router();
+const resolveUserViewMode = (userViewModeOverride: string | null | undefined, organizationViewMode: string | null | undefined) => {
+    return userViewModeOverride ?? organizationViewMode ?? 'STANDARD';
+};
+
 const authController = new AuthController();
 const prisma = new PrismaClient();
 
@@ -219,6 +223,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 status: true,
                 createdAt: true,
                 updatedAt: true,
+                viewModeOverride: true,
                 Organization: { select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true } }
             }
         });
@@ -239,7 +244,7 @@ router.get('/profile', authenticate, async (req: Request, res: Response) => {
                 organizationId: user.organizationId,
                 organizationName: Organization?.name ?? null,
                 formacionHabilitada: Organization?.formacionHabilitada ?? false,
-                viewMode: Organization?.viewMode ?? 'STANDARD',
+                viewMode: resolveUserViewMode(user.viewModeOverride, Organization?.viewMode),
                 anonymize: Organization?.anonymize ?? false,
                 status: user.status,
                 settings: {
@@ -310,6 +315,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
                 status: true,
                 createdAt: true,
                 updatedAt: true,
+                viewModeOverride: true,
                 Organization: { select: { id: true, name: true, formacionHabilitada: true, viewMode: true, anonymize: true } }
             }
         });
@@ -323,7 +329,7 @@ router.post('/refresh-profile', authenticate, async (req: Request, res: Response
             ...user,
             organizationName: Organization?.name ?? null,
             formacionHabilitada: Organization?.formacionHabilitada ?? false,
-            viewMode: Organization?.viewMode ?? 'STANDARD',
+            viewMode: resolveUserViewMode(user.viewModeOverride, Organization?.viewMode),
             anonymize: Organization?.anonymize ?? false
         };
 
