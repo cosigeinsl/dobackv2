@@ -548,22 +548,36 @@ export async function captureMethod6_Html2CanvasOptimized(
 }
 
 /**
- * Función principal - Solo usa dom-to-image (método que funciona)
- * Ajustado para eliminar la franja gris
+ * Función principal — Intenta Backend Static API primero (polyline fiable),
+ * luego dom-to-image como fallback.
  */
 export async function captureWithAllMethods(
     routePoints: RoutePoint[],
     events: EventPoint[] = [],
     options: CaptureOptions = {}
 ): Promise<string | null> {
-    logger.info('📸 Capturando mapa con dom-to-image (método único, sin franja gris)', {
+    logger.info('📸 Capturando mapa: intentando Backend Static API primero, luego dom-to-image', {
         routePoints: routePoints.length,
         events: events.length
     });
 
+    // ✅ CORRECCIÓN: Intentar Backend Static API primero (dibuja polyline correctamente)
+    try {
+        const backendResult = await captureMethod1_BackendStaticAPI(routePoints, events, options);
+        if (backendResult && backendResult.length > 100) {
+            logger.info('✅ Mapa capturado con Backend Static API (polyline fiable)', {
+                imageSize: backendResult.length
+            });
+            return backendResult;
+        }
+    } catch (err: any) {
+        logger.warn('Backend Static API no disponible, intentando dom-to-image', { error: err?.message || err });
+    }
+
+    // Fallback: dom-to-image
     try {
         const result = await captureMethod2_DomToImage(routePoints, events, options);
-        
+
         if (result && result.length > 100) {
             // Verificar que no sea solo un color sólido
             const img = new Image();
@@ -578,35 +592,26 @@ export async function captureWithAllMethods(
                         ctx.drawImage(img, 0, 0);
                         const imageData = ctx.getImageData(0, 0, tempCanvas.width, tempCanvas.height);
                         const pixels = imageData.data;
-                        
-                        // Verificar variación de colores
+
                         let hasVariation = false;
                         const sampleSize = Math.min(100, pixels.length / 4);
                         const firstPixel = { r: pixels[0], g: pixels[1], b: pixels[2] };
-                        
+
                         for (let i = 4; i < sampleSize * 4; i += 4) {
-                            const r = pixels[i];
-                            const g = pixels[i + 1];
-                            const b = pixels[i + 2];
-                            
-                            if (Math.abs(r - firstPixel.r) > 10 ||
-                                Math.abs(g - firstPixel.g) > 10 ||
-                                Math.abs(b - firstPixel.b) > 10) {
+                            if (Math.abs(pixels[i] - firstPixel.r) > 10 ||
+                                Math.abs(pixels[i + 1] - firstPixel.g) > 10 ||
+                                Math.abs(pixels[i + 2] - firstPixel.b) > 10) {
                                 hasVariation = true;
                                 break;
                             }
                         }
-                        
+
                         if (hasVariation) {
-                            logger.info('✅✅✅ MÉTODO EXITOSO: dom-to-image ✅✅✅', {
-                                method: 'dom-to-image',
-                                imageSize: result.length,
-                                canvasWidth: img.width,
-                                canvasHeight: img.height
+                            logger.info('✅ Mapa capturado con dom-to-image (fallback)', {
+                                imageSize: result.length
                             });
                             resolve(result);
                         } else {
-                            logger.warn('⚠️ dom-to-image generó imagen sin variación (posiblemente vacía)');
                             reject(new Error('Imagen sin variación'));
                         }
                     } else {
@@ -615,13 +620,13 @@ export async function captureWithAllMethods(
                 };
                 img.onerror = () => reject(new Error('Error cargando imagen'));
             });
-            
+
             return result;
         }
-        
+
         throw new Error('dom-to-image no generó imagen válida');
     } catch (error: any) {
-        logger.error('❌ Error capturando con dom-to-image', { error: error?.message || error });
+        logger.error('Todos los métodos de captura de mapa fallaron', { error: error?.message || error });
         return null;
     }
 }

@@ -45,7 +45,7 @@ function escapeXml(s: string): string {
 
 /**
  * Genera imagen estática componiendo tiles Carto (gratis, sin API key).
- * Opcionalmente dibuja círculos rojos como marcadores.
+ * Opcionalmente dibuja círculos rojos como marcadores y/o una polyline de ruta.
  */
 export async function fetchStaticMapFromTiles(
     lat: number,
@@ -53,7 +53,8 @@ export async function fetchStaticMapFromTiles(
     zoom: number,
     width: number,
     height: number,
-    markers: Array<{ lat: number; lng?: number; lon?: number; label?: number | string }> = []
+    markers: Array<{ lat: number; lng?: number; lon?: number; label?: number | string }> = [],
+    polyline?: Array<{ lat: number; lng?: number; lon?: number }>
 ): Promise<Buffer> {
     // #region agent log
     debugLog({ location: 'tileStaticMap.ts:fetchStaticMapFromTiles:entry', message: 'fetchStaticMapFromTiles', data: { lat, lon, zoom, width, height, markersLen: markers.length }, sessionId: 'debug-session', runId: 'map-debug', hypothesisId: 'C,D' });
@@ -155,6 +156,55 @@ export async function fetchStaticMapFromTiles(
         width: extractWidth,
         height: extractHeight
     });
+
+    // ✅ CORRECCIÓN: Dibujar polyline de ruta ANTES de los marcadores
+    // Usa la misma proyección (lonToTileX/latToTileY) que los marcadores
+    if (polyline && polyline.length >= 2) {
+        const polyPoints = polyline.map((p) => {
+            const lngVal = p.lng ?? p.lon ?? lon;
+            const px = lonToTileX(lngVal, z) * TILE_SIZE - left;
+            const py = latToTileY(p.lat, z) * TILE_SIZE - top;
+            return { x: Math.round(px), y: Math.round(py) };
+        });
+
+        // Construir SVG con la polyline
+        const pointsStr = polyPoints.map((p) => `${p.x},${p.y}`).join(' ');
+        const polySvg = `<svg width="${w}" height="${h}" xmlns="http://www.w3.org/2000/svg">` +
+            `<polyline points="${pointsStr}" fill="none" stroke="#0066cc" stroke-width="4" stroke-opacity="0.85" stroke-linecap="round" stroke-linejoin="round"/>` +
+            `</svg>`;
+
+        // Materializar la imagen actual antes de componer la polyline
+        const currentBuffer = await image.png().toBuffer();
+        image = sharp(currentBuffer).composite([{
+            input: Buffer.from(polySvg),
+            left: 0,
+            top: 0
+        }]);
+
+        // Añadir marcadores de inicio (verde) y fin (rojo)
+        if (polyPoints.length > 0) {
+            const startP = polyPoints[0];
+            const endP = polyPoints[polyPoints.length - 1];
+            const r = 10;
+            const startSvg = `<svg width="${r * 2}" height="${r * 2}" xmlns="http://www.w3.org/2000/svg"><circle cx="${r}" cy="${r}" r="${r - 1}" fill="#00cc44" stroke="white" stroke-width="2"/></svg>`;
+            const endSvg = `<svg width="${r * 2}" height="${r * 2}" xmlns="http://www.w3.org/2000/svg"><circle cx="${r}" cy="${r}" r="${r - 1}" fill="#cc0000" stroke="white" stroke-width="2"/></svg>`;
+            const routeOverlays: sharp.OverlayOptions[] = [];
+            const sx = Math.round(startP.x - r);
+            const sy = Math.round(startP.y - r);
+            if (sx >= 0 && sy >= 0 && sx + r * 2 <= w && sy + r * 2 <= h) {
+                routeOverlays.push({ input: Buffer.from(startSvg), left: sx, top: sy });
+            }
+            const ex = Math.round(endP.x - r);
+            const ey = Math.round(endP.y - r);
+            if (ex >= 0 && ey >= 0 && ex + r * 2 <= w && ey + r * 2 <= h) {
+                routeOverlays.push({ input: Buffer.from(endSvg), left: ex, top: ey });
+            }
+            if (routeOverlays.length > 0) {
+                const polyBuffer = await image.png().toBuffer();
+                image = sharp(polyBuffer).composite(routeOverlays);
+            }
+        }
+    }
 
     if (markers.length > 0) {
         const maxMarkers = 150;

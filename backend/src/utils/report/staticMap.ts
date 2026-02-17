@@ -17,7 +17,7 @@ export async function fetchStaticMap(
 }
 
 /**
- * Genera mapa estático con ruta GPS y marcadores de eventos.
+ * Genera mapa estático con ruta GPS (polyline) y marcadores de eventos.
  */
 export async function generateRouteMap(
     gpsPoints: Array<{ lat: number; lon: number }>,
@@ -44,7 +44,23 @@ export async function generateRouteMap(
         else if (maxDiff > 0.01) zoom = 13;
 
         const markers = (events || []).slice(0, 20).map((e) => ({ lat: e.lat, lon: e.lon }));
-        return await fetchStaticMapFromTiles(centerLat, centerLon, zoom, width, height, markers);
+
+        // ✅ CORRECCIÓN: Pasar gpsPoints como polyline para dibujar la línea de ruta
+        // Samplear puntos si hay demasiados (SVG polyline con >2000 puntos puede ser lento)
+        const maxPolylinePoints = 500;
+        let polylinePoints: Array<{ lat: number; lon: number }>;
+        if (gpsPoints.length > maxPolylinePoints) {
+            const step = Math.ceil(gpsPoints.length / maxPolylinePoints);
+            polylinePoints = gpsPoints.filter((_, i) => i % step === 0);
+            // Asegurar que el último punto está incluido
+            if (polylinePoints[polylinePoints.length - 1] !== gpsPoints[gpsPoints.length - 1]) {
+                polylinePoints.push(gpsPoints[gpsPoints.length - 1]);
+            }
+        } else {
+            polylinePoints = gpsPoints;
+        }
+
+        return await fetchStaticMapFromTiles(centerLat, centerLon, zoom, width, height, markers, polylinePoints);
     } catch (error: unknown) {
         logger.warn('generateRouteMap falló', { error: error instanceof Error ? error.message : error });
         return null;

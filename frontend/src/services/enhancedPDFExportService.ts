@@ -581,9 +581,9 @@ class EnhancedPDFExportService {
             pdf.addPage();
             yPosition = margin;
 
-            // Función auxiliar para saltos de página
+            // Función auxiliar para saltos de página (zona segura para footer)
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > pageHeight - 25) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -1130,10 +1130,9 @@ class EnhancedPDFExportService {
         blackSpots.forEach((spot, index) => {
             // ✅ CORRECCIÓN: Calcular altura real del contenido antes de verificar el salto de página
             const boxHeight = 32;
-            const footerHeight = 20; // Altura del pie de página
 
-            // ✅ CORRECCIÓN: Verificar salto de página con margen adecuado para evitar que se coma el pie
-            if (yPosition + boxHeight > pageHeight - margin - footerHeight) {
+            // ✅ CORRECCIÓN: Zona segura para footer consistente (25mm desde borde inferior)
+            if (yPosition + boxHeight > pageHeight - 25) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -1583,9 +1582,8 @@ class EnhancedPDFExportService {
             const maxLinesInRow = estimatedRowHeight.length > 0 ? Math.max(...estimatedRowHeight, 1) : 1;
             const dynamicRowHeight = maxLinesInRow > 1 ? rowHeight * maxLinesInRow : rowHeight;
 
-            // ✅ CORRECCIÓN: Aumentar margen inferior para evitar que se coma el pie de página
-            const footerHeight = 20; // Altura del pie de página
-            if (yPosition + dynamicRowHeight > pageHeight - margin - footerHeight) {
+            // ✅ CORRECCIÓN: Zona segura para footer consistente (25mm desde borde inferior)
+            if (yPosition + dynamicRowHeight > pageHeight - 25) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -1972,7 +1970,7 @@ class EnhancedPDFExportService {
             yPosition = margin;
 
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > pageHeight - 25) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -2248,8 +2246,13 @@ class EnhancedPDFExportService {
             pdf.addPage();
             yPosition = margin;
 
+            // ✅ CORRECCIÓN: Zona segura para footer — el footer dibuja línea a pageHeight-15
+            // y texto a pageHeight-10, así que el contenido no debe pasar de pageHeight-25
+            const FOOTER_SAFE_ZONE = 25; // mm desde el borde inferior reservados para footer
+            const contentBottom = pageHeight - FOOTER_SAFE_ZONE;
+
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > contentBottom) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -3022,7 +3025,6 @@ class EnhancedPDFExportService {
         checkPageBreak: (height: number) => boolean,
         pageHeight: number
     ): number {
-        const footerHeight = 20;
         const rowHeight = 6;
         const headerHeight = 7;
 
@@ -3052,7 +3054,8 @@ class EnhancedPDFExportService {
         pdf.setFontSize(6);
 
         violations.forEach((violation, index) => {
-            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+            // ✅ CORRECCIÓN: Zona segura para footer consistente (25mm desde borde inferior)
+            if (yPosition + rowHeight > pageHeight - 25) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -3124,41 +3127,40 @@ class EnhancedPDFExportService {
             return sev !== 'grave' && sev !== 'moderada';
         });
 
+        // ✅ CORRECCIÓN: Altura mínima requerida = título(10) + cabecera tabla(8) + al menos 1 fila(7) + margen(5) = 30mm
+        const minSectionHeight = 30;
+
+        // Helper para dibujar barra de título de severidad
+        const drawSeverityTitle = (label: string, count: number, color: [number, number, number]): void => {
+            pdf.setFillColor(...color);
+            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
+            pdf.setFontSize(11);
+            pdf.setTextColor(255, 255, 255);
+            pdf.text(`${label} (${count})`, margin + 5, yPosition + 5.5);
+            yPosition += 10;
+        };
+
         // Renderizar tabla de GRAVES
         if (grave.length > 0) {
-            checkPageBreak(80);
-            pdf.setFillColor(220, 38, 38); // Rojo
-            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
-            pdf.setFontSize(12);
-            pdf.setTextColor(255, 255, 255);
-            pdf.text(`${sectionTitle} - Graves (${grave.length})`, margin + 5, yPosition + 6);
-            yPosition += 12;
+            // ✅ CORRECCIÓN: Verificar que quepa al menos título + cabecera + 1 fila
+            checkPageBreak(minSectionHeight);
+            drawSeverityTitle(`${sectionTitle} - Graves`, grave.length, [220, 38, 38]);
             yPosition = this.renderEventsTable(pdf, grave, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
-            yPosition += 10;
+            yPosition += 8;
         }
 
         // Renderizar tabla de MODERADAS
         if (moderada.length > 0) {
-            checkPageBreak(80);
-            pdf.setFillColor(251, 146, 60); // Naranja
-            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
-            pdf.setFontSize(12);
-            pdf.setTextColor(255, 255, 255);
-            pdf.text(`${sectionTitle} - Moderadas (${moderada.length})`, margin + 5, yPosition + 6);
-            yPosition += 12;
+            checkPageBreak(minSectionHeight);
+            drawSeverityTitle(`${sectionTitle} - Moderadas`, moderada.length, [234, 120, 30]);
             yPosition = this.renderEventsTable(pdf, moderada, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
-            yPosition += 10;
+            yPosition += 8;
         }
 
         // Renderizar tabla de LEVES
         if (leve.length > 0) {
-            checkPageBreak(80);
-            pdf.setFillColor(234, 179, 8); // Amarillo
-            pdf.rect(margin, yPosition, contentWidth, 8, 'F');
-            pdf.setFontSize(12);
-            pdf.setTextColor(255, 255, 255);
-            pdf.text(`${sectionTitle} - Leves (${leve.length})`, margin + 5, yPosition + 6);
-            yPosition += 12;
+            checkPageBreak(minSectionHeight);
+            drawSeverityTitle(`${sectionTitle} - Leves`, leve.length, [180, 150, 20]);
             yPosition = this.renderEventsTable(pdf, leve, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
         }
 
@@ -3177,9 +3179,11 @@ class EnhancedPDFExportService {
         checkPageBreak: (height: number) => boolean,
         pageHeight: number
     ): number {
-        const footerHeight = 20;
-        const rowHeight = 6;
-        const headerHeight = 7;
+        // ✅ CORRECCIÓN: Zona segura consistente con checkPageBreak global
+        const FOOTER_SAFE_ZONE = 25;
+        const contentBottom = pageHeight - FOOTER_SAFE_ZONE;
+        const rowHeight = 7;
+        const headerHeight = 8;
 
         const hasSi = events.some((e: any) => e.si !== undefined && e.si !== null && !isNaN(Number(e.si)));
         const hasLateralAccel = events.some((e: any) => {
@@ -3191,96 +3195,134 @@ class EnhancedPDFExportService {
             return v != null;
         });
 
+        // ✅ CORRECCIÓN: Columnas dinámicas según datos disponibles
         const extraCols: { key: string; header: string; width: number }[] = [];
-        if (hasSi) extraCols.push({ key: 'si', header: 'SI', width: 12 });
-        if (hasLateralAccel) extraCols.push({ key: 'lateral', header: 'Acel. lat', width: 14 });
-        if (hasLongitudinalAccel) extraCols.push({ key: 'longitudinal', header: 'Acel. long', width: 14 });
+        if (hasSi) extraCols.push({ key: 'si', header: 'SI %', width: 14 });
+        if (hasLateralAccel) extraCols.push({ key: 'lateral', header: 'Acel. lat', width: 16 });
+        if (hasLongitudinalAccel) extraCols.push({ key: 'longitudinal', header: 'Acel. long', width: 16 });
 
-        const baseWidth = contentWidth - extraCols.reduce((s, c) => s + c.width, 0);
+        const extraWidth = extraCols.reduce((s, c) => s + c.width, 0);
+        const baseWidth = contentWidth - extraWidth;
+
+        // ✅ CORRECCIÓN: Anchos de columna proporcionales que no se superponen
+        // Hora=15%, Tipo=25%, Ubicación=40%, Severidad=20% del baseWidth
         const colWidths: number[] = [
-            Math.floor(baseWidth * 0.12),
-            Math.floor(baseWidth * 0.28),
-            Math.floor(baseWidth * 0.42),
-            Math.floor(baseWidth * 0.18)
+            Math.round(baseWidth * 0.13),  // Hora (~23mm)
+            Math.round(baseWidth * 0.22),  // Tipo (~40mm)
+            Math.round(baseWidth * 0.43),  // Ubicación (~77mm)
+            Math.round(baseWidth * 0.22)   // Severidad (~40mm — enough for "MODERADA")
         ];
+        // Ajustar el último para que sumen exactamente baseWidth
+        colWidths[3] = baseWidth - colWidths[0] - colWidths[1] - colWidths[2];
+
         const headers = ['Hora', 'Tipo', 'Ubicación', 'Severidad', ...extraCols.map(c => c.header)];
         colWidths.push(...extraCols.map(c => c.width));
 
-        pdf.setFillColor(248, 250, 252);
-        pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
-        pdf.setFontSize(7);
-        pdf.setTextColor(...this.colors.text);
-        pdf.setFont('helvetica', 'bold');
-        let xPos = margin + 2;
-        headers.forEach((header, i) => {
-            pdf.text(header, xPos, yPosition + 5);
-            xPos += colWidths[i] || 20;
-        });
-        yPosition += headerHeight;
+        // ✅ CORRECCIÓN: Función para dibujar cabecera de tabla (reutilizable tras salto de página)
+        const drawTableHeader = (): void => {
+            pdf.setFillColor(30, 58, 138); // Azul oscuro profesional
+            pdf.rect(margin, yPosition, contentWidth, headerHeight, 'F');
+            pdf.setFontSize(7);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+            let xPos = margin + 2;
+            headers.forEach((header, i) => {
+                pdf.text(header, xPos, yPosition + 5.5);
+                xPos += colWidths[i] || 20;
+            });
+            yPosition += headerHeight;
+            pdf.setFont('helvetica', 'normal');
+        };
 
-        pdf.setFont('helvetica', 'normal');
-        pdf.setFontSize(6);
+        // Dibujar cabecera inicial
+        drawTableHeader();
+
+        pdf.setFontSize(6.5);
+
+        // ✅ CORRECCIÓN: Calcular máximos de caracteres por columna según ancho real
+        // ~1.8mm por carácter a fontsize 6.5
+        const charWidth = 1.8;
+        const maxCharsHora = Math.floor((colWidths[0] - 3) / charWidth);
+        const maxCharsTipo = Math.floor((colWidths[1] - 3) / charWidth);
+        const maxCharsUbicacion = Math.floor((colWidths[2] - 3) / charWidth);
 
         events.forEach((event, index) => {
-            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+            // ✅ CORRECCIÓN: Verificar espacio contra contentBottom, no pageHeight - margin - footerHeight
+            if (yPosition + rowHeight > contentBottom) {
                 pdf.addPage();
                 yPosition = margin;
+                // ✅ CORRECCIÓN: Redibujar cabecera de tabla en nueva página
+                drawTableHeader();
             }
 
+            // Fila zebra
             if (index % 2 === 0) {
-                pdf.setFillColor(249, 250, 251);
+                pdf.setFillColor(245, 247, 250);
                 pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
             }
+
+            // Borde inferior de fila
+            pdf.setDrawColor(230, 232, 240);
+            pdf.line(margin, yPosition + rowHeight, margin + contentWidth, yPosition + rowHeight);
 
             const textColor = event.severity === 'grave' ? this.colors.danger :
                 event.severity === 'moderada' ? this.colors.warning :
                     this.colors.text;
+
+            let xPos = margin + 2;
+
+            // Hora
             pdf.setTextColor(...textColor);
-
-            xPos = margin + 2;
-
+            pdf.setFontSize(6.5);
             const time = formatTimeOnly(event.timestamp);
-            pdf.text(time, xPos, yPosition + 4);
-            xPos += colWidths[0] || 22;
+            pdf.text(time.substring(0, maxCharsHora), xPos, yPosition + 4.5);
+            xPos += colWidths[0];
 
+            // Tipo
             pdf.setTextColor(...this.colors.text);
             let typeWithoutSeverity = event.type || 'N/A';
             typeWithoutSeverity = typeWithoutSeverity.replace(/^(Leve|Moderada|Grave):\s*/i, '');
-            const type = typeWithoutSeverity.length > 35
-                ? typeWithoutSeverity.substring(0, 33) + '...'
+            const type = typeWithoutSeverity.length > maxCharsTipo
+                ? typeWithoutSeverity.substring(0, maxCharsTipo - 2) + '..'
                 : typeWithoutSeverity;
-            pdf.text(type, xPos, yPosition + 4);
-            xPos += colWidths[1] || 40;
+            pdf.text(type, xPos, yPosition + 4.5);
+            xPos += colWidths[1];
 
+            // Ubicación
             const location = event.location || (event.lat && event.lng ? `${event.lat.toFixed(4)}, ${event.lng.toFixed(4)}` : 'N/A');
-            const locationText = location.length > 50
-                ? location.substring(0, 48) + '...'
+            const locationText = location.length > maxCharsUbicacion
+                ? location.substring(0, maxCharsUbicacion - 2) + '..'
                 : location;
-            pdf.text(locationText, xPos, yPosition + 4);
-            xPos += colWidths[2] || 72;
+            pdf.text(locationText, xPos, yPosition + 4.5);
+            xPos += colWidths[2];
 
+            // Severidad
             pdf.setTextColor(...textColor);
-            pdf.text((event.severity || 'N/A').toUpperCase(), xPos, yPosition + 4);
-            xPos += colWidths[3] || 26;
+            pdf.setFont('helvetica', 'bold');
+            pdf.text((event.severity || 'N/A').toUpperCase(), xPos, yPosition + 4.5);
+            pdf.setFont('helvetica', 'normal');
+            xPos += colWidths[3];
 
+            // Columnas extra
+            pdf.setTextColor(...this.colors.text);
             let colIdx = 4;
             if (hasSi) {
                 const siVal = event.si != null && !isNaN(Number(event.si))
                     ? (Number(event.si) * 100).toFixed(1) + '%'
-                    : '—';
-                pdf.text(siVal, xPos, yPosition + 4);
-                xPos += colWidths[colIdx++] || 12;
+                    : '--';
+                pdf.text(siVal, xPos, yPosition + 4.5);
+                xPos += colWidths[colIdx++] || 14;
             }
             if (hasLateralAccel) {
                 const v = event.lateralAccel ?? event.lateral_accel ?? event.ax;
-                const latVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) + ' m/s²' : '—';
-                pdf.text(latVal, xPos, yPosition + 4);
-                xPos += colWidths[colIdx++] || 14;
+                const latVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) : '--';
+                pdf.text(latVal, xPos, yPosition + 4.5);
+                xPos += colWidths[colIdx++] || 16;
             }
             if (hasLongitudinalAccel) {
                 const v = event.longitudinalAccel ?? event.longitudinal_accel ?? event.ay;
-                const longVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) + ' m/s²' : '—';
-                pdf.text(longVal, xPos, yPosition + 4);
+                const longVal = v != null && !isNaN(Number(v)) ? Number(v).toFixed(2) : '--';
+                pdf.text(longVal, xPos, yPosition + 4.5);
             }
 
             yPosition += rowHeight;
@@ -3420,7 +3462,10 @@ class EnhancedPDFExportService {
         checkPageBreak: (height: number) => boolean,
         pageHeight: number
     ): Promise<number> {
-        checkPageBreak(100);
+        // ✅ CORRECCIÓN: Siempre empezar gráficas en nueva página para evitar que queden
+        // aplastadas al final de la página anterior
+        pdf.addPage();
+        yPosition = margin;
         yPosition = renderSectionHeader(pdf, 'GRÁFICAS DE ANÁLISIS', margin, contentWidth, yPosition, this.colors.info, pdfTheme);
 
         // Separar eventos de estabilidad y velocidad
@@ -3477,7 +3522,8 @@ class EnhancedPDFExportService {
                         reader.readAsDataURL(blob);
                     });
 
-                    checkPageBreak(80);
+                    // ✅ CORRECCIÓN: Verificar espacio completo: título(8) + gráfica(80) + margen(10) = 98mm
+                    checkPageBreak(PDF_CHART_HEIGHT_MM + 20);
                     pdf.setFontSize(11);
                     pdf.setTextColor(...this.colors.text);
                     pdf.text('Eventos de Estabilidad por Severidad', margin, yPosition);
@@ -3702,21 +3748,22 @@ class EnhancedPDFExportService {
                     reader.readAsDataURL(blob);
                 });
 
-                checkPageBreak(80);
+                // ✅ CORRECCIÓN: Verificar espacio completo para título + gráfica
+                checkPageBreak(PDF_CHART_HEIGHT_MM + 20);
                 pdf.setFontSize(11);
                 pdf.setTextColor(...this.colors.text);
                 pdf.text('Velocidad durante el Recorrido', margin, yPosition);
                 yPosition += 8;
 
-                const img = new Image();
-                img.src = base64Image;
+                const img2 = new Image();
+                img2.src = base64Image;
                 await new Promise<void>((resolve) => {
-                    img.onload = () => {
+                    img2.onload = () => {
                         pdf.addImage(base64Image, 'PNG', margin, yPosition, contentWidth, PDF_CHART_HEIGHT_MM);
                         yPosition += PDF_CHART_HEIGHT_MM + 10;
                         resolve();
                     };
-                    img.onerror = () => resolve();
+                    img2.onerror = () => resolve();
                 });
             } catch (error) {
                 logger.warn('Error obteniendo gráfica de velocidad (QuickChart)', { error });
@@ -3755,7 +3802,7 @@ class EnhancedPDFExportService {
         pageHeight: number
     ): number {
         const checkPageBreak = (requiredHeight: number): boolean => {
-            if (yPosition + requiredHeight > pageHeight - margin - 15) {
+            if (yPosition + requiredHeight > pageHeight - 25) {
                 pdf.addPage();
                 yPosition = margin;
                 return true;
