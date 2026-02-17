@@ -5,6 +5,9 @@ import { apiService } from '../services/api';
 import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters } from '../types/filters';
 import { logger } from '../utils/logger';
 
+const GLOBAL_FILTERS_LOAD_COOLDOWN_MS = 30000;
+const globalFiltersLastLoadByUser = new Map<string, number>();
+
 export const useGlobalFilters = () => {
     // ⭐ Siempre llamar todos los hooks en el mismo orden (rules-of-hooks)
     const contextValue = useOptionalFiltersContext();
@@ -34,6 +37,10 @@ export const useGlobalFilters = () => {
 
     // Cargar datos iniciales
     useEffect(() => {
+        if (contextValue) {
+            return;
+        }
+
         // ✅ LOG INICIAL para diagnosticar
         logger.info('🔄 useGlobalFilters useEffect ejecutado', {
             hasUser: !!user,
@@ -55,6 +62,19 @@ export const useGlobalFilters = () => {
                 logger.info('✅ Datos ya cargados para este usuario, saltando carga inicial');
                 return;
             }
+
+            const currentUserKey = `${user?.id || 'unknown'}_${user?.organizationId || 'unknown'}`;
+            const lastAttempt = globalFiltersLastLoadByUser.get(currentUserKey) ?? 0;
+            const now = Date.now();
+            if (now - lastAttempt < GLOBAL_FILTERS_LOAD_COOLDOWN_MS) {
+                logger.debug('⏸️ Cooldown activo en useGlobalFilters, evitando recarga inmediata', {
+                    currentUserKey,
+                    elapsedMs: now - lastAttempt,
+                    cooldownMs: GLOBAL_FILTERS_LOAD_COOLDOWN_MS
+                });
+                return;
+            }
+            globalFiltersLastLoadByUser.set(currentUserKey, now);
 
             loadingRef.current = true;
             try {
@@ -101,6 +121,8 @@ export const useGlobalFilters = () => {
                     });
                 } else {
                     logger.warn('⚠️ useGlobalFilters: No se cargaron vehículos');
+                    // Evitar bucles de recarga agresivos cuando backend responde vacío/transitorio
+                    hasLoadedRef.current = true;
                 }
 
                 // ✅ Si no hay vehículos seleccionados, seleccionar todos automáticamente
@@ -325,21 +347,25 @@ export const useGlobalFilters = () => {
             lastUserIdRef.current = undefined;
             lastOrgIdRef.current = undefined;
         }
-    }, [user?.organizationId, user?.id, user]); // ✅ Incluir user completo para detectar cuando se carga
+    }, [contextValue, user?.organizationId, user?.id]);
 
     // ✅ DEBUG: Verificar cuando se actualizan los vehículos
     useEffect(() => {
+        if (contextValue) return;
+
         if (vehicles.length > 0) {
             logger.info('✅ useGlobalFilters: Estado de vehículos actualizado', {
                 count: vehicles.length,
                 vehicleIds: vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean).slice(0, 5)
             });
         }
-    }, [vehicles.length]);
+    }, [contextValue, vehicles.length]);
 
     // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección (solo una vez)
     const hasAutoSelectedRef = useRef(false);
     useEffect(() => {
+        if (contextValue) return;
+
         // Solo ejecutar si hay vehículos disponibles, no hay selección, y no se ha auto-seleccionado ya
         if (vehicles.length > 0 && state.filters.vehicles.length === 0 && !hasAutoSelectedRef.current) {
             const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
@@ -365,7 +391,7 @@ export const useGlobalFilters = () => {
         if (state.filters.vehicles.length === 0 && vehicles.length > 0) {
             hasAutoSelectedRef.current = false;
         }
-    }, [vehicles.length]); // ✅ SOLO vehicles.length, NO state.filters.vehicles.length para evitar loops
+    }, [contextValue, vehicles.length]); // ✅ SOLO vehicles.length, NO state.filters.vehicles.length para evitar loops
 
     // Guardar filtros en localStorage
     const saveFilters = useCallback((filters: GlobalFilters) => {

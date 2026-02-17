@@ -152,6 +152,7 @@ export class TelemetryAPI {
                     };
                 }>;
             }>('/api/telemetry-v2/sessions/daily-summary', {
+                timeout: 60000,
                 params: {
                     from: params.from,
                     to: params.to,
