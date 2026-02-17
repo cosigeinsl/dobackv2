@@ -4,6 +4,17 @@ import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, Glo
 import { logger } from '../utils/logger';
 import { useAuth } from './AuthContext';
 
+const FILTERS_LOAD_COOLDOWN_MS = 30000;
+
+type SharedFiltersBootstrap = {
+    loadedAt: number;
+    vehicles: any[];
+    fireStations: any[];
+    roadTypes: string[];
+};
+
+const sharedBootstrapByUser = new Map<string, SharedFiltersBootstrap>();
+
 interface FiltersContextType {
     filters: GlobalFilters;
     updateTrigger: number;
@@ -63,6 +74,30 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 logger.info('⏸️ FiltersContext: Carga ya en progreso, saltando...');
                 return;
             }
+
+            const userKey = `${user?.id || 'unknown'}_${user?.organizationId || 'unknown'}`;
+            const existingBootstrap = sharedBootstrapByUser.get(userKey);
+            const now = Date.now();
+            if (existingBootstrap && (now - existingBootstrap.loadedAt) < FILTERS_LOAD_COOLDOWN_MS) {
+                logger.info('✅ FiltersContext: Usando bootstrap en memoria (cooldown activo)', {
+                    userKey,
+                    ageMs: now - existingBootstrap.loadedAt,
+                    vehicles: existingBootstrap.vehicles.length,
+                    fireStations: existingBootstrap.fireStations.length,
+                    roadTypes: existingBootstrap.roadTypes.length
+                });
+
+                setVehicles(existingBootstrap.vehicles);
+                setAllVehicles(existingBootstrap.vehicles);
+                setFireStations(existingBootstrap.fireStations);
+                setRoadTypes(existingBootstrap.roadTypes);
+
+                if (user?.id && user?.organizationId) {
+                    const cacheKey = `vehicles_loaded_${user.id}_${user.organizationId}`;
+                    localStorage.setItem(cacheKey, 'true');
+                }
+                return;
+            }
             
             isLoadingDataRef.current = true;
             try {
@@ -98,28 +133,47 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 setAllVehicles(vehicleList);
                 logger.info('Vehículos actualizados en el contexto:', vehicleList.length);
 
+                if (user?.id && user?.organizationId && vehicleList.length > 0) {
+                    const cacheKey = `vehicles_loaded_${user.id}_${user.organizationId}`;
+                    localStorage.setItem(cacheKey, 'true');
+                }
+
+                let loadedFireStations: any[] = [];
+                let loadedRoadTypes: string[] = ['autopista', 'urbana', 'rural', 'túnel', 'especial'];
+
                 // Cargar parques: todos los de la organización (backend ya filtra por organizationId)
                 try {
                     const parksResponse = await apiService.get('/api/parks');
                     if (parksResponse.success && Array.isArray(parksResponse.data)) {
-                        setFireStations(parksResponse.data);
-                        logger.info(`✅ ${parksResponse.data.length} parques cargados (organización)`);
+                        loadedFireStations = parksResponse.data;
+                        setFireStations(loadedFireStations);
+                        logger.info(`✅ ${loadedFireStations.length} parques cargados (organización)`);
                     }
                 } catch (error) {
                     logger.warn('Error al cargar parques, usando array vacío:', error);
-                    setFireStations([]);
+                    loadedFireStations = [];
+                    setFireStations(loadedFireStations);
                 }
 
                 // Cargar tipos de vía
                 try {
                     const roadTypesResponse = await apiService.get('/api/road-types');
                     if (roadTypesResponse.success && Array.isArray(roadTypesResponse.data)) {
-                        setRoadTypes(roadTypesResponse.data.map((item: any) => item.id || item.name || item));
+                        loadedRoadTypes = roadTypesResponse.data.map((item: any) => item.id || item.name || item);
+                        setRoadTypes(loadedRoadTypes);
                     }
                 } catch (error) {
                     logger.warn('Error al cargar tipos de vía, usando valores por defecto:', error);
-                    setRoadTypes(['autopista', 'urbana', 'rural', 'túnel', 'especial']);
+                    loadedRoadTypes = ['autopista', 'urbana', 'rural', 'túnel', 'especial'];
+                    setRoadTypes(loadedRoadTypes);
                 }
+
+                sharedBootstrapByUser.set(userKey, {
+                    loadedAt: Date.now(),
+                    vehicles: vehicleList,
+                    fireStations: loadedFireStations,
+                    roadTypes: loadedRoadTypes
+                });
 
                 // ✅ Cargar lista de presets eliminados (para no restaurarlos)
                 const deletedPresetsKey = `deleted_presets_${user?.id}`;
