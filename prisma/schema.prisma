@@ -1166,6 +1166,7 @@ model User {
   status                                                String              @default("ACTIVE")
   permissions                                           String[]            @default([])
   managedParks                                          String[]            @default([])
+  viewModeOverride                                      String?
   lastLoginAt                                           DateTime?
   passwordChangedAt                                     DateTime?
   failedLoginAttempts                                   Int                 @default(0)
