@@ -831,6 +831,11 @@ export async function generateTimelineFromSessions(
         }))
     });
 
+    const stabilitySeriesByTime = stabilityMeasurements.map(m => ({
+        timestamp: m.timestamp,
+        si: m.si
+    }));
+
     // 10. Generar timeline points (misma lógica que debug.ts líneas 1333-1504)
     const orderedGPS = [...gpsPuntos].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
     const orderedRot = [...rotMediciones].sort((a, b) => a.timestamp.getTime() - b.timestamp.getTime());
@@ -850,6 +855,7 @@ export async function generateTimelineFromSessions(
     let prevGeofenceId: string | undefined = undefined;
     const timelinePoints: TimelinePoint[] = [];
     const siSeries: Array<{ tMs: number; si: number | null }> = []; // ✅ NUEVO: Serie temporal SI
+    let siGapWarnCount = 0;
 
     const isRotOn = (state: any): boolean => {
         if (state === null || state === undefined) return false;
@@ -869,12 +875,13 @@ export async function generateTimelineFromSessions(
         // ✅ NUEVO: JOIN temporal SI - previous-within-gap
         const si = findPreviousSIWithinGap(
             timeMs,
-            stabilityMeasurements.map(m => ({ timestamp: m.timestamp, si: m.si })),
+            stabilitySeriesByTime,
             DEFAULT_MAX_GAP_MS
         );
-        
-        // Log debug cuando si=null por gap
-        if (si === null && stabilityMeasurements.length > 0) {
+
+        // Evitar ruido en logs: máximo 3 avisos por request
+        if (si === null && stabilitySeriesByTime.length > 0 && siGapWarnCount < 3) {
+            siGapWarnCount += 1;
             logger.debug(`⚠️ SI null para GPS point en ${new Date(timeMs).toISOString()} (gap > ${DEFAULT_MAX_GAP_MS}ms)`);
         }
         

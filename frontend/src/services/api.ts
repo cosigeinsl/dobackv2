@@ -11,6 +11,7 @@ const getAuthService = () => import('./auth.js').then(m => m.authService);
 interface ExtendedAxiosRequestConfig extends AxiosRequestConfig {
     retry?: number;
     retryDelay?: number;
+    __abortController?: AbortController;
 }
 
 const api = axios.create({
@@ -35,6 +36,7 @@ class ApiService {
     private lastLogTime = 0;
     private readonly LOG_INTERVAL = 5000;
     private authToken: string | null = null;
+    private pendingControllers = new Set<AbortController>();
 
     constructor() {
         this.api = api;
@@ -127,6 +129,13 @@ class ApiService {
                 config.retry = config.retry ?? 0;
                 config.retryDelay = config.retryDelay ?? API_CONFIG.RETRY.DELAY;
 
+                if (!config.signal) {
+                    const abortController = new AbortController();
+                    config.signal = abortController.signal;
+                    config.__abortController = abortController;
+                    this.pendingControllers.add(abortController);
+                }
+
                 return config as InternalAxiosRequestConfig;
             },
             (error) => {
@@ -137,6 +146,11 @@ class ApiService {
 
         this.api.interceptors.response.use(
             (response: AxiosResponse) => {
+                const requestConfig = response.config as ExtendedAxiosRequestConfig;
+                if (requestConfig.__abortController) {
+                    this.pendingControllers.delete(requestConfig.__abortController);
+                }
+
                 if (import.meta.env.DEV) {
                     // DEBUG: Log detallado para endpoints de hotspots
                     if (response.config.url?.includes('/hotspots/')) {
@@ -163,6 +177,9 @@ class ApiService {
             },
             async (error: AxiosError) => {
                 const originalRequest = error.config as ExtendedAxiosRequestConfig | undefined;
+                if (originalRequest?.__abortController) {
+                    this.pendingControllers.delete(originalRequest.__abortController);
+                }
 
                 if (!originalRequest) {
                     logger.error('Error sin configuracion de request', error);
@@ -358,6 +375,23 @@ class ApiService {
 
         return this.authToken ?? tokenStore.getToken();
 
+    }
+
+
+
+    abortAllPendingRequests(reason = 'manual-refresh'): number {
+        const controllers = Array.from(this.pendingControllers);
+        controllers.forEach((controller) => controller.abort(reason));
+        this.pendingControllers.clear();
+
+        if (import.meta.env.DEV && controllers.length > 0) {
+            logger.info('🛑 Solicitudes abortadas manualmente', {
+                count: controllers.length,
+                reason
+            });
+        }
+
+        return controllers.length;
     }
 
 
