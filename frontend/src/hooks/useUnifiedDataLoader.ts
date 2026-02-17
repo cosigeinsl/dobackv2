@@ -1047,6 +1047,38 @@ export interface SessionsTimelinePayload {
     data?: unknown;
 }
 
+const TIMELINE_BATCH_SIZE = 4;
+const TIMELINE_MAX_PARALLEL_REQUESTS = 3;
+
+const asArray = <T>(value: T[] | undefined): T[] => (Array.isArray(value) ? value : []);
+
+const mergeTimelinePayloads = (payloads: SessionsTimelinePayload[]): SessionsTimelinePayload => {
+    const mergedTimeline = payloads.flatMap(payload => asArray(payload.timeline));
+    const mergedSegments = payloads.flatMap(payload => asArray(payload.segments));
+    const mergedSiSeries = payloads.flatMap(payload => asArray(payload.siSeries));
+    const mergedStabilityEvents = payloads.flatMap(payload => asArray(payload.stabilityEvents));
+    const mergedSpeedViolations = payloads.flatMap(payload => asArray(payload.speedViolations));
+    const mergedGeofenceEvents = payloads.flatMap(payload => asArray(payload.geofenceEvents));
+
+    const firstWithRuta = payloads.find(payload => payload.ruta?.puntos && payload.ruta.puntos.length > 0);
+
+    return {
+        success: true,
+        timeline: mergedTimeline,
+        segments: mergedSegments,
+        siSeries: mergedSiSeries,
+        stabilityEvents: mergedStabilityEvents,
+        speedViolations: mergedSpeedViolations,
+        geofenceEvents: mergedGeofenceEvents,
+        geofences: payloads.flatMap(payload => asArray(payload.geofences as unknown[])),
+        maxGapMsUsed: payloads.reduce((max, payload) => Math.max(max, payload.maxGapMsUsed ?? 0), 0),
+        officialMetrics: payloads.find(payload => payload.officialMetrics)?.officialMetrics,
+        ruta: firstWithRuta?.ruta,
+        cached: payloads.every(payload => payload.cached === true),
+        data: payloads.find(payload => payload.data !== undefined)?.data
+    };
+};
+
 /**
  * Hook opcional para timeline operativo de sesiones
  * Usado en SessionsAndRoutesView para mostrar timeline con eventos
@@ -1065,28 +1097,61 @@ export function useSessionsTimeline(options?: {
     const hasSessionIds = sessionIds.length > 0;
     const isEnabled = (options?.enabled !== false) && !!user?.organizationId && hasSessionIds;
     // ✅ Incluir hasSessionIds en queryKey para que React Query detecte cambios cuando sessionIds pasa de vacío a tener valores
-    const queryKey = ['sessionsTimeline', 'unified', sessionIds.sort().join(','), isEnabled, hasSessionIds, filterVersion, updateTrigger];
+    const normalizedSessionIds = Array.from(new Set(sessionIds.map(id => id.trim()).filter(Boolean)));
+    const sortedSessionIds = [...normalizedSessionIds].sort();
+    const queryKey = ['sessionsTimeline', 'unified', sortedSessionIds.join(','), isEnabled, hasSessionIds, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
         queryFn: async () => {
-            if (!sessionIds || sessionIds.length === 0) {
+            if (!sortedSessionIds || sortedSessionIds.length === 0) {
                 if (import.meta.env.DEV) logger.debug('⚠️ useSessionsTimeline: sessionIds vacío, retornando null');
                 return null;
             }
 
             if (process.env.NODE_ENV === 'development') {
                 logger.info('🔄 Cargando timeline operativo desde hook unificado', {
-                    sessionIdsCount: sessionIds.length,
-                    sessionIds: sessionIds.slice(0, 5) // Primeros 5 para log
+                    sessionIdsCount: sortedSessionIds.length,
+                    sessionIds: sortedSessionIds.slice(0, 5) // Primeros 5 para log
                 });
             }
 
-            const sessionIdsParam = sessionIds.join(',');
-            const raw = await apiService.get<SessionsTimelinePayload>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
-                timeout: 120000 // 2 minutos para timeline (puede tener muchos puntos GPS)
-            });
-            const response = raw as unknown as SessionsTimelinePayload;
+            const timelineBatches: string[][] = [];
+            for (let i = 0; i < sortedSessionIds.length; i += TIMELINE_BATCH_SIZE) {
+                timelineBatches.push(sortedSessionIds.slice(i, i + TIMELINE_BATCH_SIZE));
+            }
+
+            if (process.env.NODE_ENV === 'development') {
+                logger.info('🧩 Timeline batching aplicado', {
+                    totalSessionIds: sortedSessionIds.length,
+                    batchSize: TIMELINE_BATCH_SIZE,
+                    batchCount: timelineBatches.length,
+                    parallelRequests: TIMELINE_MAX_PARALLEL_REQUESTS
+                });
+            }
+
+            const timelinePayloads: SessionsTimelinePayload[] = [];
+
+            for (let i = 0; i < timelineBatches.length; i += TIMELINE_MAX_PARALLEL_REQUESTS) {
+                const chunk = timelineBatches.slice(i, i + TIMELINE_MAX_PARALLEL_REQUESTS);
+                const chunkResponses = await Promise.all(chunk.map(async (batchSessionIds) => {
+                    const sessionIdsParam = batchSessionIds.join(',');
+                    const raw = await apiService.get<SessionsTimelinePayload>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
+                        timeout: 120000 // 2 minutos para timeline (puede tener muchos puntos GPS)
+                    });
+                    const batchResponse = raw as unknown as SessionsTimelinePayload;
+
+                    if (!batchResponse.success) {
+                        throw new Error(`Batch de timeline sin éxito para sesiones: ${sessionIdsParam}`);
+                    }
+
+                    return batchResponse;
+                }));
+
+                timelinePayloads.push(...chunkResponses);
+            }
+
+            const response = mergeTimelinePayloads(timelinePayloads);
 
             if (process.env.NODE_ENV === 'development') {
                 logger.info('📥 Respuesta de timeline operativo recibida', {
@@ -1094,7 +1159,7 @@ export function useSessionsTimeline(options?: {
                     hasTimeline: !!response.timeline,
                     hasData: !!response.data,
                     responseKeys: Object.keys(response),
-                    sessionIdsCount: sessionIds.length
+                    sessionIdsCount: sortedSessionIds.length
                 });
             }
 
@@ -1126,13 +1191,13 @@ export function useSessionsTimeline(options?: {
         enabled: isEnabled,
         staleTime: options?.staleTime ?? 60 * 1000, // 1 minuto por defecto
         gcTime: 5 * 60 * 1000, // 5 minutos por defecto
-        retry: 2,
+        retry: 1,
         retryDelay: 1000
     });
 
     // DEBUG: Log del estado de la query (solo en desarrollo, en cuerpo del hook para no silenciar exhaustive-deps)
     if (process.env.NODE_ENV === 'development') {
-        const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sessionIds.length > 0;
+        const calculatedEnabled = options?.enabled !== false && !!user?.organizationId && sortedSessionIds.length > 0;
         logger.info('🔍 useSessionsTimeline query state', {
             enabled: isEnabled,
             calculatedEnabled,
@@ -1141,8 +1206,8 @@ export function useSessionsTimeline(options?: {
             isError: query.isError,
             error: query.error,
             hasData: !!query.data,
-            sessionIdsCount: sessionIds.length,
-            sessionIds: sessionIds.slice(0, 5),
+            sessionIdsCount: sortedSessionIds.length,
+            sessionIds: sortedSessionIds.slice(0, 5),
             organizationId: user?.organizationId,
             optionsEnabled: options?.enabled
         });
@@ -1502,4 +1567,3 @@ export function useDailyReport(options?: {
         error: query.error ? (query.error instanceof Error ? query.error.message : String(query.error)) : null
     };
 }
-
