@@ -517,16 +517,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 sessionsCount: sessions.length
             });
         } else {
-            logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones para el día seleccionado', {
-                selectedVehicleId,
-                selectedDay,
-                dailySummariesCount: dailySummaries.length,
-                dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
-                sessionsCount: sessions.length,
-                sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
-                matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
-                matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
-            });
+            const warnKey = `${selectedVehicleId}|${selectedDay}|${dailySummaries.length}|${sessions.length}`;
+            if (missingTimelineWarnKeyRef.current !== warnKey) {
+                missingTimelineWarnKeyRef.current = warnKey;
+                logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones para el día seleccionado', {
+                    selectedVehicleId,
+                    selectedDay,
+                    dailySummariesCount: dailySummaries.length,
+                    dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
+                    sessionsCount: sessions.length,
+                    sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
+                    matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
+                    matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
+                });
+            }
         }
 
         return [];
@@ -802,6 +806,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     /** Caché por vehículo (máx. 5) para no refetch al cambiar entre 4–5 vehículos cuando no hay fecha seleccionada */
     const dailySummaryCacheRef = useRef<Map<string, { from: string; to: string; summaries: DailySummary[] }>>(new Map());
+    const dailySummaryRetryStateRef = useRef<Map<string, { failures: number; nextRetryAt: number }>>(new Map());
+    const missingTimelineWarnKeyRef = useRef<string>('');
     const updateFiltersRef = useRef(updateFilters);
     updateFiltersRef.current = updateFilters;
 
@@ -846,8 +852,27 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return;
         }
 
+        // Evitar rangos invertidos que producen bucles (ej: from > to)
+        if (from > to) {
+            logger.warn('Rango invertido detectado en daily-summary, normalizando a un solo día', { from, to, selectedVehicleId, selectedDay });
+            to = from;
+        }
+
         const loadKey = `${selectedVehicleId}-${from}-${to}`;
         const isNoDateMode = !filters.dateRange?.start;
+        const retryState = dailySummaryRetryStateRef.current.get(loadKey);
+        const now = Date.now();
+        const canRetrySameKey = !!retryState && now >= retryState.nextRetryAt;
+
+        if (retryState && !canRetrySameKey) {
+            logger.debug('Cooldown de retry activo para daily-summary', {
+                loadKey,
+                failures: retryState.failures,
+                retryInMs: retryState.nextRetryAt - now
+            });
+            isLoadingRef.current = false;
+            return;
+        }
 
         if (isNoDateMode) {
             const cached = dailySummaryCacheRef.current.get(selectedVehicleId);
@@ -859,8 +884,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             }
         }
 
-        if (lastLoadRef.current === loadKey || isLoadingRef.current) {
-            logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current });
+        if ((lastLoadRef.current === loadKey && !canRetrySameKey) || isLoadingRef.current) {
+            logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current, canRetrySameKey });
             return;
         }
 
@@ -893,6 +918,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
 
             logger.debug('Estableciendo dailySummaries', { count: summaries.length, dates: summaries.map(s => s.date), selectedVehicleId, selectedDay });
+            dailySummaryRetryStateRef.current.delete(loadKey);
             setDailySummaries(summaries);
             if (isNoDateMode && selectedVehicleId) {
                 const cache = dailySummaryCacheRef.current;
@@ -909,9 +935,16 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             }, 100);
             isLoadingRef.current = false;
         } catch (error) {
-            logger.error('Error cargando resúmenes diarios del backend', { error });
-            setDailySummaries([]);
-            lastLoadRef.current = '';
+            const currentRetry = dailySummaryRetryStateRef.current.get(loadKey);
+            const failures = (currentRetry?.failures ?? 0) + 1;
+            const retryDelayMs = Math.min(120000, 5000 * (2 ** Math.min(failures - 1, 4)));
+            dailySummaryRetryStateRef.current.set(loadKey, {
+                failures,
+                nextRetryAt: Date.now() + retryDelayMs
+            });
+
+            logger.error('Error cargando resúmenes diarios del backend', { error, loadKey, failures, retryDelayMs });
+            // Mantener el último estado para evitar flashes y bucles de "sin sesiones" por timeout transitorio.
             isLoadingRef.current = false;
         }
     }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, useBootstrap, bootstrapData, bootstrapDailySummary?.length]);
