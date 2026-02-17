@@ -846,6 +846,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             return;
         }
 
+        // Evitar rangos invertidos que producen bucles (ej: from > to)
+        if (from > to) {
+            logger.warn('Rango invertido detectado en daily-summary, normalizando a un solo día', { from, to, selectedVehicleId, selectedDay });
+            to = from;
+        }
+
         const loadKey = `${selectedVehicleId}-${from}-${to}`;
         const isNoDateMode = !filters.dateRange?.start;
 
