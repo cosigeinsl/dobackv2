@@ -36,11 +36,28 @@ export class AuthService {
         this.userService = new UserService();
     }
 
+    private resolveUserViewMode(userViewModeOverride: string | null | undefined, organizationViewMode: string | null | undefined): 'STANDARD' | 'OPERATIVO' | 'EVALUACION' {
+        const resolved = userViewModeOverride ?? organizationViewMode ?? 'STANDARD';
+        return resolved as 'STANDARD' | 'OPERATIVO' | 'EVALUACION';
+    }
+
     public async login(credentials: LoginCredentials): Promise<AuthResponse> {
         try {
             const user = await prisma.user.findUnique({
                 where: { email: credentials.email },
-                include: { Organization: { select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true } } }
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    password: true,
+                    organizationId: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    role: true,
+                    status: true,
+                    viewModeOverride: true,
+                    Organization: { select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true } }
+                }
             });
 
             if (!user) {
@@ -66,7 +83,7 @@ export class AuthService {
                 ...sanitized,
                 organizationName: org?.name ?? null,
                 formacionHabilitada: org?.formacionHabilitada ?? false,
-                viewMode: (org?.viewMode ?? 'STANDARD') as 'STANDARD' | 'OPERATIVO' | 'EVALUACION',
+                viewMode: this.resolveUserViewMode(user.viewModeOverride, org?.viewMode),
                 anonymize: org?.anonymize ?? false
             };
 
@@ -126,7 +143,7 @@ export class AuthService {
         }
     }
 
-    private generateTokens(user: User): { accessToken: string; refreshToken: string } {
+    private generateTokens(user: { id: string; email: string; role: UserRole; organizationId: string | null }): { accessToken: string; refreshToken: string } {
         const payload: TokenPayload = {
             id: user.id,
             email: user.email,
@@ -560,7 +577,16 @@ export class AuthService {
         try {
             const user = await prisma.user.findUnique({
                 where: { id: userId },
-                include: {
+                select: {
+                    id: true,
+                    email: true,
+                    name: true,
+                    role: true,
+                    organizationId: true,
+                    status: true,
+                    createdAt: true,
+                    updatedAt: true,
+                    viewModeOverride: true,
                     Organization: {
                         select: { name: true, formacionHabilitada: true, viewMode: true, anonymize: true }
                     }
@@ -574,7 +600,7 @@ export class AuthService {
                 ...sanitized,
                 organizationName: user.Organization?.name ?? null,
                 formacionHabilitada: user.Organization?.formacionHabilitada ?? false,
-                viewMode: (user.Organization as { viewMode?: string })?.viewMode ?? 'STANDARD',
+                viewMode: this.resolveUserViewMode(user.viewModeOverride, (user.Organization as { viewMode?: string })?.viewMode),
                 anonymize: (user.Organization as { anonymize?: boolean })?.anonymize ?? false
             } as UserData;
         } catch (error) {
@@ -750,8 +776,18 @@ export class AuthService {
         }
     }
 
-    private sanitizeUser(user: User): UserWithoutPassword {
-        const { password, ...userWithoutPassword } = user;
+    private sanitizeUser(user: {
+        id: string;
+        email: string;
+        name: string;
+        password?: string;
+        role: UserRole;
+        organizationId: string | null;
+        status: string;
+        createdAt: Date;
+        updatedAt: Date;
+    }): UserWithoutPassword {
+        const { password: _password, ...userWithoutPassword } = user;
         const sanitizedUser: UserWithoutPassword = {
             id: userWithoutPassword.id,
             email: userWithoutPassword.email,
