@@ -34,6 +34,7 @@ import ManagementIcon from '@mui/icons-material/Settings';
 import StabilityIcon from '@mui/icons-material/ShowChart';
 import SwapHorizIcon from '@mui/icons-material/SwapHoriz';
 import TvIcon from '@mui/icons-material/Tv';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import AppBar from '@mui/material/AppBar';
 import Avatar from '@mui/material/Avatar';
 import Badge from '@mui/material/Badge';
@@ -54,6 +55,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import { useQueryClient } from '@tanstack/react-query';
 import React, { ReactElement, useCallback, useMemo, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useAppMode } from '../contexts/AppModeContext';
@@ -64,6 +66,7 @@ import { useNotifications } from '../hooks/useNotifications';
 import { usePageTour } from '../hooks/usePageTour';
 import { usePermissions } from '../hooks/usePermissions';
 import { t } from "../i18n";
+import { apiService } from '../services/api';
 import { UserRole } from '../types/auth';
 import { Permission } from '../types/permissions';
 import { hasTVWallForPath } from './onboarding/pageTours';
@@ -113,8 +116,10 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const [mobileExpanded, setMobileExpanded] = useState<Record<string, boolean>>({});
     const [isSwitchingRole, setIsSwitchingRole] = useState(false);
     const [isTogglingMaintenance, setIsTogglingMaintenance] = useState(false);
+    const [isCancellingRequests, setIsCancellingRequests] = useState(false);
     const { enabled: maintenanceEnabled, setEnabled: setMaintenanceEnabled } = useMaintenanceMode();
     const theme = useTheme();
+    const queryClient = useQueryClient();
     const { list: notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications(!!user);
 
     const handleCategoryMenuOpen = (event: React.MouseEvent<HTMLElement>, categoryId: string) => {
@@ -135,6 +140,18 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         setMobileExpanded(prev => ({ ...prev, [categoryId]: !prev[categoryId] }));
     };
 
+    const handleCancelAndRefresh = useCallback(async () => {
+        if (isCancellingRequests) return;
+
+        setIsCancellingRequests(true);
+        try {
+            apiService.abortAllPendingRequests('manual-refresh-button');
+            await queryClient.cancelQueries();
+            queryClient.invalidateQueries({ refetchType: 'none' });
+        } finally {
+            setTimeout(() => setIsCancellingRequests(false), 500);
+        }
+    }, [isCancellingRequests, queryClient]);
 
     // Manejo del menú de usuario
     const handleUserMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
@@ -1074,34 +1091,18 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                     </Menu>
                 )}
 
-                {/* Tour y TV Wall — solo en modo EVALUACION, específicos por página */}
-                {viewMode === 'EVALUACION' && (
-                    <>
-                        {hasTour && (
-                            <Tooltip title="Tour guiado">
-                                <IconButton
-                                    onClick={() => startTour()}
-                                    size="small"
-                                    sx={{ ml: 1 }}
-                                    aria-label="Iniciar tour"
-                                >
-                                    <HelpOutlineIcon sx={{ color: '#ffffff' }} fontSize="small" />
-                                </IconButton>
-                            </Tooltip>
-                        )}
-                        {hasTVWallForPath(location.pathname) && (
-                            <Tooltip title={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}>
-                                <IconButton
-                                    onClick={() => toggleTVWall(isTVWall ? undefined : location.pathname)}
-                                    size="small"
-                                    sx={{ ml: 0.5 }}
-                                    aria-label={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}
-                                >
-                                    <TvIcon sx={{ color: isTVWall ? '#fbbf24' : '#ffffff' }} fontSize="small" />
-                                </IconButton>
-                            </Tooltip>
-                        )}
-                    </>
+                {/* Tour — solo en modo EVALUACION */}
+                {viewMode === 'EVALUACION' && hasTour && (
+                    <Tooltip title="Tour guiado">
+                        <IconButton
+                            onClick={() => startTour()}
+                            size="small"
+                            sx={{ ml: 1 }}
+                            aria-label="Iniciar tour"
+                        >
+                            <HelpOutlineIcon sx={{ color: '#ffffff' }} fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
                 )}
 
                 {/* M5-2: Centro de notificaciones — badge y lista */}
@@ -1117,6 +1118,34 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                         </Badge>
                     </IconButton>
                 </Tooltip>
+
+                <Tooltip title={isCancellingRequests ? 'Cancelando carga…' : 'Refrescar (cancelar carga actual)'}>
+                    <span>
+                        <IconButton
+                            onClick={handleCancelAndRefresh}
+                            size="small"
+                            sx={{ ml: 0.5 }}
+                            aria-label="Refrescar"
+                            disabled={isCancellingRequests}
+                        >
+                            <RefreshIcon sx={{ color: isCancellingRequests ? '#94a3b8' : '#ffffff' }} fontSize="small" />
+                        </IconButton>
+                    </span>
+                </Tooltip>
+
+                {viewMode === 'EVALUACION' && hasTVWallForPath(location.pathname) && (
+                    <Tooltip title={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}>
+                        <IconButton
+                            onClick={() => toggleTVWall(isTVWall ? undefined : location.pathname)}
+                            size="small"
+                            sx={{ ml: 0.5 }}
+                            aria-label={isTVWall ? 'Salir TV Wall' : 'Modo TV Wall'}
+                        >
+                            <TvIcon sx={{ color: isTVWall ? '#fbbf24' : '#ffffff' }} fontSize="small" />
+                        </IconButton>
+                    </Tooltip>
+                )}
+
                 <Menu
                     anchorEl={notifMenuAnchor}
                     open={!!notifMenuAnchor}
