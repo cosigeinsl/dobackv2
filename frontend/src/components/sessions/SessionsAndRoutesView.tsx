@@ -425,12 +425,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ Declarar dailySummaries ANTES de usarlo en useMemo
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
+    const [dailySummariesLoading, setDailySummariesLoading] = useState(false);
     const [calendarDate, setCalendarDate] = useState<Date | null>(null);
     const viewMode = 'day' as const; // Siempre modo día completo
 
     // ✅ Sincronizar dailySummaries desde bootstrap cuando usamos bootstrap
     useEffect(() => {
         if (!useBootstrap || !bootstrapDailySummary?.length) return;
+        setDailySummariesLoading(false);
         const summaries: DailySummary[] = bootstrapDailySummary.map(s => ({
             vehicleId: s.vehicleId,
             vehicleName: s.vehicleName,
@@ -812,7 +814,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     updateFiltersRef.current = updateFilters;
 
     const loadDailySummaries = useCallback(async () => {
-        if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) return;
+        if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) {
+            setDailySummariesLoading(false);
+            return;
+        }
 
         if (!selectedVehicleId) {
             logger.debug('⚠️ loadDailySummaries: No hay selectedVehicleId, manteniendo dailySummaries existentes', {
@@ -821,6 +826,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
             lastLoadRef.current = '';
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
             return;
         }
 
@@ -849,6 +855,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!from || !to) {
             logger.debug('No hay fechas disponibles para cargar resúmenes diarios', { from, to, hasDateRange: !!filters.dateRange, dateRangeStart: filters.dateRange?.start, dateRangeEnd: filters.dateRange?.end, selectedVehicleId, selectedDay: selectedDay });
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
             return;
         }
 
@@ -871,6 +878,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 retryInMs: retryState.nextRetryAt - now
             });
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
             return;
         }
 
@@ -880,17 +888,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 setDailySummaries(cached.summaries);
                 lastLoadRef.current = loadKey;
                 isLoadingRef.current = false;
+                setDailySummariesLoading(false);
                 return;
             }
         }
 
         if ((lastLoadRef.current === loadKey && !canRetrySameKey) || isLoadingRef.current) {
             logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current, canRetrySameKey });
+            setDailySummariesLoading(isLoadingRef.current);
             return;
         }
 
         lastLoadRef.current = loadKey;
         isLoadingRef.current = true;
+        setDailySummariesLoading(true);
 
         try {
             const { TelemetryAPI } = await import('../../api/telemetry-v2');
@@ -934,6 +945,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 timeoutRef.current = null;
             }, 100);
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
         } catch (error) {
             const currentRetry = dailySummaryRetryStateRef.current.get(loadKey);
             const failures = (currentRetry?.failures ?? 0) + 1;
@@ -946,6 +958,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             logger.error('Error cargando resúmenes diarios del backend', { error, loadKey, failures, retryDelayMs });
             // Mantener el último estado para evitar flashes y bucles de "sin sesiones" por timeout transitorio.
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
         }
     }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, useBootstrap, bootstrapData, bootstrapDailySummary?.length]);
 
@@ -2766,7 +2779,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ CORRECCIÓN: Mostrar loading si los filtros están cargando o si no hay vehículos disponibles aún
     // También verificar si los datos iniciales están listos
-    const isInitialLoading = filtersLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
+    const isInitialLoading = filtersLoading || dailySummariesLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
 
     if (sessionsLoading || isInitialLoading) {
         return (
@@ -2847,7 +2860,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
                 <div style={{ margin: '0', padding: '0' }}>
                     {/* ✅ Aviso visible cuando no hay sesiones para el día seleccionado (tras terminar la carga) */}
-                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && (
+                    {selectedVehicleId && selectedDay && !sessionsLoading && !dailySummariesLoading && timelineSessionIds.length === 0 && (
                         <Alert
                             severity="warning"
                             sx={{
@@ -2879,7 +2892,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         />
                     )}
                     {/* Estado vacío centrado en el área de contenido cuando no hay sesiones (visible en la zona blanca) */}
-                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
+                    {selectedVehicleId && selectedDay && !sessionsLoading && !dailySummariesLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
                         <Box
                             sx={{
                                 display: 'flex',
