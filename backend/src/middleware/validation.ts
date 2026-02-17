@@ -57,6 +57,10 @@ export const userSchema = Joi.object({
   name: Joi.string().min(1).max(100).required(),
   role: Joi.string().valid('ADMIN', 'USER', 'MANAGER', 'OPERATOR', 'VIEWER').required(),
   status: Joi.string().valid('ACTIVE', 'INACTIVE', 'SUSPENDED').optional(),
+  viewModeOverride: Joi.string()
+    .valid('STANDARD', 'OPERATIVO', 'EVALUACION', 'ANALISTA', 'OPERACIONES', 'GEOFENCES', 'GESTION', 'COMPLETO')
+    .allow(null)
+    .optional(),
 });
 
 // Esquemas de validación para organizaciones
