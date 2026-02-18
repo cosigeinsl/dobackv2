@@ -1083,6 +1083,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 boxSizing: 'border-box',
                 gap: isMobile ? '1px' : '2px',
                 flexDirection: isMobile ? 'column' : 'row',
+                alignItems: 'stretch',
                 '& > .MuiGrid-item': {
                     p: 0,
                     m: 0,
@@ -1090,12 +1091,12 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 }
             }}>
                 {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
-                <Grid item xs={12} md={hideMap ? 12 : (preferMapWidth ? 4 : 6)} sx={{
+                <Grid item xs={12} md={12} lg={hideMap ? 12 : (preferMapWidth ? 5 : 6)} sx={{
                     p: 0,
                     m: 0,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 0,
+                    gap: 0.5,
                     boxSizing: 'border-box',
                     alignItems: 'stretch',
                     order: isMobile ? 1 : 0
@@ -1362,16 +1363,16 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
                 {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
                 {!hideMap && (
-                    <Grid item xs={12} md={preferMapWidth ? 8 : 6} sx={{
+                    <Grid item xs={12} md={12} lg={preferMapWidth ? 7 : 6} sx={{
                         p: 0,
                         m: 0,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0,
+                        gap: 0.5,
                         boxSizing: 'border-box',
                         alignItems: 'stretch',
                         order: isMobile ? 2 : 0,
-                        minHeight: isMobile ? '400px' : '600px',
+                        minHeight: isMobile ? '360px' : (preferMapWidth ? '560px' : '500px'),
                         minWidth: 0,
                         flex: 1
                     }}>
@@ -1410,7 +1411,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         <Box
                             sx={{
                                 flex: 1,
-                                minHeight: isMobile ? 300 : (preferMapWidth ? 420 : 200),
+                                minHeight: isMobile ? 280 : (preferMapWidth ? 460 : 320),
                                 height: isMobile ? '400px' : '100%',
                                 display: 'flex',
                                 flexDirection: 'column',
