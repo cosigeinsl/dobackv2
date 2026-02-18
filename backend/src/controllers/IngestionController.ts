@@ -260,21 +260,36 @@ export class IngestionController {
                 const currentDate = new Date(startDate);
                 while (currentDate <= endDate) {
                     const dateStr = currentDate.toISOString().split('T')[0];
+                    const dateToken = dateStr.replace(/-/g, '');
 
-                    // Obtener archivos subidos para este vehículo y día
-                    const uploadedFiles = await prisma.archivoSubido.findMany({
-                        where: {
-                            vehiculoId: vehicle.id,
-                            fechaSubida: {
-                                gte: new Date(`${dateStr}T00:00:00.000Z`),
-                                lt: new Date(`${dateStr}T23:59:59.999Z`)
+                    // Obtener archivos del grupo (vehículo + fecha) detectados por nombre (fuente de verdad de ingesta automática)
+                    const [uploadedFiles, ingestionJobs] = await Promise.all([
+                        prisma.archivoSubido.findMany({
+                            where: {
+                                vehiculoId: vehicle.id,
+                                nombre: { contains: dateToken },
+                                tipo: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] }
+                            },
+                            select: {
+                                tipo: true,
+                                fechaSubida: true
                             }
-                        },
-                        select: {
-                            tipo: true,
-                            fechaSubida: true
-                        }
-                    });
+                        }),
+                        prisma.ingestionJob.findMany({
+                            where: {
+                                organizationId,
+                                vehicleId: vehicle.id,
+                                fileName: { contains: dateToken },
+                                fileType: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] },
+                                status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
+                            },
+                            select: {
+                                fileType: true,
+                                detectedAt: true,
+                                status: true
+                            }
+                        })
+                    ]);
 
                     // Obtener sesión creada para este vehículo y día
                     const session = await prisma.session.findFirst({
@@ -305,34 +320,44 @@ export class IngestionController {
                         }
                     });
 
-                    // Determinar archivos subidos
-                    const uploadedTypes = [...new Set(uploadedFiles.map(f => (f as { tipo: string }).tipo))];
-                    const expectedFiles = ['ROTATIVO', 'GPS', 'ESTABILIDAD']; // Archivos obligatorios para crear sesiones
+                    // Determinar archivos subidos/detectados del grupo
+                    const uploadedTypes = [...new Set([
+                        ...uploadedFiles.map(f => (f as { tipo: string }).tipo),
+                        ...ingestionJobs.map(j => (j as { fileType: string }).fileType)
+                    ])];
+                    const expectedFiles = ['ROTATIVO', 'GPS', 'ESTABILIDAD'];
                     const missingFiles = expectedFiles.filter(type => !uploadedTypes.includes(type));
-
-                    // Determinar si tiene sesión completa
-                    const hasRequiredFiles = uploadedTypes.includes('ROTATIVO') &&
-                                           uploadedTypes.includes('GPS') &&
-                                           uploadedTypes.includes('ESTABILIDAD');
 
                     // Determinar estado de procesamiento
                     let processingStatus: IngestionStatus['processingStatus'] = 'PENDING';
+                    const hasAnyFiles = uploadedTypes.length > 0;
+                    const hasPendingOrProcessing = ingestionJobs.some(j => {
+                        const status = (j as { status: string }).status;
+                        return status === 'PENDING' || status === 'PROCESSING';
+                    });
+
                     if (session) {
                         processingStatus = 'COMPLETED';
-                    } else if (uploadedFiles.length > 0 && !hasRequiredFiles) {
-                        processingStatus = 'FAILED'; // Tiene archivos pero faltan obligatorios
-                    } else if (uploadedFiles.length > 0) {
-                        processingStatus = 'PROCESSING'; // Tiene algunos archivos, esperando completarse
+                    } else if (hasAnyFiles && missingFiles.length === 0 && hasPendingOrProcessing) {
+                        processingStatus = 'PROCESSING';
+                    } else if (hasAnyFiles && missingFiles.length === 0) {
+                        processingStatus = 'PROCESSING';
+                    } else if (hasAnyFiles && missingFiles.length > 0) {
+                        processingStatus = 'FAILED';
                     }
 
-                    // Última actualización (más reciente entre archivos o sesión)
-                    const lastFileUpdate = uploadedFiles.length > 0 ?
-                        new Date(Math.max(...uploadedFiles.map(f => (f as { fechaSubida: Date }).fechaSubida.getTime()))) :
-                        null;
+                    // Última actualización (más reciente entre archivos, jobs o sesión)
+                    const lastFileUpdate = uploadedFiles.length > 0
+                        ? new Date(Math.max(...uploadedFiles.map(f => (f as { fechaSubida: Date }).fechaSubida.getTime())))
+                        : null;
+                    const lastJobUpdate = ingestionJobs.length > 0
+                        ? new Date(Math.max(...ingestionJobs.map(j => (j as { detectedAt: Date }).detectedAt.getTime())))
+                        : null;
                     const lastSessionUpdate = session ? session.createdAt : null;
-                    const lastUpdate = lastFileUpdate && lastSessionUpdate ?
-                        (lastFileUpdate > lastSessionUpdate ? lastFileUpdate : lastSessionUpdate) :
-                        (lastFileUpdate || lastSessionUpdate || new Date());
+                    const lastUpdateCandidates = [lastFileUpdate, lastJobUpdate, lastSessionUpdate].filter(Boolean) as Date[];
+                    const lastUpdate = lastUpdateCandidates.length > 0
+                        ? new Date(Math.max(...lastUpdateCandidates.map(d => d.getTime())))
+                        : new Date();
 
                     const status: IngestionStatus = {
                         vehicleId: vehicle.id,

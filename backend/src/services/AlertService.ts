@@ -21,6 +21,8 @@ import { AlertSeverity, AlertStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
+type IngestionState = 'OK' | 'MISSING' | 'PROCESSING';
+
 const isAlertStatus = (value?: string): value is AlertStatus =>
     !!value && Object.values(AlertStatus).includes(value as AlertStatus);
 
@@ -28,6 +30,47 @@ const isAlertSeverity = (value?: string): value is AlertSeverity =>
     !!value && Object.values(AlertSeverity).includes(value as AlertSeverity);
 
 export class AlertService {
+    private static readonly EXPECTED_FILE_TYPES = ['ROTATIVO', 'ESTABILIDAD', 'GPS'];
+
+    private static formatDayKeyMadrid(date: Date): string {
+        const formatter = new Intl.DateTimeFormat('en-CA', {
+            timeZone: 'Europe/Madrid',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        });
+
+        return formatter.format(date); // YYYY-MM-DD
+    }
+
+    private static formatDateSpanish(date: Date): string {
+        return new Intl.DateTimeFormat('es-ES', {
+            timeZone: 'Europe/Madrid',
+            year: 'numeric',
+            month: '2-digit',
+            day: '2-digit'
+        }).format(date);
+    }
+
+    private static buildIngestionNotificationMessage(
+        vehicleName: string,
+        date: Date,
+        ingestionState: IngestionState,
+        missingFiles: string[] = []
+    ): string {
+        const formattedDate = this.formatDateSpanish(date);
+        const base = `${vehicleName} – ${formattedDate}:`;
+
+        if (ingestionState === 'OK') {
+            return `${base} ✅ Subida correcta`;
+        }
+
+        if (ingestionState === 'PROCESSING') {
+            return `${base} ⏳ Procesando…`;
+        }
+
+        return `${base} ⚠️ Falta: ${missingFiles.join(', ')}`;
+    }
     /**
      * Verificar archivos faltantes del día anterior (método legacy)
      * Ejecutar diariamente a las 08:00 AM
@@ -47,12 +90,10 @@ export class AlertService {
      */
     static async checkMissingFilesForDate(targetDate: Date): Promise<any[]> {
         try {
-            // Normalizar la fecha objetivo al inicio del día
             const checkDate = new Date(targetDate);
             checkDate.setHours(0, 0, 0, 0);
-
-            const endOfCheckDate = new Date(checkDate);
-            endOfCheckDate.setHours(23, 59, 59, 999);
+            const dayKey = this.formatDayKeyMadrid(checkDate);
+            const dayToken = dayKey.replace(/-/g, '');
 
             logger.info('🔍 Verificando archivos faltantes', {
                 date: checkDate.toISOString(),
@@ -60,7 +101,7 @@ export class AlertService {
             });
 
             const alerts: any[] = [];
-            const expectedFileTypes = ['ROTATIVO', 'ESTABILIDAD', 'GPS']; // Archivos obligatorios
+            const expectedFileTypes = this.EXPECTED_FILE_TYPES;
 
             // Iterar por organización para aislamiento multi-tenant
             const organizations = await prisma.organization.findMany({
@@ -80,46 +121,55 @@ export class AlertService {
                 });
 
             for (const vehicle of vehicles) {
-                // 1) Archivos subidos vía upload manual/API (tabla ArchivoSubido)
                 const uploadedFiles = await prisma.archivoSubido.findMany({
                     where: {
                         vehiculoId: vehicle.id,
-                        fechaSubida: {
-                            gte: checkDate,
-                            lte: endOfCheckDate
-                        }
+                        nombre: { contains: dayToken },
+                        tipo: { in: expectedFileTypes }
                     },
                     select: {
                         tipo: true
                     }
                 });
 
-                // 2) Archivos detectados por ingesta automática (tabla IngestionJob)
-                // Si solo se mira ArchivoSubido, los archivos que entran por carpeta/FTP nunca cuentan
-                // y siempre se generan alertas de "faltantes" aunque los archivos estén en PENDING/COMPLETED.
-                let ingestionJobTypes: string[] = [];
+                let ingestionJobs: Array<{ fileType: string; status: string }> = [];
                 try {
-                    const jobs = await prisma.ingestionJob.findMany({
+                    ingestionJobs = await prisma.ingestionJob.findMany({
                         where: {
+                            organizationId: org.id,
                             vehicleId: vehicle.id,
-                            detectedAt: {
-                                gte: checkDate,
-                                lte: endOfCheckDate
-                            },
-                            status: { in: ['PENDING', 'COMPLETED'] }
+                            fileName: { contains: dayToken },
+                            status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
                         },
-                        select: { fileType: true }
+                        select: {
+                            fileType: true,
+                            status: true
+                        }
                     });
-                    ingestionJobTypes = jobs.map(j => j.fileType);
                 } catch (err: any) {
                     logger.warn('No se pudo consultar IngestionJob para archivos faltantes', { vehicleId: vehicle.id, error: err?.message });
                 }
 
                 const uploadedTypes = [...new Set([
                     ...uploadedFiles.map(f => f.tipo),
-                    ...ingestionJobTypes
+                    ...ingestionJobs.map(j => j.fileType)
                 ])];
                 const missingTypes = expectedFileTypes.filter(type => !uploadedTypes.includes(type));
+                const hasAnyRequiredFile = uploadedTypes.some(type => expectedFileTypes.includes(type));
+                const hasAllRequiredFiles = expectedFileTypes.every(type => uploadedTypes.includes(type));
+                const hasProcessingJobs = ingestionJobs.some(
+                    job => expectedFileTypes.includes(job.fileType) && (job.status === 'PENDING' || job.status === 'PROCESSING')
+                );
+
+                const existingAlert = await prisma.missingFileAlert.findUnique({
+                    where: {
+                        organizationId_vehicleId_date: {
+                            organizationId: vehicle.organizationId,
+                            vehicleId: vehicle.id,
+                            date: checkDate
+                        }
+                    }
+                });
 
                 // Solo crear alerta si faltan archivos Y es un día laboral (no crear alertas para días futuros)
                 const today = new Date();
@@ -174,7 +224,13 @@ export class AlertService {
                     // Notificar usuarios MANAGER (solo si es la primera vez o cambió significativamente)
                     const shouldNotify = await this.shouldNotifyManagers(alert, vehicle);
                     if (shouldNotify) {
-                        await this.notifyManagers(vehicle.organizationId, alert, vehicle);
+                        await this.notifyManagersWithIngestionState(
+                            vehicle.organizationId,
+                            vehicle,
+                            checkDate,
+                            'MISSING',
+                            missingTypes
+                        );
                         // Marcar como notificado
                         await prisma.missingFileAlert.update({
                             where: { id: alert.id },
@@ -184,6 +240,29 @@ export class AlertService {
                             }
                         });
                     }
+                } else if (existingAlert && existingAlert.status !== AlertStatus.RESOLVED && hasAnyRequiredFile) {
+                    const ingestionState: IngestionState = hasAllRequiredFiles
+                        ? (hasProcessingJobs ? 'PROCESSING' : 'OK')
+                        : 'PROCESSING';
+
+                    await prisma.missingFileAlert.update({
+                        where: { id: existingAlert.id },
+                        data: {
+                            missingFiles: [],
+                            uploadedFiles: uploadedTypes,
+                            status: AlertStatus.RESOLVED,
+                            resolvedAt: new Date(),
+                            updatedAt: new Date()
+                        }
+                    });
+
+                    await this.notifyManagersWithIngestionState(
+                        vehicle.organizationId,
+                        vehicle,
+                        checkDate,
+                        ingestionState,
+                        []
+                    );
                 }
             }
             }
@@ -272,10 +351,12 @@ export class AlertService {
     /**
      * Notificar a usuarios MANAGER de la organización
      */
-    private static async notifyManagers(
+    private static async notifyManagersWithIngestionState(
         organizationId: string,
-        alert: any,
-        vehicle: any
+        vehicle: any,
+        date: Date,
+        ingestionState: IngestionState,
+        missingFiles: string[] = []
     ): Promise<void> {
         try {
             // Buscar MANAGERS de la organización
@@ -290,46 +371,57 @@ export class AlertService {
                 }
             });
 
-            const notifiedUserIds: string[] = [];
+            const dayPrefix = `${vehicle.name} – ${this.formatDateSpanish(date)}:`;
+            const message = this.buildIngestionNotificationMessage(vehicle.name, date, ingestionState, missingFiles);
 
             for (const manager of managers) {
-                // Verificar preferencias de notificación
-                const preferences = manager.UserConfig?.notificationPreferences as any;
-                const emailEnabled = preferences?.emailAlerts !== false;
-
                 // Crear notificación in-app
-                await prisma.notification.create({
-                    data: {
+                const existingNotification = await prisma.notification.findFirst({
+                    where: {
                         userId: manager.id,
                         type: 'ALERT',
                         channel: 'IN_APP',
-                        message: `⚠️ Archivos faltantes - ${vehicle.name}. Faltan ${alert.missingFiles.length} archivo(s) del ${new Date(alert.date).toLocaleDateString('es-ES')}: ${alert.missingFiles.join(', ')}`,
-                        status: 'PENDING',
-                        updatedAt: new Date()
-                    }
+                        message: { startsWith: dayPrefix }
+                    },
+                    orderBy: {
+                        createdAt: 'desc'
+                    },
+                    select: { id: true }
                 });
 
-                notifiedUserIds.push(manager.id);
+                if (existingNotification) {
+                    await prisma.notification.update({
+                        where: { id: existingNotification.id },
+                        data: {
+                            message,
+                            status: 'PENDING',
+                            updatedAt: new Date()
+                        }
+                    });
+                } else {
+                    await prisma.notification.create({
+                        data: {
+                            userId: manager.id,
+                            type: 'ALERT',
+                            channel: 'IN_APP',
+                            message,
+                            status: 'PENDING',
+                            updatedAt: new Date()
+                        }
+                    });
+                }
 
                 // TODO: Enviar email si está habilitado
+                // const preferences = manager.UserConfig?.notificationPreferences as any;
+                // const emailEnabled = preferences?.emailAlerts !== false;
                 // if (emailEnabled) {
                 //     await EmailService.sendMissingFilesAlert(manager.email, manager.name, vehicle, alert);
                 // }
             }
 
-            // Actualizar alerta con usuarios notificados
-            await prisma.missingFileAlert.update({
-                where: { id: alert.id },
-                data: {
-                    notifiedAt: new Date(),
-                    notifiedUsers: notifiedUserIds,
-                    status: AlertStatus.NOTIFIED
-                }
-            });
-
             logger.info('📧 Managers notificados', {
-                alertId: alert.id,
                 vehicleId: vehicle.id,
+                ingestionState,
                 managersNotified: managers.length
             });
         } catch (error) {
