@@ -526,9 +526,9 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         </Box>
                     </Box>
                 ) : (
-                    // Modo single: sin scroll, timeline con altura mínima para ver mapa completo
-                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 680, overflow: 'visible' }}>
-                        <Box sx={{ flex: 1, minHeight: 680, overflow: 'hidden' }}>
+                    // Modo single: estructura compacta y estable en zoom 100%/125%
+                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 280px)', overflow: 'visible' }}>
+                        <Box sx={{ flex: 1, minHeight: 'calc(100vh - 280px)', overflow: 'hidden' }}>
                             <OperationalTimelinePlayer
                                 ref={primaryTimelineRef}
                                 timeline={(primaryTimelineData?.timeline ?? []) as any}
