@@ -2922,7 +2922,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                     {useAdvancedTimeline && selectedVehicleId && selectedDay && (
                         <Box sx={{
-                            minHeight: { xs: '640px', xl: '820px' },
+                            minHeight: 'calc(100vh - 220px)',
                             height: 'auto',
                             display: 'flex',
                             flexDirection: 'row',
