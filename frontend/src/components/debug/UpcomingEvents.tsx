@@ -181,7 +181,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     return (
         <Box
             sx={{
-                p: '2px',
+                p: '3px',
                 m: 0,
                 mb: 0,
                 borderRadius: '3px',

@@ -82,7 +82,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
     return (
         <Box
             sx={{
-                p: '2px',
+                p: '4px',
                 m: 0,
                 mb: '2px',
                 borderRadius: '3px',
@@ -150,7 +150,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 gap: 0.5,
                 p: '2px 0 0 0',
                 m: 0,
-                mt: '2px',
+                mt: '3px',
                 borderTop: '1px solid #e5e7eb',
                 minHeight: hasEvents ? 'auto' : '20px',
                 transition: 'all 0.3s ease'
