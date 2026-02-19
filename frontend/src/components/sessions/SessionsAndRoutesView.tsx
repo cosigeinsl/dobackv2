@@ -1,3 +1,4 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import Accordion from '@mui/material/Accordion';
@@ -32,6 +33,7 @@ import { useSessionDaySync } from '../../hooks/useSessionDaySync';
 import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession, useStabilityMeasurementsForSessions, useVisorBootstrap } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
+import { PDFExportService } from '../../services/pdfExport';
 import { pdfExportService } from '../../services/pdfExportService';
 import { StabilityDataPoint } from '../../types/stability';
 import { formatDuration } from '../../utils/formatters';
@@ -2751,6 +2753,39 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return maxSpeed;
     }, [routeData?.route]);
 
+
+
+    const handleExportPDFV2 = useCallback(async () => {
+        if (!selectedSessionId) {
+            toast.error('Selecciona una sesión para exportar PDFV2');
+            return;
+        }
+
+        setExportingPDF(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Session(selectedSessionId);
+            if (!result.success || !result.blob || !result.filename) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+            setSnackbar({
+                open: true,
+                message: 'PDFV2 exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2 desde visor', { error, selectedSessionId });
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [selectedSessionId]);
+
     const handleExportListToExcel = useCallback(() => {
         const list = sessionsRef.current || sessions;
         if (!list.length) {
@@ -2855,7 +2890,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </Paper>
                 )}
 
-                {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
+                <Paper elevation={0} sx={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    p: 1,
+                    mt: 0.5,
+                    mb: 0.5,
+                    mx: 0.5,
+                    borderRadius: 1,
+                    border: '1px solid #e5e7eb',
+                    backgroundColor: '#ffffff'
+                }}>
+                    <Typography variant="body2" color="text.secondary">
+                        Exportación de sesión
+                    </Typography>
+                    <Button
+                        size="small"
+                        variant="contained"
+                        color="secondary"
+                        startIcon={<AutoAwesomeIcon />}
+                        onClick={handleExportPDFV2}
+                        disabled={!selectedSessionId || exportingPDF}
+                    >
+                        Exportar PDF (Nuevo)
+                    </Button>
+                </Paper>
 
                 {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
                 <div style={{ margin: '0', padding: '0' }}>

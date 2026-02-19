@@ -703,41 +703,42 @@ export const ComparisonPage: React.FC = () => {
                         Comparador Dual
                     </Typography>
                     {bothSessionsReady && (
-                        <>
-                            <FormacionReportButton
-                                type="comparison"
-                                sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
-                                variant="outlined"
-                                size="small"
-                            />
-                            <Button
-                                variant="contained"
-                                color="secondary"
-                                startIcon={<AutoAwesomeIcon />}
-                                onClick={handleExportPdfV2}
-                                size="small"
-                                sx={{ ml: 1, py: 0.25, px: 1.25, fontSize: '0.75rem' }}
-                            >
-                                PDF Nuevo
-                            </Button>
-                            <Button
-                                variant="outlined"
-                                onClick={handleReset}
-                                sx={{
-                                    color: 'white',
-                                    borderColor: 'white',
-                                    fontSize: '0.75rem',
-                                    py: 0.25,
-                                    flexShrink: 0,
-                                    minWidth: 'auto',
-                                    px: 1,
-                                    ml: 1
-                                }}
-                                size="small"
-                            >
-                                Reset
-                            </Button>
-                        </>
+                        <FormacionReportButton
+                            type="comparison"
+                            sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
+                            variant="outlined"
+                            size="small"
+                        />
+                    )}
+                    <Button
+                        variant="contained"
+                        color="secondary"
+                        startIcon={<AutoAwesomeIcon />}
+                        onClick={handleExportPdfV2}
+                        disabled={!bothSessionsReady}
+                        size="small"
+                        sx={{ ml: 1, py: 0.25, px: 1.25, fontSize: '0.75rem' }}
+                    >
+                        PDF Nuevo
+                    </Button>
+                    {bothSessionsReady && (
+                        <Button
+                            variant="outlined"
+                            onClick={handleReset}
+                            sx={{
+                                color: 'white',
+                                borderColor: 'white',
+                                fontSize: '0.75rem',
+                                py: 0.25,
+                                flexShrink: 0,
+                                minWidth: 'auto',
+                                px: 1,
+                                ml: 1
+                            }}
+                            size="small"
+                        >
+                            Reset
+                        </Button>
                     )}
                 </Toolbar>
             </AppBar>
