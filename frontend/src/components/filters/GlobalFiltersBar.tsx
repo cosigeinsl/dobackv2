@@ -1,5 +1,6 @@
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PdfIcon from '@mui/icons-material/PictureAsPdf';
 import SaveIcon from '@mui/icons-material/Save';
@@ -116,7 +117,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     }, [vehicles, fireStations, hideParks]);
 
     // Hook para exportación PDF
-    const { exportPDF, isExporting } = usePDFExportContext();
+    const { exportPDF, exportPDFV2, isExporting } = usePDFExportContext();
     const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
     const location = useLocation();
     const navigate = useNavigate();
@@ -898,6 +899,36 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     }}
                                 >
                                     {isExporting ? '...' : 'PDF'}
+                                </Button>
+                            </Tooltip>
+                        )}
+
+                        {/* Botón PDF Nuevo (PDFV2) */}
+                        {!hidePDFButton && (
+                            <Tooltip title="Exportar reporte en PDF (Nuevo)">
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        logger.info('🟣 Botón PDF Nuevo clickeado');
+                                        exportPDFV2();
+                                    }}
+                                    disabled={isExporting}
+                                    startIcon={<AutoAwesomeIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                        minWidth: isVisorBar ? 'auto' : '48px',
+                                        px: isVisorBar ? 1 : 1.5,
+                                        backgroundColor: '#7c3aed',
+                                        color: '#ffffff',
+                                        '&:hover': { backgroundColor: '#6d28d9' },
+                                        '&:disabled': { opacity: 0.5 }
+                                    }}
+                                >
+                                    {isExporting ? '...' : 'PDF Nuevo'}
                                 </Button>
                             </Tooltip>
                         )}

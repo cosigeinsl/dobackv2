@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "ts-node --transpile-only src/index.ts",
     "dev:watch": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "build": "tsc --noEmitOnError",
+    "build": "tsc -p tsconfig.json --noEmitOnError",
     "start": "node dist/src/index.js",
     "test": "jest --coverage --detectOpenHandles",
     "test:watch": "jest --watch",
@@ -25,7 +25,11 @@
     "audit:bbdd-completa": "ts-node --transpile-only scripts/audit-bbdd-completa.ts",
     "audit:schema-consistency": "ts-node --transpile-only scripts/audit-schema-consistency.ts",
     "validate:post-upload": "ts-node --transpile-only scripts/validate-post-upload.ts",
-    "maintenance:analyze-stale": "ts-node --transpile-only scripts/run-analyze-stale-tables.ts"
+    "maintenance:analyze-stale": "ts-node --transpile-only scripts/run-analyze-stale-tables.ts",
+    "pdfv2:hello": "ts-node --transpile-only scripts/pdfv2-hello.ts",
+    "pdfv2:smoke": "ts-node --transpile-only scripts/pdfv2-smoke.ts",
+    "check:package-json": "node scripts/check-package-json.js",
+    "pdfv2:smoke:b1": "ts-node --transpile-only scripts/pdfv2-smoke-b1.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"
