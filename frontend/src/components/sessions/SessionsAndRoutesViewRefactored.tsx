@@ -15,6 +15,7 @@ import { useSessionRouteData } from '../../hooks/useSessionRouteData';
 import { useDailyReport, useSessionsData } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { logger } from '../../utils/logger';
+import { PDFExportService } from '../../services/pdfExport';
 import { NarrativeViewer } from '../debug/NarrativeViewer';
 import { OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
@@ -194,6 +195,34 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
         }
     }, [selectedSession, routeData, selectedSessionId]);
 
+    const handleExportPDFV2 = useCallback(async () => {
+        if (!selectedSessionId) return;
+
+        setExportingPDF(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Session(selectedSessionId);
+            if (!result.success) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+            setSnackbar({
+                open: true,
+                message: 'PDFV2 exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2', error);
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [selectedSessionId]);
+
     const handleMonthlyExport = useCallback(async () => {
         if (!selectedVehicleId) return;
 
@@ -255,6 +284,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
                     selectedVehicleId={selectedVehicleId}
                     selectedDay={selectedDay}
                     onExportPDF={handleExportPDF}
+                    onExportPDFV2={handleExportPDFV2}
                     onExportMonthlyPDF={handleMonthlyExport}
                     generatingPDF={exportingPDF}
                     generatingAllReports={generatingAllReports}

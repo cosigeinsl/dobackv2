@@ -168,7 +168,7 @@ const FormacionLayoutContent: React.FC = () => {
             </AppBar>
 
             {/* Barra de filtros global - Solo para rutas de visores */}
-            {(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo') && (
+            {(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/formacion/comparador') && (
                 <Box
                     data-tour="formacion-filters"
                     sx={{
@@ -195,10 +195,10 @@ const FormacionLayoutContent: React.FC = () => {
                 component="main"
                 sx={{
                     flexGrow: 1,
-                    mt: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
+                    mt: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/formacion/comparador')
                         ? `${HEADER_HEIGHT + 60}px`
                         : `${HEADER_HEIGHT}px`,
-                    height: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
+                    height: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/formacion/comparador')
                         ? `calc(100vh - ${HEADER_HEIGHT + 60}px)`
                         : `calc(100vh - ${HEADER_HEIGHT}px)`,
                     overflow: 'auto',

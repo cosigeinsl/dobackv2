@@ -1,3 +1,4 @@
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import Accordion from '@mui/material/Accordion';
@@ -32,6 +33,7 @@ import { useSessionDaySync } from '../../hooks/useSessionDaySync';
 import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimeline, useStabilityDataForSession, useStabilityMeasurementsForSessions, useVisorBootstrap } from '../../hooks/useUnifiedDataLoader';
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
+import { PDFExportService } from '../../services/pdfExport';
 import { pdfExportService } from '../../services/pdfExportService';
 import { StabilityDataPoint } from '../../types/stability';
 import { formatDuration } from '../../utils/formatters';
@@ -133,7 +135,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (start && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_DATE_KEY, start);
     }, [location.pathname, filters.vehicles?.[0], filters.dateRange?.start]);
 
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting: setContextExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
 
@@ -2751,6 +2753,53 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return maxSpeed;
     }, [routeData?.route]);
 
+
+
+    const resolvedSessionIdForPdfV2 = useMemo(() => {
+        return selectedSessionId
+            || selectedSession?.id
+            || sessions?.[0]?.id
+            || '';
+    }, [selectedSessionId, selectedSession?.id, sessions]);
+
+    const handleExportPDFV2 = useCallback(async () => {
+        if (!resolvedSessionIdForPdfV2) {
+            toast.error('Selecciona una sesión para exportar PDFV2');
+            return;
+        }
+
+        setExportingPDF(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Session(resolvedSessionIdForPdfV2);
+            if (!result.success || !result.blob || !result.filename) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+            setSnackbar({
+                open: true,
+                message: 'PDFV2 exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2 desde visor', { error, sessionId: resolvedSessionIdForPdfV2 });
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [resolvedSessionIdForPdfV2]);
+
+    useEffect(() => {
+        registerExportFunctionV2(handleExportPDFV2);
+        return () => {
+            unregisterExportFunctionV2();
+        };
+    }, [registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2]);
+
     const handleExportListToExcel = useCallback(() => {
         const list = sessionsRef.current || sessions;
         if (!list.length) {
@@ -2855,7 +2904,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </Paper>
                 )}
 
-                {/* Botones Exportar PDF - Movidos a GlobalFiltersBar */}
 
                 {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
                 <div style={{ margin: '0', padding: '0' }}>
