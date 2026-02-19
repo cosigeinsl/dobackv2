@@ -184,7 +184,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                 p: '3px',
                 m: 0,
                 mb: 0,
-                borderRadius: '6px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 display: 'grid',
@@ -213,7 +213,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                             cursor: 'pointer',
                             flex: 1,
                             minWidth: 0,
-                            minHeight: '22px',
+                            minHeight: '18px',
                             '&:hover': { opacity: 0.8 }
                         }}
                         onClick={() => onEventClick(event.idx)}

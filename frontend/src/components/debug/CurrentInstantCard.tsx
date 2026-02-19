@@ -85,7 +85,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 p: '4px',
                 m: 0,
                 mb: '2px',
-                borderRadius: '6px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 transition: 'all 0.2s ease',
@@ -96,7 +96,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             }}
         >
             {/* Estado Operativo */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, m: 0, p: 0, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, m: 0, p: 0, flexWrap: 'wrap' }}>
                 <Chip
                     icon={opKeyInfo.icon as React.ReactElement}
                     label={opKeyInfo.name}
@@ -148,7 +148,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 0.5,
-                p: '3px 0 0 0',
+                p: '2px 0 0 0',
                 m: 0,
                 mt: '3px',
                 borderTop: '1px solid #e5e7eb',

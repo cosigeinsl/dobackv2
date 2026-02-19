@@ -1083,6 +1083,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 boxSizing: 'border-box',
                 gap: isMobile ? '1px' : '1px',
                 flexDirection: isMobile ? 'column' : 'row',
+                flexWrap: isMobile ? 'wrap' : 'nowrap',
                 alignItems: 'stretch',
                 '& > .MuiGrid-item': {
                     p: 0,
@@ -1096,7 +1097,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     m: 0,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 0.5,
+                    gap: 0.25,
                     boxSizing: 'border-box',
                     alignItems: 'stretch',
                     order: isMobile ? 1 : 0
@@ -1368,11 +1369,11 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         m: 0,
                         display: 'flex',
                         flexDirection: 'column',
-                        gap: 0.5,
+                        gap: 0.25,
                         boxSizing: 'border-box',
                         alignItems: 'stretch',
                         order: isMobile ? 2 : 0,
-                        minHeight: isMobile ? '340px' : (preferMapWidth ? '460px' : '420px'),
+                        minHeight: isMobile ? '300px' : (preferMapWidth ? '390px' : '360px'),
                         minWidth: 0,
                         flex: 1
                     }}>
@@ -1411,7 +1412,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         <Box
                             sx={{
                                 flex: 1,
-                                minHeight: isMobile ? 260 : (preferMapWidth ? 360 : 300),
+                                minHeight: isMobile ? 220 : (preferMapWidth ? 300 : 260),
                                 height: isMobile ? '400px' : '100%',
                                 display: 'flex',
                                 flexDirection: 'column',
