@@ -1934,6 +1934,38 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         });
     }, [routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, eventDisplayMode, timelineData]);
 
+    const handleExportPDFV2 = useCallback(async () => {
+        if (!selectedSessionId) {
+            toast.error('Selecciona una sesión para exportar PDFV2');
+            return;
+        }
+
+        setExportingPDF(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Session(selectedSessionId);
+            if (!result.success || !result.blob || !result.filename) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+            setSnackbar({
+                open: true,
+                message: 'PDFV2 exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2 desde visor', { error, selectedSessionId });
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [selectedSessionId]);
+
+
     // ✅ CORRECCIÓN: Registrar función de exportación en el contexto para el modal
     useEffect(() => {
         const handleExport = async () => {
@@ -2294,10 +2326,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
 
         registerExportFunction(handleExport);
+        registerExportFunctionV2(handleExportPDFV2);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
-    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
+    }, [registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
@@ -2344,7 +2378,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 key={mission.sessionId || index}
                 sx={{
                     mb: 3,
-                    p: 2,
+                    p: 1,
                     border: `1px solid ${theme.palette.divider}`,
                     borderRadius: 2,
                     backgroundColor: theme.palette.background.default
@@ -2846,7 +2880,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             className="space-y-0"
             id="sesiones-tab-content"
             {...(isFormacionVisorPage ? { 'data-tour': 'formacion-timeline' } : {})}
-            style={{ padding: '24px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}
+            style={{ padding: '8px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}
         >
             {/* Espacio superior para que el botón Vista Básica/Avanzada no se corte con la barra de filtros/tabs */}
             <div>
@@ -2970,18 +3004,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                     {useAdvancedTimeline && selectedVehicleId && selectedDay && (
                         <Box sx={{
-                            minHeight: '920px',
+                            minHeight: 'calc(100vh - 220px)',
                             height: 'auto',
-                            display: 'flex',
-                            flexDirection: 'row',
-                            gap: 2,
+                            display: 'grid',
+                            gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 240px' },
+                            gap: 1,
                             overflow: 'visible',
-                            alignItems: 'flex-start',
+                            alignItems: 'stretch',
                             width: '100%',
                             maxWidth: '100%'
                         }}>
                             {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
-                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
+                            <Box sx={{ minWidth: 0, minHeight: 'calc(100vh - 240px)', display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
                                 <DualTimelineViewer
                                     mode="single"
                                     preferMapWidth={true}
@@ -3094,9 +3128,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         elevation={2}
                                         data-tour="formacion-hud3d"
                                         sx={{
-                                            width: 280,
+                                            width: { xs: '100%', md: 240 },
                                             flexShrink: 0,
-                                            p: 2,
+                                            p: 1,
                                             bgcolor: 'background.paper',
                                             borderRadius: 2,
                                             border: '1px solid',

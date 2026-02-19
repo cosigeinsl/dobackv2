@@ -7,18 +7,17 @@
  * @date 2025-01-08
  */
 
-import GeofenceIcon from '@mui/icons-material/Map';
+import GeofenceIcon from '@mui/icons-material/Fence';
 import SpeedIcon from '@mui/icons-material/Speed';
 import StabilityIcon from '@mui/icons-material/Warning';
 import Box from '@mui/material/Box';
 import Typography from '@mui/material/Typography';
 import React, { useMemo } from 'react';
+import { getEventStyle } from '../../utils/timeline/eventStyles';
 
 interface TimelinePoint {
     idx: number;
     timestamp: string;
-    lat: number;
-    lon: number;
     stability?: {
         tipo: string;
         severidad: string;
@@ -36,6 +35,7 @@ interface TimelinePoint {
 interface UpcomingEventsProps {
     timeline: TimelinePoint[];
     currentIdx: number;
+    cumulativeDistanceKm?: number[];
     maxEvents?: number;
     onEventClick: (idx: number) => void;
 }
@@ -43,22 +43,10 @@ interface UpcomingEventsProps {
 export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     timeline,
     currentIdx,
+    cumulativeDistanceKm = [],
     maxEvents = 5,
     onEventClick
 }) => {
-    // Calcular distancia entre dos puntos GPS
-    const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-        const R = 6371; // Radio de la Tierra en km
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
-    };
-
     // Encontrar próximos eventos
     const upcomingEvents = useMemo(() => {
         const events: Array<{
@@ -80,13 +68,10 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         for (let i = currentIdx + 1; i < timeline.length && events.length < maxEvents; i++) {
             const point = timeline[i];
 
-            // Calcular distancia
-            const distance = calculateDistance(
-                currentPoint.lat,
-                currentPoint.lon,
-                point.lat,
-                point.lon
-            );
+            // Distancia restante basada en track acumulado (más precisa que haversine directa)
+            const distance = cumulativeDistanceKm.length > i
+                ? Math.max(0, (cumulativeDistanceKm[i] || 0) - (cumulativeDistanceKm[currentIdx] || 0))
+                : 0;
 
             // Calcular tiempo hasta el evento
             const currentTime = new Date(currentPoint.timestamp).getTime();
@@ -143,7 +128,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         }
 
         return events;
-    }, [timeline, currentIdx, maxEvents]);
+    }, [timeline, currentIdx, cumulativeDistanceKm, maxEvents]);
 
     const getIcon = (type: string) => {
         switch (type) {
@@ -158,21 +143,9 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
         }
     };
 
-    const getColor = (type: string, severity?: string, geofenceType?: 'ENTER' | 'EXIT') => {
-        if (type === 'stability') {
-            if (severity === 'GRAVE' || severity === 'grave') return { bg: '#fee2e2', border: '#dc2626', text: '#dc2626' };
-            if (severity === 'MODERADA' || severity === 'moderada') return { bg: '#fed7aa', border: '#ea580c', text: '#ea580c' };
-            return { bg: '#fef9c3', border: '#facc15', text: '#b45309' }; // Leve - amarillo
-        }
-        if (type === 'speed') return { bg: '#f3e8ff', border: '#8b5cf6', text: '#7c3aed' }; // Púrpura (igual que leyenda)
-        if (type === 'geofence') {
-            if (geofenceType === 'EXIT') {
-                return { bg: '#dbeafe', border: '#1e40af', text: '#1e40af' }; // Azul oscuro para salida (igual que leyenda)
-            }
-            return { bg: '#d1fae5', border: '#22c55e', text: '#16a34a' }; // Verde para entrada (igual que leyenda)
-        }
-        return { bg: '#f3f4f6', border: '#9ca3af', text: '#374151' };
-    };
+
+
+
 
     if (upcomingEvents.length === 0) {
         return null; // No mostrar nada si no hay eventos
@@ -181,16 +154,16 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     return (
         <Box
             sx={{
-                p: '2px',
+                p: '3px',
                 m: 0,
                 mb: 0,
-                borderRadius: '4px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
-                display: 'flex',
+                display: 'grid',
                 gap: 0.5,
-                alignItems: 'center',
-                minHeight: '24px',
+                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+                minHeight: 'auto',
                 transition: 'all 0.2s ease',
                 '&:hover': {
                     bgcolor: '#f9fafb',
@@ -199,7 +172,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
             }}
         >
             {upcomingEvents.slice(0, 3).map((event, idx) => {
-                const colors = getColor(event.type, event.severity, event.geofenceType);
+                const colors = getEventStyle(event.type, event.severity, event.geofenceType);
                 return (
                     <Box
                         key={idx}
@@ -213,7 +186,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                             cursor: 'pointer',
                             flex: 1,
                             minWidth: 0,
-                            height: '16px',
+                            minHeight: '18px',
                             '&:hover': { opacity: 0.8 }
                         }}
                         onClick={() => onEventClick(event.idx)}
@@ -227,9 +200,8 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                                 fontSize: '0.6rem',
                                 fontWeight: 600,
                                 color: colors.text,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word',
                                 lineHeight: 1,
                                 flex: 1
                             }}
@@ -257,7 +229,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                                 fontWeight: 700
                             }}
                         >
-                            {event.distance.toFixed(1)}km
+                            {event.distance.toFixed(1)} km
                         </Typography>
                     </Box>
                 );
