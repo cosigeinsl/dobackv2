@@ -70,6 +70,7 @@ import fireStationsRoutes from './fireStations';
 import formacionReportsRoutes from './formacionReports';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
+import pdfV2Routes from '../modules/pdfv2/routes/pdfV2Routes';
 import pdfEngineV2Routes from './pdfEngineV2';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
