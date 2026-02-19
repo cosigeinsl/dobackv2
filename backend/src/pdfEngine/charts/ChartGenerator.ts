@@ -28,7 +28,7 @@ export interface ChartConfig {
         datasets: Array<{
             label: string;
             data: number[];
-            borderColor?: string;
+            borderColor?: string | string[];
             backgroundColor?: string | string[];
             fill?: boolean;
             tension?: number;

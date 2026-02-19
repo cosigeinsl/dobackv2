@@ -35,6 +35,7 @@ import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
+import { reportApi } from '../../services/reportApiService';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -437,17 +438,17 @@ export const ComparisonPage: React.FC = () => {
 
             setIsExporting(true);
             try {
-                const mapImage = options.includeMaps ? await captureComparisonMap() : undefined;
-                await enhancedPDFExportService.generateDualComparatorReport({
-                    sessionA: buildSessionPayload('A', sessionA, primaryTimelineData),
-                    sessionB: buildSessionPayload('B', sessionB, comparisonTimelineData),
-                    mapImage,
-                    exportOptions: options,
-                    generatedAt: new Date()
+                // V2: Delegar al backend PDF Engine
+                const result = await reportApi.generateAndDownload('comparison', {
+                    sessionIdA: sessionA.sessionId,
+                    sessionIdB: sessionB.sessionId,
                 });
-                logger.info('PDF premium del comparador generado exitosamente');
+                if (!result.success) {
+                    throw new Error(result.error || 'Error al generar PDF comparativo v2');
+                }
+                logger.info('PDF v2 del comparador generado exitosamente');
             } catch (err) {
-                logger.error('Error generando PDF premium del comparador', { error: err });
+                logger.error('Error generando PDF v2 del comparador', { error: err });
                 throw err;
             } finally {
                 setIsExporting(false);

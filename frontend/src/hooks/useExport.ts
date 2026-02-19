@@ -1,6 +1,7 @@
 import { useCallback, useState } from 'react';
 import { CSVExportOptions, CSVExportService } from '../services/csvExport';
 import { PDFExportOptions, PDFExportService } from '../services/pdfExport';
+import { reportApi } from '../services/reportApiService';
 import { logger } from '../utils/logger';
 
 export interface ExportOptions {
@@ -62,27 +63,30 @@ export const useExport = (): UseExportReturn => {
 
                 logger.info('Exportación CSV de telemetría completada', { fileName: result.fileName });
             } else if (options.format === 'PDF') {
-                const pdfOptions: PDFExportOptions = {
+                // V2: Delegar al backend PDF Engine
+                const v2Options: Record<string, any> = {
                     includeCharts: options.includeCharts,
-                    includeMaps: options.includeMaps,
+                    includeMap: options.includeMaps,
                     includeEvents: options.includeEvents,
                     includeRecommendations: options.includeRecommendations,
-                    dateRange: options.dateRange ? {
-                        start: options.dateRange.start.toISOString(),
-                        end: options.dateRange.end.toISOString()
-                    } : undefined,
-                    filters: {
-                        vehicleIds: options.vehicleIds
-                    }
                 };
+                if (options.dateRange) {
+                    v2Options.dateRange = {
+                        from: options.dateRange.start.toISOString().split('T')[0],
+                        to: options.dateRange.end.toISOString().split('T')[0],
+                    };
+                }
+                if (options.vehicleIds?.length) {
+                    v2Options.vehicleIds = options.vehicleIds;
+                }
 
-                const result = await PDFExportService.exportTelemetryPDF('', pdfOptions);
+                const result = await reportApi.generateAndDownload('dashboard', v2Options);
 
                 if (!result.success) {
                     throw new Error(result.error || 'Error exportando a PDF');
                 }
 
-                logger.info('Exportación PDF de telemetría completada', { fileName: result.fileName });
+                logger.info('Exportación PDF v2 de telemetría completada', { fileName: result.data?.fileName });
             }
 
         } catch (err) {
@@ -118,20 +122,14 @@ export const useExport = (): UseExportReturn => {
 
                 logger.info('Exportación CSV de sesión completada', { sessionId, fileName: result.fileName });
             } else if (options.format === 'PDF') {
-                const pdfOptions: PDFExportOptions = {
-                    includeCharts: options.includeCharts,
-                    includeMaps: options.includeMaps,
-                    includeEvents: options.includeEvents,
-                    includeRecommendations: options.includeRecommendations
-                };
-
-                const result = await PDFExportService.exportTelemetryPDF(sessionId, pdfOptions);
+                // V2: Delegar al backend PDF Engine
+                const result = await reportApi.generateAndDownload('session', { sessionId });
 
                 if (!result.success) {
                     throw new Error(result.error || 'Error exportando sesión a PDF');
                 }
 
-                logger.info('Exportación PDF de sesión completada', { sessionId, fileName: result.fileName });
+                logger.info('Exportación PDF v2 de sesión completada', { sessionId, fileName: result.data?.fileName });
             }
 
         } catch (err) {
@@ -165,30 +163,30 @@ export const useExport = (): UseExportReturn => {
 
                 logger.info('Exportación CSV de eventos completada', { fileName: result.fileName });
             } else if (options.format === 'PDF') {
-                // Para PDF de eventos necesitamos obtener los eventos primero
-                // Esto se implementaría según los datos disponibles
-                const pdfOptions: PDFExportOptions = {
+                // V2: Delegar al backend PDF Engine
+                const v2Options: Record<string, any> = {
                     includeCharts: options.includeCharts,
-                    includeMaps: options.includeMaps,
+                    includeMap: options.includeMaps,
                     includeEvents: true,
                     includeRecommendations: options.includeRecommendations,
-                    dateRange: options.dateRange ? {
-                        start: options.dateRange.start.toISOString(),
-                        end: options.dateRange.end.toISOString()
-                    } : undefined,
-                    filters: {
-                        vehicleIds: options.vehicleIds
-                    }
                 };
+                if (options.dateRange) {
+                    v2Options.dateRange = {
+                        from: options.dateRange.start.toISOString().split('T')[0],
+                        to: options.dateRange.end.toISOString().split('T')[0],
+                    };
+                }
+                if (options.vehicleIds?.length) {
+                    v2Options.vehicleIds = options.vehicleIds;
+                }
 
-                // Usar el servicio de exportación de eventos existente
-                const result = await PDFExportService.exportEventsPDF([], pdfOptions);
+                const result = await reportApi.generateAndDownload('events', v2Options);
 
                 if (!result.success) {
                     throw new Error(result.error || 'Error exportando eventos a PDF');
                 }
 
-                logger.info('Exportación PDF de eventos completada', { fileName: result.fileName });
+                logger.info('Exportación PDF v2 de eventos completada', { fileName: result.data?.fileName });
             }
 
         } catch (err) {

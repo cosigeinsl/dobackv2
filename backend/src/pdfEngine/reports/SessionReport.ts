@@ -270,7 +270,7 @@ export class SessionReport {
             const rotativoInfo = `Tiempo con rotativo: ${MetricsCalculator.formatDuration(metrics.rotativoTimeSeconds)} (${MetricsCalculator.formatPercentage(metrics.rotativoPercentage)})`;
             SectionRenderer.renderParagraph(layout, rotativoInfo);
 
-            TableRenderer.render(layout, buildSegmentsTable(data));
+            TableRenderer.render(layout, buildSegmentsTable(data.metrics));
         }
 
         // ── 8. Recomendaciones ──

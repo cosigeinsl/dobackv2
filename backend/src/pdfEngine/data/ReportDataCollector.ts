@@ -21,7 +21,7 @@ import type {
 } from '../types';
 import { MetricsCalculator } from './MetricsCalculator';
 import { GeocodingService } from './GeocodingService';
-import { PDF_EVENT_LIMITS } from '../../utils/pdfLimits';
+import { PDF_EVENT_LIMITS, PDF_SESSION_LIMITS } from '../../utils/pdfLimits';
 
 // ────────────────────────────────────────
 // Types
@@ -344,7 +344,7 @@ export class ReportDataCollector {
             },
             include: { Vehicle: { select: { id: true, name: true } } },
             orderBy: { startTime: 'desc' },
-            take: PDF_EVENT_LIMITS.MAX_SESSIONS_FROM_DB ?? 500,
+            take: PDF_SESSION_LIMITS.MAX_SESSIONS_FROM_DB ?? 500,
         });
 
         if (sessions.length === 0) {
