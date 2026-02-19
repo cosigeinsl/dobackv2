@@ -21,7 +21,7 @@ import type {
 } from '../types';
 import { MetricsCalculator } from './MetricsCalculator';
 import { GeocodingService } from './GeocodingService';
-import { PDF_EVENT_LIMITS } from '../../utils/pdfLimits';
+import { PDF_EVENT_LIMITS, PDF_SESSION_LIMITS } from '../../utils/pdfLimits';
 
 // ────────────────────────────────────────
 // Types
@@ -344,7 +344,7 @@ export class ReportDataCollector {
             },
             include: { Vehicle: { select: { id: true, name: true } } },
             orderBy: { startTime: 'desc' },
-            take: PDF_EVENT_LIMITS.MAX_SESSIONS_FROM_DB ?? 500,
+            take: PDF_SESSION_LIMITS.MAX_SESSIONS_FROM_DB,
         });
 
         if (sessions.length === 0) {
@@ -671,7 +671,7 @@ export class ReportDataCollector {
         });
 
         const sessionIds = sessions.map(s => s.id);
-        const vehicleNameMap = new Map(sessions.map(s => [s.vehicleId, s.Vehicle.name]));
+        const vehicleNameMap = new Map<string, string>(sessions.map(s => [s.vehicleId, s.Vehicle.name]));
 
         const rawEvents = await prisma.stability_events.findMany({
             where: { session_id: { in: sessionIds } },
@@ -717,7 +717,7 @@ export class ReportDataCollector {
         const blackSpots: BlackSpot[] = rawSpots.map((spot, idx) => {
             const sevCounts = MetricsCalculator.countBySeverity(spot.events.map(e => e.severity));
             const typeSet = new Set(spot.events.map(e => e.type));
-            const vehSet = new Set(spot.events.map(e => vehicleNameMap.get(e.vehicleId) ?? ''));
+            const vehSet = new Set<string>(spot.events.map(e => vehicleNameMap.get(e.vehicleId) ?? ''));
             return {
                 lat: spot.lat,
                 lon: spot.lon,
