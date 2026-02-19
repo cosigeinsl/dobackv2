@@ -566,6 +566,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                 noRootScroll
                                 preferMapWidth={preferMapWidth}
+                                forceTwoColumnLayout={preferMapWidth}
                             />
                         </Box>
 

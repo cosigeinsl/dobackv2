@@ -62,9 +62,9 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
-                gap: 0.5,
+                gap: 0.25,
                 flexWrap: 'nowrap',
-                p: 0.5,
+                p: 0.25,
                 bgcolor: 'transparent'
             }}
         >
@@ -75,8 +75,8 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     size="small"
                     aria-label="Retroceder un punto"
                     sx={{
-                        width: '24px',
-                        height: '24px',
+                        width: '22px',
+                        height: '22px',
                         minWidth: 0,
                         padding: 0,
                         bgcolor: '#f3f4f6',
@@ -92,8 +92,8 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     aria-label={isPlaying ? 'Pausar reproducción' : 'Reproducir timeline'}
                     aria-pressed={isPlaying}
                     sx={{
-                        width: '28px',
-                        height: '28px',
+                        width: '24px',
+                        height: '22px',
                         minWidth: 0,
                         padding: 0,
                         bgcolor: 'primary.main',
@@ -101,7 +101,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                         '&:hover': { bgcolor: 'primary.dark' }
                     }}
                 >
-                    {isPlaying ? <Pause sx={{ fontSize: '18px' }} /> : <PlayArrow sx={{ fontSize: '18px' }} />}
+                    {isPlaying ? <Pause sx={{ fontSize: '16px' }} /> : <PlayArrow sx={{ fontSize: '16px' }} />}
                 </IconButton>
 
                 <IconButton
@@ -109,8 +109,8 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     size="small"
                     aria-label="Avanzar un punto"
                     sx={{
-                        width: '24px',
-                        height: '24px',
+                        width: '22px',
+                        height: '22px',
                         minWidth: 0,
                         padding: 0,
                         bgcolor: '#f3f4f6',
@@ -128,8 +128,8 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                 size="small"
                 aria-label="Velocidad de reproducción"
                 sx={{
-                    minWidth: '60px',
-                    height: '24px',
+                    minWidth: '52px',
+                    height: '22px',
                     fontSize: '11px',
                     '& .MuiSelect-select': {
                         padding: '2px 6px',
@@ -152,9 +152,9 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     aria-pressed={playMode === 'points'}
                     sx={{
                         fontSize: '10px',
-                        padding: '2px 8px',
-                        minWidth: '60px',
-                        height: '24px',
+                        padding: '1px 6px',
+                        minWidth: '52px',
+                        height: '22px',
                         textTransform: 'none'
                     }}
                 >
@@ -166,9 +166,9 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     aria-pressed={playMode === 'time'}
                     sx={{
                         fontSize: '10px',
-                        padding: '2px 8px',
-                        minWidth: '60px',
-                        height: '24px',
+                        padding: '1px 6px',
+                        minWidth: '52px',
+                        height: '22px',
                         textTransform: 'none'
                     }}
                 >
@@ -187,7 +187,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                 sx={{
                     fontSize: '9px',
                     padding: '2px 6px',
-                    height: '24px',
+                    height: '22px',
                     minWidth: 0,
                     textTransform: 'none',
                     border: '1px solid #e5e7eb'
@@ -204,7 +204,7 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
                     sx={{
                         fontSize: '9px',
                         padding: '2px 6px',
-                        height: '24px',
+                        height: '22px',
                         minWidth: 0,
                         textTransform: 'none'
                     }}

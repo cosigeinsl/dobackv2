@@ -209,6 +209,8 @@ interface OperationalTimelinePlayerProps {
     noRootScroll?: boolean;
     /** En vista avanzada: dar más espacio al mapa (40% timeline / 60% mapa) */
     preferMapWidth?: boolean;
+    /** Forzar 2 columnas (timeline + mapa/HUD) aunque viewport sea estrecho */
+    forceTwoColumnLayout?: boolean;
 }
 
 // ✅ NUEVO: Interface para métodos imperativos (ref)
@@ -273,7 +275,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     onCurrentIdxChange,
     onPlayingChange,
     noRootScroll = false,
-    preferMapWidth = false
+    preferMapWidth = false,
+    forceTwoColumnLayout = false
 }, ref) => {
     const [currentIdx, setCurrentIdx] = useState(0);
     const [isPlaying, setIsPlaying] = useState(false);
@@ -307,7 +310,6 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     // ✅ MEJORA: Detectar dispositivos móviles
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
 
     const animationFrameRef = useRef<number | null>(null);
     const lastFrameTimeRef = useRef<number>(0);
@@ -1037,6 +1039,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
         return <TimelineSkeleton />;
     }
 
+    const shouldStackLayout = isMobile && !forceTwoColumnLayout;
+
     return (
         <Box
             className="timeline-player-root"
@@ -1065,8 +1069,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 p: isMobile ? '1px' : '2px',
                 boxSizing: 'border-box',
                 gap: isMobile ? '1px' : '1px',
-                flexDirection: isMobile ? 'column' : 'row',
-                flexWrap: isMobile ? 'wrap' : 'nowrap',
+                flexDirection: shouldStackLayout ? 'column' : 'row',
+                flexWrap: shouldStackLayout ? 'wrap' : 'nowrap',
                 alignItems: 'stretch',
                 '& > .MuiGrid-item': {
                     p: 0,
@@ -1075,7 +1079,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 }
             }}>
                 {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
-                <Grid item xs={12} md={hideMap ? 12 : (preferMapWidth ? 5 : 6)} sx={{
+                <Grid item xs={12} md={shouldStackLayout ? 12 : (hideMap ? 12 : (preferMapWidth ? 5 : 6))} sx={{
                     p: 0,
                     m: 0,
                     display: 'flex',
@@ -1083,7 +1087,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     gap: 0.25,
                     boxSizing: 'border-box',
                     alignItems: 'stretch',
-                    order: isMobile ? 1 : 0
+                    order: shouldStackLayout ? 1 : 0
                 }}>
                     {/* 1. Timeline Scrubber con Controles Integrados */}
                     <TimelineScrubber
@@ -1348,7 +1352,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
                 {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
                 {!hideMap && (
-                    <Grid item xs={12} md={preferMapWidth ? 7 : 6} sx={{
+                    <Grid item xs={12} md={shouldStackLayout ? 12 : (preferMapWidth ? 7 : 6)} sx={{
                         p: 0,
                         m: 0,
                         display: 'flex',
@@ -1356,7 +1360,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         gap: 0.25,
                         boxSizing: 'border-box',
                         alignItems: 'stretch',
-                        order: isMobile ? 2 : 0,
+                        order: shouldStackLayout ? 2 : 0,
                         minHeight: isMobile ? '300px' : (preferMapWidth ? '390px' : '360px'),
                         minWidth: 0,
                         flex: 1
