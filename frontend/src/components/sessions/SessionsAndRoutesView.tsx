@@ -2344,7 +2344,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 key={mission.sessionId || index}
                 sx={{
                     mb: 3,
-                    p: 2,
+                    p: 1,
                     border: `1px solid ${theme.palette.divider}`,
                     borderRadius: 2,
                     backgroundColor: theme.palette.background.default
@@ -2982,18 +2982,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                     {useAdvancedTimeline && selectedVehicleId && selectedDay && (
                         <Box sx={{
-                            minHeight: '920px',
+                            minHeight: 'calc(100vh - 220px)',
                             height: 'auto',
-                            display: 'flex',
-                            flexDirection: 'row',
-                            gap: 2,
+                            display: 'grid',
+                            gridTemplateColumns: { xs: '1fr', xl: 'minmax(0, 1fr) 250px' },
+                            gap: 1,
                             overflow: 'visible',
-                            alignItems: 'flex-start',
+                            alignItems: 'stretch',
                             width: '100%',
                             maxWidth: '100%'
                         }}>
                             {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
-                            <Box sx={{ flex: 1, minWidth: 0, minHeight: 700, display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
+                            <Box sx={{ minWidth: 0, minHeight: 'calc(100vh - 240px)', display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
                                 <DualTimelineViewer
                                     mode="single"
                                     preferMapWidth={true}
@@ -3106,9 +3106,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         elevation={2}
                                         data-tour="formacion-hud3d"
                                         sx={{
-                                            width: 280,
+                                            width: { xs: '100%', xl: 250 },
                                             flexShrink: 0,
-                                            p: 2,
+                                            p: 1,
                                             bgcolor: 'background.paper',
                                             borderRadius: 2,
                                             border: '1px solid',

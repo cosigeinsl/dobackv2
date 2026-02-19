@@ -82,10 +82,10 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
     return (
         <Box
             sx={{
-                p: '2px',
+                p: '4px',
                 m: 0,
                 mb: '2px',
-                borderRadius: '2px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 transition: 'all 0.2s ease',
@@ -96,7 +96,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             }}
         >
             {/* Estado Operativo */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, m: 0, p: 0 }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, m: 0, p: 0, flexWrap: 'wrap' }}>
                 <Chip
                     icon={opKeyInfo.icon as React.ReactElement}
                     label={opKeyInfo.name}
@@ -121,11 +121,23 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                     </Typography>
                 </Box>
                 <Typography variant="caption" sx={{ fontSize: '0.75rem', fontWeight: 700, color: 'primary.main', fontFamily: 'monospace', lineHeight: 1 }}>
-                    {currentInstant.speedKmh !== null ? `${currentInstant.speedKmh.toFixed(1)}km/h` : 'N/A'}
+                    {currentInstant.speedKmh !== null ? `${currentInstant.speedKmh.toFixed(1)} km/h` : 'N/A'}
                 </Typography>
 
                 {activeSegment && (
-                    <Typography variant="caption" sx={{ fontSize: '0.65rem', color: 'text.secondary', ml: 'auto', lineHeight: 1 }}>
+                    <Typography
+                        variant="caption"
+                        sx={{
+                            fontSize: '0.65rem',
+                            color: 'text.secondary',
+                            ml: 'auto',
+                            lineHeight: 1.15,
+                            maxWidth: { xs: '100%', md: '46%' },
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                            whiteSpace: 'nowrap'
+                        }}
+                    >
                         {activeSegment.labelHuman || activeSegment.nombre || 'Segmento'}
                     </Typography>
                 )}
@@ -136,11 +148,11 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 0.5,
-                p: '2px',
+                p: '2px 0 0 0',
                 m: 0,
-                mt: '2px',
+                mt: '3px',
                 borderTop: '1px solid #e5e7eb',
-                minHeight: hasEvents ? 'auto' : '18px',
+                minHeight: hasEvents ? 'auto' : '20px',
                 transition: 'all 0.3s ease'
             }}>
                 {/* Evento de Estabilidad */}
@@ -160,7 +172,19 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                         }
                     }}>
                         <StabilityIcon sx={{ fontSize: '0.75rem', color: '#991b1b' }} />
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#991b1b', lineHeight: 1, flex: 1 }}>
+                        <Typography
+                            variant="caption"
+                            sx={{
+                                fontSize: '0.7rem',
+                                fontWeight: 600,
+                                color: '#991b1b',
+                                lineHeight: 1.1,
+                                flex: 1,
+                                minWidth: 0,
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word'
+                            }}
+                        >
                             {eventsAtCurrent.stability.tipo}
                         </Typography>
                         <Chip
@@ -177,7 +201,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                             }}
                         />
                         <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#991b1b', fontFamily: 'monospace', lineHeight: 1 }}>
-                            SI:{(eventsAtCurrent.stability.si * 100).toFixed(0)}%
+                            SI {(eventsAtCurrent.stability.si * 100).toFixed(0)}%
                         </Typography>
                     </Box>
                 )}
@@ -203,7 +227,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                             Exceso de Velocidad
                         </Typography>
                         <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#9a3412', fontFamily: 'monospace', lineHeight: 1, ml: 'auto' }}>
-                            +{eventsAtCurrent.speed.exceso.toFixed(0)}km/h
+                            +{eventsAtCurrent.speed.exceso.toFixed(0)} km/h
                         </Typography>
                     </Box>
                 )}
@@ -228,7 +252,19 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                         <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af', lineHeight: 1 }}>
                             {eventsAtCurrent.geofence.type === 'ENTER' ? 'Entrada' : 'Salida'}
                         </Typography>
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af', lineHeight: 1, ml: 'auto' }}>
+                        <Typography
+                            variant="caption"
+                            sx={{
+                                fontSize: '0.7rem',
+                                color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af',
+                                lineHeight: 1.1,
+                                ml: 'auto',
+                                maxWidth: '58%',
+                                textAlign: 'right',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word'
+                            }}
+                        >
                             {eventsAtCurrent.geofence.geofenceName || eventsAtCurrent.geofence.geofenceId}
                         </Typography>
                     </Box>
