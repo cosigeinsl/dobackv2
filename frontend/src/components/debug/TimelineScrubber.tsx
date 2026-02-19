@@ -233,9 +233,9 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
     return (
         <Box sx={{
             position: 'relative',
-            p: '2px',
+            p: '1px',
             m: 0,
-            mb: '2px',
+            mb: '1px',
             borderRadius: '2px',
             bgcolor: '#ffffff',
             border: '1px solid #e5e7eb',
@@ -249,7 +249,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
             {/* Controles + Tiempos en una sola línea */}
             <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', m: 0, p: 0, gap: 0 }}>
                 {/* Tiempo actual (izquierda) */}
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '60px' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '54px' }}>
                     {formatTime(currentIdx)}
                 </Typography>
 
@@ -275,7 +275,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                 )}
 
                 {/* Tiempo final (derecha) */}
-                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '60px', textAlign: 'right' }}>
+                <Typography variant="caption" color="text.secondary" sx={{ fontSize: '0.6rem', fontWeight: 600, minWidth: '54px', textAlign: 'right' }}>
                     {formatTime(maxIdx)}
                 </Typography>
             </Box>
@@ -284,7 +284,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
             <Box
                 sx={{
                     position: 'relative',
-                    height: 6,
+                    height: 5,
                     m: 0,
                     p: 0,
                     borderRadius: 0.5,
@@ -365,7 +365,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                         top: '50%',
                         left: 0,
                         right: 0,
-                        height: 6,
+                        height: 5,
                         transform: 'translateY(-50%)',
                         pointerEvents: 'none',
                         zIndex: 3
@@ -382,7 +382,7 @@ export const TimelineScrubber = React.memo<TimelineScrubberProps>(({
                                 position: 'absolute',
                                 left: `${tick.percent}%`,
                                 width: 3,
-                                height: 6,
+                                height: 5,
                                 bgcolor: tick.color,
                                 borderRadius: '2px',
                                 transform: 'translateX(-50%)',
