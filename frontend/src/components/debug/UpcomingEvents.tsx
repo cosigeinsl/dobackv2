@@ -181,16 +181,16 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
     return (
         <Box
             sx={{
-                p: '2px',
+                p: '3px',
                 m: 0,
                 mb: 0,
-                borderRadius: '4px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
-                display: 'flex',
+                display: 'grid',
                 gap: 0.5,
-                alignItems: 'center',
-                minHeight: '24px',
+                gridTemplateColumns: { xs: '1fr', sm: 'repeat(3, minmax(0, 1fr))' },
+                minHeight: 'auto',
                 transition: 'all 0.2s ease',
                 '&:hover': {
                     bgcolor: '#f9fafb',
@@ -213,7 +213,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                             cursor: 'pointer',
                             flex: 1,
                             minWidth: 0,
-                            height: '16px',
+                            minHeight: '18px',
                             '&:hover': { opacity: 0.8 }
                         }}
                         onClick={() => onEventClick(event.idx)}
@@ -227,9 +227,8 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                                 fontSize: '0.6rem',
                                 fontWeight: 600,
                                 color: colors.text,
-                                overflow: 'hidden',
-                                textOverflow: 'ellipsis',
-                                whiteSpace: 'nowrap',
+                                whiteSpace: 'normal',
+                                wordBreak: 'break-word',
                                 lineHeight: 1,
                                 flex: 1
                             }}
@@ -257,7 +256,7 @@ export const UpcomingEvents = React.memo<UpcomingEventsProps>(({
                                 fontWeight: 700
                             }}
                         >
-                            {event.distance.toFixed(1)}km
+                            {event.distance.toFixed(1)} km
                         </Typography>
                     </Box>
                 );
