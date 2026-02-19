@@ -451,7 +451,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting: setContextExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     // ✅ OPTIMIZACIÓN: Memoizar velocidad promedio
@@ -728,8 +728,10 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         };
 
         registerExportFunction(handleExport);
+        registerExportFunctionV2(handleExport);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
     }, [activity, states, stabilityNormalized, avgSpeed, anonymize, getOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
 

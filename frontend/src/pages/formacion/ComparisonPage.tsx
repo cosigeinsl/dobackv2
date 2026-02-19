@@ -145,7 +145,7 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     const captureComparisonMap = async (): Promise<string | undefined> => {
@@ -478,8 +478,12 @@ export const ComparisonPage: React.FC = () => {
             }
         };
         registerExportFunction(handleExportPDF);
-        return () => unregisterExportFunction();
-    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
+        registerExportFunctionV2(handleExportPdfV2);
+        return () => {
+            unregisterExportFunction();
+            unregisterExportFunctionV2();
+        };
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPdfV2, setIsExporting, getOptions]);
 
 
     // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)

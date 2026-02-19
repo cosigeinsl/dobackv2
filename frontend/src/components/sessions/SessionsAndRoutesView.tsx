@@ -135,7 +135,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (start && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_DATE_KEY, start);
     }, [location.pathname, filters.vehicles?.[0], filters.dateRange?.start]);
 
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting: setContextExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
     const { data: vehicles = [] } = useVehicles(); // ✅ Obtener lista de vehículos para nombres
 
@@ -2294,10 +2294,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
 
         registerExportFunction(handleExport);
+        registerExportFunctionV2(handleExportPDFV2);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
-    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
+    }, [registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
