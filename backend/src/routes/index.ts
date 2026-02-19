@@ -70,7 +70,7 @@ import fireStationsRoutes from './fireStations';
 import formacionReportsRoutes from './formacionReports';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
-import pdfV2Routes from '../modules/pdfv2/routes/pdfV2Routes';
+import pdfEngineV2Routes from './pdfEngineV2';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
@@ -2979,6 +2979,9 @@ router.use('/alert-escalation', alertEscalationRoutes);
 // Rutas de exportación PDF
 router.use('/pdf-export', pdfExportRoutes);
 router.use('/pdf-v2', pdfV2Routes);
+
+// PDF Engine v2 — Nuevos endpoints de generación de PDF
+router.use('/v2/reports', pdfEngineV2Routes);
 
 // Rutas de exportación Word (.docx)
 router.use('/word-export', wordExportRoutes);
