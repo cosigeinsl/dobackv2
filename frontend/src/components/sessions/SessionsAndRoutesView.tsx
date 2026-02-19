@@ -425,12 +425,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ Declarar dailySummaries ANTES de usarlo en useMemo
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
+    const [dailySummariesLoading, setDailySummariesLoading] = useState(false);
     const [calendarDate, setCalendarDate] = useState<Date | null>(null);
     const viewMode = 'day' as const; // Siempre modo día completo
 
     // ✅ Sincronizar dailySummaries desde bootstrap cuando usamos bootstrap
     useEffect(() => {
         if (!useBootstrap || !bootstrapDailySummary?.length) return;
+        setDailySummariesLoading(false);
         const summaries: DailySummary[] = bootstrapDailySummary.map(s => ({
             vehicleId: s.vehicleId,
             vehicleName: s.vehicleName,
@@ -517,16 +519,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 sessionsCount: sessions.length
             });
         } else {
-            logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones para el día seleccionado', {
-                selectedVehicleId,
-                selectedDay,
-                dailySummariesCount: dailySummaries.length,
-                dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
-                sessionsCount: sessions.length,
-                sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
-                matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
-                matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
-            });
+            const warnKey = `${selectedVehicleId}|${selectedDay}|${dailySummaries.length}|${sessions.length}`;
+            if (missingTimelineWarnKeyRef.current !== warnKey) {
+                missingTimelineWarnKeyRef.current = warnKey;
+                logger.warn('⚠️ timelineSessionIds: No se encontraron sesiones para el día seleccionado', {
+                    selectedVehicleId,
+                    selectedDay,
+                    dailySummariesCount: dailySummaries.length,
+                    dailySummariesDates: dailySummaries.map(s => s.date).slice(0, 10),
+                    sessionsCount: sessions.length,
+                    sessionsDateKeys: [...new Set(sessions.map(s => s.dateKey))].slice(0, 10),
+                    matchingSummaries: dailySummaries.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ date: s.date, sessionIdsCount: s.sessionIds?.length || 0 })),
+                    matchingSessions: sessions.filter(s => s.vehicleId === selectedVehicleId).map(s => ({ dateKey: s.dateKey, id: s.id })).slice(0, 5)
+                });
+            }
         }
 
         return [];
@@ -802,11 +808,16 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const timeoutRef = useRef<NodeJS.Timeout | null>(null);
     /** Caché por vehículo (máx. 5) para no refetch al cambiar entre 4–5 vehículos cuando no hay fecha seleccionada */
     const dailySummaryCacheRef = useRef<Map<string, { from: string; to: string; summaries: DailySummary[] }>>(new Map());
+    const dailySummaryRetryStateRef = useRef<Map<string, { failures: number; nextRetryAt: number }>>(new Map());
+    const missingTimelineWarnKeyRef = useRef<string>('');
     const updateFiltersRef = useRef(updateFilters);
     updateFiltersRef.current = updateFilters;
 
     const loadDailySummaries = useCallback(async () => {
-        if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) return;
+        if (useBootstrap && bootstrapData && (bootstrapDailySummary?.length !== undefined)) {
+            setDailySummariesLoading(false);
+            return;
+        }
 
         if (!selectedVehicleId) {
             logger.debug('⚠️ loadDailySummaries: No hay selectedVehicleId, manteniendo dailySummaries existentes', {
@@ -815,6 +826,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
             lastLoadRef.current = '';
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
             return;
         }
 
@@ -843,11 +855,32 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!from || !to) {
             logger.debug('No hay fechas disponibles para cargar resúmenes diarios', { from, to, hasDateRange: !!filters.dateRange, dateRangeStart: filters.dateRange?.start, dateRangeEnd: filters.dateRange?.end, selectedVehicleId, selectedDay: selectedDay });
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
             return;
+        }
+
+        // Evitar rangos invertidos que producen bucles (ej: from > to)
+        if (from > to) {
+            logger.warn('Rango invertido detectado en daily-summary, normalizando a un solo día', { from, to, selectedVehicleId, selectedDay });
+            to = from;
         }
 
         const loadKey = `${selectedVehicleId}-${from}-${to}`;
         const isNoDateMode = !filters.dateRange?.start;
+        const retryState = dailySummaryRetryStateRef.current.get(loadKey);
+        const now = Date.now();
+        const canRetrySameKey = !!retryState && now >= retryState.nextRetryAt;
+
+        if (retryState && !canRetrySameKey) {
+            logger.debug('Cooldown de retry activo para daily-summary', {
+                loadKey,
+                failures: retryState.failures,
+                retryInMs: retryState.nextRetryAt - now
+            });
+            isLoadingRef.current = false;
+            setDailySummariesLoading(false);
+            return;
+        }
 
         if (isNoDateMode) {
             const cached = dailySummaryCacheRef.current.get(selectedVehicleId);
@@ -855,17 +888,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 setDailySummaries(cached.summaries);
                 lastLoadRef.current = loadKey;
                 isLoadingRef.current = false;
+                setDailySummariesLoading(false);
                 return;
             }
         }
 
-        if (lastLoadRef.current === loadKey || isLoadingRef.current) {
-            logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current });
+        if ((lastLoadRef.current === loadKey && !canRetrySameKey) || isLoadingRef.current) {
+            logger.debug('Evitando llamada duplicada a daily-summary', { loadKey, isLoading: isLoadingRef.current, canRetrySameKey });
+            setDailySummariesLoading(isLoadingRef.current);
             return;
         }
 
         lastLoadRef.current = loadKey;
         isLoadingRef.current = true;
+        setDailySummariesLoading(true);
 
         try {
             const { TelemetryAPI } = await import('../../api/telemetry-v2');
@@ -893,6 +929,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             });
 
             logger.debug('Estableciendo dailySummaries', { count: summaries.length, dates: summaries.map(s => s.date), selectedVehicleId, selectedDay });
+            dailySummaryRetryStateRef.current.delete(loadKey);
             setDailySummaries(summaries);
             if (isNoDateMode && selectedVehicleId) {
                 const cache = dailySummaryCacheRef.current;
@@ -908,11 +945,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 timeoutRef.current = null;
             }, 100);
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
         } catch (error) {
-            logger.error('Error cargando resúmenes diarios del backend', { error });
-            setDailySummaries([]);
-            lastLoadRef.current = '';
+            const currentRetry = dailySummaryRetryStateRef.current.get(loadKey);
+            const failures = (currentRetry?.failures ?? 0) + 1;
+            const retryDelayMs = Math.min(120000, 5000 * (2 ** Math.min(failures - 1, 4)));
+            dailySummaryRetryStateRef.current.set(loadKey, {
+                failures,
+                nextRetryAt: Date.now() + retryDelayMs
+            });
+
+            logger.error('Error cargando resúmenes diarios del backend', { error, loadKey, failures, retryDelayMs });
+            // Mantener el último estado para evitar flashes y bucles de "sin sesiones" por timeout transitorio.
             isLoadingRef.current = false;
+            setDailySummariesLoading(false);
         }
     }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, useBootstrap, bootstrapData, bootstrapDailySummary?.length]);
 
@@ -2733,7 +2779,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ CORRECCIÓN: Mostrar loading si los filtros están cargando o si no hay vehículos disponibles aún
     // También verificar si los datos iniciales están listos
-    const isInitialLoading = filtersLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
+    const isInitialLoading = filtersLoading || dailySummariesLoading || (user?.organizationId && !isInitialDataReady && (globalVehicles.length === 0 && vehicles.length === 0));
 
     if (sessionsLoading || isInitialLoading) {
         return (
@@ -2814,7 +2860,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
                 <div style={{ margin: '0', padding: '0' }}>
                     {/* ✅ Aviso visible cuando no hay sesiones para el día seleccionado (tras terminar la carga) */}
-                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && (
+                    {selectedVehicleId && selectedDay && !sessionsLoading && !dailySummariesLoading && timelineSessionIds.length === 0 && (
                         <Alert
                             severity="warning"
                             sx={{
@@ -2846,7 +2892,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         />
                     )}
                     {/* Estado vacío centrado en el área de contenido cuando no hay sesiones (visible en la zona blanca) */}
-                    {selectedVehicleId && selectedDay && !sessionsLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
+                    {selectedVehicleId && selectedDay && !sessionsLoading && !dailySummariesLoading && timelineSessionIds.length === 0 && !useAdvancedTimeline && (
                         <Box
                             sx={{
                                 display: 'flex',
@@ -2876,7 +2922,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                     {useAdvancedTimeline && selectedVehicleId && selectedDay && (
                         <Box sx={{
-                            minHeight: '920px',
+                            minHeight: 'calc(100vh - 220px)',
                             height: 'auto',
                             display: 'flex',
                             flexDirection: 'row',

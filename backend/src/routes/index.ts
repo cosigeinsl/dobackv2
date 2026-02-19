@@ -762,68 +762,10 @@ router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
 
         const validSessionIds = sessions.map(s => s.id);
 
-        // Cargar datos GPS de todas las sesiones
-        const gpsPoints = await prisma.gpsMeasurement.findMany({
-            where: { sessionId: { in: validSessionIds } },
-            orderBy: { timestamp: 'asc' },
-            select: {
-                timestamp: true,
-                latitude: true,
-                longitude: true,
-                speed: true
-            }
-        });
-
-        // Cargar datos rotativo de todas las sesiones
-        const rotativoPoints = await prisma.rotativoMeasurement.findMany({
-            where: { sessionId: { in: validSessionIds } },
-            orderBy: { timestamp: 'asc' },
-            select: {
-                timestamp: true,
-                state: true
-            }
-        });
-
-        // Cargar eventos de estabilidad
-        const stabilityEvents = await prisma.stability_events.findMany({
-            where: { session_id: { in: validSessionIds } },
-            orderBy: { timestamp: 'asc' },
-            select: {
-                id: true,
-                session_id: true,
-                timestamp: true,
-                lat: true,
-                lon: true,
-                type: true,
-                severity: true,
-                speed: true,
-                rotativoState: true,
-                // ✅ NUEVO: Campos de dirección y aceleraciones
-                turn_direction: true,
-                lateral_accel: true,
-                longitudinal_accel: true,
-                vertical_accel: true,
-                angular_velocity: true,
-                details: true,
-                keyType: true
-            }
-        });
-
-        // ✅ Logs detallados antes de generar timeline
         logger.info(`📊 Preparando timeline para ${validSessionIds.length} sesiones`, {
             sessionIds: validSessionIds,
-            gpsPointsCount: gpsPoints.length,
-            rotativoPointsCount: rotativoPoints.length,
-            stabilityEventsCount: stabilityEvents.length,
             organizationId: orgId
         });
-
-        if (gpsPoints.length === 0) {
-            return res.status(404).json({
-                success: false,
-                error: 'No se encontraron puntos GPS para las sesiones'
-            });
-        }
 
         // ✅ Usar servicio compartido para generar timeline (ya carga speed_violations internamente)
         const timelineData = await generateTimelineFromSessions(validSessionIds, orgId);
@@ -3036,6 +2978,7 @@ router.use('/alert-escalation', alertEscalationRoutes);
 
 // Rutas de exportación PDF
 router.use('/pdf-export', pdfExportRoutes);
+router.use('/pdf-v2', pdfV2Routes);
 
 // PDF Engine v2 — Nuevos endpoints de generación de PDF
 router.use('/v2/reports', pdfEngineV2Routes);
@@ -3303,4 +3246,3 @@ router.use('/evaluations', evaluationsRoutes);
 router.use('/conductores', conductoresRoutes);
 
 export default router;
-
