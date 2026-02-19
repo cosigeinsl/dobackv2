@@ -2985,7 +2985,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             minHeight: 'calc(100vh - 220px)',
                             height: 'auto',
                             display: 'grid',
-                            gridTemplateColumns: { xs: '1fr', xl: 'minmax(0, 1fr) 250px' },
+                            gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 1fr) 250px' },
                             gap: 1,
                             overflow: 'visible',
                             alignItems: 'stretch',
@@ -3106,7 +3106,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         elevation={2}
                                         data-tour="formacion-hud3d"
                                         sx={{
-                                            width: { xs: '100%', xl: 250 },
+                                            width: { xs: '100%', lg: 250 },
                                             flexShrink: 0,
                                             p: 1,
                                             bgcolor: 'background.paper',

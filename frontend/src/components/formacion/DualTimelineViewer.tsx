@@ -84,6 +84,15 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     const primaryTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
     const comparisonTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
 
+    const formatComparisonLabel = useCallback((session: any) => {
+        const vehicleName = session?.vehicleName || session?.vehicleId || 'Vehículo';
+        const startTime = session?.startTime ? new Date(session.startTime) : null;
+        const dateLabel = startTime ? startTime.toLocaleDateString('es-ES') : 'Sin fecha';
+        const hourLabel = startTime ? startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+        const durationLabel = session?.duration ? ` · ${session.duration}` : '';
+        return `${vehicleName} · ${dateLabel} ${hourLabel}${durationLabel}`;
+    }, []);
+
     const [syncPlayback, setSyncPlayback] = useState(true);
     const [sessionSelectorOpen, setSessionSelectorOpen] = useState(false);
 
@@ -111,6 +120,13 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         }
         return [];
     }, [sessionsDataRaw]);
+
+    const comparisonSessionLabel = useMemo(() => {
+        if (!comparisonSessionId) return '';
+        const comparisonSession = sessionsData.find((s: any) => (s.id || s.sessionId) === comparisonSessionId);
+        if (!comparisonSession) return `Sesión ${comparisonSessionId}`;
+        return formatComparisonLabel(comparisonSession);
+    }, [comparisonSessionId, sessionsData, formatComparisonLabel]);
 
     // Calcular sessionIds del día seleccionado (principal)
     const primarySessionIds = useMemo(() => {
@@ -359,7 +375,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {comparisonSessionId ? (
                             <Chip
-                                label={`Comparando: ${comparisonSessionId.slice(0, 8)}...`}
+                                label={`Comparando: ${comparisonSessionLabel}`}
                                 onDelete={() => onComparisonSelect(null)}
                                 size="small"
                                 color="primary"

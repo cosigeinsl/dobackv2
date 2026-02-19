@@ -245,6 +245,18 @@ const formatDuration = (seconds: number): string => {
     return `${hours.toString().padStart(2, '0')}:${mins.toString().padStart(2, '0')}:${secs.toString().padStart(2, '0')}`;
 };
 
+const calculateDistanceKm = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const R = 6371;
+    const dLat = (lat2 - lat1) * Math.PI / 180;
+    const dLon = (lon2 - lon1) * Math.PI / 180;
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+};
+
 export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePlayerRef, OperationalTimelinePlayerProps>(({
     timeline,
     siSeries,
@@ -379,7 +391,53 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
     const currentInstant = useMemo(() => timeline[currentIdx] || null, [timeline, currentIdx]);
 
-    // ✅ NUEVO: Calcular estadísticas en tiempo real usando métricas oficiales del backend
+    const timelinePrecomputed = useMemo(() => {
+        const length = timeline.length;
+        const cumDistanceKm = Array<number>(length).fill(0);
+        const cumStabilityCount = Array<number>(length).fill(0);
+        const cumSpeedCount = Array<number>(length).fill(0);
+        const cumGeofenceCount = Array<number>(length).fill(0);
+        const cumAvgSpeedKmh = Array<number>(length).fill(0);
+
+        let speedSum = 0;
+        let speedSamples = 0;
+
+        for (let i = 0; i < length; i++) {
+            if (i > 0) {
+                cumDistanceKm[i] = cumDistanceKm[i - 1] + calculateDistanceKm(
+                    timeline[i - 1].lat,
+                    timeline[i - 1].lon,
+                    timeline[i].lat,
+                    timeline[i].lon
+                );
+            }
+
+            cumStabilityCount[i] = (i > 0 ? cumStabilityCount[i - 1] : 0) + (timeline[i].stability ? 1 : 0);
+            cumSpeedCount[i] = (i > 0 ? cumSpeedCount[i - 1] : 0) + (timeline[i].speedViolation ? 1 : 0);
+            cumGeofenceCount[i] = (i > 0 ? cumGeofenceCount[i - 1] : 0) + (timeline[i].geofenceEvent ? 1 : 0);
+
+            if (timeline[i].speedKmh != null && timeline[i].speedKmh > 0) {
+                speedSum += timeline[i].speedKmh;
+                speedSamples += 1;
+            }
+            cumAvgSpeedKmh[i] = speedSamples > 0 ? speedSum / speedSamples : 0;
+        }
+
+        return {
+            cumDistanceKm,
+            cumStabilityCount,
+            cumSpeedCount,
+            cumGeofenceCount,
+            cumAvgSpeedKmh,
+            totalDistanceKm: length > 0 ? cumDistanceKm[length - 1] : 0,
+            totalStabilityCount: length > 0 ? cumStabilityCount[length - 1] : 0,
+            totalSpeedCount: length > 0 ? cumSpeedCount[length - 1] : 0,
+            totalGeofenceCount: length > 0 ? cumGeofenceCount[length - 1] : 0,
+            avgSpeedKmh: length > 0 ? cumAvgSpeedKmh[length - 1] : 0
+        };
+    }, [timeline]);
+
+    // ✅ NUEVO: Calcular estadísticas en tiempo real usando acumulados precomputados
     const realtimeStats = useMemo(() => {
         if (!currentInstant || timeline.length === 0) {
             return {
@@ -391,103 +449,28 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
             };
         }
 
-        // ✅ Usar métricas oficiales del backend si están disponibles
-        let distanceCurrent = 0;
-        let distanceTotal = officialMetrics?.totalDistanceKm || 0;
+        const safeIdx = Math.max(0, Math.min(currentIdx, timeline.length - 1));
+        const progress = timeline.length > 1 ? safeIdx / (timeline.length - 1) : 0;
 
-        // Si tenemos métricas oficiales, calcular distancia actual como porcentaje del progreso
-        if (officialMetrics && timeline.length > 0) {
-            const progress = currentIdx / (timeline.length - 1);
-            distanceCurrent = officialMetrics.totalDistanceKm * progress;
-        } else {
-            // Fallback: calcular desde GPS (sin filtrado)
-            const calculateDistance = (lat1: number, lon1: number, lat2: number, lon2: number): number => {
-                const R = 6371; // Radio de la Tierra en km
-                const dLat = (lat2 - lat1) * Math.PI / 180;
-                const dLon = (lon2 - lon1) * Math.PI / 180;
-                const a =
-                    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-                    Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-                    Math.sin(dLon / 2) * Math.sin(dLon / 2);
-                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-                return R * c;
-            };
-
-            // Calcular distancia hasta el punto actual
-            for (let i = 1; i <= currentIdx && i < timeline.length; i++) {
-                distanceCurrent += calculateDistance(
-                    timeline[i - 1].lat,
-                    timeline[i - 1].lon,
-                    timeline[i].lat,
-                    timeline[i].lon
-                );
-            }
-
-            // Calcular distancia total
-            for (let i = 1; i < timeline.length; i++) {
-                distanceTotal += calculateDistance(
-                    timeline[i - 1].lat,
-                    timeline[i - 1].lon,
-                    timeline[i].lat,
-                    timeline[i].lon
-                );
-            }
-        }
-
-        // Velocidad promedio: usar oficial si está disponible, sino calcular
-        let avgSpeedKmh = officialMetrics?.avgSpeed || 0;
-
-        if (!officialMetrics) {
-            let totalSpeed = 0;
-            let speedCount = 0;
-            for (let i = 0; i <= currentIdx; i++) {
-                if (timeline[i].speedKmh !== null && timeline[i].speedKmh! > 0) {
-                    totalSpeed += timeline[i].speedKmh!;
-                    speedCount++;
-                }
-            }
-            avgSpeedKmh = speedCount > 0 ? totalSpeed / speedCount : 0;
-        }
-
-        // Contar eventos hasta ahora y totales
-        let stabilityCount = 0;
-        let speedViolationCount = 0;
-        let geofenceCount = 0;
-        let stabilityTotal = 0;
-        let speedViolationTotal = 0;
-        let geofenceTotal = 0;
-
-        for (let i = 0; i < timeline.length; i++) {
-            if (timeline[i].stability) {
-                stabilityTotal++;
-                if (i <= currentIdx) stabilityCount++;
-            }
-            if (timeline[i].speedViolation) {
-                speedViolationTotal++;
-                if (i <= currentIdx) speedViolationCount++;
-            }
-            if (timeline[i].geofenceEvent) {
-                geofenceTotal++;
-                if (i <= currentIdx) geofenceCount++;
-            }
-        }
+        const distanceTotal = officialMetrics?.totalDistanceKm ?? timelinePrecomputed.totalDistanceKm;
+        const distanceKm = officialMetrics ? distanceTotal * progress : timelinePrecomputed.cumDistanceKm[safeIdx] ?? 0;
 
         return {
-            distanceKm: distanceCurrent,
+            distanceKm,
             totalDistanceKm: distanceTotal,
-            avgSpeedKmh,
+            avgSpeedKmh: officialMetrics?.avgSpeed ?? timelinePrecomputed.cumAvgSpeedKmh[safeIdx] ?? timelinePrecomputed.avgSpeedKmh,
             eventsCount: {
-                stability: stabilityCount,
-                speed: speedViolationCount,
-                geofence: geofenceCount
+                stability: timelinePrecomputed.cumStabilityCount[safeIdx] ?? 0,
+                speed: timelinePrecomputed.cumSpeedCount[safeIdx] ?? 0,
+                geofence: timelinePrecomputed.cumGeofenceCount[safeIdx] ?? 0
             },
             totalEventsCount: {
-                stability: stabilityTotal,
-                speed: speedViolationTotal,
-                geofence: geofenceTotal
+                stability: timelinePrecomputed.totalStabilityCount,
+                speed: timelinePrecomputed.totalSpeedCount,
+                geofence: timelinePrecomputed.totalGeofenceCount
             }
         };
-    }, [timeline, currentIdx, currentInstant, officialMetrics]);
+    }, [timeline.length, currentIdx, currentInstant, officialMetrics, timelinePrecomputed]);
 
     const activeSegment = useMemo(() => {
         if (!currentInstant) return null;
@@ -743,11 +726,10 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
         if (playMode === 'points') {
             // Modo puntos: usar setInterval con step basado en velocidad
             // playSpeed 0.5x = 1 punto cada 200ms, 1x = 1 punto cada 100ms, 2x = 2 puntos cada 50ms, 5x = 5 puntos cada 20ms, 10x = 10 puntos cada 10ms, 30x = 30 puntos cada 3ms
-            const step = Math.max(1, Math.ceil(playSpeed));
             // Calcular intervalo basado en velocidad: más rápido = menos ms entre actualizaciones
             // playSpeed 0.5x = 200ms, 1x = 100ms, 2x = 50ms, 5x = 20ms, 10x = 10ms, 30x = 3ms
             const baseIntervalMs = 100; // Intervalo base para 1x
-            const intervalMs = Math.max(3, Math.floor(baseIntervalMs / playSpeed));
+            const intervalMs = Math.max(16, Math.floor(baseIntervalMs / playSpeed));
 
             intervalIdRef.current = window.setInterval(() => {
                 setCurrentIdx(prevIdx => {
@@ -764,7 +746,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
                     // Calcular siguiente índice: avanzar 'step' puntos según la velocidad actual
                     const currentSpeed = playSpeedRef.current;
-                    const currentStep = Math.max(1, Math.ceil(currentSpeed));
+                    const pointsPerSecond = 10 * currentSpeed;
+                    const currentStep = Math.max(1, Math.round((pointsPerSecond * intervalMs) / 1000));
                     const nextIdx = prevIdx + currentStep;
 
                     if (nextIdx >= timeline.length) {
@@ -1357,6 +1340,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         timeline={timeline}
                         currentIdx={currentIdx}
                         maxEvents={3}
+                        cumulativeDistanceKm={timelinePrecomputed.cumDistanceKm}
                         onEventClick={handleScrub}
                     />
 
