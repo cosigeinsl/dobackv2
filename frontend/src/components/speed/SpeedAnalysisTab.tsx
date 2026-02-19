@@ -249,7 +249,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     // ✅ OPTIMIZACIÓN: Usar filtros debounceados en la llamada API
@@ -825,8 +825,10 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         };
 
         registerExportFunction(exportHandler);
+        registerExportFunctionV2(exportHandler);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 

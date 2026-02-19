@@ -8,6 +8,9 @@ interface PDFExportContextType {
     registerExportFunction: (fn: PDFExportFunction) => void;
     unregisterExportFunction: () => void;
     exportPDF: () => void | Promise<void>;
+    registerExportFunctionV2: (fn: PDFExportFunction) => void;
+    unregisterExportFunctionV2: () => void;
+    exportPDFV2: () => void | Promise<void>;
     isExporting: boolean;
     setIsExporting: (value: boolean) => void;
 }
@@ -17,6 +20,7 @@ const PDFExportContext = createContext<PDFExportContextType | undefined>(undefin
 export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
     // ✅ CORRECCIÓN: Usar useRef en lugar de useState para evitar re-renders infinitos
     const exportFunctionRef = useRef<PDFExportFunction | null>(null);
+    const exportFunctionV2Ref = useRef<PDFExportFunction | null>(null);
     const [isExporting, setIsExporting] = useState(false);
 
     // ✅ CORRECCIÓN: Usar useCallback para estabilizar las funciones
@@ -34,12 +38,29 @@ export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children 
         }
     }, []);
 
+    const registerExportFunctionV2 = useCallback((fn: PDFExportFunction) => {
+        exportFunctionV2Ref.current = fn;
+    }, []);
+
+    const unregisterExportFunctionV2 = useCallback(() => {
+        exportFunctionV2Ref.current = null;
+    }, []);
+
+    const exportPDFV2 = useCallback(() => {
+        if (exportFunctionV2Ref.current) {
+            return exportFunctionV2Ref.current();
+        }
+    }, []);
+
     return (
         <PDFExportContext.Provider
             value={{
                 registerExportFunction,
                 unregisterExportFunction,
                 exportPDF,
+                registerExportFunctionV2,
+                unregisterExportFunctionV2,
+                exportPDFV2,
                 isExporting,
                 setIsExporting
             }}
@@ -57,10 +78,12 @@ export const usePDFExportContext = () => {
             registerExportFunction: () => { /* noop */ },
             unregisterExportFunction: () => { /* noop */ },
             exportPDF: () => { /* noop */ },
+            registerExportFunctionV2: () => { /* noop */ },
+            unregisterExportFunctionV2: () => { /* noop */ },
+            exportPDFV2: () => { /* noop */ },
             isExporting: false,
             setIsExporting: () => { /* noop */ }
         };
     }
     return context;
 };
-

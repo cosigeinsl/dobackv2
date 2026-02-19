@@ -10,6 +10,7 @@
  */
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CompareIcon from '@mui/icons-material/CompareArrows';
 import Alert from '@mui/material/Alert';
 import AppBar from '@mui/material/AppBar';
@@ -35,6 +36,7 @@ import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
+import { PDFExportService } from '../../services/pdfExport';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -143,7 +145,7 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     const captureComparisonMap = async (): Promise<string | undefined> => {
@@ -241,6 +243,28 @@ export const ComparisonPage: React.FC = () => {
             setLoading(false);
         }
     }
+
+    const handleExportPdfV2 = async () => {
+        if (!sessionA?.sessionId || !sessionB?.sessionId) {
+            logger.warn('Comparador: faltan sesiones para exportar PDFV2');
+            return;
+        }
+
+        setIsExporting(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Comparator(sessionA.sessionId, sessionB.sessionId);
+            if (!result.success) {
+                throw new Error(result.error || 'No se pudo generar PDFV2 comparador');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+        } catch (err) {
+            logger.error('Comparador: error exportando PDFV2', { error: err });
+            setError(err instanceof Error ? err.message : 'Error exportando PDFV2 comparador');
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const handleReset = () => {
         setVehicleIdB('');
@@ -454,8 +478,12 @@ export const ComparisonPage: React.FC = () => {
             }
         };
         registerExportFunction(handleExportPDF);
-        return () => unregisterExportFunction();
-    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, setIsExporting, getOptions]);
+        registerExportFunctionV2(handleExportPdfV2);
+        return () => {
+            unregisterExportFunction();
+            unregisterExportFunctionV2();
+        };
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPdfV2, setIsExporting, getOptions]);
 
 
     // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)
@@ -679,31 +707,42 @@ export const ComparisonPage: React.FC = () => {
                         Comparador Dual
                     </Typography>
                     {bothSessionsReady && (
-                        <>
-                            <FormacionReportButton
-                                type="comparison"
-                                sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
-                                variant="outlined"
-                                size="small"
-                            />
-                            <Button
-                                variant="outlined"
-                                onClick={handleReset}
-                                sx={{
-                                    color: 'white',
-                                    borderColor: 'white',
-                                    fontSize: '0.75rem',
-                                    py: 0.25,
-                                    flexShrink: 0,
-                                    minWidth: 'auto',
-                                    px: 1,
-                                    ml: 1
-                                }}
-                                size="small"
-                            >
-                                Reset
-                            </Button>
-                        </>
+                        <FormacionReportButton
+                            type="comparison"
+                            sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
+                            variant="outlined"
+                            size="small"
+                        />
+                    )}
+                    <Button
+                        variant="contained"
+                        color="secondary"
+                        startIcon={<AutoAwesomeIcon />}
+                        onClick={handleExportPdfV2}
+                        disabled={!bothSessionsReady}
+                        size="small"
+                        sx={{ ml: 1, py: 0.25, px: 1.25, fontSize: '0.75rem' }}
+                    >
+                        PDF Nuevo
+                    </Button>
+                    {bothSessionsReady && (
+                        <Button
+                            variant="outlined"
+                            onClick={handleReset}
+                            sx={{
+                                color: 'white',
+                                borderColor: 'white',
+                                fontSize: '0.75rem',
+                                py: 0.25,
+                                flexShrink: 0,
+                                minWidth: 'auto',
+                                px: 1,
+                                ml: 1
+                            }}
+                            size="small"
+                        >
+                            Reset
+                        </Button>
                     )}
                 </Toolbar>
             </AppBar>
