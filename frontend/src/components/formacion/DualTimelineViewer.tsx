@@ -84,6 +84,15 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     const primaryTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
     const comparisonTimelineRef = useRef<OperationalTimelinePlayerRef>(null);
 
+    const formatComparisonLabel = useCallback((session: any) => {
+        const vehicleName = session?.vehicleName || session?.vehicleId || 'Vehículo';
+        const startTime = session?.startTime ? new Date(session.startTime) : null;
+        const dateLabel = startTime ? startTime.toLocaleDateString('es-ES') : 'Sin fecha';
+        const hourLabel = startTime ? startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit' }) : '--:--';
+        const durationLabel = session?.duration ? ` · ${session.duration}` : '';
+        return `${vehicleName} · ${dateLabel} ${hourLabel}${durationLabel}`;
+    }, []);
+
     const [syncPlayback, setSyncPlayback] = useState(true);
     const [sessionSelectorOpen, setSessionSelectorOpen] = useState(false);
 
@@ -111,6 +120,13 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         }
         return [];
     }, [sessionsDataRaw]);
+
+    const comparisonSessionLabel = useMemo(() => {
+        if (!comparisonSessionId) return '';
+        const comparisonSession = sessionsData.find((s: any) => (s.id || s.sessionId) === comparisonSessionId);
+        if (!comparisonSession) return `Sesión ${comparisonSessionId}`;
+        return formatComparisonLabel(comparisonSession);
+    }, [comparisonSessionId, sessionsData, formatComparisonLabel]);
 
     // Calcular sessionIds del día seleccionado (principal)
     const primarySessionIds = useMemo(() => {
@@ -359,7 +375,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                         {comparisonSessionId ? (
                             <Chip
-                                label={`Comparando: ${comparisonSessionId.slice(0, 8)}...`}
+                                label={`Comparando: ${comparisonSessionLabel}`}
                                 onDelete={() => onComparisonSelect(null)}
                                 size="small"
                                 color="primary"
@@ -526,9 +542,9 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         </Box>
                     </Box>
                 ) : (
-                    // Modo single: sin scroll, timeline con altura mínima para ver mapa completo
-                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 680, overflow: 'visible' }}>
-                        <Box sx={{ flex: 1, minHeight: 680, overflow: 'hidden' }}>
+                    // Modo single: estructura compacta y estable en zoom 100%/125%
+                    <Box sx={{ flex: 1, display: 'flex', flexDirection: 'column', minHeight: 'calc(100vh - 280px)', overflow: 'visible' }}>
+                        <Box sx={{ flex: 1, minHeight: 'calc(100vh - 280px)', overflow: 'hidden' }}>
                             <OperationalTimelinePlayer
                                 ref={primaryTimelineRef}
                                 timeline={(primaryTimelineData?.timeline ?? []) as any}
@@ -550,6 +566,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                 noRootScroll
                                 preferMapWidth={preferMapWidth}
+                                forceTwoColumnLayout={preferMapWidth}
                             />
                         </Box>
 

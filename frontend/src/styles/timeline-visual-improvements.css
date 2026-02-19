@@ -374,3 +374,12 @@
         transform: translateX(0);
     }
 }
+
+@keyframes timeline-event-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.85; }
+}
+
+.timeline-event-pulse {
+  animation: timeline-event-pulse 1.5s ease-in-out infinite;
+}
