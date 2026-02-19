@@ -2789,6 +2789,51 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
 
 
+    const resolvedSessionIdForPdfV2 = useMemo(() => {
+        return selectedSessionId
+            || selectedSession?.id
+            || sessions?.[0]?.id
+            || '';
+    }, [selectedSessionId, selectedSession?.id, sessions]);
+
+    const handleExportPDFV2 = useCallback(async () => {
+        if (!resolvedSessionIdForPdfV2) {
+            toast.error('Selecciona una sesión para exportar PDFV2');
+            return;
+        }
+
+        setExportingPDF(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Session(resolvedSessionIdForPdfV2);
+            if (!result.success || !result.blob || !result.filename) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+            setSnackbar({
+                open: true,
+                message: 'PDFV2 exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2 desde visor', { error, sessionId: resolvedSessionIdForPdfV2 });
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [resolvedSessionIdForPdfV2]);
+
+    useEffect(() => {
+        registerExportFunctionV2(handleExportPDFV2);
+        return () => {
+            unregisterExportFunctionV2();
+        };
+    }, [registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2]);
+
     const handleExportListToExcel = useCallback(() => {
         const list = sessionsRef.current || sessions;
         if (!list.length) {
@@ -2893,32 +2938,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </Paper>
                 )}
 
-                <Paper elevation={0} sx={{
-                    display: 'flex',
-                    justifyContent: 'space-between',
-                    alignItems: 'center',
-                    p: 1,
-                    mt: 0.5,
-                    mb: 0.5,
-                    mx: 0.5,
-                    borderRadius: 1,
-                    border: '1px solid #e5e7eb',
-                    backgroundColor: '#ffffff'
-                }}>
-                    <Typography variant="body2" color="text.secondary">
-                        Exportación de sesión
-                    </Typography>
-                    <Button
-                        size="small"
-                        variant="contained"
-                        color="secondary"
-                        startIcon={<AutoAwesomeIcon />}
-                        onClick={handleExportPDFV2}
-                        disabled={!selectedSessionId || exportingPDF}
-                    >
-                        Exportar PDF (Nuevo)
-                    </Button>
-                </Paper>
 
                 {/* ✅ NUEVO: Reproducción Temporal Operativa (reemplaza mapa y ranking) */}
                 <div style={{ margin: '0', padding: '0' }}>
