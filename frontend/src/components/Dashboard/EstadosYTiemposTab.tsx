@@ -99,10 +99,7 @@ const EstadosYTiemposTab: React.FC = () => {
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
-
-    // Hook para opciones de exportación (el hook ya tiene fallback si no está disponible)
-    const { getOptions } = usePDFExportOptions();
+    const { exportV2PDF, isExporting } = usePDFExport();
 
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
 
@@ -337,196 +334,16 @@ const EstadosYTiemposTab: React.FC = () => {
         ? tiempoTotalEmergencias / numEmergencias
         : 0;
 
-    const defaultExportOptions = {
-        includeKPIs: true,
-        includeCharts: true,
-        includeMaps: true,
-        includeEvents: true,
-        includeTables: true,
-        includeAllEvents: true,
-        includeOperationalKeys: true
-    };
-
-    // Función para construir datos de exportación mejorada (opciones pasadas al llamar para evitar closure obsoleta)
-    const buildEstadosTiemposExportData = useCallback(async (optionsOverride?: typeof defaultExportOptions): Promise<EnhancedTabExportData> => {
-        const options = optionsOverride ?? defaultExportOptions;
-        if (!data) {
-            return {
-                tabName: 'Estados y Tiempos',
-                tabIndex: 0,
-                subtitle: '',
-                description: 'Sin datos',
-                kpis: [],
-                sections: [],
-                tables: [],
-                charts: []
-            };
-        }
-
-        // ✅ FASE 4 - PUNTO 8: Usar formateadores globales (eliminadas funciones locales duplicadas)
-        // KPIs principales
-        const kpis: EnhancedKPIData[] = [
-            {
-                title: 'Emergencias Atendidas',
-                value: numEmergencias,
-                category: numEmergencias > 0 ? 'danger' : 'success',
-                description: `Total de emergencias atendidas. Tiempo total acumulado: ${formatDuration(tiempoTotalEmergencias)}`,
-                icon: '🔥',
-                subtitle: `${formatDuration(tiempoTotalEmergencias)} total`
-            },
-            {
-                title: 'Tiempo Promedio por Emergencia',
-                value: numEmergencias > 0 ? formatDuration(tiempoPromedioIncidencia) : '00:00:00',
-                category: 'warning',
-                description: `Tiempo promedio que se tarda en atender cada emergencia. Calculado desde ${numEmergencias} emergencia(s).`,
-                icon: '⏱️',
-                subtitle: `Promedio de ${numEmergencias} emergencia(s)`
-            },
-            {
-                title: 'Total de Sesiones',
-                value: data?.summary?.totalSessions || 0,
-                category: 'info',
-                description: 'Número total de sesiones operativas registradas en el período seleccionado.',
-                icon: '📊',
-                subtitle: `${formatDuration(data?.summary?.totalDuration || 0)} total`
-            },
-            {
-                title: 'Duración Total',
-                value: formatDuration(data?.summary?.totalDuration || 0),
-                category: 'info',
-                description: 'Tiempo total acumulado de todas las sesiones operativas.',
-                icon: '🕐',
-                subtitle: `${data?.summary?.totalSessions || 0} sesión(es)`
-            }
-        ];
-
-        // Tabla de distribución por estado (TODOS los estados)
-        const stateRows = statesInData.map(state => {
-            const stats = data?.summary?.byState?.[state];
-            if (!stats) return null;
-            return [
-                stateNames[state] || state,
-                formatDuration(stats.duration),
-                formatPercentage(stats.percentage, { decimals: 1 }),
-                stats.count.toString()
-            ];
-        }).filter(row => row !== null) as string[][];
-
-        const tables: EnhancedTableData[] = [];
-
-        if (stateRows.length > 0) {
-            tables.push({
-                title: 'Distribución Completa por Estado',
-                subtitle: 'Todos los estados operacionales registrados',
-                headers: ['Estado', 'Duración Total', '% del Tiempo', 'Número de Eventos'],
-                rows: stateRows, // Siempre incluir todos los estados
-                columnWidths: [35, 25, 20, 20]
-            });
-        }
-
-        // Tabla de distribución temporal (si hay datos)
-        if (hasTimeDistribution && data?.timeDistribution && options.includeCharts !== false) {
-            const timeDistributionRows = data.timeDistribution.map(d => {
-                const date = new Date(d.date);
-                const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' });
-                return [
-                    dateStr,
-                    d.parque ? formatDuration(d.parque * 3600) : '00:00:00',
-                    d.taller ? formatDuration(d.taller * 3600) : '00:00:00',
-                    d.emergencia ? formatDuration(d.emergencia * 3600) : '00:00:00',
-                    d.incendio ? formatDuration(d.incendio * 3600) : '00:00:00',
-                    d.regreso ? formatDuration(d.regreso * 3600) : '00:00:00'
-                ];
-            });
-
-            tables.push({
-                title: 'Evolución Temporal de Estados',
-                subtitle: 'Distribución diaria de tiempos por estado',
-                headers: ['Fecha', 'Parque', 'Taller', 'Emergencia', 'Incendio', 'Fuera Parque'],
-                rows: timeDistributionRows,
-                columnWidths: [20, 16, 16, 16, 16, 16]
-            });
-        }
-
-        // Incluir gráficas si la opción no está desactivada (por defecto sí)
-        const charts: any[] = [];
-        if (options.includeCharts !== false) {
-            try {
-                // Capturar gráfica de pastel
-                const pieChartImage = await captureElementEnhanced('estados-pie-chart-canvas', 2);
-                if (pieChartImage) {
-                    charts.push({
-                        type: 'pie',
-                        title: 'Distribución por Estado',
-                        subtitle: 'Porcentaje de tiempo en cada estado operacional',
-                        image: pieChartImage
-                    });
-                }
-
-                // Capturar gráfica de barras
-                const barChartImage = await captureElementEnhanced('estados-bar-chart-canvas', 2);
-                if (barChartImage) {
-                    charts.push({
-                        type: 'bar',
-                        title: 'Evolución Temporal',
-                        subtitle: 'Distribución temporal de estados por día',
-                        image: barChartImage
-                    });
-                }
-            } catch (error) {
-                logger.warn('Error capturando gráficas para PDF', { error });
-            }
-        }
-
-        // Secciones de análisis
-        const sections: PDFSection[] = [
-            {
-                title: 'Resumen Ejecutivo',
-                type: 'analysis',
-                content: `El sistema registró ${data?.summary?.totalSessions || 0} sesiones operativas con una duración total de ${formatDuration(data?.summary?.totalDuration || 0)}. Se atendieron ${numEmergencias} emergencias con un tiempo promedio de ${formatDuration(tiempoPromedioIncidencia)} por incidencia.`
-            },
-            {
-                title: 'Distribución de Estados',
-                type: 'list',
-                content: statesInData.map(state => {
-                    const stats = data?.summary?.byState?.[state];
-                    if (!stats) return '';
-                    return `${stateNames[state]}: ${formatDuration(stats.duration)} (${formatPercentage(stats.percentage, { decimals: 1 })}) - ${stats.count} evento(s)`;
-                }).filter(item => item !== '')
-            }
-        ];
-
-        const vehicleFilterLabel = formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize);
-        return {
-            tabName: 'Estados y Tiempos',
-            tabIndex: 0,
-            subtitle: `Generado: ${new Date().toLocaleString('es-ES')}`,
-            description: 'Análisis completo de estados operacionales y tiempos de la flota. Incluye distribución por estados, evolución temporal y métricas de emergencias.',
-            kpis,
-            sections,
-            tables,
-            charts,
-            filters: {
-                vehicle: vehicleFilterLabel,
-                dateRange: filters.dateRange?.start && filters.dateRange?.end
-                    ? { start: new Date(filters.dateRange.start).toLocaleDateString('es-ES'), end: new Date(filters.dateRange.end).toLocaleDateString('es-ES') }
-                    : undefined
-            }
-        };
-    }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, captureElementEnhanced, emergenciasState, filters.vehicles, filters.dateRange, vehicles, anonymize]);
-
-    // Registrar función de exportación en el contexto
+    // Registrar función de exportación v2 en el contexto
     useEffect(() => {
         const handleExport = async () => {
-            const exportOptions = getOptions();
             setContextExporting(true);
             try {
-                const exportData = await buildEstadosTiemposExportData(exportOptions);
-                exportData.exportOptions = exportOptions;
-                await exportEnhancedTabToPDF(exportData);
-                logger.info('PDF de estados y tiempos exportado exitosamente');
+                logger.info('Exportando PDF v2 de estados y tiempos');
+                await exportV2PDF('dashboard');
+                logger.info('PDF v2 de estados y tiempos exportado exitosamente');
             } catch (error) {
-                logger.error('Error exportando PDF de estados y tiempos', { error });
+                logger.error('Error exportando PDF v2 de estados y tiempos', { error });
                 toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
             } finally {
                 setContextExporting(false);
@@ -537,7 +354,7 @@ const EstadosYTiemposTab: React.FC = () => {
         return () => {
             unregisterExportFunction();
         };
-    }, [buildEstadosTiemposExportData, exportEnhancedTabToPDF, getOptions, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [exportV2PDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     if (loading) {
         return (
@@ -587,19 +404,15 @@ const EstadosYTiemposTab: React.FC = () => {
             overflow: 'auto'
         }} id="estados-tiempos-tab-content">
             <SelectedFiltersBar className="mb-4" />
-            {/* Botón Exportar PDF - Ahora usa la función registrada en el contexto */}
+            {/* Botón Exportar PDF v2 */}
             <div className="mb-4 flex justify-end">
                 <button
                     onClick={async () => {
-                        const exportOptions = getOptions();
                         setContextExporting(true);
                         try {
-                            const exportData = await buildEstadosTiemposExportData(exportOptions);
-                            exportData.exportOptions = exportOptions;
-                            await exportEnhancedTabToPDF(exportData);
-                            logger.info('PDF de estados y tiempos exportado exitosamente');
+                            await exportV2PDF('dashboard');
                         } catch (error) {
-                            logger.error('Error exportando PDF de estados y tiempos', { error });
+                            logger.error('Error exportando PDF v2 de estados y tiempos', { error });
                             toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
                         } finally {
                             setContextExporting(false);

@@ -1,11 +1,32 @@
 import { useCallback, useMemo, useState } from 'react';
 import { enhancedPDFExportService, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { pdfExportService, TabExportData } from '../services/pdfExportService';
+import { reportApi, ReportGenerationResult, MultiSessionReportOptions, ReportDateRange } from '../services/reportApiService';
 import { logger } from '../utils/logger';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from './useAuth';
 import { getVehicleDisplayName } from '../utils/displayNames';
 import { useGlobalFilters } from './useGlobalFilters';
+
+// ── V2 Report Type mapping ──
+export type V2ReportType = 'session' | 'comparison' | 'dashboard' | 'speed' | 'blackspots' | 'kpis' | 'events';
+
+const TAB_TO_REPORT_TYPE: Record<string, V2ReportType> = {
+    'Estados & Tiempos': 'dashboard',
+    'Estados y Tiempos': 'dashboard',
+    'Panel de Control': 'dashboard',
+    'Panel General': 'dashboard',
+    'Informe Diario Operativo': 'dashboard',
+    'Puntos Negros': 'blackspots',
+    'Puntos Negros - Zonas Críticas': 'blackspots',
+    'Análisis de Velocidad': 'speed',
+    'Tendencias KPIs': 'kpis',
+    'KPIs Avanzados': 'kpis',
+    'Reporte Geocercas + Rotativo + GPS': 'events',
+    'Eventos de Estabilidad': 'events',
+    'Claves Operacionales': 'dashboard',
+    'Geocercas': 'events',
+};
 
 const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[], anonymize = false) => {
     if (!selectedIds || selectedIds.length === 0) {
@@ -285,6 +306,135 @@ export const usePDFExport = () => {
         }
     }, []);
 
+    // ── V2 Backend PDF Engine methods ──
+
+    /**
+     * Builds the v2 multi-session options from global filters.
+     */
+    const buildV2Options = useCallback((): MultiSessionReportOptions => {
+        const opts: MultiSessionReportOptions = {};
+        if (filters.dateRange?.start && filters.dateRange?.end) {
+            opts.dateRange = {
+                from: filters.dateRange.start,
+                to: filters.dateRange.end,
+            } as ReportDateRange;
+        }
+        if (filters.vehicles?.length) {
+            opts.vehicleIds = filters.vehicles;
+        }
+        return opts;
+    }, [filters]);
+
+    /**
+     * Genera PDF v2 por tipo de informe (backend-only, sin jsPDF).
+     * Usa reportApi.generateAndDownload que genera + descarga en un solo paso.
+     */
+    const exportV2PDF = useCallback(async (
+        reportType: V2ReportType,
+        extraOptions?: Record<string, any>
+    ): Promise<ReportGenerationResult> => {
+        try {
+            setIsExporting(true);
+            setExportError(null);
+
+            const baseOptions = buildV2Options();
+            const options = { ...baseOptions, ...extraOptions };
+
+            logger.info('usePDFExport: generating v2 PDF', { reportType, options });
+
+            const result = await reportApi.generateAndDownload(reportType, options);
+
+            if (!result.success) {
+                throw new Error(result.error || 'Error desconocido al generar PDF v2');
+            }
+
+            logger.info('usePDFExport: v2 PDF generated and downloaded', { reportType });
+            return result;
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Error desconocido al exportar PDF v2';
+            setExportError(errorMessage);
+            logger.error('usePDFExport: v2 PDF export failed', { reportType, error });
+            throw error;
+        } finally {
+            setIsExporting(false);
+        }
+    }, [buildV2Options]);
+
+    /**
+     * Genera PDF de sesión individual via v2 backend.
+     */
+    const exportSessionPDF = useCallback(async (sessionId: string): Promise<ReportGenerationResult> => {
+        try {
+            setIsExporting(true);
+            setExportError(null);
+
+            logger.info('usePDFExport: generating session PDF v2', { sessionId });
+
+            const result = await reportApi.generateAndDownload('session', { sessionId });
+
+            if (!result.success) {
+                throw new Error(result.error || 'Error al generar PDF de sesión');
+            }
+
+            return result;
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Error desconocido al exportar sesión';
+            setExportError(errorMessage);
+            logger.error('usePDFExport: session PDF v2 failed', { sessionId, error });
+            throw error;
+        } finally {
+            setIsExporting(false);
+        }
+    }, []);
+
+    /**
+     * Genera PDF comparativo via v2 backend.
+     */
+    const exportComparisonPDF = useCallback(async (
+        sessionIdA: string,
+        sessionIdB: string
+    ): Promise<ReportGenerationResult> => {
+        try {
+            setIsExporting(true);
+            setExportError(null);
+
+            logger.info('usePDFExport: generating comparison PDF v2', { sessionIdA, sessionIdB });
+
+            const result = await reportApi.generateAndDownload('comparison', { sessionIdA, sessionIdB });
+
+            if (!result.success) {
+                throw new Error(result.error || 'Error al generar PDF comparativo');
+            }
+
+            return result;
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Error desconocido al exportar comparación';
+            setExportError(errorMessage);
+            logger.error('usePDFExport: comparison PDF v2 failed', { sessionIdA, sessionIdB, error });
+            throw error;
+        } finally {
+            setIsExporting(false);
+        }
+    }, []);
+
+    /**
+     * Resuelve tipo de informe v2 a partir de tabName y genera PDF.
+     * Útil para migrar exportEnhancedTabToPDF sin cambiar la estructura del caller.
+     */
+    const exportTabV2 = useCallback(async (
+        tabName: string,
+        extraOptions?: Record<string, any>
+    ): Promise<ReportGenerationResult> => {
+        const reportType = TAB_TO_REPORT_TYPE[tabName];
+        if (!reportType) {
+            const err = `Tab "${tabName}" no tiene mapeo a tipo de informe v2`;
+            logger.warn('usePDFExport: unmapped tab for v2', { tabName });
+            setExportError(err);
+            return { success: false, error: err };
+        }
+        return exportV2PDF(reportType, extraOptions);
+    }, [exportV2PDF]);
+
     return {
         isExporting,
         exportError,
@@ -294,10 +444,15 @@ export const usePDFExport = () => {
         captureElements,
         exportToCSV,
         exportToExcel,
-        // Nuevas funciones mejoradas
+        // Funciones legacy mejoradas (jsPDF client-side)
         exportEnhancedTabToPDF,
         captureElementEnhanced,
         exportVehicleReport,
-        exportRouteReport
+        exportRouteReport,
+        // ── V2 Backend PDF Engine ──
+        exportV2PDF,
+        exportSessionPDF,
+        exportComparisonPDF,
+        exportTabV2,
     };
 };
