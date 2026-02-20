@@ -2847,7 +2847,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             className="space-y-0"
             id="sesiones-tab-content"
             {...(isFormacionVisorPage ? { 'data-tour': 'formacion-timeline' } : {})}
-            style={{ padding: '8px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}
+            style={{ padding: '2px 0 0 0', margin: 0, backgroundColor: 'transparent', minHeight: '100%' }}
         >
             {/* Espacio superior para que el botón Vista Básica/Avanzada no se corte con la barra de filtros/tabs */}
             <div>
@@ -2862,7 +2862,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         mt: 0.5,
                         mb: 0.5,
                         mx: 0,
-                        borderRadius: 1,
+                        borderRadius: 0.5,
                         border: '1px solid #e5e7eb',
                         backgroundColor: '#ffffff'
                     }}>

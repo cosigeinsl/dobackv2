@@ -13,7 +13,7 @@ import { SessionsAndRoutesView } from '../../components/sessions/SessionsAndRout
 
 export const VisorFormacionPage: React.FC = () => {
     return (
-        <div className="min-h-full w-full max-w-full bg-slate-50 py-4 px-2 m-0 sm:px-3">
+        <div className="min-h-full w-full max-w-full bg-slate-50 py-0 px-0 m-0">
             <SessionsAndRoutesView />
         </div>
     );

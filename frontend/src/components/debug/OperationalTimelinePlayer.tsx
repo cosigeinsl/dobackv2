@@ -1079,7 +1079,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 }
             }}>
                 {/* 🔵 COLUMNA IZQUIERDA: Controles + Timeline + Datos (ocupa todo si hideMap=true) */}
-                <Grid item xs={12} sx={{
+                <Grid item sx={{
                     p: 0,
                     m: 0,
                     display: 'flex',
@@ -1354,7 +1354,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
 
                 {/* 🟢 COLUMNA DERECHA: Stabilometre + Mapa (oculto si hideMap=true) */}
                 {!hideMap && (
-                    <Grid item xs={12} sx={{
+                    <Grid item sx={{
                         p: 0,
                         m: 0,
                         display: 'flex',
