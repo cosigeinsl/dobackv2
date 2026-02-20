@@ -61,6 +61,7 @@ import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { apiService } from '../../services/api';
 import { enhancedPDFExportService, type EnhancedTabExportData, type EnhancedKPIData, type EnhancedTableData, type PDFSection } from '../../services/enhancedPDFExportService';
+import { reportApi } from '../../services/reportApiService';
 import { logger } from '../../utils/logger';
 
 interface CaseStudy {
@@ -271,7 +272,7 @@ export const CasosEstudioPage: React.FC = () => {
         favorites: cases.filter(c => c.isFavorite).length
     }), [cases]);
 
-    // Registrar función de exportación PDF para GlobalFiltersBar
+    // Registrar función de exportación PDF para GlobalFiltersBar (v2 backend)
     const handleExportPDF = useCallback(async () => {
         if (filteredCases.length === 0) {
             logger.warn('Casos de Estudio: no hay casos para exportar PDF');
@@ -279,52 +280,18 @@ export const CasosEstudioPage: React.FC = () => {
         }
         setIsExporting(true);
         try {
-            const kpis: EnhancedKPIData[] = [
-                { title: 'Total de casos', value: stats.total, description: 'Casos en la biblioteca', icon: '📚', category: 'info' },
-                { title: 'Buenas prácticas', value: stats.buenaPractica, description: 'Casos tipo buena práctica', icon: '✅', category: 'success' },
-                { title: 'Errores comunes', value: stats.errorComun, description: 'Casos tipo error común', icon: '⚠️', category: 'warning' },
-                { title: 'Casos críticos', value: stats.casoCritico, description: 'Casos tipo crítico', icon: '🚨', category: 'danger' },
-                { title: 'Favoritos', value: stats.favorites, description: 'Casos marcados como favoritos', icon: '⭐', category: 'info' }
-            ];
-            const tableRows = filteredCases.slice(0, 50).map((c) => [
-                c.title || 'Sin título',
-                typeConfig[c.type]?.label || c.type,
-                c.vehicleName || c.vehicleId || 'N/A',
-                c.sessionDate ? new Date(c.sessionDate).toLocaleDateString('es-ES') : 'N/A',
-                c.score !== undefined ? String(c.score) : '—',
-                (c.tags || []).slice(0, 3).join(', ') || '—'
-            ]);
-            const tables: EnhancedTableData[] = [{
-                title: 'Listado de casos de estudio',
-                headers: ['Título', 'Tipo', 'Vehículo', 'Fecha', 'Puntuación', 'Etiquetas'],
-                rows: tableRows,
-                footerText: `Mostrando ${Math.min(50, filteredCases.length)} de ${filteredCases.length} casos`,
-                columnWidths: [60, 35, 40, 30, 20, 55]
-            }];
-            const sections: PDFSection[] = [{
-                title: 'Resumen ejecutivo',
-                type: 'analysis',
-                content: `La biblioteca contiene ${stats.total} casos de estudio: ${stats.buenaPractica} buenas prácticas, ${stats.errorComun} errores comunes y ${stats.casoCritico} casos críticos. ${stats.favorites} casos están marcados como favoritos.`
-            }];
-            const exportData: EnhancedTabExportData = {
-                tabName: 'Casos de Estudio',
-                tabIndex: 0,
-                subtitle: `Generado: ${new Date().toLocaleString('es-ES')}`,
-                description: 'Biblioteca de casos de estudio para formación.',
-                kpis,
-                sections,
-                tables,
-                filters: { vehicle: undefined, dateRange: undefined }
-            };
-            await enhancedPDFExportService.generateEnhancedTabPDF(exportData);
-            logger.info('PDF de Casos de Estudio generado exitosamente');
+            const result = await reportApi.generateAndDownload('dashboard', {});
+            if (!result.success) {
+                throw new Error(result.error || 'Error exportando casos de estudio a PDF');
+            }
+            logger.info('PDF de Casos de Estudio generado exitosamente via v2');
         } catch (err) {
             logger.error('Error generando PDF de Casos de Estudio', { error: err });
             throw err;
         } finally {
             setIsExporting(false);
         }
-    }, [filteredCases, stats, setIsExporting]);
+    }, [filteredCases, setIsExporting]);
 
     useEffect(() => {
         registerExportFunction(handleExportPDF);
