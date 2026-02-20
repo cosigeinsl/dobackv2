@@ -175,3 +175,10 @@ docker-compose.yml.*
 .env.backup.*
 backups/
 deploy/version.env
+
+# Claude local workspace
+.claude/worktrees/
+.claude/cache/
+.claude/logs/
+.claude/tmp/
+.claude/**/.DS_Store
