@@ -1934,38 +1934,6 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         });
     }, [routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, eventDisplayMode, timelineData]);
 
-    const handleExportPDFV2 = useCallback(async () => {
-        if (!selectedSessionId) {
-            toast.error('Selecciona una sesión para exportar PDFV2');
-            return;
-        }
-
-        setExportingPDF(true);
-        try {
-            const result = await PDFExportService.exportPdfV2Session(selectedSessionId);
-            if (!result.success || !result.blob || !result.filename) {
-                throw new Error(result.error || 'No se pudo generar PDFV2');
-            }
-
-            PDFExportService.downloadPdfResult(result);
-            setSnackbar({
-                open: true,
-                message: 'PDFV2 exportado exitosamente',
-                severity: 'success'
-            });
-        } catch (error: any) {
-            logger.error('Error exportando PDFV2 desde visor', { error, selectedSessionId });
-            setSnackbar({
-                open: true,
-                message: error?.message || 'Error al exportar PDFV2',
-                severity: 'error'
-            });
-        } finally {
-            setExportingPDF(false);
-        }
-    }, [selectedSessionId]);
-
-
     // ✅ CORRECCIÓN: Registrar función de exportación en el contexto para el modal
     useEffect(() => {
         const handleExport = async () => {
@@ -2326,12 +2294,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
 
         registerExportFunction(handleExport);
-        registerExportFunctionV2(handleExportPDFV2);
         return () => {
             unregisterExportFunction();
-            unregisterExportFunctionV2();
         };
-    }, [registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
+    }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
 
