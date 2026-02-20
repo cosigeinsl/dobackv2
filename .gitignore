@@ -177,6 +177,7 @@ backups/
 deploy/version.env
 
 # Claude local workspace
+.claude/
 .claude/worktrees/
 .claude/cache/
 .claude/logs/
