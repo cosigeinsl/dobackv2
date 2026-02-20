@@ -1,5 +1,6 @@
 import React from 'react';
 import { toast } from 'react-hot-toast';
+import { reportApi } from '../../services/reportApiService';
 import { logger } from '../../utils/logger';
 
 // Tipos
@@ -429,19 +430,21 @@ export class SpeedPDFGenerator {
     }
 }
 
-// Hook para usar la exportación de PDF
+// Hook para usar la exportación de PDF (v2 backend)
 export const useSpeedPDFExport = () => {
     const exportPDF = async (
-        events: SpeedEvent[],
-        filters: SpeedFilters,
-        metrics: SpeedMetrics
+        _events: SpeedEvent[],
+        _filters: SpeedFilters,
+        _metrics: SpeedMetrics
     ) => {
         try {
-            const generator = new SpeedPDFGenerator(events, filters, metrics);
-            await generator.exportToPDF();
+            const result = await reportApi.generateAndDownload('speed', {});
+            if (!result.success) {
+                throw new Error(result.error || 'Error exportando PDF de velocidad');
+            }
             toast.success('PDF exportado correctamente');
         } catch (error: any) {
-            logger.error('Error en exportación PDF:', error);
+            logger.error('Error en exportación PDF v2:', error);
             toast.error('Error exportando PDF: ' + error.message);
         }
     };
@@ -449,7 +452,7 @@ export const useSpeedPDFExport = () => {
     return { exportPDF };
 };
 
-// Componente para botón de exportación
+// Componente para botón de exportación (v2 backend)
 export const SpeedPDFExportButton: React.FC<SpeedPDFExportProps> = ({
     events,
     filters,

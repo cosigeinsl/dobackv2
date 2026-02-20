@@ -344,7 +344,7 @@ export class ReportDataCollector {
             },
             include: { Vehicle: { select: { id: true, name: true } } },
             orderBy: { startTime: 'desc' },
-            take: PDF_SESSION_LIMITS.MAX_SESSIONS_FROM_DB,
+            take: PDF_SESSION_LIMITS.MAX_SESSIONS_FROM_DB ?? 500,
         });
 
         if (sessions.length === 0) {

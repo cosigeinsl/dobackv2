@@ -256,8 +256,8 @@ export const GeofencesReportTab: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     
-    // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
+    // Hook para exportación PDF v2
+    const { exportV2PDF, isExporting } = usePDFExport();
     const [selectedVehicleId, setSelectedVehicleId] = useState<string | null>(null);
     const [selectedSessionId, setSelectedSessionId] = useState<SessionKey>('all');
     const [activeKeys, setActiveKeys] = useState<Set<string>>(() => new Set(KEY_OPTIONS.map((option) => option.key)));
@@ -821,15 +821,9 @@ export const GeofencesReportTab: React.FC = () => {
                             <span className="ml-2 font-semibold text-slate-500">Schema v{schemaVersion}</span>
                         </p>
                     </div>
-                    {/* Botón Exportar PDF */}
+                    {/* Botón Exportar PDF v2 */}
                     <button
-                        onClick={() => exportEnhancedTabToPDF({
-                            tabName: 'Reporte Geocercas + Rotativo + GPS',
-                            tabIndex: 0,
-                            kpis: [],
-                            subtitle: `Generado: ${new Date(report.generadoEn).toLocaleString('es-ES')} · Schema v${schemaVersion}`,
-                            description: `Vehículo: ${selectedVehicle?.vehicleName ?? selectedVehicleId ?? 'Todos'} · Sesión: ${selectedSessionId !== 'all' ? formatSessionLabel(selectedSessionId, selectedSession) : 'Todas las sesiones'}`
-                        })}
+                        onClick={() => exportV2PDF('events')}
                         disabled={isExporting || loading || !report}
                         className="flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium text-white bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     >

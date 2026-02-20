@@ -28,7 +28,7 @@ interface DashboardReportsTabProps {
 
 export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ className = '' }) => {
     const { user } = useAuth();
-    const { exportFullDashboard, isExporting } = usePDFExport();
+    const { exportV2PDF, isExporting } = usePDFExport();
 
     const [reports, setReports] = useState<ReportTemplate[]>([
         {
@@ -214,7 +214,7 @@ export const DashboardReportsTab: React.FC<DashboardReportsTabProps> = ({ classN
                     </div>
                     <div className="flex space-x-3">
                         <button
-                            onClick={() => exportFullDashboard([])}
+                            onClick={() => exportV2PDF('dashboard')}
                             disabled={isExporting}
                             className="flex items-center space-x-2 bg-blue-600 text-white px-4 py-2 rounded-lg disabled:opacity-50 disabled:cursor-not-allowed"
                         >

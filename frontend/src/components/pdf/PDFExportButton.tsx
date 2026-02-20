@@ -13,7 +13,7 @@ import Menu from '@mui/material/Menu';
 import MenuItem from '@mui/material/MenuItem';
 import Tooltip from '@mui/material/Tooltip';
 import React from 'react';
-import { usePDFExport } from '../../hooks/usePDFExport';
+import { usePDFExport, V2ReportType } from '../../hooks/usePDFExport';
 import { PDFExportOptions } from '../../services/pdfExport';
 
 export interface PDFExportButtonProps {
@@ -67,24 +67,26 @@ export const PDFExportButton: React.FC<PDFExportButtonProps> = ({
     const [anchorEl, setAnchorEl] = React.useState<null | HTMLElement>(null);
     const open = Boolean(anchorEl);
 
+    const EXPORT_TYPE_TO_V2: Record<string, V2ReportType> = {
+        dashboard: 'dashboard',
+        telemetry: 'dashboard',
+        stability: 'events',
+        speed: 'speed',
+        events: 'events',
+        kpis: 'kpis',
+    };
+
     const {
         isExporting,
         exportError,
-        exportFullDashboard,
-        exportTabToPDF
+        exportV2PDF,
     } = usePDFExport();
 
     const handleExport = async () => {
         onExportStart?.();
         try {
-            switch (exportType) {
-                case 'dashboard':
-                    await exportFullDashboard([]);
-                    break;
-                default:
-                    await exportTabToPDF({ tabName: exportType, tabIndex: 0, kpis: [], filters: {} });
-                    break;
-            }
+            const v2Type = EXPORT_TYPE_TO_V2[exportType] || 'dashboard';
+            await exportV2PDF(v2Type);
             onExportComplete?.('export.pdf');
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error en la exportación';
