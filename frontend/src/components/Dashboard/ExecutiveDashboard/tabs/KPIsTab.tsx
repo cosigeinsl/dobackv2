@@ -449,10 +449,9 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         enabled: !!user?.organizationId
     });
 
-    // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, captureElementEnhanced } = usePDFExport();
+    // Hook para exportación PDF v2
+    const { exportV2PDF } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
-    const { getOptions } = usePDFExportOptions();
 
     // ✅ OPTIMIZACIÓN: Memoizar velocidad promedio
     const avgSpeed = useMemo(() => (activity as any)?.average_speed || 0, [activity]);
@@ -700,27 +699,16 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         }
     }), []);
 
-    // Registrar función de exportar en el contexto
+    // Registrar función de exportar v2 en el contexto
     useEffect(() => {
         const handleExport = async () => {
-            const exportOptions = getOptions();
             setContextExporting(true);
             try {
-                const exportData = await buildKPIsExportData(
-                    activity as ActivityMetrics | undefined,
-                    avgSpeed,
-                    states as StatesSummary | undefined,
-                    stabilityNormalized,
-                    exportOptions,
-                    captureElementEnhanced,
-                    anonymize
-                );
-                // ✅ CORRECCIÓN: Pasar opciones de exportación al exportData
-                exportData.exportOptions = exportOptions;
-                await exportEnhancedTabToPDF(exportData);
-                logger.info('PDF de KPIs ejecutivos exportado exitosamente');
+                logger.info('Exportando PDF v2 de KPIs ejecutivos');
+                await exportV2PDF('kpis');
+                logger.info('PDF v2 de KPIs ejecutivos exportado exitosamente');
             } catch (error) {
-                logger.error('Error exportando PDF de KPIs ejecutivos', { error });
+                logger.error('Error exportando PDF v2 de KPIs ejecutivos', { error });
                 toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
             } finally {
                 setContextExporting(false);
@@ -731,7 +719,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         return () => {
             unregisterExportFunction();
         };
-    }, [activity, states, stabilityNormalized, avgSpeed, anonymize, getOptions, exportEnhancedTabToPDF, captureElementEnhanced, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [exportV2PDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {

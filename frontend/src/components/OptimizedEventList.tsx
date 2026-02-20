@@ -15,13 +15,12 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { saveAs } from 'file-saver';
-import jsPDF from 'jspdf';
-import 'jspdf-autotable';
 import Papa from 'papaparse';
 import React, { useMemo, useState } from 'react';
 import { FixedSizeList as List } from 'react-window';
 import * as XLSX from 'xlsx';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
+import { reportApi } from '../services/reportApiService';
 
 interface OptimizedEventListProps {
     events: StabilityIndexEvent[];
@@ -203,31 +202,16 @@ export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
         const blob = new Blob([excelBuffer], { type: 'application/octet-stream' });
         saveAs(blob, 'eventos.xlsx');
     };
-    // Exportar PDF
-    const handleExportPDF = () => {
-        const doc = new jsPDF();
-        const columns = [
-            { header: 'Fecha', dataKey: 'timestamp' },
-            { header: 'Tipo', dataKey: 'tipos' },
-            { header: 'Severidad', dataKey: 'level' },
-            { header: 'Vehículo', dataKey: 'vehicleId' },
-            { header: 'Parque', dataKey: 'parkId' },
-            { header: 'SI', dataKey: 'perc' },
-            { header: 'Velocidad', dataKey: 'can.vehicleSpeed' },
-            { header: 'RPM', dataKey: 'can.engineRPM' },
-        ];
-        const rows = exportData.map(ev => ({
-            timestamp: new Date(ev.timestamp).toLocaleString(),
-            tipos: ev.tipos?.join(', '),
-            level: ev.level,
-            vehicleId: ev.vehicleId,
-            parkId: ev.parkId,
-            perc: ev.perc,
-            'can.vehicleSpeed': ev.can?.vehicleSpeed,
-            'can.engineRPM': ev.can?.engineRPM
-        }));
-        (doc as any).autoTable({ columns, body: rows });
-        doc.save('eventos.pdf');
+    // Exportar PDF via v2 backend
+    const handleExportPDF = async () => {
+        try {
+            const result = await reportApi.generateAndDownload('events', {});
+            if (!result.success) {
+                throw new Error(result.error || 'Error exportando eventos a PDF');
+            }
+        } catch (err) {
+            console.error('Error exportando eventos a PDF v2', err);
+        }
     };
 
     // Opciones de tipo/severidad
