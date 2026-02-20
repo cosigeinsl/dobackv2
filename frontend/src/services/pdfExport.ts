@@ -135,6 +135,83 @@ export class PDFExportService {
         }
     }
 
+
+    static async exportPdfV2Session(sessionId: string): Promise<PDFExportResult> {
+        try {
+            logger.info('Exportando PDFV2 de sesion', { sessionId });
+
+            const response = await apiService.post(`/api/pdf-v2/session/${sessionId}`, {}, {
+                responseType: 'blob'
+            });
+
+            if (response.success && response.data) {
+                const blob = response.data as Blob;
+                const fileName = `pdfv2-sesion-${sessionId}-${new Date().toISOString().split('T')[0]}.pdf`;
+
+                return {
+                    success: true,
+                    data: blob,
+                    fileName
+                };
+            }
+
+            throw new Error('No se pudo generar el PDFV2 de sesion');
+        } catch (error) {
+            logger.error('Error exportando PDFV2 de sesion', { error, sessionId });
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : 'Error desconocido'
+            };
+        }
+    }
+
+    static async exportPdfV2Comparator(sessionAId: string, sessionBId: string): Promise<PDFExportResult> {
+        try {
+            logger.info('Exportando PDFV2 comparador', { sessionAId, sessionBId });
+
+            const response = await apiService.post('/api/pdf-v2/comparator', {
+                sessionAId,
+                sessionBId
+            }, {
+                responseType: 'blob'
+            });
+
+            if (response.success && response.data) {
+                const blob = response.data as Blob;
+                const fileName = `pdfv2-comparador-${sessionAId}-vs-${sessionBId}-${new Date().toISOString().split('T')[0]}.pdf`;
+
+                return {
+                    success: true,
+                    data: blob,
+                    fileName
+                };
+            }
+
+            throw new Error('No se pudo generar el PDFV2 comparador');
+        } catch (error) {
+            logger.error('Error exportando PDFV2 comparador', { error, sessionAId, sessionBId });
+            return {
+                success: false,
+                error: error instanceof Error ? error.message : 'Error desconocido'
+            };
+        }
+    }
+
+    static downloadPdfResult(result: PDFExportResult): void {
+        if (!result.success || !result.data) {
+            throw new Error(result.error || 'Resultado de exportacion invalido');
+        }
+
+        const url = window.URL.createObjectURL(result.data);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = result.fileName || `reporte-${Date.now()}.pdf`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.URL.revokeObjectURL(url);
+    }
+
     /**
      * Exporta análisis de velocidad a PDF
      */

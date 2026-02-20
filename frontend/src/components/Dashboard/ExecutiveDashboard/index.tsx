@@ -1,10 +1,12 @@
 import { ChartBarIcon } from '@heroicons/react/24/outline';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getOrganizationId } from '../../../config/organization';
 import { useAuth } from '../../../hooks/useAuth';
 import { useGlobalFilters } from '../../../hooks/useGlobalFilters';
 import { logger } from '../../../utils/logger';
 import { useRouteExportFunction } from '../../../hooks/useRouteExportFunction';
+import { PDFExportService } from '../../../services/pdfExport';
 import { Button } from '../../ui/Button';
 import { useDashboardExport } from './hooks/useDashboardExport';
 import { useDashboardMaps } from './hooks/useDashboardMaps';
@@ -132,6 +134,31 @@ export const ExecutiveDashboard: React.FC = () => {
         );
     }
 
+
+
+    const handleExportPDFV2 = useCallback(async () => {
+        if (activeTab === 4 && selectedSessionData?.session?.id) {
+            try {
+                const result = await PDFExportService.exportPdfV2Session(selectedSessionData.session.id);
+                if (!result.success || !result.blob || !result.filename) {
+                    throw new Error(result.error || 'No se pudo generar PDFV2');
+                }
+
+                PDFExportService.downloadPdfResult(result);
+                logger.info('Dashboard ejecutivo: PDFV2 exportado', {
+                    tab: activeTab,
+                    sessionId: selectedSessionData.session.id
+                });
+                return;
+            } catch (err) {
+                logger.error('Dashboard ejecutivo: error exportando PDFV2', { error: err, tab: activeTab });
+            }
+        }
+
+        logger.warn('Dashboard ejecutivo: PDFV2 no disponible para tab actual, usando exportación estándar', { tab: activeTab });
+        await handleExport();
+    }, [activeTab, selectedSessionData, handleExport]);
+
     const tabs = [
         { id: 0, name: 'Panel General', icon: ChartBarIcon },
         { id: 1, name: 'Puntos Negros', icon: ChartBarIcon },
@@ -162,18 +189,30 @@ export const ExecutiveDashboard: React.FC = () => {
                         ))}
                     </div>
 
-                    {/* Botón exportar */}
-                    <Button
-                        onClick={handleExport}
-                        variant="primary"
-                        size="sm"
-                        disabled={exporting}
-                        className="flex items-center gap-2"
-                    >
-                        <ChartBarIcon className="h-4 w-4" />
-                        {exporting ? 'GENERANDO...' :
-                            activeTab === 4 ? 'EXPORTAR RECORRIDO' : 'EXPORTAR PDF'}
-                    </Button>
+                    {/* Botones exportar */}
+                    <div className="flex items-center gap-2">
+                        <Button
+                            onClick={handleExportPDFV2}
+                            variant="secondary"
+                            size="sm"
+                            disabled={exporting || (activeTab === 4 && !selectedSessionData?.session?.id)}
+                            className="flex items-center gap-2"
+                        >
+                            <AutoAwesomeIcon sx={{ fontSize: 16 }} />
+                            {exporting ? 'GENERANDO...' : 'PDF NUEVO'}
+                        </Button>
+                        <Button
+                            onClick={handleExport}
+                            variant="primary"
+                            size="sm"
+                            disabled={exporting}
+                            className="flex items-center gap-2"
+                        >
+                            <ChartBarIcon className="h-4 w-4" />
+                            {exporting ? 'GENERANDO...' :
+                                activeTab === 4 ? 'EXPORTAR RECORRIDO' : 'EXPORTAR PDF'}
+                        </Button>
+                    </div>
                 </div>
 
                 {exportError && (
