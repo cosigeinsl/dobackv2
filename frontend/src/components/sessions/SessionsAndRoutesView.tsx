@@ -2860,7 +2860,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         p: 1,
                         mt: 0.5,
                         mb: 0.5,
-                        mx: 0.5,
+                        mx: 0,
                         borderRadius: 1,
                         border: '1px solid #e5e7eb',
                         backgroundColor: '#ffffff'
@@ -2873,7 +2873,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 Mostrando {((page - 1) * limit) + 1} - {Math.min(page * limit, pagination.total || sessions.length)} de {pagination.total || sessions.length} sesiones
                             </Typography>
                         </Box>
-                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                             <Button
                                 size="small"
                                 variant="outlined"
@@ -2912,7 +2912,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         <Alert
                             severity="warning"
                             sx={{
-                                mx: 1,
+                                mx: 0,
                                 mb: 1,
                                 '&.MuiAlert-root': {
                                     borderLeft: 'none',
@@ -2954,7 +2954,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 borderRadius: 2,
                                 border: '1px solid',
                                 borderColor: 'warning.light',
-                                mx: 1,
+                                mx: 0,
                                 mt: 1
                             }}
                         >
@@ -2970,18 +2970,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     {/* Vista avanzada: layout en fila para que el 3D no se superponga al hacer scroll */}
                     {useAdvancedTimeline && selectedVehicleId && selectedDay && (
                         <Box sx={{
-                            minHeight: 'calc(100vh - 220px)',
+                            minHeight: 0,
                             height: 'auto',
                             display: 'grid',
                             gridTemplateColumns: { xs: '1fr', md: 'minmax(0, 1fr) 240px' },
-                            gap: 1,
+                            gap: 0.5,
                             overflow: 'visible',
                             alignItems: 'stretch',
                             width: '100%',
                             maxWidth: '100%'
                         }}>
                             {/* Columna principal: timeline + mapa - ocupa todo el espacio disponible */}
-                            <Box sx={{ minWidth: 0, minHeight: 'calc(100vh - 240px)', display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
+                            <Box sx={{ minWidth: 0, minHeight: 'calc(100vh - 300px)', display: 'flex', flexDirection: 'column', overflow: 'visible', width: '100%' }} data-tour="formacion-timeline">
                                 <DualTimelineViewer
                                     mode="single"
                                     preferMapWidth={true}
@@ -3096,7 +3096,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         sx={{
                                             width: { xs: '100%', md: 240 },
                                             flexShrink: 0,
-                                            p: 1,
+                                            p: 0.75,
+                                            overflow: 'hidden',
+                                            display: 'flex',
+                                            flexDirection: 'column',
+                                            alignItems: 'center',
                                             bgcolor: 'background.paper',
                                             borderRadius: 2,
                                             border: '1px solid',
@@ -3112,7 +3116,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                             yaw={vehicle3DData.yaw}
                                             speed={vehicle3DData.speed}
                                             acceleration={vehicle3DData.acceleration}
-                                            size="medium"
+                                            size="small"
                                             showValues={true}
                                             vehicleName={dailySummaries.find(s => s.vehicleId === selectedVehicleId)?.vehicleName ?? selectedVehicleId}
                                         />
@@ -3125,7 +3129,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
                 {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
-                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-graficas">
+                    <Box sx={{ mx: 0, my: 1 }} data-tour="formacion-graficas">
                         <Accordion
                             expanded={chartsExpanded}
                             onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
@@ -3181,7 +3185,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                 {/* ✅ Reporte narrativo del día (DESPUÉS de gráficas; el de antes de gráficas está quitado en DailyTimelineContainer) */}
                 {timelineData && timelineSessionIds.length > 0 && (
-                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-narrativas">
+                    <Box sx={{ mx: 0, my: 1 }} data-tour="formacion-narrativas">
                         <Accordion
                             expanded={narrativesExpanded}
                             onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
