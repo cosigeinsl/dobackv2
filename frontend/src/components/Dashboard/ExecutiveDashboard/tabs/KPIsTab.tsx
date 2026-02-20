@@ -716,8 +716,10 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         };
 
         registerExportFunction(handleExport);
+        registerExportFunctionV2(handleExport);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
     }, [exportV2PDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
 

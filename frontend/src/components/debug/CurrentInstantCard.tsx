@@ -15,7 +15,7 @@ import CarIcon from '@mui/icons-material/DirectionsCar';
 import HomeIcon from '@mui/icons-material/Home';
 import RotativoOnIcon from '@mui/icons-material/LightMode';
 import FireIcon from '@mui/icons-material/LocalFireDepartment';
-import GeofenceIcon from '@mui/icons-material/Map';
+import GeofenceIcon from '@mui/icons-material/Fence';
 import RotativoOffIcon from '@mui/icons-material/Nightlight';
 import SpeedIcon from '@mui/icons-material/Speed';
 import StabilityIcon from '@mui/icons-material/Warning';
@@ -23,6 +23,7 @@ import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
 import React from 'react';
+import { getEventStyle } from '../../utils/timeline/eventStyles';
 
 interface CurrentInstantCardProps {
     currentInstant: {
@@ -85,7 +86,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 p: '4px',
                 m: 0,
                 mb: '2px',
-                borderRadius: '6px',
+                borderRadius: '3px',
                 bgcolor: '#ffffff',
                 border: '1px solid #e5e7eb',
                 transition: 'all 0.2s ease',
@@ -96,7 +97,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             }}
         >
             {/* Estado Operativo */}
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.4, m: 0, p: 0, flexWrap: 'wrap' }}>
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.2, m: 0, p: 0, flexWrap: 'wrap' }}>
                 <Chip
                     icon={opKeyInfo.icon as React.ReactElement}
                     label={opKeyInfo.name}
@@ -148,7 +149,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                 display: 'flex',
                 flexDirection: 'column',
                 gap: 0.5,
-                p: '3px 0 0 0',
+                p: '2px 0 0 0',
                 m: 0,
                 mt: '3px',
                 borderTop: '1px solid #e5e7eb',
@@ -157,27 +158,25 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
             }}>
                 {/* Evento de Estabilidad */}
                 {eventsAtCurrent.stability && (
-                    <Box sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.3,
-                        p: '1px 2px',
-                        bgcolor: '#fee2e2',
-                        borderRadius: '4px',
-                        border: '1px solid #fecaca',
-                        animation: 'pulse 1.5s ease-in-out infinite',
-                        '@keyframes pulse': {
-                            '0%, 100%': { opacity: 1 },
-                            '50%': { opacity: 0.85 }
-                        }
-                    }}>
-                        <StabilityIcon sx={{ fontSize: '0.75rem', color: '#991b1b' }} />
+                    <Box
+                        className="timeline-event-pulse"
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.3,
+                            p: '1px 2px',
+                            bgcolor: getEventStyle('stability', eventsAtCurrent.stability.severidad).bg,
+                            borderRadius: '4px',
+                            border: `1px solid ${getEventStyle('stability', eventsAtCurrent.stability.severidad).border}`
+                        }}
+                    >
+                        <StabilityIcon sx={{ fontSize: '0.75rem', color: getEventStyle('stability', eventsAtCurrent.stability.severidad).text }} />
                         <Typography
                             variant="caption"
                             sx={{
                                 fontSize: '0.7rem',
                                 fontWeight: 600,
-                                color: '#991b1b',
+                                color: getEventStyle('stability', eventsAtCurrent.stability.severidad).text,
                                 lineHeight: 1.1,
                                 flex: 1,
                                 minWidth: 0,
@@ -200,7 +199,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
                                 '& .MuiChip-label': { padding: '0 2px' }
                             }}
                         />
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#991b1b', fontFamily: 'monospace', lineHeight: 1 }}>
+                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: getEventStyle('stability', eventsAtCurrent.stability.severidad).text, fontFamily: 'monospace', lineHeight: 1 }}>
                             SI {(eventsAtCurrent.stability.si * 100).toFixed(0)}%
                         </Typography>
                     </Box>
@@ -208,25 +207,23 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
 
                 {/* Evento de Velocidad */}
                 {eventsAtCurrent.speed && (
-                    <Box sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.3,
-                        p: '1px 2px',
-                        bgcolor: '#fed7aa',
-                        borderRadius: '4px',
-                        border: '1px solid #fdba74',
-                        animation: 'pulse 1.5s ease-in-out infinite',
-                        '@keyframes pulse': {
-                            '0%, 100%': { opacity: 1 },
-                            '50%': { opacity: 0.85 }
-                        }
-                    }}>
-                        <SpeedIcon sx={{ fontSize: '0.75rem', color: '#9a3412' }} />
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#9a3412', lineHeight: 1 }}>
+                    <Box
+                        className="timeline-event-pulse"
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.3,
+                            p: '1px 2px',
+                            bgcolor: getEventStyle('speed').bg,
+                            borderRadius: '4px',
+                            border: `1px solid ${getEventStyle('speed').border}`
+                        }}
+                    >
+                        <SpeedIcon sx={{ fontSize: '0.75rem', color: getEventStyle('speed').text }} />
+                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: getEventStyle('speed').text, lineHeight: 1 }}>
                             Exceso de Velocidad
                         </Typography>
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: '#9a3412', fontFamily: 'monospace', lineHeight: 1, ml: 'auto' }}>
+                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: getEventStyle('speed').text, fontFamily: 'monospace', lineHeight: 1, ml: 'auto' }}>
                             +{eventsAtCurrent.speed.exceso.toFixed(0)} km/h
                         </Typography>
                     </Box>
@@ -234,29 +231,27 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
 
                 {/* Evento de Geocerca */}
                 {eventsAtCurrent.geofence && (
-                    <Box sx={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 0.3,
-                        p: '1px 2px',
-                        bgcolor: eventsAtCurrent.geofence.type === 'ENTER' ? '#d1fae5' : '#fee2e2',
-                        borderRadius: '4px',
-                        border: eventsAtCurrent.geofence.type === 'ENTER' ? '1px solid #a7f3d0' : '1px solid #fecaca',
-                        animation: 'pulse 1.5s ease-in-out infinite',
-                        '@keyframes pulse': {
-                            '0%, 100%': { opacity: 1 },
-                            '50%': { opacity: 0.85 }
-                        }
-                    }}>
-                        <GeofenceIcon sx={{ fontSize: '0.75rem', color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af' }} />
-                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af', lineHeight: 1 }}>
+                    <Box
+                        className="timeline-event-pulse"
+                        sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 0.3,
+                            p: '1px 2px',
+                            bgcolor: getEventStyle('geofence', undefined, eventsAtCurrent.geofence.type).bg,
+                            borderRadius: '4px',
+                            border: `1px solid ${getEventStyle('geofence', undefined, eventsAtCurrent.geofence.type).border}`
+                        }}
+                    >
+                        <GeofenceIcon sx={{ fontSize: '0.75rem', color: getEventStyle('geofence', undefined, eventsAtCurrent.geofence.type).text }} />
+                        <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: getEventStyle('geofence', undefined, eventsAtCurrent.geofence.type).text, lineHeight: 1 }}>
                             {eventsAtCurrent.geofence.type === 'ENTER' ? 'Entrada' : 'Salida'}
                         </Typography>
                         <Typography
                             variant="caption"
                             sx={{
                                 fontSize: '0.7rem',
-                                color: eventsAtCurrent.geofence.type === 'ENTER' ? '#065f46' : '#1e40af',
+                                color: getEventStyle('geofence', undefined, eventsAtCurrent.geofence.type).text,
                                 lineHeight: 1.1,
                                 ml: 'auto',
                                 maxWidth: '58%',

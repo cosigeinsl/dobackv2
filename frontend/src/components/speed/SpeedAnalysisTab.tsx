@@ -494,8 +494,10 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         };
 
         registerExportFunction(exportHandler);
+        registerExportFunctionV2(exportHandler);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 

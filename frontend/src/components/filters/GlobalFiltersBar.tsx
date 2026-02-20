@@ -1,5 +1,6 @@
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import AssessmentIcon from '@mui/icons-material/Assessment';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import DeleteIcon from '@mui/icons-material/Delete';
 import PdfIcon from '@mui/icons-material/PictureAsPdf';
 import SaveIcon from '@mui/icons-material/Save';
@@ -27,6 +28,7 @@ import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { PickersDay, PickersDayProps } from '@mui/x-date-pickers/PickersDay';
 import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { toast } from 'react-hot-toast';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
@@ -116,7 +118,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     }, [vehicles, fireStations, hideParks]);
 
     // Hook para exportación PDF
-    const { exportPDF, isExporting } = usePDFExportContext();
+    const { exportPDF, exportPDFV2, hasExportFunctionV2, isExporting } = usePDFExportContext();
     const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
     const location = useLocation();
     const navigate = useNavigate();
@@ -884,7 +886,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                         logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
                                         setShowAdvancedExportModal(true);
                                     }}
-                                    disabled={isExporting}
+                                    disabled={isExporting || !hasExportFunctionV2}
                                     startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
                                     sx={{
                                         ...commonButtonStyles,
@@ -898,6 +900,40 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     }}
                                 >
                                     {isExporting ? '...' : 'PDF'}
+                                </Button>
+                            </Tooltip>
+                        )}
+
+                        {/* Botón PDF Nuevo (PDFV2) */}
+                        {!hidePDFButton && (
+                            <Tooltip title="Exportar reporte en PDF (Nuevo)">
+                                <Button
+                                    variant="contained"
+                                    size="small"
+                                    onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        logger.info('🟣 Botón PDF Nuevo clickeado');
+                                        if (!hasExportFunctionV2) {
+                                            toast.error('PDFV2 no disponible en esta pantalla');
+                                            return;
+                                        }
+                                        exportPDFV2();
+                                    }}
+                                    disabled={isExporting || !hasExportFunctionV2}
+                                    startIcon={<AutoAwesomeIcon sx={{ fontSize: '1rem' }} />}
+                                    sx={{
+                                        ...commonButtonStyles,
+                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
+                                        minWidth: isVisorBar ? 'auto' : '48px',
+                                        px: isVisorBar ? 1 : 1.5,
+                                        backgroundColor: '#7c3aed',
+                                        color: '#ffffff',
+                                        '&:hover': { backgroundColor: '#6d28d9' },
+                                        '&:disabled': { opacity: 0.5 }
+                                    }}
+                                >
+                                    {isExporting ? '...' : 'PDF Nuevo'}
                                 </Button>
                             </Tooltip>
                         )}

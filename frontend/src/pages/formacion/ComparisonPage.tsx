@@ -10,6 +10,7 @@
  */
 
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import AutoAwesomeIcon from '@mui/icons-material/AutoAwesome';
 import CompareIcon from '@mui/icons-material/CompareArrows';
 import Alert from '@mui/material/Alert';
 import AppBar from '@mui/material/AppBar';
@@ -219,6 +220,28 @@ export const ComparisonPage: React.FC = () => {
             setLoading(false);
         }
     }
+
+    const handleExportPdfV2 = async () => {
+        if (!sessionA?.sessionId || !sessionB?.sessionId) {
+            logger.warn('Comparador: faltan sesiones para exportar PDFV2');
+            return;
+        }
+
+        setIsExporting(true);
+        try {
+            const result = await PDFExportService.exportPdfV2Comparator(sessionA.sessionId, sessionB.sessionId);
+            if (!result.success) {
+                throw new Error(result.error || 'No se pudo generar PDFV2 comparador');
+            }
+
+            PDFExportService.downloadPdfResult(result);
+        } catch (err) {
+            logger.error('Comparador: error exportando PDFV2', { error: err });
+            setError(err instanceof Error ? err.message : 'Error exportando PDFV2 comparador');
+        } finally {
+            setIsExporting(false);
+        }
+    };
 
     const handleReset = () => {
         setVehicleIdB('');
@@ -502,31 +525,42 @@ export const ComparisonPage: React.FC = () => {
                         Comparador Dual
                     </Typography>
                     {bothSessionsReady && (
-                        <>
-                            <FormacionReportButton
-                                type="comparison"
-                                sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
-                                variant="outlined"
-                                size="small"
-                            />
-                            <Button
-                                variant="outlined"
-                                onClick={handleReset}
-                                sx={{
-                                    color: 'white',
-                                    borderColor: 'white',
-                                    fontSize: '0.75rem',
-                                    py: 0.25,
-                                    flexShrink: 0,
-                                    minWidth: 'auto',
-                                    px: 1,
-                                    ml: 1
-                                }}
-                                size="small"
-                            >
-                                Reset
-                            </Button>
-                        </>
+                        <FormacionReportButton
+                            type="comparison"
+                            sessionIds={[sessionA?.sessionId || '', sessionB?.sessionId || ''].filter(Boolean)}
+                            variant="outlined"
+                            size="small"
+                        />
+                    )}
+                    <Button
+                        variant="contained"
+                        color="secondary"
+                        startIcon={<AutoAwesomeIcon />}
+                        onClick={handleExportPdfV2}
+                        disabled={!bothSessionsReady}
+                        size="small"
+                        sx={{ ml: 1, py: 0.25, px: 1.25, fontSize: '0.75rem' }}
+                    >
+                        PDF Nuevo
+                    </Button>
+                    {bothSessionsReady && (
+                        <Button
+                            variant="outlined"
+                            onClick={handleReset}
+                            sx={{
+                                color: 'white',
+                                borderColor: 'white',
+                                fontSize: '0.75rem',
+                                py: 0.25,
+                                flexShrink: 0,
+                                minWidth: 'auto',
+                                px: 1,
+                                ml: 1
+                            }}
+                            size="small"
+                        >
+                            Reset
+                        </Button>
                     )}
                 </Toolbar>
             </AppBar>

@@ -535,8 +535,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         };
 
         registerExportFunction(exportHandler);
+        registerExportFunctionV2(exportHandler);
         return () => {
             unregisterExportFunction();
+            unregisterExportFunctionV2();
         };
     }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
 

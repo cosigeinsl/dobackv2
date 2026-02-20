@@ -671,7 +671,7 @@ export class ReportDataCollector {
         });
 
         const sessionIds = sessions.map(s => s.id);
-        const vehicleNameMap = new Map(sessions.map(s => [s.vehicleId, s.Vehicle.name]));
+        const vehicleNameMap = new Map<string, string>(sessions.map(s => [s.vehicleId, s.Vehicle.name]));
 
         const rawEvents = await prisma.stability_events.findMany({
             where: { session_id: { in: sessionIds } },
@@ -717,7 +717,7 @@ export class ReportDataCollector {
         const blackSpots: BlackSpot[] = rawSpots.map((spot, idx) => {
             const sevCounts = MetricsCalculator.countBySeverity(spot.events.map(e => e.severity));
             const typeSet = new Set(spot.events.map(e => e.type));
-            const vehSet = new Set(spot.events.map(e => vehicleNameMap.get(e.vehicleId) ?? ''));
+            const vehSet = new Set<string>(spot.events.map(e => vehicleNameMap.get(e.vehicleId) ?? ''));
             return {
                 lat: spot.lat,
                 lon: spot.lon,
