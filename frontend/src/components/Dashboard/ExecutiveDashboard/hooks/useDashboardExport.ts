@@ -214,7 +214,7 @@ type KeyAggregate = {
  * Hook personalizado para gestionar exportación de PDF del dashboard
  */
 export const useDashboardExport = () => {
-    const { exportEnhancedTabToPDF } = usePDFExport();
+    const { exportEnhancedTabToPDF, exportV2PDF } = usePDFExport();
     const { getOptions } = usePDFExportOptions();
     const { data: kpisData } = useKPIsData();
     const states = kpisData?.states;
@@ -1259,29 +1259,37 @@ export const useDashboardExport = () => {
         }
     }, [activity, normalizedStability, stateIntervals, states, anonymize]);
 
-    const exportTab = useCallback(async (tabIndex: number, data: Partial<ExportData>) => {
+    // Tab index → v2 report type
+    const TAB_INDEX_TO_V2_TYPE: Record<number, 'dashboard' | 'blackspots' | 'speed' | 'events'> = {
+        0: 'dashboard',   // Panel General
+        1: 'blackspots',  // Puntos Negros
+        2: 'speed',       // Análisis de Velocidad
+        3: 'dashboard',   // Claves Operacionales (subset of dashboard)
+        5: 'events',      // Geocercas + Rotativo + GPS
+    };
+
+    const exportTab = useCallback(async (tabIndex: number, _data: Partial<ExportData>) => {
         try {
             setExporting(true);
             setError(null);
 
             const tabLabel = TAB_LABELS[tabIndex] ?? TAB_LABELS[0];
-            const exportOptions = getOptions();
-            logger.info('Exportando pestaña del dashboard', { tabIndex, tabLabel, includeCharts: exportOptions.includeCharts });
+            const reportType = TAB_INDEX_TO_V2_TYPE[tabIndex] ?? 'dashboard';
+            logger.info('Exportando pestaña del dashboard v2', { tabIndex, tabLabel, reportType });
 
-            const exportPayload = await buildExportData(tabIndex, { ...data, exportOptions });
-            exportPayload.exportOptions = exportOptions;
-            await exportEnhancedTabToPDF(exportPayload);
+            // V2: Delegar al backend PDF Engine
+            await exportV2PDF(reportType);
 
-            logger.info('Pestaña exportada exitosamente', { tabLabel });
+            logger.info('Pestaña exportada exitosamente v2', { tabLabel, reportType });
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error desconocido exportando';
             setError(errorMessage);
-            logger.error('Error exportando pestaña del dashboard', { tabIndex, error: err });
+            logger.error('Error exportando pestaña del dashboard v2', { tabIndex, error: err });
             throw err;
         } finally {
             setExporting(false);
         }
-    }, [buildExportData, exportEnhancedTabToPDF, getOptions]);
+    }, [exportV2PDF]);
 
     const exportFullDashboard = useCallback(async (data: ExportData) => {
         try {

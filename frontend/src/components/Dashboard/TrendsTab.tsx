@@ -22,14 +22,8 @@ import {
     YAxis,
 } from 'recharts';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
+import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
-import {
-    enhancedPDFExportService,
-    type EnhancedKPIData,
-    type EnhancedTabExportData,
-    type EnhancedTableData,
-    type PDFSection
-} from '../../services/enhancedPDFExportService';
 import { logger } from '../../utils/logger';
 
 const PERIODS = [30, 90, 365] as const;
@@ -96,6 +90,7 @@ export const TrendsTab: React.FC = () => {
     }, [period, fetchTrends]);
 
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { exportV2PDF } = usePDFExport();
 
     useEffect(() => {
         const handleExportPDF = async () => {
@@ -105,50 +100,11 @@ export const TrendsTab: React.FC = () => {
             }
             setIsExporting(true);
             try {
-                const totalKm = series.reduce((a, s) => a + s.totalDistanceKm, 0);
-                const totalEvents = series.reduce((a, s) => a + s.totalEvents, 0);
-                const avgTimeOp = series.length > 0
-                    ? series.reduce((a, s) => a + s.totalTimeOperational, 0) / series.length / 60
-                    : 0;
-                const kpis: EnhancedKPIData[] = [
-                    { title: 'Período', value: `${period} días`, description: 'Ventana temporal analizada', icon: '📅', category: 'info' },
-                    { title: 'Total km', value: totalKm.toFixed(1), unit: 'km', description: 'Distancia acumulada', icon: '🛣️', category: 'info' },
-                    { title: 'Tiempo operacional medio', value: formatMinutes(avgTimeOp * 60), description: 'Promedio por día', icon: '⏱️', category: 'info' },
-                    { title: 'Total eventos', value: totalEvents, description: 'Eventos en el período', icon: '⚠️', category: totalEvents > 0 ? 'warning' : 'success' }
-                ];
-                const tableRows = series.slice(0, 50).map((s) => [
-                    s.date,
-                    s.totalDistanceKm.toFixed(1),
-                    formatMinutes(s.totalTimeOperational / 60),
-                    String(s.totalEvents),
-                    formatMinutes(s.clave2Minutes + s.clave5Minutes)
-                ]);
-                const tables: EnhancedTableData[] = [{
-                    title: 'Serie temporal de KPIs',
-                    headers: ['Fecha', 'Km', 'Tiempo op.', 'Eventos', 'Claves 2+5'],
-                    rows: tableRows,
-                    footerText: `Mostrando ${Math.min(50, series.length)} de ${series.length} días`,
-                    columnWidths: [35, 25, 35, 20, 35]
-                }];
-                const sections: PDFSection[] = [{
-                    title: 'Resumen ejecutivo',
-                    type: 'analysis',
-                    content: `Tendencias de los últimos ${period} días: ${totalKm.toFixed(0)} km totales, ${totalEvents} eventos y un promedio de ${formatMinutes(avgTimeOp * 60)} de tiempo operacional por día.`
-                }];
-                const exportData: EnhancedTabExportData = {
-                    tabName: 'Tendencias KPIs',
-                    tabIndex: 6,
-                    subtitle: `Últimos ${period} días · ${new Date().toLocaleString('es-ES')}`,
-                    description: 'Evolución temporal de indicadores clave.',
-                    kpis,
-                    sections,
-                    tables,
-                    filters: { dateRange: undefined }
-                };
-                await enhancedPDFExportService.generateEnhancedTabPDF(exportData);
-                logger.info('PDF de Tendencias generado exitosamente');
+                logger.info('Exportando PDF v2 de tendencias KPIs', { period, seriesLength: series.length });
+                await exportV2PDF('kpis');
+                logger.info('PDF v2 de Tendencias generado exitosamente');
             } catch (err) {
-                logger.error('Error generando PDF de Tendencias', { error: err });
+                logger.error('Error generando PDF v2 de Tendencias', { error: err });
                 toast.error('Error al exportar PDF de tendencias');
                 throw err;
             } finally {
@@ -157,7 +113,7 @@ export const TrendsTab: React.FC = () => {
         };
         registerExportFunction(handleExportPDF);
         return () => unregisterExportFunction();
-    }, [series, period, registerExportFunction, unregisterExportFunction, setIsExporting]);
+    }, [series, period, registerExportFunction, unregisterExportFunction, setIsExporting, exportV2PDF]);
 
     const chartData = series.map((s) => ({
         ...s,

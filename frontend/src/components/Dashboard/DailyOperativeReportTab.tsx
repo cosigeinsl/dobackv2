@@ -115,9 +115,8 @@ export const DailyOperativeReportTab: React.FC = () => {
     const theme = useTheme();
     const { filters, updateFilters, vehicles } = useGlobalFilters();
     const { data: vehiclesList = [] } = useVehicles();
-    const { exportEnhancedTabToPDF } = usePDFExport();
+    const { exportV2PDF, isExporting: isPdfExporting } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction } = usePDFExportContext();
-    const { getOptions } = usePDFExportOptions();
 
     const [activeSection, setActiveSection] = useState<number>(0);
     const [loading, setLoading] = useState(false);
@@ -599,230 +598,24 @@ export const DailyOperativeReportTab: React.FC = () => {
         });
     }, [missions, mapEventFilter]);
 
-    // Exportar a PDF
+    // Exportar a PDF v2
     const handleExportPDF = useCallback(async () => {
         if (!selectedVehicleId || !selectedDate || !dailyKPIs) {
             return;
         }
 
-        const exportOptions = getOptions();
         try {
-            logger.info('Exportando informe diario a PDF', {
+            logger.info('Exportando informe diario a PDF v2', {
                 vehicleId: selectedVehicleId,
                 date: selectedDate.toISOString().split('T')[0]
             });
-
-            const vehicleName = vehiclesList.find(v => v.id === selectedVehicleId)?.name || 'Vehículo Desconocido';
-            const dateStr = selectedDate.toISOString().split('T')[0];
-
-            // Capturar mapa (similar a useRouteExportFunction)
-            let mapImage: string | null = null;
-            try {
-                const mapElement = document.querySelector('.leaflet-container');
-                if (mapElement && allRoutePoints.length > 0) {
-                    // Obtener instancia del mapa Leaflet
-                    let leafletMap: any = (window as any).sessionsRouteMap;
-                    if (!leafletMap && (window as any).L?.map?._instances) {
-                        const allMaps = (window as any).L.map._instances;
-                        for (const map of allMaps) {
-                            const container = map.getContainer();
-                            if (mapElement && (container === mapElement || container.contains(mapElement as Node))) {
-                                leafletMap = map;
-                                break;
-                            }
-                        }
-                    }
-
-                    // Ajustar mapa a los bounds
-                    if (leafletMap) {
-                        const validPoints = allRoutePoints.filter((p: any) =>
-                            p.lat && p.lng &&
-                            !isNaN(p.lat) && !isNaN(p.lng) &&
-                            p.lat >= -90 && p.lat <= 90 &&
-                            p.lng >= -180 && p.lng <= 180
-                        );
-
-                        if (validPoints.length > 0) {
-                            const bounds = (window as any).L.latLngBounds(
-                                validPoints.map((p: any) => [p.lat, p.lng] as [number, number])
-                            );
-                            if (bounds.isValid()) {
-                                leafletMap.fitBounds(bounds.pad(0.1), {
-                                    padding: [50, 50],
-                                    animate: false,
-                                    maxZoom: 15
-                                });
-                                leafletMap.invalidateSize();
-                                await new Promise(resolve => setTimeout(resolve, 1000));
-                            }
-                        }
-                    }
-
-                    // Capturar usando el sistema de múltiples métodos
-                    const { captureWithAllMethods } = await import('../../utils/mapCaptureMethods');
-                    const routePoints = allRoutePoints.map((p: any) => ({
-                        lat: p.lat,
-                        lng: p.lng
-                    }));
-                    const events = allEventPoints.map((e: any) => ({
-                        lat: e.lat,
-                        lng: e.lng,
-                        type: e.type,
-                        severity: e.severity
-                    })).filter((e: any) => e.lat && e.lng);
-
-                    mapImage = await captureWithAllMethods(
-                        routePoints,
-                        events,
-                        {
-                            width: 1200,
-                            height: 800,
-                            padding: 50,
-                            mapElement: mapElement as HTMLElement || null,
-                            leafletMap: leafletMap || null
-                        }
-                    );
-
-                    if (mapImage) {
-                        logger.info('Mapa capturado exitosamente para PDF');
-                    }
-                }
-            } catch (mapError) {
-                logger.warn('Error capturando mapa para PDF', { error: mapError });
-                // Continuar sin mapa
-            }
-
-            // Preparar KPIs para exportación
-            const kpisForExport = [
-                {
-                    title: 'Distancia Total',
-                    value: `${formatDistance(dailyKPIs.totalDistanceKm)}`,
-                    category: 'info' as const,
-                    description: 'Distancia total recorrida durante el día'
-                },
-                {
-                    title: 'Tiempo Operativo',
-                    value: formatDuration(dailyKPIs.totalDurationSeconds),
-                    category: 'info' as const,
-                    description: 'Tiempo total de operación del vehículo'
-                },
-                {
-                    title: 'Velocidad Promedio',
-                    value: `${dailyKPIs.avgSpeed.toFixed(1)} km/h`,
-                    category: 'info' as const,
-                    description: 'Velocidad promedio durante el día'
-                },
-                {
-                    title: 'Velocidad Máxima',
-                    value: `${dailyKPIs.maxSpeed.toFixed(1)} km/h`,
-                    category: 'warning' as const,
-                    description: 'Velocidad máxima registrada'
-                },
-                {
-                    title: 'Tiempo con Rotativo',
-                    value: formatDuration(dailyKPIs.timeWithRotativo),
-                    category: 'info' as const,
-                    description: `Tiempo con rotativo encendido (${dailyKPIs.rotativoPercentage?.toFixed(1) || 0}% del tiempo fuera de parque)`
-                },
-                {
-                    title: 'Tiempo Clave 2 (Emergencia)',
-                    value: formatDuration(dailyKPIs.timeWithKey2),
-                    category: 'warning' as const,
-                    description: 'Tiempo en emergencia con rotativo'
-                },
-                {
-                    title: 'Tiempo Clave 5 (Fuera sin Rotativo)',
-                    value: formatDuration(dailyKPIs.timeWithKey5),
-                    category: 'info' as const,
-                    description: 'Tiempo fuera de parque sin rotativo'
-                },
-                {
-                    title: 'Eventos Totales',
-                    value: dailyKPIs.totalEvents.toString(),
-                    category: dailyKPIs.totalEvents > 0 ? 'error' as const : 'success' as const,
-                    description: `Graves: ${dailyKPIs.severity.grave}, Moderadas: ${dailyKPIs.severity.moderada}, Leves: ${dailyKPIs.severity.leve}`
-                }
-            ];
-
-            // Preparar secciones
-            const sections = [];
-
-            if (aiAnalysis?.summary) {
-                sections.push({
-                    title: 'Resumen Inteligente',
-                    content: aiAnalysis.summary,
-                    type: 'text' as const
-                });
-            }
-
-            if (missions.length > 0) {
-                const missionsText = missions.map((m, idx) => {
-                    const missionEvents = m.events || [];
-                    const eventsBySeverity = {
-                        grave: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'grave' || e.severity?.toLowerCase() === 'critical').length,
-                        moderada: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'moderada' || e.severity?.toLowerCase() === 'medium').length,
-                        leve: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'leve' || e.severity?.toLowerCase() === 'low').length
-                    };
-                    return `Misión ${idx + 1}:\n` +
-                        `Período: ${formatTimestamp(m.startTime)} - ${formatTimestamp(m.endTime)}\n` +
-                        `Duración: ${formatDuration(m.duration)}\n` +
-                        `Distancia: ${formatDistance(m.distance)}\n` +
-                        `Eventos: ${missionEvents.length} (${eventsBySeverity.grave} graves, ${eventsBySeverity.moderada} moderadas, ${eventsBySeverity.leve} leves)\n` +
-                        (m.narrative ? `Descripción: ${m.narrative}` : '');
-                }).join('\n\n');
-
-                sections.push({
-                    title: 'Misiones del Día',
-                    content: missionsText,
-                    type: 'text' as const
-                });
-            }
-
-            // Añadir detalles de eventos si hay
-            const allEventsForPDF = missions.flatMap(m => m.events || []);
-            if (allEventsForPDF.length > 0) {
-                const eventsText = allEventsForPDF.map((e: any, idx: number) =>
-                    `Evento ${idx + 1}:\n` +
-                    `Tipo: ${e.type || 'Desconocido'}\n` +
-                    `Severidad: ${e.severity || 'leve'}\n` +
-                    `Fecha: ${formatTimestamp(e.timestamp)}\n` +
-                    (e.speed ? `Velocidad: ${e.speed.toFixed(1)} km/h\n` : '')
-                ).join('\n\n');
-
-                sections.push({
-                    title: 'Detalle de Eventos',
-                    content: eventsText,
-                    type: 'text' as const
-                });
-            }
-
-            // Preparar datos de exportación (respetar opciones de Exportación Avanzada)
-            const exportData: any = {
-                tabName: 'Informe Diario Operativo',
-                tabIndex: 7,
-                subtitle: `${vehicleName} - ${dateStr}`,
-                description: `Informe operativo completo del día ${dateStr} para el vehículo ${vehicleName}`,
-                kpis: exportOptions.includeKPIs !== false ? kpisForExport : [],
-                sections: sections,
-                mapData: exportOptions.includeMaps !== false && mapImage ? {
-                    image: mapImage,
-                    title: 'Mapa Unificado del Día',
-                    description: 'Recorridos y eventos del día'
-                } : undefined,
-                exportOptions,
-                filters: {
-                    vehicle: vehicleName,
-                    date: dateStr
-                }
-            };
-
-            await exportEnhancedTabToPDF(exportData);
-
-            logger.info('Informe diario exportado exitosamente');
+            await exportV2PDF('dashboard');
+            logger.info('Informe diario PDF v2 exportado exitosamente');
         } catch (err) {
-            logger.error('Error exportando informe diario', { error: err });
+            logger.error('Error exportando informe diario PDF v2', { error: err });
+            toast.error('Error al exportar PDF. Por favor, inténtelo de nuevo.');
         }
-    }, [selectedVehicleId, selectedDate, dailyKPIs, missions, aiAnalysis, vehiclesList, exportEnhancedTabToPDF, getOptions, allRoutePoints, allEventPoints]);
+    }, [selectedVehicleId, selectedDate, dailyKPIs, exportV2PDF]);
 
     return (
         <Box sx={{ p: 0 }}>
