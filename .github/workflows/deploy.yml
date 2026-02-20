@@ -5,6 +5,26 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      ref:
+        description: "Commit SHA / branch / tag a desplegar (vacío = main)"
+        required: false
+        default: ""
+      force_backend:
+        description: "Forzar build+deploy de backend"
+        type: boolean
+        required: false
+        default: false
+      force_frontend:
+        description: "Forzar build+deploy de frontend"
+        type: boolean
+        required: false
+        default: false
+      force_all:
+        description: "Forzar build+deploy de TODO"
+        type: boolean
+        required: false
+        default: false
 
 concurrency:
   group: production-deploy
@@ -32,6 +52,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref != '' && inputs.ref || 'main' }}
 
       - name: 🧭 Paths filter
         uses: dorny/paths-filter@v3
@@ -63,6 +85,8 @@ jobs:
     steps:
       - name: 📥 Checkout
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_dispatch' && inputs.ref != '' && inputs.ref || 'main' }}
 
       - name: 🧰 Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -77,18 +101,30 @@ jobs:
       - name: 🧮 Decide build targets
         id: targets
         shell: bash
+        env:
+          FORCE_BACKEND: ${{ github.event_name == 'workflow_dispatch' && inputs.force_backend || 'false' }}
+          FORCE_FRONTEND: ${{ github.event_name == 'workflow_dispatch' && inputs.force_frontend || 'false' }}
+          FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.force_all || 'false' }}
         run: |
           set -euo pipefail
 
           BACKEND="false"
           FRONTEND="false"
 
-          if [ "${{ needs.changes.outputs.critical }}" = "true" ]; then
+          if [ "$FORCE_ALL" = "true" ]; then
             BACKEND="true"
             FRONTEND="true"
           else
-            if [ "${{ needs.changes.outputs.backend }}" = "true" ]; then BACKEND="true"; fi
-            if [ "${{ needs.changes.outputs.frontend }}" = "true" ]; then FRONTEND="true"; fi
+            if [ "${{ needs.changes.outputs.critical }}" = "true" ]; then
+              BACKEND="true"
+              FRONTEND="true"
+            else
+              if [ "${{ needs.changes.outputs.backend }}" = "true" ]; then BACKEND="true"; fi
+              if [ "${{ needs.changes.outputs.frontend }}" = "true" ]; then FRONTEND="true"; fi
+            fi
+
+            if [ "$FORCE_BACKEND" = "true" ]; then BACKEND="true"; fi
+            if [ "$FORCE_FRONTEND" = "true" ]; then FRONTEND="true"; fi
           fi
 
           echo "backend=$BACKEND" >> "$GITHUB_OUTPUT"
@@ -140,7 +176,12 @@ jobs:
           CHANGED_CRITICAL: ${{ needs.changes.outputs.critical }}
           IMAGE_BACKEND: ${{ env.IMAGE_BACKEND }}
           IMAGE_FRONTEND: ${{ env.IMAGE_FRONTEND }}
-          SHA: ${{ github.sha }}
+
+          DEPLOY_REF: ${{ github.event_name == 'workflow_dispatch' && inputs.ref || '' }}
+          FORCE_BACKEND: ${{ github.event_name == 'workflow_dispatch' && inputs.force_backend || 'false' }}
+          FORCE_FRONTEND: ${{ github.event_name == 'workflow_dispatch' && inputs.force_frontend || 'false' }}
+          FORCE_ALL: ${{ github.event_name == 'workflow_dispatch' && inputs.force_all || 'false' }}
+
           # ✅ Ruta fija accesible por el usuario del runner (doback)
           APP_DIR: /opt/dobacksoft
         run: |
@@ -162,12 +203,42 @@ jobs:
             exit 1
           fi
 
+          # --- (A) Sincroniza repo y posiciona ref si es deploy manual
+          git fetch origin --prune
+
+          if [ -n "${DEPLOY_REF:-}" ]; then
+            echo "Manual deploy ref: $DEPLOY_REF"
+            git checkout -f "$DEPLOY_REF"
+          else
+            echo "Deploying main"
+            git checkout -f main
+            git reset --hard origin/main
+          fi
+
+          SHA="$(git rev-parse HEAD)"
+          echo "Resolved SHA=$SHA"
+
           mkdir -p deploy
 
           echo "Docker:"
           docker version || true
           echo "Docker Compose:"
           docker compose version || true
+
+          # --- (B) Overrides manuales
+          if [ "$FORCE_ALL" = "true" ]; then
+            CHANGED_CRITICAL="true"
+            CHANGED_BACKEND="true"
+            CHANGED_FRONTEND="true"
+          else
+            if [ "$FORCE_BACKEND" = "true" ]; then CHANGED_BACKEND="true"; fi
+            if [ "$FORCE_FRONTEND" = "true" ]; then CHANGED_FRONTEND="true"; fi
+          fi
+
+          echo "Detected/forced changes:"
+          echo "  CHANGED_BACKEND=$CHANGED_BACKEND"
+          echo "  CHANGED_FRONTEND=$CHANGED_FRONTEND"
+          echo "  CHANGED_CRITICAL=$CHANGED_CRITICAL"
 
           # 1) Lee imagen actualmente corriendo (para NO romper cuando solo cambia frontend)
           CURRENT_BACKEND_IMAGE="$(docker inspect dobacksoft-backend --format '{{.Config.Image}}' 2>/dev/null || true)"
@@ -224,6 +295,7 @@ jobs:
           echo "Up targets:   ${UP_TARGETS:-NONE}"
           echo "Using BACKEND_IMAGE=$BACKEND_IMAGE"
           echo "Using FRONTEND_IMAGE=$FRONTEND_IMAGE"
+          echo "Deploy SHA=$SHA"
 
           # 4) Si no cambió nada relevante, salimos
           if [ -z "${PULL_TARGETS:-}" ] && [ "$CHANGED_CRITICAL" != "true" ]; then
@@ -231,7 +303,7 @@ jobs:
             exit 0
           fi
 
-          # 5) Pull solo lo necesario (evita manifest unknown en backend si no cambió)
+          # 5) Pull solo lo necesario
           if [ -n "${PULL_TARGETS:-}" ]; then
             docker compose pull $PULL_TARGETS
           else
