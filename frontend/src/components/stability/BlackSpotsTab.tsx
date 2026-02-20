@@ -188,7 +188,13 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Hook para exportación PDF
     const { exportEnhancedTabToPDF, exportV2PDF, isExporting, captureElementEnhanced } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const {
+        registerExportFunction,
+        unregisterExportFunction,
+        registerExportFunctionV2,
+        unregisterExportFunctionV2,
+        setIsExporting
+    } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     // ✅ SIMPLIFICACIÓN: Valores fijos sin debounce (como velocidad)
@@ -540,7 +546,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             unregisterExportFunction();
             unregisterExportFunctionV2();
         };
-    }, [handleExportPDF, registerExportFunction, unregisterExportFunction, setIsExporting]);
+    }, [
+        handleExportPDF,
+        registerExportFunction,
+        unregisterExportFunction,
+        registerExportFunctionV2,
+        unregisterExportFunctionV2,
+        setIsExporting
+    ]);
 
     // Estadísticas: prioridad backend (statistics con grave/moderada/leve), fallback mínimo en frontend
     const stats = useMemo(() => {

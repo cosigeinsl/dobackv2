@@ -451,7 +451,13 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
     // Hook para exportación PDF v2
     const { exportV2PDF } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const {
+        registerExportFunction,
+        unregisterExportFunction,
+        registerExportFunctionV2,
+        unregisterExportFunctionV2,
+        setIsExporting: setContextExporting
+    } = usePDFExportContext();
 
     // ✅ OPTIMIZACIÓN: Memoizar velocidad promedio
     const avgSpeed = useMemo(() => (activity as any)?.average_speed || 0, [activity]);
@@ -721,7 +727,14 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             unregisterExportFunction();
             unregisterExportFunctionV2();
         };
-    }, [exportV2PDF, registerExportFunction, unregisterExportFunction, setContextExporting]);
+    }, [
+        exportV2PDF,
+        registerExportFunction,
+        unregisterExportFunction,
+        registerExportFunctionV2,
+        unregisterExportFunctionV2,
+        setContextExporting
+    ]);
 
     // Función para manejar clic en incidencias
     const handleIncidentClick = (severity: 'critical' | 'moderate' | 'light') => {
@@ -1314,4 +1327,3 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 };
 
 export default KPIsTab;
-
