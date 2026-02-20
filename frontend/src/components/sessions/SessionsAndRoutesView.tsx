@@ -2758,6 +2758,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const resolvedSessionIdForPdfV2 = useMemo(() => {
         return selectedSessionId
             || selectedSession?.id
+            || (selectedSession as any)?.sessionId
             || sessions?.[0]?.id
             || '';
     }, [selectedSessionId, selectedSession?.id, sessions]);

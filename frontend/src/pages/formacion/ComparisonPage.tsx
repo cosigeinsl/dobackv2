@@ -33,7 +33,9 @@ import { VehicleSessionSelector } from '../../components/selectors/VehicleSessio
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
-import { reportApi } from '../../services/reportApiService';
+import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
+import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
+import { PDFExportService } from '../../services/pdfExport';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -142,7 +144,27 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting } = usePDFExportContext();
+    const { getOptions } = usePDFExportOptions();
+
+    const captureComparisonMap = async (): Promise<string | undefined> => {
+        try {
+            const mapElement = document.querySelector('.comparison-shared-map .leaflet-container') as HTMLElement | null;
+            if (!mapElement) return undefined;
+            await new Promise(resolve => setTimeout(resolve, 500));
+            const canvas = await html2canvas(mapElement, {
+                scale: 2,
+                useCORS: true,
+                backgroundColor: '#ffffff',
+                logging: false,
+                allowTaint: true
+            });
+            return canvas.toDataURL('image/png');
+        } catch (error) {
+            logger.warn('No se pudo capturar mapa del comparador, se usará placeholder', { error });
+            return undefined;
+        }
+    };
 
     // Cargar sesión A inicial si viene en la URL
     useEffect(() => {
@@ -300,8 +322,12 @@ export const ComparisonPage: React.FC = () => {
             }
         };
         registerExportFunction(handleExportPDF);
-        return () => unregisterExportFunction();
-    }, [sessionA, sessionB, registerExportFunction, unregisterExportFunction, setIsExporting]);
+        registerExportFunctionV2(handleExportPdfV2);
+        return () => {
+            unregisterExportFunction();
+            unregisterExportFunctionV2();
+        };
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPdfV2, setIsExporting, getOptions]);
 
 
     // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)
