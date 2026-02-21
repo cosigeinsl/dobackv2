@@ -34,6 +34,7 @@ import { useDailyReport, useSessionsData, useSessionsRanking, useSessionsTimelin
 import { useVehicles } from '../../hooks/useVehicles';
 import { apiService } from '../../services/api';
 import { PDFExportService } from '../../services/pdfExport';
+import { reportApi } from '../../services/reportApiService';
 import { pdfExportService } from '../../services/pdfExportService';
 import { StabilityDataPoint } from '../../types/stability';
 import { formatDuration } from '../../utils/formatters';
@@ -2763,7 +2764,36 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             || '';
     }, [selectedSessionId, selectedSession?.id, sessions]);
 
-    const handleExportPDFV2 = useCallback(async () => {
+    const handleExportPDFV2ApiReports = useCallback(async () => {
+        if (!resolvedSessionIdForPdfV2) {
+            toast.error('Selecciona una sesión para exportar PDFV2');
+            return;
+        }
+
+        setExportingPDF(true);
+        try {
+            const result = await reportApi.generateAndDownload('session', { sessionId: resolvedSessionIdForPdfV2 });
+            if (!result.success) {
+                throw new Error(result.error || 'No se pudo generar PDFV2');
+            }
+            setSnackbar({
+                open: true,
+                message: 'PDF nuevo (API v2 reports) exportado exitosamente',
+                severity: 'success'
+            });
+        } catch (error: any) {
+            logger.error('Error exportando PDFV2 API reports desde visor', { error, sessionId: resolvedSessionIdForPdfV2 });
+            setSnackbar({
+                open: true,
+                message: error?.message || 'Error al exportar PDFV2 (API reports)',
+                severity: 'error'
+            });
+        } finally {
+            setExportingPDF(false);
+        }
+    }, [resolvedSessionIdForPdfV2]);
+
+    const handleExportPDFV2LegacyEngine = useCallback(async () => {
         if (!resolvedSessionIdForPdfV2) {
             toast.error('Selecciona una sesión para exportar PDFV2');
             return;
@@ -2772,18 +2802,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         setExportingPDF(true);
         try {
             const result = await PDFExportService.exportPdfV2Session(resolvedSessionIdForPdfV2);
-            if (!result.success || !result.blob || !result.filename) {
+            if (!result.success || !result.data || !result.fileName) {
                 throw new Error(result.error || 'No se pudo generar PDFV2');
             }
 
             PDFExportService.downloadPdfResult(result);
             setSnackbar({
                 open: true,
-                message: 'PDFV2 exportado exitosamente',
+                message: 'PDF nuevo (motor /api/pdf-v2) exportado exitosamente',
                 severity: 'success'
             });
         } catch (error: any) {
-            logger.error('Error exportando PDFV2 desde visor', { error, sessionId: resolvedSessionIdForPdfV2 });
+            logger.error('Error exportando PDFV2 motor pdf-v2 desde visor', { error, sessionId: resolvedSessionIdForPdfV2 });
             setSnackbar({
                 open: true,
                 message: error?.message || 'Error al exportar PDFV2',
@@ -2795,11 +2825,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }, [resolvedSessionIdForPdfV2]);
 
     useEffect(() => {
-        registerExportFunctionV2(handleExportPDFV2);
+        registerExportFunctionV2(handleExportPDFV2ApiReports);
+        registerExportFunctionV2Alt(handleExportPDFV2LegacyEngine);
         return () => {
             unregisterExportFunctionV2();
+            unregisterExportFunctionV2Alt();
         };
-    }, [registerExportFunctionV2, unregisterExportFunctionV2, handleExportPDFV2]);
+    }, [registerExportFunctionV2, unregisterExportFunctionV2, registerExportFunctionV2Alt, unregisterExportFunctionV2Alt, handleExportPDFV2ApiReports, handleExportPDFV2LegacyEngine]);
 
     const handleExportListToExcel = useCallback(() => {
         const list = sessionsRef.current || sessions;

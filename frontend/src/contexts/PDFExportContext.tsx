@@ -11,7 +11,11 @@ interface PDFExportContextType {
     registerExportFunctionV2: (fn: PDFExportFunction) => void;
     unregisterExportFunctionV2: () => void;
     exportPDFV2: () => void | Promise<void>;
+    registerExportFunctionV2Alt: (fn: PDFExportFunction) => void;
+    unregisterExportFunctionV2Alt: () => void;
+    exportPDFV2Alt: () => void | Promise<void>;
     hasExportFunctionV2: boolean;
+    hasExportFunctionV2Alt: boolean;
     isExporting: boolean;
     setIsExporting: (value: boolean) => void;
 }
@@ -22,8 +26,10 @@ export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children 
     // ✅ CORRECCIÓN: Usar useRef en lugar de useState para evitar re-renders infinitos
     const exportFunctionRef = useRef<PDFExportFunction | null>(null);
     const exportFunctionV2Ref = useRef<PDFExportFunction | null>(null);
+    const exportFunctionV2AltRef = useRef<PDFExportFunction | null>(null);
     const [isExporting, setIsExporting] = useState(false);
     const [hasExportFunctionV2, setHasExportFunctionV2] = useState(false);
+    const [hasExportFunctionV2Alt, setHasExportFunctionV2Alt] = useState(false);
 
     // ✅ CORRECCIÓN: Usar useCallback para estabilizar las funciones
     const registerExportFunction = useCallback((fn: PDFExportFunction) => {
@@ -55,6 +61,21 @@ export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children 
             return exportFunctionV2Ref.current();
         }
     }, []);
+    const registerExportFunctionV2Alt = useCallback((fn: PDFExportFunction) => {
+        exportFunctionV2AltRef.current = fn;
+        setHasExportFunctionV2Alt(true);
+    }, []);
+
+    const unregisterExportFunctionV2Alt = useCallback(() => {
+        exportFunctionV2AltRef.current = null;
+        setHasExportFunctionV2Alt(false);
+    }, []);
+
+    const exportPDFV2Alt = useCallback(() => {
+        if (exportFunctionV2AltRef.current) {
+            return exportFunctionV2AltRef.current();
+        }
+    }, []);
 
     return (
         <PDFExportContext.Provider
@@ -65,7 +86,11 @@ export const PDFExportProvider: React.FC<{ children: ReactNode }> = ({ children 
                 registerExportFunctionV2,
                 unregisterExportFunctionV2,
                 exportPDFV2,
+                registerExportFunctionV2Alt,
+                unregisterExportFunctionV2Alt,
+                exportPDFV2Alt,
                 hasExportFunctionV2,
+                hasExportFunctionV2Alt,
                 isExporting,
                 setIsExporting
             }}
@@ -86,7 +111,11 @@ export const usePDFExportContext = () => {
             registerExportFunctionV2: () => { /* noop */ },
             unregisterExportFunctionV2: () => { /* noop */ },
             exportPDFV2: () => { /* noop */ },
+            registerExportFunctionV2Alt: () => { /* noop */ },
+            unregisterExportFunctionV2Alt: () => { /* noop */ },
+            exportPDFV2Alt: () => { /* noop */ },
             hasExportFunctionV2: false,
+            hasExportFunctionV2Alt: false,
             isExporting: false,
             setIsExporting: () => { /* noop */ }
         };

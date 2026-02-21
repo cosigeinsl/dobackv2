@@ -33,9 +33,9 @@ import { VehicleSessionSelector } from '../../components/selectors/VehicleSessio
 import { useStabilometreSettings } from '../../hooks/useStabilometreSettings';
 import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
-import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { enhancedPDFExportService } from '../../services/enhancedPDFExportService';
 import { PDFExportService } from '../../services/pdfExport';
+import { reportApi } from '../../services/reportApiService';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 import { calculateStabilometreState } from '../../utils/stabilometre/domain';
@@ -144,8 +144,7 @@ export const ComparisonPage: React.FC = () => {
 
     // Settings del stabilometre (compartidos para ambos)
     const { settings: stabilometreSettings, toggleEnabled, toggleMuted } = useStabilometreSettings();
-    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, setIsExporting } = usePDFExportContext();
-    const { getOptions } = usePDFExportOptions();
+    const { registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, registerExportFunctionV2Alt, unregisterExportFunctionV2Alt, setIsExporting } = usePDFExportContext();
 
     const captureComparisonMap = async (): Promise<string | undefined> => {
         try {
@@ -295,17 +294,80 @@ export const ComparisonPage: React.FC = () => {
         enabled: !!sessionB?.sessionId
     });
 
-    // Registrar función de exportación PDF v2 para GlobalFiltersBar
+    // Registrar funciones de exportación para GlobalFiltersBar
     useEffect(() => {
-        const handleExportPDF = async () => {
-            if (!sessionA?.sessionId || !sessionB?.sessionId) {
-                logger.warn('Comparador: faltan sesiones para exportar PDF');
+        const handleLegacyExport = async () => {
+            if (!sessionA?.sessionId || !sessionB?.sessionId || !primaryTimelineData || !comparisonTimelineData) {
+                logger.warn('Comparador legacy: faltan sesiones o timelines para exportar PDF');
                 return;
             }
 
             setIsExporting(true);
             try {
-                // V2: Delegar al backend PDF Engine
+                await enhancedPDFExportService.generateDualComparatorReport({
+                    sessionA: {
+                        label: 'A',
+                        sessionId: sessionA.sessionId,
+                        vehicleName: sessionA.vehicleName,
+                        date: sessionA.date,
+                        startTime: '',
+                        endTime: '',
+                        duration: 'N/D',
+                        metrics: {
+                            distance: Number(primaryTimelineData?.ruta?.distanceKm || 0),
+                            durationSeconds: Number(primaryTimelineData?.timeline?.length || 0),
+                            avgSpeed: Number(primaryTimelineData?.stats?.avgSpeed || 0),
+                            maxSpeed: Number(primaryTimelineData?.stats?.maxSpeed || 0),
+                            rotativoPercentage: Number(primaryTimelineData?.stats?.rotativoPercentage || 0),
+                            totalEvents: Number((primaryTimelineData?.stabilityEvents?.length || 0) + (primaryTimelineData?.speedViolations?.length || 0) + (primaryTimelineData?.geofenceEvents?.length || 0)),
+                            stabilityEvents: Number(primaryTimelineData?.stabilityEvents?.length || 0),
+                            speedViolations: Number(primaryTimelineData?.speedViolations?.length || 0)
+                        },
+                        events: {
+                            stabilityEvents: primaryTimelineData?.stabilityEvents || [],
+                            speedViolations: primaryTimelineData?.speedViolations || [],
+                            geofenceEvents: primaryTimelineData?.geofenceEvents || []
+                        },
+                        routePoints: (primaryTimelineData?.ruta?.puntos || []).map((p: any) => ({ lat: p.lat, lng: p.lng }))
+                    },
+                    sessionB: {
+                        label: 'B',
+                        sessionId: sessionB.sessionId,
+                        vehicleName: sessionB.vehicleName,
+                        date: sessionB.date,
+                        startTime: '',
+                        endTime: '',
+                        duration: 'N/D',
+                        metrics: {
+                            distance: Number(comparisonTimelineData?.ruta?.distanceKm || 0),
+                            durationSeconds: Number(comparisonTimelineData?.timeline?.length || 0),
+                            avgSpeed: Number(comparisonTimelineData?.stats?.avgSpeed || 0),
+                            maxSpeed: Number(comparisonTimelineData?.stats?.maxSpeed || 0),
+                            rotativoPercentage: Number(comparisonTimelineData?.stats?.rotativoPercentage || 0),
+                            totalEvents: Number((comparisonTimelineData?.stabilityEvents?.length || 0) + (comparisonTimelineData?.speedViolations?.length || 0) + (comparisonTimelineData?.geofenceEvents?.length || 0)),
+                            stabilityEvents: Number(comparisonTimelineData?.stabilityEvents?.length || 0),
+                            speedViolations: Number(comparisonTimelineData?.speedViolations?.length || 0)
+                        },
+                        events: {
+                            stabilityEvents: comparisonTimelineData?.stabilityEvents || [],
+                            speedViolations: comparisonTimelineData?.speedViolations || [],
+                            geofenceEvents: comparisonTimelineData?.geofenceEvents || []
+                        },
+                        routePoints: (comparisonTimelineData?.ruta?.puntos || []).map((p: any) => ({ lat: p.lat, lng: p.lng }))
+                    }
+                });
+            } finally {
+                setIsExporting(false);
+            }
+        };
+
+        const handleExportNewA = async () => {
+            if (!sessionA?.sessionId || !sessionB?.sessionId) {
+                logger.warn('Comparador nuevo A: faltan sesiones para exportar PDF');
+                return;
+            }
+            setIsExporting(true);
+            try {
                 const result = await reportApi.generateAndDownload('comparison', {
                     sessionIdA: sessionA.sessionId,
                     sessionIdB: sessionB.sessionId,
@@ -313,21 +375,20 @@ export const ComparisonPage: React.FC = () => {
                 if (!result.success) {
                     throw new Error(result.error || 'Error al generar PDF comparativo v2');
                 }
-                logger.info('PDF v2 del comparador generado exitosamente');
-            } catch (err) {
-                logger.error('Error generando PDF v2 del comparador', { error: err });
-                throw err;
             } finally {
                 setIsExporting(false);
             }
         };
-        registerExportFunction(handleExportPDF);
-        registerExportFunctionV2(handleExportPdfV2);
+
+        registerExportFunction(handleLegacyExport);
+        registerExportFunctionV2(handleExportNewA);
+        registerExportFunctionV2Alt(handleExportPdfV2);
         return () => {
             unregisterExportFunction();
             unregisterExportFunctionV2();
+            unregisterExportFunctionV2Alt();
         };
-    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, handleExportPdfV2, setIsExporting, getOptions]);
+    }, [sessionA, sessionB, primaryTimelineData, comparisonTimelineData, registerExportFunction, unregisterExportFunction, registerExportFunctionV2, unregisterExportFunctionV2, registerExportFunctionV2Alt, unregisterExportFunctionV2Alt, handleExportPdfV2, setIsExporting]);
 
 
     // Calcular si se puede renderizar el mapa (puede mostrar rutas incluso si una sesión está cargando)

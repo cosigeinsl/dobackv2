@@ -251,26 +251,26 @@ class ReportApiService {
     /**
      * Descarga un PDF generado y lo abre/guarda en el navegador.
      */
-    downloadPDF(downloadUrl: string, fileName?: string): void {
+    async downloadPDF(downloadUrl: string, fileName?: string): Promise<void> {
         try {
-            // Build full URL if relative
-            const baseUrl = window.location.origin;
-            const fullUrl = downloadUrl.startsWith('http')
-                ? downloadUrl
-                : `${baseUrl}${downloadUrl}`;
+            const response = await apiService.getBlob(downloadUrl);
+            if (!response.ok) {
+                throw new Error(`No se pudo descargar el PDF (status ${response.status})`);
+            }
 
-            // Create hidden anchor and trigger download
+            const objectUrl = window.URL.createObjectURL(response.blob);
             const link = document.createElement('a');
-            link.href = fullUrl;
+            link.href = objectUrl;
             link.download = fileName ?? 'report.pdf';
-            link.target = '_blank';
             document.body.appendChild(link);
             link.click();
             document.body.removeChild(link);
+            window.URL.revokeObjectURL(objectUrl);
 
-            logger.info('ReportApiService: download triggered', { fileName });
+            logger.info('ReportApiService: authenticated download completed', { fileName });
         } catch (error) {
             logger.error('ReportApiService: download failed', { error });
+            throw error;
         }
     }
 
@@ -311,7 +311,7 @@ class ReportApiService {
         }
 
         if (result.success && result.data) {
-            this.downloadPDF(result.data.downloadUrl, result.data.fileName);
+            await this.downloadPDF(result.data.downloadUrl, result.data.fileName);
         }
 
         return result;

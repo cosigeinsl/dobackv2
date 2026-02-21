@@ -450,12 +450,13 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     });
 
     // Hook para exportación PDF v2
-    const { exportV2PDF } = usePDFExport();
+    const { exportEnhancedTabToPDF, exportV2PDF } = usePDFExport();
     const {
         registerExportFunction,
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        unregisterExportFunctionV2Alt,
         setIsExporting: setContextExporting
     } = usePDFExportContext();
 
@@ -707,7 +708,20 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
     // Registrar función de exportar v2 en el contexto
     useEffect(() => {
-        const handleExport = async () => {
+        const handleLegacyExport = async () => {
+            setContextExporting(true);
+            try {
+                await exportEnhancedTabToPDF({
+                    tabName: 'Panel de Control',
+                    tabIndex: 0,
+                    description: 'Reporte legacy ejecutivo de KPIs operativos y estabilidad.'
+                });
+            } finally {
+                setContextExporting(false);
+            }
+        };
+
+        const handleExportV2 = async () => {
             setContextExporting(true);
             try {
                 logger.info('Exportando PDF v2 de KPIs ejecutivos');
@@ -721,18 +735,22 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             }
         };
 
-        registerExportFunction(handleExport);
-        registerExportFunctionV2(handleExport);
+        registerExportFunction(handleLegacyExport);
+        registerExportFunctionV2(handleExportV2);
+        unregisterExportFunctionV2Alt();
         return () => {
             unregisterExportFunction();
             unregisterExportFunctionV2();
+            unregisterExportFunctionV2Alt();
         };
     }, [
+        exportEnhancedTabToPDF,
         exportV2PDF,
         registerExportFunction,
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        unregisterExportFunctionV2Alt,
         setContextExporting
     ]);
 

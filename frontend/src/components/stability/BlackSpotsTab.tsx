@@ -187,12 +187,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [doForceRefresh, setDoForceRefresh] = useState(false);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, exportV2PDF, isExporting, captureElementEnhanced } = usePDFExport();
+    const { exportEnhancedTabToPDF, exportV2PDF, isExporting } = usePDFExport();
     const {
         registerExportFunction,
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        registerExportFunctionV2Alt,
+        unregisterExportFunctionV2Alt,
         setIsExporting
     } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
@@ -531,7 +533,31 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }, [ranking, exportV2PDF]);
 
     useEffect(() => {
-        const exportHandler = async () => {
+        const legacyExportHandler = async () => {
+            setIsExporting(true);
+            try {
+                await exportEnhancedTabToPDF({
+                    tabName: 'Puntos Negros',
+                    tabIndex: 2,
+                    description: 'Reporte legacy de puntos negros con detalle de zonas y severidad.',
+                    blackSpots: ranking.slice(0, 50).map((spot: any, index: number) => ({
+                        rank: index + 1,
+                        location: spot.location || `${spot.lat?.toFixed?.(4) ?? 'N/D'}, ${spot.lng?.toFixed?.(4) ?? 'N/D'}`,
+                        totalEvents: spot.totalEvents ?? spot.frequency ?? 0,
+                        grave: spot.grave ?? spot.severity_counts?.grave ?? 0,
+                        moderada: spot.moderada ?? spot.severity_counts?.moderada ?? 0,
+                        leve: spot.leve ?? spot.severity_counts?.leve ?? 0,
+                        frequency: spot.totalEvents ?? spot.frequency ?? 0,
+                        dominantSeverity: spot.dominantSeverity || 'leve',
+                        coordinates: { lat: spot.lat ?? 0, lng: spot.lng ?? 0 }
+                    }))
+                });
+            } finally {
+                setIsExporting(false);
+            }
+        };
+
+        const newV2Handler = async () => {
             setIsExporting(true);
             try {
                 await handleExportPDF();
@@ -540,18 +566,23 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             }
         };
 
-        registerExportFunction(exportHandler);
-        registerExportFunctionV2(exportHandler);
+        registerExportFunction(legacyExportHandler);
+        registerExportFunctionV2(newV2Handler);
+        unregisterExportFunctionV2Alt();
         return () => {
             unregisterExportFunction();
             unregisterExportFunctionV2();
+            unregisterExportFunctionV2Alt();
         };
     }, [
         handleExportPDF,
+        exportEnhancedTabToPDF,
+        ranking,
         registerExportFunction,
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        unregisterExportFunctionV2Alt,
         setIsExporting
     ]);
 

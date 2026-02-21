@@ -254,6 +254,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        unregisterExportFunctionV2Alt,
         setIsExporting
     } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
@@ -490,7 +491,21 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
     }, [violations, exportV2PDF]);
 
     useEffect(() => {
-        const exportHandler = async () => {
+        const legacyExportHandler = async () => {
+            setIsExporting(true);
+            try {
+                await exportEnhancedTabToPDF({
+                    tabName: 'Análisis de Velocidad',
+                    tabIndex: 3,
+                    description: 'Reporte legacy de excesos de velocidad con desglose por severidad.',
+                    speedViolations: violations
+                });
+            } finally {
+                setIsExporting(false);
+            }
+        };
+
+        const newV2Handler = async () => {
             setIsExporting(true);
             try {
                 await handleExportPDF();
@@ -499,18 +514,23 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
             }
         };
 
-        registerExportFunction(exportHandler);
-        registerExportFunctionV2(exportHandler);
+        registerExportFunction(legacyExportHandler);
+        registerExportFunctionV2(newV2Handler);
+        unregisterExportFunctionV2Alt();
         return () => {
             unregisterExportFunction();
             unregisterExportFunctionV2();
+            unregisterExportFunctionV2Alt();
         };
     }, [
         handleExportPDF,
+        exportEnhancedTabToPDF,
+        violations,
         registerExportFunction,
         unregisterExportFunction,
         registerExportFunctionV2,
         unregisterExportFunctionV2,
+        unregisterExportFunctionV2Alt,
         setIsExporting
     ]);
 

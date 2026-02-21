@@ -118,7 +118,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     }, [vehicles, fireStations, hideParks]);
 
     // Hook para exportación PDF
-    const { exportPDF, exportPDFV2, hasExportFunctionV2, isExporting } = usePDFExportContext();
+    const { exportPDF, exportPDFV2, exportPDFV2Alt, hasExportFunctionV2, hasExportFunctionV2Alt, isExporting } = usePDFExportContext();
     const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
     const location = useLocation();
     const navigate = useNavigate();
@@ -139,6 +139,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const [presetName, setPresetName] = useState('');
     const [presetToDelete, setPresetToDelete] = useState<string | null>(null);
     const [showAdvancedExportModal, setShowAdvancedExportModal] = useState(false);
+    const [showNewPDFDialog, setShowNewPDFDialog] = useState(false);
 
     const handleVehicleChange = (event: any) => {
         const value = event.target.value;
@@ -886,7 +887,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                         logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
                                         setShowAdvancedExportModal(true);
                                     }}
-                                    disabled={isExporting || !hasExportFunctionV2}
+                                    disabled={isExporting || (!hasExportFunctionV2 && !hasExportFunctionV2Alt)}
                                     startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
                                     sx={{
                                         ...commonButtonStyles,
@@ -913,14 +914,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     onClick={(e) => {
                                         e.preventDefault();
                                         e.stopPropagation();
-                                        logger.info('🟣 Botón PDF Nuevo clickeado');
-                                        if (!hasExportFunctionV2) {
-                                            toast.error('PDFV2 no disponible en esta pantalla');
+                                        logger.info('🟣 Botón PDF Nuevo clickeado, abriendo selector de método');
+                                        if (!hasExportFunctionV2 && !hasExportFunctionV2Alt) {
+                                            toast.error('PDF Nuevo no disponible en esta pantalla');
                                             return;
                                         }
-                                        exportPDFV2();
+                                        setShowNewPDFDialog(true);
                                     }}
-                                    disabled={isExporting || !hasExportFunctionV2}
+                                    disabled={isExporting || (!hasExportFunctionV2 && !hasExportFunctionV2Alt)}
                                     startIcon={<AutoAwesomeIcon sx={{ fontSize: '1rem' }} />}
                                     sx={{
                                         ...commonButtonStyles,
@@ -1146,6 +1147,44 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         >
                             Eliminar
                         </Button>
+                    </DialogActions>
+                </Dialog>
+
+                <Dialog open={showNewPDFDialog} onClose={() => setShowNewPDFDialog(false)} maxWidth="xs" fullWidth>
+                    <DialogTitle>Selecciona motor PDF nuevo</DialogTitle>
+                    <DialogContent>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Elige el motor nuevo para exportar desde esta pantalla.
+                        </Typography>
+                        <Button
+                            fullWidth
+                            variant="outlined"
+                            disabled={!hasExportFunctionV2 || isExporting}
+                            sx={{ mb: 1.2, justifyContent: 'flex-start' }}
+                            onClick={async () => {
+                                setShowNewPDFDialog(false);
+                                if (!hasExportFunctionV2) return;
+                                await exportPDFV2();
+                            }}
+                        >
+                            Nuevo A · API v2 Reports (/api/v2/reports)
+                        </Button>
+                        <Button
+                            fullWidth
+                            variant="outlined"
+                            disabled={!hasExportFunctionV2Alt || isExporting}
+                            sx={{ justifyContent: 'flex-start' }}
+                            onClick={async () => {
+                                setShowNewPDFDialog(false);
+                                if (!hasExportFunctionV2Alt) return;
+                                await exportPDFV2Alt();
+                            }}
+                        >
+                            Nuevo B · Motor PDF-V2 (/api/pdf-v2)
+                        </Button>
+                    </DialogContent>
+                    <DialogActions>
+                        <Button onClick={() => setShowNewPDFDialog(false)}>Cancelar</Button>
                     </DialogActions>
                 </Dialog>
 
