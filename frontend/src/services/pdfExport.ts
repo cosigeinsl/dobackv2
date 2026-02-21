@@ -144,8 +144,11 @@ export class PDFExportService {
                 responseType: 'blob'
             });
 
-            if (response.success && response.data) {
-                const blob = response.data as Blob;
+            const blob = response instanceof Blob
+                ? response
+                : (response?.data instanceof Blob ? response.data : null);
+
+            if (blob) {
                 const fileName = `pdfv2-sesion-${sessionId}-${new Date().toISOString().split('T')[0]}.pdf`;
 
                 return {
@@ -176,8 +179,11 @@ export class PDFExportService {
                 responseType: 'blob'
             });
 
-            if (response.success && response.data) {
-                const blob = response.data as Blob;
+            const blob = response instanceof Blob
+                ? response
+                : (response?.data instanceof Blob ? response.data : null);
+
+            if (blob) {
                 const fileName = `pdfv2-comparador-${sessionAId}-vs-${sessionBId}-${new Date().toISOString().split('T')[0]}.pdf`;
 
                 return {
