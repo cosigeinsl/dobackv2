@@ -43,9 +43,16 @@ function escapeXml(s: string): string {
         .replace(/'/g, '&apos;');
 }
 
+/** Punto de ruta para dibujar polyline (lat/lon) */
+export interface RoutePointForTiles {
+    lat: number;
+    lng?: number;
+    lon?: number;
+}
+
 /**
  * Genera imagen estática componiendo tiles Carto (gratis, sin API key).
- * Opcionalmente dibuja círculos rojos como marcadores.
+ * Opcionalmente dibuja polyline de ruta y círculos rojos como marcadores.
  */
 export async function fetchStaticMapFromTiles(
     lat: number,
@@ -53,7 +60,8 @@ export async function fetchStaticMapFromTiles(
     zoom: number,
     width: number,
     height: number,
-    markers: Array<{ lat: number; lng?: number; lon?: number; label?: number | string }> = []
+    markers: Array<{ lat: number; lng?: number; lon?: number; label?: number | string }> = [],
+    routePoints: RoutePointForTiles[] = []
 ): Promise<Buffer> {
     // #region agent log
     debugLog({ location: 'tileStaticMap.ts:fetchStaticMapFromTiles:entry', message: 'fetchStaticMapFromTiles', data: { lat, lon, zoom, width, height, markersLen: markers.length }, sessionId: 'debug-session', runId: 'map-debug', hypothesisId: 'C,D' });
@@ -182,6 +190,34 @@ export async function fetchStaticMapFromTiles(
         }
         if (overlays.length > 0) {
             image = image.composite(overlays);
+        }
+    }
+
+    // Polyline: viewport (vx,vy) → imagen extraída = (vx + offsetX - extractLeft, vy + offsetY - extractTop)
+    // para que la línea coincida con los tiles (misma referencia que el extract del grid)
+    if (routePoints.length >= 2) {
+        const maxPolylinePoints = 800;
+        const toProject = routePoints.length <= maxPolylinePoints
+            ? routePoints
+            : routePoints.filter((_, i) => i % Math.ceil(routePoints.length / maxPolylinePoints) === 0 || i === routePoints.length - 1);
+
+        if (toProject.length >= 2) {
+            const points = toProject.map((p) => {
+                const lngVal = p.lng ?? p.lon ?? lon;
+                const vx = lonToTileX(lngVal, z) * TILE_SIZE - left;
+                const vy = latToTileY(p.lat, z) * TILE_SIZE - top;
+                const imgX = vx + offsetX - extractLeft;
+                const imgY = vy + offsetY - extractTop;
+                return { x: Math.round(imgX), y: Math.round(imgY) };
+            });
+            const pathD = points.map((pt, i) => `${i === 0 ? 'M' : 'L'} ${pt.x} ${pt.y}`).join(' ');
+            const strokeWidth = Math.max(2, Math.min(6, Math.floor(extractWidth / 200)));
+            const pathEscaped = pathD.replace(/"/g, '&quot;');
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${extractWidth}" height="${extractHeight}" viewBox="0 0 ${extractWidth} ${extractHeight}">
+<defs><clipPath id="clip"><rect x="0" y="0" width="${extractWidth}" height="${extractHeight}"/></clipPath></defs>
+<g clip-path="url(#clip)"><path d="${pathEscaped}" fill="none" stroke="#2563eb" stroke-width="${strokeWidth}" stroke-linecap="round" stroke-linejoin="round"/></g>
+</svg>`;
+            image = image.composite([{ input: Buffer.from(svg), left: 0, top: 0 }]);
         }
     }
 

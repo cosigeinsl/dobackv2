@@ -548,18 +548,29 @@ export async function captureMethod6_Html2CanvasOptimized(
 }
 
 /**
- * Función principal - Solo usa dom-to-image (método que funciona)
- * Ajustado para eliminar la franja gris
+ * Función principal: intenta Backend Static API primero (con polyline de ruta),
+ * luego dom-to-image como fallback.
  */
 export async function captureWithAllMethods(
     routePoints: RoutePoint[],
     events: EventPoint[] = [],
     options: CaptureOptions = {}
 ): Promise<string | null> {
-    logger.info('📸 Capturando mapa con dom-to-image (método único, sin franja gris)', {
+    logger.info('📸 Capturando mapa (Backend Static API primero, luego fallbacks)', {
         routePoints: routePoints.length,
         events: events.length
     });
+
+    // 1) Backend genera mapa con polyline de ruta + marcadores (recomendado)
+    try {
+        const backendResult = await captureMethod1_BackendStaticAPI(routePoints, events, options);
+        if (backendResult && backendResult.length > 100) {
+            logger.info('✅ Mapa capturado con Backend Static API (incluye línea de recorrido)');
+            return backendResult;
+        }
+    } catch (e) {
+        logger.warn('Backend Static API falló, probando dom-to-image', { error: (e as Error)?.message });
+    }
 
     try {
         const result = await captureMethod2_DomToImage(routePoints, events, options);

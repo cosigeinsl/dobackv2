@@ -44,7 +44,8 @@ export async function generateRouteMap(
         else if (maxDiff > 0.01) zoom = 13;
 
         const markers = (events || []).slice(0, 20).map((e) => ({ lat: e.lat, lon: e.lon }));
-        return await fetchStaticMapFromTiles(centerLat, centerLon, zoom, width, height, markers);
+        const routePoints = gpsPoints.map((p) => ({ lat: p.lat, lon: p.lon }));
+        return await fetchStaticMapFromTiles(centerLat, centerLon, zoom, width, height, markers, routePoints);
     } catch (error: unknown) {
         logger.warn('generateRouteMap falló', { error: error instanceof Error ? error.message : error });
         return null;
