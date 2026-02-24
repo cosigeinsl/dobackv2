@@ -20,7 +20,7 @@ import { pdfTheme } from './pdfExport/theme';
 import { renderEnhancedCover as renderCoverImpl } from './pdfExport/renderCover';
 import { renderMapFallback as renderMapFallbackImpl } from './pdfExport/renderMap';
 import { renderSectionHeader } from './pdfExport/renderSectionHeader';
-import { PDF_CHART_HEIGHT_MM } from './pdfExport/constants';
+import { PDF_CHART_BLOCK_HEIGHT_MM, PDF_CHART_HEIGHT_MM, PAGE_FOOTER_ZONE_MM } from './pdfExport/constants';
 import { removeEmojis } from './pdfExport/utils';
 
 /** Opciones con campos internos/legacy (calidad/resolución) no expuestos en la UI; el servicio aplica defaults si no vienen */
@@ -591,9 +591,9 @@ class EnhancedPDFExportService {
             pdf.addPage();
             yPosition = margin;
 
-            // Función auxiliar para saltos de página
+            // Función auxiliar para saltos de página (zona del pie unificada)
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -716,10 +716,15 @@ class EnhancedPDFExportService {
             // ===== GRÁFICAS =====
             if (includeCharts && exportData.charts && exportData.charts.length > 0) {
                 for (const chart of exportData.charts) {
-                    checkPageBreak(90);
-                    yPosition += 5; // ✅ MEJORA: Espaciado antes de cada gráfica
-                    yPosition = await this.renderChart(pdf, chart, margin, contentWidth, yPosition);
-                    yPosition += 10; // ✅ MEJORA: Espaciado después de cada gráfica
+                    checkPageBreak(PDF_CHART_BLOCK_HEIGHT_MM);
+                    yPosition += 5;
+                    try {
+                        yPosition = await this.renderChart(pdf, chart, margin, contentWidth, yPosition);
+                    } catch (err) {
+                        logger.warn('Error renderizando gráfica en PDF, usando fallback', { chartTitle: chart.title, error: err });
+                        yPosition = this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition);
+                    }
+                    yPosition += 10;
                 }
             }
 
@@ -1150,10 +1155,8 @@ class EnhancedPDFExportService {
         spotsToRender.forEach((spot, index) => {
             // ✅ CORRECCIÓN: Calcular altura real del contenido antes de verificar el salto de página
             const boxHeight = 32;
-            const footerHeight = 20; // Altura del pie de página
-
-            // ✅ CORRECCIÓN: Verificar salto de página con margen adecuado para evitar que se coma el pie
-            if (yPosition + boxHeight > pageHeight - margin - footerHeight) {
+            // ✅ Zona del pie unificada
+            if (yPosition + boxHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -1535,57 +1538,50 @@ class EnhancedPDFExportService {
                 colWidths = colWidths.map(w => w * scale);
             }
         }
+        // Normalizar suma exacta a contentWidth para evitar solapamiento
+        const totalColWidth = colWidths.reduce((sum, w) => sum + w, 0);
+        if (totalColWidth > 0 && Math.abs(totalColWidth - contentWidth) > 0.01) {
+            colWidths = colWidths.map(w => (w * contentWidth) / totalColWidth);
+        }
+
         const rowHeight = 7;
-
-        // Headers con borde mejorado
-        pdf.setFillColor(...this.colors.primary);
-        pdf.rect(margin, yPosition, contentWidth, rowHeight, 'F');
-        
-        // ✅ MEJORA: Añadir borde sutil al header
-        pdf.setDrawColor(...this.colors.primary);
-        pdf.setLineWidth(0.5);
-        pdf.rect(margin, yPosition, contentWidth, rowHeight, 'S');
-
-        pdf.setFontSize(9); // ✅ MEJORA: Aumentar tamaño de fuente en headers
-        pdf.setTextColor(255, 255, 255);
-        pdf.setFont('helvetica', 'bold'); // ✅ MEJORA: Headers en negrita
-
-        // ✅ CORRECCIÓN MEJORADA: Mostrar encabezados completos sin truncar agresivamente
-        // Aumentar altura de fila de header si hay headers largos
         const maxHeaderLines = Math.max(...table.headers.map(header => {
-            const maxHeaderWidth = colWidths[table.headers.indexOf(header)] - 4;
+            const idx = table.headers.indexOf(header);
+            const maxHeaderWidth = (colWidths[idx] ?? 18) - 4;
             return pdf.splitTextToSize(header, maxHeaderWidth).length;
         }), 1);
         const headerRowHeight = maxHeaderLines > 1 ? rowHeight * maxHeaderLines : rowHeight;
 
-        // Redibujar el rectángulo del header con la altura correcta
-        pdf.setFillColor(...this.colors.primary);
-        pdf.rect(margin, yPosition, contentWidth, headerRowHeight, 'F');
-
-        let xPos = margin + 2;
-        table.headers.forEach((header, i) => {
-            const maxHeaderWidth = colWidths[i] - 4; // Dejar 2px de margen a cada lado
-            // Usar splitTextToSize para dividir en múltiples líneas si es necesario
-            const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
-
-            // Mostrar todas las líneas del header centradas verticalmente
-            const lineHeight = 4;
-            const startY = yPosition + (headerRowHeight / 2) - ((headerLines.length - 1) * lineHeight / 2);
-            headerLines.forEach((line, lineIndex) => {
-                pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
-                    maxWidth: maxHeaderWidth,
-                    align: 'left'
+        const drawTableHeader = (y: number): void => {
+            pdf.setFillColor(...this.colors.primary);
+            pdf.rect(margin, y, contentWidth, headerRowHeight, 'F');
+            pdf.setDrawColor(...this.colors.primary);
+            pdf.setLineWidth(0.5);
+            pdf.rect(margin, y, contentWidth, headerRowHeight, 'S');
+            pdf.setFontSize(9);
+            pdf.setTextColor(255, 255, 255);
+            pdf.setFont('helvetica', 'bold');
+            let xPos = margin + 2;
+            table.headers.forEach((header, i) => {
+                const maxHeaderWidth = (colWidths[i] ?? 18) - 4;
+                const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
+                const lineHeight = 4;
+                const startY = y + (headerRowHeight / 2) - ((headerLines.length - 1) * lineHeight / 2);
+                headerLines.forEach((line, lineIndex) => {
+                    pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), { maxWidth: maxHeaderWidth, align: 'left' });
                 });
+                xPos += colWidths[i];
             });
-            xPos += colWidths[i];
-        });
+        };
 
+        drawTableHeader(yPosition);
         yPosition += headerRowHeight;
 
         // ✅ CORRECCIÓN: Mostrar TODAS las filas, sin límite artificial
         // El PDF puede tener múltiples páginas, así que no hay problema en mostrar todas
         const maxRows = table.rows.length;
         pdf.setFontSize(7);
+        let xPos = margin + 2;
 
         for (let r = 0; r < maxRows; r++) {
             const row = table.rows[r];
@@ -1604,11 +1600,11 @@ class EnhancedPDFExportService {
             const maxLinesInRow = estimatedRowHeight.length > 0 ? Math.max(...estimatedRowHeight, 1) : 1;
             const dynamicRowHeight = maxLinesInRow > 1 ? rowHeight * maxLinesInRow : rowHeight;
 
-            // ✅ CORRECCIÓN: Aumentar margen inferior para evitar que se coma el pie de página
-            const footerHeight = 20; // Altura del pie de página
-            if (yPosition + dynamicRowHeight > pageHeight - margin - footerHeight) {
+            if (yPosition + dynamicRowHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
+                drawTableHeader(yPosition);
+                yPosition += headerRowHeight;
             }
 
             const isHighlighted = table.highlightRows?.includes(r);
@@ -1629,8 +1625,6 @@ class EnhancedPDFExportService {
             pdf.rect(margin, yPosition, contentWidth, dynamicRowHeight, 'S');
 
             pdf.setTextColor(...this.colors.text);
-            xPos = margin + 2;
-
             xPos = margin + 2;
             row.forEach((cell, c) => {
                 const cellText = String(cell ?? '');
@@ -1738,58 +1732,49 @@ class EnhancedPDFExportService {
                     return yPosition;
                 }
 
-                // ✅ CORRECCIÓN: Calcular altura manteniendo proporción de la imagen
                 const img = new Image();
                 img.src = compressedChartImage;
 
-                await new Promise<void>((resolve, reject) => {
+                const chartHeightMm = 70;
+                const CHART_IMAGE_LOAD_MS = 8000;
+                const loadPromise = new Promise<number>((resolve) => {
                     img.onload = () => {
                         try {
                             const imgAspectRatio = img.width / img.height;
-                            const targetAspectRatio = contentWidth / 70;
-
+                            const targetAspectRatio = contentWidth / chartHeightMm;
                             let finalWidth = contentWidth;
-                            let finalHeight = 70;
+                            let finalHeight = chartHeightMm;
                             let xOffset = margin;
                             let yOffset = yPosition;
-
-                            // Ajustar para mantener proporción
                             if (imgAspectRatio > targetAspectRatio) {
                                 finalHeight = contentWidth / imgAspectRatio;
-                                yOffset = yPosition + (70 - finalHeight) / 2;
+                                yOffset = yPosition + (chartHeightMm - finalHeight) / 2;
                             } else {
-                                finalWidth = 70 * imgAspectRatio;
+                                finalWidth = chartHeightMm * imgAspectRatio;
                                 xOffset = margin + (contentWidth - finalWidth) / 2;
                             }
-
-                            // Asegurar que las dimensiones no excedan el espacio disponible
                             finalWidth = Math.min(finalWidth, contentWidth);
-                            finalHeight = Math.min(finalHeight, 70);
-
-                            // ✅ OPTIMIZADO P1: Usar compresión 'FAST' para mejor balance tamaño/calidad
-                            pdf.addImage(
-                                compressedChartImage,
-                                'JPEG',
-                                xOffset,
-                                yOffset,
-                                finalWidth,
-                                finalHeight,
-                                undefined,
-                                'FAST' // Cambiado de 'SLOW' para mejor compresión
-                            );
-                            yPosition += 70 + 10;
-                            resolve();
+                            finalHeight = Math.min(finalHeight, chartHeightMm);
+                            pdf.addImage(compressedChartImage, 'JPEG', xOffset, yOffset, finalWidth, finalHeight, undefined, 'FAST');
+                            resolve(yPosition + chartHeightMm + 10);
                         } catch (error) {
                             logger.error('Error procesando imagen del gráfico', { error });
-                            reject(error);
+                            resolve(this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition));
                         }
                     };
                     img.onerror = () => {
                         logger.error('Error cargando imagen del gráfico');
-                        yPosition = this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition);
-                        resolve();
+                        resolve(this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition));
                     };
                 });
+                const timeoutPromise = new Promise<number>((resolve) => {
+                    setTimeout(() => {
+                        logger.warn('Timeout cargando imagen del gráfico, usando fallback', { chartTitle: chart.title });
+                        resolve(this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition));
+                    }, CHART_IMAGE_LOAD_MS);
+                });
+                const newY = await Promise.race([loadPromise, timeoutPromise]);
+                yPosition = newY;
             } catch (error) {
                 logger.error('Error agregando gráfico al PDF', { error });
                 yPosition = this.renderChartFallback(pdf, chart.title, margin, contentWidth, yPosition);
@@ -1851,27 +1836,27 @@ class EnhancedPDFExportService {
         exportData: EnhancedTabExportData,
         pageWidth: number,
         pageHeight: number,
-        margin: number
+        margin: number,
+        skipFirstPage: boolean = true
     ): void {
-        // ✅ MEJORA: Obtener metadatos del sistema
         const systemVersion = getSystemVersion();
         const generatedAt = exportData.generatedAt || new Date();
         const fullDate = formatFullDate(generatedAt);
         const reportId = exportData.reportId || generateReportId();
         const totalPages = pdf.internal.pages.length - 1;
+        const footerZone = PAGE_FOOTER_ZONE_MM;
+        const lineY = pageHeight - footerZone + 2;
+        const footerY = pageHeight - footerZone + 8;
 
         for (let i = 1; i <= totalPages; i++) {
+            if (skipFirstPage && i === 1) continue; // Portada sin pie
             pdf.setPage(i);
 
-            // Línea superior del footer
             pdf.setDrawColor(...this.colors.border);
-            pdf.line(margin, pageHeight - 15, pageWidth - margin, pageHeight - 15);
+            pdf.line(margin, lineY, pageWidth - margin, lineY);
 
             pdf.setFontSize(7);
             pdf.setTextColor(...this.colors.textSecondary);
-
-            // ✅ MEJORA: Footer detallado con versión, fecha completa, página y copyright
-            const footerY = pageHeight - 10;
 
             // Versión del software (izquierda)
             pdf.text(
@@ -1902,14 +1887,9 @@ class EnhancedPDFExportService {
                 { align: 'right' }
             );
 
-            // ✅ NUEVO: Línea adicional con ID del reporte (si hay espacio)
-            if (totalPages === 1 || i === 1) {
+            if (totalPages <= 2 || i === 1) {
                 pdf.setFontSize(6);
-                pdf.text(
-                    `ID: ${reportId}`,
-                    margin,
-                    footerY - 4
-                );
+                pdf.text(`ID: ${reportId}`, margin, footerY - 4);
             }
         }
     }
@@ -1993,7 +1973,7 @@ class EnhancedPDFExportService {
             yPosition = margin;
 
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -2270,7 +2250,7 @@ class EnhancedPDFExportService {
             yPosition = margin;
 
             const checkPageBreak = (requiredHeight: number): boolean => {
-                if (yPosition + requiredHeight > pageHeight - margin - 15) {
+                if (yPosition + requiredHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                     pdf.addPage();
                     yPosition = margin;
                     return true;
@@ -3045,7 +3025,6 @@ class EnhancedPDFExportService {
         pageHeight: number,
         includeAllEvents: boolean = false
     ): number {
-        const footerHeight = 20;
         const rowHeight = 6;
         const headerHeight = 7;
 
@@ -3075,7 +3054,7 @@ class EnhancedPDFExportService {
         pdf.setFontSize(6);
 
         violations.forEach((violation, index) => {
-            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+            if (yPosition + rowHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -3202,7 +3181,6 @@ class EnhancedPDFExportService {
         pageHeight: number,
         includeAllEvents: boolean = false
     ): number {
-        const footerHeight = 20;
         const rowHeight = 6;
         const headerHeight = 7;
 
@@ -3247,7 +3225,7 @@ class EnhancedPDFExportService {
         pdf.setFontSize(6);
 
         events.forEach((event, index) => {
-            if (yPosition + rowHeight > pageHeight - margin - footerHeight) {
+            if (yPosition + rowHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
             }
@@ -3780,7 +3758,7 @@ class EnhancedPDFExportService {
         pageHeight: number
     ): number {
         const checkPageBreak = (requiredHeight: number): boolean => {
-            if (yPosition + requiredHeight > pageHeight - margin - 15) {
+            if (yPosition + requiredHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
                 return true;
