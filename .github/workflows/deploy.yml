@@ -248,7 +248,10 @@ jobs:
             echo "✅ Migraciones aplicadas correctamente."
           fi
 
-          # 6) Up selectivo
+          # 6) Asegurar Valhalla (backend lo usa para map matching / límites velocidad)
+          docker compose up -d valhalla
+
+          # 7) Up selectivo
           if [ "$CHANGED_CRITICAL" = "true" ]; then
             docker compose up -d --remove-orphans
           else
@@ -261,5 +264,5 @@ jobs:
             fi
           fi
 
-          # 7) Limpieza
+          # 8) Limpieza
           docker image prune -af --filter "until=168h"
