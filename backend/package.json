@@ -42,6 +42,7 @@
     "regenerar:datos-sesiones": "ts-node --transpile-only src/scripts/regenerar-datos-sesiones.ts",
     "preflight:org": "ts-node --transpile-only src/scripts/preflight-org.ts",
     "postcheck:org": "ts-node --transpile-only src/scripts/postcheck-org.ts",
+    "regenerar:all": "ts-node --transpile-only src/scripts/run-regeneration.ts",
     "speedlimit:invalidate-cache": "ts-node --transpile-only scripts/invalidate-speedlimit-cache.ts",
     "validar:limites-madrid": "ts-node --transpile-only scripts/validar-limites-madrid.ts",
     "recalcular:kpis": "ts-node --transpile-only scripts/recalculate-all-kpis.ts",
