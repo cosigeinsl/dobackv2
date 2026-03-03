@@ -1,0 +1,189 @@
+/**
+ * Training module: layout forzado para evitar conflictos con CSS global.
+ * Aplicado a TODAS las páginas: compacto, sin espacio en blanco, contenido a tamaño completo.
+ * Sin bordes redondeados. Cuerpo ancho completo.
+ */
+
+/* Contenedor principal: 100% viewport, ancho completo, sin padding */
+.training-root,
+.training-root.MuiBox-root {
+  position: fixed !important;
+  top: 0 !important;
+  left: 0 !important;
+  right: 0 !important;
+  bottom: 0 !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  height: 100dvh !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  overflow: hidden !important;
+  box-sizing: border-box !important;
+}
+
+/* Hijos directos del training-root y layout: sin padding horizontal */
+.training-root > *,
+.training-root .training-layout-inner {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+/* Solo contenedores de layout: anular padding de DobackSoft-v2 (no afectar contenido) */
+.training-root .training-main-wrapper,
+.training-root .training-main,
+.training-root main,
+.training-root .training-viewer-area {
+  padding: 0 !important;
+  margin: 0 !important;
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
+
+/* Sin bordes redondeados en todo el módulo Training */
+.training-root .MuiPaper-root,
+.training-root .MuiCard-root,
+.training-root .MuiButton-root,
+.training-root .MuiChip-root,
+.training-root .MuiDialog-paper,
+.training-root .MuiAccordion-root,
+.training-root [class*="TableContainer"] {
+  border-radius: 0 !important;
+}
+
+/* Header principal: 28px fijo */
+.training-header-bar {
+  flex-shrink: 0 !important;
+  height: 28px !important;
+  min-height: 28px !important;
+  max-height: 28px !important;
+}
+
+/* PageHeader (título + botón volver): compacto */
+.training-page-header {
+  flex-shrink: 0 !important;
+  min-height: 28px !important;
+  margin-bottom: 4px !important;
+}
+
+.training-page-header .MuiButton-root {
+  min-height: 24px !important;
+  padding: 2px 8px !important;
+  font-size: 0.75rem !important;
+}
+
+.training-page-header .MuiTypography-root {
+  font-size: 0.85rem !important;
+}
+
+/* Filtros: 24px fijo */
+.training-filters-bar {
+  flex-shrink: 0 !important;
+  height: 24px !important;
+  min-height: 24px !important;
+  max-height: 24px !important;
+}
+
+/* Tabla Alumnos (header 28 + filtros 24 = 52px): máximo largo */
+.training-table-container {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: calc(100dvh - 52px) !important;
+  overflow: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Cuerpo de página: ancho completo */
+.training-body-full {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: calc(100dvh - 28px) !important;
+  overflow: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* Tabla admin SIN barra de acción: máximo largo (solo header 28px) */
+.training-table-container-with-page-header {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: calc(100dvh - 28px) !important;
+  overflow: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Tabla admin CON barra de acción (Crear...): máximo largo (header 28 + barra 28 = 56px) */
+.training-table-container-with-action-bar {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  height: calc(100dvh - 56px) !important;
+  overflow: auto !important;
+  width: 100% !important;
+  max-width: 100% !important;
+}
+
+/* Área de contenido scrollable */
+.training-content-area {
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+  overflow: auto !important;
+  width: 100% !important;
+}
+
+/* Visor: ancho completo, scroll en main (general) */
+.training-viewer-area {
+  flex: 0 0 auto !important;
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: none !important;
+  overflow: visible !important;
+}
+
+/* Inputs en barra filtros: compactos */
+.training-filters-bar .MuiOutlinedInput-root,
+.training-filters-bar .MuiInputBase-root {
+  min-height: 20px !important;
+  height: 20px !important;
+}
+
+.training-filters-bar .MuiInputBase-input {
+  padding: 2px 6px !important;
+  font-size: 0.7rem !important;
+}
+
+.training-filters-bar .MuiFormControl-root {
+  min-height: 20px !important;
+}
+
+/* Cuerpo ancho completo: sin márgenes que reduzcan el ancho útil */
+.training-root main,
+.training-root [class*="training-body-full"],
+.training-root [class*="training-content-area"],
+.training-root [class*="training-viewer-area"] {
+  width: 100% !important;
+  min-width: 100% !important;
+  max-width: none !important;
+}
+
+/* Evitar contenedores centrados o con margen que reduzcan ancho */
+.training-root main > *,
+.training-root [class*="training-viewer-area"] > * {
+  width: 100% !important;
+  max-width: none !important;
+}
+
+/* Layout Training: sin padding/margin que reduzcan ancho */
+.training-root,
+.training-root > div,
+.training-root main,
+.training-root [class*="training-viewer-area"] {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+}

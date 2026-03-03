@@ -15,6 +15,17 @@ const ALLOWED_API_KEYS = ['demo-key', 'demo-org-key', 'formacion-key'];
 async function main() {
     logger.warn('🔍 Buscando organizaciones a eliminar (solo se mantienen: CMadrid, Demo, Formación)');
 
+    // FUSE: abortar si BD está vacía
+    const [orgCount, sessionCount] = await Promise.all([
+        prisma.organization.count(),
+        prisma.session.count()
+    ]);
+    logger.info(`📊 Recuento: ${orgCount} organizaciones, ${sessionCount} sesiones`);
+    if (orgCount === 0 || sessionCount === 0) {
+        logger.error('❌ FUSE: Abortando. Organization.count=0 o Session.count=0.');
+        process.exit(1);
+    }
+
     const allOrgs = await prisma.organization.findMany({
         select: { id: true, name: true, apiKey: true }
     });

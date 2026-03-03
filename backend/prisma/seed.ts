@@ -1,4 +1,10 @@
-import { PrismaClient, UserRole } from '@prisma/client';
+import path from 'path';
+import dotenv from 'dotenv';
+
+// Cargar .env de la raíz del proyecto (Prisma busca por defecto en backend/prisma/)
+dotenv.config({ path: path.join(__dirname, '../../.env') });
+
+import { PrismaClient, UserRole, TrainingRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
 
 const prisma = new PrismaClient();
@@ -212,6 +218,104 @@ async function main() {
                 updatedAt: new Date(),
             },
         }).catch(() => {});
+    }
+
+    // Training module seeds (R1..R20, instructor, admin, 2 alumnos, RFID dummy)
+    const orgTraining = await prisma.organization.findFirst({
+        where: { OR: [{ apiKey: 'formacion-key' }, { apiKey: 'demo-org-key' }] },
+    });
+    if (orgTraining) {
+        for (let i = 0; i < 20; i++) {
+            const code = `R${i + 1}`;
+            await prisma.trainingRoute.upsert({
+                where: { organizationId_code: { organizationId: orgTraining.id, code } },
+                update: { name: `Ruta ${code}`, order: i + 1, active: true },
+                create: {
+                    organizationId: orgTraining.id,
+                    code,
+                    name: `Ruta ${code}`,
+                    description: `Ruta ${code}`,
+                    order: i + 1,
+                    active: true,
+                },
+            }).catch(() => {});
+        }
+        const instructor = await prisma.trainingUser.upsert({
+            where: { organizationId_identifier: { organizationId: orgTraining.id, identifier: 'instructor-1' } },
+            update: {},
+            create: { organizationId: orgTraining.id, role: TrainingRole.INSTRUCTOR, displayName: 'Instructor Formación', identifier: 'instructor-1', active: true },
+        }).catch(() => null);
+        await prisma.trainingUser.upsert({
+            where: { organizationId_identifier: { organizationId: orgTraining.id, identifier: 'admin-training-1' } },
+            update: {},
+            create: { organizationId: orgTraining.id, role: TrainingRole.ADMIN_TRAINING, displayName: 'Admin Training', identifier: 'admin-training-1', active: true },
+        }).catch(() => null);
+        const alumno167 = await prisma.trainingUser.upsert({
+            where: { organizationId_identifier: { organizationId: orgTraining.id, identifier: '167' } },
+            update: {},
+            create: { organizationId: orgTraining.id, role: TrainingRole.ALUMNO, displayName: 'Alumno 167', identifier: '167', active: true },
+        }).catch(() => null);
+        const alumno102 = await prisma.trainingUser.upsert({
+            where: { organizationId_identifier: { organizationId: orgTraining.id, identifier: '102' } },
+            update: {},
+            create: { organizationId: orgTraining.id, role: TrainingRole.ALUMNO, displayName: 'Alumno 102', identifier: '102', active: true },
+        }).catch(() => null);
+        if (alumno167) {
+            await prisma.trainingRfidCard.upsert({
+                where: { uid: 'dummy-rfid-167' },
+                update: { trainingUserId: alumno167.id, active: true },
+                create: { uid: 'dummy-rfid-167', trainingUserId: alumno167.id, active: true },
+            }).catch(() => {});
+        }
+        if (alumno102) {
+            await prisma.trainingRfidCard.upsert({
+                where: { uid: 'dummy-rfid-102' },
+                update: { trainingUserId: alumno102.id, active: true },
+                create: { uid: 'dummy-rfid-102', trainingUserId: alumno102.id, active: true },
+            }).catch(() => {});
+        }
+        // Vehículo de formación para que los alumnos puedan iniciar sesiones
+        const orgWithKey = await prisma.organization.findUnique({
+            where: { id: orgTraining.id },
+            select: { apiKey: true },
+        });
+        const plate = `TRN-${(orgWithKey?.apiKey ?? orgTraining.id).replace(/[^a-zA-Z0-9]/g, '')}`;
+        const trainVehicle = await prisma.vehicle.upsert({
+            where: { identifier: `TRAIN-01-${orgTraining.id.slice(0, 8)}` },
+            update: { organizationId: orgTraining.id },
+            create: {
+                name: 'Vehículo Formación 01',
+                identifier: `TRAIN-01-${orgTraining.id.slice(0, 8)}`,
+                model: 'BOMBERO',
+                licensePlate: plate,
+                type: 'TRUCK',
+                status: 'ACTIVE',
+                organizationId: orgTraining.id,
+                updatedAt: new Date(),
+            },
+        }).catch(() => null);
+        if (trainVehicle) {
+            await prisma.trainingKiosk.upsert({
+                where: { kioskCode: 'KIOSK_01' },
+                update: { vehicleId: trainVehicle.id, organizationId: orgTraining.id, active: true },
+                create: {
+                    kioskCode: 'KIOSK_01',
+                    vehicleId: trainVehicle.id,
+                    organizationId: orgTraining.id,
+                    active: true,
+                },
+            }).catch(() => {});
+            await prisma.trainingKiosk.upsert({
+                where: { kioskCode: 'KIOSK_02' },
+                update: { vehicleId: trainVehicle.id, organizationId: orgTraining.id, active: true },
+                create: {
+                    kioskCode: 'KIOSK_02',
+                    vehicleId: trainVehicle.id,
+                    organizationId: orgTraining.id,
+                    active: true,
+                },
+            }).catch(() => {});
+        }
     }
 }
 

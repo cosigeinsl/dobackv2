@@ -3,6 +3,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { PrivateTrainingRoute } from './components/PrivateTrainingRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ViewModeRoute } from './components/ViewModeRoute';
 import { useAppMode } from './contexts/AppModeContext';
@@ -53,6 +54,23 @@ const ConductoresPage = lazy(() => import('./pages/formacion/ConductoresPage').t
 const VisorOperativoPage = lazy(() => import('./pages/formacion/VisorOperativoPage').then(m => ({ default: m.VisorOperativoPage })));
 const ComparisonPage = lazy(() => import('./pages/formacion/ComparisonPage').then(m => ({ default: m.ComparisonPage })));
 const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage').then(m => ({ default: m.SubidaManualPage })));
+
+// Training module (kiosk, student, instructor)
+import { TrainingAuthProvider } from './contexts/TrainingAuthContext';
+const TrainingLayout = lazy(() => import('./pages/training/TrainingLayout').then(m => ({ default: m.TrainingLayout })));
+const KioskPage = lazy(() => import('./pages/training/KioskPage').then(m => ({ default: m.KioskPage })));
+const StudentPage = lazy(() => import('./pages/training/StudentPage').then(m => ({ default: m.StudentPage })));
+const StudentsListPage = lazy(() => import('./pages/training/instructor/StudentsListPage').then(m => ({ default: m.StudentsListPage })));
+const StudentDetailPage = lazy(() => import('./pages/training/instructor/StudentDetailPage').then(m => ({ default: m.StudentDetailPage })));
+const SessionDetailPage = lazy(() => import('./pages/training/instructor/SessionDetailPage').then(m => ({ default: m.SessionDetailPage })));
+const TrainingViewerPage = lazy(() => import('./pages/training/TrainingViewerPage').then(m => ({ default: m.TrainingViewerPage })));
+const AdminRoutesPage = lazy(() => import('./pages/training/admin/AdminRoutesPage').then(m => ({ default: m.AdminRoutesPage })));
+const AdminRfidPage = lazy(() => import('./pages/training/admin/AdminRfidPage').then(m => ({ default: m.AdminRfidPage })));
+const AdminKiosksPage = lazy(() => import('./pages/training/admin/AdminKiosksPage').then(m => ({ default: m.AdminKiosksPage })));
+const AdminUnassignedPage = lazy(() => import('./pages/training/admin/AdminUnassignedPage').then(m => ({ default: m.AdminUnassignedPage })));
+const AdminUploadPage = lazy(() => import('./pages/training/admin/AdminUploadPage').then(m => ({ default: m.AdminUploadPage })));
+const AuditLogPage = lazy(() => import('./pages/training/admin/AuditLogPage').then(m => ({ default: m.AuditLogPage })));
+const AdminExamConfigPage = lazy(() => import('./pages/training/admin/AdminExamConfigPage').then(m => ({ default: m.AdminExamConfigPage })));
 
 // Directory page (admin landing)
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
@@ -182,6 +200,96 @@ export const AppRoutes: React.FC = () => {
                 </ProtectedRoute>
             } />
 
+            {/* Training module (kiosk, student, instructor) — auth separada */}
+            <Route path="/training" element={
+                <Box className="training-root" sx={{
+                    position: 'fixed',
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    width: '100%',
+                    height: '100dvh',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    m: 0, p: 0,
+                    px: 0,
+                    bgcolor: '#faf9f8',
+                }}>
+                    <TrainingAuthProvider>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <TrainingLayout />
+                        </Suspense>
+                    </TrainingAuthProvider>
+                </Box>
+            }>
+                <Route index element={<Navigate to="kiosk" replace />} />
+                <Route path="kiosk" element={<KioskPage />} />
+                <Route path="student" element={
+                    <PrivateTrainingRoute>
+                        <StudentPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="instructor/students" element={
+                    <PrivateTrainingRoute>
+                        <StudentsListPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="instructor/students/:id" element={
+                    <PrivateTrainingRoute>
+                        <StudentDetailPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="instructor/sessions/:id" element={
+                    <PrivateTrainingRoute>
+                        <SessionDetailPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="viewer/:sessionId" element={
+                    <PrivateTrainingRoute>
+                        <TrainingViewerPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin" element={
+                    <PrivateTrainingRoute>
+                        <Navigate to="/training/admin/routes" replace />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/routes" element={
+                    <PrivateTrainingRoute>
+                        <AdminRoutesPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/rfid" element={
+                    <PrivateTrainingRoute>
+                        <AdminRfidPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/kiosks" element={
+                    <PrivateTrainingRoute>
+                        <AdminKiosksPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/sessions/unassigned" element={
+                    <PrivateTrainingRoute>
+                        <AdminUnassignedPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/subida-manual" element={
+                    <PrivateTrainingRoute>
+                        <AdminUploadPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/audit-log" element={
+                    <PrivateTrainingRoute>
+                        <AuditLogPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="admin/exam-config" element={
+                    <PrivateTrainingRoute>
+                        <AdminExamConfigPage />
+                    </PrivateTrainingRoute>
+                } />
+            </Route>
+
             {/* Rutas protegidas */}
             <Route element={<MainLayout />}>
                 <Route path="/gestion-flota" element={
@@ -202,9 +310,9 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/dashboard" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -212,63 +320,63 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/dashboard/panel" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/estados-tiempos" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/puntos-negros" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/velocidad" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/sesiones" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/visor-operativo" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/dashboard/tendencias" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -282,54 +390,54 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/telemetry" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/telemetry/tiempo-real" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/telemetry/mapa" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/telemetry/comparador" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/telemetry/replay" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/telemetry/metricas" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedTelemetria />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedTelemetria />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -341,54 +449,54 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/ai" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/ai/explicaciones" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/ai/chat" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/ai/sugerencias" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/ai/analisis" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/ai/diagnostico" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedAI />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedAI />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -423,9 +531,9 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/ingestion" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <IngestionDashboard />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <IngestionDashboard />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -467,99 +575,99 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/stability" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/stability/analisis" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/stability/comparacion" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/stability/mapa" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/stability/metricas" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/stability/graficas" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedEstabilidad />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedEstabilidad />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <ReportesUnificadosPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <ReportesUnificadosPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports/generar" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <ReportesUnificadosPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <ReportesUnificadosPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports/automatico" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <ReportesUnificadosPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <ReportesUnificadosPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports/plantillas" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <ReportesUnificadosPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <ReportesUnificadosPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/reports/historial" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <ReportesUnificadosPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <ReportesUnificadosPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -606,9 +714,9 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/upload" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UploadPage />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UploadPage />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -622,9 +730,9 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/geofences" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <GeofencesManager />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <GeofencesManager />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
@@ -671,45 +779,45 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/operations" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedOperations />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedOperations />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/operations/eventos" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedOperations />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedOperations />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/operations/alertas" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedOperations />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedOperations />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/operations/mantenimiento" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedOperations />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedOperations />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />
                 <Route path="/operations/ingestion" element={
                     <ProtectedRoute>
                         <ViewModeRoute>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <UnifiedOperations />
-                        </Suspense>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <UnifiedOperations />
+                            </Suspense>
                         </ViewModeRoute>
                     </ProtectedRoute>
                 } />

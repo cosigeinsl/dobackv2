@@ -1,17 +1,21 @@
 import { prisma } from '../lib/prisma';
 
 // Script de seedDatabase adaptado: solo borra/crea datos en modelos válidos de Prisma
-// Secciones que usan modelos/campos inexistentes han sido deshabilitadas
-
-
-
+// ⚠️ PELIGROSO: borra User y Organization. Con CASCADE en Session, borrar Organization borra TODO.
+// Usar prisma/seed.ts (upsert) en su lugar. Este script está DEPRECADO.
 
 async function main() {
-    // Ejemplo: borrar datos de modelos válidos
+    const orgCount = await prisma.organization.count();
+    const sessionCount = await prisma.session.count();
+    console.error('❌ DEPRECADO: seedDatabase.ts borra Organization y User. Use prisma/seed.ts (upsert).');
+    console.error(`   BD actual: ${orgCount} orgs, ${sessionCount} sesiones.`);
+    if (orgCount > 0 || sessionCount > 0) {
+        console.error('   ABORTANDO para evitar borrado masivo por cascada.');
+        process.exit(1);
+    }
+    // Solo permitir si BD ya está vacía (evitar wipe accidental)
     await prisma.user.deleteMany();
     await prisma.organization.deleteMany();
-    // ...
-    // Deshabilitado: deleteMany en measurement, stabilitySession, canGpsSession, maintenanceRequest, alarm, etc.
 }
 
 main()

@@ -1,0 +1,808 @@
+import { randomUUID } from 'crypto';
+import { Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { config } from '../../config/env';
+import { logger } from '../../utils/logger';
+import { prisma } from '../../lib/prisma';
+import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
+import { parseKmzBase64ToGeometry } from '../../utils/kmzParser';
+import { assignSessionSchema, createRfidSchema } from '../../schemas/training';
+
+/**
+ * POST /api/training/admin/sessions/:id/reprocess
+ * ADMIN_TRAINING only. Reprocesa sesión en estado ERROR o FINISHED atascada.
+ */
+export async function reprocessSession(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const actorId = req.trainingUser?.id;
+        const { id } = req.params;
+        if (!orgId || !actorId || !id) {
+            return res.status(400).json({ error: 'sessionId requerido' });
+        }
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                type: 'TRAINING',
+                trainingRouteId: { not: null },
+                organizationId: orgId,
+            },
+        });
+
+        if (!session) {
+            return res.status(404).json({ error: 'Sesión no encontrada' });
+        }
+
+        if (session.trainingStatus === 'INVALIDATED' || session.trainingStatus === 'PROCESSED') {
+            return res.status(400).json({ error: 'Sesión no puede reprocesarse (INVALIDATED o PROCESSED)' });
+        }
+
+        if (session.trainingStatus !== 'ERROR' && session.trainingStatus !== 'FINISHED') {
+            return res.status(400).json({ error: 'Solo se puede reprocesar sesiones en ERROR o FINISHED' });
+        }
+
+        try {
+            await UploadPostProcessor.process([id]);
+            const updated = await prisma.session.findUnique({
+                where: { id },
+                select: { trainingStatus: true },
+            });
+            if (session.trainingStatus === 'FINISHED') {
+                const r = await prisma.session.updateMany({
+                    where: {
+                        id,
+                        type: 'TRAINING',
+                        trainingRouteId: { not: null },
+                        trainingStatus: 'FINISHED',
+                    },
+                    data: { trainingStatus: 'PROCESSED' },
+                });
+                if (r.count === 1) {
+                    await prisma.trainingAuditLog.create({
+                        data: {
+                            id: randomUUID(),
+                            action: 'SESSION_PROCESSED',
+                            actorTrainingUserId: actorId,
+                            sessionId: id,
+                            metadata: { reason: 'reprocess_ok' } as object,
+                        },
+                    });
+                }
+            }
+            await prisma.trainingAuditLog.create({
+                data: {
+                    id: randomUUID(),
+                    action: 'REPROCESS_REQUESTED',
+                    actorTrainingUserId: actorId,
+                    sessionId: id,
+                    metadata: { previousStatus: session.trainingStatus } as object,
+                },
+            });
+            res.json({ success: true, trainingStatus: updated?.trainingStatus ?? session.trainingStatus });
+        } catch (err: any) {
+            logger.error('Training reprocess error', { sessionId: id, error: err?.message });
+            await prisma.session.updateMany({
+                where: {
+                    id,
+                    type: 'TRAINING',
+                    trainingRouteId: { not: null },
+                    trainingStatus: { in: ['RUNNING', 'FINISHED', 'ERROR'] },
+                },
+                data: { trainingStatus: 'ERROR' },
+            });
+            await prisma.trainingAuditLog.create({
+                data: {
+                    id: randomUUID(),
+                    action: 'REPROCESS_REQUESTED',
+                    actorTrainingUserId: actorId,
+                    sessionId: id,
+                    metadata: { error: err?.message } as object,
+                },
+            });
+            res.status(500).json({ error: err?.message || 'Error al reprocesar' });
+        }
+    } catch (err: any) {
+        logger.error('Training reprocessSession error', { error: err?.message });
+        res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+/**
+ * POST /api/training/admin/sessions/:id/validate
+ * ADMIN_TRAINING only. Revierte una sesión invalidada (trainingStatus INVALIDATED → PROCESSED o FINISHED).
+ */
+export async function validateSession(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const actorId = req.trainingUser?.id;
+        const { id } = req.params;
+        if (!orgId || !actorId || !id) {
+            return res.status(400).json({ error: 'sessionId requerido' });
+        }
+
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                type: 'TRAINING',
+                trainingRouteId: { not: null },
+                organizationId: orgId,
+            },
+            select: { trainingStatus: true },
+        });
+
+        if (!session) {
+            return res.status(404).json({ error: 'Sesión no encontrada' });
+        }
+
+        if (session.trainingStatus !== 'INVALIDATED') {
+            return res.status(400).json({ error: 'Solo se puede validar sesiones en estado INVALIDATED' });
+        }
+
+        const hasProcessedData = await prisma.stabilityMeasurement.count({
+            where: { sessionId: id },
+        }).then((c) => c > 0);
+
+        const newStatus = hasProcessedData ? 'PROCESSED' : 'FINISHED';
+
+        await prisma.session.updateMany({
+            where: {
+                id,
+                type: 'TRAINING',
+                trainingRouteId: { not: null },
+                trainingStatus: 'INVALIDATED',
+            },
+            data: {
+                trainingStatus: newStatus,
+                trainingInvalidationReason: null,
+            },
+        });
+
+        await prisma.trainingAuditLog.create({
+            data: {
+                id: randomUUID(),
+                action: 'SESSION_VALIDATED',
+                actorTrainingUserId: actorId,
+                sessionId: id,
+                metadata: { previousStatus: 'INVALIDATED', newStatus } as object,
+            },
+        });
+
+        res.json({ success: true, trainingStatus: newStatus });
+    } catch (err: any) {
+        logger.error('Training validateSession error', { error: err?.message });
+        res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+/**
+ * GET /api/training/admin/audit-log
+ * ADMIN_TRAINING only. Lista el audit log con paginación.
+ */
+export async function getAuditLog(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) {
+            return res.status(401).json({ error: 'No autenticado' });
+        }
+        const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
+        const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
+        const skip = (page - 1) * limit;
+        const sessionId = req.query.sessionId as string | undefined;
+
+        const where: Record<string, unknown> = {
+            OR: [
+                { Actor: { organizationId: orgId } },
+                { Session: { organizationId: orgId } },
+            ],
+        };
+        if (sessionId) where.sessionId = sessionId;
+
+        const [items, total] = await Promise.all([
+            prisma.trainingAuditLog.findMany({
+                where,
+                orderBy: { createdAt: 'desc' },
+                skip,
+                take: limit,
+                include: {
+                    Actor: {
+                        select: { identifier: true, displayName: true, role: true },
+                    },
+                },
+            }),
+            prisma.trainingAuditLog.count({ where }),
+        ]);
+
+        res.json({
+            items: items.map((a) => ({
+                id: a.id,
+                action: a.action,
+                actorIdentifier: a.Actor?.identifier,
+                actorDisplayName: a.Actor?.displayName,
+                actorRole: a.Actor?.role,
+                sessionId: a.sessionId,
+                metadata: a.metadata,
+                createdAt: a.createdAt,
+            })),
+            total,
+            page,
+            limit,
+        });
+    } catch (err: any) {
+        logger.error('Training getAuditLog error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener audit log' });
+    }
+}
+
+export async function getKiosks(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const kiosks = await prisma.trainingKiosk.findMany({
+            where: { organizationId: orgId },
+            orderBy: { kioskCode: 'asc' },
+            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
+        });
+        res.json({
+            kiosks: kiosks.map((k) => ({
+                id: k.id,
+                kioskCode: k.kioskCode,
+                vehicleId: k.vehicleId,
+                vehicle: k.Vehicle,
+                active: k.active,
+                lastSeenAt: k.lastSeenAt,
+                createdAt: k.createdAt,
+            })),
+        });
+    } catch (err: any) {
+        logger.error('Training getKiosks error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener kiosks' });
+    }
+}
+
+export async function createKiosk(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const { kioskCode, vehicleId } = req.body;
+        if (!kioskCode || !vehicleId) return res.status(400).json({ error: 'kioskCode y vehicleId requeridos' });
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId, active: true },
+        });
+        if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado o no pertenece a la organización' });
+        const kiosk = await prisma.trainingKiosk.create({
+            data: {
+                id: randomUUID(),
+                kioskCode: String(kioskCode).trim(),
+                vehicleId: vehicle.id,
+                organizationId: orgId,
+                active: true,
+            },
+            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
+        });
+        res.status(201).json({ kiosk });
+    } catch (err: any) {
+        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de kiosk ya existe' });
+        logger.error('Training createKiosk error', { error: err?.message });
+        res.status(500).json({ error: 'Error al crear kiosk' });
+    }
+}
+
+export async function updateKiosk(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const { id } = req.params;
+        const { active } = req.body;
+        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        const r = await prisma.trainingKiosk.updateMany({
+            where: { id, organizationId: orgId },
+            data: { active: active !== false },
+        });
+        if (r.count === 0) return res.status(404).json({ error: 'Kiosk no encontrado' });
+        const kiosk = await prisma.trainingKiosk.findFirst({
+            where: { id, organizationId: orgId },
+            include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
+        });
+        res.json({ kiosk });
+    } catch (err: any) {
+        logger.error('Training updateKiosk error', { error: err?.message });
+        res.status(500).json({ error: 'Error al actualizar kiosk' });
+    }
+}
+
+export async function repairKiosk(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const actorId = req.trainingUser?.id;
+        const { id } = req.params;
+        const { vehicleId, pin } = req.body;
+        if (!orgId || !actorId || !id) return res.status(400).json({ error: 'id requerido' });
+        if (!vehicleId) return res.status(400).json({ error: 'vehicleId requerido' });
+        const expectedPin = config.training.adminPin;
+        if (!expectedPin || pin !== expectedPin) {
+            return res.status(403).json({ error: 'PIN incorrecto' });
+        }
+        const vehicle = await prisma.vehicle.findFirst({
+            where: { id: vehicleId, organizationId: orgId, active: true },
+        });
+        if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado o no pertenece a la organización' });
+        const kiosk = await prisma.trainingKiosk.findFirst({
+            where: { id, organizationId: orgId },
+        });
+        if (!kiosk) return res.status(404).json({ error: 'Kiosk no encontrado' });
+        const previousVehicleId = kiosk.vehicleId;
+        await prisma.trainingKiosk.update({
+            where: { id },
+            data: { vehicleId: vehicle.id },
+        });
+        await prisma.trainingAuditLog.create({
+            data: {
+                id: randomUUID(),
+                action: 'KIOSK_REPAIRED',
+                actorTrainingUserId: actorId,
+                sessionId: null,
+                metadata: { kioskId: id, kioskCode: kiosk.kioskCode, previousVehicleId, newVehicleId: vehicle.id } as object,
+            },
+        });
+        res.json({ success: true });
+    } catch (err: any) {
+        logger.error('Training repairKiosk error', { error: err?.message });
+        res.status(500).json({ error: 'Error al re-pair kiosk' });
+    }
+}
+
+export async function getVehicles(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const vehicles = await prisma.vehicle.findMany({
+            where: { organizationId: orgId, active: true },
+            select: { id: true, identifier: true, name: true },
+            orderBy: { identifier: 'asc' },
+        });
+        res.json({ vehicles });
+    } catch (err: any) {
+        logger.error('Training getVehicles admin error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener vehículos' });
+    }
+}
+
+export async function getRoutes(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const routes = await prisma.trainingRoute.findMany({
+            where: { organizationId: orgId, active: true },
+            orderBy: { order: 'asc' },
+            include: { vehicle: { select: { id: true, identifier: true, name: true } } },
+        });
+        res.json({ routes });
+    } catch (err: any) {
+        logger.error('Training getRoutes admin error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener rutas' });
+    }
+}
+
+export async function createRoute(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const { code, name, description, order, kmzBase64, routeUrl, vehicleId } = req.body;
+        if (!code || !name) return res.status(400).json({ error: 'code y name requeridos' });
+        let geometry: object | null = null;
+        if (kmzBase64 && typeof kmzBase64 === 'string') {
+            geometry = await parseKmzBase64ToGeometry(kmzBase64);
+        }
+        let resolvedVehicleId: string | null = null;
+        if (vehicleId && typeof vehicleId === 'string' && vehicleId.trim()) {
+            const v = await prisma.vehicle.findFirst({
+                where: { id: vehicleId.trim(), organizationId: orgId },
+                select: { id: true },
+            });
+            if (v) resolvedVehicleId = v.id;
+        }
+        const route = await prisma.trainingRoute.create({
+            data: {
+                organizationId: orgId,
+                code: String(code).trim(),
+                name: String(name).trim(),
+                description: description ? String(description).trim() : null,
+                order: order != null ? Number(order) : 0,
+                routeUrl: routeUrl ? String(routeUrl).trim() : null,
+                geometry: geometry as object | undefined,
+                vehicleId: resolvedVehicleId,
+                active: true,
+            },
+        });
+        res.status(201).json({ route });
+    } catch (err: any) {
+        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
+        logger.error('Training createRoute error', { error: err?.message });
+        res.status(500).json({ error: 'Error al crear ruta' });
+    }
+}
+
+export async function updateRoute(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const { id } = req.params;
+        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        const { code, name, description, order, kmzBase64, routeUrl, vehicleId } = req.body;
+        const data: Record<string, unknown> = {};
+        if (code !== undefined) data.code = String(code).trim();
+        if (name !== undefined) data.name = String(name).trim();
+        if (description !== undefined) data.description = description ? String(description).trim() : null;
+        if (order !== undefined) data.order = Number(order);
+        if (routeUrl !== undefined) data.routeUrl = routeUrl ? String(routeUrl).trim() : null;
+        if (vehicleId !== undefined) {
+            if (!vehicleId || (typeof vehicleId === 'string' && !vehicleId.trim())) {
+                data.vehicleId = null;
+            } else {
+                const v = await prisma.vehicle.findFirst({
+                    where: { id: String(vehicleId).trim(), organizationId: orgId },
+                    select: { id: true },
+                });
+                data.vehicleId = v ? v.id : null;
+            }
+        }
+        if (kmzBase64 !== undefined) {
+            if (kmzBase64 === null || kmzBase64 === '') {
+                data.geometry = null;
+            } else if (typeof kmzBase64 === 'string') {
+                const geometry = await parseKmzBase64ToGeometry(kmzBase64);
+                data.geometry = geometry ?? undefined;
+            }
+        }
+        const route = await prisma.trainingRoute.updateMany({
+            where: { id, organizationId: orgId },
+            data,
+        });
+        if (route.count === 0) return res.status(404).json({ error: 'Ruta no encontrada' });
+        const updated = await prisma.trainingRoute.findFirst({
+            where: { id, organizationId: orgId },
+        });
+        res.json({ route: updated });
+    } catch (err: any) {
+        if (err?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
+        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
+        logger.error('Training updateRoute error', { error: err?.message });
+        res.status(500).json({ error: 'Error al actualizar ruta' });
+    }
+}
+
+export async function deleteRoute(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const { id } = req.params;
+        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        const result = await prisma.trainingRoute.updateMany({
+            where: { id, organizationId: orgId },
+            data: { active: false },
+        });
+        if (result.count === 0) return res.status(404).json({ error: 'Ruta no encontrada' });
+        res.json({ success: true });
+    } catch (err: any) {
+        if (err?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
+        logger.error('Training deleteRoute error', { error: err?.message });
+        res.status(500).json({ error: 'Error al eliminar ruta' });
+    }
+}
+
+export async function getUsers(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const users = await prisma.trainingUser.findMany({
+            where: { organizationId: orgId, active: true },
+            orderBy: { identifier: 'asc' },
+            select: {
+                id: true,
+                identifier: true,
+                displayName: true,
+                role: true,
+                defaultVehicleId: true,
+                defaultVehicle: { select: { id: true, identifier: true, name: true } },
+            },
+        });
+        const alumnos = users.filter((u) => u.role === 'ALUMNO');
+        if (alumnos.length === 0) {
+            logger.info('Training getUsers: sin alumnos para org', { organizationId: orgId, totalUsers: users.length });
+        }
+        res.json({ users });
+    } catch (err: any) {
+        logger.error('Training getUsers admin error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener usuarios' });
+    }
+}
+
+export async function updateUserVehicle(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const { id } = req.params;
+        const { vehicleId } = req.body;
+        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        const r = await prisma.trainingUser.updateMany({
+            where: { id, organizationId: orgId },
+            data: { defaultVehicleId: vehicleId ? String(vehicleId) : null },
+        });
+        if (r.count === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
+        res.json({ success: true });
+    } catch (err: any) {
+        logger.error('Training updateUserVehicle error', { error: err?.message });
+        res.status(500).json({ error: 'Error al actualizar vehículo' });
+    }
+}
+
+export async function getRfid(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const cards = await prisma.trainingRfidCard.findMany({
+            where: {
+                active: true,
+                TrainingUser: {
+                    organizationId: orgId,
+                },
+            },
+            include: {
+                TrainingUser: {
+                    select: { id: true, identifier: true, displayName: true, organizationId: true },
+                },
+            },
+            orderBy: { uid: 'asc' },
+        });
+        res.json({ cards });
+    } catch (err: any) {
+        logger.error('Training getRfid error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener RFID' });
+    }
+}
+
+export async function createRfid(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let uid: string;
+        let trainingUserId: string;
+        try {
+            const parsed = createRfidSchema.parse({ body: req.body });
+            uid = parsed.body.uid;
+            trainingUserId = parsed.body.trainingUserId;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                const msg = e.errors.map((err) => err.message).join('; ');
+                return res.status(400).json({ error: msg || 'uid y trainingUserId requeridos' });
+            }
+            throw e;
+        }
+        const user = await prisma.trainingUser.findFirst({
+            where: { id: trainingUserId, organizationId: orgId },
+        });
+        if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
+        const card = await prisma.trainingRfidCard.create({
+            data: {
+                id: randomUUID(),
+                uid,
+                trainingUserId: user.id,
+                active: true,
+            },
+        });
+        res.status(201).json({ card });
+    } catch (err: any) {
+        if (err?.code === 'P2002') return res.status(400).json({ error: 'UID ya existe' });
+        logger.error('Training createRfid error', { error: err?.message });
+        res.status(500).json({ error: 'Error al crear RFID' });
+    }
+}
+
+export async function deleteRfid(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const { id } = req.params;
+        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        const r = await prisma.trainingRfidCard.updateMany({
+            where: { id, TrainingUser: { organizationId: orgId } },
+            data: { active: false },
+        });
+        if (r.count === 0) return res.status(404).json({ error: 'Tarjeta no encontrada' });
+        res.json({ success: true });
+    } catch (err: any) {
+        logger.error('Training deleteRfid error', { error: err?.message });
+        res.status(500).json({ error: 'Error al revocar RFID' });
+    }
+}
+
+export async function getUnassignedSessions(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
+        const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
+        const skip = (page - 1) * limit;
+        const [items, total] = await Promise.all([
+            prisma.session.findMany({
+                where: {
+                    type: 'TRAINING',
+                    trainingStatus: 'UNASSIGNED',
+                    organizationId: orgId,
+                },
+                orderBy: { startTime: 'desc' },
+                skip,
+                take: limit,
+                select: {
+                    id: true,
+                    sessionNumber: true,
+                    startTime: true,
+                    endTime: true,
+                    matcheddistance: true,
+                    Vehicle: { select: { id: true, identifier: true, name: true } },
+                },
+            }),
+            prisma.session.count({
+                where: {
+                    type: 'TRAINING',
+                    trainingStatus: 'UNASSIGNED',
+                    organizationId: orgId,
+                },
+            }),
+        ]);
+        res.json({ items, total, page, limit });
+    } catch (err: any) {
+        logger.error('Training getUnassignedSessions error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener sesiones sin asignar' });
+    }
+}
+
+export async function assignSession(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const actorId = req.trainingUser?.id;
+        if (!orgId || !actorId) return res.status(400).json({ error: 'No autenticado' });
+        let id: string;
+        let routeId: string;
+        let studentId: string;
+        try {
+            const parsed = assignSessionSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            routeId = parsed.body.routeId;
+            studentId = parsed.body.studentId;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                const msg = e.errors.map((err) => err.message).join('; ');
+                return res.status(400).json({ error: msg || 'routeId y studentId requeridos (UUID válidos)' });
+            }
+            throw e;
+        }
+        const session = await prisma.session.findFirst({
+            where: {
+                id,
+                organizationId: orgId,
+                OR: [
+                    { type: 'TRAINING', trainingStatus: 'UNASSIGNED' },
+                    { type: 'ROUTINE' }, // duplicado de subida previa: convertir a TRAINING y asignar
+                ],
+            },
+            include: { Vehicle: { select: { organizationId: true } } },
+        });
+        if (!session) return res.status(404).json({ error: 'Sesión no encontrada o ya asignada' });
+        if (session.Vehicle?.organizationId !== orgId) {
+            return res.status(403).json({ error: 'El vehículo de la sesión no pertenece a la organización' });
+        }
+        const route = await prisma.trainingRoute.findFirst({
+            where: { id: routeId, organizationId: orgId, active: true },
+        });
+        if (!route) return res.status(404).json({ error: 'Ruta no encontrada' });
+        const student = await prisma.trainingUser.findFirst({
+            where: { id: studentId, organizationId: orgId, role: 'ALUMNO' },
+        });
+        if (!student) return res.status(404).json({ error: 'Alumno no encontrado' });
+        const r = await prisma.session.updateMany({
+            where: { id, organizationId: orgId },
+            data: {
+                type: 'TRAINING',
+                trainingRouteId: routeId,
+                trainingStudentId: studentId,
+                trainingStatus: 'FINISHED',
+            },
+        });
+        if (r.count === 0) return res.status(404).json({ error: 'Sesión no encontrada' });
+        await prisma.trainingAuditLog.create({
+            data: {
+                id: randomUUID(),
+                action: 'SESSION_ASSIGNED',
+                actorTrainingUserId: actorId,
+                sessionId: id,
+                metadata: { routeId, studentId } as object,
+            },
+        });
+        res.json({ success: true });
+    } catch (err: any) {
+        logger.error('Training assignSession error', { error: err?.message });
+        res.status(500).json({ error: 'Error al asignar sesión' });
+    }
+}
+
+export async function getExamConfig(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const routeId = req.query.routeId ? String(req.query.routeId) : undefined;
+        const config = await import('../../services/TrainingExamService').then((m) =>
+            m.getExamConfig(orgId, routeId || null)
+        );
+        const existing = await prisma.trainingExamConfig.findFirst({
+            where: { organizationId: orgId, trainingRouteId: routeId || null },
+            orderBy: { updatedAt: 'desc' },
+        });
+        res.json({
+            ...config,
+            id: existing?.id,
+            trainingRouteId: existing?.trainingRouteId ?? routeId ?? null,
+        });
+    } catch (err: any) {
+        logger.error('Training getExamConfig error', { error: err?.message });
+        res.status(500).json({ error: 'Error al obtener config de examen' });
+    }
+}
+
+export async function upsertExamConfig(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const body = req.body as {
+            trainingRouteId?: string | null;
+            maxStabilityLeve?: number;
+            maxStabilityModerada?: number;
+            maxStabilityGrave?: number;
+            maxSpeedLeveSeconds?: number;
+            maxSpeedModeradaSeconds?: number;
+            maxSpeedGraveSeconds?: number;
+        };
+        const routeId =
+            body.trainingRouteId === '' || body.trainingRouteId === undefined || body.trainingRouteId === null
+                ? null
+                : String(body.trainingRouteId).trim() || null;
+        if (routeId) {
+            const route = await prisma.trainingRoute.findFirst({
+                where: { id: routeId, organizationId: orgId, active: true },
+            });
+            if (!route) {
+                return res.status(400).json({ error: 'Ruta no encontrada o no pertenece a la organización' });
+            }
+        }
+        const data = {
+            maxStabilityLeve: Math.max(0, Number(body.maxStabilityLeve ?? 10) || 0),
+            maxStabilityModerada: Math.max(0, Number(body.maxStabilityModerada ?? 3) || 0),
+            maxStabilityGrave: Math.max(0, Number(body.maxStabilityGrave ?? 1) || 0),
+            maxSpeedLeveSeconds: Math.max(0, Number(body.maxSpeedLeveSeconds ?? 60) || 0),
+            maxSpeedModeradaSeconds: Math.max(0, Number(body.maxSpeedModeradaSeconds ?? 30) || 0),
+            maxSpeedGraveSeconds: Math.max(0, Number(body.maxSpeedGraveSeconds ?? 10) || 0),
+        };
+        const existing = await prisma.trainingExamConfig.findFirst({
+            where: { organizationId: orgId, trainingRouteId: routeId },
+            orderBy: { updatedAt: 'desc' },
+        });
+        const now = new Date();
+        if (existing) {
+            await prisma.trainingExamConfig.update({
+                where: { id: existing.id },
+                data: { ...data, updatedAt: now },
+            });
+        } else {
+            await prisma.trainingExamConfig.create({
+                data: {
+                    id: randomUUID(),
+                    organizationId: orgId,
+                    trainingRouteId: routeId,
+                    ...data,
+                    updatedAt: now,
+                },
+            });
+        }
+        res.json({ success: true });
+    } catch (err: any) {
+        logger.error('Training upsertExamConfig error', { error: err?.message, code: err?.code });
+        const msg = err?.message || 'Error al guardar config de examen';
+        res.status(500).json({ error: msg });
+    }
+}

@@ -555,7 +555,7 @@ export class UploadPostProcessor {
             logger.debug(`🚦 Ejecutando análisis de velocidad para sesión ${sessionId}`);
             
             const { detectarExcesosSesion } = await import('../speedAnalyzer');
-            const excesos = await detectarExcesosSesion(sessionId);
+            const { excesos } = await detectarExcesosSesion(sessionId);
 
             if (excesos.length > 0) {
                 const session = await prisma.session.findUnique({
@@ -677,8 +677,8 @@ export class UploadPostProcessor {
                             inPark: false,
                             vehicleId: session.vehicleId,
                             organizationId: session.organizationId,
-                            confidence: 'calculated',
-                            source: 'speedAnalyzer'
+                            confidence: exceso.limitSource === 'osm' ? 'high' : exceso.limitSource === 'heuristic' ? 'medium' : 'low',
+                            source: exceso.limitSource ?? 'unknown'
                         });
                     }
 

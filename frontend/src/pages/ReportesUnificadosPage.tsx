@@ -24,6 +24,7 @@ import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
+import FormGroup from '@mui/material/FormGroup';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import InputLabel from '@mui/material/InputLabel';
@@ -49,7 +50,9 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { memo, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { apiService } from '../services/api';
+import { API_CONFIG } from '../config/api';
+import { useGlobalFilters } from '../hooks/useGlobalFilters';
+import { api, apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
 // Rutas amigables por tab
@@ -177,6 +180,16 @@ const ReportesUnificadosPage: React.FC = () => {
     // Estados comunes
     const [loading, setLoading] = useState(true);
 
+    // Reporte organizacional: vehículos e incidencias
+    const { vehicles: orgVehicles = [] } = useGlobalFilters();
+    const [showOrgIncidentsDialog, setShowOrgIncidentsDialog] = useState(false);
+    const [orgIncidentsFrom, setOrgIncidentsFrom] = useState('2025-10-01');
+    const [orgIncidentsTo, setOrgIncidentsTo] = useState('2026-03-01');
+    const [orgIncidentsVehicleIds, setOrgIncidentsVehicleIds] = useState<string[]>([]);
+    const [orgIncidentsLoading, setOrgIncidentsLoading] = useState(false);
+    const [orgIncidentsResult, setOrgIncidentsResult] = useState<{ vehiclesCount?: number } | null>(null);
+    const [orgIncidentsError, setOrgIncidentsError] = useState<string | null>(null);
+
     // Plantillas de reportes (igual que UnifiedReports)
     const reportTemplates: ReportTemplate[] = [
         // Estados & Tiempos
@@ -240,6 +253,19 @@ const ReportesUnificadosPage: React.FC = () => {
                 { name: 'vehicleId', type: 'select', label: 'Vehículo', required: false, options: ['Todos', 'DOBACK027', 'DOBACK015', 'DOBACK042'] },
                 { name: 'includeRoutes', type: 'boolean', label: 'Incluir Mapa de Rutas', required: false, defaultValue: true },
                 { name: 'includeDistance', type: 'boolean', label: 'Incluir Análisis de Distancias', required: false, defaultValue: true }
+            ]
+        },
+        // Reporte organizacional: vehículos e incidencias (estabilidad + velocidad)
+        {
+            id: 'org-vehicles-incidents',
+            name: 'Reporte organizacional: vehículos e incidencias',
+            description: 'Todos los vehículos de la organización con conteo de incidencias de estabilidad por tipo y duración acumulada de excesos de velocidad por tipo de vía',
+            icon: <AssessmentIcon />,
+            category: 'compliance',
+            estimatedTime: 'Según volumen',
+            parameters: [
+                { name: 'from', type: 'date', label: 'Desde (YYYY-MM-DD)', required: true },
+                { name: 'to', type: 'date', label: 'Hasta (YYYY-MM-DD)', required: true }
             ]
         }
     ];
@@ -327,9 +353,80 @@ const ReportesUnificadosPage: React.FC = () => {
     };
 
     const handleGenerateReport = (template: ReportTemplate) => {
+        if (template.id === 'org-vehicles-incidents') {
+            setOrgIncidentsFrom('2025-10-01');
+            setOrgIncidentsTo('2026-03-01');
+            setOrgIncidentsVehicleIds([]);
+            setOrgIncidentsResult(null);
+            setOrgIncidentsError(null);
+            setShowOrgIncidentsDialog(true);
+            return;
+        }
         setSelectedTemplate(template);
         setReportParams({});
         setShowGenerateDialog(true);
+    };
+
+    const handleOrgIncidentsGenerate = async () => {
+        setOrgIncidentsLoading(true);
+        setOrgIncidentsError(null);
+        setOrgIncidentsResult(null);
+        try {
+            const body: { from: string; to: string; vehicleIds?: string[] } = {
+                from: orgIncidentsFrom,
+                to: orgIncidentsTo,
+            };
+            if (orgIncidentsVehicleIds.length > 0) {
+                body.vehicleIds = orgIncidentsVehicleIds;
+            }
+            const response = await api.post(
+                '/api/reports/org-vehicles-incidents-pdf',
+                body,
+                { responseType: 'blob' }
+            );
+            const blob = response.data as Blob;
+            const contentType = response.headers['content-type'] || '';
+            const isPdf = response.status === 200 && (contentType.includes('application/pdf') || (blob.size > 100 && blob.type !== 'application/json'));
+            if (isPdf && blob && blob.size > 0) {
+                const fileName = `reporte-vehiculos-incidencias-${orgIncidentsFrom}-${orgIncidentsTo}.pdf`;
+                const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
+                const url = URL.createObjectURL(pdfBlob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.click();
+                URL.revokeObjectURL(url);
+                setOrgIncidentsResult({ vehiclesCount: 0 });
+            } else {
+                const text = await blob.text();
+                let msg = 'No se recibió un PDF válido';
+                try {
+                    const parsed = text ? JSON.parse(text) : null;
+                    if (parsed?.error) msg = parsed.error;
+                } catch {
+                    if (text?.startsWith('{')) msg = text.substring(0, 200);
+                }
+                setOrgIncidentsError(msg);
+            }
+        } catch (err: any) {
+            logger.error('Error generando PDF reporte org-vehicles-incidents', err);
+            let msg = err?.message ?? 'Error al generar el PDF';
+            const data = err?.response?.data;
+            if (data instanceof Blob) {
+                try {
+                    const text = await data.text();
+                    const parsed = text ? JSON.parse(text) : null;
+                    if (parsed?.error) msg = parsed.error;
+                } catch {
+                    if (data.type?.includes('json')) msg = 'Error de autorización o del servidor';
+                }
+            } else if (typeof data?.error === 'string') {
+                msg = data.error;
+            }
+            setOrgIncidentsError(msg);
+        } finally {
+            setOrgIncidentsLoading(false);
+        }
     };
 
     const handleGenerateConfirm = async () => {
@@ -1015,6 +1112,90 @@ const ReportesUnificadosPage: React.FC = () => {
                     </Button>
                     <Button onClick={handleSaveAutoTemplate} variant="contained">
                         {selectedAutoTemplate ? 'Actualizar' : 'Crear'} Plantilla
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Diálogo: Reporte organizacional vehículos e incidencias */}
+            <Dialog
+                open={showOrgIncidentsDialog}
+                onClose={() => setShowOrgIncidentsDialog(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>Reporte organizacional: vehículos e incidencias</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Ficha individual por vehículo: conducción, velocidad, estabilidad y claves operativas. Si no selecciona vehículos, se incluyen todos los de la organización.
+                    </Typography>
+                    <TextField
+                        fullWidth
+                        type="date"
+                        label="Desde (YYYY-MM-DD)"
+                        value={orgIncidentsFrom}
+                        onChange={(e) => setOrgIncidentsFrom(e.target.value)}
+                        InputLabelProps={{ shrink: true }}
+                        sx={{ mb: 2 }}
+                    />
+                    <TextField
+                        fullWidth
+                        type="date"
+                        label="Hasta (YYYY-MM-DD, exclusivo)"
+                        value={orgIncidentsTo}
+                        onChange={(e) => setOrgIncidentsTo(e.target.value)}
+                        InputLabelProps={{ shrink: true }}
+                        sx={{ mb: 2 }}
+                    />
+                    <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                        Vehículos a incluir (opcional)
+                    </Typography>
+                    <FormGroup sx={{ mb: 2, maxHeight: 180, overflow: 'auto' }}>
+                        {orgVehicles.map((veh) => (
+                            <FormControlLabel
+                                key={veh.id}
+                                control={
+                                    <Checkbox
+                                        checked={orgIncidentsVehicleIds.includes(veh.id)}
+                                        onChange={(e) => {
+                                            if (e.target.checked) {
+                                                setOrgIncidentsVehicleIds((prev) => [...prev, veh.id]);
+                                            } else {
+                                                setOrgIncidentsVehicleIds((prev) => prev.filter((id) => id !== veh.id));
+                                            }
+                                        }}
+                                    />
+                                }
+                                label={veh.name || veh.identifier || veh.id}
+                            />
+                        ))}
+                        {orgVehicles.length === 0 && (
+                            <Typography variant="body2" color="text.secondary">
+                                Cargando vehículos...
+                            </Typography>
+                        )}
+                    </FormGroup>
+                    {orgIncidentsError && (
+                        <Alert severity="error" sx={{ mb: 2 }}>
+                            {orgIncidentsError}
+                        </Alert>
+                    )}
+                    {orgIncidentsResult && (
+                        <Alert severity="success" sx={{ mb: 2 }}>
+                            PDF generado correctamente.
+                        </Alert>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowOrgIncidentsDialog(false)}>
+                        Cerrar
+                    </Button>
+                    <Button
+                        variant="contained"
+                        onClick={handleOrgIncidentsGenerate}
+                        disabled={orgIncidentsLoading}
+                        startIcon={orgIncidentsLoading ? <CircularProgress size={20} /> : <ViewIcon />}
+                    >
+                        {orgIncidentsLoading ? 'Generando PDF...' : 'Generar reporte'}
                     </Button>
                 </DialogActions>
             </Dialog>

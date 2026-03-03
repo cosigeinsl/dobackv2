@@ -153,7 +153,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                             }
 
                             const { detectarExcesosSesion } = await import('../services/speedAnalyzer');
-                            const excesos = await detectarExcesosSesion(session.id);
+                            const { excesos } = await detectarExcesosSesion(session.id);
 
                             if (excesos.length > 0) {
                                 const sessionData = await prisma.session.findUnique({
@@ -204,8 +204,8 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                                             inPark: false,
                                             vehicleId: sessionData.vehicleId,
                                             organizationId: sessionData.organizationId,
-                                            confidence: 'calculated',
-                                            source: 'speedAnalyzer'
+                                            confidence: exceso.limitSource === 'osm' ? 'high' : exceso.limitSource === 'heuristic' ? 'medium' : 'low',
+                                            source: exceso.limitSource ?? 'unknown'
                                         });
                                     }
 

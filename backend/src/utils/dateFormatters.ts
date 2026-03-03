@@ -180,6 +180,28 @@ export function formatLongDate(date: Date | string | number): string {
 }
 
 /**
+ * Convierte segundos a formato HH:mm:ss (00:00:00 si no hay datos o 0)
+ */
+export function secondsToHhMmSs(seconds: number | null | undefined): string {
+    const s = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${sec.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Convierte segundos a formato "00h:00m:00s" (para reportes corporativos)
+ */
+export function secondsToHmsDisplay(seconds: number | null | undefined): string {
+    const s = Math.max(0, Math.floor(Number(seconds) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    const sec = s % 60;
+    return `${h.toString().padStart(2, '0')}h:${m.toString().padStart(2, '0')}m:${sec.toString().padStart(2, '0')}s`;
+}
+
+/**
  * Formatea fecha y hora para portadas de PDF
  * @param date - Fecha a formatear (Date, string o timestamp)
  * @returns String formateado: "20 de diciembre de 2025 - 14:30"

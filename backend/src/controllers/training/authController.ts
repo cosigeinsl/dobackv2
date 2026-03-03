@@ -1,0 +1,232 @@
+import { randomUUID } from 'crypto';
+import { Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { prisma } from '../../lib/prisma';
+import { logger } from '../../utils/logger';
+import { signTrainingToken } from '../../middleware/trainingAuth';
+import { TrainingAuditAction } from '@prisma/client';
+import { kioskStartSchema, rfidLoginSchema, devLoginSchema } from '../../schemas/training';
+
+async function writeAuditLog(
+    action: TrainingAuditAction,
+    actorTrainingUserId: string | null,
+    sessionId: string | null,
+    metadata: Record<string, unknown>
+) {
+    await prisma.trainingAuditLog.create({
+        data: {
+            id: randomUUID(),
+            action,
+            actorTrainingUserId,
+            sessionId,
+            metadata: metadata as object,
+        },
+    });
+}
+
+export async function health(_req: Request, res: Response) {
+    res.json({ ok: true });
+}
+
+/** POST /auth/start — público: recibe kioskCode, devuelve vehicleId + organizationId */
+export async function kioskStart(req: Request, res: Response) {
+    try {
+        let kioskCode: string;
+        try {
+            const parsed = kioskStartSchema.parse({ body: req.body });
+            kioskCode = parsed.body.kioskCode;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            }
+            throw e;
+        }
+
+        const kiosk = await prisma.trainingKiosk.findFirst({
+            where: { kioskCode, active: true },
+            select: { id: true, vehicleId: true, organizationId: true, kioskCode: true },
+        });
+
+        if (!kiosk) {
+            return res.status(404).json({ error: 'Kiosk no válido o inactivo' });
+        }
+
+        await prisma.trainingKiosk.update({
+            where: { id: kiosk.id },
+            data: { lastSeenAt: new Date() },
+        });
+
+        res.json({
+            vehicleId: kiosk.vehicleId,
+            organizationId: kiosk.organizationId,
+            kioskCode: kiosk.kioskCode,
+        });
+    } catch (err: any) {
+        logger.error('Kiosk start error', { error: err?.message });
+        res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+export async function rfidLogin(req: Request, res: Response) {
+    try {
+        let uid: string;
+        let kioskCode: string | undefined;
+        try {
+            const parsed = rfidLoginSchema.parse({ body: req.body });
+            uid = parsed.body.uid;
+            kioskCode = parsed.body.kioskCode;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            }
+            throw e;
+        }
+
+        const card = await prisma.trainingRfidCard.findFirst({
+            where: { uid, active: true },
+            include: { TrainingUser: true },
+        });
+
+        if (!card || !card.TrainingUser?.active) {
+            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid });
+            logger.warn('RFID login fail', { uid });
+            return res.status(401).json({ error: 'Tarjeta no válida' });
+        }
+
+        const user = card.TrainingUser;
+        let kioskVehicleId: string | null = null;
+        let resolvedKioskCode: string | null = null;
+
+        if (kioskCode && typeof kioskCode === 'string') {
+            const kiosk = await prisma.trainingKiosk.findFirst({
+                where: { kioskCode: kioskCode.trim(), active: true, organizationId: user.organizationId },
+                select: { vehicleId: true, kioskCode: true },
+            });
+            if (kiosk) {
+                kioskVehicleId = kiosk.vehicleId;
+                resolvedKioskCode = kiosk.kioskCode;
+            }
+        }
+
+        const token = signTrainingToken({
+            trainingUserId: user.id,
+            role: user.role,
+            organizationId: user.organizationId,
+            identifier: user.identifier,
+        });
+
+        await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uid, kioskCode: resolvedKioskCode ?? undefined });
+
+        const routes = await prisma.trainingRoute.findMany({
+            where: { organizationId: user.organizationId, active: true },
+            orderBy: { order: 'asc' },
+            select: { id: true, code: true, name: true, order: true, routeUrl: true },
+        });
+
+        res.json({
+            token,
+            me: {
+                id: user.id,
+                role: user.role,
+                organizationId: user.organizationId,
+                identifier: user.identifier,
+                displayName: user.displayName,
+            },
+            kioskVehicleId,
+            kioskCode: resolvedKioskCode,
+            routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name, order: r.order, routeUrl: r.routeUrl })),
+        });
+    } catch (err: any) {
+        logger.error('RFID login error', { error: err?.message });
+        res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+export async function devLogin(req: Request, res: Response) {
+    try {
+        let identifier: string;
+        let kioskCode: string | undefined;
+        try {
+            const parsed = devLoginSchema.parse({ body: req.body });
+            identifier = parsed.body.identifier;
+            kioskCode = parsed.body.kioskCode;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            }
+            throw e;
+        }
+
+        const user = await prisma.trainingUser.findFirst({
+            where: {
+                identifier,
+                active: true,
+            },
+        });
+
+        if (!user) {
+            return res.status(401).json({ error: 'Identificador no válido' });
+        }
+
+        let kioskVehicleId: string | null = null;
+        let resolvedKioskCode: string | null = null;
+
+        if (kioskCode) {
+            const kiosk = await prisma.trainingKiosk.findFirst({
+                where: { kioskCode, active: true, organizationId: user.organizationId },
+                select: { vehicleId: true, kioskCode: true },
+            });
+            if (kiosk) {
+                kioskVehicleId = kiosk.vehicleId;
+                resolvedKioskCode = kiosk.kioskCode;
+            }
+        }
+
+        const token = signTrainingToken({
+            trainingUserId: user.id,
+            role: user.role,
+            organizationId: user.organizationId,
+            identifier: user.identifier,
+        });
+
+        await writeAuditLog('DEV_LOGIN_USED', user.id, null, { identifier, kioskCode: resolvedKioskCode ?? undefined });
+
+        const routes = await prisma.trainingRoute.findMany({
+            where: { organizationId: user.organizationId, active: true },
+            orderBy: { order: 'asc' },
+            select: { id: true, code: true, name: true, order: true, routeUrl: true },
+        });
+
+        res.json({
+            token,
+            me: {
+                id: user.id,
+                role: user.role,
+                organizationId: user.organizationId,
+                identifier: user.identifier,
+                displayName: user.displayName,
+            },
+            kioskVehicleId,
+            kioskCode: resolvedKioskCode,
+            routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name, order: r.order, routeUrl: r.routeUrl })),
+        });
+    } catch (err: any) {
+        logger.error('Dev login error', { error: err?.message });
+        res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+export async function me(req: Request, res: Response) {
+    if (!req.trainingUser) {
+        return res.status(401).json({ error: 'No autenticado' });
+    }
+    res.json({
+        me: {
+            id: req.trainingUser.id,
+            role: req.trainingUser.role,
+            organizationId: req.trainingUser.organizationId,
+            identifier: req.trainingUser.identifier,
+            displayName: req.trainingUser.displayName,
+        },
+    });
+}

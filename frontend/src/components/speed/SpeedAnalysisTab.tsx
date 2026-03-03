@@ -24,6 +24,8 @@ import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useSpeedData } from '../../hooks/useUnifiedDataLoader';
+import { SPEED_ENDPOINTS } from '../../config/api';
+import { apiService } from '../../services/api';
 import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
@@ -175,6 +177,30 @@ function generateSpeedAnalysisComment(
 // ✅ P0 CRÍTICO: MapControls movido a componente compartido en components/maps/MapControls.tsx
 
 // ✅ FASE 4 - PUNTO 8: Usar formateador global de timestamp (eliminada función local duplicada)
+
+/** Botón para limpiar caché tras regenerar violaciones */
+const EmptyStateWithClearCache: React.FC<{ onClearCacheAndRefetch: () => Promise<void> }> = ({ onClearCacheAndRefetch }) => {
+    const [loading, setLoading] = useState(false);
+    return (
+        <div className="mt-4 flex justify-center">
+            <button
+                type="button"
+                onClick={async () => {
+                    setLoading(true);
+                    try {
+                        await onClearCacheAndRefetch();
+                    } finally {
+                        setLoading(false);
+                    }
+                }}
+                disabled={loading}
+                className="rounded-lg border border-amber-200 bg-amber-50 px-4 py-2 text-sm font-medium text-amber-800 hover:bg-amber-100 disabled:opacity-50"
+            >
+                {loading ? 'Limpiando caché…' : 'Limpiar caché y recargar (tras regenerar)'}
+            </button>
+        </div>
+    );
+};
 
 const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false }) => {
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
@@ -949,6 +975,19 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                         emptyStateMessage={emptyMsg}
                     />
                 </div>
+                {hasFilters && (
+                    <EmptyStateWithClearCache
+                        onClearCacheAndRefetch={async () => {
+                            try {
+                                await apiService.get(SPEED_ENDPOINTS.CLEAR_CACHE);
+                                toast.success('Caché limpiada. Recargando...');
+                                await refetchSpeedData();
+                            } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Error al limpiar caché');
+                            }
+                        }}
+                    />
+                )}
             </div>
         );
     }

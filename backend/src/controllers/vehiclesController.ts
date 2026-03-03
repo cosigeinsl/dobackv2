@@ -115,14 +115,27 @@ export async function updateVehicle(req: Request, res: Response) {
 export async function deleteVehicle(req: Request, res: Response) {
     try {
         const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
-        const deleted = await prisma.vehicle.deleteMany({
+        const vehicle = await prisma.vehicle.findFirst({
             where: { id: req.params.id, organizationId },
+            select: { id: true }
         });
-        if (deleted.count === 0) {
+        if (!vehicle) {
             return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
+        const sessionCount = await prisma.session.count({ where: { vehicleId: vehicle.id } });
+        if (sessionCount > 0) {
+            return res.status(409).json({
+                success: false,
+                error: `No se puede eliminar: el vehículo tiene ${sessionCount} sesiones. Use desactivación en su lugar.`
+            });
+        }
+        await prisma.vehicle.delete({ where: { id: vehicle.id } });
         res.json({ success: true, data: null, message: 'Vehículo eliminado' });
     } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error al eliminar vehículo';
+        if (msg.includes('Root delete blocked') || msg.includes('foreign key')) {
+            return res.status(409).json({ success: false, error: msg });
+        }
         res.status(400).json({ success: false, error: 'Error al eliminar vehículo' });
     }
 } 

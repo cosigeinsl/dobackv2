@@ -7,13 +7,13 @@ import { OrganizationService } from './OrganizationService';
 // ✅ CORRECCIÓN P0: Importar utilidades para generar gráficas y mapas reales
 import { fetchStaticMap } from '../utils/report/staticMap';
 // ✅ CORRECCIÓN P1: Importar formateadores de fechas
-import { formatDate, formatDateTime, formatDateTimeForCover } from '../utils/dateFormatters';
+import { formatDate, formatDateTime, formatDateTimeForCover, secondsToHhMmSs, secondsToHmsDisplay } from '../utils/dateFormatters';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS, PDF_OPERATIONAL_KEY_LIMITS } from '../utils/pdfLimits';
 // ✅ CORRECCIÓN P1: Importar cache para gráficas y mapas
 import { chartMapCache } from '../utils/cache/chartMapCache';
 // ✅ CORRECCIÓN P2: Importar branding y estilos
-import { PDF_BRANDING, applyCoverBranding, applySectionStyle, applyTableStyle, applyFooter } from '../utils/pdfBranding';
+import { PDF_BRANDING, applyPageHeader, applyCoverBranding, applyVehicleFichaHeader, applyTableStyle, applyFooter, drawSectionBlockStart, drawSectionContentBox, drawTableRowWithBorders } from '../utils/pdfBranding';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
 import fetch from 'node-fetch';
@@ -55,6 +55,27 @@ export interface KPIsConfig {
     };
     filters?: Record<string, any>;
     organizationId?: string;
+}
+
+export interface OrgVehiclesIncidentsPDFConfig {
+    report: {
+        from: string;
+        to: string;
+        vehicles: Array<{
+            vehicleId: string;
+            vehicleName: string;
+            stability: Record<string, number>;
+            speeding: Array<{ roadType: string; eventType: string; durationSeconds: number }>;
+        }>;
+    };
+    organizationName?: string;
+}
+
+export interface OrgVehiclesFichaPDFConfig {
+    from: string;
+    to: string;
+    vehicles: import('./VehicleReportFichaService').VehicleFichaData[];
+    organizationName?: string;
 }
 
 // ✅ CORRECCIÓN P0: Funciones auxiliares para generar gráficas reales
@@ -568,6 +589,377 @@ export class PDFExportService {
         } catch (error) {
             logger.error('Error generando PDF de KPIs', { error, config });
             throw error;
+        }
+    }
+
+    /**
+     * Genera PDF del reporte organizacional: vehículos e incidencias (estabilidad + velocidad)
+     */
+    static async generateOrgVehiclesIncidentsPDF(config: OrgVehiclesIncidentsPDFConfig): Promise<Buffer> {
+        try {
+            const { report } = config;
+            logger.info('Generando PDF reporte organizacional vehículos e incidencias', { vehicleCount: report.vehicles.length });
+
+            await this.ensureReportsDirectory();
+
+            const doc = new PDFDocument({
+                size: 'A4',
+                margin: 50,
+                info: {
+                    Title: 'Reporte organizacional: vehículos e incidencias - DobackSoft',
+                    Author: 'Sistema de Gestión de Flotas',
+                    Subject: 'Vehículos con incidencias de estabilidad y velocidad',
+                    CreationDate: new Date()
+                }
+            });
+
+            const buffers: Buffer[] = [];
+            doc.on('data', (chunk: Buffer) => buffers.push(chunk));
+
+            this.buildOrgIncidentsCover(doc, config);
+            const pageHeight = 842;
+            const marginBottom = 80;
+            for (const vehicle of report.vehicles) {
+                if (doc.y > pageHeight - marginBottom) doc.addPage();
+                this.buildOrgIncidentsVehicleSection(doc, vehicle);
+            }
+
+            return await new Promise<Buffer>((resolve, reject) => {
+                doc.on('end', () => resolve(Buffer.concat(buffers)));
+                doc.on('error', reject);
+                doc.end();
+            });
+        } catch (error) {
+            logger.error('Error generando PDF reporte org vehículos e incidencias', { error, config });
+            throw error;
+        }
+    }
+
+    private static buildOrgIncidentsCover(doc: PDFKit.PDFDocument, config: OrgVehiclesIncidentsPDFConfig): void {
+        doc.fontSize(24).text('Reporte organizacional: vehículos e incidencias', { align: 'center' });
+        doc.moveDown();
+        doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
+        doc.moveDown();
+        doc.fontSize(12).text(`Rango: ${config.report.from} → ${config.report.to}`, { align: 'center' });
+        doc.moveDown();
+        doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
+        doc.moveDown();
+        if (config.organizationName) {
+            doc.fontSize(12).text(`Organización: ${config.organizationName}`, { align: 'center' });
+            doc.moveDown();
+        }
+        doc.fontSize(12).text(`Total vehículos: ${config.report.vehicles.length}`, { align: 'center' });
+        doc.moveDown(2);
+    }
+
+    private static buildOrgIncidentsVehicleSection(
+        doc: PDFKit.PDFDocument,
+        vehicle: { vehicleId: string; vehicleName: string; stability: Record<string, number>; speeding: Array<{ roadType: string; eventType: string; durationSeconds: number }> }
+    ): void {
+        const { fontSizes } = PDF_BRANDING;
+        const safeStr = (v: unknown): string => (v != null && typeof v === 'string' ? v : String(v ?? ''));
+
+        const name = safeStr(vehicle?.vehicleName ?? '').trim() || 'Sin nombre';
+        const id = safeStr(vehicle?.vehicleId ?? '').trim() || '—';
+        doc.fontSize(fontSizes.subtitle).text(`${name} (${id})`, { underline: true });
+        doc.moveDown(0.5);
+
+        doc.fontSize(fontSizes.body).text('Estabilidad (conteo por tipo de evento)', { continued: false });
+        doc.moveDown(0.3);
+        const stability = vehicle?.stability && typeof vehicle.stability === 'object' ? vehicle.stability : {};
+        const stabilityEntries = Object.entries(stability);
+        if (stabilityEntries.length === 0) {
+            doc.fontSize(fontSizes.small).fillColor('gray').text('Sin incidencias');
+            doc.fillColor('black');
+        } else {
+            stabilityEntries.forEach(([type, count]) => {
+                doc.fontSize(fontSizes.small).text(`  • ${safeStr(type)}: ${Number(count) || 0}`);
+            });
+        }
+        doc.moveDown(0.8);
+
+        doc.fontSize(fontSizes.body).text('Velocidad (duración acumulada por tipo de vía y exceso)', { continued: false });
+        doc.moveDown(0.3);
+        const speeding = Array.isArray(vehicle?.speeding) ? vehicle.speeding : [];
+        if (speeding.length === 0) {
+            doc.fontSize(fontSizes.small).fillColor('gray').text('Sin excesos');
+            doc.fillColor('black');
+        } else {
+            speeding.forEach((s) => {
+                const road = safeStr(s?.roadType);
+                const ev = safeStr(s?.eventType);
+                const dur = Number(s?.durationSeconds) || 0;
+                doc.fontSize(fontSizes.small).text(`  • ${road} | ${ev}: ${dur} s`);
+            });
+        }
+        doc.moveDown(1.5);
+    }
+
+    /**
+     * Genera PDF profesional de fichas por vehículo (una página por vehículo).
+     */
+    static async generateOrgVehiclesFichaPDF(config: OrgVehiclesFichaPDFConfig): Promise<Buffer> {
+        try {
+            const { vehicles } = config;
+            logger.info('Generando PDF fichas por vehículo', { vehicleCount: vehicles.length });
+
+            await this.ensureReportsDirectory();
+
+            const doc = new PDFDocument({
+                size: 'A4',
+                margin: 50,
+                autoFirstPage: false,
+                bufferPages: true,
+                info: {
+                    Title: 'Reporte por vehículo - DobackSoft',
+                    Author: 'Sistema de Gestión de Flotas',
+                    Subject: 'Fichas individuales por vehículo',
+                    CreationDate: new Date()
+                }
+            });
+
+            const buffers: Buffer[] = [];
+            doc.on('data', (chunk: Buffer) => buffers.push(chunk));
+
+            const periodFrom = formatDate(config.from);
+            const periodTo = formatDate(config.to);
+            const periodStr = `${periodFrom} – ${periodTo}`;
+
+            const summary = this.computeOrgSummary(vehicles);
+            const totalPages = 1 + vehicles.length;
+
+            doc.addPage();
+            this.buildOrgFichaCover(doc, config, periodStr, summary, totalPages);
+
+            for (let i = 0; i < vehicles.length; i++) {
+                doc.addPage();
+                this.buildVehicleFichaPage(doc, vehicles[i], config, i + 2, totalPages);
+            }
+
+            const range = doc.bufferedPageRange();
+            const pageCount = range.count;
+            for (let i = 0; i < pageCount; i++) {
+                doc.switchToPage(range.start + i);
+                applyPageHeader(doc, i + 1, pageCount);
+                applyFooter(doc, i + 1, pageCount);
+            }
+
+            return await new Promise<Buffer>((resolve, reject) => {
+                doc.on('end', () => resolve(Buffer.concat(buffers)));
+                doc.on('error', reject);
+                doc.end();
+            });
+        } catch (error) {
+            logger.error('Error generando PDF fichas por vehículo', { error, config });
+            throw error;
+        }
+    }
+
+    private static computeOrgSummary(vehicles: import('./VehicleReportFichaService').VehicleFichaData[]): {
+        drivingTotalSeconds: number;
+        stabilityLeves: number;
+        stabilityModeradas: number;
+        stabilityGraves: number;
+        speedLeveSeconds: number;
+        speedModeradoSeconds: number;
+        speedGraveSeconds: number;
+    } {
+        let drivingTotalSeconds = 0;
+        let stabilityLeves = 0;
+        let stabilityModeradas = 0;
+        let stabilityGraves = 0;
+        let speedLeveSeconds = 0;
+        let speedModeradoSeconds = 0;
+        let speedGraveSeconds = 0;
+        for (const v of vehicles) {
+            drivingTotalSeconds += v.drivingTimeSeconds ?? 0;
+            stabilityLeves += v.stability?.leves ?? 0;
+            stabilityModeradas += v.stability?.moderadas ?? 0;
+            stabilityGraves += v.stability?.graves ?? 0;
+            speedLeveSeconds += v.speedLeveSeconds ?? 0;
+            speedModeradoSeconds += v.speedModeradoSeconds ?? 0;
+            speedGraveSeconds += v.speedGraveSeconds ?? 0;
+        }
+        return {
+            drivingTotalSeconds,
+            stabilityLeves,
+            stabilityModeradas,
+            stabilityGraves,
+            speedLeveSeconds,
+            speedModeradoSeconds,
+            speedGraveSeconds,
+        };
+    }
+
+    private static buildOrgFichaCover(
+        doc: PDFKit.PDFDocument,
+        config: OrgVehiclesFichaPDFConfig,
+        periodStr: string,
+        summary: ReturnType<typeof PDFExportService.computeOrgSummary>,
+        totalPages: number
+    ): void {
+        const { fontSizes, margins } = PDF_BRANDING;
+        const m = margins.page;
+        const w = 595 - m * 2;
+        const headerHeight = 22;
+
+        applyCoverBranding(doc, 'Reporte organización', periodStr, headerHeight);
+        let y = headerHeight + 120;
+
+        // Resumen de la organización
+        doc.fontSize(14).fillColor('#0f172a').font('Helvetica-Bold').text('Resumen de la organización', m, y);
+        y += 22;
+
+        const cols = ['Concepto', 'Valor'];
+        applyTableStyle(doc, cols, y, 595);
+        y += 20;
+
+        const rows: [string, string][] = [
+            ['Tiempo total conducción', secondsToHmsDisplay(summary.drivingTotalSeconds)],
+            ['Estabilidad LEVES', String(summary.stabilityLeves)],
+            ['Estabilidad MODERADAS', String(summary.stabilityModeradas)],
+            ['Estabilidad GRAVES', String(summary.stabilityGraves)],
+            ['Velocidad LEVE', secondsToHmsDisplay(summary.speedLeveSeconds)],
+            ['Velocidad MODERADO', secondsToHmsDisplay(summary.speedModeradoSeconds)],
+            ['Velocidad GRAVE', secondsToHmsDisplay(summary.speedGraveSeconds)],
+        ];
+        const cw = w / 2;
+        rows.forEach((row, idx) => {
+            y = drawTableRowWithBorders(doc, row, y, [cw, cw], idx, {}, 595);
+        });
+        y += 16;
+
+        doc.fontSize(10).fillColor('#64748b').font('Helvetica');
+        doc.text(`Vehículos incluidos: ${config.vehicles.length}`, m, y, { width: w, height: 14 });
+        if (config.organizationName) {
+            doc.text(`Organización: ${config.organizationName}`, m, y + 12, { width: w, height: 14 });
+            y += 28;
+        } else {
+            y += 24;
+        }
+
+        // Leyenda: definiciones de severidad
+        doc.fontSize(12).fillColor('#0f172a').font('Helvetica-Bold').text('Leyenda:', m, y);
+        y += 16;
+
+        doc.fontSize(10).fillColor('#ef4444').font('Helvetica-Bold').text('Velocidad:', m, y);
+        y += 14;
+        doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
+        doc.text('Tiempo excediendo el límite. LEVE: 0-10 km/h | MODERADO: 10-20 km/h | GRAVE: >20 km/h', m, y, { width: w, height: 18 });
+        y += 20;
+
+        doc.fontSize(10).fillColor('#f97316').font('Helvetica-Bold').text('Estabilidad:', m, y);
+        y += 12;
+        doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
+        doc.text('LEVE: 50-65% | MODERADA: 65-80% | GRAVE: ≥80% riesgo de vuelco', m, y, { width: w, height: 18 });
+        y += 20;
+    }
+
+    private static buildVehicleFichaPage(
+        doc: PDFKit.PDFDocument,
+        v: import('./VehicleReportFichaService').VehicleFichaData,
+        config: OrgVehiclesFichaPDFConfig,
+        pageNumber: number,
+        totalPages: number
+    ): void {
+        const { fontSizes, margins } = PDF_BRANDING;
+        const m = margins.page;
+        const contentWidth = 595 - m * 2;
+        const headerHeight = 22;
+
+        const periodFrom = formatDate(config.from);
+        const periodTo = formatDate(config.to);
+        const periodStr = `${periodFrom} – ${periodTo}`;
+
+        let y = applyVehicleFichaHeader(doc, v.vehicleName || 'Sin nombre', periodStr, headerHeight);
+        doc.y = y;
+
+        // B) Conducción (bloque tipo tarjeta)
+        y = drawSectionBlockStart(doc, y, 'Conducción', 'conduccion', 595);
+        const drivingContentHeight = 50;
+        drawSectionContentBox(doc, y, drivingContentHeight, 'conduccion', 595);
+        doc.fontSize(fontSizes.body).fillColor('#0f172a').font('Helvetica');
+        doc.text(`Tiempo total de conducción: ${secondsToHmsDisplay(v.drivingTimeSeconds)}`, m + 12, y + 12);
+        if ((v.drivingTimeSeconds ?? 0) === 0) {
+            doc.fontSize(fontSizes.small).fillColor('#64748b')
+                .text('Sin datos en el periodo', m + 12, y + 28);
+        }
+        y += drivingContentHeight + margins.section;
+
+        // C) Velocidad (bloque tipo tarjeta, solo por severidad)
+        y = drawSectionBlockStart(doc, y, 'Velocidad (tiempo incumpliendo límite)', 'velocidad', 595);
+        const speedContentHeight = 42 + 20 + 16 + 8 + ((v.speedTotalSeconds ?? 0) === 0 ? 16 : 0) + 8;
+        drawSectionContentBox(doc, y, speedContentHeight, 'velocidad', 595);
+        doc.fontSize(fontSizes.body).fillColor('#0f172a').font('Helvetica');
+        doc.text(`Total: ${secondsToHmsDisplay(v.speedTotalSeconds)}`, m + 12, y + 12);
+        y += 42;
+
+        const speedCols = ['LEVE', 'MODERADO', 'GRAVE', 'TOTAL'];
+        const cwSpeed = contentWidth / 4;
+        const colWidths = [cwSpeed, cwSpeed, cwSpeed, cwSpeed];
+        applyTableStyle(doc, speedCols, y, 595, colWidths);
+        y += 20;
+        y = drawTableRowWithBorders(doc, [
+            secondsToHmsDisplay(v.speedLeveSeconds),
+            secondsToHmsDisplay(v.speedModeradoSeconds),
+            secondsToHmsDisplay(v.speedGraveSeconds),
+            secondsToHmsDisplay(v.speedTotalSeconds)
+        ], y, colWidths, 0, { isBold: true }, 595);
+        y += 8;
+        if ((v.speedTotalSeconds ?? 0) === 0) {
+            doc.fontSize(fontSizes.small).fillColor('#64748b')
+                .text('Sin datos en el periodo', m, y);
+            y += 16;
+        }
+        doc.y = y + margins.section;
+
+        // D) Estabilidad (bloque tipo tarjeta con tabla completa)
+        y = drawSectionBlockStart(doc, doc.y, 'Estabilidad', 'estabilidad', 595);
+        const stabilityRows = [
+            { label: 'LEVE', count: v.stability?.leves ?? 0 },
+            { label: 'MODERADA', count: v.stability?.moderadas ?? 0 },
+            { label: 'GRAVE', count: v.stability?.graves ?? 0 },
+        ];
+        const totalStab = v.stability?.total ?? 0;
+        const stabilityContentHeight = 42 + 20 + (stabilityRows.length + 1) * 16 + (totalStab === 0 ? 20 : 0);
+        drawSectionContentBox(doc, y, stabilityContentHeight, 'estabilidad', 595);
+        doc.fontSize(fontSizes.body).fillColor('#0f172a').font('Helvetica');
+        doc.text(`Total incidencias: ${totalStab}`, m + 12, y + 12);
+        y += 42;
+
+        const stabCols = ['Severidad', 'Cantidad'];
+        const cwStab = contentWidth / 2;
+        applyTableStyle(doc, stabCols, y, 595);
+        y += 20;
+        stabilityRows.forEach((row, idx) => {
+            y = drawTableRowWithBorders(doc, [row.label, String(row.count)], y, [cwStab, cwStab], idx, {}, 595);
+        });
+        y = drawTableRowWithBorders(doc, ['TOTAL', String(totalStab)], y, [cwStab, cwStab], stabilityRows.length, { isBold: true }, 595);
+        if (totalStab === 0) {
+            doc.fontSize(fontSizes.small).fillColor('#64748b')
+                .text('Sin datos en el periodo', m + 12, y + 4);
+        }
+        y += margins.section;
+
+        // E) Claves operativas (bloque tipo tarjeta)
+        y = drawSectionBlockStart(doc, y, 'Claves operativas', 'claves', 595);
+        const claveRows = v.operationalKeys.length > 0 ? v.operationalKeys : [{ clave: 0, label: '—', durationSeconds: 0 }];
+        const claveContentHeight = 42 + 20 + claveRows.length * 16 + (claveRows.length === 1 && claveRows[0].label === '—' ? 20 : 0);
+        drawSectionContentBox(doc, y, claveContentHeight, 'claves', 595);
+        doc.fontSize(fontSizes.body).fillColor('#0f172a').font('Helvetica');
+        doc.text(`Total tiempo: ${secondsToHmsDisplay(v.operationalKeysTotalSeconds)}`, m + 12, y + 12);
+        y += 42;
+
+        const claveCols = ['Clave', 'Tiempo'];
+        const cw2 = contentWidth / 2;
+        applyTableStyle(doc, claveCols, y, 595);
+        y += 20;
+        claveRows.forEach((row, idx) => {
+            y = drawTableRowWithBorders(doc, [row.label, secondsToHmsDisplay(row.durationSeconds)], y, [cw2, cw2], idx, { useSecondaryColor: row.label === '—' }, 595);
+        });
+        if (claveRows.length === 1 && claveRows[0].label === '—') {
+            doc.fontSize(fontSizes.small).fillColor('#64748b')
+                .text('Sin datos en el periodo', m, y + 4);
         }
     }
 

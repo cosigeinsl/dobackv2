@@ -4,9 +4,16 @@
  */
 
 import { createLogger } from '../utils/logger';
-import { tomtomSpeedLimitsService } from './TomTomSpeedLimitsService';
+import { localSpeedLimitService } from './LocalSpeedLimitService';
 import { prisma } from '../lib/prisma';
 import { SignalProcessingService, SmoothingMethod } from './SignalProcessingService';
+import { getTraceAttributes } from './MapMatchingService';
+import { config } from '../config/env';
+import { computeGpsQuality } from '../utils/gpsQuality';
+import { resolveCanonicalLimitSync, isValhallaInconsistent } from './CanonicalLimitResolver';
+import { resolveByConsistency, WINDOW_SIZE } from './SegmentConsistencyResolver';
+import { buildCorridors, assignCorridorToPoints, type TrajectoryPoint, type CorridorInfo } from './CorridorEngine';
+import type { SpeedLimitDecision, LimitSource, LimitRule, PointAuditRecord, MatchQuality, ConfirmationStatus, ReasonCode, SegmentCandidate, SpatialCandidate } from '../types/speedLimit';
 
 const logger = createLogger('SpeedAnalyzer');
 
@@ -14,10 +21,17 @@ const logger = createLogger('SpeedAnalyzer');
 // CONSTANTES - LÍMITES PARA CAMIONES
 // ============================================================================
 
+/** Límites para camiones (bomberos) - mismos con y sin rotativo */
 export const LIMITES_CAMIONES = {
     AUTOPISTA_AUTOVIA: 90,
-    CARRETERA_ARCEN_PAVIMENTADO: 80,  // arcén ≥1.50m o varios carriles
-    RESTO_VIAS_FUERA_POBLADO: 70,
+    CONVENCIONAL_INTERURBANO: 80,
+    URBANA_2_CARRILES: 50,
+    URBANA_1_CARRIL: 30,
+    PLATAFORMA_UNICA: 20,
+    NO_PAVIMENTADA: 30,
+    // Compatibilidad con tipos legacy
+    CARRETERA_ARCEN_PAVIMENTADO: 80,
+    RESTO_VIAS_FUERA_POBLADO: 80,
     AUTOPISTA_URBANA: 90,
     CONVENCIONAL_SEPARACION_FISICA: 80,
     CONVENCIONAL_SIN_SEPARACION: 80,
@@ -47,6 +61,22 @@ export interface ExcesoVelocidad {
     timestamp: Date;
     vehicleId: string;
     sessionId: string;
+    /** Origen del límite usado. Para auditoría ante reclamaciones. */
+    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla';
+    /** OSM way_id del segmento (Valhalla edge) para auditoría y cache por tramo */
+    wayId?: number | null;
+    /** Decisión completa de límite para auditoría (plan Speed Limit Auditable System) */
+    decision?: SpeedLimitDecision;
+    /** Plan PR1: Calidad GPS y velocidad para auditoría */
+    gpsQuality?: string;
+    speedQuality?: 'VALID' | 'MISSING';
+    gpsHdop?: number | null;
+    gpsNumSats?: number | null;
+    gpsFix?: string | null;
+    /** Plan PR2: Calidad del match Valhalla */
+    matchQuality?: MatchQuality;
+    /** Plan PR2: Si regla anti-vía-paralela rechazó Valhalla */
+    antiParallelRejected?: boolean;
 }
 
 /**
@@ -61,6 +91,7 @@ export interface EpisodioExceso {
     // Tiempo del episodio
     startTime: Date;
     endTime: Date;
+    peakTime?: Date; // Timestamp del punto con máximo exceso (para UI "momento exacto")
     durationSeconds: number; // Duración en segundos
     
     // Ubicación (del punto con máximo exceso)
@@ -85,6 +116,292 @@ export interface EpisodioExceso {
     // Estadísticas
     totalViolations: number; // Número de puntos GPS que excedieron el límite
     distanceKm: number; // Distancia recorrida durante el episodio (aproximada)
+    /** Origen del límite (del punto con máximo exceso). Para auditoría. */
+    limitSource?: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla';
+    /** OSM way_id del segmento (Valhalla edge) para auditoría y cache por tramo */
+    osmWayId?: number | null;
+    /** Decisión completa de límite para auditoría (plan Speed Limit Auditable System) */
+    decision?: SpeedLimitDecision;
+    /** Plan PR2: Calidad del match Valhalla (del punto con máximo exceso) */
+    matchQuality?: MatchQuality;
+    /** Plan PR1: Calidad GPS y velocidad (del punto con máximo exceso) */
+    gpsQuality?: string;
+    speedQuality?: 'VALID' | 'MISSING';
+    gpsHdop?: number | null;
+    gpsNumSats?: number | null;
+    gpsFix?: string | null;
+    /** Plan PR2: Si anti-paralela rechazó Valhalla */
+    antiParallelRejected?: boolean;
+    /** wayId más frecuente en el episodio (modo, ignorando null) */
+    episodeWayIdDominant?: number | null;
+    /** Puntos con wayIdDominant y matchType !== extrapolated */
+    episodeConsistentPoints?: number;
+    /** Mediana de matchDistance de validPoints */
+    episodeMedianMatchDistance?: number | null;
+}
+
+export type ReviewStatus = 'EVALUABLE' | 'DUDOSA' | 'DESCARTADA';
+
+/** Modo (valor más frecuente) de un array, ignorando null/undefined */
+function modeIgnoreNull<T>(arr: (T | null | undefined)[]): T | null {
+    const counts = new Map<string, number>();
+    for (const v of arr) {
+        if (v == null) continue;
+        const k = String(v);
+        counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    if (counts.size === 0) return null;
+    let maxCount = 0;
+    let modeVal: T | null = null;
+    for (const [k, c] of counts) {
+        if (c > maxCount) {
+            maxCount = c;
+            modeVal = JSON.parse(k) as T;
+        }
+    }
+    return modeVal;
+}
+
+/** Mediana de un array de números (ordena y toma el central) */
+function median(values: number[]): number | null {
+    const sorted = values.filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+    if (sorted.length === 0) return null;
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid]! : (sorted[mid - 1]! + sorted[mid]!) / 2;
+}
+
+/**
+ * Calcula confidenceScore y reviewStatus según docs/speed-limits-policy.md
+ * Reglas anti-falsos-20: límite 20 km/h en calles que deberían ser 30/50 → DUDOSA
+ */
+export function computeConfidenceAndReview(episodio: EpisodioExceso): {
+    confidenceScore: number;
+    reviewStatus: ReviewStatus;
+} {
+    let sourceScore =
+        episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla'
+            ? 1.0
+            : episodio.limitSource === 'heuristic'
+              ? 0.5
+              : 0.2;
+    if (episodio.limitSource === 'heuristic') sourceScore -= 0.2;
+    if (episodio.limitSource === 'default' || episodio.limitSource === 'fallback') sourceScore -= 0.4;
+    if (episodio.decision?.plausible === false) sourceScore -= 0.5;
+    sourceScore = Math.max(0, sourceScore);
+
+    const temporalScore =
+        episodio.durationSeconds >= 8 && episodio.totalViolations >= 5 ? 1.0 : 0.5;
+    const viaScore = episodio.osmWayId != null ? 0.8 : 0.5;
+    let confidenceScore = Math.round((0.4 * sourceScore + 0.3 * temporalScore + 0.3 * viaScore) * 100) / 100;
+
+    const isSuspicious20 =
+        episodio.speedLimit === 20 &&
+        ((episodio.limitSource !== 'valhalla' && episodio.limitSource !== 'osm') ||
+            episodio.durationSeconds < 12 ||
+            episodio.totalViolations < 8);
+
+    if (isSuspicious20 || episodio.decision?.plausible === false) {
+        confidenceScore = Math.min(confidenceScore, 0.5);
+    }
+
+    let reviewStatus: ReviewStatus;
+    if (episodio.maxExcess < 5 || confidenceScore < 0.4) {
+        reviewStatus = 'DESCARTADA';
+    } else if (isSuspicious20 || episodio.decision?.plausible === false || episodio.decision?.needsReview) {
+        reviewStatus = 'DUDOSA';
+    } else if (
+        episodio.limitSource === 'default' ||
+        episodio.limitSource === 'fallback'
+    ) {
+        reviewStatus = 'DUDOSA';
+    } else if (
+        confidenceScore >= 0.7 &&
+        episodio.durationSeconds >= 8 &&
+        episodio.totalViolations >= 5
+    ) {
+        reviewStatus = 'EVALUABLE';
+    } else {
+        reviewStatus = 'DUDOSA';
+    }
+    return { confidenceScore, reviewStatus };
+}
+
+/** Input mínimo para computeConfirmationStatusAndReasons (episodio o exceso individual) */
+type ConfirmationInput = Pick<
+    EpisodioExceso,
+    | 'decision'
+    | 'limitSource'
+    | 'matchQuality'
+    | 'gpsQuality'
+    | 'speedQuality'
+    | 'antiParallelRejected'
+    | 'episodeConsistentPoints'
+    | 'episodeMedianMatchDistance'
+>;
+
+/**
+ * Plan PR4: Calcula confirmationStatus y reasonCodes de forma determinista y auditable.
+ * CONFIRMED: source valhalla/osm_explicit, matchQuality.acceptable, gpsQuality != BAD, speedQuality = VALID
+ * NOT_CONFIRMED: MATCH_EXTRAPOLATED, MATCH_DISTANCE_HIGH, FALLBACK_LIMIT, LIMIT_INFERRED_FROM_VELOCITY, o falta evidencia
+ * REJECTED solo evidencia de invalidez: ANTI_PARALLEL_ROAD, GPS_QUALITY_BAD, SPEED_QUALITY_MISSING, NO_EVIDENCE
+ */
+export function computeConfirmationStatusAndReasons(episodio: ConfirmationInput): {
+    confirmationStatus: ConfirmationStatus;
+    reasonCodes: ReasonCode[];
+    promotedBySegmentConsistency?: boolean;
+} {
+    const reasons: ReasonCode[] = [];
+
+    if (episodio.antiParallelRejected) {
+        reasons.push('ANTI_PARALLEL_ROAD');
+    }
+    if (episodio.gpsQuality === 'BAD') {
+        reasons.push('GPS_QUALITY_BAD');
+    }
+    if (episodio.speedQuality === 'MISSING') {
+        reasons.push('SPEED_QUALITY_MISSING');
+    }
+    if (episodio.matchQuality?.matchType === 'extrapolated') {
+        reasons.push('MATCH_EXTRAPOLATED');
+    }
+    if (episodio.matchQuality && (episodio.matchQuality.matchDistance ?? 999) > 30) {
+        reasons.push('MATCH_DISTANCE_HIGH');
+    }
+    const rawSrc = episodio.decision?.source ?? episodio.limitSource;
+    const src = rawSrc === 'osm' ? 'osm_explicit' : rawSrc;
+    const rule = episodio.decision?.ruleApplied;
+    if (rule === 'NO_EVIDENCE') {
+        reasons.push('NO_EVIDENCE');
+    }
+    if (src === 'default' || rule === 'FALLBACK_URBANA_50') {
+        reasons.push('FALLBACK_LIMIT');
+    }
+    if (rule === 'INFERRED_FROM_VELOCITY') {
+        reasons.push('LIMIT_INFERRED_FROM_VELOCITY');
+    }
+    if (episodio.decision?.corridorConflict) {
+        reasons.push('LIMIT_CONFLICT_WITH_CORRIDOR');
+    }
+
+    if (reasons.some(r => ['ANTI_PARALLEL_ROAD', 'GPS_QUALITY_BAD', 'SPEED_QUALITY_MISSING', 'NO_EVIDENCE'].includes(r))) {
+        return { confirmationStatus: 'REJECTED', reasonCodes: reasons };
+    }
+
+    const sourceOk = src === 'valhalla' || src === 'osm_explicit' || (src as string) === 'osm_zone';
+    const matchOk = episodio.matchQuality?.acceptable === true;
+    const gpsOk = episodio.gpsQuality !== 'BAD';
+    const speedOk = episodio.speedQuality !== 'MISSING';
+    const ruleOk = rule !== 'NO_EVIDENCE';
+    const noCorridorConflict = !episodio.decision?.corridorConflict;
+
+    if (sourceOk && matchOk && gpsOk && speedOk && ruleOk && noCorridorConflict) {
+        return { confirmationStatus: 'CONFIRMED', reasonCodes: [] };
+    }
+
+    // Promoción por consistencia de tramo: MATCH_DISTANCE_HIGH → CONFIRMED si evidencia de segmento
+    const canPromoteBySegment =
+        rule !== 'NO_EVIDENCE' &&
+        reasons.includes('MATCH_DISTANCE_HIGH') &&
+        (episodio.episodeConsistentPoints ?? 0) >= 3 &&
+        episodio.episodeMedianMatchDistance != null &&
+        episodio.episodeMedianMatchDistance <= 40 &&
+        episodio.gpsQuality !== 'BAD';
+    if (canPromoteBySegment) {
+        const promotedReasons = reasons.filter(r => r !== 'MATCH_DISTANCE_HIGH');
+        return { confirmationStatus: 'CONFIRMED', reasonCodes: promotedReasons, promotedBySegmentConsistency: true };
+    }
+
+    return { confirmationStatus: 'NOT_CONFIRMED', reasonCodes: reasons };
+}
+
+/**
+ * Calcula confidenceScore y reviewStatus para un punto (exceso individual).
+ * Usado en auditoría por punto antes de agrupar en episodios.
+ */
+function computePointConfidenceAndReview(exceso: ExcesoVelocidad): {
+    confidenceScore: number;
+    reviewStatus: ReviewStatus;
+} {
+    let sourceScore =
+        exceso.limitSource === 'osm' || exceso.limitSource === 'valhalla'
+            ? 1.0
+            : exceso.limitSource === 'heuristic'
+              ? 0.5
+              : 0.2;
+    if (exceso.limitSource === 'heuristic') sourceScore -= 0.2;
+    if (exceso.limitSource === 'default' || exceso.limitSource === 'fallback') sourceScore -= 0.4;
+    if (exceso.decision?.plausible === false) sourceScore -= 0.5;
+    sourceScore = Math.max(0, sourceScore);
+
+    const temporalScore = 0.5; // Punto único: sin duración
+    const viaScore = exceso.wayId != null ? 0.8 : 0.5;
+    let confidenceScore = Math.round((0.4 * sourceScore + 0.3 * temporalScore + 0.3 * viaScore) * 100) / 100;
+
+    const isSuspicious20 =
+        exceso.limite === 20 &&
+        ((exceso.limitSource !== 'valhalla' && exceso.limitSource !== 'osm') ||
+            exceso.decision?.plausible === false);
+
+    if (isSuspicious20 || exceso.decision?.plausible === false) {
+        confidenceScore = Math.min(confidenceScore, 0.5);
+    }
+
+    let reviewStatus: ReviewStatus;
+    if (exceso.exceso < 5 || confidenceScore < 0.4) {
+        reviewStatus = 'DESCARTADA';
+    } else if (isSuspicious20 || exceso.decision?.plausible === false || exceso.decision?.needsReview) {
+        reviewStatus = 'DUDOSA';
+    } else if (exceso.limitSource === 'default' || exceso.limitSource === 'fallback') {
+        reviewStatus = 'DUDOSA';
+    } else {
+        reviewStatus = 'EVALUABLE';
+    }
+    return { confidenceScore, reviewStatus };
+}
+
+/** Construye explicación corta para auditoría por punto */
+function buildPointExplanation(decision: SpeedLimitDecision): string {
+    if (decision.source === 'valhalla') return 'Valhalla edge.speed_limit';
+    if (decision.source === 'osm_explicit') {
+        const ms = decision.rawOsmTags?.maxspeed;
+        const hw = decision.rawOsmTags?.highway ?? decision.rawOsmTags?.road_type;
+        return `OSM maxspeed=${ms ?? '?'} highway=${hw ?? '?'}`;
+    }
+    if (decision.source === 'heuristic') return 'Fallback heuristic';
+    return 'Fallback default 50';
+}
+
+/** Convierte ExcesoVelocidad a PointAuditRecord para auditoría */
+export function excesoToPointAuditRecord(exceso: ExcesoVelocidad): PointAuditRecord {
+    const { confidenceScore, reviewStatus } = computePointConfidenceAndReview(exceso);
+    const decision = exceso.decision;
+    const source = (decision?.source ?? (exceso.limitSource === 'valhalla' ? 'valhalla' : exceso.limitSource === 'osm' ? 'osm_explicit' : 'default')) as LimitSource;
+    const ruleApplied = (decision?.ruleApplied ?? 'FALLBACK_URBANA_50') as LimitRule;
+    const rawOsmTags = decision?.rawOsmTags
+        ? { ...decision.rawOsmTags, highway: decision.rawOsmTags.highway, zone_maxspeed: decision.rawOsmTags.zone_maxspeed }
+        : undefined;
+    const explanation = decision ? buildPointExplanation(decision) : 'Fallback default 50';
+
+    return {
+        lat: exceso.lat,
+        lon: exceso.lon,
+        timestamp: exceso.timestamp.toISOString(),
+        limitSource: source,
+        speedLimit: exceso.limite,
+        confidenceScore,
+        reviewStatus,
+        wayId: exceso.wayId ?? null,
+        roadClass: decision?.valhallaSnippet?.road_class ?? (rawOsmTags?.highway as string) ?? null,
+        rawOsmTags: rawOsmTags as Record<string, unknown> | undefined,
+        ruleApplied,
+        explanation,
+        gpsQuality: exceso.gpsQuality as PointAuditRecord['gpsQuality'],
+        speedQuality: exceso.speedQuality,
+        gpsHdop: exceso.gpsHdop ?? null,
+        gpsNumSats: exceso.gpsNumSats ?? null,
+        gpsFix: exceso.gpsFix ?? null,
+        valhallaRoadClass: exceso.matchQuality?.roadClass ?? null
+    };
 }
 
 // ============================================================================
@@ -97,10 +414,12 @@ export interface EpisodioExceso {
  */
 export function detectarTipoVia(velocidadObservada?: number): TipoVia {
     const v = Number(velocidadObservada) || 0;
-    if (v >= 100) return 'AUTOPISTA_AUTOVIA'; // límite base 90
-    if (v >= 80) return 'CONVENCIONAL_SEPARACION_FISICA'; // límite base 80
-    if (v >= 60) return 'RESTO_VIAS_FUERA_POBLADO'; // límite base 70
-    return 'VIA_SIN_PAVIMENTAR'; // 30 km/h
+    if (v >= 95) return 'AUTOPISTA_AUTOVIA';
+    if (v >= 75) return 'CONVENCIONAL_INTERURBANO';
+    if (v >= 45) return 'URBANA_2_CARRILES';
+    if (v >= 25) return 'URBANA_1_CARRIL';
+    if (v >= 15) return 'PLATAFORMA_UNICA';
+    return 'NO_PAVIMENTADA';
 }
 
 // Resolver límite efectivo considerando rotativo y parque
@@ -148,10 +467,110 @@ interface SpeedLimitCacheEntry {
     lon: number;
     speedLimit: number;
     roadType: string;
+    /** Origen del límite: osm, heuristic, default, fallback, valhalla (map-matching) */
+    limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla';
     timestamp: number;
+    rawOsmTags?: { maxspeed?: number | null; road_type?: string | null; highway?: string | null; zone_maxspeed?: string | null };
 }
 
-const SPEED_LIMIT_CACHE_MAX_DISTANCE2 = Math.pow(0.002, 2); // ≈200 m
+/** Valida plausibilidad del límite (plan Speed Limit Auditable System) */
+export function isLimitPlausible(limit: number, roadClass: string, observedSpeed: number): boolean {
+    if (limit < 20) return false;
+    // roadClass debe ser highway crudo (living_street, residential, etc.) cuando venga de OSM
+    const hw = (roadClass || '').toLowerCase();
+    const allowedFor20 = ['living_street', 'pedestrian', 'path', 'service'].includes(hw);
+    if (limit === 20 && !allowedFor20) return false;
+    if (limit > 90 && (hw === 'residential' || hw === 'living_street')) return false;
+    if (observedSpeed > 60 && limit === 20) return false;
+    return true;
+}
+
+/**
+ * Caso especial 20 km/h: solo permitir con evidencia explícita.
+ * En primary/secondary/tertiary/residential sin maxspeed=20 → fallback 30.
+ */
+export function resolveLimit20WithEvidence(
+    limit: number,
+    rawOsmTags?: { maxspeed?: number; highway?: string; zone_maxspeed?: string },
+    valhallaRoadClass?: string
+): { finalLimit: number; plausible: boolean; needsReview: boolean; reason?: string } {
+    if (limit !== 20) return { finalLimit: limit, plausible: true, needsReview: false };
+    const highway = (rawOsmTags?.highway || valhallaRoadClass || '').toLowerCase();
+    const maxspeed = rawOsmTags?.maxspeed;
+    const zone = rawOsmTags?.zone_maxspeed || '';
+    const hasExplicit20 = maxspeed === 20 || zone.includes('zone20');
+    const allowedFor20 = ['living_street', 'pedestrian', 'path', 'service', 'platform'].includes(highway);
+    if (hasExplicit20 || allowedFor20) return { finalLimit: 20, plausible: true, needsReview: false };
+    if (['primary', 'secondary', 'tertiary', 'residential', 'unclassified'].includes(highway) && !hasExplicit20) {
+        return { finalLimit: 30, plausible: false, needsReview: true, reason: 'limit20_rejected_fallback_30' };
+    }
+    return { finalLimit: 20, plausible: false, needsReview: true, reason: 'limit20_dubious_needs_review' };
+}
+
+/** Construye SpeedLimitDecision para auditoría (plan Speed Limit Auditable System) */
+function buildSpeedLimitDecision(
+    finalLimit: number,
+    rawSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla',
+    valhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null,
+    osmResult: { rawOsmTags?: { maxspeed?: number | null; road_type?: string | null; highway?: string | null; zone_maxspeed?: string | null } } | null,
+    observedSpeed: number,
+    ruleOverride?: LimitRule
+): SpeedLimitDecision {
+    let source: LimitSource;
+    let ruleApplied: LimitRule;
+    const valhallaSnippet = valhallaResult
+        ? {
+              wayId: valhallaResult.wayId ?? null,
+              speed_limit: valhallaResult.speedLimit ?? null,
+              road_class: valhallaResult.roadClass ?? null,
+              matchDistance: valhallaResult.matchDistance ?? null
+          }
+        : undefined;
+    const rawOsmTags = osmResult?.rawOsmTags;
+
+    // Usar ruleOverride si viene de CanonicalLimitResolver (Plan PR3)
+    if (ruleOverride) {
+        ruleApplied = ruleOverride;
+        if (rawSource === 'valhalla') source = 'valhalla';
+        else if (rawSource === 'osm') source = 'osm_explicit';
+        else if (rawSource === 'heuristic') source = 'heuristic';
+        else source = 'default';
+    } else if (rawSource === 'valhalla' && (valhallaResult?.speedLimit == null || valhallaResult.speedLimit <= 0)) {
+        source = 'default';
+        ruleApplied = 'FALLBACK_URBANA_50';
+    } else if (rawSource === 'valhalla') {
+        source = 'valhalla';
+        ruleApplied = 'VALHALLA_EDGE_SPEED_LIMIT';
+    } else if (rawSource === 'osm') {
+        source = 'osm_explicit';
+        ruleApplied = valhallaResult?.wayId != null ? 'OSM_FROM_VALHALLA_WAY' : valhallaResult ? 'VALHALLA_NO_SPEEDLIMIT_TAG' : 'OSM_MAXSPEED_EXPLICIT';
+    } else if (rawSource === 'heuristic') {
+        source = 'heuristic';
+        ruleApplied = valhallaResult ? 'VALHALLA_NO_SPEEDLIMIT_TAG' : 'INFERRED_FROM_VELOCITY';
+    } else {
+        source = 'default';
+        ruleApplied = 'FALLBACK_URBANA_50';
+    }
+
+    // Usar highway (crudo OSM) cuando disponible para isLimitPlausible
+    const roadClass = (valhallaResult?.roadClass as string) || (rawOsmTags?.highway as string) || (rawOsmTags?.road_type as string) || '';
+    const plausible = isLimitPlausible(finalLimit, roadClass, observedSpeed);
+    const matchExtrapolated = valhallaResult?.matchType === 'extrapolated';
+    const matchFar = (valhallaResult?.matchDistance ?? 0) > 30;
+    const needsReview = !plausible || source === 'default' || source === 'heuristic' || matchExtrapolated || matchFar;
+
+    return {
+        finalLimit,
+        source,
+        ruleApplied,
+        rawOsmTags: rawOsmTags ? { maxspeed: rawOsmTags.maxspeed, road_type: rawOsmTags.road_type, highway: rawOsmTags.highway, zone_maxspeed: rawOsmTags.zone_maxspeed } : undefined,
+        valhallaSnippet,
+        plausible,
+        needsReview
+    };
+}
+
+const SPEED_LIMIT_CACHE_MAX_DISTANCE2 = Math.pow(0.005, 2); // ≈550 m (más hits en rutas)
 const SPEED_LIMIT_CACHE_MAX_AGE_MS = 120_000; // 2 minutos
 
 let lastSpeedLimitEntry: SpeedLimitCacheEntry | null = null;
@@ -162,17 +581,18 @@ const LOG_INTERVAL_MS = 5000; // Log cada 5 segundos
 
 export async function obtenerLimiteVelocidadOptimizado(
     lat: number,
-    lon: number
+    lon: number,
+    observedVelocity?: number
 ): Promise<SpeedLimitCacheEntry | null> {
     const now = Date.now();
 
+    // Usar cache espacial siempre (observedVelocity solo afecta fallback heurístico)
     if (lastSpeedLimitEntry) {
         const age = now - lastSpeedLimitEntry.timestamp;
         const distanceSquared = distancia2(lat, lon, lastSpeedLimitEntry.lat, lastSpeedLimitEntry.lon);
 
         if (age <= SPEED_LIMIT_CACHE_MAX_AGE_MS && distanceSquared <= SPEED_LIMIT_CACHE_MAX_DISTANCE2) {
             cacheHitCount++;
-            // ✅ OPTIMIZACIÓN: Solo loguear cada 5 segundos para evitar spam
             if (now - lastLogTime >= LOG_INTERVAL_MS) {
                 logger.debug(`[SpeedAnalyzer] Cache hits: ${cacheHitCount}, misses: ${cacheMissCount}`, {
                     cacheHitRate: `${((cacheHitCount / (cacheHitCount + cacheMissCount)) * 100).toFixed(1)}%`
@@ -184,23 +604,25 @@ export async function obtenerLimiteVelocidadOptimizado(
     }
 
     try {
-        const info = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(lat, lon);
+        const info = await localSpeedLimitService.obtenerLimiteVelocidad(lat, lon, observedVelocity);
         const entry: SpeedLimitCacheEntry = {
             lat,
             lon,
             speedLimit: Number(info.speedLimit) || 0,
             roadType: info.roadType || 'unknown',
-            timestamp: now
+            limitSource: info.source as 'osm' | 'heuristic' | 'default',
+            timestamp: now,
+            rawOsmTags: info.rawOsmTags
         };
         lastSpeedLimitEntry = entry;
         cacheMissCount++;
 
-        // ✅ OPTIMIZACIÓN: Solo loguear consultas reales cada 5 segundos
         if (now - lastLogTime >= LOG_INTERVAL_MS) {
-            logger.debug(`[SpeedAnalyzer] Consulta TomTom realizada`, {
+            logger.debug(`[SpeedAnalyzer] Límite obtenido`, {
                 lat,
                 lon,
                 speedLimit: entry.speedLimit,
+                source: info.source,
                 cacheHits: cacheHitCount,
                 cacheMisses: cacheMissCount
             });
@@ -209,11 +631,8 @@ export async function obtenerLimiteVelocidadOptimizado(
 
         return entry;
     } catch (error: unknown) {
-        // ✅ CORRECCIÓN: TomTom está deshabilitado permanentemente, no generar warning
-        // El servicio TomTomSpeedLimitsService siempre usa límite estático
-        // Este catch solo debería ejecutarse en casos excepcionales
         const message = error instanceof Error ? error.message : String(error);
-        logger.debug('Error obteniendo límite de velocidad (usando fallback estático)', { error: message });
+        logger.debug('Error obteniendo límite de velocidad', { error: message });
         return null;
     }
 }
@@ -234,15 +653,18 @@ export async function detectarExcesosSesion(
         applySmoothing?: boolean;
         smoothingMethod?: SmoothingMethod;
         smoothingWindowSeconds?: number;
+        /** Si true, omite consultas OSM espaciales (solo wayIds). Puntos sin wayId → NO_EVIDENCE. Útil para scripts de regeneración masiva. */
+        skipSpatialFetch?: boolean;
     }
-): Promise<ExcesoVelocidad[]> {
+): Promise<{ excesos: ExcesoVelocidad[]; valhallaFailed?: boolean }> {
 
     const dateFrom = from ? new Date(from) : undefined;
     const dateTo = to ? new Date(to) : undefined;
     const {
         applySmoothing = true,
         smoothingMethod = 'mean',
-        smoothingWindowSeconds = 1.0
+        smoothingWindowSeconds = 1.0,
+        skipSpatialFetch = false
     } = options || {};
 
     // ✅ Evitar prisma.session / gpsMeasurement / rotativoMeasurement (cliente puede tener columna 'existe' desincronizada).
@@ -250,9 +672,19 @@ export async function detectarExcesosSesion(
     const sessionRow = await prisma.$queryRaw<Array<{ id: string; vehicleId: string }>>`
         SELECT id, "vehicleId" FROM "Session" WHERE id = ${sessionId} LIMIT 1
     `.then(rows => rows[0] ?? null);
-    if (!sessionRow) return [];
+    if (!sessionRow) return { excesos: [] };
 
-    type GpsRow = { id: string; latitude: number; longitude: number; speed: number; timestamp: Date; sessionId: string };
+    type GpsRow = {
+        id: string;
+        latitude: number;
+        longitude: number;
+        speed: number;
+        timestamp: Date;
+        sessionId: string;
+        hdop?: number | null;
+        satellites?: number | null;
+        fix?: string | null;
+    };
     type RotativoRow = { id: string; sessionId: string; timestamp: Date; state: string };
 
     const gpsConditions = ['"sessionId" = $1'];
@@ -269,7 +701,7 @@ export async function detectarExcesosSesion(
 
     const [gpsRows, rotativoRows] = await Promise.all([
         prisma.$queryRawUnsafe<GpsRow[]>(
-            `SELECT id, latitude, longitude, speed, timestamp, "sessionId" FROM "GpsMeasurement" WHERE ${gpsWhereClause} ORDER BY "timestamp" ASC`,
+            `SELECT id, latitude, longitude, speed, timestamp, "sessionId", hdop, satellites, fix FROM "GpsMeasurement" WHERE ${gpsWhereClause} ORDER BY "timestamp" ASC`,
             ...gpsParams
         ),
         prisma.$queryRawUnsafe<RotativoRow[]>(
@@ -278,7 +710,7 @@ export async function detectarExcesosSesion(
         )
     ]);
 
-    const GpsMeasurement = gpsRows as Array<{ id: string; latitude: number; longitude: number; speed: number; timestamp: Date; sessionId: string }>;
+    const GpsMeasurement = gpsRows as GpsRow[];
     const RotativoMeasurement = rotativoRows as Array<{ id: string; sessionId: string; timestamp: Date; state: string }>;
 
     const session = {
@@ -295,28 +727,56 @@ export async function detectarExcesosSesion(
     });
 
     // Precomputar velocidades si faltan usando Haversine entre puntos consecutivos
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-
-    // ✅ MEJORADO: Preparar datos para suavizado
-    const speedData: Array<{ timestamp: Date; speed: number; gps: (typeof session.GpsMeasurement)[0] }> = [];
+    // Plan PR1: Haversine SOLO si puntos no BAD y dt razonable; si no, speedQuality=MISSING (no incluir)
+    type SpeedDataItem = {
+        timestamp: Date;
+        speed: number;
+        gps: GpsRow;
+        gpsQuality: string;
+        speedQuality: 'VALID' | 'MISSING';
+        gpsHdop?: number | null;
+        gpsNumSats?: number | null;
+        gpsFix?: string | null;
+    };
+    const speedData: SpeedDataItem[] = [];
 
     for (let i = 0; i < session.GpsMeasurement.length; i++) {
         const gps = session.GpsMeasurement[i];
         const prev = i > 0 ? session.GpsMeasurement[i - 1] : null;
+        const gpsQuality = computeGpsQuality(gps.hdop, gps.satellites, gps.fix);
+        const prevGpsQuality = prev ? computeGpsQuality(prev.hdop, prev.satellites, prev.fix) : null;
 
-        // Velocidad observada o calculada
+        // Velocidad observada o calculada por Haversine SOLO si puntos no BAD y dt razonable
         let speed = Number(gps.speed) || 0;
+        let speedQuality: 'VALID' | 'MISSING' = 'VALID';
         if (!esVelocidadValida(speed) && prev) {
             const dtSec = Math.max(0, Math.floor((gps.timestamp.getTime() - prev.timestamp.getTime()) / 1000));
-            if (dtSec > 0 && dtSec <= 120) {
-                const dKm = haversineKm(prev.latitude as number, prev.longitude as number, gps.latitude as number, gps.longitude as number);
+            const canUseHaversine =
+                gpsQuality !== 'BAD' &&
+                prevGpsQuality !== 'BAD' &&
+                dtSec > 0 &&
+                dtSec <= 120 &&
+                dtSec < 300; // salto GPS
+            if (canUseHaversine) {
+                const dKm = haversineKm(prev.latitude, prev.longitude, gps.latitude, gps.longitude);
                 const calcKmh = dKm * (3600 / dtSec);
                 if (isFinite(calcKmh)) speed = calcKmh;
+            } else {
+                speedQuality = 'MISSING';
             }
         }
 
-        if (esVelocidadValida(speed)) {
-            speedData.push({ timestamp: gps.timestamp, speed, gps });
+        if (esVelocidadValida(speed) && speedQuality !== 'MISSING') {
+            speedData.push({
+                timestamp: gps.timestamp,
+                speed,
+                gps,
+                gpsQuality,
+                speedQuality,
+                gpsHdop: gps.hdop ?? null,
+                gpsNumSats: gps.satellites ?? null,
+                gpsFix: gps.fix ?? null
+            });
         }
     }
 
@@ -350,8 +810,207 @@ export async function detectarExcesosSesion(
     const excesos: ExcesoVelocidad[] = [];
     let ultimoExceso: ExcesoVelocidad | null = null;
 
+    // Contadores para diagnóstico
+    let cntNoEvidenceSkip = 0;
+    let cntInvalidSpeed = 0;
+    let cntBelowThreshold = 0;
+    let cntOutlier = 0;
+    let cntAboveLimit = 0;
+
+    // Histeresis (sticky limit): mantener límite anterior 5 s antes de aceptar cambio (evita flip-flops por matching)
+    const HYSTERESIS_MS = 5000;
+    let lastLimit: number | null = null;
+    let lastLimitTimestamp = 0;
+    let lastLimitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla' = 'fallback';
+    let lastRuleApplied: LimitRule = 'FALLBACK_URBANA_50';
+    let lastValhallaResult: { speedLimit: number | null; wayId: number | null; roadClass?: string | null; matchDistance?: number | null; matchType?: string | null } | null = null;
+    let lastLimiteInfo: SpeedLimitCacheEntry | null = null;
+
+    // Valhalla map-matching: obtener límites por trace (chunking con solape)
+    const tracePoints = processedSpeedData.map((d) => ({
+        lat: d.gps.latitude,
+        lon: d.gps.longitude
+    }));
+    const valhallaResponse = await getTraceAttributes(tracePoints);
+    const valhallaResults = valhallaResponse.results;
+    const valhallaFailed = valhallaResponse.valhallaFailed ?? false;
+
+    // Pre-cargar OSM por wayId (batch)
+    const wayIds = [...new Set(
+        (valhallaResults ?? []).map((r) => r?.wayId).filter((id): id is number => id != null && id > 0)
+    )];
+    logger.info('[SpeedAnalyzer] Valhalla ok, cargando OSM', { wayIds: wayIds.length });
+    const wayIdMap = await localSpeedLimitService.obtenerLimitesPorWayIds(wayIds);
+    logger.info('[SpeedAnalyzer] Batch wayIds ok', { hits: wayIdMap.size });
+
+    // Pre-cargar OSM espacial top3 por celda (Speed Engine v3.0: para SegmentConsistencyResolver)
+    const SPATIAL_FETCH_CHUNK = 1;
+    const spatialCache = new Map<string, SpatialCandidate[]>();
+    // Cargar OSM espacial para todos los puntos (incl. con wayId) para contrastar wayId vs espacial
+    // y evitar match erróneo (ej. wayId=residential 30 cuando espacial=motorway_link 80 a 2m)
+    const cellsToFetch = new Set<string>();
+    for (let i = 0; i < tracePoints.length; i++) {
+        const pt = tracePoints[i];
+        if (pt) {
+            cellsToFetch.add(`${pt.lat.toFixed(4)}_${pt.lon.toFixed(4)}`);
+        }
+    }
+    const cells = [...cellsToFetch];
+    if (!skipSpatialFetch && cells.length > 0) {
+        const SPATIAL_CAP = 200;
+        const SPATIAL_QUERY_TIMEOUT_MS = 5000;
+        const cellsToProcess = cells.slice(0, SPATIAL_CAP);
+        logger.info('[SpeedAnalyzer] Cargando OSM espacial', { celdas: cellsToProcess.length, total: cells.length, cap: cells.length > SPATIAL_CAP ? SPATIAL_CAP : undefined });
+        for (let i = 0; i < cellsToProcess.length; i += SPATIAL_FETCH_CHUNK) {
+            const chunk = cellsToProcess.slice(i, i + SPATIAL_FETCH_CHUNK);
+            await Promise.all(
+                chunk.map(async (key) => {
+                    const [latStr, lonStr] = key.split('_');
+                    const lat = Number(latStr);
+                    const lon = Number(lonStr);
+                    try {
+                        const res = await Promise.race([
+                            localSpeedLimitService.obtenerTop3LimitesPorCelda(lat, lon),
+                            new Promise<SpatialCandidate[]>((_, rej) => setTimeout(() => rej(new Error('timeout')), SPATIAL_QUERY_TIMEOUT_MS))
+                        ]);
+                        spatialCache.set(key, res);
+                    } catch {
+                        spatialCache.set(key, []);
+                    }
+                })
+            );
+            if (i === 0 || (i + SPATIAL_FETCH_CHUNK) % 50 === 0 || i + SPATIAL_FETCH_CHUNK >= cellsToProcess.length) {
+                logger.info('[SpeedAnalyzer] OSM espacial progreso', { hecho: Math.min(i + SPATIAL_FETCH_CHUNK, cellsToProcess.length), total: cellsToProcess.length });
+            }
+        }
+        logger.info('[SpeedAnalyzer] OSM espacial ok', { procesadas: cellsToProcess.length, omitidas: Math.max(0, cells.length - SPATIAL_CAP) });
+    } else if (skipSpatialFetch && cells.length > 0) {
+        logger.info('[SpeedAnalyzer] OSM espacial omitido (--skip-spatial)', { celdas: cells.length });
+    }
+
+    // Prepass 1: canonical + candidates por punto (Speed Engine v3.0)
+    type PerPointData = {
+        canonical: import('./CanonicalLimitResolver').CanonicalLimitResult;
+        candidates: SegmentCandidate[];
+        spatialCandidates: SpatialCandidate[];
+        effectiveCanonical?: import('./CanonicalLimitResolver').CanonicalLimitResult;
+        consistencyDecision?: import('../types/speedLimit').ConsistencyDecision;
+        corridorInfo?: CorridorInfo;
+    };
+    const perPointData: PerPointData[] = [];
+    for (let idx = 0; idx < processedSpeedData.length; idx++) {
+        const dataPoint = processedSpeedData[idx];
+        const gps = dataPoint.gps;
+        const speed = dataPoint.speed;
+        const valhallaResult = valhallaResults?.[idx];
+        const antiParallelRoad = valhallaResult != null && isValhallaInconsistent(
+            valhallaResult.roadClass ?? null,
+            speed,
+            valhallaResult.matchDistance ?? null,
+            valhallaResult.matchType ?? null,
+            valhallaResult.speedLimit ?? null
+        );
+        const valhallaInput = antiParallelRoad ? null : (valhallaResult ? {
+            speedLimit: valhallaResult.speedLimit ?? null,
+            wayId: valhallaResult.wayId ?? null,
+            roadClass: valhallaResult.roadClass ?? null,
+            matchDistance: valhallaResult.matchDistance ?? null,
+            matchType: valhallaResult.matchType ?? null
+        } : null);
+        const wayIdResult = valhallaResult?.wayId != null ? wayIdMap.get(valhallaResult.wayId) ?? null : null;
+        const cellKey = `${gps.latitude.toFixed(4)}_${gps.longitude.toFixed(4)}`;
+        const top3 = spatialCache.get(cellKey) ?? [];
+        const osmSpatialResult = top3.length > 0 ? {
+            lat: 0, lon: 0,
+            speedLimit: top3[0].speedLimit,
+            roadType: top3[0].roadType,
+            source: 'osm' as const,
+            timestamp: new Date(),
+            rawOsmTags: top3[0].rawOsmTags
+        } : null;
+        const canonical = resolveCanonicalLimitSync(valhallaInput, wayIdResult, osmSpatialResult, speed);
+
+        const candidates: SegmentCandidate[] = [];
+        if (wayIdResult && valhallaResult?.wayId != null) {
+            candidates.push({
+                source: 'valhalla_way',
+                wayId: valhallaResult.wayId,
+                roadClass: valhallaResult.roadClass ?? null,
+                speedLimit: wayIdResult.speedLimit,
+                roadType: wayIdResult.roadType,
+                matchDistance: (valhallaResult.matchDistance ?? 999) as number,
+                ruleApplied: 'OSM_FROM_VALHALLA_WAY',
+                rawOsmTags: wayIdResult.rawOsmTags
+            });
+        }
+        for (const sp of top3) {
+            candidates.push({
+                source: 'osm_spatial',
+                speedLimit: sp.speedLimit,
+                roadType: sp.roadType,
+                matchDistance: sp.distM,
+                ruleApplied: (sp.rawOsmTags?.zone_maxspeed ? 'OSM_ZONE_MAXSPEED' : 'OSM_MAXSPEED_EXPLICIT') as LimitRule,
+                rawOsmTags: sp.rawOsmTags
+            });
+        }
+        perPointData.push({ canonical, candidates, spatialCandidates: top3 });
+    }
+
+    // Prepass 2: Segment Consistency + Corridor Engine
+    for (let idx = 0; idx < perPointData.length; idx++) {
+        const { canonical, candidates } = perPointData[idx];
+        const windowStart = Math.max(0, idx - WINDOW_SIZE);
+        const windowEnd = Math.min(perPointData.length, idx + WINDOW_SIZE + 1);
+        const window: SegmentCandidate[] = [];
+        for (let j = windowStart; j < windowEnd; j++) {
+            const cs = perPointData[j].candidates;
+            if (cs.length > 0) {
+                const natural = cs.reduce((best, c) => (c.matchDistance < best.matchDistance ? c : best));
+                window.push(natural);
+            }
+        }
+        const consistencyDecision = resolveByConsistency(candidates, window);
+        const effectiveCanonical = consistencyDecision.overrideApplied
+            ? {
+                speedLimit: consistencyDecision.resolvedCandidate.speedLimit,
+                roadType: consistencyDecision.resolvedCandidate.roadType,
+                source: 'osm_explicit' as const,
+                ruleApplied: 'SEGMENT_DOMINANCE_OVERRIDE' as LimitRule,
+                rawOsmTags: consistencyDecision.resolvedCandidate.rawOsmTags
+            }
+            : canonical;
+        perPointData[idx].effectiveCanonical = effectiveCanonical;
+        perPointData[idx].consistencyDecision = consistencyDecision;
+    }
+    const trajectoryPoints: TrajectoryPoint[] = perPointData.map((pd, idx) => {
+        const dataPoint = processedSpeedData[idx];
+        const gps = dataPoint.gps;
+        const valhallaResult = valhallaResults?.[idx];
+        const effective = pd.effectiveCanonical ?? pd.canonical;
+        return {
+            idx,
+            lat: gps.latitude,
+            lon: gps.longitude,
+            timestamp: gps.timestamp,
+            speed: dataPoint.speed,
+            wayId: valhallaResult?.wayId ?? null,
+            roadClass: valhallaResult?.roadClass ?? null,
+            effectiveCanonical: {
+                speedLimit: effective.speedLimit,
+                source: effective.source,
+                ruleApplied: effective.ruleApplied
+            }
+        };
+    });
+    const corridors = buildCorridors(trajectoryPoints);
+    const corridorMap = assignCorridorToPoints(trajectoryPoints, corridors);
+    for (let idx = 0; idx < perPointData.length; idx++) {
+        perPointData[idx].corridorInfo = corridorMap.get(idx) ?? undefined;
+    }
+
     // Procesar puntos con velocidades suavizadas
-    for (const dataPoint of processedSpeedData) {
+    for (let idx = 0; idx < processedSpeedData.length; idx++) {
+        const dataPoint = processedSpeedData[idx];
         const gps = dataPoint.gps;
         const speed = dataPoint.speed;
 
@@ -364,29 +1023,122 @@ export async function detectarExcesosSesion(
                 break;
             }
         }
-        // Obtener límite real usando caché local (evita saturar TomTom) y aplicar fallback estático si 0
-        const limiteInfo = await obtenerLimiteVelocidadOptimizado(gps.latitude, gps.longitude);
-        let limiteReal = limiteInfo?.speedLimit ?? 0;
-        if (!limiteReal || limiteReal <= 0) {
-            const tipo = detectarTipoVia(speed);
-            // No tenemos detección de parque aquí; asumir fuera de parque para no falsear a 20 km/h
-            limiteReal = resolverLimiteVelocidad(tipo, rotativoOn, false);
+        const valhallaResult = valhallaResults?.[idx];
+        const matchDistance = valhallaResult?.matchDistance ?? null;
+        const matchType = (valhallaResult?.matchType as 'matched' | 'interpolated' | 'extrapolated') ?? null;
+        const roadClass = valhallaResult?.roadClass ?? null;
+        const matchQuality: MatchQuality = {
+            matchDistance,
+            matchType,
+            roadClass,
+            acceptable: (matchDistance ?? 999) < 30 && matchType !== 'extrapolated'
+        };
+        const antiParallelRoad = valhallaResult != null && isValhallaInconsistent(
+            roadClass,
+            speed,
+            matchDistance ?? null,
+            matchType ?? null,
+            valhallaResult.speedLimit ?? null
+        );
+
+        const { effectiveCanonical, consistencyDecision, spatialCandidates, corridorInfo } = perPointData[idx];
+        const canonicalForRest = effectiveCanonical!;
+
+        // NO_EVIDENCE: no sancionar (skip)
+        if (canonicalForRest.ruleApplied === 'NO_EVIDENCE' || canonicalForRest.speedLimit === 0) {
+            cntNoEvidenceSkip++;
+            continue;
+        }
+
+        // Corridor Engine: usar límite dominante del corredor si hay conflicto punto-corredor
+        let rawLimit = canonicalForRest.speedLimit;
+        let usedCorridorOverride = false;
+        if (corridorInfo?.corridorConflict && corridorInfo.corridorDominantLimit > 0) {
+            rawLimit = corridorInfo.corridorDominantLimit;
+            usedCorridorOverride = true;
+        }
+        const baseSource = usedCorridorOverride && corridorInfo
+            ? corridorInfo.corridorDominantSource
+            : canonicalForRest.source;
+        const rawSource = baseSource === 'valhalla' ? 'valhalla' : baseSource === 'osm_explicit' || baseSource === 'osm_zone' ? 'osm' : baseSource === 'heuristic' ? 'heuristic' : 'fallback';
+        const limiteInfo: SpeedLimitCacheEntry | null = {
+            lat: gps.latitude,
+            lon: gps.longitude,
+            speedLimit: canonicalForRest.speedLimit,
+            roadType: canonicalForRest.roadType,
+            limitSource: rawSource,
+            timestamp: Date.now(),
+            rawOsmTags: canonicalForRest.rawOsmTags
+        };
+
+        // Aplicar histeresis: no aceptar cambio de límite hasta 5 s
+        let limiteReal: number;
+        let limitSource: 'osm' | 'heuristic' | 'default' | 'fallback' | 'valhalla';
+        let effectiveRuleApplied: LimitRule = canonicalForRest.ruleApplied;
+        let effectiveValhallaResult = valhallaResult;
+        let effectiveLimiteInfo = limiteInfo;
+        if (lastLimit === null) {
+            limiteReal = rawLimit;
+            limitSource = rawSource;
+            lastLimit = rawLimit;
+            lastLimitTimestamp = timestampGPS;
+            lastLimitSource = rawSource;
+            lastRuleApplied = canonicalForRest.ruleApplied;
+            lastValhallaResult = valhallaResult;
+            lastLimiteInfo = limiteInfo;
+        } else if (rawLimit === lastLimit) {
+            limiteReal = rawLimit;
+            limitSource = rawSource;
+            lastLimitTimestamp = timestampGPS;
+            lastRuleApplied = canonicalForRest.ruleApplied;
+            lastValhallaResult = valhallaResult;
+            lastLimiteInfo = limiteInfo;
+        } else if (timestampGPS - lastLimitTimestamp >= HYSTERESIS_MS) {
+            limiteReal = rawLimit;
+            limitSource = rawSource;
+            lastLimit = rawLimit;
+            lastLimitTimestamp = timestampGPS;
+            lastLimitSource = rawSource;
+            lastRuleApplied = canonicalForRest.ruleApplied;
+            lastValhallaResult = valhallaResult;
+            lastLimiteInfo = limiteInfo;
+        } else {
+            limiteReal = lastLimit;
+            limitSource = lastLimitSource;
+            effectiveRuleApplied = lastRuleApplied;
+            effectiveValhallaResult = lastValhallaResult;
+            effectiveLimiteInfo = lastLimiteInfo;
+        }
+
+        // Caso especial 20 km/h: solo permitir con evidencia explícita
+        let resolved20Override: { plausible: boolean; needsReview: boolean } | null = null;
+        if (limiteReal === 20) {
+            const resolved = resolveLimit20WithEvidence(
+                limiteReal,
+                effectiveLimiteInfo?.rawOsmTags
+                    ? {
+                          maxspeed: effectiveLimiteInfo.rawOsmTags.maxspeed ?? undefined,
+                          highway: (effectiveLimiteInfo.rawOsmTags.highway as string) ?? undefined,
+                          zone_maxspeed: (effectiveLimiteInfo.rawOsmTags.zone_maxspeed as string) ?? undefined
+                      }
+                    : undefined,
+                effectiveValhallaResult?.roadClass ?? undefined
+            );
+            limiteReal = resolved.finalLimit;
+            if (resolved.needsReview) resolved20Override = { plausible: resolved.plausible, needsReview: resolved.needsReview };
         }
 
         // Detectar exceso
-        if (!esVelocidadValida(speed)) continue;
+        if (!esVelocidadValida(speed)) {
+            cntInvalidSpeed++;
+            continue;
+        }
 
         // ✅ BUG FIX: Filtrar outliers de velocidad (picos aislados en cualquier contexto)
         // Un outlier es un pico de velocidad que no tiene contexto (puntos anteriores/posteriores con velocidades similares)
-        const esOutlier = (): boolean => {
+        // Usar idx directamente (evita findIndex O(n) por punto → O(n²) total)
+        const esOutlier = (currentIdx: number): boolean => {
             if (speed < 50) return false; // Solo verificar picos altos
-            
-            const currentIdx = processedSpeedData.findIndex(d => 
-                d.gps.timestamp.getTime() === gps.timestamp.getTime() &&
-                d.gps.latitude === gps.latitude &&
-                d.gps.longitude === gps.longitude
-            );
-            if (currentIdx < 0) return false;
             
             // Verificar puntos anteriores (últimos 3 puntos, últimos ~10 segundos)
             let puntosAnterioresSimilares = 0;
@@ -413,8 +1165,17 @@ export async function detectarExcesosSesion(
             return puntosAnterioresSimilares === 0 || puntosPosterioresSimilares === 0;
         };
 
-        if (esVelocidadValida(speed) && speed > limiteReal && !esOutlier()) {
+        // Crear exceso si velocidad válida y speed > límite. Outliers se marcan como needsReview (persistir NOT_CONFIRMED, no descartar).
+        if (esVelocidadValida(speed) && speed > limiteReal) {
+            const esOutlierPunto = esOutlier(idx);
+            if (esOutlierPunto) cntOutlier++;
             const exceso = speed - limiteReal;
+            // Tolerancia 5 km/h: no marcar por ruido de sensor/GPS (docs/speed-limits-policy.md)
+            if (exceso < 5) {
+                cntBelowThreshold++;
+                continue;
+            }
+            cntAboveLimit++;
             const porcentajeExceso = (exceso / limiteReal) * 100;
 
             // Determinar severidad según normativa DGT
@@ -426,21 +1187,88 @@ export async function detectarExcesosSesion(
             // Justificado si es emergencia y exceso ≤20 km/h
             const justificado = rotativoOn && exceso <= TOLERANCIA_EMERGENCIA;
 
-            const nuevo: ExcesoVelocidad = {
+            let decision = buildSpeedLimitDecision(
+                limiteReal,
+                limitSource,
+                effectiveValhallaResult
+                    ? {
+                          speedLimit: effectiveValhallaResult.speedLimit ?? null,
+                          wayId: effectiveValhallaResult.wayId ?? null,
+                          roadClass: effectiveValhallaResult.roadClass,
+                          matchDistance: effectiveValhallaResult.matchDistance,
+                          matchType: effectiveValhallaResult.matchType
+                      }
+                    : null,
+                effectiveLimiteInfo ? { rawOsmTags: effectiveLimiteInfo.rawOsmTags } : null,
+                speed,
+                effectiveRuleApplied
+            );
+            if (resolved20Override) {
+                decision = { ...decision, ...resolved20Override };
+            }
+            if (esOutlierPunto) {
+                decision = { ...decision, needsReview: true };
+            }
+            decision = {
+                ...decision,
+                spatialCandidates: spatialCandidates.length > 0 ? spatialCandidates : undefined,
+                windowConsistency: consistencyDecision?.windowConsistency?.pointCount ? consistencyDecision.windowConsistency : undefined,
+                overrideApplied: consistencyDecision?.overrideApplied,
+                corridorId: corridorInfo?.corridorId,
+                corridorDominantLimit: corridorInfo?.corridorDominantLimit,
+                corridorDominantSource: corridorInfo?.corridorDominantSource as LimitSource | undefined,
+                corridorConflict: usedCorridorOverride ? true : undefined
+            };
+            const pointExceso: ExcesoVelocidad = {
                 lat: gps.latitude,
                 lon: gps.longitude,
                 velocidad: speed,
                 limite: limiteReal,
                 exceso,
                 porcentajeExceso,
-                tipoVia: detectarTipoVia(speed),
+                // tipoVia: usar canonical.roadType cuando source es osm/valhalla (evita inconsistencia límite vs tipo)
+                tipoVia: (canonicalForRest.source === 'valhalla' || canonicalForRest.source === 'osm_explicit')
+                    ? (canonicalForRest.roadType as TipoVia)
+                    : detectarTipoVia(speed),
                 rotativoOn,
                 justificado,
                 severidad,
                 timestamp: gps.timestamp,
                 vehicleId: session.Vehicle.id,
-                sessionId: session.id
+                sessionId: session.id,
+                limitSource,
+                wayId: effectiveValhallaResult?.wayId ?? undefined,
+                decision,
+                gpsQuality: dataPoint.gpsQuality,
+                speedQuality: dataPoint.speedQuality,
+                gpsHdop: dataPoint.gpsHdop ?? undefined,
+                gpsNumSats: dataPoint.gpsNumSats ?? undefined,
+                gpsFix: dataPoint.gpsFix ?? undefined,
+                matchQuality,
+                antiParallelRejected: antiParallelRoad
             };
+            const { confidenceScore: pointConf, reviewStatus: pointReview } = computePointConfidenceAndReview(pointExceso);
+            const explanation = buildPointExplanation(decision);
+            if (config.valhalla.debug) {
+                logger.debug('[SpeedResolver] Point', {
+                    idx: idx + 1,
+                    total: processedSpeedData.length,
+                    lat: gps.latitude,
+                    lon: gps.longitude,
+                    timestamp: gps.timestamp.toISOString(),
+                    limitSource: decision.source,
+                    speedLimit: limiteReal,
+                    confidenceScore: pointConf,
+                    reviewStatus: pointReview,
+                    wayId: effectiveValhallaResult?.wayId ?? null,
+                    road_class: effectiveValhallaResult?.roadClass ?? effectiveLimiteInfo?.rawOsmTags?.highway ?? null,
+                    rawOsmTags: effectiveLimiteInfo?.rawOsmTags,
+                    rule: decision.ruleApplied,
+                    plausible: decision.plausible,
+                    explanation
+                });
+            }
+            const nuevo: ExcesoVelocidad = { ...pointExceso };
 
             // Deduplicación: dentro de 3s y proximidad ~50m (≈5e-4 deg, usar cuadrado ~2.5e-7)
             if (
@@ -459,7 +1287,30 @@ export async function detectarExcesosSesion(
         }
     }
 
-    return excesos;
+    const corridorOverrides = perPointData.filter((p) => {
+        const info = p.corridorInfo;
+        return info?.corridorConflict && info.corridorDominantLimit > 0;
+    }).length;
+    const corridorConLimite = perPointData.filter((p) => {
+        const info = p.corridorInfo;
+        return info != null && info.corridorDominantLimit > 0;
+    }).length;
+    logger.info('[SpeedAnalyzer] detectarExcesosSesion contadores', {
+        sessionId,
+        puntosTotales: processedSpeedData.length,
+        puntosValidSpeed: processedSpeedData.filter(d => esVelocidadValida(d.speed)).length,
+        noEvidenceSkip: cntNoEvidenceSkip,
+        invalidSpeed: cntInvalidSpeed,
+        belowThreshold5kmh: cntBelowThreshold,
+        outlier: cntOutlier,
+        excesosCreados: excesos.length,
+        corridorConLimiteDominante: corridorConLimite,
+        corridorOverridesEnPuntos: corridorOverrides,
+        spatialCeldasConDatos: [...spatialCache.values()].filter(v => v.length > 0).length,
+        skipSpatialFetch
+    });
+
+    return { excesos, valhallaFailed: valhallaFailed || undefined };
 }
 
 /**
@@ -521,7 +1372,6 @@ export async function processGPSArrayForSpeedAnalysis(
     };
 }> {
     const UMBRAL_MOVIMIENTO = 5; // km/h
-    const TOLERANCIA_EMERGENCIA = 0; // Sin tolerancia
 
     // Crear mapa de estado rotativo si está disponible
     const rotativoMap = new Map<number, number>();
@@ -661,15 +1511,10 @@ export async function processGPSArrayForSpeedAnalysis(
         // Obtener estado rotativo
         const rotativoOn = rotativoMap.get(timestamp.getTime()) === 1;
 
-        // Obtener límite de velocidad
-        const limiteInfo = await obtenerLimiteVelocidadOptimizado(gps.latitude, gps.longitude);
-        let limiteReal = limiteInfo?.speedLimit ?? 0;
-
-        // Si TomTom devuelve 0 o falla, usar fallback estático
-        if (!limiteReal || limiteReal <= 0) {
-            const tipo = detectarTipoVia(speed);
-            limiteReal = resolverLimiteVelocidad(tipo, rotativoOn, false); // No detectamos parque aquí
-        }
+        // Obtener límite de velocidad (OSM Madrid). Sin evidencia OSM → no sancionar (alineado con flujo principal NO_EVIDENCE)
+        const limiteInfo = await obtenerLimiteVelocidadOptimizado(gps.latitude, gps.longitude, speed);
+        if (!limiteInfo || limiteInfo.speedLimit <= 0) continue;
+        const limiteReal = limiteInfo.speedLimit;
 
         const tipoVia = detectarTipoVia(speed);
         limitesUsados[tipoVia] = limiteReal;
@@ -702,6 +1547,8 @@ export async function processGPSArrayForSpeedAnalysis(
         // Detectar exceso
         if (esVelocidadValida(speed) && speed > limiteReal && !esOutlier()) {
             const exceso = speed - limiteReal;
+            // Tolerancia 5 km/h: no marcar por ruido de sensor/GPS (docs/speed-limits-policy.md)
+            if (exceso < 5) continue;
             const porcentajeExceso = (exceso / limiteReal) * 100;
 
             // Determinar severidad según normativa DGT
@@ -798,15 +1645,20 @@ export async function processGPSArrayForSpeedAnalysis(
 // AGRUPACIÓN POR EPISODIOS
 // ============================================================================
 
+/** Umbrales mínimos para episodios evaluables (docs/speed-limits-policy.md) */
+export const EPISODIO_MIN_DURACION_S = 8;
+export const EPISODIO_MIN_PUNTOS = 5;
+
 /**
  * Agrupa excesos de velocidad en episodios continuos
  * ✅ MEJORADO: Usa ventana temporal configurable y agrupa excesos cercanos
  * Un episodio es un conjunto de excesos sin pausa > timeWindow segundos
- * ✅ ACTUALIZADO: Ventana por defecto cambiada de 30s a 10s para mayor granularidad
+ * ✅ ACTUALIZADO: Filtra episodios con duración < 8s o puntos < 5 (reducir falsos positivos)
  */
 export function agruparPorEpisodios(
     excesos: ExcesoVelocidad[],
-    timeWindowSeconds: number = 10  // ✅ CAMBIO: De 30 a 10 segundos
+    timeWindowSeconds: number = 10,
+    options?: { minDurationSeconds?: number; minPoints?: number }
 ): EpisodioExceso[] {
     if (excesos.length === 0) {
         logger.debug('agruparPorEpisodios: No hay excesos para agrupar');
@@ -854,9 +1706,19 @@ export function agruparPorEpisodios(
         episodios.push(crearEpisodio(episodioActual, episodioIndex));
     }
 
-    logger.info(`agruparPorEpisodios: Agrupación completada. ${excesos.length} excesos → ${episodios.length} episodios (reducción del ${Math.round((1 - episodios.length / excesos.length) * 100)}%)`);
+    const minDuration = options?.minDurationSeconds ?? EPISODIO_MIN_DURACION_S;
+    const minPoints = options?.minPoints ?? EPISODIO_MIN_PUNTOS;
+    const episodiosFiltrados = episodios.filter(
+        (e) => e.durationSeconds >= minDuration && e.totalViolations >= minPoints
+    );
+    const filtrados = episodios.length - episodiosFiltrados.length;
+    const conCorridorConflict = episodiosFiltrados.filter(e => e.decision?.corridorConflict).length;
+    if (filtrados > 0) {
+        logger.debug(`agruparPorEpisodios: Filtrados ${filtrados} episodios (duración < ${minDuration}s o puntos < ${minPoints})`);
+    }
+    logger.info(`agruparPorEpisodios: Agrupación completada. ${excesos.length} excesos → ${episodios.length} episodios → ${episodiosFiltrados.length} evaluables (corridorConflict: ${conCorridorConflict})`);
     
-    return episodios;
+    return episodiosFiltrados;
 }
 
 /**
@@ -876,8 +1738,10 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
     const endTime = ordenados[ordenados.length - 1].timestamp;
     const durationSeconds = Math.round((endTime.getTime() - startTime.getTime()) / 1000);
 
-    // Encontrar el exceso máximo
-    const maxExceso = ordenados.reduce((max, e) => e.exceso > max.exceso ? e : max, ordenados[0]);
+    // Encontrar el exceso máximo: preferir puntos con speedQuality VALID para evitar REJECTED por pico sin velocidad fiable
+    const validExcesos = ordenados.filter(e => e.speedQuality === 'VALID');
+    const candidatos = validExcesos.length > 0 ? validExcesos : ordenados;
+    const maxExceso = candidatos.reduce((max, e) => e.exceso > max.exceso ? e : max, candidatos[0]);
     
     // Calcular promedios
     const avgExcess = ordenados.reduce((sum, e) => sum + e.exceso, 0) / ordenados.length;
@@ -910,6 +1774,17 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
         violationType = 'leve';
     }
 
+    // Evidencia de consistencia de tramo (para promover MATCH_DISTANCE_HIGH → CONFIRMED)
+    const wayIdDominant = modeIgnoreNull(ordenados.map(e => e.wayId ?? null));
+    const validPoints = ordenados.filter(
+        e => (e.wayId ?? null) === wayIdDominant && e.matchQuality?.matchType !== 'extrapolated'
+    );
+    const consistentPoints = validPoints.length;
+    const matchDistances = validPoints
+        .map(e => e.matchQuality?.matchDistance)
+        .filter((d): d is number => d != null && Number.isFinite(d));
+    const medianMatchDistance = median(matchDistances);
+
     // Generar ID único
     const id = `${maxExceso.vehicleId}-${maxExceso.sessionId}-${startTime.getTime()}-${index}`;
 
@@ -919,6 +1794,7 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
         sessionId: maxExceso.sessionId,
         startTime,
         endTime,
+        peakTime: maxExceso.timestamp,
         durationSeconds,
         lat: maxExceso.lat,
         lon: maxExceso.lon,
@@ -932,20 +1808,45 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
         rotativoOn,
         tipoVia: maxExceso.tipoVia,
         totalViolations: ordenados.length,
-        distanceKm: Math.round(distanceKm * 100) / 100
+        distanceKm: Math.round(distanceKm * 100) / 100,
+        limitSource: maxExceso.limitSource,
+        osmWayId: maxExceso.wayId ?? null,
+        decision: maxExceso.decision,
+        matchQuality: maxExceso.matchQuality,
+        gpsQuality: maxExceso.gpsQuality,
+        speedQuality: maxExceso.speedQuality,
+        gpsHdop: maxExceso.gpsHdop,
+        gpsNumSats: maxExceso.gpsNumSats,
+        gpsFix: maxExceso.gpsFix,
+        antiParallelRejected: maxExceso.antiParallelRejected,
+        episodeWayIdDominant: wayIdDominant,
+        episodeConsistentPoints: consistentPoints,
+        episodeMedianMatchDistance: medianMatchDistance
     };
 }
 
 /**
  * Detectar excesos y agruparlos por episodios
+ * Si Valhalla falló (400, etc.), valhallaFailed=true: no concluir "sin excesos"
  */
 export async function detectarEpisodiosSesion(
     sessionId: string,
     from?: Date | string,
-    to?: Date | string
-): Promise<EpisodioExceso[]> {
-    const excesos = await detectarExcesosSesion(sessionId, from, to);
-    return agruparPorEpisodios(excesos);
+    to?: Date | string,
+    options?: {
+        skipSpatialFetch?: boolean;
+        /** Duración mínima del episodio en segundos (default: 8) */
+        minDurationSeconds?: number;
+        /** Mínimo de puntos por episodio (default: 5) */
+        minPoints?: number;
+    }
+): Promise<{ episodios: EpisodioExceso[]; valhallaFailed?: boolean }> {
+    const { excesos, valhallaFailed } = await detectarExcesosSesion(sessionId, from, to, options);
+    const episodios = agruparPorEpisodios(excesos, 10, {
+        minDurationSeconds: options?.minDurationSeconds,
+        minPoints: options?.minPoints
+    });
+    return { episodios, valhallaFailed };
 }
 
 /**
@@ -962,7 +1863,7 @@ export async function analizarVelocidades(sessionIds: string[], from?: Date | st
     const todosExcesos: ExcesoVelocidad[] = [];
 
     for (const sessionId of sessionIds) {
-        const excesos = await detectarExcesosSesion(sessionId, from, to);
+        const { excesos } = await detectarExcesosSesion(sessionId, from, to);
         todosExcesos.push(...excesos);
     }
 

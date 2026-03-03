@@ -19,6 +19,9 @@
     "guardrails:install-hook": "ts-node scripts/guardrails/ci/install-hooks.ts",
     "guardrails:test": "jest --config=jest.config.guardrails.js"
   },
+  "prisma": {
+    "seed": "ts-node backend/prisma/seed.ts"
+  },
   "dependencies": {
     "@prisma/client": "^6.16.2",
     "@types/node-cron": "^3.0.11",

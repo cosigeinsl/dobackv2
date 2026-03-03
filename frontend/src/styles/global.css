@@ -31,6 +31,13 @@ body {
     min-height: 100%;
 }
 
+/* Training: sin scroll en body/html para evitar doble scroll */
+body.training-no-scroll,
+html.training-no-scroll {
+    overflow: hidden !important;
+    height: 100% !important;
+}
+
 /* Layout: 100vh, columna flex. Solo .main-content tiene scroll. */
 .app-layout {
     display: flex;

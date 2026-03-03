@@ -1,3 +1,9 @@
+import * as dotenv from 'dotenv';
+import * as path from 'path';
+
+dotenv.config({ path: path.join(__dirname, '../.env') });
+dotenv.config({ path: path.join(__dirname, '../../.env') });
+
 import { PrismaClient } from '@prisma/client';
 import { AdvancedKPICalculationService } from '../src/services/AdvancedKPICalculationService';
 import { logger } from '../src/utils/logger';
@@ -5,21 +11,36 @@ import { logger } from '../src/utils/logger';
 const prisma = new PrismaClient();
 const kpiService = new AdvancedKPICalculationService(prisma);
 
+// Org ID opcional: process.argv[2] o variable ORG_ID
+const orgIdFilter = process.argv[2] || process.env.ORG_ID;
+
 async function recalculateAllKPIs() {
     try {
-        logger.info('🔄 Iniciando recálculo completo de KPIs...');
+        logger.info(orgIdFilter
+            ? `🔄 Iniciando recálculo de KPIs para org ${orgIdFilter}...`
+            : '🔄 Iniciando recálculo completo de KPIs...');
 
-        // 1. Eliminar todos los KPIs existentes
-        logger.info('🗑️ Eliminando KPIs existentes...');
-        const deletedCount = await prisma.advancedVehicleKPI.deleteMany({});
+        // 1. Eliminar KPIs existentes (solo de la org si se especificó)
+        const deleteWhere = orgIdFilter ? { organizationId: orgIdFilter } : {};
+        logger.info(orgIdFilter ? '🗑️ Eliminando KPIs existentes de la organización...' : '🗑️ Eliminando KPIs existentes...');
+        const deletedCount = await prisma.advancedVehicleKPI.deleteMany({ where: deleteWhere });
         logger.info(`✅ Eliminados ${deletedCount.count} KPIs existentes`);
 
-        // 2. Obtener todas las organizaciones
+        // 2. Obtener organizaciones (una sola si se especificó org)
+        const orgWhere = orgIdFilter ? { id: orgIdFilter } : {};
         const organizations = await prisma.organization.findMany({
+            where: orgWhere,
             select: { id: true, name: true }
         });
 
-        logger.info(`📊 Organizaciones encontradas: ${organizations.length}`);
+        if (organizations.length === 0) {
+            logger.error(orgIdFilter
+                ? `❌ No se encontró la organización ${orgIdFilter}`
+                : '❌ No hay organizaciones en la base de datos');
+            return;
+        }
+
+        logger.info(`📊 Organizaciones a procesar: ${organizations.length}`);
 
         for (const org of organizations) {
             logger.info(`🏢 Procesando organización: ${org.name} (${org.id})`);
@@ -92,9 +113,9 @@ async function recalculateAllKPIs() {
         }
 
         // 7. Verificar resultados finales
-        await verifyFinalResults();
+        await verifyFinalResults(orgIdFilter);
 
-        logger.info('🎉 Recálculo completo de KPIs finalizado');
+        logger.info('🎉 Recálculo de KPIs finalizado');
 
     } catch (error) {
         logger.error('💥 Error en el recálculo de KPIs:', error);
@@ -142,12 +163,15 @@ function validateKPIData(kpiData: any, vehicleName: string, date: string): boole
     return true;
 }
 
-async function verifyFinalResults() {
+async function verifyFinalResults(orgId?: string) {
     try {
         logger.info('🔍 Verificando resultados finales...');
 
-        // Estadísticas de todos los KPIs
+        const whereFilter = orgId ? { organizationId: orgId } : {};
+
+        // Estadísticas de los KPIs (filtrados por org si aplica)
         const stats = await prisma.advancedVehicleKPI.aggregate({
+            where: whereFilter,
             _count: { id: true },
             _avg: {
                 maxVelocidadAlcanzada: true,
@@ -171,11 +195,11 @@ async function verifyFinalResults() {
 
         // Verificar si hay datos irreales
         const unrealisticSpeeds = await prisma.advancedVehicleKPI.count({
-            where: { maxVelocidadAlcanzada: { gt: 200 } }
+            where: { ...whereFilter, maxVelocidadAlcanzada: { gt: 200 } }
         });
 
         const unrealisticDistances = await prisma.advancedVehicleKPI.count({
-            where: { distanciaRecorrida: { gt: 1000 } }
+            where: { ...whereFilter, distanciaRecorrida: { gt: 1000 } }
         });
 
         if (unrealisticSpeeds === 0 && unrealisticDistances === 0) {

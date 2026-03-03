@@ -18,6 +18,7 @@
 
 import { createHash, randomUUID } from 'crypto';
 import { prisma } from '../../lib/prisma';
+import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca } from '../../utils/geofencePointCheck';
 import { debugLogAfter, debugLogBefore, debugLogBranch, debugLogEntry, debugLogError, debugLogExit } from '../../utils/debugLogger';
 import { createLogger } from '../../utils/logger';
 import { SessionDetectorV2 } from './SessionDetectorV2';
@@ -151,7 +152,8 @@ export class UnifiedFileProcessorV2 {
         archivos: ArchivoSubida[],
         organizationId: string,
         userId: string,
-        customConfig?: any // ✅ NUEVO: Configuración personalizada del frontend
+        customConfig?: any, // ✅ NUEVO: Configuración personalizada del frontend
+        existingSessionId?: string // ✅ TRAINING: Merge into existing session instead of creating
     ): Promise<ProcessingResult> {
         // #region agent log - Entry point
         debugLogEntry(
@@ -362,7 +364,8 @@ export class UnifiedFileProcessorV2 {
                         organizationId,
                         userId,
                         config, // ✅ NUEVO: Pasar config al procesarGrupo
-                        metrics // ✅ MEJORA: Pasar métricas para acumular
+                        metrics, // ✅ MEJORA: Pasar métricas para acumular
+                        existingSessionId // ✅ TRAINING: Merge into existing session
                     );
 
                     // #region agent log - Group processing result
@@ -537,7 +540,8 @@ export class UnifiedFileProcessorV2 {
         organizationId: string,
         userId: string,
         config?: any, // ✅ NUEVO: Configuración personalizada
-        metrics?: { parseTime: number; insertTime: number; postProcessTime: number } // ✅ MEJORA: Métricas compartidas
+        metrics?: { parseTime: number; insertTime: number; postProcessTime: number }, // ✅ MEJORA: Métricas compartidas
+        existingSessionId?: string // ✅ TRAINING: Merge into existing session
     ): Promise<ProcessingResult> {
         logger.info(`📦 Procesando grupo: ${grupo.vehiculo} - ${grupo.fecha}`);
 
@@ -772,6 +776,7 @@ export class UnifiedFileProcessorV2 {
 
         // PASO 3.5: Guardar sesiones válidas en BD
         const sessionIds: string[] = [];
+        let sesionesCreadasCount = 0; // Solo sesiones nuevas (no duplicados)
         const sessionDetails: any[] = []; // ✅ NUEVO: Detalles por sesión
         const estadisticas = {
             gpsValido: 0,
@@ -791,10 +796,14 @@ export class UnifiedFileProcessorV2 {
             velocidad?: number;
         }> = [];
 
+        let sessionIndex = 0;
         for (const session of validationResult.validSessions) {
             try {
                 const continuity = this.aplicarContinuidad(vehicleId, session);
                 const sessionConContinuidad = continuity.sessionAjustada;
+
+                // ✅ TRAINING: Use existingSessionId for first session when merging
+                const mergeSessionId = existingSessionId && sessionIndex === 0 ? existingSessionId : undefined;
 
                 // ✅ MEJORA: Medir tiempo de guardado
                 const saveStart = Date.now();
@@ -805,15 +814,22 @@ export class UnifiedFileProcessorV2 {
                     organizationId,
                     grupo,
                     baseDate,
-                    metrics // ✅ Pasar métricas para acumular
+                    metrics, // ✅ Pasar métricas para acumular
+                    mergeSessionId, // ✅ TRAINING: Merge into existing session
+                    config?.trainingMode // ✅ TRAINING: Crear sesiones UNASSIGNED para subida manual
                 );
                 if (metrics) {
                     metrics.insertTime += Date.now() - saveStart;
                 }
-                // ✅ CORRECCIÓN: Solo agregar sessionId si la sesión fue creada
+                // ✅ CORRECCIÓN: Solo agregar sessionId si la sesión fue creada o mergeada
                 // Si fue rechazada (created: false), result.sessionId será vacío
-                if (result.created && result.sessionId) {
+                // ✅ TRAINING: Incluir duplicados (existing.id) cuando trainingMode para poder asignarlos
+                const esDuplicado = !result.created && result.sessionId && result.razonOmitida?.includes('Sesión duplicada');
+                if ((result.created || mergeSessionId) && result.sessionId) {
                     sessionIds.push(result.sessionId);
+                    if (result.created) sesionesCreadasCount++;
+                } else if (esDuplicado && config?.trainingMode && result.sessionId) {
+                    sessionIds.push(result.sessionId); // Para asignar alumno/ruta
                 } else if (result.razonOmitida) {
                     // ✅ NUEVO: Manejar sesión rechazada sin GPS como rechazo válido
                     sesionesRechazadasPorFiltro++;
@@ -852,6 +868,7 @@ export class UnifiedFileProcessorV2 {
                         tipoError: 'SIN_GPS',
                         totalRechazadas: sesionesRechazadasPorFiltro
                     });
+                    sessionIndex++;
                     continue; // Saltar al siguiente, no procesar más esta sesión
                 }
 
@@ -954,6 +971,7 @@ export class UnifiedFileProcessorV2 {
                 // }
                 logger.debug(`⏭️ Post-procesamiento omitido aquí (se ejecuta en UploadPostProcessor)`);
 
+                sessionIndex++;
             } catch (error: any) {
                 // Distinguir entre errores de filtro automático y otros errores
                 if (error.message && error.message.includes('Filtro automático')) {
@@ -1103,7 +1121,7 @@ export class UnifiedFileProcessorV2 {
                 grupo.archivos.gps,
                 grupo.archivos.rotativo
             ].filter(Boolean).length,
-            sesionesCreadas: sessionIds.length,
+            sesionesCreadas: sesionesCreadasCount,
             sesionesOmitidas: validationResult.invalidSessions.length,
             sesionesRechazadasPorFiltro, // ✅ NUEVO: Sesiones rechazadas por filtro automático
             sessionIds,
@@ -1138,7 +1156,9 @@ export class UnifiedFileProcessorV2 {
         organizationId: string,
         grupo: GrupoArchivos,
         baseDate: Date,
-        metrics?: { parseTime: number; insertTime: number; postProcessTime: number } // ✅ MEJORA: Métricas
+        metrics?: { parseTime: number; insertTime: number; postProcessTime: number }, // ✅ MEJORA: Métricas
+        mergeSessionId?: string, // ✅ TRAINING: Merge into existing session instead of creating
+        trainingMode?: boolean // ✅ TRAINING: Crear sesiones type TRAINING, trainingStatus UNASSIGNED
     ): Promise<{
         sessionId: string;
         created: boolean;
@@ -1159,8 +1179,22 @@ export class UnifiedFileProcessorV2 {
     }> {
         logger.info(`   💾 Guardando sesión #${session.sessionNumber}...`);
 
-        // Verificar si ya existe una sesión con mismo vehículo, número y fecha
-        const existing = await prisma.session.findFirst({
+        // ✅ TRAINING: Si mergeSessionId, usar sesión existente (no crear)
+        if (mergeSessionId) {
+            const existingMerge = await prisma.session.findUnique({
+                where: { id: mergeSessionId },
+                select: { id: true }
+            });
+            if (!existingMerge) {
+                logger.error('Training merge: sesión no encontrada', { mergeSessionId });
+                throw new Error('Sesión training no encontrada para merge');
+            }
+            // Continuar con inserts usando mergeSessionId (se salta el create más abajo)
+        }
+
+        // Verificar si ya existe una sesión con mismo vehículo, número y fecha (solo si no es merge)
+        const existing = !mergeSessionId
+            ? await prisma.session.findFirst({
             where: {
                 vehicleId,
                 sessionNumber: session.sessionNumber,
@@ -1178,7 +1212,8 @@ export class UnifiedFileProcessorV2 {
                     }
                 }
             }
-        });
+        })
+            : null;
 
         if (existing) {
             // ✅ MEJORA: Logging detallado de sesión omitida con razón específica
@@ -1465,29 +1500,35 @@ export class UnifiedFileProcessorV2 {
             };
         }
 
-        let dbSession;
-        try {
-            dbSession = await prisma.$transaction(async (tx) => {
-                const created = await tx.session.create({
-                    data: {
-                        vehicleId,
-                        userId,
-                        organizationId,
-                        startTime: session.startTime,
-                        endTime: session.endTime,
-                        sessionNumber: session.sessionNumber,
-                        sequence: session.sessionNumber,
-                        source: 'UPLOAD_UNIFIED_V2',
-                        status: 'ACTIVE',
-                        type: 'ROUTINE',
-                        updatedAt: new Date()
-                    }
-                });
-                // ✅ PR-M2.5-1: Incluir primer batch de metadata en la misma transacción (atomicidad sesión + metadata mínima)
-                const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
-                if (firstGps.length > 0) {
-                    const data = firstGps.map((p: Record<string, unknown>) => ({
-                        sessionId: created.id,
+        let dbSession: { id: string };
+        if (mergeSessionId) {
+            // ✅ TRAINING: Usar sesión existente, no crear
+            dbSession = { id: mergeSessionId };
+            logger.info(`   ✅ Merge en sesión training existente: ${mergeSessionId}`);
+        } else {
+            try {
+                dbSession = await prisma.$transaction(async (tx) => {
+                    const created = await tx.session.create({
+                        data: {
+                            vehicleId,
+                            userId,
+                            organizationId,
+                            startTime: session.startTime,
+                            endTime: session.endTime,
+                            sessionNumber: session.sessionNumber,
+                            sequence: session.sessionNumber,
+                            source: trainingMode ? 'TRAINING_UNASSIGNED' : 'UPLOAD_UNIFIED_V2',
+                            status: 'ACTIVE',
+                            type: trainingMode ? 'TRAINING' : 'ROUTINE',
+                            trainingStatus: trainingMode ? 'UNASSIGNED' : undefined,
+                            updatedAt: new Date()
+                        }
+                    });
+                    // ✅ PR-M2.5-1: Incluir primer batch de metadata en la misma transacción (atomicidad sesión + metadata mínima)
+                    const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
+                    if (firstGps.length > 0) {
+                        const data = firstGps.map((p: Record<string, unknown>) => ({
+                            sessionId: created.id,
                         timestamp: p.timestamp as Date,
                         latitude: p.latitude as number,
                         longitude: p.longitude as number,
@@ -1511,14 +1552,14 @@ export class UnifiedFileProcessorV2 {
                     } catch (_) {
                         // geog no crítico en tx
                     }
-                }
-                return created;
-            }, {
-                timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
-                maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
-                isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
-            });
-        } catch (error: any) {
+                    }
+                    return created;
+                }, {
+                    timeout: 30000, // ✅ AUMENTADO: 30 segundos (antes: 10s)
+                    maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
+                    isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
+                });
+            } catch (error: any) {
             // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
             if (error.code === 'P2002') {
                 // Otro request creó la sesión simultáneamente, buscar de nuevo
@@ -1547,12 +1588,46 @@ export class UnifiedFileProcessorV2 {
                     };
                 }
             }
-            // Si no es P2002 o no se encontró, lanzar error
-            logger.error(`   ❌ Error creando sesión ${session.sessionNumber}:`, error);
-            throw error;
+                // Si no es P2002 o no se encontró, lanzar error
+                logger.error(`   ❌ Error creando sesión ${session.sessionNumber}:`, error);
+                throw error;
+            }
+            logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
         }
 
-        logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
+        if (!mergeSessionId) {
+            logger.info(`   ✅ Sesión ${session.sessionNumber} creada: ${dbSession.id}`);
+        }
+
+        // ✅ TRAINING merge: insertar primer batch de GPS (no está en transacción)
+        if (mergeSessionId && puntosGPS.length > 0) {
+            const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
+            const data = firstGps.map((p: Record<string, unknown>) => ({
+                sessionId: dbSession.id,
+                timestamp: p.timestamp as Date,
+                latitude: p.latitude as number,
+                longitude: p.longitude as number,
+                altitude: p.altitude as number,
+                hdop: (p.hdop as number) || 0,
+                speed: p.speed as number,
+                satellites: p.satellites as number,
+                confidence: p.confidence as number | undefined,
+                updatedAt: new Date()
+            }));
+            await prisma.gpsMeasurement.createMany({ data, skipDuplicates: true });
+            try {
+                await prisma.$executeRaw`
+                    UPDATE "GpsMeasurement"
+                    SET geog = ST_SetSRID(ST_MakePoint(longitude, latitude), 4326)::geography
+                    WHERE "sessionId" = ${dbSession.id}
+                      AND latitude IS NOT NULL AND longitude IS NOT NULL
+                      AND latitude BETWEEN -90 AND 90 AND longitude BETWEEN -180 AND 180
+                      AND geog IS NULL
+                `;
+            } catch (_) {
+                // geog no crítico
+            }
+        }
 
         if (session.estabilidad && grupo.archivos.estabilidad) {
             try {
@@ -1884,12 +1959,24 @@ export class UnifiedFileProcessorV2 {
 
     /**
      * ✅ MEJORA: Retry logic con exponential backoff
+     * ✅ NUEVO: Detecta modo recuperación PostgreSQL y usa backoff más largo
+     * ✅ NUEVO: Incluye error.cause en detección (Prisma puede anidar errores)
      */
     private async insertWithRetry<T>(
         insertFn: () => Promise<T>,
         maxRetries: number = 3,
         operation: string = 'insert'
     ): Promise<T> {
+        const getFullErrorText = (err: any): string => {
+            const parts: string[] = [];
+            let e: any = err;
+            while (e) {
+                if (e?.message) parts.push(String(e.message));
+                e = e?.cause;
+            }
+            return parts.join(' ');
+        };
+
         for (let attempt = 0; attempt < maxRetries; attempt++) {
             try {
                 return await insertFn();
@@ -1899,20 +1986,39 @@ export class UnifiedFileProcessorV2 {
                     throw error;
                 }
 
-                // Errores recuperables (timeout, connection, deadlock)
+                const msg = String(error?.message ?? '');
+                const fullError = getFullErrorText(error) || String(error ?? '');
+
+                // Errores recuperables (timeout, connection, deadlock, recovery)
                 const isRetryable = error.code === 'P2034' || // Deadlock
                     error.code === 'P1001' || // Connection timeout
                     error.code === 'ETIMEDOUT' ||
-                    error.message?.includes('timeout') ||
-                    error.message?.includes('connection');
+                    msg.includes('timeout') ||
+                    msg.includes('connection') ||
+                    msg.includes('ConnectionReset') ||
+                    msg.includes('10054') ||
+                    msg.includes('Server has closed the connection') ||
+                    msg.includes('modo de recuperación') ||
+                    msg.includes('recovery') ||
+                    fullError.includes('FATAL');
 
                 if (!isRetryable) {
                     throw error; // No reintentar errores no recuperables
                 }
 
-                // Exponential backoff: 1s, 2s, 4s
-                const delay = Math.pow(2, attempt) * 1000;
-                logger.warn(`⚠️ Reintentando ${operation} (intento ${attempt + 1}/${maxRetries}) después de ${delay}ms...`);
+                // Backoff más largo si PostgreSQL está en modo recuperación (puede tardar 30-60s)
+                const isRecoveryMode = msg.includes('modo de recuperación') ||
+                    msg.includes('recovery') ||
+                    fullError.includes('FATAL');
+                const delay = isRecoveryMode
+                    ? [5000, 15000, 45000][attempt] ?? 45000
+                    : Math.pow(2, attempt) * 1000;
+
+                if (isRecoveryMode) {
+                    logger.warn(`⚠️ PostgreSQL en modo recuperación detectado. Esperando ${delay}ms antes de reintentar ${operation} (intento ${attempt + 1}/${maxRetries})...`);
+                } else {
+                    logger.warn(`⚠️ Reintentando ${operation} (intento ${attempt + 1}/${maxRetries}) después de ${delay}ms...`);
+                }
                 await new Promise(resolve => setTimeout(resolve, delay));
             }
         }
@@ -2158,8 +2264,8 @@ export class UnifiedFileProcessorV2 {
             // 3. ✅ EXCESOS DE VELOCIDAD (HABILITADO)
             // Usa detectarExcesosSesion que ya tiene optimizaciones (cache, deduplicación, etc.)
             try {
-                const { detectarExcesosSesion } = await import('../speedAnalyzer');
-                const excesos = await detectarExcesosSesion(sessionId);
+                const { detectarExcesosSesion, computeConfirmationStatusAndReasons } = await import('../speedAnalyzer');
+                const { excesos } = await detectarExcesosSesion(sessionId);
 
                 if (excesos.length > 0) {
                     // Obtener información de la sesión para guardar
@@ -2186,121 +2292,33 @@ export class UnifiedFileProcessorV2 {
                             }
                         });
 
-                        // ✅ NUEVO: Filtrar excesos dentro de geocercas (parques o talleres)
+                        // ✅ Filtrar excesos dentro de geocercas (verificación en memoria, sin N consultas SQL)
                         const speedViolationsData: any[] = [];
                         let descartadasPorGeocerca = 0;
 
-                        // ✅ OPTIMIZACIÓN: Verificar todos los excesos usando PostGIS
-                        // Usar verificación individual más robusta para evitar errores de parsing
-                        let pointsInsideGeofences: Set<number> = new Set();
+                        const geocercasCheck = mapGeofencesToCheck(geofences);
 
-                        if (excesos.length > 0 && geofences.length > 0) {
-                            try {
-                                // Verificar cada punto individualmente (más robusto que batch)
-                                for (let idx = 0; idx < excesos.length; idx++) {
-                                    const exceso = excesos[idx];
-                                    const lon = Number(exceso.lon);
-                                    const lat = Number(exceso.lat);
-
-                                    // Validar coordenadas
-                                    if (isNaN(lon) || isNaN(lat) || !isFinite(lon) || !isFinite(lat) ||
-                                        lat < -90 || lat > 90 || lon < -180 || lon > 180) {
-                                        continue;
-                                    }
-
-                                    try {
-                                        // Verificar si está dentro de alguna geocerca
-                                        // Usar consulta más segura con validación de geometrías
-                                        // Separar CIRCLE y POLYGON en consultas diferentes para mejor manejo de errores
-
-                                        // Primero verificar CIRCLE (más simple, menos propenso a errores)
-                                        let count = 0;
-
-                                        try {
-                                            const circleResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
-                                                SELECT COUNT(*)::bigint as count
-                                                FROM "Geofence"
-                                                WHERE "organizationId" = ${session.organizationId}
-                                                  AND enabled = true
-                                                  AND type = 'CIRCLE'
-                                                  AND "geometryCenter" IS NOT NULL 
-                                                  AND "geometryRadius" IS NOT NULL
-                                                  AND ("geometryCenter"->>'lng') IS NOT NULL
-                                                  AND ("geometryCenter"->>'lat') IS NOT NULL
-                                                  AND (("geometryCenter"->>'lng')::text)::float IS NOT NULL
-                                                  AND (("geometryCenter"->>'lat')::text)::float IS NOT NULL
-                                                  AND ("geometryRadius"::float)::int > 0
-                                                  AND ST_DWithin(
-                                                      ST_SetSRID(ST_MakePoint(${lon}::float, ${lat}::float), 4326)::geography,
-                                                      ST_SetSRID(ST_MakePoint(
-                                                (("geometryCenter"->>'lng')::text)::float,
-                                                (("geometryCenter"->>'lat')::text)::float
-                                                      ), 4326)::geography,
-                                                      ("geometryRadius"::float)::int
-                                                  )
-                                            `;
-                                            count += circleResult[0]?.count ? Number(circleResult[0].count) : 0;
-                                        } catch (circleError: any) {
-                                            logger.debug(`⚠️ Error verificando CIRCLE para punto (${lat}, ${lon}): ${circleError.message}`);
-                                        }
-
-                                        // Luego verificar POLYGON (solo usar geometry_postgis - más confiable)
-                                        if (count === 0) {
-                                            try {
-                                                // ✅ SOLUCIÓN: Usar SOLO geometry_postgis, evitar parsear geometry JSON
-                                                // geometry_postgis ya está en formato PostGIS y es más confiable
-                                                const polygonResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
-                                                    SELECT COUNT(*)::bigint as count
-                                    FROM "Geofence"
-                                    WHERE "organizationId" = ${session.organizationId}
-                                      AND enabled = true
-                                                      AND type = 'POLYGON'
-                                                      AND geometry_postgis IS NOT NULL
-                                                      AND ST_IsValid(geometry_postgis)
-                                                      AND ST_Within(
-                                                          ST_SetSRID(ST_MakePoint(${lon}::float, ${lat}::float), 4326),
-                                                          geometry_postgis
-                                                      )
-                                                `;
-                                                count += polygonResult[0]?.count ? Number(polygonResult[0].count) : 0;
-                                            } catch (polygonError: any) {
-                                                // Si falla, simplemente continuar sin filtrar este punto
-                                                logger.debug(`⚠️ Error verificando POLYGON para punto (${lat}, ${lon}): ${polygonError.message}`);
-                                                // No intentar fallback con geometry JSON para evitar errores de parsing
-                                            }
-                                        }
-
-                                        if (count > 0) {
-                                            pointsInsideGeofences.add(idx);
-                                        }
-                                    } catch (pointError: any) {
-                                        // Si falla la verificación de un punto, continuar con el siguiente
-                                        logger.debug(`⚠️ Error verificando punto (${lat}, ${lon}) en geocercas: ${pointError.message}`);
-                                        // No agregar a pointsInsideGeofences, continuar procesando
-                                        continue;
-                                    }
-                                }
-                            } catch (geoError: any) {
-                                logger.warn(`⚠️ Error verificando geocercas para excesos de velocidad en sesión ${sessionId}: ${geoError.message}`);
-                                // En caso de error, no filtrar (mejor guardar que perder datos)
-                                pointsInsideGeofences = new Set();
-                            }
-                        }
-
-                        // Procesar excesos, descartando los que están dentro de geocercas
                         for (let idx = 0; idx < excesos.length; idx++) {
-                            if (pointsInsideGeofences.has(idx)) {
-                                const exceso = excesos[idx];
+                            const exceso = excesos[idx];
+                            const lon = Number(exceso.lon);
+                            const lat = Number(exceso.lat);
+
+                            if (isNaN(lon) || isNaN(lat) || !isFinite(lon) || !isFinite(lat) ||
+                                lat < -90 || lat > 90 || lon < -180 || lon > 180) {
+                                continue;
+                            }
+
+                            if (geocercasCheck.length > 0 && puntoDentroAlgunaGeocerca(lat, lon, geocercasCheck)) {
                                 logger.debug(`🚫 Exceso de velocidad descartado (dentro de geocerca): ${exceso.velocidad} km/h en (${exceso.lat}, ${exceso.lon})`);
                                 descartadasPorGeocerca++;
                                 continue;
                             }
 
-                            const exceso = excesos[idx];
-
                             // Convertir ExcesoVelocidad a formato de speed_violations
                             // ✅ CORRECCIÓN: Generar UUID válido determinístico basado en el contenido
                             const violationContent = `${sessionId}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`;
+                            const d = exceso.decision;
+                            const { confirmationStatus, reasonCodes } = computeConfirmationStatusAndReasons(exceso);
                             speedViolationsData.push({
                                 id: generateDeterministicUUID(violationContent),
                                 sessionId: sessionId,
@@ -2316,8 +2334,23 @@ export class UnifiedFileProcessorV2 {
                                 inPark: false, // Se determinará después con geocercas
                                 vehicleId: session.vehicleId,
                                 organizationId: session.organizationId,
-                                confidence: 'calculated',
-                                source: 'speedAnalyzer'
+                                confidence: exceso.limitSource === 'osm' ? 'high' : exceso.limitSource === 'heuristic' ? 'medium' : 'low',
+                                source: exceso.limitSource ?? 'unknown',
+                                limitSource: d?.source ?? exceso.limitSource ?? undefined,
+                                ruleApplied: d?.ruleApplied ?? undefined,
+                                rawOsmTags: d?.rawOsmTags ?? undefined,
+                                valhallaSnippet: d?.valhallaSnippet ?? undefined,
+                                valhallaRoadClass: exceso.matchQuality?.roadClass ?? undefined,
+                                matchDistance: exceso.matchQuality?.matchDistance ?? undefined,
+                                matchType: exceso.matchQuality?.matchType ?? undefined,
+                                gpsHdop: exceso.gpsHdop ?? undefined,
+                                gpsNumSats: exceso.gpsNumSats ?? undefined,
+                                gpsFix: exceso.gpsFix ?? undefined,
+                                gpsQuality: exceso.gpsQuality ?? undefined,
+                                speedQuality: exceso.speedQuality ?? undefined,
+                                confirmationStatus,
+                                reasonCodes: reasonCodes.length > 0 ? reasonCodes : undefined,
+                                analysisVersion: 'v2.2'
                             });
                         }
 

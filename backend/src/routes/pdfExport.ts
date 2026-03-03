@@ -39,4 +39,10 @@ router.get('/download/:filename', PDFExportController.downloadPDF);
  */
 router.post('/kpis-pdf', PDFExportController.exportKPIsPDF);
 
+/**
+ * POST /api/pdf-export/org-vehicles-incidents-pdf
+ * Exporta reporte organizacional vehículos e incidencias a PDF
+ */
+router.post('/org-vehicles-incidents-pdf', PDFExportController.exportOrgVehiclesIncidentsPDF);
+
 export default router;
