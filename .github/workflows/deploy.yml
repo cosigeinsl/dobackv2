@@ -276,5 +276,17 @@ jobs:
             fi
           fi
 
+          # 7.5) Poblar road_speed_limits si está vacía (import OSM Madrid)
+          if echo "$UP_TARGETS" | grep -qw backend || [ "$CHANGED_CRITICAL" = "true" ]; then
+            echo "🔄 Comprobando road_speed_limits..."
+            COUNT=$(docker compose exec -T db psql -U postgres -d dobacksoft -t -A -c "SELECT COALESCE((SELECT COUNT(*) FROM road_speed_limits), 0)" 2>/dev/null | tr -d ' \n' || echo "0")
+            if [ "${COUNT:-0}" = "0" ]; then
+              echo "📥 road_speed_limits vacía. Importando OSM Madrid (~2-5 min)..."
+              docker compose run --rm backend sh -c "curl -fsSL -o /tmp/madrid.osm.pbf https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf && npx ts-node --transpile-only scripts/import-osm-madrid-speed-limits.ts /tmp/madrid.osm.pbf" || echo "⚠️ Import OSM falló. Ejecutar manualmente: docker compose run --rm backend npm run import:osm-madrid"
+            else
+              echo "✅ road_speed_limits ya tiene datos (${COUNT} filas)."
+            fi
+          fi
+
           # 8) Limpieza
           docker image prune -af --filter "until=168h"
