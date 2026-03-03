@@ -1086,41 +1086,44 @@ export class IngestionService {
                             return;
                         }
 
-                        const [stabilityCount, speedCount, gpsCount] = await Promise.all([
-                            prisma.stability_events.count({ where: { session_id: existingTrainingSession!.id } }),
-                            prisma.speedViolation.count({ where: { sessionId: existingTrainingSession!.id } }),
-                            prisma.gpsMeasurement.count({ where: { sessionId: existingTrainingSession!.id } })
-                        ]);
-                        const alreadyHasMetrics = stabilityCount > 0 || speedCount > 0 || gpsCount > 0;
+                        const { alreadyHasMetrics } = await prisma.$transaction(async (tx) => {
+                            const [stabilityCount, speedCount, gpsCount] = await Promise.all([
+                                tx.stability_events.count({ where: { session_id: existingTrainingSession!.id } }),
+                                tx.speedViolation.count({ where: { sessionId: existingTrainingSession!.id } }),
+                                tx.gpsMeasurement.count({ where: { sessionId: existingTrainingSession!.id } })
+                            ]);
+                            const hasMetrics = stabilityCount > 0 || speedCount > 0 || gpsCount > 0;
+
+                            if (hasMetrics && existingTrainingSession!.trainingStatus === 'FINISHED') {
+                                const r = await tx.session.updateMany({
+                                    where: {
+                                        id: existingTrainingSession!.id,
+                                        type: 'TRAINING',
+                                        trainingRouteId: { not: null },
+                                        trainingStatus: 'FINISHED'
+                                    },
+                                    data: { trainingStatus: 'PROCESSED' }
+                                });
+                                if (r.count === 1) {
+                                    await tx.trainingAuditLog.create({
+                                        data: {
+                                            id: crypto.randomUUID(),
+                                            action: 'SESSION_PROCESSED',
+                                            actorTrainingUserId: null,
+                                            sessionId: existingTrainingSession!.id,
+                                            metadata: { reason: 'canary_skip' } as object,
+                                            organizationId: existingTrainingSession!.organizationId
+                                        }
+                                    });
+                                }
+                            }
+                            return { alreadyHasMetrics: hasMetrics };
+                        });
 
                         if (alreadyHasMetrics) {
                             logger.warn('Training session already has metrics, skipping UploadPostProcessor', {
                                 sessionId: existingTrainingSession!.id
                             });
-                            if (existingTrainingSession!.trainingStatus === 'FINISHED') {
-                                await prisma.$transaction(async (tx) => {
-                                    const r = await tx.session.updateMany({
-                                        where: {
-                                            id: existingTrainingSession!.id,
-                                            type: 'TRAINING',
-                                            trainingRouteId: { not: null },
-                                            trainingStatus: 'FINISHED'
-                                        },
-                                        data: { trainingStatus: 'PROCESSED' }
-                                    });
-                                    if (r.count === 1) {
-                                        await tx.trainingAuditLog.create({
-                                            data: {
-                                                id: crypto.randomUUID(),
-                                                action: 'SESSION_PROCESSED',
-                                                actorTrainingUserId: null,
-                                                sessionId: existingTrainingSession!.id,
-                                                metadata: { reason: 'canary_skip' } as object
-                                            }
-                                        });
-                                    }
-                                });
-                            }
                             await prisma.ingestionJob.updateMany({
                                 where: { id: { in: jobsToProcess.map((j) => j.id) } },
                                 data: {
@@ -1178,9 +1181,20 @@ export class IngestionService {
                                 existingTrainingSession!.id
                             );
                             const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
-                            const postProcessResult = await UploadPostProcessor.process(
-                                processingResult.sessionIds?.length ? processingResult.sessionIds : [existingTrainingSession!.id]
-                            );
+                            const trainingSessionIds = processingResult.sessionIds?.length ? processingResult.sessionIds : [existingTrainingSession!.id];
+                            const postProcessResult = await UploadPostProcessor.process(trainingSessionIds);
+
+                            // Violaciones motor avanzado + KPIs (alineado con flujo normal)
+                            try {
+                                const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
+                                await processSessionsWithAdvancedViolations(trainingSessionIds);
+                            } catch (_) {}
+                            try {
+                                const { AdvancedKPICalculationService } = await import('./AdvancedKPICalculationService');
+                                const kpiService = new AdvancedKPICalculationService(prisma);
+                                await kpiService.calculateAndStoreDailyKPIs(existingTrainingSession!.vehicleId, new Date(`${dateFormatted}T00:00:00.000Z`), firstJob.organizationId);
+                            } catch (_) {}
+
                             if (existingTrainingSession!.trainingStatus === 'FINISHED') {
                                 await prisma.$transaction(async (tx) => {
                                     const r = await tx.session.updateMany({
@@ -1199,7 +1213,8 @@ export class IngestionService {
                                                 action: 'SESSION_PROCESSED',
                                                 actorTrainingUserId: null,
                                                 sessionId: existingTrainingSession!.id,
-                                                metadata: { reason: 'pipeline_ok' } as object
+                                                metadata: { reason: 'pipeline_ok' } as object,
+                                                organizationId: existingTrainingSession!.organizationId
                                             }
                                         });
                                     }
@@ -1257,7 +1272,8 @@ export class IngestionService {
                                             action: 'SESSION_AUTO_INVALIDATED',
                                             actorTrainingUserId: null,
                                             sessionId: sessionIdToUse,
-                                            metadata: { reason: 'AUTO_SHORT_DISTANCE', distanceMeters: sessionAfterPost.matcheddistance } as object
+                                            metadata: { reason: 'AUTO_SHORT_DISTANCE', distanceMeters: sessionAfterPost.matcheddistance } as object,
+                                            organizationId: jobOrgId
                                         }
                                     });
                                 }
@@ -1308,7 +1324,8 @@ export class IngestionService {
                                         action: 'SESSION_ERROR',
                                         actorTrainingUserId: null,
                                         sessionId: existingTrainingSession!.id,
-                                        metadata: { reason: err?.message } as object
+                                        metadata: { reason: err?.message } as object,
+                                        organizationId: existingTrainingSession!.organizationId
                                     }
                                 });
                             }
@@ -1411,7 +1428,8 @@ export class IngestionService {
                                 action: 'SESSION_UNASSIGNED',
                                 actorTrainingUserId: null,
                                 sessionId: unassignedSession.id,
-                                metadata: { vehicleId: vehicle.id, date: dateFormatted } as object
+                                metadata: { vehicleId: vehicle.id, date: dateFormatted } as object,
+                                organizationId: firstJob.organizationId
                             }
                         });
                         try {
@@ -1428,6 +1446,18 @@ export class IngestionService {
                             );
                             const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
                             await UploadPostProcessor.process([unassignedSession.id]);
+
+                            // Violaciones motor avanzado + KPIs (alineado con flujo normal)
+                            try {
+                                const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
+                                await processSessionsWithAdvancedViolations([unassignedSession.id]);
+                            } catch (_) {}
+                            try {
+                                const { AdvancedKPICalculationService } = await import('./AdvancedKPICalculationService');
+                                const kpiService = new AdvancedKPICalculationService(prisma);
+                                await kpiService.calculateAndStoreDailyKPIs(vehicle.id, new Date(`${dateFormatted}T00:00:00.000Z`), firstJob.organizationId);
+                            } catch (_) {}
+
                             await prisma.ingestionJob.updateMany({
                                 where: { id: { in: jobsToProcess.map((j) => j.id) } },
                                 data: {
@@ -1805,6 +1835,35 @@ export class IngestionService {
                                 logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`, { error: firstError?.message });
                                 collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`);
                                 postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
+                            }
+
+                            // ✅ Violaciones motor avanzado (siempre, nunca básicas)
+                            try {
+                                const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
+                                const violResult = await processSessionsWithAdvancedViolations(processingResult.sessionIds);
+                                if (violResult.totalViolations > 0) {
+                                    logger.info(`✅ [${vehicleId}] [${dateFormatted}] Violaciones motor avanzado: ${violResult.totalViolations} en ${violResult.sessionsWithViolations} sesiones`);
+                                    collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] Violaciones motor avanzado: ${violResult.totalViolations}`);
+                                }
+                                if (violResult.errors.length > 0) {
+                                    logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Errores en violaciones avanzadas:`, violResult.errors);
+                                }
+                            } catch (violError: any) {
+                                logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Error en violaciones motor avanzado (no bloqueante):`, violError?.message);
+                                collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Violaciones avanzadas omitidas: ${violError?.message}`);
+                            }
+
+                            // ✅ Recalcular AdvancedVehicleKPI para vehículo+fecha afectados
+                            try {
+                                const { AdvancedKPICalculationService } = await import('./AdvancedKPICalculationService');
+                                const kpiService = new AdvancedKPICalculationService(prisma);
+                                const sessionDate = new Date(`${dateFormatted}T00:00:00.000Z`);
+                                await kpiService.calculateAndStoreDailyKPIs(vehicle.id, sessionDate, firstJob.organizationId);
+                                logger.info(`✅ [${vehicleId}] [${dateFormatted}] KPIs avanzados recalculados`);
+                                collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] KPIs avanzados recalculados`);
+                            } catch (kpiError: any) {
+                                logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Error recalculando KPIs (no bloqueante):`, kpiError?.message);
+                                collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] KPIs omitidos: ${kpiError?.message}`);
                             }
 
                             // ✅ NUEVO: Obtener información detallada de eventos por sesión

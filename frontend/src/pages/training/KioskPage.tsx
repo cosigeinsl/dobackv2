@@ -93,8 +93,12 @@ export const KioskPage: React.FC = () => {
 
     const handleDevSubmit = useCallback(async () => {
         if (!devIdentifier.trim()) return;
-        setError('');
         const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
+        if (!kioskCodeToSend?.trim()) {
+            setError('Configure el kiosk primero (VITE_TRAINING_KIOSK_CODE o escanee en el kiosk)');
+            return;
+        }
+        setError('');
         const result = await loginDev(devIdentifier.trim(), kioskCodeToSend);
         if (result.ok) {
             setDevIdentifier('');

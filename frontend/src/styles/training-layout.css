@@ -53,24 +53,24 @@
   border-radius: 0 !important;
 }
 
-/* Header principal: 28px fijo */
+/* Header principal: 40px (touch-friendly) */
 .training-header-bar {
   flex-shrink: 0 !important;
-  height: 28px !important;
-  min-height: 28px !important;
-  max-height: 28px !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  max-height: 40px !important;
 }
 
-/* PageHeader (título + botón volver): compacto */
+/* PageHeader (título + botón volver): touch-friendly */
 .training-page-header {
   flex-shrink: 0 !important;
-  min-height: 28px !important;
+  min-height: 40px !important;
   margin-bottom: 4px !important;
 }
 
 .training-page-header .MuiButton-root {
-  min-height: 24px !important;
-  padding: 2px 8px !important;
+  min-height: 44px !important;
+  padding: 8px 12px !important;
   font-size: 0.75rem !important;
 }
 
@@ -78,19 +78,19 @@
   font-size: 0.85rem !important;
 }
 
-/* Filtros: 24px fijo */
+/* Filtros: 44px (touch-friendly) */
 .training-filters-bar {
   flex-shrink: 0 !important;
-  height: 24px !important;
-  min-height: 24px !important;
-  max-height: 24px !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
 }
 
-/* Tabla Alumnos (header 28 + filtros 24 = 52px): máximo largo */
+/* Tabla Alumnos (header 40 + filtros 44 = 84px): máximo largo */
 .training-table-container {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 52px) !important;
+  height: calc(100dvh - 84px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -100,28 +100,28 @@
 .training-body-full {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 28px) !important;
+  height: calc(100dvh - 40px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
 
-/* Tabla admin SIN barra de acción: máximo largo (solo header 28px) */
+/* Tabla admin SIN barra de acción: máximo largo (solo header 40px) */
 .training-table-container-with-page-header {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 28px) !important;
+  height: calc(100dvh - 40px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
 }
 
-/* Tabla admin CON barra de acción (Crear...): máximo largo (header 28 + barra 28 = 56px) */
+/* Tabla admin CON barra de acción (Crear...): máximo largo (header 40 + barra 28 = 68px) */
 .training-table-container-with-action-bar {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 56px) !important;
+  height: calc(100dvh - 68px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
@@ -144,20 +144,20 @@
   overflow: visible !important;
 }
 
-/* Inputs en barra filtros: compactos */
+/* Inputs en barra filtros: touch-friendly (44px) */
 .training-filters-bar .MuiOutlinedInput-root,
 .training-filters-bar .MuiInputBase-root {
-  min-height: 20px !important;
-  height: 20px !important;
+  min-height: 44px !important;
+  height: 44px !important;
 }
 
 .training-filters-bar .MuiInputBase-input {
-  padding: 2px 6px !important;
-  font-size: 0.7rem !important;
+  padding: 8px 12px !important;
+  font-size: 0.875rem !important;
 }
 
 .training-filters-bar .MuiFormControl-root {
-  min-height: 20px !important;
+  min-height: 44px !important;
 }
 
 /* Cuerpo ancho completo: sin márgenes que reduzcan el ancho útil */

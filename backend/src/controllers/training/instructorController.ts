@@ -131,6 +131,7 @@ export async function generateSessionPDF(req: Request, res: Response) {
                 actorTrainingUserId: actorId,
                 sessionId: id,
                 metadata: { fileName: result.fileName, size: result.size } as object,
+                organizationId: orgId,
             },
         });
         res.json({ success: true, downloadUrl, fileName: result.fileName, size: result.size });
@@ -234,6 +235,7 @@ export async function invalidateSession(req: Request, res: Response) {
                 actorTrainingUserId: actorId,
                 sessionId: id,
                 metadata: { reason: reason.trim() } as object,
+                organizationId: orgId,
             },
         });
         res.json({ success: true });

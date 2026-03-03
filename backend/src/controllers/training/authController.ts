@@ -11,7 +11,8 @@ async function writeAuditLog(
     action: TrainingAuditAction,
     actorTrainingUserId: string | null,
     sessionId: string | null,
-    metadata: Record<string, unknown>
+    metadata: Record<string, unknown>,
+    organizationId?: string | null
 ) {
     await prisma.trainingAuditLog.create({
         data: {
@@ -20,6 +21,7 @@ async function writeAuditLog(
             actorTrainingUserId,
             sessionId,
             metadata: metadata as object,
+            organizationId: organizationId ?? undefined,
         },
     });
 }
@@ -88,7 +90,7 @@ export async function rfidLogin(req: Request, res: Response) {
         });
 
         if (!card || !card.TrainingUser?.active) {
-            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid });
+            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid }, card?.TrainingUser?.organizationId ?? null);
             logger.warn('RFID login fail', { uid });
             return res.status(401).json({ error: 'Tarjeta no válida' });
         }
@@ -115,7 +117,7 @@ export async function rfidLogin(req: Request, res: Response) {
             identifier: user.identifier,
         });
 
-        await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uid, kioskCode: resolvedKioskCode ?? undefined });
+        await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uid, kioskCode: resolvedKioskCode ?? undefined }, user.organizationId);
 
         const routes = await prisma.trainingRoute.findMany({
             where: { organizationId: user.organizationId, active: true },
@@ -145,7 +147,7 @@ export async function rfidLogin(req: Request, res: Response) {
 export async function devLogin(req: Request, res: Response) {
     try {
         let identifier: string;
-        let kioskCode: string | undefined;
+        let kioskCode: string;
         try {
             const parsed = devLoginSchema.parse({ body: req.body });
             identifier = parsed.body.identifier;
@@ -157,29 +159,25 @@ export async function devLogin(req: Request, res: Response) {
             throw e;
         }
 
+        const kiosk = await prisma.trainingKiosk.findFirst({
+            where: { kioskCode, active: true },
+            select: { organizationId: true, vehicleId: true, kioskCode: true },
+        });
+
+        if (!kiosk) {
+            return res.status(404).json({ error: 'Kiosk no válido o inactivo' });
+        }
+
         const user = await prisma.trainingUser.findFirst({
             where: {
                 identifier,
+                organizationId: kiosk.organizationId,
                 active: true,
             },
         });
 
         if (!user) {
             return res.status(401).json({ error: 'Identificador no válido' });
-        }
-
-        let kioskVehicleId: string | null = null;
-        let resolvedKioskCode: string | null = null;
-
-        if (kioskCode) {
-            const kiosk = await prisma.trainingKiosk.findFirst({
-                where: { kioskCode, active: true, organizationId: user.organizationId },
-                select: { vehicleId: true, kioskCode: true },
-            });
-            if (kiosk) {
-                kioskVehicleId = kiosk.vehicleId;
-                resolvedKioskCode = kiosk.kioskCode;
-            }
         }
 
         const token = signTrainingToken({
@@ -189,7 +187,7 @@ export async function devLogin(req: Request, res: Response) {
             identifier: user.identifier,
         });
 
-        await writeAuditLog('DEV_LOGIN_USED', user.id, null, { identifier, kioskCode: resolvedKioskCode ?? undefined });
+        await writeAuditLog('DEV_LOGIN_USED', user.id, null, { identifier, kioskCode }, user.organizationId);
 
         const routes = await prisma.trainingRoute.findMany({
             where: { organizationId: user.organizationId, active: true },
@@ -206,8 +204,8 @@ export async function devLogin(req: Request, res: Response) {
                 identifier: user.identifier,
                 displayName: user.displayName,
             },
-            kioskVehicleId,
-            kioskCode: resolvedKioskCode,
+            kioskVehicleId: kiosk.vehicleId,
+            kioskCode: kiosk.kioskCode,
             routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name, order: r.order, routeUrl: r.routeUrl })),
         });
     } catch (err: any) {

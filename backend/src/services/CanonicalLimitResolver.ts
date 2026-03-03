@@ -6,8 +6,15 @@
 
 import { localSpeedLimitService, type SpeedLimitResult } from './LocalSpeedLimitService';
 import { isLowRoadClass, isHighRoadClass, mapValhallaRoadClassToTipoVia } from '../config/valhallaRoadClassMap';
-import { getSpeedLimitForRoadType } from '../config/speedLimits';
+import { getSpeedLimitForRoadType, CAMION_SPEED_LIMITS, type RoadTypeCode } from '../config/speedLimits';
 import type { LimitSource, LimitRule } from '../types/speedLimit';
+
+function truckLimitFromRoadType(roadType: string): number {
+    return CAMION_SPEED_LIMITS[roadType as RoadTypeCode] ?? CAMION_SPEED_LIMITS.URBANA_2_CARRILES;
+}
+
+/** Distancia máxima (m) para confiar en match motorway/trunk y no rechazar por anti-parallel */
+const ANTI_PARALLEL_TRUSTED_DIST_M = 30;
 
 export interface ValhallaInput {
     speedLimit: number | null;
@@ -17,18 +24,26 @@ export interface ValhallaInput {
     matchType?: string | null;
 }
 
+/** Origen de roadLimitReal para auditoría (prioridad: wayId > spatial > valhalla) */
+export type RoadLimitSource = 'wayId' | 'spatial' | 'valhalla';
+
 export interface CanonicalLimitResult {
     speedLimit: number;
     roadType: string;
     source: LimitSource;
     ruleApplied: LimitRule;
     rawOsmTags?: { maxspeed?: number; road_type?: string; highway?: string; zone_maxspeed?: string };
+    truckLimitDgt?: number;
+    roadLimitReal?: number | null;
+    /** Origen de roadLimitReal (wayId > spatial > valhalla) */
+    roadLimitSource?: RoadLimitSource | null;
 }
 
 /**
  * Regla de consistencia: Valhalla speed_limit pero road_class+speed inconsistentes
  * (ej. residential + 90 km/h) => no usar Valhalla.
- * Motorway/trunk con límite ≤70 => match erróneo (rampa, vía paralela, OSM incorrecto).
+ * EXCEPCIÓN: motorway/trunk/motorway_link/trunk_link + matched + dist<30 → confiar en el match,
+ * no rechazar por anti-parallel (evita destruir evidencia válida con valhallaSpeedLimitRaw 60/70/100).
  * Exportado para alinear antiParallelRoad en speedAnalyzer con la misma lógica.
  */
 export function isValhallaInconsistent(
@@ -40,15 +55,19 @@ export function isValhallaInconsistent(
 ): boolean {
     if (matchType === 'extrapolated') return true;
     if ((matchDistance ?? 0) > 30) return true;
+    // Excepción: alta confianza en motorway/trunk — no rechazar por anti-parallel
+    if (isHighRoadClass(roadClass) && matchType === 'matched' && (matchDistance ?? 999) < ANTI_PARALLEL_TRUSTED_DIST_M) {
+        return false;
+    }
     if (isLowRoadClass(roadClass) && observedSpeed > 70 && (matchDistance ?? 0) > 25) return true;
-    // Autopista/autovía con límite bajo: probable match a rampa o vía paralela
+    // Autopista/autovía con límite bajo: probable match a rampa o vía paralela (solo si match no es excelente)
     if (isHighRoadClass(roadClass) && (valhallaLimit ?? 0) > 0 && (valhallaLimit ?? 0) <= 70) return true;
     return false;
 }
 
 /**
  * Resuelve el límite de forma síncrona con datos pre-cargados (para loop en speedAnalyzer).
- * Si no hay evidencia OSM/Valhalla → NO_EVIDENCE (speedLimit: 0, no sancionar).
+ * Regla definitiva: finalLimit = min(truckLimit, roadLimit) si roadLimit existe; si no, finalLimit = truckLimit.
  * @param observedSpeed Velocidad observada (km/h) para regla anti-vía-paralela (low road + high speed).
  */
 export function resolveCanonicalLimitSync(
@@ -66,40 +85,85 @@ export function resolveCanonicalLimitSync(
         valhallaLimit
     );
 
-    // 1. Valhalla (si matchQuality aceptable y consistente): usar límites camión por road_class
-    if (!valhallaRejected && valhallaLimit != null && valhallaLimit > 0) {
+    const valhallaMatchOk = !valhallaRejected && valhallaInput != null && roadClass && (matchDistance ?? 999) < 30 && matchType !== 'extrapolated';
+
+    // 1. Valhalla path: truckLimit = DGT(roadType), roadLimit = wayId | spatial | valhalla (prioridad)
+    // roadLimit = límite real de la vía (OSM maxspeed o Valhalla speed_limit), NO DGT
+    const wayLimit = (wayIdResult?.rawOsmTags?.maxspeed ?? wayIdResult?.speedLimit ?? 0) > 0
+        ? (wayIdResult!.rawOsmTags?.maxspeed ?? wayIdResult!.speedLimit)!
+        : 0;
+    const spatialLimit = (osmSpatialResult?.rawOsmTags?.maxspeed ?? osmSpatialResult?.speedLimit ?? 0) > 0
+        ? (osmSpatialResult!.rawOsmTags?.maxspeed ?? osmSpatialResult!.speedLimit)!
+        : 0;
+
+    if (valhallaMatchOk) {
         const roadType = mapValhallaRoadClassToTipoVia(roadClass);
         const truckLimit = getSpeedLimitForRoadType(roadType);
+        let roadLimit: number | null = null;
+        let roadLimitSource: RoadLimitSource | null = null;
+        if (wayLimit > 0) {
+            roadLimit = wayLimit;
+            roadLimitSource = 'wayId';
+        } else if (spatialLimit > 0) {
+            roadLimit = spatialLimit;
+            roadLimitSource = 'spatial';
+        } else if ((valhallaLimit ?? 0) > 0) {
+            roadLimit = valhallaLimit ?? 0;
+            roadLimitSource = 'valhalla';
+        }
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
+        const source: LimitSource = (valhallaLimit ?? 0) > 0 ? 'valhalla' : 'default_by_roadClass';
+        const rawOsmTags = (wayIdResult ?? osmSpatialResult)?.rawOsmTags as CanonicalLimitResult['rawOsmTags'] | undefined;
         return {
-            speedLimit: truckLimit,
+            speedLimit: finalLimit,
             roadType,
-            source: 'valhalla',
-            ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT'
+            source,
+            ruleApplied,
+            rawOsmTags,
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource
         };
     }
 
-    // 2. OSM por wayId (pre-cargado en wayIdMap)
+    // 2. OSM por wayId: roadLimitSource = wayId (usar maxspeed OSM, no DGT)
     if (wayIdResult) {
+        const truckLimit = truckLimitFromRoadType(wayIdResult.roadType);
+        const roadLimit = (wayIdResult.rawOsmTags?.maxspeed ?? wayIdResult.speedLimit) > 0
+            ? (wayIdResult.rawOsmTags?.maxspeed ?? wayIdResult.speedLimit)!
+            : null;
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
         return {
-            speedLimit: wayIdResult.speedLimit,
+            speedLimit: finalLimit,
             roadType: wayIdResult.roadType,
             source: 'osm_explicit',
-            ruleApplied: 'OSM_FROM_VALHALLA_WAY',
-            rawOsmTags: wayIdResult.rawOsmTags as CanonicalLimitResult['rawOsmTags']
+            ruleApplied,
+            rawOsmTags: wayIdResult.rawOsmTags as CanonicalLimitResult['rawOsmTags'],
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource: roadLimit != null ? 'wayId' : null
         };
     }
 
-    // 3. OSM espacial (pre-cargado)
+    // 3. OSM espacial: roadLimitSource = spatial (usar maxspeed OSM, no DGT)
     if (osmSpatialResult && osmSpatialResult.source === 'osm') {
-        const ruleApplied: LimitRule = osmSpatialResult.rawOsmTags?.zone_maxspeed
-            ? 'OSM_ZONE_MAXSPEED'
-            : 'OSM_MAXSPEED_EXPLICIT';
+        const truckLimit = truckLimitFromRoadType(osmSpatialResult.roadType);
+        const roadLimit = (osmSpatialResult.rawOsmTags?.maxspeed ?? osmSpatialResult.speedLimit) > 0
+            ? (osmSpatialResult.rawOsmTags?.maxspeed ?? osmSpatialResult.speedLimit)!
+            : null;
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
         return {
-            speedLimit: osmSpatialResult.speedLimit,
+            speedLimit: finalLimit,
             roadType: osmSpatialResult.roadType,
             source: 'osm_explicit',
             ruleApplied,
-            rawOsmTags: osmSpatialResult.rawOsmTags as CanonicalLimitResult['rawOsmTags']
+            rawOsmTags: osmSpatialResult.rawOsmTags as CanonicalLimitResult['rawOsmTags'],
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource: roadLimit != null ? 'spatial' : null
         };
     }
 
@@ -142,47 +206,85 @@ export async function resolveCanonicalLimit(
         valhallaLimit
     );
 
-    // 1. Valhalla (si matchQuality aceptable y consistente): usar límites camión por road_class
-    if (!valhallaRejected && valhallaLimit != null && valhallaLimit > 0) {
-        const roadType = mapValhallaRoadClassToTipoVia(roadClass);
-        const truckLimit = getSpeedLimitForRoadType(roadType);
-        return {
-            speedLimit: truckLimit,
-            roadType,
-            source: 'valhalla',
-            ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT'
-        };
-    }
-
-    // 2. OSM por wayId (pre-cargado o fetch)
     let wayIdResult: SpeedLimitResult | null = null;
     if (wayId != null) {
         wayIdResult = wayIdMap?.get(wayId) ?? await localSpeedLimitService.obtenerLimitePorWayId(wayId);
     }
-
-    // 3. OSM espacial (pre-cargado o fetch)
     let osmResult: SpeedLimitResult | null = osmSpatialResult ?? await localSpeedLimitService.obtenerLimiteVelocidadOSM(lat, lon);
 
-    if (wayIdResult) {
+    const valhallaMatchOk = !valhallaRejected && valhallaInput != null && roadClass && (matchDistance ?? 999) < 30 && matchType !== 'extrapolated';
+    const wayLimitAsync = (wayIdResult?.rawOsmTags?.maxspeed ?? wayIdResult?.speedLimit ?? 0) > 0
+        ? (wayIdResult!.rawOsmTags?.maxspeed ?? wayIdResult!.speedLimit)!
+        : 0;
+    const spatialLimitAsync = (osmResult?.rawOsmTags?.maxspeed ?? osmResult?.speedLimit ?? 0) > 0
+        ? (osmResult!.rawOsmTags?.maxspeed ?? osmResult!.speedLimit)!
+        : 0;
+    if (valhallaMatchOk) {
+        const roadType = mapValhallaRoadClassToTipoVia(roadClass);
+        const truckLimit = getSpeedLimitForRoadType(roadType);
+        let roadLimit: number | null = null;
+        let roadLimitSource: RoadLimitSource | null = null;
+        if (wayLimitAsync > 0) {
+            roadLimit = wayLimitAsync;
+            roadLimitSource = 'wayId';
+        } else if (spatialLimitAsync > 0) {
+            roadLimit = spatialLimitAsync;
+            roadLimitSource = 'spatial';
+        } else if ((valhallaLimit ?? 0) > 0) {
+            roadLimit = valhallaLimit ?? 0;
+            roadLimitSource = 'valhalla';
+        }
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
+        const source: LimitSource = (valhallaLimit ?? 0) > 0 ? 'valhalla' : 'default_by_roadClass';
+        const rawOsmTags = (wayIdResult ?? osmResult)?.rawOsmTags as CanonicalLimitResult['rawOsmTags'] | undefined;
         return {
-            speedLimit: wayIdResult.speedLimit,
+            speedLimit: finalLimit,
+            roadType,
+            source,
+            ruleApplied,
+            rawOsmTags,
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource
+        };
+    }
+
+    if (wayIdResult) {
+        const truckLimit = truckLimitFromRoadType(wayIdResult.roadType);
+        const roadLimit = (wayIdResult.rawOsmTags?.maxspeed ?? wayIdResult.speedLimit) > 0
+            ? (wayIdResult.rawOsmTags?.maxspeed ?? wayIdResult.speedLimit)!
+            : null;
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
+        return {
+            speedLimit: finalLimit,
             roadType: wayIdResult.roadType,
             source: 'osm_explicit',
-            ruleApplied: 'OSM_FROM_VALHALLA_WAY',
-            rawOsmTags: wayIdResult.rawOsmTags as CanonicalLimitResult['rawOsmTags']
+            ruleApplied,
+            rawOsmTags: wayIdResult.rawOsmTags as CanonicalLimitResult['rawOsmTags'],
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource: roadLimit != null ? 'wayId' : null
         };
     }
 
     if (osmResult && osmResult.source === 'osm') {
-        const ruleApplied: LimitRule = osmResult.rawOsmTags?.zone_maxspeed
-            ? 'OSM_ZONE_MAXSPEED'
-            : 'OSM_MAXSPEED_EXPLICIT';
+        const truckLimit = truckLimitFromRoadType(osmResult.roadType);
+        const roadLimit = (osmResult.rawOsmTags?.maxspeed ?? osmResult.speedLimit) > 0
+            ? (osmResult.rawOsmTags?.maxspeed ?? osmResult.speedLimit)!
+            : null;
+        const finalLimit = roadLimit != null ? Math.min(truckLimit, roadLimit) : truckLimit;
+        const ruleApplied: LimitRule = roadLimit != null ? 'MIN_TRUCK_AND_ROAD' : 'TRUCK_ONLY_DGT';
         return {
-            speedLimit: osmResult.speedLimit,
+            speedLimit: finalLimit,
             roadType: osmResult.roadType,
             source: 'osm_explicit',
             ruleApplied,
-            rawOsmTags: osmResult.rawOsmTags as CanonicalLimitResult['rawOsmTags']
+            rawOsmTags: osmResult.rawOsmTags as CanonicalLimitResult['rawOsmTags'],
+            truckLimitDgt: truckLimit,
+            roadLimitReal: roadLimit,
+            roadLimitSource: roadLimit != null ? 'spatial' : null
         };
     }
 

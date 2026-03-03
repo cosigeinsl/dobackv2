@@ -113,6 +113,14 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
                 const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
                 const postProcessResult = await UploadPostProcessor.process(resultado.sessionIds);
 
+                // Violaciones motor avanzado (siempre, nunca básicas)
+                try {
+                    const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
+                    await processSessionsWithAdvancedViolations(resultado.sessionIds);
+                } catch (violErr: any) {
+                    logger.warn('Violaciones motor avanzado omitidas:', violErr?.message);
+                }
+
                 // Añadir resultados del post-procesamiento a la respuesta
                 (resultado as any).postProcessing = {
                     eventsGenerated: postProcessResult.eventsGenerated,

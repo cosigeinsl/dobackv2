@@ -260,6 +260,10 @@ export class AutoSessionProcessor extends EventEmitter {
                 const postProcessResult = await UploadPostProcessor.process([session.id]);
                 segmentsGenerated = postProcessResult.segmentsGenerated;
                 eventsGenerated = postProcessResult.eventsGenerated;
+                try {
+                    const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
+                    await processSessionsWithAdvancedViolations([session.id]);
+                } catch (_) {}
             } catch (postProcessError: any) {
                 logger.error(`⚠️ Error en post-procesamiento para sesión ${session.id}:`, postProcessError);
                 // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)

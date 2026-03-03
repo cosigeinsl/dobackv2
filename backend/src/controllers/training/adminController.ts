@@ -44,6 +44,10 @@ export async function reprocessSession(req: Request, res: Response) {
 
         try {
             await UploadPostProcessor.process([id]);
+            try {
+                const { processSessionsWithAdvancedViolations } = await import('../../services/SpeedViolationPostProcessor');
+                await processSessionsWithAdvancedViolations([id]);
+            } catch (_) {}
             const updated = await prisma.session.findUnique({
                 where: { id },
                 select: { trainingStatus: true },
@@ -66,6 +70,7 @@ export async function reprocessSession(req: Request, res: Response) {
                             actorTrainingUserId: actorId,
                             sessionId: id,
                             metadata: { reason: 'reprocess_ok' } as object,
+                            organizationId: orgId,
                         },
                     });
                 }
@@ -77,6 +82,7 @@ export async function reprocessSession(req: Request, res: Response) {
                     actorTrainingUserId: actorId,
                     sessionId: id,
                     metadata: { previousStatus: session.trainingStatus } as object,
+                    organizationId: orgId,
                 },
             });
             res.json({ success: true, trainingStatus: updated?.trainingStatus ?? session.trainingStatus });
@@ -98,6 +104,7 @@ export async function reprocessSession(req: Request, res: Response) {
                     actorTrainingUserId: actorId,
                     sessionId: id,
                     metadata: { error: err?.message } as object,
+                    organizationId: orgId,
                 },
             });
             res.status(500).json({ error: err?.message || 'Error al reprocesar' });
@@ -165,6 +172,7 @@ export async function validateSession(req: Request, res: Response) {
                 actorTrainingUserId: actorId,
                 sessionId: id,
                 metadata: { previousStatus: 'INVALIDATED', newStatus } as object,
+                organizationId: orgId,
             },
         });
 
@@ -342,6 +350,7 @@ export async function repairKiosk(req: Request, res: Response) {
                 actorTrainingUserId: actorId,
                 sessionId: null,
                 metadata: { kioskId: id, kioskCode: kiosk.kioskCode, previousVehicleId, newVehicleId: vehicle.id } as object,
+                organizationId: orgId,
             },
         });
         res.json({ success: true });
@@ -713,6 +722,7 @@ export async function assignSession(req: Request, res: Response) {
                 actorTrainingUserId: actorId,
                 sessionId: id,
                 metadata: { routeId, studentId } as object,
+                organizationId: orgId,
             },
         });
         res.json({ success: true });

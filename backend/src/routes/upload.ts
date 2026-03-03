@@ -801,6 +801,12 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
       try {
         const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
         const postResult = await UploadPostProcessor.process(allSessionIds);
+        try {
+          const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
+          await processSessionsWithAdvancedViolations(allSessionIds);
+        } catch (violErr: any) {
+          logger.warn('Violaciones motor avanzado omitidas:', violErr?.message);
+        }
         logger.info('✅ Post-procesamiento de subida manual completado', {
           events: postResult.eventsGenerated,
           segments: postResult.segmentsGenerated
@@ -1355,6 +1361,12 @@ router.post('/process-all-cmadrid', authenticate, async (req, res) => {
           try {
             const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
             const postProcessResult = await UploadPostProcessor.process(allSessionIds);
+            try {
+              const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
+              await processSessionsWithAdvancedViolations(allSessionIds);
+            } catch (violErr: any) {
+              logger.warn('Violaciones motor avanzado omitidas:', violErr?.message);
+            }
 
             logger.info('✅ Post-procesamiento completado', {
               eventsGenerated: postProcessResult.eventsGenerated,

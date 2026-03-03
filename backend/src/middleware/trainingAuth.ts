@@ -31,7 +31,7 @@ declare global {
     }
 }
 
-const secret = config.jwt.secret;
+const secret = config.training.jwtSecret;
 const expiresIn = '8h';
 
 export function signTrainingToken(payload: TrainingTokenPayload): string {

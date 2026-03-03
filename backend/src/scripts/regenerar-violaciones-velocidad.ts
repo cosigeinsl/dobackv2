@@ -26,6 +26,7 @@ import {
     computeConfidenceAndReview,
     computeConfirmationStatusAndReasons,
     excesoToPointAuditRecord,
+    ANALYSIS_VERSION,
     type EpisodioExceso
 } from '../services/speedAnalyzer';
 import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca, type GeofenceCheck } from '../utils/geofencePointCheck';
@@ -105,9 +106,25 @@ async function regenerarViolacionesVelocidad(
             byConfirmationStatus: {} as Record<string, number>,
             byReasonCode: {} as Record<string, number>,
             byReasonCodeRejected: {} as Record<string, number>,
+            bySeverity: {} as Record<string, number>,
             dudosa: 0,
             speedLimit20: 0,
-            corridorConflictsResolved: 0
+            corridorConflictsDetected: 0
+        };
+        const globalDiagnostics = {
+            puntosCanonicalValhalla: 0,
+            puntosCanonicalDefaultByRoadClass: 0,
+            puntosCanonicalOsm: 0,
+            puntosCanonicalDefault: 0,
+            puntosOverrideApplied: 0,
+            matchTypeMatched: 0,
+            matchTypeInterpolated: 0,
+            matchTypeExtrapolated: 0,
+            matchDist0_15: 0,
+            matchDist15_30: 0,
+            matchDist30_50: 0,
+            matchDistOver50: 0,
+            sesionesConDiagnostico: 0
         };
         const rejectedSamples: Array<{
             sessionId: string;
@@ -131,8 +148,9 @@ async function regenerarViolacionesVelocidad(
             hasViolations: boolean;
             valhallaFailed: boolean;
             error?: string;
-            metrics: { byLimitSource: Record<string, number>; byConfirmationStatus?: Record<string, number>; byReasonCode?: Record<string, number>; byReasonCodeRejected?: Record<string, number>; promotedBySegmentConsistency?: number; corridorConflictsResolved?: number; dudosa: number; speedLimit20: number };
+            metrics: { byLimitSource: Record<string, number>; byConfirmationStatus?: Record<string, number>; byReasonCode?: Record<string, number>; byReasonCodeRejected?: Record<string, number>; bySeverity?: Record<string, number>; promotedBySegmentConsistency?: number; corridorConflictsDetected?: number; dudosa: number; speedLimit20: number };
             rejectedSamples?: Array<{ sessionId: string; timestamp: Date; hdop?: number | null; satellites?: number | null; matchDistance?: number | null; matchType?: string | null; ruleApplied?: string; limitSource?: string; roadClass?: string | null }>;
+            sessionDiagnostics?: import('../services/speedAnalyzer').SessionDiagnostics;
         };
 
         async function processSession(
@@ -141,7 +159,7 @@ async function regenerarViolacionesVelocidad(
         ): Promise<SessionResult> {
             const progress = `[${index + 1}/${sessions.length}]`;
             try {
-                const { episodios, valhallaFailed } = await detectarEpisodiosSesion(session.id, undefined, undefined, {
+                const { episodios, noEvidencePoints, valhallaFailed, sessionDiagnostics } = await detectarEpisodiosSesion(session.id, undefined, undefined, {
                     skipSpatialFetch: skipSpatial,
                     minDurationSeconds: episodeOptions?.minDurationSeconds,
                     minPoints: episodeOptions?.minPoints
@@ -157,12 +175,13 @@ async function regenerarViolacionesVelocidad(
                         descartadas: 0,
                         hasViolations: false,
                         valhallaFailed: true,
-                        metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, promotedBySegmentConsistency: 0, corridorConflictsResolved: 0, dudosa: 0, speedLimit20: 0 },
-                        rejectedSamples: []
+                        metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, bySeverity: {}, promotedBySegmentConsistency: 0, corridorConflictsDetected: 0, dudosa: 0, speedLimit20: 0 },
+                        rejectedSamples: [],
+                        sessionDiagnostics: undefined
                     };
                 }
 
-                if (episodios.length > 0) {
+                if (episodios.length > 0 || noEvidencePoints.length > 0) {
                     if (!geocercasCache.has(session.organizationId)) {
                         geocercasCache.set(session.organizationId, await cargarGeocercasParaOrg(session.organizationId));
                     }
@@ -176,12 +195,15 @@ async function regenerarViolacionesVelocidad(
                         byConfirmationStatus: {} as Record<string, number>,
                         byReasonCode: {} as Record<string, number>,
                         byReasonCodeRejected: {} as Record<string, number>,
+                        bySeverity: {} as Record<string, number>,
                         promotedBySegmentConsistency: 0,
-                        corridorConflictsResolved: 0,
+                        corridorConflictsDetected: 0,
                         dudosa: 0,
                         speedLimit20: 0
                     };
                     const sessionRejectedSamples: Array<{ sessionId: string; timestamp: Date; hdop?: number | null; satellites?: number | null; matchDistance?: number | null; matchType?: string | null; ruleApplied?: string; limitSource?: string; roadClass?: string | null }> = [];
+                    let gravesLogged = 0;
+                    const MAX_GRAVE_LOGS = 5;
 
                     for (const episodio of episodios as EpisodioExceso[]) {
                         const dentro = puntoDentroAlgunaGeocerca(episodio.lat, episodio.lon, geocercas);
@@ -190,10 +212,23 @@ async function regenerarViolacionesVelocidad(
                             continue;
                         }
 
+                        if (episodio.severidad === 'GRAVE' && gravesLogged < MAX_GRAVE_LOGS) {
+                            gravesLogged++;
+                            logger.debug(`[GRAVE ${gravesLogged}] Episodio diagnóstico`, {
+                                sessionId: session.id,
+                                wayIdDominant: episodio.episodeWayIdDominant,
+                                episodeConsistentPoints: episodio.episodeConsistentPoints,
+                                saltosViaEnVentana: episodio.saltosViaEnVentana,
+                                top3Spatial: episodio.decision?.spatialCandidates?.slice(0, 3).map(s => ({ limit: s.speedLimit, distM: s.distM, roadType: s.roadType })),
+                                valhallaEdge: episodio.decision?.valhallaSnippet ? { limit: episodio.decision.valhallaSnippet.speed_limit, matchDistance: episodio.decision.valhallaSnippet.matchDistance, roadClass: episodio.decision.valhallaSnippet.road_class } : null,
+                                matchQuality: episodio.matchQuality ? { matchType: episodio.matchQuality.matchType, matchDistance: episodio.matchQuality.matchDistance } : null
+                            });
+                        }
+
                         const { confidenceScore, reviewStatus } = computeConfidenceAndReview(episodio);
                         const { confirmationStatus, reasonCodes, promotedBySegmentConsistency: promoted } = computeConfirmationStatusAndReasons(episodio);
                         if (promoted) metrics.promotedBySegmentConsistency = (metrics.promotedBySegmentConsistency ?? 0) + 1;
-                        if (reasonCodes.includes('LIMIT_CONFLICT_WITH_CORRIDOR')) metrics.corridorConflictsResolved = (metrics.corridorConflictsResolved ?? 0) + 1;
+                        if (reasonCodes.includes('LIMIT_CONFLICT_WITH_CORRIDOR')) metrics.corridorConflictsDetected = (metrics.corridorConflictsDetected ?? 0) + 1;
                         for (const code of reasonCodes) {
                             metrics.byReasonCode[code] = (metrics.byReasonCode[code] || 0) + 1;
                             if (confirmationStatus === 'REJECTED') {
@@ -209,6 +244,7 @@ async function regenerarViolacionesVelocidad(
                         const src = rawSrc === 'osm' ? 'osm_explicit' : rawSrc;
                         metrics.byLimitSource[src] = (metrics.byLimitSource[src] || 0) + 1;
                         metrics.byConfirmationStatus[confirmationStatus] = (metrics.byConfirmationStatus[confirmationStatus] || 0) + 1;
+                        metrics.bySeverity[episodio.violationType] = (metrics.bySeverity[episodio.violationType] || 0) + 1;
                         if (reviewStatus === 'DUDOSA') metrics.dudosa++;
                         if (episodio.speedLimit === 20) metrics.speedLimit20++;
 
@@ -228,7 +264,7 @@ async function regenerarViolacionesVelocidad(
                             vehicleId: session.vehicleId,
                             organizationId: session.organizationId,
                             confidence:
-                                episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla'
+                                episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla' || episodio.limitSource === 'default_by_roadClass'
                                     ? 'high'
                                     : episodio.limitSource === 'heuristic'
                                       ? 'medium'
@@ -241,7 +277,9 @@ async function regenerarViolacionesVelocidad(
                             osmWayId: episodio.osmWayId ?? undefined,
                             limitSource: d?.source ?? episodio.limitSource ?? undefined,
                             ruleApplied: d?.ruleApplied ?? undefined,
-                            rawOsmTags: d?.rawOsmTags ?? undefined,
+                            rawOsmTags: (d?.rawOsmTags || d?.truckLimitDgt != null || d?.roadLimitReal != null || d?.roadLimitSource != null)
+                                ? { ...(d?.rawOsmTags ?? {}), truckLimitDgt: d?.truckLimitDgt, roadLimitReal: d?.roadLimitReal, roadLimitSource: d?.roadLimitSource }
+                                : undefined,
                             valhallaSnippet: d?.valhallaSnippet ?? undefined,
                             valhallaRoadClass: episodio.matchQuality?.roadClass ?? undefined,
                             matchDistance: episodio.matchQuality?.matchDistance ?? undefined,
@@ -253,7 +291,7 @@ async function regenerarViolacionesVelocidad(
                             speedQuality: episodio.speedQuality ?? undefined,
                             confirmationStatus,
                             reasonCodes: reasonCodes.length > 0 ? reasonCodes : undefined,
-                            analysisVersion: 'v2.2'
+                            analysisVersion: ANALYSIS_VERSION
                         });
                         if (confirmationStatus === 'REJECTED' && sessionRejectedSamples.length < MAX_REJECTED_SAMPLES) {
                             sessionRejectedSamples.push({
@@ -268,6 +306,49 @@ async function regenerarViolacionesVelocidad(
                                 roadClass: episodio.matchQuality?.roadClass ?? undefined
                             });
                         }
+                    }
+
+                    // NO_EVIDENCE: persistir como SPEED_EXCESS_NO_EVIDENCE (auditable, no sancionable)
+                    for (const pt of noEvidencePoints) {
+                        metrics.byConfirmationStatus['REJECTED'] = (metrics.byConfirmationStatus['REJECTED'] || 0) + 1;
+                        metrics.byReasonCode['NO_EVIDENCE'] = (metrics.byReasonCode['NO_EVIDENCE'] || 0) + 1;
+                        metrics.bySeverity['SPEED_EXCESS_NO_EVIDENCE'] = (metrics.bySeverity['SPEED_EXCESS_NO_EVIDENCE'] || 0) + 1;
+                        speedViolationsData.push({
+                            sessionId: session.id,
+                            timestamp: pt.timestamp,
+                            lat: pt.lat,
+                            lon: pt.lon,
+                            speed: pt.speed,
+                            speedLimit: 0,
+                            excess: 0,
+                            violationType: 'SPEED_EXCESS_NO_EVIDENCE',
+                            roadType: 'unknown',
+                            rotativoOn: pt.rotativoOn,
+                            inPark: false,
+                            vehicleId: session.vehicleId,
+                            organizationId: session.organizationId,
+                            confidence: 'low',
+                            source: 'unknown',
+                            reviewStatus: 'DESCARTADA',
+                            confidenceScore: 0,
+                            startTime: pt.timestamp,
+                            endTime: pt.timestamp,
+                            limitSource: undefined,
+                            ruleApplied: 'NO_EVIDENCE',
+                            rawOsmTags: {
+                                _noEvidenceCandidates: pt.candidatesSnippet ?? [],
+                                _noEvidenceAudit: pt.auditContext ?? undefined,
+                                hadWayIdResult: pt.auditContext?.hadWayIdResult,
+                                hadOsmSpatialResult: pt.auditContext?.hadOsmSpatialResult,
+                                osmSpatialSourceOsm: pt.auditContext?.osmSpatialSourceOsm
+                            },
+                            valhallaRoadClass: pt.roadClass ?? undefined,
+                            matchDistance: pt.matchDistance ?? undefined,
+                            matchType: pt.matchType ?? undefined,
+                            confirmationStatus: 'REJECTED',
+                            reasonCodes: ['NO_EVIDENCE'],
+                            analysisVersion: ANALYSIS_VERSION
+                        });
                     }
 
                     if (speedViolationsData.length > 0) {
@@ -287,7 +368,7 @@ async function regenerarViolacionesVelocidad(
                                 CONFIRMED: byStatus.CONFIRMED ?? 0,
                                 NOT_CONFIRMED: byStatus.NOT_CONFIRMED ?? 0,
                                 REJECTED: byStatus.REJECTED ?? 0,
-                                corridorResolved: metrics.corridorConflictsResolved,
+                                corridorConflictsDetected: metrics.corridorConflictsDetected,
                                 promoted: metrics.promotedBySegmentConsistency
                             });
                         }
@@ -298,7 +379,8 @@ async function regenerarViolacionesVelocidad(
                             hasViolations: true,
                             valhallaFailed: false,
                             metrics,
-                            rejectedSamples: sessionRejectedSamples
+                            rejectedSamples: sessionRejectedSamples,
+                            sessionDiagnostics
                         };
                     }
                     return {
@@ -307,7 +389,8 @@ async function regenerarViolacionesVelocidad(
                         hasViolations: false,
                         valhallaFailed: false,
                         metrics,
-                        rejectedSamples: []
+                        rejectedSamples: [],
+                        sessionDiagnostics
                     };
                 }
 
@@ -320,8 +403,9 @@ async function regenerarViolacionesVelocidad(
                     descartadas: 0,
                     hasViolations: false,
                     valhallaFailed: false,
-                    metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, promotedBySegmentConsistency: 0, corridorConflictsResolved: 0, dudosa: 0, speedLimit20: 0 },
-                    rejectedSamples: []
+                    metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, bySeverity: {}, promotedBySegmentConsistency: 0, corridorConflictsDetected: 0, dudosa: 0, speedLimit20: 0 },
+                    rejectedSamples: [],
+                    sessionDiagnostics
                 };
             } catch (error: any) {
                 const errorMsg = `Error procesando sesión ${session.id}: ${error.message}`;
@@ -332,13 +416,14 @@ async function regenerarViolacionesVelocidad(
                     hasViolations: false,
                     valhallaFailed: false,
                     error: errorMsg,
-                    metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, promotedBySegmentConsistency: 0, corridorConflictsResolved: 0, dudosa: 0, speedLimit20: 0 },
-                    rejectedSamples: []
+                    metrics: { byLimitSource: {}, byConfirmationStatus: {}, byReasonCode: {}, byReasonCodeRejected: {}, bySeverity: {}, promotedBySegmentConsistency: 0, corridorConflictsDetected: 0, dudosa: 0, speedLimit20: 0 },
+                    rejectedSamples: [],
+                    sessionDiagnostics: undefined
                 };
             }
         }
 
-        let totalCorridorConflictsResolved = 0;
+        let totalCorridorConflictsDetected = 0;
 
         // Procesar sesiones en chunks con concurrencia
         let totalViolations = 0;
@@ -378,7 +463,25 @@ async function regenerarViolacionesVelocidad(
                     }
                 }
                 promotedBySegmentConsistency += r.metrics.promotedBySegmentConsistency ?? 0;
-                totalCorridorConflictsResolved += r.metrics.corridorConflictsResolved ?? 0;
+                totalCorridorConflictsDetected += r.metrics.corridorConflictsDetected ?? 0;
+                for (const [sev, count] of Object.entries(r.metrics.bySeverity ?? {})) {
+                    globalMetrics.bySeverity[sev] = (globalMetrics.bySeverity[sev] || 0) + (count as number);
+                }
+                if (r.sessionDiagnostics) {
+                    globalDiagnostics.puntosCanonicalValhalla += r.sessionDiagnostics.puntosCanonicalValhalla;
+                    globalDiagnostics.puntosCanonicalDefaultByRoadClass += r.sessionDiagnostics.puntosCanonicalDefaultByRoadClass ?? 0;
+                    globalDiagnostics.puntosCanonicalOsm += r.sessionDiagnostics.puntosCanonicalOsm;
+                    globalDiagnostics.puntosCanonicalDefault += r.sessionDiagnostics.puntosCanonicalDefault;
+                    globalDiagnostics.puntosOverrideApplied += r.sessionDiagnostics.puntosOverrideApplied;
+                    globalDiagnostics.matchTypeMatched += r.sessionDiagnostics.matchTypeMatched;
+                    globalDiagnostics.matchTypeInterpolated += r.sessionDiagnostics.matchTypeInterpolated;
+                    globalDiagnostics.matchTypeExtrapolated += r.sessionDiagnostics.matchTypeExtrapolated;
+                    globalDiagnostics.matchDist0_15 += r.sessionDiagnostics.matchDist0_15;
+                    globalDiagnostics.matchDist15_30 += r.sessionDiagnostics.matchDist15_30;
+                    globalDiagnostics.matchDist30_50 += r.sessionDiagnostics.matchDist30_50;
+                    globalDiagnostics.matchDistOver50 += r.sessionDiagnostics.matchDistOver50;
+                    globalDiagnostics.sesionesConDiagnostico++;
+                }
             }
             if ((i + chunk.length) % 10 === 0 || i + chunk.length >= sessions.length) {
                 logger.info(
@@ -413,7 +516,28 @@ async function regenerarViolacionesVelocidad(
                 }
             }
             logger.info(`   - promoted_by_segment_consistency: ${promotedBySegmentConsistency}`);
-            logger.info(`   - corridor_conflicts_resolved: ${totalCorridorConflictsResolved}`);
+            logger.info(`   - corridor_conflicts_detected: ${totalCorridorConflictsDetected}`);
+            if (Object.keys(globalMetrics.bySeverity).length > 0) {
+                logger.info('📊 RATIO GRAVE/MODERADA/LEVE:');
+                for (const [sev, count] of Object.entries(globalMetrics.bySeverity).sort((a, b) => b[1] - a[1])) {
+                    logger.info(`   - ${sev}: ${pct(count)}%`);
+                }
+            }
+            if (globalDiagnostics.sesionesConDiagnostico > 0) {
+                const totalP = globalDiagnostics.puntosCanonicalValhalla + (globalDiagnostics.puntosCanonicalDefaultByRoadClass ?? 0) + globalDiagnostics.puntosCanonicalOsm + globalDiagnostics.puntosCanonicalDefault;
+                const pctP = (n: number) => (totalP > 0 ? ((n / totalP) * 100).toFixed(1) : '0');
+                const totalOverride = globalDiagnostics.puntosOverrideApplied;
+                const totalPts = totalP || 1;
+                logger.info('📊 DIAGNÓSTICO SESSION (Fase 0):');
+                logger.info(`   - % canonical valhalla: ${pctP(globalDiagnostics.puntosCanonicalValhalla)}%`);
+                logger.info(`   - % canonical default_by_roadClass (DGT): ${pctP(globalDiagnostics.puntosCanonicalDefaultByRoadClass ?? 0)}%`);
+                logger.info(`   - % canonical osm: ${pctP(globalDiagnostics.puntosCanonicalOsm)}%`);
+                logger.info(`   - % canonical default: ${pctP(globalDiagnostics.puntosCanonicalDefault)}%`);
+                logger.info(`   - % viterbiContinuityOverride: ${((totalOverride / totalPts) * 100).toFixed(1)}% (Viterbi eligió fuente distinta al canonical por punto; no es min(truck,road))`);
+                logger.info(`   - matchType: matched=${globalDiagnostics.matchTypeMatched} interpolated=${globalDiagnostics.matchTypeInterpolated} extrapolated=${globalDiagnostics.matchTypeExtrapolated}`);
+                logger.info(`   - matchDistance: 0-15=${globalDiagnostics.matchDist0_15} 15-30=${globalDiagnostics.matchDist15_30} 30-50=${globalDiagnostics.matchDist30_50} >50=${globalDiagnostics.matchDistOver50}`);
+                logger.info(`   - sesiones con diagnóstico: ${globalDiagnostics.sesionesConDiagnostico}`);
+            }
             if (Object.keys(globalMetrics.byReasonCode).length > 0) {
                 const topAll = Object.entries(globalMetrics.byReasonCode)
                     .sort((a, b) => b[1] - a[1])

@@ -1,0 +1,222 @@
+[
+  {
+    "sessionId": "1b068c5a-663c-4c9a-98d6-bc60f5dc4006",
+    "timestamp": "2026-02-14T07:27:48.000Z",
+    "hdop": 0.86,
+    "satellites": 2,
+    "matchDistance": 2.236826,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:43:21.000Z",
+    "hdop": 10.16,
+    "satellites": 4,
+    "matchDistance": 4.304744,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:44:38.000Z",
+    "hdop": 10.37,
+    "satellites": 4,
+    "matchDistance": 10.493707,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:45:30.000Z",
+    "hdop": 10.52,
+    "satellites": 4,
+    "matchDistance": 6.687471,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "a3a42672-a137-4950-bd00-525e28baa056",
+    "timestamp": "2026-02-08T10:21:19.000Z",
+    "hdop": 13.28,
+    "satellites": 5,
+    "matchDistance": 2.968208,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "secondary"
+  },
+  {
+    "sessionId": "2171aeb0-f61f-4dae-92c4-ab9de6debda5",
+    "timestamp": "2026-02-04T12:16:16.000Z",
+    "hdop": 98,
+    "satellites": 8,
+    "matchDistance": 2.684739,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "04e82644-9584-4127-9beb-705662dab818",
+    "timestamp": "2026-01-25T20:38:07.000Z",
+    "hdop": 0.88,
+    "satellites": 0,
+    "matchDistance": 2.731264,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "63ee8882-6fa5-4e02-9bc5-dd3996afdaf4",
+    "timestamp": "2026-01-25T15:28:43.000Z",
+    "hdop": 92,
+    "satellites": 10,
+    "matchDistance": 1.525522,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "1bdde66a-a613-4917-8fc8-0289283ebd7d",
+    "timestamp": "2026-01-21T21:39:13.000Z",
+    "hdop": 114,
+    "satellites": 6,
+    "matchDistance": 0.398871,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "service_other"
+  },
+  {
+    "sessionId": "5c84573b-cefe-4309-bdee-88934fd43a37",
+    "timestamp": "2026-01-10T14:33:35.000Z",
+    "hdop": 0.67,
+    "satellites": 2,
+    "matchDistance": 1.998651,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "c9364362-44bf-4ee0-87cb-3fb19eb2e8f0",
+    "timestamp": "2026-01-08T13:23:01.000Z",
+    "hdop": 0.85,
+    "satellites": 2,
+    "matchDistance": 1.992917,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "tertiary"
+  },
+  {
+    "sessionId": "daceed3a-5094-4594-82a0-993edc3ec8f6",
+    "timestamp": "2026-01-08T12:47:57.000Z",
+    "hdop": 107,
+    "satellites": 7,
+    "matchDistance": 1.315745,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "tertiary"
+  },
+  {
+    "sessionId": "b94e9cf6-db13-484b-8bf0-394ffe4d35fc",
+    "timestamp": "2026-01-04T19:23:04.000Z",
+    "hdop": 0.79,
+    "satellites": 1,
+    "matchDistance": 5.214141,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "f6692b84-d36e-4903-9ace-9d4156ad4496",
+    "timestamp": "2025-12-31T18:56:56.000Z",
+    "hdop": 3.64,
+    "satellites": 3,
+    "matchDistance": 14.730242,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "60bea91b-0ce8-47b6-aa3f-a36707904df6",
+    "timestamp": "2025-12-25T20:17:15.000Z",
+    "hdop": 76,
+    "satellites": 12,
+    "matchDistance": 1.037526,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "037c894c-0d93-48a7-81c9-1858a74be1d6",
+    "timestamp": "2025-12-25T01:51:03.000Z",
+    "hdop": 15.45,
+    "satellites": 4,
+    "matchDistance": 9.847844,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "caa7d3c5-d837-4669-88df-279340fe761a",
+    "timestamp": "2025-12-18T18:30:49.000Z",
+    "hdop": 111,
+    "satellites": 6,
+    "matchDistance": 1.441239,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "334f5943-3d64-4e8c-9f78-9f174d30b420",
+    "timestamp": "2025-12-14T00:43:10.000Z",
+    "hdop": 105,
+    "satellites": 10,
+    "matchDistance": 3.992474,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "31bda595-396c-4c6f-8c8d-fd751d98ff03",
+    "timestamp": "2025-11-28T19:07:55.000Z",
+    "hdop": 126,
+    "satellites": 8,
+    "matchDistance": 0.21838,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "ade08e8f-ec13-41e9-8cc9-8cfc8bfdcad0",
+    "timestamp": "2025-11-24T11:04:01.000Z",
+    "hdop": 0.71,
+    "satellites": 2,
+    "matchDistance": 3.804893,
+    "matchType": "matched",
+    "ruleApplied": "VALHALLA_EDGE_SPEED_LIMIT",
+    "limitSource": "valhalla",
+    "roadClass": "secondary"
+  }
+]

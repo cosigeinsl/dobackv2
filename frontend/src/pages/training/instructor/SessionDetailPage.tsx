@@ -215,11 +215,19 @@ export const SessionDetailPage: React.FC = () => {
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
                 <Button
+                    variant="outlined"
+                    size="small"
+                    onClick={() => navigate('/training/instructor/students')}
+                    sx={{ minHeight: 44 }}
+                >
+                    Volver
+                </Button>
+                <Button
                     variant="contained"
                     size="small"
                     startIcon={<VisibilityIcon />}
                     onClick={() => navigate(`/training/viewer/${id}`)}
-                    sx={{ minHeight: 36 }}
+                    sx={{ minHeight: 44 }}
                 >
                     Visor sesión
                 </Button>
@@ -229,7 +237,7 @@ export const SessionDetailPage: React.FC = () => {
                     startIcon={pdfLoading ? <CircularProgress size={16} /> : <PictureAsPdfIcon />}
                     onClick={(e) => setExportMenuAnchor(e.currentTarget)}
                     disabled={pdfLoading || summary.trainingStatus === 'INVALIDATED'}
-                    sx={{ minHeight: 36 }}
+                    sx={{ minHeight: 44 }}
                 >
                     {pdfLoading ? 'Generando...' : 'Exportar informe'}
                 </Button>
@@ -255,7 +263,7 @@ export const SessionDetailPage: React.FC = () => {
                         size="small"
                         startIcon={<WarningIcon />}
                         onClick={() => setInvalidateModal(true)}
-                        sx={{ minHeight: 36 }}
+                        sx={{ minHeight: 44 }}
                     >
                         Invalidar
                     </Button>
@@ -267,7 +275,7 @@ export const SessionDetailPage: React.FC = () => {
                         startIcon={<ReplayIcon />}
                         onClick={handleReprocess}
                         disabled={reprocessMutation.isPending}
-                        sx={{ minHeight: 36 }}
+                        sx={{ minHeight: 44 }}
                     >
                         {reprocessMutation.isPending ? '...' : 'Reprocesar'}
                     </Button>
@@ -280,7 +288,7 @@ export const SessionDetailPage: React.FC = () => {
                         startIcon={<CheckCircleIcon />}
                         onClick={handleValidate}
                         disabled={validateMutation.isPending}
-                        sx={{ minHeight: 36 }}
+                        sx={{ minHeight: 44 }}
                     >
                         {validateMutation.isPending ? '...' : 'Validar sesión'}
                     </Button>
@@ -371,7 +379,7 @@ export const SessionDetailPage: React.FC = () => {
                 BackdropProps={{ sx: { bgcolor: 'rgba(0,0,0,0.5)' } }}
             >
                 <DialogTitle><WarningIcon sx={{ verticalAlign: 'middle', mr: 1 }} />Invalidar sesión</DialogTitle>
-                <DialogContent>
+                <DialogContent sx={{ maxHeight: '70vh', overflow: 'auto' }}>
                     <TextField
                         fullWidth
                         label="Motivo (mín. 20 caracteres)"
@@ -400,7 +408,7 @@ export const SessionDetailPage: React.FC = () => {
                         }
                     />
                 </DialogContent>
-                <DialogActions>
+                <DialogActions sx={{ '& .MuiButton-root': { minHeight: 44 } }}>
                     <Button onClick={() => setInvalidateModal(false)}>Cancelar</Button>
                     <Button
                         color="error"

@@ -20,6 +20,15 @@ export const DOMINANT_RATIO_THRESHOLD = 0.7;
 /** Mediana de matchDistance máxima para aplicar override (30 m, alineado con matchQuality.acceptable) */
 export const MEDIAN_MATCH_DISTANCE_THRESHOLD_M = 30;
 
+/** Coste por candidato para scoring unificado (Fase 1: valhalla_edge). Menor = mejor. */
+export function candidateCost(c: SegmentCandidate | null | undefined): number {
+    if (c == null) return 999;
+    let cost = c.matchDistance ?? 999;
+    if (c.matchType === 'extrapolated') cost += 100;
+    else if (c.matchType === 'interpolated') cost += 15;
+    return cost;
+}
+
 function median(values: number[]): number {
     if (values.length === 0) return 0;
     const sorted = [...values].sort((a, b) => a - b);
@@ -157,7 +166,7 @@ export function resolveByConsistency(
     }
 
     const naturalCandidate = candidates.reduce((best, c) =>
-        c.matchDistance < best.matchDistance ? c : best
+        candidateCost(c) < candidateCost(best) ? c : best
     );
 
     if (naturalCandidate.speedLimit === windowConsistency.dominantSpeedLimit) {
@@ -174,8 +183,10 @@ export function resolveByConsistency(
         (c) => c.speedLimit === windowConsistency.dominantSpeedLimit
     );
 
-    const dominantCloser = dominantInSpatial != null && dominantInSpatial.matchDistance < naturalCandidate.matchDistance;
-    const wayIdOutlier = naturalCandidate.source === 'valhalla_way' && dominantInSpatial != null && dominantInSpatial.matchDistance < 50;
+    const dominantCloser = dominantInSpatial != null && candidateCost(dominantInSpatial) < candidateCost(naturalCandidate);
+    const wayIdOutlier = (naturalCandidate.source === 'valhalla_way' || naturalCandidate.source === 'valhalla_edge') &&
+        dominantInSpatial != null &&
+        dominantInSpatial.matchDistance < 50;
     const canOverride =
         windowConsistency.dominantRatio >= DOMINANT_RATIO_THRESHOLD &&
         windowConsistency.medianMatchDistance <= MEDIAN_MATCH_DISTANCE_THRESHOLD_M &&

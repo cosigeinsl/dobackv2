@@ -271,9 +271,15 @@ export const TrainingSessionViewer: React.FC = () => {
     return (
         <Box sx={{ px: 0, py: 2, width: '100%', maxWidth: 'none', display: 'flex', flexDirection: 'column', bgcolor: '#faf9f8', boxSizing: 'border-box', borderRadius: 0 }}>
             <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexShrink: 0 }}>
-                <IconButton size="small" onClick={() => navigate('/training/instructor/students')} aria-label="Volver">
-                    <ArrowBackIcon />
-                </IconButton>
+                <Button
+                    size="small"
+                    variant="outlined"
+                    startIcon={<ArrowBackIcon />}
+                    onClick={() => navigate('/training/instructor/students')}
+                    sx={{ minHeight: 44, borderRadius: 0, textTransform: 'none' }}
+                >
+                    Volver
+                </Button>
                 <Typography variant="h6" fontWeight={600}>
                     Visor — {metrics?.trainingRouteCode || metrics?.trainingRouteName || sessionId}
                 </Typography>
@@ -288,7 +294,7 @@ export const TrainingSessionViewer: React.FC = () => {
                     startIcon={<PictureAsPdfIcon />}
                     onClick={handleExportPDF}
                     disabled={exportLoading || metrics?.trainingStatus === 'INVALIDATED'}
-                    sx={{ ml: 'auto', minHeight: 36, ...designTokens.btnPrimary, fontWeight: 600 }}
+                    sx={{ ml: 'auto', minHeight: 44, ...designTokens.btnPrimary, fontWeight: 600 }}
                 >
                     {exportLoading ? '...' : 'Exportar PDF'}
                 </Button>

@@ -39,16 +39,24 @@ cd backend
 npm run import:from-production
 ```
 
-### 4. Orden de import (para no romper FKs)
+### 4. Orden de import (el script lo hace automáticamente)
 
-1. Organization, Vehicle, User (si no existen)
-2. conductores (si Session.conductorId viene relleno)
-3. Session
-4. GpsMeasurement (batches por semana)
-5. RotativoMeasurement (batches)
-6. StabilityMeasurement (batches)
-7. stability_events
-8. speed_violations (o regenerar con `npm run regenerar:violaciones`)
+1. Session
+2. GpsMeasurement (batches por semana)
+3. RotativoMeasurement (batches)
+4. StabilityMeasurement (batches)
+
+Tras importar, ejecutar el script de regeneración (recomendado):
+```powershell
+.\scripts\post-import-regenerar.ps1 -OrgId "<orgId>" -Concurrency 2
+```
+
+O manualmente desde `backend/`:
+- `npm run preflight:org -- <orgId>`
+- `npm run regenerar:datos-sesiones -- <orgId> --force --skip-violations`
+- `npm run regenerar:violaciones -- <orgId> --concurrency 2`
+- `npm run recalcular:kpis -- <orgId>`
+- `npm run postcheck:org -- <orgId>`
 
 ### 5. Bulk mode para acelerar (antes de batches)
 
@@ -95,5 +103,5 @@ Repetir semana a semana.
 
 ## Tras importar
 
-1. Re-ejecutar regeneración de violaciones: `npm run regenerar:violaciones`
+1. Ejecutar regeneración completa: `.\scripts\post-import-regenerar.ps1 -OrgId "<orgId>"`
 2. Verificar: `SELECT COUNT(*) FROM "Session";`
