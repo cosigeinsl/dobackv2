@@ -162,7 +162,35 @@ const envSchema = z.object({
     ENABLE_QUERY_LOGGING: z
         .string()
         .transform((val) => val === 'true')
-        .default('true')
+        .default('true'),
+
+    // Training module (login por identifier sin RFID, solo dev/staging)
+    TRAINING_DEV_LOGIN: z
+        .string()
+        .default('false')
+        .transform((val) => val === 'true'),
+
+    // Training correlación y validación
+    TRAINING_TIME_TOLERANCE_MINUTES: z.string().default('5').transform(Number),
+    TRAINING_ENGINE_ACTIVE_MINUTES: z.string().default('10').transform(Number),
+    TRAINING_MIN_DISTANCE_METERS: z.string().default('500').transform(Number),
+    /** Segundos aproximados por violación de velocidad (duración estimada cuando no hay timestamps consecutivos) */
+    TRAINING_SPEED_VIOLATION_AVG_SECONDS: z.string().default('5').transform(Number),
+
+    // Training admin re-pair kiosk (PIN obligatorio para repair)
+    TRAINING_ADMIN_PIN: z.string().optional(),
+
+    // Valhalla map-matching (docs/valhalla-setup.md)
+    VALHALLA_URL: z.string().optional().default('http://localhost:8002'),
+    ENABLE_VALHALLA_MAP_MATCHING: z
+        .string()
+        .optional()
+        .default('false')
+        .transform((val) => val === 'true'),
+    DEBUG_VALHALLA: z.string().optional().default('false').transform((val) => val === 'true'),
+
+    // OSM/Valhalla graph version - cambiar para invalidar cache al reimportar tiles
+    OSM_GRAPH_VERSION: z.string().optional().default('2026-02')
 });
 
 const parseEnv = () => {
@@ -390,6 +418,17 @@ const backendConfig = {
     queryLogging: env.ENABLE_QUERY_LOGGING
 };
 
+// Configuración de Training
+const trainingConfig = {
+    devLoginEnabled: env.TRAINING_DEV_LOGIN,
+    timeToleranceMinutes: env.TRAINING_TIME_TOLERANCE_MINUTES,
+    engineActiveMinutes: env.TRAINING_ENGINE_ACTIVE_MINUTES,
+    minDistanceMeters: env.TRAINING_MIN_DISTANCE_METERS,
+    /** Segundos aproximados por violación de velocidad (duración estimada; ver docs/training) */
+    speedViolationAvgSeconds: env.TRAINING_SPEED_VIOLATION_AVG_SECONDS,
+    adminPin: env.TRAINING_ADMIN_PIN ?? ''
+};
+
 // Exportar configuración
 export const config = {
     app: appConfig,
@@ -420,7 +459,14 @@ export const config = {
     featureFlags: featureFlagsConfig,
     migrations: migrationsConfig,
     frontend: frontendConfig,
-    backend: backendConfig
+    backend: backendConfig,
+    training: trainingConfig,
+    valhalla: {
+        url: env.VALHALLA_URL ?? 'http://localhost:8002',
+        enabled: env.ENABLE_VALHALLA_MAP_MATCHING,
+        debug: env.DEBUG_VALHALLA,
+        osmGraphVersion: env.OSM_GRAPH_VERSION ?? '2026-02'
+    }
 } as const;
 
 export default config;

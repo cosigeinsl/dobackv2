@@ -5,7 +5,7 @@ import { authenticate } from '../middleware/auth';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { requireOrg } from '../middleware/requireOrg';
 import { mapDataCache } from '../services/CacheService';
-import { tomtomSpeedLimitsService } from '../services/TomTomSpeedLimitsService';
+import { localSpeedLimitService } from '../services/LocalSpeedLimitService';
 import { logger } from '../utils/logger';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import {
@@ -2010,27 +2010,12 @@ router.get('/critical-points', authenticate, requireOrg, unifiedCacheMiddleware,
 
                     if (e.lat && e.lon && eventSpeed && eventSpeed > 0) {
                         try {
-                            const limitInfo = await tomtomSpeedLimitsService.obtenerLimiteVelocidad(e.lat, e.lon);
+                            const limitInfo = await localSpeedLimitService.obtenerLimiteVelocidad(
+                                e.lat,
+                                e.lon,
+                                eventSpeed
+                            );
                             speedLimit = limitInfo.speedLimit || 0;
-
-                            // ✅ Si no hay límite de TomTom, usar fallback según tipo de vía
-                            if (!speedLimit || speedLimit <= 0) {
-                                // Detectar tipo de vía por velocidad
-                                const inPark = false; // TODO: implementar detección de parque
-                                let roadType: 'urban' | 'interurban' | 'highway' = 'urban';
-                                if (eventSpeed > 100) roadType = 'highway';
-                                else if (eventSpeed > 70) roadType = 'interurban';
-
-                                // Límites DGT para vehículos de emergencia
-                                const rotativoOn = e.rotativoState === 1;
-                                if (inPark) {
-                                    speedLimit = 20;
-                                } else if (rotativoOn) {
-                                    speedLimit = roadType === 'highway' ? 140 : roadType === 'interurban' ? 120 : 80;
-                                } else {
-                                    speedLimit = roadType === 'highway' ? 120 : roadType === 'interurban' ? 90 : 50;
-                                }
-                            }
 
                             // ✅ Calcular exceso de velocidad
                             if (speedLimit > 0 && eventSpeed > speedLimit) {

@@ -1,0 +1,328 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Dialog from '@mui/material/Dialog';
+import DialogActions from '@mui/material/DialogActions';
+import DialogContent from '@mui/material/DialogContent';
+import DialogTitle from '@mui/material/DialogTitle';
+import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
+import Table from '@mui/material/Table';
+import TableBody from '@mui/material/TableBody';
+import TableCell from '@mui/material/TableCell';
+import TableContainer from '@mui/material/TableContainer';
+import TableHead from '@mui/material/TableHead';
+import TableRow from '@mui/material/TableRow';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import AddIcon from '@mui/icons-material/Add';
+import DeleteIcon from '@mui/icons-material/Delete';
+import EditIcon from '@mui/icons-material/Edit';
+import { toast } from 'react-hot-toast';
+import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { designTokens } from '../designTokens';
+
+
+interface Route {
+    id: string;
+    code: string;
+    name: string;
+    order: number;
+    active: boolean;
+    routeUrl?: string | null;
+    geometry?: { type: string; coordinates: [number, number][] };
+    vehicleId?: string | null;
+    vehicle?: { id: string; identifier: string; name: string } | null;
+}
+
+export const AdminRoutesPage: React.FC = () => {
+    const { token, user } = useTrainingAuth();
+    const navigate = useNavigate();
+    const [routes, setRoutes] = useState<Route[]>([]);
+    const [vehicles, setVehicles] = useState<Array<{ id: string; identifier: string; name: string }>>([]);
+    const [loading, setLoading] = useState(true);
+    const [dialogOpen, setDialogOpen] = useState(false);
+    const [editing, setEditing] = useState<Route | null>(null);
+    const [form, setForm] = useState({ code: '', name: '', description: '', order: 0, vehicleId: '', routeUrl: '', kmzBase64: '' as string });
+    const [saving, setSaving] = useState(false);
+
+    useEffect(() => {
+        if (!user) return;
+        if (user.role !== 'ADMIN_TRAINING') {
+            navigate('/training/instructor/students', { replace: true });
+        }
+    }, [user, navigate]);
+
+    const fetchData = useCallback(async () => {
+        if (!token) return;
+        setLoading(true);
+        try {
+            const [routesRes, vehiclesRes] = await Promise.all([
+                fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token) }),
+                fetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token) }),
+            ]);
+            if (routesRes.ok) {
+                const d = await routesRes.json();
+                setRoutes((d.routes || []) as Route[]);
+            }
+            if (vehiclesRes.ok) {
+                const d = await vehiclesRes.json();
+                setVehicles(d.vehicles || []);
+            }
+        } catch {
+            setRoutes([]);
+            setVehicles([]);
+        } finally {
+            setLoading(false);
+        }
+    }, [token]);
+
+    useEffect(() => {
+        fetchData();
+    }, [fetchData]);
+
+    const handleOpenCreate = () => {
+        setEditing(null);
+        setForm({ code: '', name: '', description: '', order: routes.length, vehicleId: '', routeUrl: '', kmzBase64: '' });
+        setDialogOpen(true);
+    };
+
+    const handleOpenEdit = (r: Route) => {
+        setEditing(r);
+        setForm({
+            code: r.code,
+            name: r.name,
+            description: '',
+            order: r.order,
+            vehicleId: r.vehicleId ?? r.vehicle?.id ?? '',
+            routeUrl: r.routeUrl ?? '',
+            kmzBase64: '',
+        });
+        setDialogOpen(true);
+    };
+
+    const handleKmzChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+            const result = reader.result as string;
+            const base64 = result.includes(',') ? result.split(',')[1] : result;
+            setForm((f) => ({ ...f, kmzBase64: base64 || '' }));
+        };
+        reader.readAsDataURL(file);
+    };
+
+    const handleSave = async () => {
+        if (!token || !form.code.trim() || !form.name.trim()) return;
+        setSaving(true);
+        try {
+            const body = {
+                code: form.code.trim(),
+                name: form.name.trim(),
+                description: form.description.trim() || undefined,
+                order: form.order,
+                vehicleId: form.vehicleId?.trim() || undefined,
+                routeUrl: form.routeUrl.trim() || undefined,
+                ...(form.kmzBase64 ? { kmzBase64: form.kmzBase64 } : {}),
+            };
+            if (editing) {
+                const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(editing.id), {
+                    method: 'PUT',
+                    headers: createTrainingAuthHeaders(token),
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    toast.success('Ruta actualizada');
+                    setDialogOpen(false);
+                    fetchData();
+                } else {
+                    toast.error(data.error || 'Error al actualizar');
+                }
+            } else {
+                const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, {
+                    method: 'POST',
+                    headers: createTrainingAuthHeaders(token),
+                    body: JSON.stringify(body),
+                });
+                const data = await res.json();
+                if (res.ok) {
+                    toast.success('Ruta creada');
+                    setDialogOpen(false);
+                    fetchData();
+                } else {
+                    toast.error(data.error || 'Error al crear');
+                }
+            }
+        } catch {
+            toast.error('Error de conexión');
+        } finally {
+            setSaving(false);
+        }
+    };
+
+    const handleDelete = async (id: string) => {
+        if (!token || !confirm('¿Está seguro de eliminar esta ruta?')) return;
+        try {
+            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(id), {
+                method: 'DELETE',
+                headers: createTrainingAuthHeaders(token),
+            });
+            if (res.ok) {
+                toast.success('Ruta eliminada');
+                fetchData();
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'Error al eliminar');
+            }
+        } catch {
+            toast.error('Error de conexión');
+        }
+    };
+
+    return (
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            {!loading && routes.length > 0 && (
+                <Box sx={{ flexShrink: 0, py: 0.25, display: 'flex', justifyContent: 'flex-end' }}>
+                    <Button size="small" variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={handleOpenCreate}
+                        sx={{ minHeight: 24, py: 0.25, px: 0.75, fontSize: '0.75rem', borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}>
+                        Crear ruta
+                    </Button>
+                </Box>
+            )}
+            {loading ? (
+                <Box className="training-body-full" sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <Typography variant="body2" color="text.secondary">Cargando...</Typography>
+                </Box>
+            ) : routes.length === 0 ? (
+                <Box className="training-body-full" sx={{ flex: 1, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Box sx={{ textAlign: 'center', ...designTokens.paper, p: 4 }}>
+                        <Typography variant="body1" color="text.secondary" gutterBottom>
+                            No hay rutas de formación configuradas
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Crea la primera ruta para que los alumnos puedan iniciar sesiones
+                        </Typography>
+                        <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} sx={{ borderRadius: 0, ...designTokens.btnPrimary }}>
+                            Crear ruta
+                        </Button>
+                    </Box>
+                </Box>
+            ) : (
+                <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', ...designTokens.paper, bgcolor: '#ffffff' }}>
+                    <Table size="small" sx={{ width: '100%' }}>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell sx={designTokens.tableHeader}>Código</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Nombre</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Orden</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Vehículo</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Activa</TableCell>
+                                <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
+                            </TableRow>
+                        </TableHead>
+                        <TableBody>
+                                {routes.map((r) => (
+                                <TableRow key={r.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
+                                    <TableCell sx={{ py: 1, px: 2 }}>{r.code}</TableCell>
+                                    <TableCell sx={{ py: 1, px: 2 }}>{r.name}</TableCell>
+                                    <TableCell sx={{ py: 1, px: 2 }}>{r.order}</TableCell>
+                                    <TableCell sx={{ py: 1, px: 2 }}>{r.vehicle?.name || r.vehicle?.identifier || '—'}</TableCell>
+                                    <TableCell sx={{ py: 1, px: 2 }}>{r.active ? 'Sí' : 'No'}</TableCell>
+                                    <TableCell align="right" sx={{ py: 1, px: 2 }}>
+                                        <IconButton size="small" onClick={() => handleOpenEdit(r)} aria-label="Editar">
+                                            <EditIcon fontSize="small" />
+                                        </IconButton>
+                                        <IconButton size="small" onClick={() => handleDelete(r.id)} aria-label="Eliminar" sx={{ color: 'error.main' }}>
+                                            <DeleteIcon fontSize="small" />
+                                        </IconButton>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
+            )}
+
+            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>
+                <DialogTitle sx={{ fontFamily: designTokens.typography.fontFamily, fontWeight: 600 }}>{editing ? 'Editar ruta' : 'Crear ruta'}</DialogTitle>
+                <DialogContent>
+                    <TextField
+                        fullWidth
+                        label="Código"
+                        value={form.code}
+                        onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+                        sx={{ mt: 1 }}
+                    />
+                    <TextField
+                        fullWidth
+                        label="Nombre"
+                        value={form.name}
+                        onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                        sx={{ mt: 2 }}
+                    />
+                    <TextField
+                        fullWidth
+                        label="Descripción"
+                        value={form.description}
+                        onChange={(e) => setForm((f) => ({ ...f, description: e.target.value }))}
+                        sx={{ mt: 2 }}
+                    />
+                    <TextField
+                        fullWidth
+                        type="number"
+                        label="Orden"
+                        value={form.order}
+                        onChange={(e) => setForm((f) => ({ ...f, order: parseInt(e.target.value, 10) || 0 }))}
+                        sx={{ mt: 2 }}
+                    />
+                    <FormControl fullWidth sx={{ mt: 2 }}>
+                        <InputLabel>Vehículo asignado</InputLabel>
+                        <Select
+                            value={form.vehicleId}
+                            label="Vehículo asignado"
+                            onChange={(e) => setForm((f) => ({ ...f, vehicleId: e.target.value }))}
+                        >
+                            <MenuItem value="">— Sin asignar —</MenuItem>
+                            {vehicles.map((v) => (
+                                <MenuItem key={v.id} value={v.id}>
+                                    {v.name || v.identifier}
+                                </MenuItem>
+                            ))}
+                        </Select>
+                    </FormControl>
+                    <TextField
+                        fullWidth
+                        label="URL navegación (Google Maps / MyMaps)"
+                        placeholder="https://maps.google.com/..."
+                        value={form.routeUrl}
+                        onChange={(e) => setForm((f) => ({ ...f, routeUrl: e.target.value }))}
+                        sx={{ mt: 2 }}
+                    />
+                    <Box sx={{ mt: 2 }}>
+                        <Typography variant="body2" color="text.secondary" gutterBottom>
+                            Archivo KMZ (opcional)
+                        </Typography>
+                        <Button variant="outlined" component="label" size="small" fullWidth>
+                            {form.kmzBase64 ? 'KMZ seleccionado' : 'Seleccionar KMZ'}
+                            <input type="file" accept=".kmz" hidden onChange={handleKmzChange} />
+                        </Button>
+                    </Box>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setDialogOpen(false)} sx={{ borderRadius: 0 }}>Cancelar</Button>
+                    <Button variant="contained" onClick={handleSave} disabled={saving || !form.code.trim() || !form.name.trim()} sx={{ ...designTokens.btnPrimary, borderRadius: 2 }}>
+                        {saving ? 'Guardando...' : 'Guardar'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+        </Box>
+    );
+};

@@ -76,6 +76,26 @@ export const apiLimiter = rateLimit({
     legacyHeaders: false
 });
 
+/** Límite para auth Training (kiosk start, RFID, dev-login) — protección brute force */
+const trainingAuthLimiterMiddleware = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    max: 30, // 30 intentos por ventana (kiosk puede tener varios usuarios)
+    message: { error: 'Demasiados intentos de acceso. Intente más tarde.' },
+    ...({ trustProxy: true } as Record<string, unknown>),
+    keyGenerator: (req) => req.ip || req.socket.remoteAddress || 'unknown',
+    handler: (req, res, _next, options) => {
+        logger.warn('Training auth rate limit exceeded', { ip: req.ip, path: req.path });
+        res.status(429).json(options.message);
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+export const trainingAuthLimiter: express.RequestHandler = (req, res, next) => {
+    if (process.env.NODE_ENV === 'development') return next();
+    return trainingAuthLimiterMiddleware(req, res, next);
+};
+
 export const webhookLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minuto
     max: 60, // límite de 60 peticiones por minuto

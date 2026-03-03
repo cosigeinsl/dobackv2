@@ -1,0 +1,221 @@
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
+import Paper from '@mui/material/Paper';
+import TextField from '@mui/material/TextField';
+import Typography from '@mui/material/Typography';
+import Alert from '@mui/material/Alert';
+import BadgeIcon from '@mui/icons-material/Badge';
+import CreditCardIcon from '@mui/icons-material/CreditCard';
+import InputAdornment from '@mui/material/InputAdornment';
+import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
+import { TRAINING_ENDPOINTS } from '../../config/api';
+import { designTokens } from './designTokens';
+
+const DEV_LOGIN_ENABLED = import.meta.env.VITE_TRAINING_DEV_LOGIN === 'true';
+const KIOSK_CODE = import.meta.env.VITE_TRAINING_KIOSK_CODE?.trim() || '';
+
+export const KioskPage: React.FC = () => {
+    const { loginRfid, loginDev, setKioskInfo, isAuthenticated, user, kioskCode } = useTrainingAuth();
+    const navigate = useNavigate();
+    const [uid, setUid] = useState('');
+    const [devIdentifier, setDevIdentifier] = useState('');
+    const [showDevMode, setShowDevMode] = useState(false);
+    const [error, setError] = useState('');
+    const [kioskReady, setKioskReady] = useState(!KIOSK_CODE);
+    const inputRef = useRef<HTMLInputElement>(null);
+
+    useEffect(() => {
+        if (!KIOSK_CODE) {
+            setKioskReady(true);
+            return;
+        }
+        let cancelled = false;
+        fetch(TRAINING_ENDPOINTS.AUTH_START, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ kioskCode: KIOSK_CODE }),
+        })
+            .then((res) => res.json())
+            .then((data) => {
+                if (cancelled) return;
+                if (data.vehicleId && data.kioskCode) {
+                    setKioskInfo(data.vehicleId, data.kioskCode);
+                }
+                setKioskReady(true);
+            })
+            .catch(() => {
+                if (!cancelled) setKioskReady(true);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [KIOSK_CODE, setKioskInfo]);
+
+    useEffect(() => {
+        if (isAuthenticated && user) {
+            if (user.role === 'ALUMNO') {
+                navigate('/training/student');
+            } else if (user.role === 'INSTRUCTOR' || user.role === 'ADMIN_TRAINING') {
+                navigate('/training/instructor/students');
+            } else {
+                navigate('/training/student');
+            }
+        }
+    }, [isAuthenticated, user, navigate]);
+
+    const handleUidSubmit = useCallback(async () => {
+        if (!uid.trim()) return;
+        setError('');
+        const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
+        const result = await loginRfid(uid.trim(), kioskCodeToSend);
+        if (result.ok) {
+            setUid('');
+        } else {
+            setError(result.error || 'Error');
+        }
+    }, [uid, loginRfid, KIOSK_CODE, kioskCode]);
+
+    useEffect(() => {
+        if (uid.endsWith('\n') || (uid.length > 5 && uid.includes('\n'))) {
+            const clean = uid.replace(/\n/g, '').trim();
+            if (clean) {
+                setUid(clean);
+                const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
+                loginRfid(clean, kioskCodeToSend).then((r) => {
+                    if (!r.ok) setError(r.error || 'Error');
+                    setUid('');
+                });
+            }
+        }
+    }, [uid, loginRfid, KIOSK_CODE, kioskCode]);
+
+    const handleDevSubmit = useCallback(async () => {
+        if (!devIdentifier.trim()) return;
+        setError('');
+        const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
+        const result = await loginDev(devIdentifier.trim(), kioskCodeToSend);
+        if (result.ok) {
+            setDevIdentifier('');
+        } else {
+            setError(result.error || 'Error');
+        }
+    }, [devIdentifier, loginDev, KIOSK_CODE, kioskCode]);
+
+    if (!kioskReady && KIOSK_CODE) {
+        return (
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: '60vh' }}>
+                <Typography color="text.secondary">Verificando kiosk...</Typography>
+            </Box>
+        );
+    }
+
+    return (
+        <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto', p: 2 }}>
+        <Paper
+            elevation={0}
+            sx={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'center',
+                justifyContent: 'center',
+                minHeight: '50vh',
+                maxWidth: { xs: 400, sm: 440 },
+                mx: 'auto',
+                p: 4,
+                borderRadius: 0,
+                boxShadow: designTokens.shadows.lg,
+                border: '1px solid rgba(13,71,161,0.12)',
+                background: 'linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)',
+            }}
+        >
+            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1 }}>
+                <BadgeIcon sx={{ fontSize: 32, color: 'primary.main' }} />
+                <Typography variant="h5" fontWeight={600}>
+                    Identificación
+                </Typography>
+            </Box>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                Pase la tarjeta RFID o use el modo pruebas
+            </Typography>
+
+            <TextField
+                inputRef={inputRef}
+                type="text"
+                autoComplete="off"
+                value={uid}
+                onChange={(e) => setUid(e.target.value)}
+                onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleUidSubmit();
+                    }
+                }}
+                placeholder="Pase la tarjeta o introduzca UID"
+                InputProps={{
+                    startAdornment: (
+                        <InputAdornment position="start">
+                            <CreditCardIcon sx={{ color: 'action.active' }} />
+                        </InputAdornment>
+                    ),
+                }}
+                sx={{
+                    width: '100%',
+                    mb: 2,
+                    '& .MuiOutlinedInput-root': {
+                        bgcolor: 'background.paper',
+                        borderRadius: 0,
+                        '&:hover fieldset': { borderColor: '#0d47a1' },
+                        '&.Mui-focused fieldset': { borderWidth: 2, borderColor: '#0d47a1' },
+                    },
+                    '& input': { textAlign: 'center', fontSize: '1.1rem', py: 1.5 },
+                }}
+                inputProps={{
+                    'aria-label': 'UID de tarjeta RFID',
+                    style: { minHeight: 48 },
+                }}
+            />
+
+            {error && (
+                <Alert severity="error" sx={{ width: '100%', mb: 2 }}>
+                    {error}
+                </Alert>
+            )}
+
+            {DEV_LOGIN_ENABLED && (
+                <Box sx={{ mt: 2, width: '100%' }}>
+                    <Button
+                        variant="outlined"
+                        color="inherit"
+                        onClick={() => setShowDevMode(!showDevMode)}
+                        sx={{ mb: 1, minHeight: 40, borderRadius: 0, textTransform: 'none', fontWeight: 500, color: 'text.secondary' }}
+                    >
+                        Modo pruebas
+                    </Button>
+                    {showDevMode && (
+                        <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', mt: 1 }}>
+                            <TextField
+                                size="small"
+                                placeholder="Identifier (ej. 167)"
+                                value={devIdentifier}
+                                onChange={(e) => setDevIdentifier(e.target.value)}
+                                onKeyDown={(e) => e.key === 'Enter' && handleDevSubmit()}
+                                sx={{ flex: 1 }}
+                                inputProps={{ style: { minHeight: 44 } }}
+                            />
+                            <Button
+                                variant="contained"
+                                onClick={handleDevSubmit}
+                                sx={{ minHeight: 44, borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}
+                            >
+                                Entrar
+                            </Button>
+                        </Box>
+                    )}
+                </Box>
+            )}
+        </Paper>
+        </Box>
+    );
+};

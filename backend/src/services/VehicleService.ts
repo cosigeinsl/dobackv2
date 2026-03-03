@@ -58,6 +58,12 @@ export class VehicleService {
     }
 
     async deleteVehicle(id: string): Promise<void> {
+        const sessionCount = await prisma.session.count({ where: { vehicleId: id } });
+        if (sessionCount > 0) {
+            throw new Error(
+                `Root delete blocked: Vehicle has ${sessionCount} sessions. Use deactivate or clean sessions first.`
+            );
+        }
         await prisma.vehicle.delete({
             where: { id }
         });

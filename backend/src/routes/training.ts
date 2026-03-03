@@ -1,0 +1,89 @@
+import multer from 'multer';
+import { Router } from 'express';
+import { config } from '../config/env';
+import { trainingAuthLimiter } from '../middleware/rateLimit';
+import { trainingAuth, requireTrainingRole } from '../middleware/trainingAuth';
+import * as authController from '../controllers/training/authController';
+import * as uploadController from '../controllers/training/uploadController';
+import * as studentController from '../controllers/training/studentController';
+import * as instructorController from '../controllers/training/instructorController';
+import * as adminController from '../controllers/training/adminController';
+import * as sessionDataController from '../controllers/training/sessionDataController';
+
+const router = Router();
+
+// Health (público)
+router.get('/health', authController.health);
+
+// Auth (rate limited para protección brute force)
+router.post('/auth/start', trainingAuthLimiter, authController.kioskStart); // público: kioskCode → vehicleId + orgId
+router.post('/auth/rfid', trainingAuthLimiter, authController.rfidLogin);
+
+// Dev login: solo montar si TRAINING_DEV_LOGIN=true
+if (config.training.devLoginEnabled) {
+    router.post('/auth/dev-login', trainingAuthLimiter, authController.devLogin);
+}
+
+// Rutas protegidas
+router.get('/me', trainingAuth, authController.me);
+
+// Student (ALUMNO)
+router.get('/student/routes', trainingAuth, requireTrainingRole('ALUMNO'), studentController.getRoutes);
+router.post('/student/sessions/start', trainingAuth, requireTrainingRole('ALUMNO'), studentController.startSession);
+router.post('/student/sessions/:id/finish', trainingAuth, requireTrainingRole('ALUMNO'), studentController.finishSession);
+
+// Session data for viewer/comparator (INSTRUCTOR, ADMIN_TRAINING)
+router.get('/sessions/:id/gps-track', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), sessionDataController.getGpsTrack);
+router.get('/sessions/:id/metrics', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), sessionDataController.getMetrics);
+router.get('/sessions/:id/events', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), sessionDataController.getSessionEvents);
+
+// Instructor (INSTRUCTOR, ADMIN_TRAINING)
+router.get('/instructor/students', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.getStudents);
+router.get('/instructor/students/:id', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.getStudentDetail);
+router.get('/instructor/sessions', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.getSessionsList);
+router.get('/instructor/sessions/:id/summary', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.getSessionSummary);
+router.get('/instructor/sessions/:id/exam-result', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.getExamResult);
+router.post('/instructor/sessions/:id/pdf', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.generateSessionPDF);
+router.get('/instructor/sessions/:id/pdf/download', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.downloadSessionPDF);
+router.post('/instructor/sessions/:id/invalidate', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.invalidateSession);
+
+// Admin (ADMIN_TRAINING only)
+router.get('/admin/vehicles', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getVehicles);
+router.get('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getKiosks);
+router.post('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createKiosk);
+router.put('/admin/kiosks/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateKiosk);
+router.post('/admin/kiosks/:id/repair', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.repairKiosk);
+router.get('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getRoutes);
+router.post('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createRoute);
+router.put('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateRoute);
+router.delete('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.deleteRoute);
+router.get('/admin/users', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getUsers);
+router.put('/admin/users/:id/vehicle', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateUserVehicle);
+router.get('/admin/rfid', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getRfid);
+router.post('/admin/rfid', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createRfid);
+router.delete('/admin/rfid/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.deleteRfid);
+router.get('/admin/sessions/unassigned', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getUnassignedSessions);
+router.post('/admin/sessions/:id/assign', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.assignSession);
+router.post('/admin/sessions/:id/reprocess', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.reprocessSession);
+router.post('/admin/sessions/:id/validate', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.validateSession);
+router.get('/admin/audit-log', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getAuditLog);
+router.get('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getExamConfig);
+router.put('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.upsertExamConfig);
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 100 * 1024 * 1024, files: 20 },
+});
+router.post(
+    '/admin/upload',
+    trainingAuth,
+    requireTrainingRole('ADMIN_TRAINING'),
+    upload.fields([
+        { name: 'GPS', maxCount: 20 },
+        { name: 'ESTABILIDAD', maxCount: 20 },
+        { name: 'ROTATIVO', maxCount: 20 },
+    ]),
+    uploadController.uploadFiles
+);
+
+export default router;

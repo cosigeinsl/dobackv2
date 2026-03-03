@@ -1,0 +1,281 @@
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { API_CONFIG, TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
+import { logger } from '../utils/logger';
+
+const TRAINING_TOKEN_KEY = 'training_token';
+const TRAINING_USER_KEY = 'training_user';
+const TRAINING_KIOSK_VEHICLE_KEY = 'training_kiosk_vehicle';
+const TRAINING_KIOSK_CODE_KEY = 'training_kiosk_code';
+
+export type TrainingRole = 'ALUMNO' | 'INSTRUCTOR' | 'ADMIN_TRAINING';
+
+export interface TrainingUser {
+    id: string;
+    role: TrainingRole;
+    organizationId: string;
+    identifier: string;
+    displayName: string;
+}
+
+export interface TrainingRoute {
+    id: string;
+    code: string;
+    name: string;
+    order: number;
+}
+
+interface ActiveSession {
+    sessionId: string;
+    routeId: string;
+}
+
+interface TrainingAuthState {
+    user: TrainingUser | null;
+    token: string | null;
+    isAuthenticated: boolean;
+    isLoading: boolean;
+    activeSession: ActiveSession | null;
+    kioskVehicleId: string | null;
+    kioskCode: string | null;
+}
+
+interface TrainingAuthContextType extends TrainingAuthState {
+    loginRfid: (uid: string, kioskCode?: string) => Promise<{ ok: boolean; error?: string }>;
+    loginDev: (identifier: string, kioskCode?: string) => Promise<{ ok: boolean; error?: string }>;
+    logout: () => void;
+    refreshMe: () => Promise<void>;
+    setKioskInfo: (vehicleId: string, kioskCode: string) => void;
+}
+
+const TrainingAuthContext = createContext<TrainingAuthContextType | undefined>(undefined);
+
+export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    const [state, setState] = useState<TrainingAuthState>({
+        user: null,
+        token: null,
+        isAuthenticated: false,
+        isLoading: true,
+        activeSession: null,
+        kioskVehicleId: null,
+        kioskCode: null,
+    });
+
+    const loadFromStorage = useCallback(() => {
+        try {
+            const token = localStorage.getItem(TRAINING_TOKEN_KEY);
+            const userStr = localStorage.getItem(TRAINING_USER_KEY);
+            const kioskVehicleId = localStorage.getItem(TRAINING_KIOSK_VEHICLE_KEY);
+            const kioskCode = localStorage.getItem(TRAINING_KIOSK_CODE_KEY);
+            if (token && userStr) {
+                const user = JSON.parse(userStr) as TrainingUser;
+                setState({
+                    user,
+                    token,
+                    isAuthenticated: true,
+                    isLoading: false,
+                    activeSession: null,
+                    kioskVehicleId,
+                    kioskCode,
+                });
+                return;
+            }
+        } catch {
+            // ignore
+        }
+        setState({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isLoading: false,
+            activeSession: null,
+            kioskVehicleId: localStorage.getItem(TRAINING_KIOSK_VEHICLE_KEY),
+            kioskCode: localStorage.getItem(TRAINING_KIOSK_CODE_KEY),
+        });
+    }, []);
+
+    useEffect(() => {
+        loadFromStorage();
+    }, [loadFromStorage]);
+
+    const fetchActiveSession = useCallback(async () => {
+        const token = localStorage.getItem(TRAINING_TOKEN_KEY);
+        const userStr = localStorage.getItem(TRAINING_USER_KEY);
+        if (!token || !userStr) return;
+        try {
+            const user = JSON.parse(userStr) as TrainingUser;
+            if (user.role !== 'ALUMNO') {
+                setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
+                return;
+            }
+            const res = await trainingFetch(TRAINING_ENDPOINTS.STUDENT_ROUTES, {
+                headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
+            });
+            if (!res.ok) return;
+            const data = await res.json();
+            const routes = data.routes ?? [];
+            const running = routes.find((r: { trainingStatus: string }) => r.trainingStatus === 'RUNNING');
+            if (running?.sessionId && running?.id) {
+                setState((prev) => ({
+                    ...prev,
+                    activeSession: { sessionId: running.sessionId, routeId: running.id },
+                }));
+            } else {
+                setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
+            }
+        } catch {
+            // ignore
+        }
+    }, []);
+
+    useEffect(() => {
+        if (state.user?.role === 'ALUMNO' && state.token) {
+            fetchActiveSession();
+            const interval = setInterval(fetchActiveSession, 15000);
+            return () => clearInterval(interval);
+        } else {
+            setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
+        }
+    }, [state.user?.role, state.token, fetchActiveSession]);
+
+    const refreshMe = useCallback(async () => {
+        const token = localStorage.getItem(TRAINING_TOKEN_KEY);
+        if (!token) return;
+        try {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ME, {
+                headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.AUTH,
+            });
+            if (res.ok) {
+                const data = await res.json();
+                const user = data.me as TrainingUser;
+                localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(user));
+                setState((prev) => ({
+                    ...prev,
+                    user,
+                    isAuthenticated: true,
+                }));
+            } else {
+                localStorage.removeItem(TRAINING_TOKEN_KEY);
+                localStorage.removeItem(TRAINING_USER_KEY);
+                setState({ user: null, token: null, isAuthenticated: false, isLoading: false, activeSession: null });
+            }
+        } catch {
+            loadFromStorage();
+        }
+    }, [loadFromStorage]);
+
+    const loginRfid = useCallback(async (uid: string, kioskCode?: string) => {
+        try {
+            const body: { uid: string; kioskCode?: string } = { uid: uid.trim() };
+            if (kioskCode) body.kioskCode = kioskCode.trim();
+            const res = await fetch(TRAINING_ENDPOINTS.AUTH_RFID, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return { ok: false, error: data.error || 'Error de autenticación' };
+            }
+            localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+            localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));
+            if (data.kioskVehicleId) localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, data.kioskVehicleId);
+            if (data.kioskCode) localStorage.setItem(TRAINING_KIOSK_CODE_KEY, data.kioskCode);
+            setState((prev) => ({
+                ...prev,
+                user: data.me,
+                token: data.token,
+                isAuthenticated: true,
+                isLoading: false,
+                kioskVehicleId: data.kioskVehicleId ?? prev.kioskVehicleId,
+                kioskCode: data.kioskCode ?? prev.kioskCode,
+            }));
+            logger.info('Training RFID login OK', { identifier: data.me?.identifier });
+            return { ok: true };
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Error de conexión';
+            return { ok: false, error: msg };
+        }
+    }, []);
+
+    const loginDev = useCallback(async (identifier: string, kioskCode?: string) => {
+        try {
+            const body: { identifier: string; kioskCode?: string } = { identifier: identifier.trim() };
+            if (kioskCode) body.kioskCode = kioskCode.trim();
+            const res = await trainingFetch(TRAINING_ENDPOINTS.AUTH_DEV_LOGIN, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(body),
+                timeout: API_CONFIG.TIMEOUTS.AUTH,
+            });
+            const data = await res.json();
+            if (!res.ok) {
+                return { ok: false, error: data.error || 'Error de autenticación' };
+            }
+            localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+            localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));
+            if (data.kioskVehicleId) localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, data.kioskVehicleId);
+            if (data.kioskCode) localStorage.setItem(TRAINING_KIOSK_CODE_KEY, data.kioskCode);
+            setState((prev) => ({
+                ...prev,
+                user: data.me,
+                token: data.token,
+                isAuthenticated: true,
+                isLoading: false,
+                kioskVehicleId: data.kioskVehicleId ?? prev.kioskVehicleId,
+                kioskCode: data.kioskCode ?? prev.kioskCode,
+            }));
+            logger.info('Training dev login OK', { identifier: data.me?.identifier });
+            return { ok: true };
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Error de conexión';
+            return { ok: false, error: msg };
+        }
+    }, []);
+
+    const logout = useCallback(() => {
+        localStorage.removeItem(TRAINING_TOKEN_KEY);
+        localStorage.removeItem(TRAINING_USER_KEY);
+        const kioskVehicleId = localStorage.getItem(TRAINING_KIOSK_VEHICLE_KEY);
+        const kioskCode = localStorage.getItem(TRAINING_KIOSK_CODE_KEY);
+        setState({
+            user: null,
+            token: null,
+            isAuthenticated: false,
+            isLoading: false,
+            activeSession: null,
+            kioskVehicleId: kioskVehicleId,
+            kioskCode: kioskCode,
+        });
+    }, []);
+
+    const setKioskInfo = useCallback((vehicleId: string, kioskCode: string) => {
+        localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, vehicleId);
+        localStorage.setItem(TRAINING_KIOSK_CODE_KEY, kioskCode);
+        setState((prev) => ({ ...prev, kioskVehicleId: vehicleId, kioskCode }));
+    }, []);
+
+    const value: TrainingAuthContextType = {
+        ...state,
+        loginRfid,
+        loginDev,
+        logout,
+        refreshMe,
+        setKioskInfo,
+    };
+
+    return (
+        <TrainingAuthContext.Provider value={value}>
+            {children}
+        </TrainingAuthContext.Provider>
+    );
+};
+
+export const useTrainingAuth = () => {
+    const ctx = useContext(TrainingAuthContext);
+    if (ctx === undefined) {
+        throw new Error('useTrainingAuth must be used within TrainingAuthProvider');
+    }
+    return ctx;
+};

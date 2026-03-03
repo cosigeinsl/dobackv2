@@ -1,0 +1,17 @@
+{
+  "description": "Ground truth para validación de límites Madrid centro. expectedLimit en km/h.",
+  "points": [
+    { "name": "Gran Vía", "lat": 40.4195, "lon": -3.7038, "expectedLimit": 50 },
+    { "name": "Calle Alcalá", "lat": 40.4165, "lon": -3.6998, "expectedLimit": 30 },
+    { "name": "Calle Mayor", "lat": 40.4158, "lon": -3.7084, "expectedLimit": 30 },
+    { "name": "Paseo del Prado", "lat": 40.4135, "lon": -3.6925, "expectedLimit": 50 },
+    { "name": "Calle Atocha", "lat": 40.4095, "lon": -3.6945, "expectedLimit": 30 },
+    { "name": "M-30 Norte", "lat": 40.435, "lon": -3.68, "expectedLimit": 90 },
+    { "name": "Paseo de la Castellana", "lat": 40.432, "lon": -3.69, "expectedLimit": 50 },
+    { "name": "Calle Serrano", "lat": 40.428, "lon": -3.685, "expectedLimit": 50 },
+    { "name": "Calle Huertas", "lat": 40.412, "lon": -3.698, "expectedLimit": 30 },
+    { "name": "Calle Toledo", "lat": 40.4135, "lon": -3.7105, "expectedLimit": 30 },
+    { "name": "Plaza del Sol", "lat": 40.4165, "lon": -3.7038, "expectedLimit": 20 },
+    { "name": "Calle Preciados", "lat": 40.4185, "lon": -3.7055, "expectedLimit": 20 }
+  ]
+}

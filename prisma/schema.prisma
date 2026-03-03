@@ -767,6 +767,10 @@ model Organization {
   Lens                  Lens[] // ✅ PLASMA: Lentes de interpretación de la organización
   AuditLog              AuditLog[] // ✅ PLASMA: Auditoría de decisiones de la organización
   KnowledgeDocument     KnowledgeDocument[] // Base de conocimiento por organización
+  TrainingRoute         TrainingRoute[]
+  TrainingUser          TrainingUser[]
+  TrainingKiosk         TrainingKiosk[]
+  TrainingExamConfig    TrainingExamConfig[]
 }
 
 model KnowledgeDocument {
@@ -1020,6 +1024,16 @@ model Session {
   matchedconfidence          Float?
   processingversion          String?                      @default("1.0") @db.VarChar(20)
   trainingMetadata           Json?
+  trainingRouteId            String?
+  trainingStudentId          String?
+  trainingStatus             TrainingStatus?
+  trainingInvalidatedAt      DateTime?
+  trainingInvalidatedById    String?
+  trainingInvalidationReason String?
+  trainingKioskCode          String?                      // trazabilidad: kiosk que inició la sesión
+  trainingRoute              TrainingRoute?               @relation("TrainingRouteSessions", fields: [trainingRouteId], references: [id], onDelete: SetNull)
+  trainingStudent            TrainingUser?                @relation("TrainingStudentSessions", fields: [trainingStudentId], references: [id], onDelete: SetNull)
+  trainingInvalidatedBy      TrainingUser?                @relation("TrainingInvalidatedBy", fields: [trainingInvalidatedById], references: [id], onDelete: SetNull)
   ArchivoSubido              ArchivoSubido[]
   CanMeasurement             CanMeasurement[]
   DataQualityMetrics         DataQualityMetrics?
@@ -1032,10 +1046,10 @@ model Session {
   RotativoMeasurement        RotativoMeasurement[]
   Evidence                   Evidence[] // ✅ PLASMA: Evidencia de esta sesión
   AuditLog                   AuditLog[] // ✅ PLASMA: Auditoría de decisiones de esta sesión
-  Organization               Organization                 @relation(fields: [organizationId], references: [id])
+  Organization               Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   Park                       Park?                        @relation(fields: [parkId], references: [id])
   User                       User                         @relation(fields: [userId], references: [id])
-  Vehicle                    Vehicle                      @relation(fields: [vehicleId], references: [id])
+  Vehicle                    Vehicle                      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
   conductores                conductores?                 @relation(fields: [conductorId], references: [id], onDelete: SetNull)
   Zone                       Zone?                        @relation(fields: [zoneId], references: [id])
   SessionProcessingReport    SessionProcessingReport?
@@ -1048,6 +1062,7 @@ model Session {
   processing_log             processing_log[]
   speed_violations           SpeedViolation[]
   stability_events           stability_events[]
+  TrainingAuditLogAsSession  TrainingAuditLog[] @relation("TrainingAuditLogSession")
 
   @@index([organizationId])
   @@index([organizationId, startTime])
@@ -1057,7 +1072,119 @@ model Session {
   @@index([organizationId, vehicleId, startTime(sort: Desc)], map: "idx_session_org_vehicle_starttime")
   @@index([trainingMetadata], map: "idx_session_training_metadata", type: Gin)
   @@index([vehicleId, startTime(sort: Desc)], map: "idx_session_vehicle_date")
+  @@index([trainingRouteId, trainingStudentId], map: "idx_session_training_route_student")
+  @@index([organizationId, trainingStatus, startTime(sort: Desc)], map: "idx_session_org_trainingstatus_starttime")
+  @@index([organizationId, trainingStudentId, startTime(sort: Desc)], map: "idx_session_org_student_starttime")
+  @@index([organizationId, trainingRouteId, startTime(sort: Desc)], map: "idx_session_org_route_starttime")
   @@map("Session")
+}
+
+model TrainingUser {
+  id                String        @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId    String
+  role              TrainingRole
+  displayName       String
+  identifier        String
+  active            Boolean       @default(true)
+  createdAt         DateTime      @default(now())
+  defaultVehicleId  String?
+  Organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  defaultVehicle    Vehicle?      @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id], onDelete: SetNull)
+  TrainingRfidCard  TrainingRfidCard[]
+  TrainingAuditLogAsActor TrainingAuditLog[] @relation("AuditActor")
+  SessionsAsStudent Session[]     @relation("TrainingStudentSessions")
+  SessionsInvalidated Session[]   @relation("TrainingInvalidatedBy")
+
+  @@unique([organizationId, identifier])
+  @@index([organizationId])
+  @@index([organizationId, role])
+  @@index([defaultVehicleId])
+}
+
+model TrainingRfidCard {
+  id              String       @id @default(dbgenerated("gen_random_uuid()"))
+  uid             String       @unique
+  trainingUserId  String
+  active          Boolean      @default(true)
+  assignedAt      DateTime     @default(now())
+  TrainingUser    TrainingUser @relation(fields: [trainingUserId], references: [id], onDelete: Cascade)
+
+  @@index([trainingUserId])
+}
+
+model TrainingRoute {
+  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId  String
+  code            String
+  name            String
+  description     String?
+  order           Int       @default(0)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  vehicleId       String?
+  routeUrl        String?   // Google Maps / MyMaps URL
+  geometry        Json?     // GeoJSON LineString extraído del KMZ
+  kmzFileKey      String?   // referencia S3 opcional
+  Organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle         Vehicle?  @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
+  Session         Session[] @relation("TrainingRouteSessions")
+  TrainingExamConfig TrainingExamConfig[]
+
+  @@unique([organizationId, code])
+  @@index([organizationId])
+  @@index([code])
+  @@index([vehicleId])
+}
+
+model TrainingKiosk {
+  id             String       @id @default(dbgenerated("gen_random_uuid()"))
+  kioskCode      String       @unique
+  vehicleId      String
+  organizationId String
+  active         Boolean      @default(true)
+  lastSeenAt     DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+  Vehicle        Vehicle      @relation("TrainingKioskVehicle", fields: [vehicleId], references: [id], onDelete: Cascade)
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([vehicleId], map: "idx_training_kiosk_vehicle")
+  @@index([active], map: "idx_training_kiosk_active")
+}
+
+model TrainingAuditLog {
+  id                  String             @id @default(dbgenerated("gen_random_uuid()"))
+  action              TrainingAuditAction
+  actorTrainingUserId String?
+  sessionId           String?
+  metadata            Json               @default("{}")
+  createdAt           DateTime           @default(now())
+  Actor               TrainingUser?      @relation("AuditActor", fields: [actorTrainingUserId], references: [id], onDelete: SetNull)
+  Session             Session?           @relation("TrainingAuditLogSession", fields: [sessionId], references: [id], onDelete: SetNull)
+
+  @@index([action])
+  @@index([sessionId])
+  @@index([createdAt])
+}
+
+model TrainingExamConfig {
+  id                     String          @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId         String
+  trainingRouteId        String?
+  maxStabilityLeve       Int             @default(10)
+  maxStabilityModerada   Int             @default(3)
+  maxStabilityGrave      Int             @default(1)
+  maxSpeedLeveSeconds    Int             @default(60)
+  maxSpeedModeradaSeconds Int            @default(30)
+  maxSpeedGraveSeconds   Int             @default(10)
+  createdAt              DateTime        @default(now())
+  updatedAt              DateTime        @updatedAt
+  Organization           Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  TrainingRoute          TrainingRoute?  @relation(fields: [trainingRouteId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId])
+  @@index([trainingRouteId])
 }
 
 model SessionProcessingReport {
@@ -1183,7 +1310,7 @@ model User {
   ScheduledReport_ScheduledReport_userIdToUser          ScheduledReport[]   @relation("ScheduledReport_userIdToUser")
   Session                                               Session[]
   SessionUploadLog                                      SessionUploadLog[]
-  Organization                                          Organization?       @relation(fields: [organizationId], references: [id], onDelete: SetNull)
+  Organization                                          Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   UserConfig                                            UserConfig?
   Vehicle                                               Vehicle[]
   ZoneAudit                                             ZoneAudit[]
@@ -1241,13 +1368,16 @@ model Vehicle {
   RealtimePosition      RealtimePosition[]
   Session               Session[]
   SugerenciaIA          SugerenciaIA[]
-  Organization          Organization            @relation(fields: [organizationId], references: [id])
+  Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   Park                  Park?                   @relation(fields: [parkId], references: [id])
   User                  User?                   @relation(fields: [userId], references: [id])
   VehicleConfiguration  VehicleConfiguration?
   VehicleKPI            VehicleKPI[]
   daily_kpi             daily_kpi[]
   speed_violations      SpeedViolation[]
+  TrainingRoutesAsVehicle TrainingRoute[] @relation("TrainingRouteVehicle")
+  TrainingUsersAsDefault  TrainingUser[]  @relation("TrainingUserDefaultVehicle")
+  TrainingKiosks         TrainingKiosk[] @relation("TrainingKioskVehicle")
 
   @@index([identifier, organizationId], map: "idx_vehicle_identifier")
 }
@@ -1619,23 +1749,45 @@ model speed_limits_config {
 }
 
 model SpeedViolation {
-  id             String       @id @default(dbgenerated("(gen_random_uuid())::text"))
-  sessionId      String
-  timestamp      DateTime     @db.Timestamptz(6)
-  lat            Float
-  lon            Float
-  speed          Float
-  speedLimit     Float
-  excess         Float
-  violationType  String
-  roadType       String
-  rotativoOn     Boolean
-  inPark         Boolean
-  createdAt      DateTime     @default(now()) @db.Timestamptz(6)
-  vehicleId      String
-  organizationId String
-  confidence     String?
-  source         String?
+  id               String    @id @default(dbgenerated("(gen_random_uuid())::text"))
+  sessionId        String
+  timestamp        DateTime  @db.Timestamptz(6)
+  lat              Float
+  lon              Float
+  speed            Float
+  speedLimit       Float
+  excess           Float
+  violationType    String
+  roadType         String
+  rotativoOn       Boolean
+  inPark           Boolean
+  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
+  vehicleId        String
+  organizationId   String
+  confidence       String?
+  source           String?
+  reviewStatus     String?   @db.VarChar(20)
+  confidenceScore  Float?
+  startTime        DateTime? @db.Timestamptz(6)
+  endTime          DateTime? @db.Timestamptz(6)
+  osmWayId         BigInt?
+  limitSource      String?   @db.VarChar(20)
+  edgeId           String?
+  ruleApplied      String?
+  rawOsmTags       Json?
+  valhallaSnippet  Json?
+  limitResolutionMs Int?
+  analysisVersion  String?   @db.VarChar(20)
+  valhallaRoadClass String?
+  matchDistance    Float?
+  matchType        String?   @db.VarChar(20)
+  gpsHdop          Float?
+  gpsNumSats       Int?
+  gpsFix           String?   @db.VarChar(10)
+  gpsQuality       String?   @db.VarChar(10)
+  speedQuality     String?   @db.VarChar(10)
+  confirmationStatus String? @db.VarChar(20)
+  reasonCodes      Json?
   Organization   Organization @relation(fields: [organizationId], references: [id])
   Session        Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id])
@@ -2015,6 +2167,42 @@ enum SessionType {
   EMERGENCY
   TEST
   TRAINING
+}
+
+enum TrainingRole {
+  ALUMNO
+  INSTRUCTOR
+  ADMIN_TRAINING
+}
+
+enum TrainingStatus {
+  RUNNING
+  FINISHED
+  PROCESSED
+  ERROR
+  INVALIDATED
+  UNASSIGNED
+}
+
+enum TrainingAuditAction {
+  RFID_LOGIN_OK
+  RFID_LOGIN_FAIL
+  DEV_LOGIN_USED
+  SESSION_START
+  SESSION_FINISH
+  SESSION_PROCESSED
+  SESSION_ERROR
+  SESSION_ALREADY_PROCESSED
+  PDF_GENERATED
+  SESSION_INVALIDATED
+  SESSION_VALIDATED
+  SESSION_UNASSIGNED
+  SESSION_ASSIGNED
+  SESSION_AUTO_INVALIDATED
+  REPROCESS_REQUESTED
+  KIOSK_REPAIRED
+  MANUAL_UPLOAD_USED
+  AMBIGUOUS_MATCH
 }
 
 enum UserRole {

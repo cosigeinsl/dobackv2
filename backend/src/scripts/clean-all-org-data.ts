@@ -18,10 +18,25 @@ const TX_TIMEOUT_MS = 600000; // 10 min
 export async function cleanAllOrgData(orgId?: string) {
     const whereOrg = orgId ? { organizationId: orgId } : {};
 
+    // FUSE: abortar si BD está vacía (evitar ejecución accidental tras wipe)
+    const [orgCount, sessionCount] = await Promise.all([
+        prisma.organization.count(),
+        prisma.session.count()
+    ]);
     logger.warn('⚠️ Iniciando borrado de datos de organizaciones', {
         orgId: orgId || 'TODAS',
+        orgCount,
+        sessionCount,
         timestamp: new Date().toISOString()
     });
+    if (orgCount === 0 || sessionCount === 0) {
+        logger.error('❌ FUSE: Abortando. Organization.count=0 o Session.count=0. Posible BD vacía.');
+        throw new Error('FUSE: BD vacía (Organizations=0 o Sessions=0). No ejecutar clean-all-org-data.');
+    }
+
+    if (!orgId) {
+        logger.warn('⚠️ ATENCIÓN: borrando TODAS las organizaciones y sus datos.');
+    }
 
     const deletedCounts: Record<string, number> = {
         geofenceEvents: 0,

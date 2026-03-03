@@ -1,14 +1,168 @@
 import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
+import * as fs from 'fs';
+import * as path from 'path';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
+import { generateOrgVehiclesIncidentsReport } from '../services/OrgVehiclesIncidentsReportService';
+import { generateVehicleFichaReport } from '../services/VehicleReportFichaService';
+import { PDFExportService } from '../services/PDFExportService';
 
 const router = Router();
 const prisma = new PrismaClient();
 
 // Autenticación y organización (requireOrg asigna req.orgId)
 router.use(authenticate, requireOrg);
+
+// Reporte organizacional: preview JSON de fichas por vehículo (diagnóstico)
+// GET /api/reports/org-vehicles-ficha?from=2025-10-01&to=2026-03-01&vehicleIds=id1,id2
+router.get('/org-vehicles-ficha', async (req, res) => {
+    try {
+        const orgId = (req as any).orgId;
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organización no especificada',
+            });
+        }
+        const from = req.query.from as string;
+        const to = req.query.to as string;
+        if (!from || !to || typeof from !== 'string' || typeof to !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: 'Los parámetros from y to son obligatorios (formato YYYY-MM-DD)',
+            });
+        }
+        const vehicleIdsParam = req.query.vehicleIds;
+        const vehicleIds = typeof vehicleIdsParam === 'string' && vehicleIdsParam.trim()
+            ? vehicleIdsParam.split(',').map((id) => id.trim()).filter(Boolean)
+            : undefined;
+        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds);
+        res.json(report);
+    } catch (error: any) {
+        if (error.message?.includes('from') || error.message?.includes('to')) {
+            return res.status(400).json({
+                success: false,
+                error: error.message,
+            });
+        }
+        logger.error('Error generando preview org-vehicles-ficha:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor',
+        });
+    }
+});
+
+// Reporte organizacional: vehículos con incidencias de estabilidad y velocidad
+// GET /api/reports/org-vehicles-incidents?from=2025-10-01&to=2026-03-01
+router.get('/org-vehicles-incidents', async (req, res) => {
+    try {
+        const orgId = (req as any).orgId;
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organización no especificada',
+            });
+        }
+        const { from, to } = req.query;
+        if (!from || !to || typeof from !== 'string' || typeof to !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: 'Los parámetros from y to son obligatorios (formato YYYY-MM-DD)',
+            });
+        }
+        const report = await generateOrgVehiclesIncidentsReport(orgId, from, to);
+        res.json(report);
+    } catch (error: any) {
+        if (error.message?.includes('from') || error.message?.includes('to')) {
+            return res.status(400).json({
+                success: false,
+                error: error.message,
+            });
+        }
+        logger.error('Error generando reporte org-vehicles-incidents:', error);
+        res.status(500).json({
+            success: false,
+            error: 'Error interno del servidor',
+        });
+    }
+});
+
+// Reporte organizacional: fichas por vehículo → PDF profesional
+// POST /api/reports/org-vehicles-incidents-pdf (body: { from, to, vehicleIds?: string[] })
+router.post('/org-vehicles-incidents-pdf', async (req, res) => {
+    try {
+        const orgId = (req as any).orgId;
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organización no especificada',
+            });
+        }
+        const from = req.body?.from;
+        const to = req.body?.to;
+        if (!from || !to || typeof from !== 'string' || typeof to !== 'string') {
+            return res.status(400).json({
+                success: false,
+                error: 'Los parámetros from y to son obligatorios (formato YYYY-MM-DD)',
+            });
+        }
+        const vehicleIds = Array.isArray(req.body?.vehicleIds) ? req.body.vehicleIds.filter((id: unknown) => typeof id === 'string') : undefined;
+        logger.info('Reporte org-vehicles-incidents-pdf: request', { from, to, vehicleIds, vehicleCount: vehicleIds?.length ?? 'all' });
+        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds);
+        if (report.vehicles.length === 0) {
+            return res.status(400).json({
+                success: false,
+                error: 'No hay vehículos para incluir en el reporte',
+            });
+        }
+        const first = report.vehicles[0];
+        logger.info('Reporte org-vehicles-incidents-pdf: primer vehículo', {
+            vehicleId: first?.vehicleId,
+            vehicleName: first?.vehicleName,
+            drivingTimeSeconds: first?.drivingTimeSeconds,
+            speedTotalSeconds: first?.speedTotalSeconds,
+            stabilityTotal: first?.stability?.total,
+            operationalKeysTotalSeconds: first?.operationalKeysTotalSeconds,
+        });
+        const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } });
+        const pdfBuffer = await PDFExportService.generateOrgVehiclesFichaPDF({
+            from: report.from,
+            to: report.to,
+            vehicles: report.vehicles,
+            organizationName: org?.name ?? undefined,
+        });
+        if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length === 0) {
+            logger.error('PDF buffer inválido o vacío');
+            return res.status(500).json({ success: false, error: 'Error al generar el PDF (buffer vacío)' });
+        }
+        const fileName = `org-vehicles-incidents-${orgId}-${Date.now()}.pdf`;
+        const reportsDir = process.env.REPORTS_DIR || path.resolve('./reports');
+        await fs.promises.mkdir(reportsDir, { recursive: true });
+        const filePath = path.join(reportsDir, fileName);
+        await fs.promises.writeFile(filePath, pdfBuffer);
+        logger.info('PDF reporte org vehículos e incidencias generado', { fileName, size: pdfBuffer.length });
+        res.setHeader('Content-Type', 'application/pdf');
+        res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
+        res.setHeader('Content-Length', String(pdfBuffer.length));
+        res.end(pdfBuffer);
+    } catch (error: any) {
+        if (error.message?.includes('from') || error.message?.includes('to')) {
+            return res.status(400).json({
+                success: false,
+                error: error.message,
+            });
+        }
+        logger.error('Error generando PDF reporte org vehículos e incidencias', { error, message: error?.message, stack: error?.stack });
+        const message = error?.message && typeof error.message === 'string' ? error.message : 'Error interno del servidor al generar PDF';
+        res.status(500).json({
+            success: false,
+            error: message,
+        });
+    }
+});
 
 // Obtener lista de reportes
 router.get('/', async (req, res) => {

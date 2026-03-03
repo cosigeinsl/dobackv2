@@ -1,0 +1,21 @@
+[
+  {
+    "sessionId": "eaef7455-526d-4cbf-8a30-d00dff3f699a",
+    "timestamp": "2026-02-28T18:18:10.000Z",
+    "hdop": 10.38,
+    "satellites": 4,
+    "ruleApplied": "OSM_MAXSPEED_EXPLICIT",
+    "limitSource": "osm_explicit"
+  },
+  {
+    "sessionId": "932a188e-79fe-44ec-8da0-638547b0405d",
+    "timestamp": "2026-02-17T12:17:54.000Z",
+    "hdop": 0.99,
+    "satellites": 2,
+    "matchDistance": 1.936337,
+    "matchType": "matched",
+    "ruleApplied": "OSM_FROM_VALHALLA_WAY",
+    "limitSource": "osm_explicit",
+    "roadClass": "motorway"
+  }
+]

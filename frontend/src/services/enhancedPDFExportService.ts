@@ -472,6 +472,40 @@ class EnhancedPDFExportService {
     }
 
     /**
+     * Sincroniza las ubicaciones geocodificadas de blackSpots a las tablas que tienen columna Ubicación.
+     * Las tablas se construyen antes de geocodificar, por lo que sus filas tienen coordenadas o nombres sin convertir.
+     */
+    private syncGeocodedLocationsToTables(
+        blackSpots: BlackSpotDetail[],
+        tables?: EnhancedTableData[]
+    ): void {
+        if (!tables || tables.length === 0 || !blackSpots.length) return;
+
+        const locationByRank = new Map<number, string>();
+        blackSpots.forEach(spot => {
+            locationByRank.set(spot.rank, spot.location || 'Ubicación no disponible');
+        });
+
+        tables.forEach(table => {
+            if (!table.headers || !table.rows) return;
+            const ubicationIndex = table.headers.findIndex(h =>
+                typeof h === 'string' && (h.toLowerCase().includes('ubicación') || h.toLowerCase().includes('ubicacion'))
+            );
+            if (ubicationIndex < 0) return;
+
+            table.rows.forEach((row: any[]) => {
+                if (Array.isArray(row) && row.length > ubicationIndex) {
+                    const rank = row[0];
+                    const geocoded = locationByRank.get(Number(rank));
+                    if (geocoded) {
+                        row[ubicationIndex] = geocoded;
+                    }
+                }
+            });
+        });
+    }
+
+    /**
      * Genera PDF mejorado con diseño profesional
      */
     async generateEnhancedTabPDF(exportData: EnhancedTabExportData): Promise<void> {
@@ -554,6 +588,8 @@ class EnhancedPDFExportService {
             if (exportData.blackSpots && exportData.blackSpots.length > 0) {
                 logger.info(`Geocodificando ${exportData.blackSpots.length} ubicaciones de puntos negros...`, { fastMode: useFastMode });
                 exportData.blackSpots = await this.geocodeLocations(exportData.blackSpots, { fastMode: useFastMode });
+                // Sincronizar ubicaciones geocodificadas a las tablas de detalle (mismas fuentes, mismas ubicaciones)
+                this.syncGeocodedLocationsToTables(exportData.blackSpots, exportData.tables);
             }
 
             // ✅ NUEVO: Añadir metadatos si no están presentes
@@ -599,6 +635,14 @@ class EnhancedPDFExportService {
                     return true;
                 }
                 return false;
+            };
+
+            // Forzar nueva página para que la sección empiece al principio (no en medio ni al final)
+            const forceNewPageForSection = (): void => {
+                if (yPosition > margin) {
+                    pdf.addPage();
+                    yPosition = margin;
+                }
             };
 
             // ✅ CORRECCIÓN: Obtener opciones de exportación desde exportData
@@ -667,6 +711,7 @@ class EnhancedPDFExportService {
 
             // ===== CONTENIDO ESPECÍFICO POR MÓDULO =====
             if (includeEvents && exportData.speedViolations && exportData.speedViolations.length > 0) {
+                forceNewPageForSection(); // Velocidad siempre al inicio de página
                 checkPageBreak(80);
                 yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
                 yPosition = this.renderSpeedViolationsSection(pdf, exportData.speedViolations, margin, contentWidth, yPosition, checkPageBreak, includeAllEvents);
@@ -678,12 +723,8 @@ class EnhancedPDFExportService {
                 yPosition += 10; // ✅ MEJORA: Espaciado después de sección
             }
 
-            if (includeEvents && exportData.blackSpots && exportData.blackSpots.length > 0) {
-                checkPageBreak(80);
-                yPosition += 5; // ✅ MEJORA: Espaciado antes de sección
-                yPosition = this.renderBlackSpotsSection(pdf, exportData.blackSpots, margin, contentWidth, yPosition, checkPageBreak, pageHeight, includeAllEvents);
-                yPosition += 10; // ✅ MEJORA: Espaciado después de sección
-            }
+            // Puntos negros: no renderizar ranking/tarjetas individuales; ir directo de KPIs a mapa
+            // (las tablas de detalle por severidad se muestran en TABLAS MEJORADAS)
 
             // ===== MAPA =====
             if (includeMaps && exportData.mapData) {
@@ -704,8 +745,19 @@ class EnhancedPDFExportService {
             }
 
             // ===== TABLAS MEJORADAS =====
-            if (includeTables && exportData.tables && exportData.tables.length > 0) {
-                for (const table of exportData.tables) {
+            // Excluir tablas duplicadas de velocidad cuando ya se renderizaron en renderSpeedViolationsByType
+            const tablesToRender = (includeTables && exportData.tables && exportData.tables.length > 0)
+                ? (exportData.speedViolations && exportData.speedViolations.length > 0
+                    ? exportData.tables.filter(t => {
+                        const title = (t.title || '').toLowerCase();
+                        return !title.includes('excesos graves') && !title.includes('excesos moderados') &&
+                            !title.includes('excesos leves') && !title.includes('resumen por severidad') &&
+                            !title.includes('resumen por vehiculo') && !title.includes('resumen por vehículo');
+                    })
+                    : exportData.tables)
+                : [];
+            if (tablesToRender.length > 0) {
+                for (const table of tablesToRender) {
                     checkPageBreak(60);
                     yPosition += 5; // ✅ MEJORA: Espaciado antes de cada tabla
                     yPosition = this.renderEnhancedTable(pdf, table, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
@@ -1113,86 +1165,23 @@ class EnhancedPDFExportService {
         pageHeight: number,
         includeAllEvents: boolean = false
     ): number {
-        // Título de sección
-        pdf.setFillColor(...this.colors.warning);
-        pdf.rect(margin, yPosition, contentWidth, 8, 'F');
-        pdf.setFontSize(14);
-        pdf.setTextColor(255, 255, 255);
-        pdf.text('RANKING DE PUNTOS NEGROS', margin + 5, yPosition + 6);
-        yPosition += 12;
-
-        // Estadísticas
-        const totalEvents = blackSpots.reduce((sum, spot) => sum + spot.totalEvents, 0);
-        const totalGrave = blackSpots.reduce((sum, spot) => sum + spot.grave, 0);
-        const totalModerada = blackSpots.reduce((sum, spot) => sum + spot.moderada, 0);
-        const totalLeve = blackSpots.reduce((sum, spot) => sum + spot.leve, 0);
-
-        pdf.setFillColor(255, 243, 224); // Naranja suave
-        pdf.roundedRect(margin, yPosition, contentWidth, 20, 2, 2, 'F');
-
-        pdf.setFontSize(9);
-        pdf.setTextColor(...this.colors.text);
-        pdf.text(`Zonas Criticas Identificadas: ${blackSpots.length}`, margin + 5, yPosition + 6);
-        pdf.text(`Total de Eventos: ${totalEvents}`, margin + 5, yPosition + 12);
-        pdf.text(`GRAVES: ${totalGrave}  |  ${formatSeverityLabel('moderada').toUpperCase()}: ${totalModerada}  |  LEVES: ${totalLeve}`, margin + 5, yPosition + 18);
-
-        yPosition += 25;
-
-        // ✅ CORRECCIÓN: Mostrar TODOS los puntos negros con desglose individual detallado
-        // Título de tabla
-        pdf.setFillColor(...this.colors.info);
-        pdf.rect(margin, yPosition, contentWidth, 7, 'F');
-        pdf.setFontSize(11);
-        pdf.setTextColor(255, 255, 255);
         const spotsToRender = includeAllEvents
             ? blackSpots
             : blackSpots.slice(0, PDF_BLACKSPOT_LIMITS.MAX_TOP_BLACK_SPOTS);
 
-        pdf.text(`DESGLOSE INDIVIDUAL DE ZONAS CRITICAS (${spotsToRender.length} DE ${blackSpots.length})`, margin + 3, yPosition + 5);
-        yPosition += 10;
-
-        // Renderizar TODOS los puntos negros con detalles individuales
-        spotsToRender.forEach((spot, index) => {
-            // ✅ CORRECCIÓN: Calcular altura real del contenido antes de verificar el salto de página
+        // Renderizar puntos negros con detalles individuales (sin ranking)
+        const leftOffset = margin + 5;
+        spotsToRender.forEach((spot) => {
             const boxHeight = 32;
-            // ✅ Zona del pie unificada
             if (yPosition + boxHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
                 pdf.addPage();
                 yPosition = margin;
             }
 
-            // Color según ranking
-            let medalColor: [number, number, number] = this.colors.textSecondary;
-            let rankText = `#${spot.rank}`;
-            let rankBgColor: [number, number, number] = this.colors.light;
-
-            if (spot.rank === 1) {
-                rankText = '#1';
-                medalColor = [255, 215, 0];
-                rankBgColor = [255, 251, 230];
-            }
-            else if (spot.rank === 2) {
-                rankText = '#2';
-                medalColor = [192, 192, 192];
-                rankBgColor = [248, 248, 248];
-            }
-            else if (spot.rank === 3) {
-                rankText = '#3';
-                medalColor = [205, 127, 50];
-                rankBgColor = [255, 245, 235];
-            }
-
-            pdf.setFillColor(...rankBgColor);
+            pdf.setFillColor(...this.colors.light);
             pdf.roundedRect(margin, yPosition, contentWidth, boxHeight, 2, 2, 'F');
 
-            // Badge de ranking
-            pdf.setFillColor(...medalColor);
-            pdf.circle(margin + 10, yPosition + 10, 6, 'F');
-            pdf.setFontSize(11);
-            pdf.setTextColor(255, 255, 255);
-            pdf.text(rankText, margin + 10, yPosition + 12.5, { align: 'center' });
-
-            // Ubicación (más espacio)
+            // Ubicación
             pdf.setFontSize(11);
             pdf.setTextColor(...this.colors.text);
             pdf.setFont('helvetica', 'bold');
@@ -1200,11 +1189,9 @@ class EnhancedPDFExportService {
             const locText = spot.location && spot.location.length > PDF_GENERAL_LIMITS.MAX_LOCATION_LENGTH
                 ? spot.location.substring(0, PDF_GENERAL_LIMITS.MAX_LOCATION_LENGTH - 3) + '...'
                 : (spot.location || 'Ubicación no disponible');
-            pdf.text(locText, margin + 22, yPosition + 8);
+            pdf.text(locText, leftOffset, yPosition + 8);
             pdf.setFont('helvetica', 'normal');
 
-            // Coordenadas (nuevo)
-            // ✅ CORRECCIÓN: Validar coordinates antes de acceder a lat/lng
             if (spot.coordinates &&
                 typeof spot.coordinates.lat === 'number' &&
                 typeof spot.coordinates.lng === 'number' &&
@@ -1214,46 +1201,40 @@ class EnhancedPDFExportService {
                 pdf.setTextColor(...this.colors.textSecondary);
                 pdf.text(
                     `Coords: [${spot.coordinates.lat.toFixed(4)}, ${spot.coordinates.lng.toFixed(4)}]`,
-                    margin + 22,
+                    leftOffset,
                     yPosition + 13
                 );
             }
 
-            // Total eventos y distribución por severidad (más detallado)
             pdf.setFontSize(9);
             pdf.setTextColor(...this.colors.text);
-            pdf.text(`Total: ${spot.totalEvents} eventos`, margin + 22, yPosition + 19);
+            pdf.text(`Total: ${spot.totalEvents} eventos`, leftOffset, yPosition + 19);
 
-            // Distribución por severidad con colores visuales
             pdf.setFontSize(8);
             const graveColor: [number, number, number] = spot.grave > 0 ? [220, 38, 38] : this.colors.textSecondary as [number, number, number];
             const moderadaColor: [number, number, number] = spot.moderada > 0 ? [249, 115, 22] : this.colors.textSecondary as [number, number, number];
             const leveColor: [number, number, number] = spot.leve > 0 ? [234, 179, 8] : this.colors.textSecondary as [number, number, number];
 
-            // Graves
             pdf.setFillColor(...graveColor);
-            pdf.circle(margin + 22, yPosition + 25, 2, 'F');
+            pdf.circle(leftOffset, yPosition + 25, 2, 'F');
             pdf.setTextColor(...graveColor);
-            pdf.text(`Graves: ${spot.grave}`, margin + 26, yPosition + 26);
+            pdf.text(`Graves: ${spot.grave}`, leftOffset + 4, yPosition + 26);
 
-            // Moderadas
             pdf.setFillColor(...moderadaColor);
-            pdf.circle(margin + 22 + (contentWidth / 3), yPosition + 25, 2, 'F');
+            pdf.circle(leftOffset + (contentWidth / 3), yPosition + 25, 2, 'F');
             pdf.setTextColor(...moderadaColor);
-            pdf.text(`Moderadas: ${spot.moderada}`, margin + 26 + (contentWidth / 3), yPosition + 26);
+            pdf.text(`Moderadas: ${spot.moderada}`, leftOffset + 4 + (contentWidth / 3), yPosition + 26);
 
-            // Leves
             pdf.setFillColor(...leveColor);
-            pdf.circle(margin + 22 + (contentWidth * 2 / 3), yPosition + 25, 2, 'F');
+            pdf.circle(leftOffset + (contentWidth * 2 / 3), yPosition + 25, 2, 'F');
             pdf.setTextColor(...leveColor);
-            pdf.text(`Leves: ${spot.leve}`, margin + 26 + (contentWidth * 2 / 3), yPosition + 26);
+            pdf.text(`Leves: ${spot.leve}`, leftOffset + 4 + (contentWidth * 2 / 3), yPosition + 26);
 
-            // Severidad dominante
             pdf.setFontSize(7);
             pdf.setTextColor(...this.colors.textSecondary);
             pdf.text(
                 `Severidad dominante: ${spot.dominantSeverity?.toUpperCase() || 'N/A'}`,
-                margin + 22,
+                leftOffset,
                 yPosition + 30
             );
 
@@ -3038,7 +3019,8 @@ class EnhancedPDFExportService {
         pdf.setTextColor(...this.colors.text);
         pdf.setFont('helvetica', 'bold');
 
-        const colWidths = [25, 20, 18, 18, 18, 15, 25];
+        // Más espacio para Fecha/Hora (DD/MM/YYYY, HH:MM:SS) y Ubicación (usar todo el ancho)
+        const colWidths = [32, 22, 18, 16, 18, 12, Math.max(contentWidth - 118, 50)];
         const headers = ['Fecha/Hora', 'Vehículo', 'Velocidad', 'Límite', 'Exceso', 'Rotativo', 'Ubicación'];
         let xPos = margin + 2;
 
@@ -3052,6 +3034,8 @@ class EnhancedPDFExportService {
         // Filas de datos
         pdf.setFont('helvetica', 'normal');
         pdf.setFontSize(6);
+
+        const ubicacionWidth = Math.max(colWidths[6], 50);
 
         violations.forEach((violation, index) => {
             if (yPosition + rowHeight > pageHeight - margin - PAGE_FOOTER_ZONE_MM) {
@@ -3067,14 +3051,14 @@ class EnhancedPDFExportService {
 
             xPos = margin + 2;
 
-            // Fecha/Hora - ✅ CORRECCIÓN P1: Usar formateador estándar
+            // Fecha/Hora - formato completo DD/MM/YYYY, HH:MM:SS (20 chars)
             const dateStr = formatDateTime(violation.timestamp);
-            pdf.text(dateStr.substring(0, 16), xPos, yPosition + 4);
-            xPos += colWidths[0] || 25;
+            pdf.text(dateStr.substring(0, 20), xPos, yPosition + 4);
+            xPos += colWidths[0] || 32;
 
             // Vehículo
-            pdf.text((violation.vehicleName || 'N/A').substring(0, 15), xPos, yPosition + 4);
-            xPos += colWidths[1] || 20;
+            pdf.text((violation.vehicleName || 'N/A').substring(0, 18), xPos, yPosition + 4);
+            xPos += colWidths[1] || 22;
 
             // Velocidad
             pdf.text(`${violation.speed.toFixed(0)} km/h`, xPos, yPosition + 4);
@@ -3082,7 +3066,7 @@ class EnhancedPDFExportService {
 
             // Límite
             pdf.text(`${violation.speedLimit} km/h`, xPos, yPosition + 4);
-            xPos += colWidths[3] || 18;
+            xPos += colWidths[3] || 16;
 
             // Exceso
             pdf.text(`+${violation.excess.toFixed(0)} km/h`, xPos, yPosition + 4);
@@ -3090,14 +3074,15 @@ class EnhancedPDFExportService {
 
             // Rotativo
             pdf.text(violation.rotativoOn ? 'SÍ' : 'NO', xPos, yPosition + 4);
-            xPos += colWidths[5] || 15;
+            xPos += colWidths[5] || 12;
 
-            // Ubicación
+            // Ubicación - usar ancho completo, truncar solo si excede (aprox 55 chars en 65mm)
             const location = violation.location || (violation.coordinates
                 ? `${violation.coordinates.lat.toFixed(4)}, ${violation.coordinates.lng.toFixed(4)}`
                 : 'N/A');
-            pdf.text(location.substring(0, 20), xPos, yPosition + 4);
-            xPos += colWidths[6] || 25;
+            const locLines = pdf.splitTextToSize(location, ubicacionWidth - 2);
+            pdf.text(locLines[0] || location.substring(0, 50), xPos, yPosition + 4);
+            xPos += colWidths[6] || ubicacionWidth;
 
             yPosition += rowHeight;
         });

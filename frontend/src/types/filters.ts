@@ -190,14 +190,28 @@ const getTodayString = (): string => {
     return new Date().toISOString().split('T')[0] || '';
 };
 
+// Helper para primer día del mes actual
+const getFirstDayOfMonthString = (): string => {
+    const d = new Date();
+    d.setDate(1);
+    return d.toISOString().split('T')[0] || '';
+};
+
+// Helper para primer día del año actual
+const getFirstDayOfYearString = (): string => {
+    const d = new Date();
+    d.setMonth(0);
+    d.setDate(1);
+    return d.toISOString().split('T')[0] || '';
+};
+
 // Filtros por defecto (calculados una vez al cargar el módulo)
-// ✅ CORRECCIÓN: Usar día anterior por defecto (como antes) para evitar errores de fechas faltantes
+// ✅ Usar "Este Año" por defecto: más datos visibles en Velocidad/Estabilidad (evita "No hay excesos" con rango muy estrecho)
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        // ✅ RESTAURADO: Usar día anterior por defecto (como antes) para evitar errores
-        start: getYesterdayString(),
-        end: getYesterdayString()
+        start: getFirstDayOfYearString(),
+        end: getTodayString()
     },
     rotativo: 'all',
     clave: ['0', '2', '5', 'other'],

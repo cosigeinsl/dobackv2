@@ -506,8 +506,9 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
     }
 
     if (cachedData) {
-        // ✅ DEBUG: Log detallado para violations
-        if (req.path.includes('/violations')) {
+        // ✅ DEBUG: Log detallado para violations y summary (bootstrap de velocidad)
+        const isSpeedEndpoint = req.path.includes('/violations') || req.path.includes('/summary');
+        if (isSpeedEndpoint) {
             const violationsCount = Array.isArray(cachedData)
                 ? cachedData.length
                 : (cachedData && typeof cachedData === 'object' && 'violations' in cachedData
@@ -528,9 +529,9 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
                 sampleData: violationsCount > 0 ? (Array.isArray(cachedData) ? cachedData[0] : ((cachedData && typeof cachedData === 'object' && 'violations' in cachedData && cachedData.violations?.[0]) ?? (cachedData && typeof cachedData === 'object' && 'data' in cachedData && cachedData.data && typeof cachedData.data === 'object' && 'violations' in cachedData.data && cachedData.data.violations?.[0]))) : null,
                 fullCachedDataStructure: JSON.stringify(cachedData).substring(0, 500)
             };
-            logger.info('🔍 unifiedCacheMiddleware - Cache HIT para violations', logData);
+            logger.info('🔍 unifiedCacheMiddleware - Cache HIT para violations/summary', logData);
 
-            // ✅ Si el cache está vacío (entrada antigua o corrupta), eliminar y bypass para re-fetch
+            // ✅ Si el cache está vacío (tras regeneración o entrada antigua), eliminar y bypass para re-fetch
             if (violationsCount === 0) {
                 logger.warn('⚠️ unifiedCacheMiddleware - Cache HIT pero SIN excesos (cache vacío) - BYPASSING CACHE', {
                     key: cacheKey,
@@ -600,6 +601,9 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
             if (responseData && responseData.success && responseData.data) {
                 // ✅ Para violations: solo cachear si hay excesos; evitar cache vacío que provoca BYPASSING CACHE
                 const isViolationsPath = req.path.includes('/violations');
+                // ✅ Para summary (bootstrap velocidad): no cachear vacío tras regeneración
+                const isSummaryPath = req.path.includes('/summary');
+                const summaryViolationsCount = isSummaryPath ? (responseData.data?.violations?.length ?? 0) : 0;
                 // ✅ Para sesiones/visor: no cachear respuestas vacías (p. ej. día 8 enero sin cache previo) para permitir re-fetch
                 const isSessionsPath = req.path.includes('visor/bootstrap') || (req.path.includes('/sessions') && !req.path.includes('/sessions/'));
                 const sessionsCount = isSessionsPath
@@ -608,8 +612,9 @@ export async function unifiedCacheMiddleware(req: Request, res: Response, next: 
                         : (responseData.data?.sessions ? responseData.data.sessions.length : 0))
                     : 0;
                 const shouldSetCacheViolations = !isViolationsPath || (isViolationsPath && (Array.isArray(responseData.data) ? responseData.data.length : (responseData.data?.violations?.length ?? 0)) > 0);
+                const shouldSetCacheSummary = !isSummaryPath || summaryViolationsCount > 0;
                 const shouldSetCacheSessions = !isSessionsPath || sessionsCount > 0;
-                let shouldSetCache = shouldSetCacheViolations && shouldSetCacheSessions;
+                let shouldSetCache = shouldSetCacheViolations && shouldSetCacheSummary && shouldSetCacheSessions;
                 if (isViolationsPath) {
                     logger.info('🔍 unifiedCacheMiddleware - Guardando en cache para violations', {
                         key: cacheKey,

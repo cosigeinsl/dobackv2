@@ -44,6 +44,9 @@ export const STABILITY_ENDPOINTS = {
 export const REPORTS_ENDPOINTS = {
     GENERATE_PDF: `${API_BASE_URL}/api/reports/generate-pdf`,
     DOWNLOAD_PDF: `${API_BASE_URL}/api/reports/download-pdf`,
+    /** Reporte organizacional: vehículos con incidencias de estabilidad y velocidad (from/to: YYYY-MM-DD) */
+    ORG_VEHICLES_INCIDENTS: (from: string, to: string) =>
+        `${API_BASE_URL}/api/reports/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
 } as const;
 
 // Endpoints de control de dispositivos
@@ -58,6 +61,8 @@ export const SPEED_ENDPOINTS = {
     CRITICAL_ZONES: `${API_BASE_URL}/api/speed/critical-zones`,
     /** Bootstrap: violations + stats + summary + criticalZones en una respuesta */
     SUMMARY: `${API_BASE_URL}/api/speed/summary`,
+    /** Limpia caché de violaciones (útil tras regenerar) */
+    CLEAR_CACHE: `${API_BASE_URL}/api/speed/clear-cache`,
 } as const;
 
 // Endpoints de puntos negros
@@ -92,6 +97,46 @@ export const GEOCODING_ENDPOINTS = {
 // Endpoints de informes de formación (visor, comparador)
 export const FORMATION_REPORT_ENDPOINTS = {
     GENERATE: `${API_BASE_URL}/api/formacion/reports/generate`,
+} as const;
+
+// Endpoints del módulo Training (kiosk, alumno, instructor)
+export const TRAINING_ENDPOINTS = {
+    HEALTH: `${API_BASE_URL}/api/training/health`,
+    AUTH_START: `${API_BASE_URL}/api/training/auth/start`,
+    AUTH_RFID: `${API_BASE_URL}/api/training/auth/rfid`,
+    AUTH_DEV_LOGIN: `${API_BASE_URL}/api/training/auth/dev-login`,
+    ME: `${API_BASE_URL}/api/training/me`,
+    STUDENT_ROUTES: `${API_BASE_URL}/api/training/student/routes`,
+    STUDENT_SESSIONS_START: `${API_BASE_URL}/api/training/student/sessions/start`,
+    STUDENT_SESSIONS_FINISH: (id: string) => `${API_BASE_URL}/api/training/student/sessions/${id}/finish`,
+    INSTRUCTOR_STUDENTS: `${API_BASE_URL}/api/training/instructor/students`,
+    INSTRUCTOR_STUDENT_DETAIL: (id: string) => `${API_BASE_URL}/api/training/instructor/students/${id}`,
+    INSTRUCTOR_SESSIONS_LIST: `${API_BASE_URL}/api/training/instructor/sessions`,
+    INSTRUCTOR_SESSION_SUMMARY: (id: string) => `${API_BASE_URL}/api/training/instructor/sessions/${id}/summary`,
+    INSTRUCTOR_SESSION_EXAM_RESULT: (id: string) => `${API_BASE_URL}/api/training/instructor/sessions/${id}/exam-result`,
+    INSTRUCTOR_SESSION_PDF: (id: string) => `${API_BASE_URL}/api/training/instructor/sessions/${id}/pdf`,
+    INSTRUCTOR_SESSION_PDF_DOWNLOAD: (id: string, fileName: string) =>
+        `${API_BASE_URL}/api/training/instructor/sessions/${id}/pdf/download?fileName=${encodeURIComponent(fileName)}`,
+    INSTRUCTOR_SESSION_INVALIDATE: (id: string) => `${API_BASE_URL}/api/training/instructor/sessions/${id}/invalidate`,
+    SESSION_GPS_TRACK: (id: string) => `${API_BASE_URL}/api/training/sessions/${id}/gps-track`,
+    SESSION_METRICS: (id: string) => `${API_BASE_URL}/api/training/sessions/${id}/metrics`,
+    SESSION_EVENTS: (id: string) => `${API_BASE_URL}/api/training/sessions/${id}/events`,
+    ADMIN_SESSION_REPROCESS: (id: string) => `${API_BASE_URL}/api/training/admin/sessions/${id}/reprocess`,
+    ADMIN_SESSION_VALIDATE: (id: string) => `${API_BASE_URL}/api/training/admin/sessions/${id}/validate`,
+    ADMIN_AUDIT_LOG: `${API_BASE_URL}/api/training/admin/audit-log`,
+    ADMIN_VEHICLES: `${API_BASE_URL}/api/training/admin/vehicles`,
+    ADMIN_ROUTES: `${API_BASE_URL}/api/training/admin/routes`,
+    ADMIN_ROUTE: (id: string) => `${API_BASE_URL}/api/training/admin/routes/${id}`,
+    ADMIN_USERS: `${API_BASE_URL}/api/training/admin/users`,
+    ADMIN_USER_VEHICLE: (id: string) => `${API_BASE_URL}/api/training/admin/users/${id}/vehicle`,
+    ADMIN_RFID: `${API_BASE_URL}/api/training/admin/rfid`,
+    ADMIN_RFID_CARD: (id: string) => `${API_BASE_URL}/api/training/admin/rfid/${id}`,
+    ADMIN_SESSIONS_UNASSIGNED: `${API_BASE_URL}/api/training/admin/sessions/unassigned`,
+    ADMIN_SESSION_ASSIGN: (id: string) => `${API_BASE_URL}/api/training/admin/sessions/${id}/assign`,
+    ADMIN_UPLOAD: `${API_BASE_URL}/api/training/admin/upload`,
+    ADMIN_KIOSKS: `${API_BASE_URL}/api/training/admin/kiosks`,
+    ADMIN_EXAM_CONFIG: `${API_BASE_URL}/api/training/admin/exam-config`,
+    ADMIN_KIOSK_REPAIR: (id: string) => `${API_BASE_URL}/api/training/admin/kiosks/${id}/repair`,
 } as const;
 
 // Endpoints de ingesta automática
@@ -142,6 +187,46 @@ export const createAuthHeaders = (token: string) => ({
     ...DEFAULT_HEADERS,
     'Authorization': `Bearer ${token}`,
 });
+
+// Función helper para headers con token de Training (training_token)
+export const createTrainingAuthHeaders = (token: string) => ({
+    ...DEFAULT_HEADERS,
+    'Authorization': `Bearer ${token}`,
+});
+
+/** fetch con timeout y retry para Training API */
+export async function trainingFetch(
+    url: string,
+    options: RequestInit & { timeout?: number } = {}
+): Promise<Response> {
+    const { timeout = API_CONFIG.TIMEOUTS.REQUEST, ...fetchOptions } = options;
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), timeout);
+    let lastError: unknown;
+    for (let attempt = 1; attempt <= API_CONFIG.RETRY.MAX_ATTEMPTS; attempt++) {
+        try {
+            const res = await fetch(url, {
+                ...fetchOptions,
+                signal: controller.signal,
+            });
+            clearTimeout(timeoutId);
+            return res;
+        } catch (err) {
+            lastError = err;
+            const isRetryable =
+                err instanceof Error &&
+                (err.name === 'AbortError' || err.message?.includes('fetch') || err.message?.includes('network'));
+            if (attempt < API_CONFIG.RETRY.MAX_ATTEMPTS && isRetryable) {
+                await new Promise((r) => setTimeout(r, API_CONFIG.RETRY.DELAY * attempt));
+            } else {
+                clearTimeout(timeoutId);
+                throw err;
+            }
+        }
+    }
+    clearTimeout(timeoutId);
+    throw lastError;
+}
 
 // Función helper para crear headers con organización
 export const createOrgHeaders = (token: string, organizationId: string) => ({

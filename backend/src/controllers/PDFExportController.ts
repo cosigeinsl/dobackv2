@@ -5,6 +5,7 @@ import * as path from 'path';
 import { prisma } from '../lib/prisma';
 import { kpiCalculator } from '../services/kpiCalculator';
 import { PDFExportService } from '../services/PDFExportService';
+import { generateOrgVehiclesIncidentsReport } from '../services/OrgVehiclesIncidentsReportService';
 import { logger } from '../utils/logger';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS } from '../utils/pdfLimits';
@@ -127,10 +128,10 @@ export class PDFExportController {
                 violationType: string;
                 rotativoOn: boolean;
                 lat: number;
-                lng: number;
+                lon: number;
             }>>`
                 SELECT id, "sessionId", "vehicleId", timestamp, speed, "speedLimit", 
-                       "violationType", "rotativoOn", lat, lng
+                       "violationType", "rotativoOn", lat, lon
                 FROM speed_violations
                 WHERE "organizationId" = ${organizationId}
                     ${filters.vehicleIds && filters.vehicleIds.length > 0
@@ -154,7 +155,7 @@ export class PDFExportController {
                     violationType: e.violationType,
                     rotativoOn: e.rotativoOn,
                     lat: e.lat,
-                    lng: e.lng
+                    lng: e.lon
                 })),
                 includeCharts: req.body.includeCharts !== false,
                 includeMaps: req.body.includeMaps !== false,
@@ -444,6 +445,74 @@ export class PDFExportController {
 
         } catch (error) {
             logger.error('Error generando PDF de KPIs', { error });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno del servidor al generar PDF'
+            });
+        }
+    }
+
+    /**
+     * POST /api/pdf-export/org-vehicles-incidents-pdf
+     * Genera PDF del reporte organizacional: vehículos e incidencias (estabilidad + velocidad)
+     */
+    static async exportOrgVehiclesIncidentsPDF(req: Request, res: Response) {
+        try {
+            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+            const userId = (req as any).user?.id;
+
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organización no especificada'
+                });
+            }
+
+            const from = req.body.from;
+            const to = req.body.to;
+            if (!from || !to || typeof from !== 'string' || typeof to !== 'string') {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Los parámetros from y to son obligatorios (formato YYYY-MM-DD)'
+                });
+            }
+
+            logger.info('Generando PDF reporte org vehículos e incidencias', {
+                organizationId,
+                userId,
+                from,
+                to
+            });
+
+            const report = await generateOrgVehiclesIncidentsReport(organizationId, from, to);
+            const pdfBuffer = await PDFExportService.generateOrgVehiclesIncidentsPDF({ report });
+
+            const fileName = `org-vehicles-incidents-${organizationId}-${Date.now()}.pdf`;
+            const reportsDir = process.env.REPORTS_DIR || path.resolve('./reports');
+            await fs.promises.mkdir(reportsDir, { recursive: true });
+            const filePath = path.join(reportsDir, fileName);
+            await fs.promises.writeFile(filePath, pdfBuffer);
+
+            logger.info('PDF reporte org vehículos e incidencias generado', { fileName, size: pdfBuffer.length });
+
+            res.json({
+                success: true,
+                message: 'PDF generado exitosamente',
+                data: {
+                    fileName,
+                    downloadUrl: `/api/pdf-export/download/${fileName}`,
+                    size: `${(pdfBuffer.length / 1024).toFixed(2)} KB`,
+                    generatedAt: new Date().toISOString()
+                }
+            });
+        } catch (error: any) {
+            if (error.message?.includes('from') || error.message?.includes('to')) {
+                return res.status(400).json({
+                    success: false,
+                    error: error.message
+                });
+            }
+            logger.error('Error generando PDF reporte org vehículos e incidencias', { error });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al generar PDF'

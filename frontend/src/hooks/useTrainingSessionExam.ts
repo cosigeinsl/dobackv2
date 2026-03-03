@@ -1,0 +1,36 @@
+/**
+ * Hook para resultado de examen de sesión Training.
+ */
+import { useQuery } from '@tanstack/react-query';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../config/api';
+
+export interface ExamResult {
+    result: 'APTO' | 'SUSPENSO';
+    stabilityFaltas: { leve: number; moderada: number; grave: number };
+    speedFaltas: { leveSeconds: number; moderadaSeconds: number; graveSeconds: number };
+    thresholds: {
+        maxStabilityLeve: number;
+        maxStabilityModerada: number;
+        maxStabilityGrave: number;
+        maxSpeedLeveSeconds: number;
+        maxSpeedModeradaSeconds: number;
+        maxSpeedGraveSeconds: number;
+    };
+}
+
+async function fetchExamResult(sessionId: string, token: string): Promise<ExamResult | null> {
+    const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_EXAM_RESULT(sessionId), {
+        headers: createTrainingAuthHeaders(token),
+    });
+    if (!res.ok) return null;
+    return res.json() as Promise<ExamResult>;
+}
+
+export function useTrainingSessionExam(sessionId: string | undefined, token: string | null) {
+    return useQuery({
+        queryKey: ['training', 'session', sessionId, 'exam'],
+        queryFn: () => fetchExamResult(sessionId!, token!),
+        enabled: !!sessionId && !!token,
+        staleTime: 30 * 1000,
+    });
+}

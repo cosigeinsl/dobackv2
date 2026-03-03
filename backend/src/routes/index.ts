@@ -68,6 +68,7 @@ import csvExportRoutes from './csvExport';
 import diagnosticsRoutes from './diagnostics';
 import fireStationsRoutes from './fireStations';
 import formacionReportsRoutes from './formacionReports';
+import trainingRoutes from './training';
 import generateEventsRoutes from './generateEvents';
 import pdfExportRoutes from './pdfExport';
 import processingReportsRoutes from './processing-reports';
@@ -156,6 +157,7 @@ function formatDuration(totalSeconds: number): string {
 
 // Rutas de autenticación
 router.use('/auth', authRoutes);
+router.use('/training', trainingRoutes);
 
 // Rutas de usuarios
 router.use('/users', userRoutes);

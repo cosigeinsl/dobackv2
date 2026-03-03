@@ -59,6 +59,16 @@ export class OrganizationService {
     }
 
     async deleteOrganization(id: string): Promise<void> {
+        const [sessionCount, vehicleCount, userCount] = await Promise.all([
+            prisma.session.count({ where: { organizationId: id } }),
+            prisma.vehicle.count({ where: { organizationId: id } }),
+            prisma.user.count({ where: { organizationId: id } })
+        ]);
+        if (sessionCount > 0 || vehicleCount > 0 || userCount > 0) {
+            throw new Error(
+                `Root delete blocked: Organization has ${sessionCount} sessions, ${vehicleCount} vehicles, ${userCount} users. Use clean-all-org-data script for controlled removal.`
+            );
+        }
         await prisma.organization.delete({ where: { id } });
     }
 

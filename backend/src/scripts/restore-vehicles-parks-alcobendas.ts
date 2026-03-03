@@ -182,6 +182,17 @@ async function createVehicles(
 async function main() {
   log('🔄 Iniciando restauración de parques y vehículos (CMadrid + Demo + Formación)');
 
+  // FUSE: abortar si BD está vacía
+  const [orgCount, sessionCount] = await Promise.all([
+    prisma.organization.count(),
+    prisma.session.count()
+  ]);
+  log(`📊 Recuento: ${orgCount} organizaciones, ${sessionCount} sesiones`);
+  if (orgCount === 0) {
+    log('❌ FUSE: Abortando. No hay organizaciones.');
+    process.exit(1);
+  }
+
   const orgCmadrid = await prisma.organization.findFirst({
     where: { OR: [{ apiKey: 'demo-key' }, { name: { in: ['CMadrid', 'Bomberos Madrid'] } }] },
     select: { id: true, name: true }
@@ -210,7 +221,9 @@ async function main() {
 
   for (const { org, name } of orgs) {
     log('');
-    log(`🗑️ Borrando vehículos y sesiones de ${name}...`);
+    const sessionsToDelete = await prisma.session.count({ where: { organizationId: org.id } });
+    const vehiclesToDelete = await prisma.vehicle.count({ where: { organizationId: org.id } });
+    log(`🗑️ Borrando vehículos y sesiones de ${name}... (${sessionsToDelete} sesiones, ${vehiclesToDelete} vehículos)`);
     await deleteOrgVehiclesAndSessions(org.id);
   }
 

@@ -97,6 +97,11 @@ export class OrganizationController {
                 message: 'Organization deleted successfully'
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : '';
+            if (msg.includes('Root delete blocked') || msg.includes('foreign key')) {
+                logger.warn('Delete organization blocked (has dependent data)', { id: req.params.id });
+                return res.status(409).json({ success: false, error: msg });
+            }
             logger.error('Error deleting organization', { error });
             throw error;
         }

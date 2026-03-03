@@ -11,12 +11,14 @@ import { ProcessingFileType } from '@prisma/client';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
+import { config } from '../config/env';
 import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { emailService } from './EmailService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { IngestionHistoryService } from './IngestionHistoryService';
+import { parseGPSRobust } from './parsers/RobustGPSParser';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
 
 interface ParsedFileName {
@@ -983,7 +985,8 @@ export class IngestionService {
 
                     // ✅ CRÍTICO: Verificar si ya existe una sesión para este vehículo y fecha
                     // Si existe, rechazar el procesamiento para evitar sesiones duplicadas/fragmentadas
-                    const existingSession = await prisma.session.findFirst({
+                    // Para training: procesar en sesión existente si type=TRAINING y trainingRouteId!=null
+                    const existingSessionsAll = await prisma.session.findMany({
                         where: {
                             vehicleId: vehicle.id,
                             createdAt: {
@@ -993,20 +996,353 @@ export class IngestionService {
                         },
                         select: {
                             id: true,
-                            createdAt: true
+                            createdAt: true,
+                            type: true,
+                            trainingRouteId: true,
+                            trainingStatus: true,
+                            organizationId: true,
+                            startTime: true,
+                            endTime: true,
+                            vehicleId: true
                         }
                     });
 
-                    if (existingSession) {
+                    const existingTrainingSessions = existingSessionsAll.filter(
+                        (s) =>
+                            s.type === 'TRAINING' &&
+                            s.trainingStatus &&
+                            ['RUNNING', 'FINISHED', 'ERROR'].includes(s.trainingStatus) &&
+                            s.trainingStatus !== 'INVALIDATED' &&
+                            s.trainingStatus !== 'PROCESSED'
+                    );
+
+                    let gpsIgnitionStart: Date | null = null;
+                    let gpsIgnitionEnd: Date | null = null;
+                    const gpsJob = jobsWithoutCAN.find((item) => item.parsed.type === 'GPS');
+                    if (gpsJob) {
+                        try {
+                            const gpsBuffer = fs.readFileSync(gpsJob.job.filePath);
+                            const baseDate = new Date(`${dateFormatted}T12:00:00.000Z`);
+                            const gpsResult = parseGPSRobust(gpsBuffer, baseDate);
+                            const puntos = gpsResult?.puntos ?? [];
+                            if (puntos.length > 0) {
+                                gpsIgnitionStart = puntos[0].timestamp;
+                                gpsIgnitionEnd = puntos[puntos.length - 1].timestamp;
+                            }
+                        } catch (err: unknown) {
+                            logger.warn('Training: no se pudo extraer ignition window del GPS', {
+                                err: (err as Error)?.message,
+                                filePath: gpsJob.job.filePath
+                            });
+                        }
+                    }
+
+                    const toleranceMs = config.training.timeToleranceMinutes * 60 * 1000;
+                    const existingTrainingSession =
+                        existingTrainingSessions.find((s) => {
+                            if (!s.startTime || !gpsIgnitionStart) return true;
+                            return Math.abs(s.startTime.getTime() - gpsIgnitionStart.getTime()) <= toleranceMs;
+                        }) ?? existingTrainingSessions[0] ?? null;
+                    const existingSessionAny = existingSessionsAll[0] ?? null;
+                    const isTrainingSession = existingTrainingSession != null;
+
+                    if (isTrainingSession && existingTrainingSession!.startTime && gpsIgnitionStart) {
+                        const matchDeltaSeconds = Math.abs(
+                            (existingTrainingSession!.startTime.getTime() - gpsIgnitionStart.getTime()) / 1000
+                        );
+                        if (matchDeltaSeconds > 60) {
+                            logger.warn('Training session match: clock drift detected', {
+                                sessionId: existingTrainingSession!.id,
+                                vehicleId,
+                                date: dateFormatted,
+                                matchDeltaSeconds: Math.round(matchDeltaSeconds),
+                                sessionStart: existingTrainingSession!.startTime.toISOString(),
+                                gpsIgnitionStart: gpsIgnitionStart.toISOString(),
+                            });
+                        }
+                    }
+
+                    if (isTrainingSession) {
+                        const jobOrgId = firstJob.organizationId;
+                        if (existingTrainingSession!.organizationId !== jobOrgId) {
+                            logger.error('Org mismatch on training session', { sessionId: existingTrainingSession!.id });
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: jobsToProcess.map((j) => j.id) } },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    sessionIds: [existingTrainingSession!.id],
+                                    updatedAt: new Date()
+                                }
+                            });
+                            await IngestionHistoryService.logError(
+                                jobOrgId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                'PROCESS',
+                                new Error('Training session org mismatch'),
+                                { sessionId: existingTrainingSession!.id }
+                            );
+                            return;
+                        }
+
+                        const [stabilityCount, speedCount, gpsCount] = await Promise.all([
+                            prisma.stability_events.count({ where: { session_id: existingTrainingSession!.id } }),
+                            prisma.speedViolation.count({ where: { sessionId: existingTrainingSession!.id } }),
+                            prisma.gpsMeasurement.count({ where: { sessionId: existingTrainingSession!.id } })
+                        ]);
+                        const alreadyHasMetrics = stabilityCount > 0 || speedCount > 0 || gpsCount > 0;
+
+                        if (alreadyHasMetrics) {
+                            logger.warn('Training session already has metrics, skipping UploadPostProcessor', {
+                                sessionId: existingTrainingSession!.id
+                            });
+                            if (existingTrainingSession!.trainingStatus === 'FINISHED') {
+                                await prisma.$transaction(async (tx) => {
+                                    const r = await tx.session.updateMany({
+                                        where: {
+                                            id: existingTrainingSession!.id,
+                                            type: 'TRAINING',
+                                            trainingRouteId: { not: null },
+                                            trainingStatus: 'FINISHED'
+                                        },
+                                        data: { trainingStatus: 'PROCESSED' }
+                                    });
+                                    if (r.count === 1) {
+                                        await tx.trainingAuditLog.create({
+                                            data: {
+                                                id: crypto.randomUUID(),
+                                                action: 'SESSION_PROCESSED',
+                                                actorTrainingUserId: null,
+                                                sessionId: existingTrainingSession!.id,
+                                                metadata: { reason: 'canary_skip' } as object
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: jobsToProcess.map((j) => j.id) } },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    sessionIds: [existingTrainingSession!.id],
+                                    updatedAt: new Date()
+                                }
+                            });
+                            await IngestionHistoryService.logProcessOperation(
+                                jobOrgId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                jobsToProcess.map((j) => ({
+                                    fileName: (j as { fileName?: string }).fileName ?? j.filePath?.split(/[/\\]/).pop(),
+                                    filePath: (j as { filePath?: string }).filePath,
+                                    type: (j as { type?: string }).type ?? 'UNKNOWN',
+                                    size: (j as { fileSize?: number }).fileSize ?? 0
+                                })),
+                                [existingTrainingSession!.id],
+                                [],
+                                0,
+                                'COMPLETED'
+                            );
+                            return;
+                        }
+
+                        // Leer archivos para el processor
+                        const archivosSubida = jobsToProcess.map((job) => {
+                            const fileBuffer = fs.readFileSync(job.filePath);
+                            return {
+                                nombre: job.fileName,
+                                buffer: fileBuffer
+                            };
+                        });
+
+                        // Obtener adminUserId para el processor
+                        let trainingAdminUserId = adminUsersCache.get(firstJob.organizationId);
+                        if (!trainingAdminUserId) {
+                            const adminUser = await prisma.user.findFirst({
+                                where: { organizationId: firstJob.organizationId, role: 'ADMIN' },
+                                select: { id: true }
+                            });
+                            if (!adminUser) throw new Error('No se encontró usuario ADMIN');
+                            trainingAdminUserId = adminUser.id;
+                            adminUsersCache.set(firstJob.organizationId, trainingAdminUserId);
+                        }
+
+                        try {
+                            const processingResult = await processorInstance.procesarArchivos(
+                                archivosSubida,
+                                firstJob.organizationId,
+                                trainingAdminUserId,
+                                undefined,
+                                existingTrainingSession!.id
+                            );
+                            const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
+                            const postProcessResult = await UploadPostProcessor.process(
+                                processingResult.sessionIds?.length ? processingResult.sessionIds : [existingTrainingSession!.id]
+                            );
+                            if (existingTrainingSession!.trainingStatus === 'FINISHED') {
+                                await prisma.$transaction(async (tx) => {
+                                    const r = await tx.session.updateMany({
+                                        where: {
+                                            id: existingTrainingSession!.id,
+                                            type: 'TRAINING',
+                                            trainingRouteId: { not: null },
+                                            trainingStatus: 'FINISHED'
+                                        },
+                                        data: { trainingStatus: 'PROCESSED' }
+                                    });
+                                    if (r.count === 1) {
+                                        await tx.trainingAuditLog.create({
+                                            data: {
+                                                id: crypto.randomUUID(),
+                                                action: 'SESSION_PROCESSED',
+                                                actorTrainingUserId: null,
+                                                sessionId: existingTrainingSession!.id,
+                                                metadata: { reason: 'pipeline_ok' } as object
+                                            }
+                                        });
+                                    }
+                                });
+                            }
+                            const sessionIdToUse = existingTrainingSession!.id;
+                            const [sessionAfterPost, gpsBounds] = await Promise.all([
+                                prisma.session.findUnique({
+                                    where: { id: sessionIdToUse },
+                                    select: { matcheddistance: true, startTime: true }
+                                }),
+                                prisma.gpsMeasurement.aggregate({
+                                    where: { sessionId: sessionIdToUse },
+                                    _min: { timestamp: true },
+                                    _max: { timestamp: true }
+                                })
+                            ]);
+                            const ignitionStart = gpsBounds._min.timestamp;
+                            const ignitionEnd = gpsBounds._max.timestamp;
+                            if (ignitionStart && ignitionEnd && sessionAfterPost?.startTime) {
+                                const matchDeltaSeconds = Math.abs(
+                                    (ignitionStart.getTime() - sessionAfterPost.startTime.getTime()) / 1000
+                                );
+                                await prisma.session.update({
+                                    where: { id: sessionIdToUse },
+                                    data: {
+                                        trainingMetadata: {
+                                            ignitionStartTimestamp: ignitionStart.toISOString(),
+                                            ignitionEndTimestamp: ignitionEnd.toISOString(),
+                                            matchDeltaSeconds
+                                        }
+                                    }
+                                });
+                            }
+                            if (
+                                sessionAfterPost?.matcheddistance != null &&
+                                sessionAfterPost.matcheddistance < config.training.minDistanceMeters
+                            ) {
+                                const invR = await prisma.session.updateMany({
+                                    where: {
+                                        id: sessionIdToUse,
+                                        type: 'TRAINING',
+                                        trainingRouteId: { not: null },
+                                        trainingStatus: { in: ['RUNNING', 'FINISHED', 'PROCESSED'] }
+                                    },
+                                    data: {
+                                        trainingStatus: 'INVALIDATED',
+                                        trainingInvalidationReason: 'AUTO_SHORT_DISTANCE'
+                                    }
+                                });
+                                if (invR.count === 1) {
+                                    await prisma.trainingAuditLog.create({
+                                        data: {
+                                            id: crypto.randomUUID(),
+                                            action: 'SESSION_AUTO_INVALIDATED',
+                                            actorTrainingUserId: null,
+                                            sessionId: sessionIdToUse,
+                                            metadata: { reason: 'AUTO_SHORT_DISTANCE', distanceMeters: sessionAfterPost.matcheddistance } as object
+                                        }
+                                    });
+                                }
+                            }
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: jobsToProcess.map((j) => j.id) } },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    sessionIds: [existingTrainingSession!.id],
+                                    updatedAt: new Date()
+                                }
+                            });
+                            await IngestionHistoryService.logProcessOperation(
+                                jobOrgId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                jobsToProcess.map((j) => ({
+                                    fileName: (j as { fileName?: string }).fileName ?? j.filePath?.split(/[/\\]/).pop(),
+                                    filePath: (j as { filePath?: string }).filePath,
+                                    type: (j as { type?: string }).type ?? 'UNKNOWN',
+                                    size: (j as { fileSize?: number }).fileSize ?? 0
+                                })),
+                                [existingTrainingSession!.id],
+                                [],
+                                postProcessResult.duration,
+                                'COMPLETED'
+                            );
+                            return;
+                        } catch (err: any) {
+                            logger.error('UploadPostProcessor failed on training session', {
+                                sessionId: existingTrainingSession!.id,
+                                err: err?.message
+                            });
+                            const r = await prisma.session.updateMany({
+                                where: {
+                                    id: existingTrainingSession!.id,
+                                    type: 'TRAINING',
+                                    trainingRouteId: { not: null },
+                                    trainingStatus: { in: ['RUNNING', 'FINISHED', 'ERROR'] }
+                                },
+                                data: { trainingStatus: 'ERROR' }
+                            });
+                            if (r.count === 1) {
+                                await prisma.trainingAuditLog.create({
+                                    data: {
+                                        id: crypto.randomUUID(),
+                                        action: 'SESSION_ERROR',
+                                        actorTrainingUserId: null,
+                                        sessionId: existingTrainingSession!.id,
+                                        metadata: { reason: err?.message } as object
+                                    }
+                                });
+                            }
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: jobsToProcess.map((j) => j.id) } },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    sessionIds: [existingTrainingSession!.id],
+                                    updatedAt: new Date()
+                                }
+                            });
+                            await IngestionHistoryService.logError(
+                                jobOrgId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                'PROCESS',
+                                err,
+                                { sessionId: existingTrainingSession!.id }
+                            );
+                            return;
+                        }
+                    }
+
+                    if (existingSessionAny) {
                         logger.warn(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
                             vehicleId,
                             date: dateFormatted,
-                            existingSessionId: existingSession.id,
-                            existingSessionCreated: existingSession.createdAt,
+                            existingSessionId: existingSessionAny.id,
+                            existingSessionCreated: existingSessionAny.createdAt,
                             filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
                         collector.addLog(`🚫 [${vehicleId}] [${dateFormatted}] SESIÓN YA EXISTE - Rechazando archivos tardíos`, {
-                            existingSessionId: existingSession.id,
+                            existingSessionId: existingSessionAny.id,
                             filesAttempted: jobsToProcess.map(j => j.fileName)
                         });
 
@@ -1018,7 +1354,7 @@ export class IngestionService {
                             data: {
                                 status: 'COMPLETED',
                                 completedAt: new Date(),
-                                sessionIds: [existingSession.id],
+                                sessionIds: [existingSessionAny.id],
                                 updatedAt: new Date()
                             }
                         });
@@ -1029,16 +1365,113 @@ export class IngestionService {
                             vehicleId,
                             new Date(`${dateFormatted}T00:00:00.000Z`),
                             'PROCESS',
-                            new Error(`Sesión ya existe: ${existingSession.id}`),
+                            new Error(`Sesión ya existe: ${existingSessionAny.id}`),
                             {
                                 reason: 'existing_session',
-                                existingSessionId: existingSession.id,
+                                existingSessionId: existingSessionAny.id,
                                 filesRejected: jobsToProcess.map(j => j.fileName)
                             }
                         );
 
-                        collector.result.errors.push(`[${vehicleId}] [${dateFormatted}] Archivos tardíos rechazados - sesión ya existe: ${existingSession.id}`);
+                        collector.result.errors.push(`[${vehicleId}] [${dateFormatted}] Archivos tardíos rechazados - sesión ya existe: ${existingSessionAny.id}`);
                         return; // Saltar al siguiente grupo
+                    }
+
+                    const isVehicleInTraining = (await prisma.trainingRoute.count({
+                        where: { vehicleId: vehicle.id, organizationId: firstJob.organizationId },
+                    })) > 0;
+                    if (isVehicleInTraining) {
+                        const adminUser = await prisma.user.findFirst({
+                            where: { organizationId: firstJob.organizationId, role: 'ADMIN' },
+                            select: { id: true }
+                        });
+                        if (!adminUser) throw new Error('No se encontró usuario ADMIN');
+                        const dayStart = new Date(`${dateFormatted}T00:00:00.000Z`);
+                        const unassignedSession = await prisma.session.create({
+                            data: {
+                                vehicleId: vehicle.id,
+                                userId: adminUser.id,
+                                organizationId: firstJob.organizationId,
+                                startTime: gpsIgnitionStart ?? dayStart,
+                                endTime: gpsIgnitionEnd ?? null,
+                                sessionNumber: 1,
+                                sequence: 1,
+                                source: 'TRAINING_UNASSIGNED',
+                                status: 'ACTIVE',
+                                type: 'TRAINING',
+                                trainingRouteId: null,
+                                trainingStudentId: null,
+                                trainingStatus: 'UNASSIGNED',
+                                updatedAt: new Date()
+                            }
+                        });
+                        await prisma.trainingAuditLog.create({
+                            data: {
+                                id: crypto.randomUUID(),
+                                action: 'SESSION_UNASSIGNED',
+                                actorTrainingUserId: null,
+                                sessionId: unassignedSession.id,
+                                metadata: { vehicleId: vehicle.id, date: dateFormatted } as object
+                            }
+                        });
+                        try {
+                            const archivosSubida = jobsToProcess.map((job) => {
+                                const fileBuffer = fs.readFileSync(job.filePath);
+                                return { nombre: job.fileName, buffer: fileBuffer };
+                            });
+                            const processingResult = await processorInstance.procesarArchivos(
+                                archivosSubida,
+                                firstJob.organizationId,
+                                adminUser.id,
+                                undefined,
+                                unassignedSession.id
+                            );
+                            const { UploadPostProcessor } = await import('./upload/UploadPostProcessor');
+                            await UploadPostProcessor.process([unassignedSession.id]);
+                            await prisma.ingestionJob.updateMany({
+                                where: { id: { in: jobsToProcess.map((j) => j.id) } },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    sessionIds: [unassignedSession.id],
+                                    updatedAt: new Date()
+                                }
+                            });
+                            await IngestionHistoryService.logProcessOperation(
+                                firstJob.organizationId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                jobsToProcess.map((j) => ({
+                                    fileName: (j as { fileName?: string }).fileName ?? j.filePath?.split(/[/\\]/).pop(),
+                                    filePath: (j as { filePath?: string }).filePath,
+                                    type: (j as { type?: string }).type ?? 'UNKNOWN',
+                                    size: (j as { fileSize?: number }).fileSize ?? 0
+                                })),
+                                [unassignedSession.id],
+                                [],
+                                0,
+                                'COMPLETED'
+                            );
+                            return;
+                        } catch (err: any) {
+                            logger.error('UploadPostProcessor failed on UNASSIGNED training session', {
+                                sessionId: unassignedSession.id,
+                                err: err?.message
+                            });
+                            await prisma.session.updateMany({
+                                where: { id: unassignedSession.id },
+                                data: { trainingStatus: 'ERROR' }
+                            });
+                            await IngestionHistoryService.logError(
+                                firstJob.organizationId,
+                                vehicleId,
+                                new Date(`${dateFormatted}T00:00:00.000Z`),
+                                'PROCESS',
+                                err,
+                                { sessionId: unassignedSession.id }
+                            );
+                            throw err;
+                        }
                     }
 
                     // Actualizar todos los jobs (sin CAN) con vehicleId si no tenían
