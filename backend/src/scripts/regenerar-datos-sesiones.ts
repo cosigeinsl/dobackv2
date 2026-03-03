@@ -18,6 +18,7 @@ interface Options {
     onlyEvents: boolean;
     onlySegments: boolean;
     onlyViolations: boolean;
+    maxSessions?: number;
 }
 
 async function regenerarDatosSesiones(organizationId: string, options: Options): Promise<void> {
@@ -29,13 +30,31 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
 
     try {
         // 1. Obtener todas las sesiones
-        const sessions = await prisma.session.findMany({
+        let sessions = await prisma.session.findMany({
             where: { organizationId },
             select: { id: true, vehicleId: true, startTime: true },
             orderBy: { startTime: 'desc' }
         });
 
-        logger.info(`\n📊 Sesiones encontradas: ${sessions.length}`);
+        const totalSessions = await prisma.session.count({ where: { organizationId } });
+        if (options.maxSessions != null && options.maxSessions > 0) {
+            sessions = sessions.slice(0, options.maxSessions);
+            logger.info(`\n📊 Limitando a ${options.maxSessions} sesiones (de ${totalSessions} total)`);
+        }
+
+        // Diagnóstico: sesiones con/sin GpsMeasurement (las violaciones dependen de GPS)
+        const gpsCounts = await prisma.gpsMeasurement.groupBy({
+            by: ['sessionId'],
+            where: { sessionId: { in: sessions.map(s => s.id) } },
+            _count: { id: true }
+        });
+        const sessionIdsConGps = new Set(gpsCounts.map(g => g.sessionId));
+        const conGps = sessions.filter(s => sessionIdsConGps.has(s.id)).length;
+        const sinGps = sessions.length - conGps;
+        logger.info(`\n📊 Sesiones encontradas: ${sessions.length} (${conGps} con GPS, ${sinGps} sin GPS)`);
+        if (sinGps > 0) {
+            logger.warn(`⚠️ ${sinGps} sesiones sin GpsMeasurement → no se generarán violaciones. Las violaciones requieren datos en GpsMeasurement.`);
+        }
 
         if (sessions.length === 0) {
             logger.warn('❌ No hay sesiones para procesar');
@@ -249,11 +268,15 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
 
 // Parsear argumentos
 const organizationId = process.argv[2];
+const limitIdx = process.argv.indexOf('--limit');
+const maxSessions = limitIdx >= 0 && process.argv[limitIdx + 1] ? parseInt(process.argv[limitIdx + 1], 10) : undefined;
+
 const options: Options = {
     force: process.argv.includes('--force'),
     onlyEvents: process.argv.includes('--only-events'),
     onlySegments: process.argv.includes('--only-segments'),
-    onlyViolations: process.argv.includes('--only-violations')
+    onlyViolations: process.argv.includes('--only-violations'),
+    maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined
 };
 
 if (!organizationId) {
@@ -265,6 +288,7 @@ if (!organizationId) {
     logger.info('  --only-events        Solo regenerar eventos');
     logger.info('  --only-segments      Solo regenerar segmentos');
     logger.info('  --only-violations    Solo regenerar violaciones');
+    logger.info('  --limit N            Procesar solo las primeras N sesiones');
     process.exit(1);
 }
 
