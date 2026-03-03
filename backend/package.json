@@ -74,7 +74,7 @@
     "ioredis": "^5.9.2",
     "joi": "^18.0.1",
     "jsonwebtoken": "^9.0.2",
-    "jspdf": "^4.0.0",
+    "jspdf": "^4.2.0",
     "jspdf-autotable": "^5.0.7",
     "jszip": "^3.10.1",
     "kmz-geojson": "^0.1.0",
