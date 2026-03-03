@@ -39,7 +39,8 @@
     "regenerar:datos-sesiones": "ts-node --transpile-only src/scripts/regenerar-datos-sesiones.ts",
     "speedlimit:invalidate-cache": "ts-node --transpile-only scripts/invalidate-speedlimit-cache.ts",
     "validar:limites-madrid": "ts-node --transpile-only scripts/validar-limites-madrid.ts",
-    "recalcular:kpis": "ts-node --transpile-only scripts/recalculate-all-kpis.ts"
+    "recalcular:kpis": "ts-node --transpile-only scripts/recalculate-all-kpis.ts",
+    "import:from-production": "ts-node --transpile-only src/scripts/import-from-production.ts"
   },
   "prisma": {
     "seed": "ts-node prisma/seed.ts"

@@ -116,7 +116,8 @@ export const AuditDecisionTypes = {
     CREATE_LENS: 'CREATE_LENS',
     UPDATE_LENS: 'UPDATE_LENS',
     PROCESS_FILE: 'PROCESS_FILE',
-    CORRELATE_DATA: 'CORRELATE_DATA'
+    CORRELATE_DATA: 'CORRELATE_DATA',
+    SESSION_BULK_DELETE: 'SESSION_BULK_DELETE'
 } as const;
 
 export type AuditDecisionType = typeof AuditDecisionTypes[keyof typeof AuditDecisionTypes];

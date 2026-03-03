@@ -1439,116 +1439,12 @@ export class ObservabilityController {
             logger.warn(`⚠️ Iniciando borrado de todas las sesiones - OPERACIÓN DESTRUCTIVA`);
             logger.warn(`⚠️ Esta acción eliminará TODAS las sesiones de la organización ${orgId}`);
 
-            // Objeto para contar registros eliminados
-            const deletedCounts = {
-                sessions: 0,
-                events: 0,
-                segments: 0,
-                gps: 0,
-                can: 0,
-                rotativo: 0,
-                estabilidad: 0,
-                geofenceEvents: 0,
-                operationalKeys: 0,
-                dataQualityMetrics: 0,
-                speedViolations: 0,
-                stabilityEvents: 0
-            };
-
-            // ✅ Usar transacción para seguridad (todo o nada)
-            await prisma.$transaction(async (tx) => {
-                // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
-
-                // 1. Eliminar eventos de estabilidad (dependen de Session)
-                const stbEvents = await tx.stability_events.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.stabilityEvents = stbEvents.count;
-
-                // 2. Eliminar violaciones de velocidad (dependen de Session)
-                const speed = await tx.speedViolation.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.speedViolations = speed.count;
-
-                // 3. Eliminar segmentos operacionales (dependen de Session)
-                // Primero obtener IDs de sesiones de la organización
-                const sessionIds = await tx.session.findMany({
-                    where: { organizationId: orgId },
-                    select: { id: true }
-                }).then(sessions => sessions.map(s => s.id));
-                
-                const seg = await tx.operationalStateSegment.deleteMany({
-                    where: { sessionId: { in: sessionIds } }
-                });
-                deletedCounts.segments = seg.count;
-
-                // 3b. Eliminar GeofenceEvent (vinculados por organizationId, no por Session)
-                const gfe = await tx.geofenceEvent.deleteMany({
-                    where: { organizationId: orgId }
-                });
-                deletedCounts.geofenceEvents = gfe.count;
-
-                // 4. Eliminar OperationalKeys (dependen de Session)
-                try {
-                    const opk = await tx.operationalKey.deleteMany({
-                        where: { Session: { organizationId: orgId } }
-                    });
-                    deletedCounts.operationalKeys = opk.count;
-                } catch (e) {
-                    logger.warn('No se pudieron eliminar OperationalKeys (tabla puede no existir)');
-                }
-
-                // 5. Eliminar mediciones GPS (dependen de Session)
-                const gps = await tx.gpsMeasurement.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.gps = gps.count;
-
-                // 6. Eliminar mediciones CAN (dependen de Session)
-                const can = await tx.canMeasurement.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.can = can.count;
-
-                // 7. Eliminar mediciones Rotativo (dependen de Session)
-                const rot = await tx.rotativoMeasurement.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.rotativo = rot.count;
-
-                // 8. Eliminar mediciones de Estabilidad (dependen de Session)
-                const stb = await tx.stabilityMeasurement.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.estabilidad = stb.count;
-
-                // 9. Eliminar métricas de calidad (dependen de Session)
-                try {
-                    const metrics = await tx.dataQualityMetrics.deleteMany({
-                        where: { Session: { organizationId: orgId } }
-                    });
-                    deletedCounts.dataQualityMetrics = metrics.count;
-                } catch (e) {
-                    logger.warn('No se pudieron eliminar DataQualityMetrics (tabla puede no existir)');
-                }
-
-                // 10. Eliminar EjecucionEvento (dependen de Session)
-                const events = await tx.ejecucionEvento.deleteMany({
-                    where: { Session: { organizationId: orgId } }
-                });
-                deletedCounts.events = events.count;
-
-                // 11. Eliminar sesiones (tabla padre, al final)
-                const ses = await tx.session.deleteMany({
-                    where: { organizationId: orgId }
-                });
-                deletedCounts.sessions = ses.count;
-
-                logger.warn(`✅ Borrado completado exitosamente para org ${orgId}:`, deletedCounts);
-            }, {
-                timeout: 60000, // 60 segundos
-                maxWait: 10000
+            const { deleteSessionsByOrganizations } = await import('../services/SessionDeleteService');
+            const deletedCounts = await deleteSessionsByOrganizations({
+                organizationIds: [orgId],
+                actorUserId: userId,
+                reason: 'Borrado desde Observabilidad',
+                source: 'observability-delete-all'
             });
 
             // Invalidar caché de KPIs
