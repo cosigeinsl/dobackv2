@@ -36,6 +36,7 @@
     "diagnostico:speedlimit20": "ts-node --transpile-only scripts/diagnostico-speedlimit-20.ts",
     "diagnostico:forense": "ts-node --transpile-only scripts/diagnostico-forense-autopista-20.ts",
     "regenerar:violaciones": "ts-node --transpile-only src/scripts/regenerar-violaciones-velocidad.ts",
+    "regenerar:datos-sesiones": "ts-node --transpile-only src/scripts/regenerar-datos-sesiones.ts",
     "speedlimit:invalidate-cache": "ts-node --transpile-only scripts/invalidate-speedlimit-cache.ts",
     "validar:limites-madrid": "ts-node --transpile-only scripts/validar-limites-madrid.ts",
     "recalcular:kpis": "ts-node --transpile-only scripts/recalculate-all-kpis.ts"
