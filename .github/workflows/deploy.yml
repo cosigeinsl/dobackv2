@@ -132,6 +132,9 @@ jobs:
       name: production
 
     steps:
+      - name: 📥 Checkout
+        uses: actions/checkout@v4
+
       - name: 🚀 Pull & Restart Containers (local on VPS)
         shell: bash
         env:
@@ -153,6 +156,11 @@ jobs:
             echo "ERROR: APP_DIR does not exist: $APP_DIR"
             exit 1
           fi
+
+          # Sincronizar docker-compose desde repo (incluye valhalla, db, redis, etc.)
+          REPO_DIR="${GITHUB_WORKSPACE:-.}"
+          cp -f "$REPO_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml" 2>/dev/null || true
+          [ -f "$REPO_DIR/docker-compose.dev.yml" ] && cp -f "$REPO_DIR/docker-compose.dev.yml" "$APP_DIR/" 2>/dev/null || true
 
           cd "$APP_DIR"
 
@@ -248,8 +256,12 @@ jobs:
             echo "✅ Migraciones aplicadas correctamente."
           fi
 
-          # 6) Asegurar Valhalla (backend lo usa para map matching / límites velocidad)
-          docker compose up -d valhalla
+          # 6) Asegurar Valhalla si está definido en compose (backend lo usa para map matching)
+          if docker compose config --services 2>/dev/null | grep -qx valhalla; then
+            docker compose up -d valhalla
+          else
+            echo "⚠️ Servicio valhalla no definido en compose, omitiendo."
+          fi
 
           # 7) Up selectivo
           if [ "$CHANGED_CRITICAL" = "true" ]; then
