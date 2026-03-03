@@ -3064,7 +3064,7 @@ router.use('/processing-stats', processingStatsRoutes);
  * Body opcional: { organizationIds?: string[] } - ADMIN puede enviar varios IDs
  * ⚠️ CUIDADO: Esta operación es destructiva y no se puede deshacer
  */
-router.post('/clean-all-sessions', authenticate, async (req, res) => {
+router.post('/clean-all-sessions', authenticate, requireOrg, async (req, res) => {
     try {
         // Verificar que el usuario es ADMIN o MANAGER
         if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
@@ -3096,109 +3096,12 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
         logger.warn(`⚠️ Iniciando limpieza de base de datos - OPERACIÓN DESTRUCTIVA`);
         logger.warn(`⚠️ Esta acción eliminará TODAS las sesiones de las organizaciones: ${orgIds.join(', ')}`);
 
-        // Objeto para contar registros eliminados
-        const deletedCounts = {
-            sessions: 0,
-            events: 0,
-            segments: 0,
-            gps: 0,
-            can: 0,
-            rotativo: 0,
-            estabilidad: 0,
-            geofenceEvents: 0,
-            ingestionJobs: 0,
-            operationalKeys: 0,
-            dataQualityMetrics: 0
-        };
-
-        const orgWhere = { organizationId: { in: orgIds } } as const;
-        const sessionWhere = { Session: { organizationId: { in: orgIds } } } as const;
-
-        // ✅ Usar transacción para seguridad (todo o nada)
-        // Timeout 10 min: limpieza con millones de registros (GPS, estabilidad, rotativo) puede tardar varios minutos
-        await prisma.$transaction(async (tx) => {
-            // ORDEN CORRECTO: Eliminar tablas dependientes primero, padres al final
-
-            // 1. Eliminar segmentos operacionales (dependen de Session)
-            logger.info(`🗑️ Eliminando segmentos operacionales para ${orgIds.length} org(s)...`);
-            const seg = await tx.operationalStateSegment.deleteMany({ where: sessionWhere });
-            deletedCounts.segments = seg.count;
-            logger.info(`✅ Eliminados ${seg.count} segmentos operacionales`);
-
-            // 2. Eliminar OperationalKeys (tabla vieja, por si acaso)
-            try {
-                logger.info(`🗑️ Eliminando OperationalKeys...`);
-                const opKeys = await tx.operationalKey.deleteMany({ where: sessionWhere });
-                deletedCounts.operationalKeys = opKeys.count;
-                logger.info(`✅ Eliminados ${opKeys.count} OperationalKeys`);
-            } catch (e) {
-                logger.warn('No se pudieron eliminar OperationalKeys (tabla puede no existir)');
-            }
-
-            // 3. Eliminar eventos de estabilidad (dependen de Session)
-            logger.info(`🗑️ Eliminando eventos de estabilidad...`);
-            const evt = await tx.stability_events.deleteMany({ where: sessionWhere });
-            deletedCounts.events = evt.count;
-            logger.info(`✅ Eliminados ${evt.count} eventos de estabilidad`);
-
-            // 3b. Eliminar GeofenceEvent (vinculados por organizationId, no por Session)
-            logger.info(`🗑️ Eliminando eventos de geocercas...`);
-            const gfe = await tx.geofenceEvent.deleteMany({ where: orgWhere });
-            deletedCounts.geofenceEvents = gfe.count;
-            logger.info(`✅ Eliminados ${gfe.count} eventos de geocercas`);
-
-            // 3c. Eliminar IngestionJob (sessionIds[] quedarían huérfanos)
-            try {
-                const ij = await tx.ingestionJob.deleteMany({ where: orgWhere });
-                deletedCounts.ingestionJobs = ij.count;
-            } catch (e) {
-                logger.warn('No se pudieron eliminar IngestionJob');
-            }
-
-            // 4. Eliminar mediciones GPS (dependen de Session)
-            logger.info(`🗑️ Eliminando mediciones GPS...`);
-            const gps = await tx.gpsMeasurement.deleteMany({ where: sessionWhere });
-            deletedCounts.gps = gps.count;
-            logger.info(`✅ Eliminadas ${gps.count} mediciones GPS`);
-
-            // 5. Eliminar mediciones CAN (dependen de Session)
-            logger.info(`🗑️ Eliminando mediciones CAN...`);
-            const can = await tx.canMeasurement.deleteMany({ where: sessionWhere });
-            deletedCounts.can = can.count;
-            logger.info(`✅ Eliminadas ${can.count} mediciones CAN`);
-
-            // 6. Eliminar mediciones Rotativo (dependen de Session)
-            logger.info(`🗑️ Eliminando mediciones Rotativo...`);
-            const rot = await tx.rotativoMeasurement.deleteMany({ where: sessionWhere });
-            deletedCounts.rotativo = rot.count;
-            logger.info(`✅ Eliminadas ${rot.count} mediciones Rotativo`);
-
-            // 7. Eliminar mediciones de Estabilidad (dependen de Session)
-            logger.info(`🗑️ Eliminando mediciones de Estabilidad...`);
-            const stb = await tx.stabilityMeasurement.deleteMany({ where: sessionWhere });
-            deletedCounts.estabilidad = stb.count;
-            logger.info(`✅ Eliminadas ${stb.count} mediciones de Estabilidad`);
-
-            // 8. Eliminar métricas de calidad (dependen de Session)
-            try {
-                logger.info(`🗑️ Eliminando métricas de calidad...`);
-                const metrics = await tx.dataQualityMetrics.deleteMany({ where: sessionWhere });
-                deletedCounts.dataQualityMetrics = metrics.count;
-                logger.info(`✅ Eliminadas ${metrics.count} métricas de calidad`);
-            } catch (e) {
-                logger.warn('No se pudieron eliminar DataQualityMetrics (tabla puede no existir)');
-            }
-
-            // 9. Eliminar sesiones (tabla padre, al final)
-            logger.info(`🗑️ Eliminando sesiones...`);
-            const ses = await tx.session.deleteMany({ where: orgWhere });
-            deletedCounts.sessions = ses.count;
-            logger.info(`✅ Eliminadas ${ses.count} sesiones`);
-
-            logger.warn(`✅ Limpieza completada exitosamente para ${orgIds.length} org(s):`, deletedCounts);
-        }, {
-            timeout: 600000, // 10 minutos - limpieza con millones de mediciones (GPS, estabilidad, rotativo) puede tardar varios minutos
-            maxWait: 30000  // 30 segundos máximo de espera para iniciar la transacción
+        const { deleteSessionsByOrganizations } = await import('../services/SessionDeleteService');
+        const deletedCounts = await deleteSessionsByOrganizations({
+            organizationIds: orgIds,
+            actorUserId: req.user?.id,
+            reason: 'Limpieza desde UI clean-all-sessions',
+            source: 'clean-all-sessions'
         });
 
         // Invalidar TODA la caché de KPIs de las organizaciones

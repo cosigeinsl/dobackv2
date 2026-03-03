@@ -29,6 +29,10 @@ async function safeDelete(
 }
 
 async function main() {
+    if (process.env.CONFIRM_DELETE_ALL !== 'yes') {
+        logger.error('❌ Ejecutar solo con CONFIRM_DELETE_ALL=yes. Esta operación borra TODAS las sesiones de TODAS las organizaciones.');
+        process.exit(1);
+    }
     logger.warn('⚠️ Iniciando borrado COMPLETO de sesiones - BBDD limpia');
 
     const deletedCounts: Record<string, number> = {};
