@@ -238,6 +238,16 @@ jobs:
             echo "Nothing to pull."
           fi
 
+          # 5.5) Migraciones Prisma (si backend cambió, aplicar antes de levantar)
+          if echo "$UP_TARGETS" | grep -qw backend; then
+            echo "🔄 Ejecutando migraciones Prisma..."
+            docker compose run --rm backend npx prisma migrate deploy --schema=prisma/schema.prisma || {
+              echo "❌ ERROR: Migraciones fallaron. Revisar logs."
+              exit 1
+            }
+            echo "✅ Migraciones aplicadas correctamente."
+          fi
+
           # 6) Up selectivo
           if [ "$CHANGED_CRITICAL" = "true" ]; then
             docker compose up -d --remove-orphans
