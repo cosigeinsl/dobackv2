@@ -68,8 +68,9 @@ COPY backend/package*.json ./backend/
 WORKDIR /app/backend
 RUN npm ci --omit=dev && npm cache clean --force
 
-# copiamos dist + prisma client generado
+# copiamos dist + prisma client generado + scripts (import OSM road_speed_limits)
 COPY --from=builder /app/backend/dist ./dist
+COPY --from=builder /app/backend/scripts ./scripts
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
 
