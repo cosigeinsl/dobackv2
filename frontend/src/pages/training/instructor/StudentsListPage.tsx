@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -15,6 +15,7 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TableSortLabel from '@mui/material/TableSortLabel';
+import TablePagination from '@mui/material/TablePagination';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import Alert from '@mui/material/Alert';
@@ -23,9 +24,8 @@ import InputAdornment from '@mui/material/InputAdornment';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { useTrainingStudents, type StudentItem } from '../../../hooks/useTrainingStudents';
 import { designTokens } from '../designTokens';
-import { studentsListTokens as t } from '../studentsListTokens';
 
-const BLUE = t.primary;
+const BLUE = designTokens.palette.primary.main;
 
 type StatusFilter = 'all' | 'running' | 'with_sessions' | 'completed' | 'with_errors';
 type SortField = 'name' | 'sessions' | 'lastActivity';
@@ -47,6 +47,8 @@ export const StudentsListPage: React.FC = () => {
     const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
     const [sortField, setSortField] = useState<SortField>('lastActivity');
     const [sortOrder, setSortOrder] = useState<SortOrder>('desc');
+    const [page, setPage] = useState(0);
+    const PAGE_SIZE = 25;
 
     const { data: students = [], isLoading: loading, error: fetchError, refetch } = useTrainingStudents(token);
 
@@ -104,20 +106,30 @@ export const StudentsListPage: React.FC = () => {
             setSortField(field);
             setSortOrder(field === 'name' ? 'asc' : 'desc');
         }
+        setPage(0);
     };
+
+    const paginatedSorted = useMemo(
+        () => sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
+        [sorted, page]
+    );
+
+    useEffect(() => {
+        if (page * PAGE_SIZE >= sorted.length && page > 0) setPage(0);
+    }, [sorted.length, page]);
 
     if (loading) {
         return (
-            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', bgcolor: t.bgPage }}>
+            <Box sx={{ flex: 1, minHeight: 0, display: 'flex', justifyContent: 'center', alignItems: 'center', bgcolor: designTokens.pageBg }}>
                 <CircularProgress sx={{ color: '#0d47a1' }} />
             </Box>
         );
     }
 
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: t.bgPage, width: '100%' }}>
+        <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: designTokens.pageBg, width: '100%' }}>
             {/* Filtros: una línea, altura mínima */}
-            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 0.125, px: 0.5, height: 24, minHeight: 24, display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: t.bgPage, borderBottom: `1px solid ${t.border}` }}>
+            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 0.5, px: 0.5, minHeight: 44, display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, flex: '1 1 auto' }}>
                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
                         <SummaryCard label="Compl." value={summary.completadas} valueColor="#16a34a" />
@@ -144,13 +156,13 @@ export const StudentsListPage: React.FC = () => {
                                 bgcolor: '#fff',
                                 borderRadius: 0,
                                 fontSize: '0.7rem',
-                                minHeight: 22,
-                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.25, fontSize: '0.7rem' },
+                                minHeight: 44,
+                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.5, fontSize: '0.7rem' },
                                 '& fieldset': { borderColor: `${BLUE}99` },
                             },
                         }}
                     />
-                    <FormControl size="small" sx={{ minWidth: 64, flexShrink: 0, '& .MuiInputLabel-root': { fontSize: '0.65rem' }, '& .MuiSelect-select': { py: 0.25, fontSize: '0.7rem' }, '& .MuiOutlinedInput-root': { minHeight: 22 } }}>
+                    <FormControl size="small" sx={{ minWidth: 64, flexShrink: 0, '& .MuiInputLabel-root': { fontSize: '0.65rem' }, '& .MuiSelect-select': { py: 0.5, fontSize: '0.7rem' }, '& .MuiOutlinedInput-root': { minHeight: 44 } }}>
                         <InputLabel>Estado</InputLabel>
                         <Select
                             value={statusFilter}
@@ -191,13 +203,13 @@ export const StudentsListPage: React.FC = () => {
                     minHeight: 0,
                     width: '100%',
                     overflow: 'auto',
-                    bgcolor: t.bgRow,
-                    border: `1px solid ${t.border}`,
+                    bgcolor: designTokens.tableRowBg,
+                    border: `1px solid ${designTokens.tableBorder}`,
                     borderRadius: 0,
                 }}
             >
                 {sorted.length === 0 ? (
-                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 120, p: 3, bgcolor: t.bgRow }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', minHeight: 120, p: 3, bgcolor: designTokens.tableRowBg }}>
                         <Typography variant="body2" sx={{ color: `${BLUE} !important` }}>
                             {filter || statusFilter !== 'all'
                                 ? 'No hay resultados con los filtros aplicados'
@@ -241,7 +253,7 @@ export const StudentsListPage: React.FC = () => {
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {sorted.map((s) => (
+                        {paginatedSorted.map((s) => (
                             <TableRow
                                 key={s.id}
                                 hover
@@ -252,7 +264,7 @@ export const StudentsListPage: React.FC = () => {
                                 }}
                                 onClick={() => navigate(`/training/instructor/students/${s.id}`)}
                             >
-                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: t.bgRow }}>
+                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                                         <Typography variant="body1" fontWeight="medium" sx={{ fontSize: '0.8rem', color: `${BLUE} !important` }}>
                                             {s.displayName || s.identifier}
@@ -273,7 +285,7 @@ export const StudentsListPage: React.FC = () => {
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell align="center" sx={{ py: 0.5, px: 1.5, bgcolor: t.bgRow }}>
+                                <TableCell align="center" sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
                                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, alignItems: 'center' }}>
                                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
                                             <Chip
@@ -297,7 +309,7 @@ export const StudentsListPage: React.FC = () => {
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: t.bgRow }}>
+                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
                                     <Typography variant="body2" sx={{ fontSize: '0.75rem', color: `${BLUE} !important` }}>
                                         {s.lastActivityAt
                                             ? new Date(s.lastActivityAt).toLocaleString('es-ES', {
@@ -315,6 +327,18 @@ export const StudentsListPage: React.FC = () => {
                 </Table>
                 )}
             </TableContainer>
+            {sorted.length > 0 && (
+                <TablePagination
+                    component="div"
+                    count={sorted.length}
+                    page={page}
+                    onPageChange={(_, p) => setPage(p)}
+                    rowsPerPage={PAGE_SIZE}
+                    rowsPerPageOptions={[PAGE_SIZE]}
+                    labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
+                    sx={{ flexShrink: 0, borderTop: `1px solid ${designTokens.tableBorder}`, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { fontSize: '0.75rem' } }}
+                />
+            )}
         </Box>
     );
 };

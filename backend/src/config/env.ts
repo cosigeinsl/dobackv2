@@ -180,6 +180,9 @@ const envSchema = z.object({
     // Training admin re-pair kiosk (PIN obligatorio para repair)
     TRAINING_ADMIN_PIN: z.string().optional(),
 
+    // Training JWT: secret separado para tokens de training (recomendado en producción)
+    TRAINING_JWT_SECRET: z.string().optional(),
+
     // Valhalla map-matching (docs/valhalla-setup.md)
     VALHALLA_URL: z.string().optional().default('http://localhost:8002'),
     ENABLE_VALHALLA_MAP_MATCHING: z
@@ -420,6 +423,8 @@ const backendConfig = {
 
 // Configuración de Training
 const trainingConfig = {
+    /** Secret para tokens JWT de training. Si no se define, usa JWT_SECRET (fallback). */
+    jwtSecret: env.TRAINING_JWT_SECRET ?? env.JWT_SECRET,
     devLoginEnabled: env.TRAINING_DEV_LOGIN,
     timeToleranceMinutes: env.TRAINING_TIME_TOLERANCE_MINUTES,
     engineActiveMinutes: env.TRAINING_ENGINE_ACTIVE_MINUTES,

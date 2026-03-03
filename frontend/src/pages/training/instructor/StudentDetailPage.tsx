@@ -399,7 +399,7 @@ export const StudentDetailPage: React.FC = () => {
                 <DialogTitle sx={{ color: 'error.dark', display: 'flex', alignItems: 'center', gap: 1 }}>
                     <WarningIcon /> Invalidar sesión
                 </DialogTitle>
-                <DialogContent>
+                <DialogContent sx={{ maxHeight: '70vh', overflow: 'auto' }}>
                     <Typography variant="body2" sx={{ mb: 2 }}>
                         Esta acción es irreversible. La sesión quedará marcada como invalidada y no podrá modificarse.
                     </Typography>
@@ -426,7 +426,7 @@ export const StudentDetailPage: React.FC = () => {
                         error={invalidateConfirm.length > 0 && invalidateConfirm !== 'ENTENDIDO'}
                     />
                 </DialogContent>
-                <DialogActions sx={{ px: 3, pb: 2 }}>
+                <DialogActions sx={{ px: 3, pb: 2, '& .MuiButton-root': { minHeight: 44 } }}>
                     <Button onClick={handleCloseInvalidate}>Cancelar</Button>
                     <Button
                         variant="contained"

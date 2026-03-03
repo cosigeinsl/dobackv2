@@ -6,6 +6,7 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient } from '@prisma/client';
 import { AdvancedKPICalculationService } from '../src/services/AdvancedKPICalculationService';
+import { invalidateCachesByOrganization } from '../src/services/UnifiedCacheService';
 import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
@@ -114,6 +115,17 @@ async function recalculateAllKPIs() {
 
         // 7. Verificar resultados finales
         await verifyFinalResults(orgIdFilter);
+
+        // 8. Invalidar caché de KPIs para las organizaciones procesadas
+        for (const org of organizations) {
+            const orgId = org.id;
+            try {
+                await invalidateCachesByOrganization(orgId);
+                logger.info(`✅ Caché invalidada para organización ${orgId}`);
+            } catch (cacheErr: any) {
+                logger.warn(`⚠️ Error invalidando caché para ${orgId}: ${cacheErr?.message}`);
+            }
+        }
 
         logger.info('🎉 Recálculo de KPIs finalizado');
 

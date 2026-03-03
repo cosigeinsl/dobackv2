@@ -1,8 +1,17 @@
 /**
  * Sistema de diseño del módulo Training.
- * Estética bold/branded: colores vivos, bordes redondeados, identidad marcada.
+ * Unificado: designTokens + studentsListTokens. Estética bold/branded.
  */
 export const designTokens = {
+  /** Breakpoints (px) */
+  breakpoints: {
+    xs: 390,
+    sm: 640,
+    md: 768,
+    lg: 1024,
+    xl: 1440,
+  },
+
   /** Paleta de colores */
   palette: {
     primary: {
@@ -71,6 +80,11 @@ export const designTokens = {
 
   /** Transiciones */
   transition: '0.2s ease',
+
+  /** Página y tabla (unificado con studentsListTokens) */
+  pageBg: '#faf9f8',
+  tableRowBg: '#ffffff',
+  tableBorder: 'rgba(13,71,161,0.15)',
 
   /** Estilos derivados para componentes */
   header: {

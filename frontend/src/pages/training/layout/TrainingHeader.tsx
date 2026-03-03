@@ -44,8 +44,8 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
       sx={{
         py: 0,
         px: 1,
-        minHeight: 28,
-        height: 28,
+        minHeight: 40,
+        height: 40,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'space-between',
@@ -85,7 +85,7 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
                     bgcolor: isActive(to) ? 'rgba(13,71,161,0.12)' : 'transparent',
                     borderLeft: isActive(to) ? '2px solid #0d47a1' : '2px solid transparent',
                     opacity: isActive(to) ? 1 : 0.9,
-                    minHeight: 22,
+                    minHeight: 44,
                     '&:hover': { color: `${BLUE} !important`, bgcolor: 'rgba(13,71,161,0.08)', opacity: 1 },
                   }}
                 >
@@ -118,8 +118,8 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
           variant="outlined"
           onClick={onLogout}
           sx={{
-            minHeight: 22,
-            py: 0.125,
+            minHeight: 44,
+            py: 0.5,
             px: 0.75,
             fontSize: '0.7rem',
             textTransform: 'none',

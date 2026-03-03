@@ -1,23 +1,37 @@
 /**
  * 🔄 REGENERAR DATOS DE SESIONES
- * 
- * Regenera eventos, segmentos y violaciones para todas las sesiones de una organización.
- * Útil después de cambios en la lógica de procesamiento.
- * 
+ *
+ * Regenera segmentos, eventos, geocercas, distancia y violaciones para todas las sesiones de una organización.
+ * Orden alineado con UploadPostProcessor: segmentos primero (para keyType correcto en eventos).
+ *
  * USO:
  * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--only-events] [--only-segments] [--only-violations]
  */
 
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
+import { geofenceDetectorService } from '../services/geoprocessing/GeofenceDetectorService';
 
 const logger = createLogger('RegenerarDatosSesiones');
+
+function calculateHaversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const R = 6371;
+    const toRad = (deg: number) => (deg * Math.PI) / 180;
+    const dLat = toRad(lat2 - lat1);
+    const dLon = toRad(lon2 - lon1);
+    const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    return R * c;
+}
 
 interface Options {
     force: boolean;
     onlyEvents: boolean;
     onlySegments: boolean;
     onlyViolations: boolean;
+    skipViolations: boolean;
     maxSessions?: number;
 }
 
@@ -32,7 +46,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
         // 1. Obtener todas las sesiones
         let sessions = await prisma.session.findMany({
             where: { organizationId },
-            select: { id: true, vehicleId: true, startTime: true },
+            select: { id: true, vehicleId: true, organizationId: true, startTime: true },
             orderBy: { startTime: 'desc' }
         });
 
@@ -63,12 +77,44 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
 
         let eventosRegenerados = 0;
         let segmentosRegenerados = 0;
+        let geofenceEventsRegenerados = 0;
+        let sesionesConDistancia = 0;
         let violacionesRegeneradas = 0;
         let errores = 0;
 
-        // 2. Regenerar EVENTOS (solo si no es --only-segments ni --only-violations)
+        // FASE 1: SEGMENTOS (primero, para que eventos tengan keyType correcto)
+        if (!options.onlyEvents && !options.onlyViolations) {
+            logger.info('\n📌 Fase 1: Regenerando segmentos operacionales (claves 0,1,2,3,5)...');
+            for (let i = 0; i < sessions.length; i++) {
+                const session = sessions[i];
+                const progress = `[${i + 1}/${sessions.length}]`;
+                try {
+                    if (options.force) {
+                        await prisma.operationalStateSegment.deleteMany({
+                            where: { sessionId: session.id }
+                        });
+                    }
+                    const { generateOperationalSegments } = await import('../services/OperationalKeyCalculator');
+                    const segmentos = await generateOperationalSegments(session.id);
+                    segmentosRegenerados += segmentos.length;
+                    const clave1Count = segmentos.filter(s => s.clave === 1).length;
+                    if ((i + 1) % 50 === 0) {
+                        logger.info(`${progress} 📊 Progreso segmentos: ${i + 1}/${sessions.length} - Total: ${segmentosRegenerados} segmentos`);
+                    } else if (clave1Count > 0) {
+                        logger.info(`${progress} ✅ Segmentos: ${segmentos.length} (clave 1 en parque: ${clave1Count}) sesión ${session.id.substring(0, 8)}...`);
+                    }
+                } catch (error: any) {
+                    logger.error(`${progress} ❌ Error generando segmentos: ${error.message}`);
+                    errores++;
+                }
+            }
+        } else {
+            logger.info('\n📌 Fase 1: Omitida (--only-events o --only-violations activo)');
+        }
+
+        // FASE 2: EVENTOS (después de segmentos, para keyType correcto)
         if (!options.onlySegments && !options.onlyViolations) {
-            logger.info('\n📌 Fase 1: Regenerando eventos de estabilidad...');
+            logger.info('\n📌 Fase 2: Regenerando eventos de estabilidad...');
             const BATCH_SIZE = 3;
             const processSession = async (session: any, index: number) => {
                 const progress = `[${index + 1}/${sessions.length}]`;
@@ -122,47 +168,103 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                 logger.info(`\n📊 Progreso eventos: ${progreso}/${sessions.length} (${porcentaje}%) - ${eventosRegenerados} eventos - ${errores} errores`);
             }
         } else {
-            logger.info('\n📌 Fase 1: Omitida (--only-segments o --only-violations activo)');
+            logger.info('\n📌 Fase 2: Omitida (--only-segments o --only-violations activo)');
         }
 
-        // 3. Regenerar SEGMENTOS y VIOLACIONES - procesamiento secuencial
+        // FASE 3, 4, 5: GeofenceEvent, matcheddistance, Violaciones - procesamiento secuencial
         if (!options.onlyEvents) {
-            const faseSegmentos = !options.onlyViolations;
-            const faseViolaciones = !options.onlySegments;
-            if (faseSegmentos) logger.info('\n📌 Fase 2: Regenerando segmentos operacionales (claves 0,1,2,3,5)...');
-            if (faseViolaciones) logger.info('📌 Fase 3: Regenerando violaciones de velocidad...');
+            const faseGeofenceDistancia = !options.onlyViolations && !options.onlySegments;
+            const faseViolaciones = !options.onlySegments && !options.skipViolations;
+            if (faseGeofenceDistancia) logger.info('\n📌 Fase 3-4: Regenerando geocercas y distancia...');
+            if (faseViolaciones) logger.info('📌 Fase 5: Regenerando violaciones de velocidad...');
+            if (!faseViolaciones && !options.onlySegments) logger.info('📌 Fase 5: Omitida (--skip-violations o --no-violations)');
             for (let i = 0; i < sessions.length; i++) {
                 const session = sessions[i];
                 const progress = `[${i + 1}/${sessions.length}]`;
 
                 try {
-                    // 3.1. Regenerar segmentos
-                    if (!options.onlyViolations) {
+                    // 3-4. GeofenceEvent y Session.matcheddistance (cargar GPS una vez)
+                    if (faseGeofenceDistancia) {
                         try {
-                            // Eliminar segmentos existentes si se fuerza
-                            if (options.force) {
-                                await prisma.operationalStateSegment.deleteMany({
-                                    where: { sessionId: session.id }
-                                });
+                            const gpsPoints = await prisma.gpsMeasurement.findMany({
+                                where: { sessionId: session.id },
+                                select: { latitude: true, longitude: true, timestamp: true, satellites: true },
+                                orderBy: { timestamp: 'asc' }
+                            });
+
+                            // 3. GeofenceEvent
+                            if (gpsPoints.length > 0) {
+                                if (options.force) {
+                                    await prisma.geofenceEvent.deleteMany({ where: { sessionId: session.id } });
+                                }
+                                const geofenceEvents = await geofenceDetectorService.detectGeofenceEvents(
+                                    session.id,
+                                    gpsPoints.map(p => ({ lat: p.latitude, lon: p.longitude, timestamp: p.timestamp }))
+                                );
+                                if (geofenceEvents.length > 0) {
+                                    const existingRows = await prisma.$queryRaw<Array<{ geofenceId: string; type: string; timestamp: Date }>>`
+                                        SELECT "geofenceId", type::text as type, timestamp FROM "GeofenceEvent" WHERE "sessionId" = ${session.id}
+                                    `.catch(() => []);
+                                    const existingKeys = new Set(existingRows.map(r => `${r.geofenceId}|${r.type}|${new Date(r.timestamp).getTime()}`));
+                                    for (const event of geofenceEvents) {
+                                        const key = `${event.geofenceId}|${event.type}|${event.timestamp.getTime()}`;
+                                        if (existingKeys.has(key)) continue;
+                                        await prisma.$executeRaw`
+                                            INSERT INTO "GeofenceEvent" (
+                                                id, "geofenceId", "vehicleId", "organizationId", "sessionId",
+                                                type, timestamp, latitude, longitude, status, "updatedAt"
+                                            ) VALUES (
+                                                (gen_random_uuid())::text,
+                                                ${event.geofenceId},
+                                                ${session.vehicleId},
+                                                ${session.organizationId},
+                                                ${session.id},
+                                                ${event.type}::text::"GeofenceEventType",
+                                                ${event.timestamp},
+                                                ${event.lat},
+                                                ${event.lon},
+                                                'ACTIVE'::"GeofenceEventStatus",
+                                                NOW()
+                                            )
+                                        `;
+                                        geofenceEventsRegenerados++;
+                                        existingKeys.add(key);
+                                    }
+                                }
                             }
 
-                            const { generateOperationalSegments } = await import('../services/OperationalKeyCalculator');
-                            const segmentos = await generateOperationalSegments(session.id);
-                            segmentosRegenerados += segmentos.length;
-                            const clave1Count = segmentos.filter(s => s.clave === 1).length;
-                            if ((i + 1) % 50 === 0) {
-                                logger.info(`${progress} 📊 Progreso segmentos: ${i + 1}/${sessions.length} - Total: ${segmentosRegenerados} segmentos`);
-                            } else if (clave1Count > 0) {
-                                logger.info(`${progress} ✅ Segmentos: ${segmentos.length} (clave 1 en parque: ${clave1Count}) sesión ${session.id.substring(0, 8)}...`);
+                            // 4. Session.matcheddistance
+                            if (gpsPoints.length > 1) {
+                                let totalDistanceKm = 0;
+                                for (let j = 1; j < gpsPoints.length; j++) {
+                                    const prev = gpsPoints[j - 1];
+                                    const curr = gpsPoints[j];
+                                    if (prev.latitude === 0 && prev.longitude === 0) continue;
+                                    if (curr.latitude === 0 && curr.longitude === 0) continue;
+                                    if (prev.latitude < 35 || prev.latitude > 45) continue;
+                                    if (curr.latitude < 35 || curr.latitude > 45) continue;
+                                    if (prev.longitude < -10 || prev.longitude > 5) continue;
+                                    if (curr.longitude < -10 || curr.longitude > 5) continue;
+                                    if (prev.satellites !== null && prev.satellites < 4) continue;
+                                    if (curr.satellites !== null && curr.satellites < 4) continue;
+                                    const distance = calculateHaversineDistance(prev.latitude, prev.longitude, curr.latitude, curr.longitude);
+                                    if (distance <= 10) totalDistanceKm += distance;
+                                }
+                                const distanceMeters = totalDistanceKm * 1000;
+                                await prisma.session.update({
+                                    where: { id: session.id },
+                                    data: { matcheddistance: distanceMeters }
+                                });
+                                sesionesConDistancia++;
                             }
                         } catch (error: any) {
-                            logger.error(`${progress} ❌ Error generando segmentos: ${error.message}`);
+                            logger.error(`${progress} ❌ Error geocercas/distancia: ${error.message}`);
                             errores++;
                         }
                     }
 
-                    // 2.3. Regenerar violaciones
-                    if (!options.onlySegments) {
+                    // 5. Regenerar violaciones (omitido si --skip-violations)
+                    if (faseViolaciones) {
                         try {
                             // Eliminar violaciones existentes si se fuerza
                             if (options.force) {
@@ -250,11 +352,13 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
             }
         }
 
-        // 3. Resumen
+        // Resumen
         logger.info('\n' + '='.repeat(80));
         logger.info('📊 RESUMEN:');
-        logger.info(`   Eventos regenerados: ${eventosRegenerados.toLocaleString()}`);
         logger.info(`   Segmentos regenerados: ${segmentosRegenerados.toLocaleString()}`);
+        logger.info(`   Eventos regenerados: ${eventosRegenerados.toLocaleString()}`);
+        logger.info(`   Eventos geocercas: ${geofenceEventsRegenerados.toLocaleString()}`);
+        logger.info(`   Sesiones con distancia actualizada: ${sesionesConDistancia.toLocaleString()}`);
         logger.info(`   Violaciones regeneradas: ${violacionesRegeneradas.toLocaleString()}`);
         logger.info(`   Errores: ${errores}`);
         logger.info('='.repeat(80));
@@ -276,6 +380,7 @@ const options: Options = {
     onlyEvents: process.argv.includes('--only-events'),
     onlySegments: process.argv.includes('--only-segments'),
     onlyViolations: process.argv.includes('--only-violations'),
+    skipViolations: process.argv.includes('--skip-violations') || process.argv.includes('--no-violations'),
     maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined
 };
 
@@ -288,6 +393,7 @@ if (!organizationId) {
     logger.info('  --only-events        Solo regenerar eventos');
     logger.info('  --only-segments      Solo regenerar segmentos');
     logger.info('  --only-violations    Solo regenerar violaciones');
+    logger.info('  --skip-violations    Omitir violaciones básicas (paso 2 las sobrescribe con motor avanzado)');
     logger.info('  --limit N            Procesar solo las primeras N sesiones');
     process.exit(1);
 }

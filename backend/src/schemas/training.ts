@@ -18,7 +18,7 @@ export const rfidLoginSchema = z.object({
 export const devLoginSchema = z.object({
     body: z.object({
         identifier: z.string().min(1, 'identifier requerido').trim(),
-        kioskCode: z.string().optional().transform((v) => (v ? v.trim() : undefined)),
+        kioskCode: z.string().min(1, 'kioskCode requerido para modo pruebas').trim(),
     }),
 });
 

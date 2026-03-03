@@ -24,7 +24,7 @@ export async function getGpsTrack(req: Request, res: Response) {
         if (!session) return res.status(404).json({ error: 'Sesión no encontrada' });
 
         const totalGpsCount = await prisma.gpsMeasurement.count({
-            where: { sessionId: id },
+            where: { sessionId: id, Session: { organizationId: orgId } },
         });
 
         const shouldSample = totalGpsCount > MAX_GPS_POINTS;
@@ -39,7 +39,7 @@ export async function getGpsTrack(req: Request, res: Response) {
             });
             const sampledIds = allPoints.filter((_, index) => index % sampleRate === 0).map((p) => p.id);
             gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: id, id: { in: sampledIds } },
+                where: { sessionId: id, id: { in: sampledIds }, Session: { organizationId: orgId } },
                 orderBy: { timestamp: 'asc' },
                 select: {
                     latitude: true,
@@ -50,7 +50,7 @@ export async function getGpsTrack(req: Request, res: Response) {
             });
         } else {
             gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: id },
+                where: { sessionId: id, Session: { organizationId: orgId } },
                 orderBy: { timestamp: 'asc' },
                 select: {
                     latitude: true,
@@ -119,7 +119,7 @@ export async function getSessionEvents(req: Request, res: Response) {
 
         const [stabilityEvents, speedViolations] = await Promise.all([
             prisma.stability_events.findMany({
-                where: { session_id: id },
+                where: { session_id: id, Session: { organizationId: orgId } },
                 orderBy: { timestamp: 'asc' },
                 select: {
                     id: true,
@@ -136,7 +136,7 @@ export async function getSessionEvents(req: Request, res: Response) {
                 },
             }),
             prisma.speedViolation.findMany({
-                where: { sessionId: id },
+                where: { sessionId: id, organizationId: orgId },
                 orderBy: { timestamp: 'asc' },
                 select: { id: true, lat: true, lon: true, timestamp: true, speed: true, speedLimit: true, excess: true },
             }),

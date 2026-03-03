@@ -24,8 +24,8 @@ import { prisma } from '../src/lib/prisma';
 
 const logger = createLogger('ImportOSMMadrid');
 
-/** Si el archivo supera este tamaño (bytes), usar SQLite en disco en lugar de Map en memoria (evita "Map maximum size exceeded" en España) */
-const LARGE_FILE_THRESHOLD = 400 * 1024 * 1024; // 400 MB
+/** Si el archivo supera este tamaño (bytes), usar SQLite en disco en lugar de Map en memoria (evita "Map maximum size exceeded") */
+const LARGE_FILE_THRESHOLD = 50 * 1024 * 1024; // 50 MB (Madrid ~78 MB tiene muchos nodos)
 
 const GEOFABRIK_URL = 'https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf';
 const DEFAULT_PBF_PATH = path.join(__dirname, 'data', 'madrid-latest.osm.pbf');

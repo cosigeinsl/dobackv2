@@ -1,0 +1,222 @@
+[
+  {
+    "sessionId": "c46368d5-41dd-4d13-a33a-26e39ef1e81c",
+    "timestamp": "2026-02-28T19:18:12.000Z",
+    "hdop": 10.38,
+    "satellites": 4,
+    "matchDistance": 5.824044,
+    "matchType": "matched",
+    "ruleApplied": "TRUCK_ONLY_DGT",
+    "limitSource": "default_by_roadClass",
+    "roadClass": "service_other"
+  },
+  {
+    "sessionId": "1b068c5a-663c-4c9a-98d6-bc60f5dc4006",
+    "timestamp": "2026-02-14T07:27:48.000Z",
+    "hdop": 0.86,
+    "satellites": 2,
+    "matchDistance": 2.236826,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "fb65424b-5849-4ec4-8ca7-2895b8b8a0a3",
+    "timestamp": "2026-02-14T07:27:48.000Z",
+    "hdop": 0.86,
+    "satellites": 2,
+    "matchDistance": 2.236826,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "motorway"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:43:21.000Z",
+    "hdop": 10.16,
+    "satellites": 4,
+    "matchDistance": 4.304744,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:44:12.000Z",
+    "hdop": 10.29,
+    "satellites": 4,
+    "matchDistance": 9.419653,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:44:38.000Z",
+    "hdop": 10.37,
+    "satellites": 4,
+    "matchDistance": 10.493707,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T12:45:30.000Z",
+    "hdop": 10.52,
+    "satellites": 4,
+    "matchDistance": 6.687471,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "161fd90d-6364-4ff1-bbd3-48f8d7b55804",
+    "timestamp": "2026-02-10T13:05:48.000Z",
+    "hdop": 0.9,
+    "satellites": 0,
+    "matchDistance": 0.488917,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "4b5f34f1-34ff-431c-8192-52265d480c54",
+    "timestamp": "2026-02-10T12:43:21.000Z",
+    "hdop": 10.16,
+    "satellites": 4,
+    "matchDistance": 4.304744,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "4b5f34f1-34ff-431c-8192-52265d480c54",
+    "timestamp": "2026-02-10T12:44:12.000Z",
+    "hdop": 10.29,
+    "satellites": 4,
+    "matchDistance": 9.419653,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "4b5f34f1-34ff-431c-8192-52265d480c54",
+    "timestamp": "2026-02-10T12:44:38.000Z",
+    "hdop": 10.37,
+    "satellites": 4,
+    "matchDistance": 10.493707,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "4b5f34f1-34ff-431c-8192-52265d480c54",
+    "timestamp": "2026-02-10T12:45:30.000Z",
+    "hdop": 10.52,
+    "satellites": 4,
+    "matchDistance": 6.687471,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "4b5f34f1-34ff-431c-8192-52265d480c54",
+    "timestamp": "2026-02-10T13:05:48.000Z",
+    "hdop": 0.9,
+    "satellites": 0,
+    "matchDistance": 0.488917,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "trunk"
+  },
+  {
+    "sessionId": "f635bc7a-b2a2-49ed-be7b-c210e19af619",
+    "timestamp": "2026-02-08T18:53:47.000Z",
+    "hdop": 1.03,
+    "satellites": 0,
+    "matchDistance": 1.324709,
+    "matchType": "matched",
+    "ruleApplied": "TRUCK_ONLY_DGT",
+    "limitSource": "default_by_roadClass",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "ecf6f0a9-abf7-4be1-a77b-0f98309c5f56",
+    "timestamp": "2026-02-08T18:53:47.000Z",
+    "hdop": 1.03,
+    "satellites": 0,
+    "matchDistance": 1.324709,
+    "matchType": "matched",
+    "ruleApplied": "TRUCK_ONLY_DGT",
+    "limitSource": "default_by_roadClass",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "a3a42672-a137-4950-bd00-525e28baa056",
+    "timestamp": "2026-02-08T10:21:19.000Z",
+    "hdop": 13.28,
+    "satellites": 5,
+    "matchDistance": 2.968208,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "secondary"
+  },
+  {
+    "sessionId": "1afe8d69-0a71-484a-a1a5-cf673025a407",
+    "timestamp": "2026-02-08T10:21:19.000Z",
+    "hdop": 13.28,
+    "satellites": 5,
+    "matchDistance": 2.968208,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "secondary"
+  },
+  {
+    "sessionId": "b33623da-4ccb-465e-b60a-c1a6cb8f4585",
+    "timestamp": "2026-02-04T12:16:16.000Z",
+    "hdop": 98,
+    "satellites": 8,
+    "matchDistance": 2.684739,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "2171aeb0-f61f-4dae-92c4-ab9de6debda5",
+    "timestamp": "2026-02-04T12:16:16.000Z",
+    "hdop": 98,
+    "satellites": 8,
+    "matchDistance": 2.684739,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  },
+  {
+    "sessionId": "4d5a0723-cefc-47d9-93e0-9e3635b5bfc5",
+    "timestamp": "2026-01-27T07:14:25.000Z",
+    "hdop": 0.89,
+    "satellites": 0,
+    "matchDistance": 5.639833,
+    "matchType": "matched",
+    "ruleApplied": "MIN_TRUCK_AND_ROAD",
+    "limitSource": "valhalla",
+    "roadClass": "unclassified"
+  }
+]

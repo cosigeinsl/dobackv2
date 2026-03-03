@@ -9,6 +9,7 @@ export type { GpsQualityLevel };
 
 export type LimitSource =
     | 'valhalla'
+    | 'default_by_roadClass'
     | 'osm_explicit'
     | 'osm_zone'
     | 'heuristic'
@@ -17,6 +18,8 @@ export type LimitSource =
 export type LimitRule =
     | 'VALHALLA_EDGE_SPEED_LIMIT'
     | 'VALHALLA_NO_SPEEDLIMIT_TAG'
+    | 'MIN_TRUCK_AND_ROAD'
+    | 'TRUCK_ONLY_DGT'
     | 'OSM_MAXSPEED_EXPLICIT'
     | 'OSM_FROM_VALHALLA_WAY'
     | 'OSM_SPATIAL_OVERRIDE_WAY'
@@ -45,7 +48,9 @@ export type ReasonCode =
     | 'LIMIT_INFERRED_FROM_VELOCITY'
     | 'NO_EVIDENCE'
     | 'SEGMENT_CONFLICT_UNRESOLVED'
-    | 'LIMIT_CONFLICT_WITH_CORRIDOR';
+    | 'LIMIT_CONFLICT_WITH_CORRIDOR'
+    | 'CONTINUITY_WEAK'
+    | 'LIMIT_VELOCITY_MISMATCH';
 
 /** Plan PR1: Calidad velocidad para auditoría */
 export type SpeedQualityLevel = 'VALID' | 'MISSING';
@@ -69,9 +74,9 @@ export interface SpatialCandidate {
     rawOsmTags?: RawOsmTags;
 }
 
-/** Candidato para SegmentConsistencyResolver (Valhalla way o OSM espacial) */
+/** Candidato para SegmentConsistencyResolver (Valhalla edge, Valhalla way o OSM espacial) */
 export interface SegmentCandidate {
-    source: 'valhalla_way' | 'osm_spatial';
+    source: 'valhalla_edge' | 'valhalla_way' | 'osm_spatial';
     wayId?: number | null;
     roadClass?: string | null;
     speedLimit: number;
@@ -79,6 +84,14 @@ export interface SegmentCandidate {
     matchDistance: number;
     ruleApplied: LimitRule;
     rawOsmTags?: RawOsmTags;
+    /** matchType de Valhalla (para scoring valhalla_edge) */
+    matchType?: 'matched' | 'interpolated' | 'extrapolated' | null;
+    /** Auditoría: límite DGT por tipo de vía */
+    truckLimitDgt?: number;
+    /** Auditoría: límite real de la vía (OSM/Valhalla) cuando existe */
+    roadLimitReal?: number | null;
+    /** Origen de roadLimitReal: wayId | spatial | valhalla */
+    roadLimitSource?: 'wayId' | 'spatial' | 'valhalla' | null;
 }
 
 /** Consistencia del corredor en ventana temporal */
@@ -137,6 +150,10 @@ export interface SpeedLimitDecision {
     finalLimit: number;
     source: LimitSource;
     ruleApplied: LimitRule;
+    truckLimitDgt?: number;
+    roadLimitReal?: number | null;
+    /** Origen de roadLimitReal: wayId | spatial | valhalla */
+    roadLimitSource?: 'wayId' | 'spatial' | 'valhalla' | null;
     rawOsmTags?: {
         maxspeed?: number | null;
         road_type?: string | null;
@@ -166,4 +183,13 @@ export interface SpeedLimitDecision {
     corridorDominantSource?: LimitSource;
     /** Corridor Engine: conflicto punto-corredor resuelto */
     corridorConflict?: boolean;
+    /** Viterbi audit (Speed Engine v3.1): costes para confirmationStatus */
+    viterbiAudit?: { emissionCost: number; transitionCost: number; windowId: string };
+}
+
+/** Metadata de auditoría del Viterbi (Speed Engine v3.1) */
+export interface ViterbiAuditMetadata {
+    emissionCost: number;
+    transitionCost: number;
+    windowId: string;
 }

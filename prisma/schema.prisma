@@ -771,6 +771,7 @@ model Organization {
   TrainingUser          TrainingUser[]
   TrainingKiosk         TrainingKiosk[]
   TrainingExamConfig    TrainingExamConfig[]
+  TrainingAuditLog      TrainingAuditLog[]
 }
 
 model KnowledgeDocument {
@@ -1087,6 +1088,7 @@ model TrainingUser {
   identifier        String
   active            Boolean       @default(true)
   createdAt         DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
   defaultVehicleId  String?
   Organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   defaultVehicle    Vehicle?      @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id], onDelete: SetNull)
@@ -1107,6 +1109,7 @@ model TrainingRfidCard {
   trainingUserId  String
   active          Boolean      @default(true)
   assignedAt      DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
   TrainingUser    TrainingUser @relation(fields: [trainingUserId], references: [id], onDelete: Cascade)
 
   @@index([trainingUserId])
@@ -1121,6 +1124,7 @@ model TrainingRoute {
   order           Int       @default(0)
   active          Boolean   @default(true)
   createdAt       DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
   vehicleId       String?
   routeUrl        String?   // Google Maps / MyMaps URL
   geometry        Json?     // GeoJSON LineString extraído del KMZ
@@ -1155,6 +1159,7 @@ model TrainingKiosk {
 
 model TrainingAuditLog {
   id                  String             @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId      String?            // Nullable: RFID_LOGIN_FAIL may have no org context
   action              TrainingAuditAction
   actorTrainingUserId String?
   sessionId           String?
@@ -1162,10 +1167,12 @@ model TrainingAuditLog {
   createdAt           DateTime           @default(now())
   Actor               TrainingUser?      @relation("AuditActor", fields: [actorTrainingUserId], references: [id], onDelete: SetNull)
   Session             Session?           @relation("TrainingAuditLogSession", fields: [sessionId], references: [id], onDelete: SetNull)
+  Organization        Organization?      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([action])
   @@index([sessionId])
   @@index([createdAt])
+  @@index([organizationId])
 }
 
 model TrainingExamConfig {
@@ -1183,6 +1190,7 @@ model TrainingExamConfig {
   Organization           Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   TrainingRoute          TrainingRoute?  @relation(fields: [trainingRouteId], references: [id], onDelete: Cascade)
 
+  @@unique([organizationId, trainingRouteId])
   @@index([organizationId])
   @@index([trainingRouteId])
 }

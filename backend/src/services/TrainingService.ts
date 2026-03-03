@@ -179,114 +179,129 @@ export async function startSession(
     routeId: string,
     options?: { kioskVehicleId?: string; kioskCode?: string }
 ): Promise<{ session: object; reused: boolean }> {
-    const existingRunning = await prisma.session.findFirst({
-        where: {
-            trainingStudentId: studentId,
-            trainingStatus: 'RUNNING',
-            organizationId,
+    return prisma.$transaction(
+        async (tx) => {
+            const existingRunning = await tx.session.findFirst({
+                where: {
+                    trainingStudentId: studentId,
+                    trainingStatus: 'RUNNING',
+                    organizationId,
+                },
+            });
+
+            if (existingRunning) {
+                return {
+                    session: {
+                        id: existingRunning.id,
+                        trainingRouteId: existingRunning.trainingRouteId,
+                        trainingStatus: existingRunning.trainingStatus,
+                        startTime: existingRunning.startTime,
+                    },
+                    reused: true,
+                };
+            }
+
+            const route = await tx.trainingRoute.findFirst({
+                where: { id: routeId, organizationId, active: true },
+                select: { id: true, code: true, vehicleId: true },
+            });
+            if (!route) {
+                throw new Error('Ruta no válida');
+            }
+
+            const student = await tx.trainingUser.findFirst({
+                where: { id: studentId, organizationId, role: 'ALUMNO' },
+                select: { defaultVehicleId: true },
+            });
+
+            let resolvedVehicleId: string | null = null;
+            if (options?.kioskCode?.trim()) {
+                const kiosk = await tx.trainingKiosk.findFirst({
+                    where: { kioskCode: options.kioskCode.trim(), organizationId, active: true },
+                    select: { vehicleId: true },
+                });
+                if (kiosk) resolvedVehicleId = kiosk.vehicleId;
+            }
+            if (!resolvedVehicleId) {
+                resolvedVehicleId = options?.kioskVehicleId ?? student?.defaultVehicleId ?? route.vehicleId ?? null;
+            }
+            if (!resolvedVehicleId) {
+                throw new Error(
+                    'No hay vehículo. El alumno debe iniciar sesión desde el kiosk (tablet) del vehículo para que se asocie automáticamente. O asigne vehículo por defecto al alumno.'
+                );
+            }
+
+            const vehicle = await tx.vehicle.findFirst({
+                where: { id: resolvedVehicleId, organizationId },
+            });
+            if (!vehicle) {
+                throw new Error('Vehículo no válido');
+            }
+
+            const vehicleRunning = await tx.session.findFirst({
+                where: {
+                    vehicleId: vehicle.id,
+                    type: 'TRAINING',
+                    trainingStatus: 'RUNNING',
+                    organizationId,
+                },
+            });
+            if (vehicleRunning) {
+                throw new Error('Ya hay una sesión en curso para este vehículo');
+            }
+
+            const adminUser = await tx.user.findFirst({
+                where: { organizationId, role: 'ADMIN' },
+                select: { id: true },
+            });
+            if (!adminUser) {
+                throw new Error('No hay usuario ADMIN en la organización');
+            }
+
+            const now = new Date();
+            const session = await tx.session.create({
+                data: {
+                    vehicleId: vehicle.id,
+                    userId: adminUser.id,
+                    organizationId,
+                    startTime: now,
+                    endTime: null,
+                    sessionNumber: 1,
+                    sequence: 1,
+                    source: 'TRAINING_START',
+                    status: 'ACTIVE',
+                    type: 'TRAINING',
+                    trainingRouteId: route.id,
+                    trainingStudentId: studentId,
+                    trainingStatus: 'RUNNING',
+                    trainingKioskCode: options?.kioskCode ?? null,
+                    updatedAt: now,
+                },
+            });
+
+            await tx.trainingAuditLog.create({
+                data: {
+                    id: randomUUID(),
+                    action: 'SESSION_START',
+                    actorTrainingUserId: studentId,
+                    sessionId: session.id,
+                    metadata: { routeId, routeCode: route.code, vehicleId: vehicle.id } as object,
+                    organizationId,
+                },
+            });
+
+            return {
+                session: {
+                    id: session.id,
+                    trainingRouteId: session.trainingRouteId,
+                    trainingStatus: session.trainingStatus,
+                    startTime: session.startTime,
+                },
+                reused: false,
+            };
         },
-    });
-
-    if (existingRunning) {
-        return {
-            session: {
-                id: existingRunning.id,
-                trainingRouteId: existingRunning.trainingRouteId,
-                trainingStatus: existingRunning.trainingStatus,
-                startTime: existingRunning.startTime,
-            },
-            reused: true,
-        };
-    }
-
-    const route = await prisma.trainingRoute.findFirst({
-        where: { id: routeId, organizationId, active: true },
-        select: { id: true, code: true, vehicleId: true },
-    });
-    if (!route) {
-        throw new Error('Ruta no válida');
-    }
-
-    const student = await prisma.trainingUser.findFirst({
-        where: { id: studentId, organizationId, role: 'ALUMNO' },
-        select: { defaultVehicleId: true },
-    });
-
-    const resolvedVehicleId =
-        options?.kioskVehicleId ?? student?.defaultVehicleId ?? route.vehicleId ?? null;
-    if (!resolvedVehicleId) {
-        throw new Error(
-            'No hay vehículo. El alumno debe iniciar sesión desde el kiosk (tablet) del vehículo para que se asocie automáticamente. O asigne vehículo por defecto al alumno.'
-        );
-    }
-
-    const vehicle = await prisma.vehicle.findFirst({
-        where: { id: resolvedVehicleId, organizationId },
-    });
-    if (!vehicle) {
-        throw new Error('Vehículo no válido');
-    }
-
-    const vehicleRunning = await prisma.session.findFirst({
-        where: {
-            vehicleId: vehicle.id,
-            type: 'TRAINING',
-            trainingStatus: 'RUNNING',
-            organizationId,
-        },
-    });
-    if (vehicleRunning) {
-        throw new Error('Ya hay una sesión en curso para este vehículo');
-    }
-
-    const adminUser = await prisma.user.findFirst({
-        where: { organizationId, role: 'ADMIN' },
-        select: { id: true },
-    });
-    if (!adminUser) {
-        throw new Error('No hay usuario ADMIN en la organización');
-    }
-
-    const now = new Date();
-    const session = await prisma.session.create({
-        data: {
-            vehicleId: vehicle.id,
-            userId: adminUser.id,
-            organizationId,
-            startTime: now,
-            endTime: null,
-            sessionNumber: 1,
-            sequence: 1,
-            source: 'TRAINING_START',
-            status: 'ACTIVE',
-            type: 'TRAINING',
-            trainingRouteId: route.id,
-            trainingStudentId: studentId,
-            trainingStatus: 'RUNNING',
-            trainingKioskCode: options?.kioskCode ?? null,
-            updatedAt: now,
-        },
-    });
-
-    await prisma.trainingAuditLog.create({
-        data: {
-            id: randomUUID(),
-            action: 'SESSION_START',
-            actorTrainingUserId: studentId,
-            sessionId: session.id,
-            metadata: { routeId, routeCode: route.code, vehicleId: vehicle.id } as object,
-        },
-    });
-
-    return {
-        session: {
-            id: session.id,
-            trainingRouteId: session.trainingRouteId,
-            trainingStatus: session.trainingStatus,
-            startTime: session.startTime,
-        },
-        reused: false,
-    };
+        { isolationLevel: 'Serializable' }
+    );
 }
 
 export async function finishSession(
@@ -341,6 +356,7 @@ export async function finishSession(
             actorTrainingUserId: studentId,
             sessionId,
             metadata: {} as object,
+            organizationId,
         },
     });
 

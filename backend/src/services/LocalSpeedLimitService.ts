@@ -272,6 +272,87 @@ export class LocalSpeedLimitService {
     }
 
     /**
+     * Batch: top K límites espaciales para múltiples puntos en una sola query.
+     * Speed Engine v3.1: VALUES + LATERAL para reducir N consultas a 1.
+     * @param points Array de {lat, lon}
+     * @param K Límite por punto (default 3)
+     * @param cap Máximo de puntos a procesar (default 200)
+     */
+    async obtenerTopKLimitesBatch(
+        points: Array<{ lat: number; lon: number }>,
+        K = 3,
+        cap = 200
+    ): Promise<Map<string, SpatialCandidate[]>> {
+        const unique = Array.from(
+            new Map(points.map((p) => [`${p.lat.toFixed(4)}_${p.lon.toFixed(4)}`, p])).values()
+        ).slice(0, cap);
+        if (unique.length === 0) return new Map();
+
+        const graphVersion = config.valhalla?.osmGraphVersion ?? '2026-02';
+        const result = new Map<string, SpatialCandidate[]>();
+
+        type OsmRow = { idx: number; lat: number; lon: number; maxspeed: number; road_type: string | null; highway?: string | null; zone_maxspeed?: string | null; dist_m: number };
+
+        try {
+            const values = unique.map((p, i) => `(${i}, ${p.lat}::float, ${p.lon}::float)`).join(', ');
+            const rows = await prisma.$queryRawUnsafe<OsmRow[]>(`
+                SELECT p.idx, p.lat, p.lon, r.maxspeed, r.road_type, r.highway, r.zone_maxspeed,
+                    ST_Distance(r.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography)::double precision AS dist_m
+                FROM (VALUES ${values}) AS p(idx, lat, lon)
+                CROSS JOIN LATERAL (
+                    SELECT maxspeed, road_type, highway, zone_maxspeed, geom
+                    FROM road_speed_limits
+                    WHERE ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, ${SEARCH_RADIUS_SECONDARY_M})
+                    ORDER BY geom <-> ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography
+                    LIMIT ${K}
+                ) r
+            `);
+
+            for (const row of rows ?? []) {
+                if (!row || row.maxspeed <= 0) continue;
+                const key = `${Number(row.lat).toFixed(4)}_${Number(row.lon).toFixed(4)}`;
+                const maxspeed = Number(row.maxspeed);
+                const roadType = mapToRoadTypeCode(row.road_type, maxspeed, row.highway ?? null, row.zone_maxspeed ?? null);
+                const speedLimit = getSpeedLimitForRoadType(roadType);
+                const candidate: SpatialCandidate = {
+                    maxspeed,
+                    roadType,
+                    speedLimit,
+                    distM: Number(row.dist_m),
+                    highway: row.highway ?? null,
+                    zoneMaxspeed: row.zone_maxspeed ?? null,
+                    rawOsmTags: {
+                        maxspeed,
+                        road_type: row.road_type,
+                        highway: row.highway ?? undefined,
+                        zone_maxspeed: row.zone_maxspeed ?? undefined
+                    }
+                };
+                const existing = result.get(key) ?? [];
+                existing.push(candidate);
+                result.set(key, existing);
+            }
+
+            for (const p of unique) {
+                const key = `${p.lat.toFixed(4)}_${p.lon.toFixed(4)}`;
+                if (!result.has(key)) result.set(key, []);
+                const cached = result.get(key)!;
+                top3SpatialCache.set(`${graphVersion}_${key}_top3`, { result: cached, ts: Date.now() });
+            }
+        } catch (err) {
+            logger.debug('Error batch topK road_speed_limits, fallback a consultas individuales', {
+                error: err instanceof Error ? err.message : String(err)
+            });
+            for (const p of unique) {
+                const key = `${p.lat.toFixed(4)}_${p.lon.toFixed(4)}`;
+                const candidates = await this.obtenerTop3LimitesPorCelda(p.lat, p.lon);
+                result.set(key, candidates);
+            }
+        }
+        return result;
+    }
+
+    /**
      * Obtiene límite heurístico por velocidad observada.
      * Siempre source: 'heuristic'. No puede producir CONFIRMED (solo NOT_CONFIRMED).
      */

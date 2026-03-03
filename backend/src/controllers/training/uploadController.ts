@@ -58,6 +58,10 @@ export async function uploadFiles(req: Request, res: Response) {
         if (resultado.sessionIds && resultado.sessionIds.length > 0) {
             try {
                 await UploadPostProcessor.process(resultado.sessionIds);
+                try {
+                    const { processSessionsWithAdvancedViolations } = await import('../../services/SpeedViolationPostProcessor');
+                    await processSessionsWithAdvancedViolations(resultado.sessionIds);
+                } catch (_) {}
             } catch (postErr: unknown) {
                 logger.warn('Training upload: PostProcessor falló (sesiones creadas)', { error: (postErr as Error)?.message });
             }
@@ -75,6 +79,7 @@ export async function uploadFiles(req: Request, res: Response) {
                     filesCount: archivosParaProcesar.length,
                     sessionsCreated: resultado.sesionesCreadas,
                 } as object,
+                organizationId: orgId,
             },
         });
 

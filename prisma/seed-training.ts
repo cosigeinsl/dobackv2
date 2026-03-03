@@ -21,9 +21,10 @@ async function main() {
   for (let i = 0; i < routeCodes.length; i++) {
     const code = routeCodes[i];
     await prisma.trainingRoute.upsert({
-      where: { code },
+      where: { organizationId_code: { organizationId: org.id, code } },
       update: { name: `Ruta ${code}`, order: i + 1, active: true },
       create: {
+        organizationId: org.id,
         code,
         name: `Ruta ${code}`,
         description: `Ruta de formación ${code}`,
