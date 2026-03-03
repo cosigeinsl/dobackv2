@@ -55,7 +55,7 @@ async function main() {
     let withOsmSpatialSourceOsm = 0;
     let withDiagFields = 0;
     if (total === 0) {
-        if (!allHistorical) {
+        if (!args.allHistorical) {
             logger.info('No hay violaciones en la ventana filtrada. Probar --since=24 o --all para ampliar.');
         } else {
             logger.info('No hay violaciones en la BD. Ejecutar regeneración primero.');

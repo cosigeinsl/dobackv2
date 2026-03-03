@@ -231,7 +231,10 @@ async function main() {
             });
             rotBatchLength = batch.length;
             if (batch.length === 0) break;
-            const data = batch.map(({ Session, ...rest }) => rest);
+            const data = batch.map((row) => {
+                const { Session, ...rest } = row as typeof row & { Session?: unknown };
+                return rest;
+            });
             for (let i = 0; i < data.length; i += CREATE_MANY_BATCH) {
                 const chunk = data.slice(i, i + CREATE_MANY_BATCH);
                 const r = await localPrisma.rotativoMeasurement.createMany({ data: chunk, skipDuplicates: true });
@@ -255,7 +258,10 @@ async function main() {
             });
             stbBatchLength = batch.length;
             if (batch.length === 0) break;
-            const data = batch.map(({ Session, Evidence, ...rest }) => rest);
+            const data = batch.map((row) => {
+                const { Session, Evidence, ...rest } = row as typeof row & { Session?: unknown; Evidence?: unknown };
+                return rest;
+            });
             for (let i = 0; i < data.length; i += CREATE_MANY_BATCH) {
                 const chunk = data.slice(i, i + CREATE_MANY_BATCH);
                 const r = await localPrisma.stabilityMeasurement.createMany({ data: chunk, skipDuplicates: true });

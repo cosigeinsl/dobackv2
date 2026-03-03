@@ -19,6 +19,8 @@ import RefreshIcon from '@mui/icons-material/Refresh';
 import RestartIcon from '@mui/icons-material/RestartAlt';
 import ScheduleIcon from '@mui/icons-material/Schedule';
 import SettingsIcon from '@mui/icons-material/Settings';
+import BuildIcon from '@mui/icons-material/Build';
+import BackupIcon from '@mui/icons-material/Backup';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
@@ -186,6 +188,10 @@ const IngestionDashboard: React.FC = () => {
     const [vehicleToDeleteId, setVehicleToDeleteId] = useState<string>('');
     const [deletingVehicleData, setDeletingVehicleData] = useState(false);
     const [deleteVehicleConfirmOpen, setDeleteVehicleConfirmOpen] = useState(false);
+    const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
+    const [regenerateFromDate, setRegenerateFromDate] = useState<string>('');
+    const [regenerating, setRegenerating] = useState(false);
+    const [backingUp, setBackingUp] = useState(false);
     const [organizations, setOrganizations] = useState<OrgOption[]>([]);
     const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
     const [selectedOrgName, setSelectedOrgName] = useState<string>('');
@@ -376,6 +382,75 @@ const IngestionDashboard: React.FC = () => {
             });
         } finally {
             setFileWatcherLoading(false);
+        }
+    };
+
+    const handleRegenerateAll = async () => {
+        try {
+            setRegenerating(true);
+            const body = regenerateFromDate ? { fromDate: regenerateFromDate } : {};
+            const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
+                INGESTION_ENDPOINTS.REGENERATE_ALL,
+                body,
+                getOrgConfig()
+            );
+            if (response?.success) {
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'Regeneración iniciada en segundo plano.',
+                    severity: 'success'
+                });
+                setRegenerateDialogOpen(false);
+                setRegenerateFromDate('');
+            } else {
+                setSnackbar({
+                    open: true,
+                    message: response?.error || 'Error al iniciar regeneración.',
+                    severity: 'error'
+                });
+            }
+        } catch (err: any) {
+            logger.error('Error iniciando regeneración', err);
+            setSnackbar({
+                open: true,
+                message: err?.message || 'Error al iniciar regeneración.',
+                severity: 'error'
+            });
+        } finally {
+            setRegenerating(false);
+        }
+    };
+
+    const handleBackupDb = async () => {
+        try {
+            setBackingUp(true);
+            const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
+                INGESTION_ENDPOINTS.BACKUP_DB,
+                {},
+                getOrgConfig()
+            );
+            if (response?.success) {
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'Backup iniciado. El archivo se guardará en backups/',
+                    severity: 'success'
+                });
+            } else {
+                setSnackbar({
+                    open: true,
+                    message: response?.error || 'Error al iniciar backup.',
+                    severity: 'error'
+                });
+            }
+        } catch (err: any) {
+            logger.error('Error iniciando backup', err);
+            setSnackbar({
+                open: true,
+                message: err?.message || 'Error al iniciar backup.',
+                severity: 'error'
+            });
+        } finally {
+            setBackingUp(false);
         }
     };
 
@@ -1140,6 +1215,36 @@ const IngestionDashboard: React.FC = () => {
                                     sx={{ borderWidth: 2 }}
                                 >
                                     {fixingPending ? 'Corrigiendo...' : 'Corregir Huérfanos'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    size="small"
+                                    color="secondary"
+                                    startIcon={regenerating ? <CircularProgress size={16} /> : <BuildIcon />}
+                                    onClick={() => setRegenerateDialogOpen(true)}
+                                    disabled={scanning || processing || forceRescanning || regenerating || deletingSessions || isViewingAllOrgs}
+                                    sx={{ borderWidth: 2 }}
+                                    title={isViewingAllOrgs ? 'Selecciona una organización' : 'Regenera segmentos, eventos, violaciones y KPIs'}
+                                >
+                                    {regenerating ? 'Iniciando...' : 'Regenerar Datos'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={6} md={4}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    size="small"
+                                    color="primary"
+                                    startIcon={backingUp ? <CircularProgress size={16} /> : <BackupIcon />}
+                                    onClick={handleBackupDb}
+                                    disabled={scanning || processing || forceRescanning || backingUp || deletingSessions}
+                                    sx={{ borderWidth: 2 }}
+                                    title="Ejecuta pg_dump y guarda en backups/"
+                                >
+                                    {backingUp ? 'Iniciando...' : 'Backup BBDD'}
                                 </Button>
                             </Grid>
                             <Grid item xs={12} sm={6} md={4}>
@@ -2039,6 +2144,48 @@ const IngestionDashboard: React.FC = () => {
                         startIcon={forceRescanning ? <CircularProgress size={20} /> : <RestartIcon />}
                     >
                         {forceRescanning ? 'Procesando...' : 'Forzar Reprocesamiento'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog para Regenerar Datos */}
+            <Dialog
+                open={regenerateDialogOpen}
+                onClose={() => !regenerating && setRegenerateDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>
+                    Regenerar Datos (segmentos, eventos, violaciones, KPIs)
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Regenera segmentos operacionales, eventos de estabilidad, violaciones de velocidad y KPIs para la organización actual.
+                        Opcional: selecciona una fecha para regenerar solo sesiones desde ese día.
+                    </Typography>
+                    <TextField
+                        label="Desde fecha (opcional)"
+                        type="date"
+                        value={regenerateFromDate}
+                        onChange={(e) => setRegenerateFromDate(e.target.value)}
+                        InputLabelProps={{ shrink: true }}
+                        fullWidth
+                        size="small"
+                        sx={{ mt: 1 }}
+                    />
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setRegenerateDialogOpen(false)} disabled={regenerating}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        variant="contained"
+                        color="secondary"
+                        onClick={handleRegenerateAll}
+                        disabled={regenerating}
+                        startIcon={regenerating ? <CircularProgress size={20} /> : <BuildIcon />}
+                    >
+                        {regenerating ? 'Iniciando...' : 'Regenerar'}
                     </Button>
                 </DialogActions>
             </Dialog>

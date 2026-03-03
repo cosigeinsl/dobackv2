@@ -33,6 +33,7 @@ interface Options {
     onlyViolations: boolean;
     skipViolations: boolean;
     maxSessions?: number;
+    fromDate?: Date;
 }
 
 async function regenerarDatosSesiones(organizationId: string, options: Options): Promise<void> {
@@ -43,14 +44,19 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
     logger.info('-'.repeat(80));
 
     try {
-        // 1. Obtener todas las sesiones
+        // 1. Obtener sesiones (opcionalmente filtradas por fromDate)
+        const sessionWhere: { organizationId: string; startTime?: { gte: Date } } = { organizationId };
+        if (options.fromDate) {
+            sessionWhere.startTime = { gte: options.fromDate };
+            logger.info(`📅 Filtrando sesiones desde: ${options.fromDate.toISOString().split('T')[0]}`);
+        }
         let sessions = await prisma.session.findMany({
-            where: { organizationId },
+            where: sessionWhere,
             select: { id: true, vehicleId: true, organizationId: true, startTime: true },
             orderBy: { startTime: 'desc' }
         });
 
-        const totalSessions = await prisma.session.count({ where: { organizationId } });
+        const totalSessions = await prisma.session.count({ where: sessionWhere });
         if (options.maxSessions != null && options.maxSessions > 0) {
             sessions = sessions.slice(0, options.maxSessions);
             logger.info(`\n📊 Limitando a ${options.maxSessions} sesiones (de ${totalSessions} total)`);
@@ -375,13 +381,22 @@ const organizationId = process.argv[2];
 const limitIdx = process.argv.indexOf('--limit');
 const maxSessions = limitIdx >= 0 && process.argv[limitIdx + 1] ? parseInt(process.argv[limitIdx + 1], 10) : undefined;
 
+const fromDateIdx = process.argv.indexOf('--from-date');
+const fromDateStr = fromDateIdx >= 0 && process.argv[fromDateIdx + 1] ? process.argv[fromDateIdx + 1] : undefined;
+const fromDate = fromDateStr ? (() => {
+    const d = new Date(fromDateStr);
+    d.setHours(0, 0, 0, 0);
+    return isNaN(d.getTime()) ? undefined : d;
+})() : undefined;
+
 const options: Options = {
     force: process.argv.includes('--force'),
     onlyEvents: process.argv.includes('--only-events'),
     onlySegments: process.argv.includes('--only-segments'),
     onlyViolations: process.argv.includes('--only-violations'),
     skipViolations: process.argv.includes('--skip-violations') || process.argv.includes('--no-violations'),
-    maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined
+    maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined,
+    fromDate
 };
 
 if (!organizationId) {
@@ -395,6 +410,7 @@ if (!organizationId) {
     logger.info('  --only-violations    Solo regenerar violaciones');
     logger.info('  --skip-violations    Omitir violaciones básicas (paso 2 las sobrescribe con motor avanzado)');
     logger.info('  --limit N            Procesar solo las primeras N sesiones');
+    logger.info('  --from-date YYYY-MM-DD  Solo sesiones con startTime >= fecha');
     process.exit(1);
 }
 

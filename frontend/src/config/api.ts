@@ -152,6 +152,8 @@ export const INGESTION_ENDPOINTS = {
     PROCESS: `${API_BASE_URL}/api/ingestion/process`,
     FORCE_RESCAN: `${API_BASE_URL}/api/ingestion/force-rescan`,
     FIX_PENDING: `${API_BASE_URL}/api/ingestion/fix-pending`,
+    REGENERATE_ALL: `${API_BASE_URL}/api/ingestion/regenerate-all`,
+    BACKUP_DB: `${API_BASE_URL}/api/ingestion/backup-db`,
 } as const;
 
 // Modo mantenimiento del sistema (GET público, PUT solo ADMIN)

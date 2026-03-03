@@ -11,7 +11,9 @@ param(
     [Parameter(Mandatory = $false)]
     [string]$OrgId = "9d91c088-5941-40d7-8ff0-7bcd104fd563",
     [Parameter(Mandatory = $false)]
-    [int]$Concurrency = 2
+    [int]$Concurrency = 2,
+    [Parameter(Mandatory = $false)]
+    [string]$FromDate = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -28,6 +30,7 @@ function Write-Banner {
     Write-Host "  POST-IMPORT REGENERAR" -ForegroundColor Cyan
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host "  OrgId:    $OrgId" -ForegroundColor White
+    if ($FromDate) { Write-Host "  FromDate: $FromDate" -ForegroundColor White }
     Write-Host "  CWD:      $(Get-Location)" -ForegroundColor White
     if ($env:DATABASE_URL) {
         if ($env:DATABASE_URL -match '@([^/]+)/([^/?]+)') {
@@ -74,13 +77,17 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Paso 1: Regenerar datos de sesiones (sin violaciones básicas)
+$regenerarArgs = @($OrgId, '--force', '--skip-violations')
+if ($FromDate) { $regenerarArgs += '--from-date', $FromDate }
 Run-Step -Name "Regenerar datos de sesiones (segmentos, eventos, geocercas, distancia)" -StepNumber "1/3" -Command {
-    npm run regenerar:datos-sesiones -- $OrgId --force --skip-violations
+    npm run regenerar:datos-sesiones -- @regenerarArgs
 }
 
 # Paso 2: Regenerar violaciones motor avanzado
+$violacionesArgs = @($OrgId, '--concurrency', $Concurrency)
+if ($FromDate) { $violacionesArgs += '--from-date', $FromDate }
 Run-Step -Name "Regenerar violaciones de velocidad (motor avanzado)" -StepNumber "2/3" -Command {
-    npm run regenerar:violaciones -- $OrgId --concurrency $Concurrency
+    npm run regenerar:violaciones -- @violacionesArgs
 }
 
 # Paso 3: Recalcular KPIs

@@ -45,7 +45,8 @@ async function regenerarViolacionesVelocidad(
     maxSessions?: number,
     concurrency = 2,
     skipSpatial = false,
-    episodeOptions?: { minDurationSeconds?: number; minPoints?: number }
+    episodeOptions?: { minDurationSeconds?: number; minPoints?: number },
+    fromDate?: Date
 ) {
     logger.info('🔄 Iniciando regeneración de violaciones de velocidad...');
 
@@ -72,6 +73,10 @@ async function regenerarViolacionesVelocidad(
         if (organizationId) {
             whereClause.organizationId = organizationId;
             logger.info(`📋 Filtrando por organización: ${organizationId}`);
+        }
+        if (fromDate) {
+            whereClause.startTime = { gte: fromDate };
+            logger.info(`📅 Filtrando sesiones desde: ${fromDate.toISOString().split('T')[0]}`);
         }
 
         const allSessions = await prisma.session.findMany({
@@ -601,6 +606,14 @@ const episodeOptions =
     (episodeMinDuration != null || episodeMinPoints != null)
         ? { minDurationSeconds: episodeMinDuration, minPoints: episodeMinPoints }
         : undefined;
+const fromDateIdx = args.indexOf('--from-date');
+const fromDateStr = fromDateIdx >= 0 && args[fromDateIdx + 1] ? args[fromDateIdx + 1] : undefined;
+const fromDate = fromDateStr ? (() => {
+    const d = new Date(fromDateStr);
+    d.setHours(0, 0, 0, 0);
+    return isNaN(d.getTime()) ? undefined : d;
+})() : undefined;
+
 const skipArgs = new Set([
     '--truncate',
     '--audit-session',
@@ -609,12 +622,14 @@ const skipArgs = new Set([
     '--skip-spatial',
     '--episode-min-duration',
     '--episode-min-points',
+    '--from-date',
     auditSessionId
 ].filter(Boolean));
 if (limitIdx >= 0 && args[limitIdx + 1]) skipArgs.add(args[limitIdx + 1]);
 if (concurrencyIdx >= 0 && args[concurrencyIdx + 1]) skipArgs.add(args[concurrencyIdx + 1]);
 if (episodeMinDurationIdx >= 0 && args[episodeMinDurationIdx + 1]) skipArgs.add(args[episodeMinDurationIdx + 1]);
 if (episodeMinPointsIdx >= 0 && args[episodeMinPointsIdx + 1]) skipArgs.add(args[episodeMinPointsIdx + 1]);
+if (fromDateIdx >= 0 && args[fromDateIdx + 1]) skipArgs.add(args[fromDateIdx + 1]);
 const organizationId = args.find((a) => !skipArgs.has(a) && !a.startsWith('--'));
 const truncateFirst = args.includes('--truncate');
 
@@ -701,7 +716,7 @@ if (auditSessionId) {
             process.exit(1);
         });
 } else if (organizationId && organizationId !== '--help' && organizationId !== '-h') {
-    regenerarViolacionesVelocidad(organizationId, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions)
+    regenerarViolacionesVelocidad(organizationId, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate)
         .then(() => {
             logger.info('✅ Script completado exitosamente');
             process.exit(0);
@@ -724,6 +739,7 @@ Uso:
   --skip-spatial   Omite consultas OSM espaciales (evita bloqueos en road_speed_limits)
   --episode-min-duration N  Duración mínima episodio en segundos (default: 8)
   --episode-min-points N    Mínimo puntos por episodio (default: 5)
+  --from-date YYYY-MM-DD    Solo sesiones con startTime >= fecha
   --audit-session  Procesa solo esa sesión y guarda payload completo en backend/audit/
 
 Ejemplos:
@@ -734,7 +750,7 @@ Ejemplos:
     `);
     process.exit(0);
 } else {
-    regenerarViolacionesVelocidad(undefined, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions)
+    regenerarViolacionesVelocidad(undefined, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate)
         .then(() => {
             logger.info('✅ Script completado exitosamente');
             process.exit(0);

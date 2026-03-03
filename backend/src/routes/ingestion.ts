@@ -698,6 +698,124 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/ingestion/regenerate-all
+ * Regenera todos los datos: segmentos, eventos, geocercas, violaciones y KPIs.
+ * Opcional: fromDate (YYYY-MM-DD) para regenerar solo sesiones desde esa fecha.
+ * Ejecuta en segundo plano; la respuesta es inmediata.
+ */
+router.post('/regenerate-all', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const orgId = (req as any).orgId;
+
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar regeneración'
+            });
+        }
+
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+
+        const { fromDate } = req.body || {};
+
+        // Ejecutar en segundo plano (no bloquear la respuesta)
+        const { runRegeneration } = await import('../scripts/run-regeneration');
+        setImmediate(() => {
+            runRegeneration(orgId, { fromDate: fromDate || undefined })
+                .then((result) => {
+                    if (result.success) {
+                        logger.info('✅ Regeneración completada', { orgId, steps: result.steps.map((s) => s.name) });
+                    } else {
+                        const failedStep = result.steps.find((s) => !s.success);
+                        logger.error('❌ Regeneración falló', { orgId, failedStep: failedStep?.name, error: failedStep?.error });
+                    }
+                })
+                .catch((err) => logger.error('❌ Error en regeneración en segundo plano', { orgId, error: err }));
+        });
+
+        res.json({
+            success: true,
+            message: fromDate
+                ? `Regeneración iniciada en segundo plano (desde ${fromDate}). Revisa los logs del backend.`
+                : 'Regeneración iniciada en segundo plano. Revisa los logs del backend.',
+            fromDate: fromDate || null
+        });
+    } catch (error: any) {
+        logger.error('Error iniciando regeneración', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
+ * POST /api/ingestion/backup-db
+ * Ejecuta backup de la base de datos (pg_dump).
+ * El archivo se guarda en backups/dobacksoft_backup_YYYYMMDD_HHMMSS.sql
+ * Ejecuta en segundo plano; la respuesta es inmediata.
+ */
+router.post('/backup-db', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar backup'
+            });
+        }
+
+        const projectRoot = path.resolve(__dirname, '../../../');
+        const backupScript = path.join(projectRoot, 'scripts', 'backup', 'backup-bbdd-desde-windows.ps1');
+
+        if (!fs.existsSync(backupScript)) {
+            return res.status(500).json({
+                success: false,
+                error: 'Script de backup no encontrado. Ejecuta manualmente: .\\scripts\\backup-bbdd.ps1'
+            });
+        }
+
+        // Ejecutar en segundo plano
+        const { spawn } = await import('child_process');
+        const isWindows = process.platform === 'win32';
+        const child = spawn(
+            isWindows ? 'powershell' : 'sh',
+            isWindows
+                ? ['-ExecutionPolicy', 'Bypass', '-File', backupScript]
+                : [path.join(projectRoot, 'scripts', 'utils', 'backup-bbdd-completo.sh')],
+            { cwd: projectRoot, detached: true, stdio: 'ignore' }
+        );
+        child.unref();
+
+        res.json({
+            success: true,
+            message: 'Backup iniciado en segundo plano. El archivo se guardará en backups/'
+        });
+    } catch (error: any) {
+        logger.error('Error iniciando backup', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
  * POST /api/ingestion/delete-vehicle-all-data
  * Elimina de la BDD todo lo asociado a un vehículo (sesiones, eventos, KPIs, etc.) y el propio vehículo.
  * Solo ADMIN o MANAGER con email permitido.
