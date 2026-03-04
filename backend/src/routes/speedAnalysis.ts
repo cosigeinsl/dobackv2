@@ -3,12 +3,12 @@ import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { requireOrg } from '../middleware/requireOrg';
-import { agruparPorEpisodios, speedAnalyzer } from '../services/speedAnalyzer';
-import { localSpeedLimitService } from '../services/LocalSpeedLimitService';
-import { logger } from '../utils/logger';
-import { parseDateRangeForFilter } from '../utils/dateFormatters';
-import { sendSuccess, sendError, sendValidationError } from '../utils/apiResponse';
 import { dashboardCache } from '../services/CacheService';
+import { localSpeedLimitService } from '../services/LocalSpeedLimitService';
+import { agruparPorEpisodios, speedAnalyzer } from '../services/speedAnalyzer';
+import { sendError, sendSuccess, sendValidationError } from '../utils/apiResponse';
+import { parseDateRangeForFilter } from '../utils/dateFormatters';
+import { logger } from '../utils/logger';
 
 const router = Router();
 
@@ -205,11 +205,11 @@ const GEOFENCE_CACHE_TTL = 5 * 60 * 1000; // 5 minutos
 async function getParksFromDB(organizationId: string): Promise<Array<{ lat: number; lon: number; radius: number }>> {
     const now = Date.now();
     const cached = geofenceCacheByOrg.get(organizationId);
-    
+
     if (cached && now - cached.timestamp < GEOFENCE_CACHE_TTL) {
         return cached.parques;
     }
-    
+
     try {
         const geofences = await prisma.geofence.findMany({
             where: {
@@ -226,9 +226,9 @@ async function getParksFromDB(organizationId: string): Promise<Array<{ lat: numb
                 type: true
             }
         });
-        
+
         const parques: Array<{ lat: number; lon: number; radius: number }> = [];
-        
+
         for (const gf of geofences) {
             if (gf.type === 'CIRCLE' && gf.geometryCenter && gf.geometryRadius) {
                 const center = gf.geometryCenter as { lat?: number; lng?: number };
@@ -242,10 +242,10 @@ async function getParksFromDB(organizationId: string): Promise<Array<{ lat: numb
                 }
             }
         }
-        
+
         geofenceCacheByOrg.set(organizationId, { parques, timestamp: now });
         logger.debug(`Geocercas (parques/talleres) cargadas para org ${organizationId}: ${parques.length}`);
-        
+
         return parques;
     } catch (error) {
         logger.warn(`Error cargando geocercas para org ${organizationId}:`, error);
@@ -258,12 +258,12 @@ async function getParksFromDB(organizationId: string): Promise<Array<{ lat: numb
  */
 async function isInParkAsync(lat: number, lng: number, organizationId: string): Promise<boolean> {
     const parks = await getParksFromDB(organizationId);
-    
+
     if (parks.length === 0) {
         // Fallback: sin geocercas configuradas, no está en parque
         return false;
     }
-    
+
     return parks.some(park => {
         const distance = Math.sqrt(
             Math.pow(lat - park.lat, 2) + Math.pow(lng - park.lon, 2)
@@ -396,7 +396,7 @@ router.get('/violations',
                 startDate: req.query.startDate,
                 endDate: req.query.endDate
             });
-            
+
             const organizationId = (req as any).orgId || (req as any).user?.organizationId;
 
             if (!organizationId) {
@@ -523,7 +523,7 @@ router.get('/violations',
                     }
                 });
                 logger.info(`🔍 SPEED VIOLATIONS DEBUG - violations without date filter: ${violationsWithoutDateFilter}`);
-                
+
                 // ✅ DIAGNÓSTICO: Verificar timestamps de violaciones existentes
                 if (violationsWithoutDateFilter > 0) {
                     const sampleViolations = await prisma.speedViolation.findMany({
@@ -545,9 +545,9 @@ router.get('/violations',
 
             // ✅ CORRECCIÓN: Usar datos guardados SIEMPRE que existan (a menos que se solicite forceRefresh)
             const shouldUseStoredData = storedViolations.length > 0 && req.query.forceRefresh !== 'true';
-            
+
             if (shouldUseStoredData) {
-                logger.info('Violaciones recuperadas desde speed_violations', { 
+                logger.info('Violaciones recuperadas desde speed_violations', {
                     count: storedViolations.length,
                     vehicleIds: filters.vehicleIds,
                     dateFrom: dateFrom?.toISOString(),
@@ -883,7 +883,9 @@ router.get('/violations',
                         inPark,
                         roadType,
                         excess: episodio.maxExcess ?? 0, // Máximo exceso del episodio
-                        // Información adicional del episodio
+                        // Información adicional del episodio (startTime/endTime para reporte organizacional preciso)
+                        startTime: episodio.startTime,
+                        endTime: episodio.endTime,
                         durationSeconds: episodio.durationSeconds,
                         distanceKm: episodio.distanceKm,
                         totalViolations: episodio.totalViolations,
@@ -909,6 +911,8 @@ router.get('/violations',
                     await prisma.speedViolation.createMany({
                         data: speedViolations.map(v => {
                             const limitSource = (v as { limitSource?: string }).limitSource ?? 'unknown';
+                            const startTime = (v as { startTime?: Date }).startTime;
+                            const endTime = (v as { endTime?: Date }).endTime;
                             return {
                                 id: v.id,
                                 sessionId: v.sessionId ?? v.id.split('_')[0],
@@ -925,7 +929,9 @@ router.get('/violations',
                                 vehicleId: v.vehicleId,
                                 organizationId,
                                 confidence: limitSource === 'osm' ? 'high' : limitSource === 'heuristic' ? 'medium' : 'low',
-                                source: limitSource
+                                source: limitSource,
+                                startTime: startTime ?? new Date(v.timestamp),
+                                endTime: endTime ?? new Date(v.timestamp)
                             };
                         }),
                         skipDuplicates: true
@@ -1747,7 +1753,7 @@ router.get('/clear-cache',
                 totalEntries: cleared,
                 cleared
             });
-            
+
             return sendSuccess(res, {
                 message: 'Cache de violations limpiado',
                 cleared,

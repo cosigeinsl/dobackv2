@@ -7,6 +7,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
+import { querySpeedDurationMethodG } from './SpeedDurationMethodGService';
 
 export interface SpeedByRoadType {
     roadType: string;
@@ -51,7 +52,6 @@ export interface VehicleFichaReport {
     vehicles: VehicleFichaData[];
 }
 
-const EPISODE_GAP_SECONDS = 10;
 const CLAVE_LABELS: Record<number, string> = {
     1: 'Clave 1 - Parque',
     2: 'Clave 2 - Emergencia en movimiento',
@@ -124,7 +124,7 @@ export async function generateVehicleFichaReport(
 
     const [drivingRows, speedRows, stabilityRows, claveRows] = await Promise.all([
         queryDrivingTime(vIds, rangeStart, rangeEnd),
-        querySpeedDurationAggregation(organizationId, rangeStart, rangeEnd, vIds),
+        querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd, vIds),
         queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds),
         queryOperationalKeys(vIds, rangeStart, rangeEnd),
     ]);
@@ -221,52 +221,6 @@ async function queryDrivingTime(
         result.push({ vehicleId: r.vehicleId, durationSeconds: sec });
     }
     return result;
-}
-
-async function querySpeedDurationAggregation(
-    organizationId: string,
-    fromDate: Date,
-    toDate: Date,
-    vehicleIds: string[]
-): Promise<Array<{ vehicleId: string; violationType: string; roadType: string; total_duration_seconds: number }>> {
-    if (vehicleIds.length === 0) return [];
-
-    const rows = await prisma.$queryRaw<Array<{ vehicleId: string; violationType: string; roadType: string; total_duration_seconds: number }>>(Prisma.sql`
-        WITH ordered AS (
-          SELECT "vehicleId", "violationType", "roadType", timestamp, "startTime", "endTime",
-            LAG(timestamp) OVER (PARTITION BY "vehicleId", "violationType", "roadType" ORDER BY timestamp) AS prev_ts
-          FROM speed_violations
-          WHERE "organizationId" = ${organizationId}
-            AND "vehicleId" = ANY(${vehicleIds}::text[])
-            AND timestamp >= ${fromDate}::timestamptz
-            AND timestamp < ${toDate}::timestamptz
-            AND ("confirmationStatus" IN ('CONFIRMED', 'NOT_CONFIRMED') OR "confirmationStatus" IS NULL)
-        ),
-        episode_starts AS (
-          SELECT *, CASE WHEN prev_ts IS NULL OR EXTRACT(EPOCH FROM (timestamp - prev_ts)) > ${EPISODE_GAP_SECONDS} THEN 1 ELSE 0 END AS is_start
-          FROM ordered
-        ),
-        episode_ids AS (
-          SELECT *, SUM(is_start) OVER (PARTITION BY "vehicleId", "violationType", "roadType" ORDER BY timestamp) AS episode_id
-          FROM episode_starts
-        ),
-        episode_durations AS (
-          SELECT "vehicleId", "violationType", "roadType", episode_id,
-            GREATEST(
-              COALESCE(
-                EXTRACT(EPOCH FROM (MAX("endTime") - MIN("startTime")))::int,
-                EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp)))::int
-              ),
-              1
-            ) AS duration_seconds
-          FROM episode_ids
-          GROUP BY "vehicleId", "violationType", "roadType", episode_id
-        )
-        SELECT "vehicleId", "violationType", "roadType", SUM(duration_seconds)::int AS total_duration_seconds
-        FROM episode_durations
-        GROUP BY "vehicleId", "violationType", "roadType"
-    `);
-    return rows;
 }
 
 function buildSpeedByRoadType(

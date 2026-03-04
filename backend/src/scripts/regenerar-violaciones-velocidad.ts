@@ -14,22 +14,22 @@
  * --audit-session  Procesa solo esa sesión y guarda payload completo en backend/audit/
  */
 
-import './regenerar-env'; // PRIMERO: carga .env y ajusta pool Prisma (connection_limit=5, connect_timeout=30)
-import * as path from 'path';
 import * as fs from 'fs';
+import * as path from 'path';
 import { prisma } from '../lib/prisma';
-import { logger } from '../utils/logger';
 import {
-    detectarEpisodiosSesion,
-    detectarExcesosSesion,
     agruparPorEpisodios,
+    ANALYSIS_VERSION,
     computeConfidenceAndReview,
     computeConfirmationStatusAndReasons,
+    detectarEpisodiosSesion,
+    detectarExcesosSesion,
     excesoToPointAuditRecord,
-    ANALYSIS_VERSION,
     type EpisodioExceso
 } from '../services/speedAnalyzer';
 import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca, type GeofenceCheck } from '../utils/geofencePointCheck';
+import { logger } from '../utils/logger';
+import './regenerar-env'; // PRIMERO: carga .env y ajusta pool Prisma (connection_limit=5, connect_timeout=30)
 
 async function cargarGeocercasParaOrg(organizationId: string) {
     const geofences = await prisma.geofence.findMany({
@@ -272,8 +272,8 @@ async function regenerarViolacionesVelocidad(
                                 episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla' || episodio.limitSource === 'default_by_roadClass'
                                     ? 'high'
                                     : episodio.limitSource === 'heuristic'
-                                      ? 'medium'
-                                      : 'low',
+                                        ? 'medium'
+                                        : 'low',
                             source: episodio.limitSource ?? 'unknown',
                             reviewStatus,
                             confidenceScore,
@@ -359,7 +359,7 @@ async function regenerarViolacionesVelocidad(
                     if (speedViolationsData.length > 0) {
                         await prisma.speedViolation.deleteMany({
                             where: { sessionId: session.id }
-                        }).catch(() => {});
+                        }).catch(() => { });
 
                         // Inserción por chunks (evita payloads grandes)
                         for (let c = 0; c < speedViolationsData.length; c += CHUNK_SIZE) {
@@ -401,7 +401,7 @@ async function regenerarViolacionesVelocidad(
 
                 await prisma.speedViolation.deleteMany({
                     where: { sessionId: session.id }
-                }).catch(() => {});
+                }).catch(() => { });
 
                 return {
                     violations: 0,

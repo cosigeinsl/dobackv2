@@ -24,8 +24,10 @@ function runNodeScript(
     args: string[],
     description: string
 ): Promise<{ success: boolean; output?: string; error?: string }> {
+    const absPath = path.resolve(scriptPath);
+    logger.info(`▶️ Ejecutando: node ${absPath} ${args.join(' ')}`);
     return new Promise((resolve) => {
-        const proc = spawn('node', [scriptPath, ...args], {
+        const proc = spawn('node', [absPath, ...args], {
             cwd: BACKEND_DIR,
             stdio: ['ignore', 'pipe', 'pipe'],
             env: { ...process.env, NODE_ENV: process.env.NODE_ENV || 'production' }
@@ -42,7 +44,8 @@ function runNodeScript(
                 logger.info(`✅ ${description} completado`);
                 resolve({ success: true, output: stdout });
             } else {
-                logger.error(`❌ ${description} falló (exit ${code})`, { stderr });
+                const errSnippet = (stderr || stdout).trim().slice(-1500);
+                logger.error(`❌ ${description} falló (exit ${code})`, { stderr: errSnippet });
                 resolve({ success: false, error: stderr || stdout });
             }
         });
@@ -67,9 +70,15 @@ function runStep(
     args: string[],
     description: string
 ): Promise<{ success: boolean; output?: string; error?: string }> {
-    if (fs.existsSync(scriptPath)) {
-        return runNodeScript(scriptPath, args, description);
+    const absPath = path.resolve(scriptPath);
+    if (!fs.existsSync(absPath)) {
+        logger.error(`❌ Script no encontrado: ${absPath}`);
+        return Promise.resolve({
+            success: false,
+            error: `Script no encontrado: ${absPath}`
+        });
     }
+    return runNodeScript(absPath, args, description);
     // Fallback: npm run (solo en dev con ts-node, cuando dist no existe)
     const baseName = path.basename(scriptPath, '.js');
     const npmName = NPM_SCRIPT_MAP[baseName];
@@ -119,7 +128,8 @@ export async function runRegeneration(
     logger.info('🔄 Iniciando regeneración completa', { organizationId, fromDate });
 
     // 1. Preflight (usa dist en prod, npm run en dev)
-    const preflightPath = path.join(DIST_SCRIPTS, 'preflight-org.js');
+    logger.info('▶️ Paso 1/5: Preflight...');
+    const preflightPath = path.resolve(DIST_SCRIPTS, 'preflight-org.js');
     const preflight = await runStep(preflightPath, [organizationId], 'Preflight');
     steps.push({ name: 'Preflight', success: preflight.success, error: preflight.error });
     if (!preflight.success) {
@@ -127,8 +137,9 @@ export async function runRegeneration(
     }
 
     // 2. Regenerar datos sesiones
+    logger.info('▶️ Paso 2/5: Regenerar datos sesiones (segmentos, eventos, geocercas)...');
     const datosArgs = [...baseArgs, '--force', '--skip-violations', ...fromDateArgs];
-    const datosPath = path.join(DIST_SCRIPTS, 'regenerar-datos-sesiones.js');
+    const datosPath = path.resolve(DIST_SCRIPTS, 'regenerar-datos-sesiones.js');
     const datos = await runStep(datosPath, datosArgs, 'Regenerar datos sesiones');
     steps.push({ name: 'Regenerar datos sesiones', success: datos.success, error: datos.error });
     if (!datos.success) {
@@ -136,8 +147,9 @@ export async function runRegeneration(
     }
 
     // 3. Regenerar violaciones
+    logger.info('▶️ Paso 3/5: Regenerar violaciones de velocidad...');
     const violArgs = [...baseArgs, '--concurrency', String(concurrency), ...fromDateArgs];
-    const violPath = path.join(DIST_SCRIPTS, 'regenerar-violaciones-velocidad.js');
+    const violPath = path.resolve(DIST_SCRIPTS, 'regenerar-violaciones-velocidad.js');
     const viol = await runStep(violPath, violArgs, 'Regenerar violaciones');
     steps.push({ name: 'Regenerar violaciones', success: viol.success, error: viol.error });
     if (!viol.success) {
@@ -145,7 +157,8 @@ export async function runRegeneration(
     }
 
     // 4. Recalcular KPIs
-    const kpisPath = path.join(DIST_SCRIPTS_ROOT, 'recalculate-all-kpis.js');
+    logger.info('▶️ Paso 4/5: Recalcular KPIs...');
+    const kpisPath = path.resolve(DIST_SCRIPTS_ROOT, 'recalculate-all-kpis.js');
     const kpis = await runStep(kpisPath, [organizationId], 'Recalcular KPIs');
     steps.push({ name: 'Recalcular KPIs', success: kpis.success, error: kpis.error });
     if (!kpis.success) {
@@ -153,7 +166,8 @@ export async function runRegeneration(
     }
 
     // 5. Postcheck
-    const postcheckPath = path.join(DIST_SCRIPTS, 'postcheck-org.js');
+    logger.info('▶️ Paso 5/5: Postcheck...');
+    const postcheckPath = path.resolve(DIST_SCRIPTS, 'postcheck-org.js');
     const postcheck = await runStep(postcheckPath, [organizationId], 'Postcheck');
     steps.push({ name: 'Postcheck', success: postcheck.success, error: postcheck.error });
 

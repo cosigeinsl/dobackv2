@@ -637,18 +637,21 @@ export class PDFExportService {
 
     private static buildOrgIncidentsCover(doc: PDFKit.PDFDocument, config: OrgVehiclesIncidentsPDFConfig): void {
         doc.fontSize(24).text('Reporte organizacional: vehículos e incidencias', { align: 'center' });
-        doc.moveDown();
+        doc.moveDown(1.5);
         doc.fontSize(16).text('Sistema de Gestión de Flotas DobackSoft', { align: 'center' });
-        doc.moveDown();
+        doc.moveDown(1.5);
         doc.fontSize(12).text(`Rango: ${config.report.from} → ${config.report.to}`, { align: 'center' });
-        doc.moveDown();
+        doc.moveDown(1.5);
         doc.fontSize(12).text(`Generado el: ${formatDateTimeForCover(new Date())}`, { align: 'center' });
-        doc.moveDown();
+        doc.moveDown(1.5);
         if (config.organizationName) {
             doc.fontSize(12).text(`Organización: ${config.organizationName}`, { align: 'center' });
-            doc.moveDown();
+            doc.moveDown(1.5);
         }
         doc.fontSize(12).text(`Total vehículos: ${config.report.vehicles.length}`, { align: 'center' });
+        doc.moveDown(1.5);
+        doc.fontSize(9).fillColor('#64748b').text('Velocidad: límites DGT, Método G. Estabilidad: Índice SI por rangos.', { align: 'center' });
+        doc.fillColor('black');
         doc.moveDown(2);
     }
 
@@ -665,7 +668,9 @@ export class PDFExportService {
         doc.moveDown(0.5);
 
         doc.fontSize(fontSizes.body).text('Estabilidad (conteo por tipo de evento)', { continued: false });
-        doc.moveDown(0.3);
+        doc.fontSize(fontSizes.small).fillColor('#64748b').text('Índice SI. LEVE: 0.35≤SI<0.50 | MODERADA: 0.20≤SI<0.35 | GRAVE: SI<0.20 (riesgo vuelco)', { continued: false });
+        doc.fillColor('black');
+        doc.moveDown(0.5);
         const stability = vehicle?.stability && typeof vehicle.stability === 'object' ? vehicle.stability : {};
         const stabilityEntries = Object.entries(stability);
         if (stabilityEntries.length === 0) {
@@ -679,6 +684,8 @@ export class PDFExportService {
         doc.moveDown(0.8);
 
         doc.fontSize(fontSizes.body).text('Velocidad (duración acumulada por tipo de vía y exceso)', { continued: false });
+        doc.fontSize(fontSizes.small).fillColor('#64748b').text('Límites DGT. Método G (intervalos GPS). LEVE: 0-10 km/h | MODERADO: 10-20 | GRAVE: >20', { continued: false });
+        doc.fillColor('black');
         doc.moveDown(0.3);
         const speeding = Array.isArray(vehicle?.speeding) ? vehicle.speeding : [];
         if (speeding.length === 0) {
@@ -726,7 +733,7 @@ export class PDFExportService {
             const periodStr = `${periodFrom} – ${periodTo}`;
 
             const summary = this.computeOrgSummary(vehicles);
-            const totalPages = 1 + vehicles.length;
+            const totalPages = 1 + vehicles.length; // Portada (con leyenda completa) + Fichas
 
             doc.addPage();
             this.buildOrgFichaCover(doc, config, periodStr, summary, totalPages);
@@ -832,27 +839,82 @@ export class PDFExportService {
         doc.fontSize(10).fillColor('#64748b').font('Helvetica');
         doc.text(`Vehículos incluidos: ${config.vehicles.length}`, m, y, { width: w, height: 14 });
         if (config.organizationName) {
-            doc.text(`Organización: ${config.organizationName}`, m, y + 12, { width: w, height: 14 });
-            y += 28;
+            doc.text(`Organización: ${config.organizationName}`, m, y + 16, { width: w, height: 14 });
+            y += 36;
         } else {
-            y += 24;
+            y += 28;
         }
 
-        // Leyenda: definiciones de severidad
-        doc.fontSize(12).fillColor('#0f172a').font('Helvetica-Bold').text('Leyenda:', m, y);
+        // Leyenda completa (metodología)
+        const pageHeight = 842;
+        const marginBottom = 50;
+        const checkPageBreak = () => {
+            if (y > pageHeight - marginBottom) {
+                doc.addPage();
+                y = 50;
+            }
+        };
+
+        doc.fontSize(12).fillColor('#0f172a').font('Helvetica-Bold').text('Metodología y definiciones', m, y);
+        y += 22;
+
+        // Velocidad
+        doc.fontSize(11).fillColor('#ef4444').font('Helvetica-Bold').text('Velocidad (tiempo incumpliendo límite)', m, y);
         y += 16;
-
-        doc.fontSize(10).fillColor('#ef4444').font('Helvetica-Bold').text('Velocidad:', m, y);
-        y += 14;
-        doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
-        doc.text('Tiempo excediendo el límite. LEVE: 0-10 km/h | MODERADO: 10-20 km/h | GRAVE: >20 km/h', m, y, { width: w, height: 18 });
-        y += 20;
-
-        doc.fontSize(10).fillColor('#f97316').font('Helvetica-Bold').text('Estabilidad:', m, y);
+        doc.fontSize(10).fillColor('#0f172a').font('Helvetica-Bold').text('Límites aplicados (normativa DGT):', m, y);
         y += 12;
         doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
-        doc.text('LEVE: 50-65% | MODERADA: 65-80% | GRAVE: ≥80% riesgo de vuelco', m, y, { width: w, height: 18 });
-        y += 20;
+        doc.text('Autopista/Autovía: 90 km/h  |  Carretera convencional: 80 km/h  |  Urbana 2 carriles: 50 km/h', m, y, { width: w });
+        y += 12;
+        doc.text('Urbana 1 carril: 30 km/h  |  Plataforma única: 20 km/h  |  No pavimentada: 30 km/h', m, y, { width: w });
+        y += 16;
+
+        doc.fontSize(10).fillColor('#0f172a').font('Helvetica-Bold').text('Severidad del exceso (clasificación DGT):', m, y);
+        y += 12;
+        doc.fontSize(fontSizes.small).text('LEVE: 0-10 km/h por encima del límite  |  MODERADO: 10-20 km/h  |  GRAVE: más de 20 km/h', m, y, { width: w });
+        y += 16;
+
+        doc.fontSize(10).fillColor('#0f172a').font('Helvetica-Bold').text('Cálculo de la duración:', m, y);
+        y += 12;
+        const durText = 'Se suma solo el tiempo entre puntos GPS consecutivos que superaron el límite. No se interpola ni extrapola. Cada segundo es trazable a mediciones reales.';
+        doc.text(durText, m, y, { width: w, align: 'justify' });
+        y += doc.heightOfString(durText, { width: w }) + 36;
+        checkPageBreak();
+
+        // Estabilidad
+        doc.fontSize(11).fillColor('#f97316').font('Helvetica-Bold').text('Estabilidad', m, y);
+        y += 16;
+        doc.fontSize(10).fillColor('#0f172a').font('Helvetica-Bold').text('Índice de Estabilidad (SI):', m, y);
+        y += 12;
+        doc.fontSize(fontSizes.small).text(
+            'Relación entre fuerzas que determinan el riesgo de vuelco. Calculado a partir de aceleraciones (ax, ay, az), ángulos (roll, pitch) y datos del firmware Doback.',
+            m, y, { width: w, align: 'justify' }
+        );
+        y += 24;
+        doc.fontSize(10).fillColor('#0f172a').font('Helvetica-Bold').text('Severidad por rango de SI:', m, y);
+        y += 12;
+        const sevText = 'LEVE: 0.35 a 0.50 (50-65% estabilidad)  |  MODERADA: 0.20 a 0.35 (65-80%)  |  GRAVE: menor de 0.20 (80% o más riesgo de vuelco)';
+        doc.text(sevText, m, y, { width: w });
+        y += doc.heightOfString(sevText, { width: w }) + 20;
+        checkPageBreak();
+
+        // Conducción
+        doc.fontSize(11).fillColor('#0ea5e9').font('Helvetica-Bold').text('Conducción', m, y);
+        y += 16;
+        const condText = 'Tiempo total de conducción: suma de las duraciones de las sesiones en el rango seleccionado. Cada sesión se recorta al intervalo solicitado (desde/hasta).';
+        doc.text(condText, m, y, { width: w, align: 'justify' });
+        y += doc.heightOfString(condText, { width: w }) + 20;
+        checkPageBreak();
+
+        // Claves operativas (sin Clave 0)
+        doc.fontSize(11).fillColor('#8b5cf6').font('Helvetica-Bold').text('Claves operativas', m, y);
+        y += 16;
+        const clavesText = 'Clave 1: Parque  |  Clave 2: Emergencia en movimiento (rotativo ON)  |  Clave 3: Emergencia parado  |  Clave 5: Fuera de parque sin rotativo.';
+        doc.text(clavesText, m, y, { width: w, align: 'justify' });
+        y += doc.heightOfString(clavesText, { width: w }) + 12;
+        const clavesOrigen = 'Calculadas desde segmentos operacionales (datos CAN/GPS). Los datos provienen de mediciones GPS y sensores de estabilidad.';
+        doc.text(clavesOrigen, m, y, { width: w, align: 'justify' });
+        y += doc.heightOfString(clavesOrigen, { width: w });
     }
 
     private static buildVehicleFichaPage(

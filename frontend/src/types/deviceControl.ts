@@ -85,4 +85,8 @@ export interface SpeedViolation {
     rotativoOn: boolean;
     inPark: boolean;
     roadType: SpeedViolationRoadType;
+    /** Duración Método G (conservador) en segundos. Mostrada en popup. */
+    durationSeconds?: number;
+    /** Distancia del episodio en km */
+    distanceKm?: number;
 }

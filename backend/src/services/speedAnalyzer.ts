@@ -97,7 +97,9 @@ export interface EpisodioExceso {
     startTime: Date;
     endTime: Date;
     peakTime?: Date; // Timestamp del punto con máximo exceso (para UI "momento exacto")
-    durationSeconds: number; // Duración en segundos
+    durationSeconds: number; // Duración en segundos (first-last)
+    /** Duración conservadora: suma de intervalos entre puntos GPS consecutivos. Solo tiempo entre mediciones reales, sin interpolar. */
+    durationConsecutiveIntervalsSeconds?: number;
     
     // Ubicación (del punto con máximo exceso)
     lat: number;
@@ -2025,6 +2027,13 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
     const endTime = ordenados[ordenados.length - 1].timestamp;
     const durationSeconds = Math.round((endTime.getTime() - startTime.getTime()) / 1000);
 
+    // Duración conservadora: suma de intervalos entre puntos consecutivos (solo tiempo entre mediciones reales)
+    let durationConsecutiveIntervalsSeconds = 0;
+    for (let i = 1; i < ordenados.length; i++) {
+        durationConsecutiveIntervalsSeconds += (ordenados[i].timestamp.getTime() - ordenados[i - 1].timestamp.getTime()) / 1000;
+    }
+    durationConsecutiveIntervalsSeconds = Math.round(durationConsecutiveIntervalsSeconds);
+
     // Encontrar el exceso máximo: preferir puntos con speedQuality VALID para evitar REJECTED por pico sin velocidad fiable
     const validExcesos = ordenados.filter(e => e.speedQuality === 'VALID');
     const candidatos = validExcesos.length > 0 ? validExcesos : ordenados;
@@ -2091,6 +2100,7 @@ function crearEpisodio(excesos: ExcesoVelocidad[], index: number): EpisodioExces
         endTime,
         peakTime: maxExceso.timestamp,
         durationSeconds,
+        durationConsecutiveIntervalsSeconds,
         lat: maxExceso.lat,
         lon: maxExceso.lon,
         maxExcess: Math.round(maxExceso.exceso * 10) / 10,

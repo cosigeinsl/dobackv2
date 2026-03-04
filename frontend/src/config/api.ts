@@ -47,6 +47,9 @@ export const REPORTS_ENDPOINTS = {
     /** Reporte organizacional: vehículos con incidencias de estabilidad y velocidad (from/to: YYYY-MM-DD) */
     ORG_VEHICLES_INCIDENTS: (from: string, to: string) =>
         `${API_BASE_URL}/api/reports/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    /** Laboratorio: comparar métodos de cálculo de duración de velocidad (pointByPoint=true incluye Método F desde GPS) */
+    ORG_VEHICLES_INCIDENTS_LAB: (from: string, to: string, pointByPoint?: boolean) =>
+        `${API_BASE_URL}/api/reports-lab/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${pointByPoint ? '&pointByPoint=true' : ''}`,
 } as const;
 
 // Endpoints de control de dispositivos
@@ -174,6 +177,7 @@ export const API_CONFIG = {
         REQUEST: API_TIMEOUT,
         AUTH: 10000, // 10 segundos para autenticación
         UPLOAD: 300000, // 5 minutos para uploads
+        REPORT_PDF: 900000, // 15 minutos para reportes PDF (Método G, muchos vehículos/sesiones)
     },
     RETRY: {
         DELAY: 1000, // 1 segundo entre reintentos

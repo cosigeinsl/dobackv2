@@ -9,15 +9,15 @@
  */
 
 import { prisma } from '../lib/prisma';
+import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca } from '../utils/geofencePointCheck';
 import { logger } from '../utils/logger';
 import {
-    detectarEpisodiosSesion,
+    ANALYSIS_VERSION,
     computeConfidenceAndReview,
     computeConfirmationStatusAndReasons,
-    ANALYSIS_VERSION,
+    detectarEpisodiosSesion,
     type EpisodioExceso
 } from './speedAnalyzer';
-import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca } from '../utils/geofencePointCheck';
 
 const CHUNK_SIZE = 2000;
 
@@ -77,7 +77,7 @@ export async function processSessionsWithAdvancedViolations(
             }
 
             if (episodios.length === 0 && noEvidencePoints.length === 0) {
-                await prisma.speedViolation.deleteMany({ where: { sessionId: session.id } }).catch(() => {});
+                await prisma.speedViolation.deleteMany({ where: { sessionId: session.id } }).catch(() => { });
                 result.sessionsProcessed++;
                 continue;
             }
@@ -114,8 +114,8 @@ export async function processSessionsWithAdvancedViolations(
                         episodio.limitSource === 'osm' || episodio.limitSource === 'valhalla' || episodio.limitSource === 'default_by_roadClass'
                             ? 'high'
                             : episodio.limitSource === 'heuristic'
-                              ? 'medium'
-                              : 'low',
+                                ? 'medium'
+                                : 'low',
                     source: episodio.limitSource ?? 'unknown',
                     reviewStatus,
                     confidenceScore,
@@ -177,7 +177,7 @@ export async function processSessionsWithAdvancedViolations(
             }
 
             if (speedViolationsData.length > 0) {
-                await prisma.speedViolation.deleteMany({ where: { sessionId: session.id } }).catch(() => {});
+                await prisma.speedViolation.deleteMany({ where: { sessionId: session.id } }).catch(() => { });
 
                 for (let c = 0; c < speedViolationsData.length; c += CHUNK_SIZE) {
                     const chunk = speedViolationsData.slice(c, c + CHUNK_SIZE);

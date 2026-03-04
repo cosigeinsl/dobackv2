@@ -5,6 +5,7 @@ import DownloadIcon from '@mui/icons-material/Download';
 import HistoryIcon from '@mui/icons-material/History';
 import MapIcon from '@mui/icons-material/Map';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import ScienceIcon from '@mui/icons-material/Science';
 import SettingsIcon from '@mui/icons-material/Settings';
 import SpeedIcon from '@mui/icons-material/Speed';
 import ViewIcon from '@mui/icons-material/Visibility';
@@ -50,7 +51,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { memo, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
-import { API_CONFIG } from '../config/api';
+import { API_CONFIG, REPORTS_ENDPOINTS } from '../config/api';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { api, apiService } from '../services/api';
 import { logger } from '../utils/logger';
@@ -189,6 +190,10 @@ const ReportesUnificadosPage: React.FC = () => {
     const [orgIncidentsLoading, setOrgIncidentsLoading] = useState(false);
     const [orgIncidentsResult, setOrgIncidentsResult] = useState<{ vehiclesCount?: number } | null>(null);
     const [orgIncidentsError, setOrgIncidentsError] = useState<string | null>(null);
+    const [showLabDialog, setShowLabDialog] = useState(false);
+    const [labReport, setLabReport] = useState<{ from: string; to: string; vehicles: Array<{ vehicleName: string; speedingLab: Array<Record<string, unknown>> }> } | null>(null);
+    const [labLoading, setLabLoading] = useState(false);
+    const [labError, setLabError] = useState<string | null>(null);
 
     // Plantillas de reportes (igual que UnifiedReports)
     const reportTemplates: ReportTemplate[] = [
@@ -382,7 +387,7 @@ const ReportesUnificadosPage: React.FC = () => {
             const response = await api.post(
                 '/api/reports/org-vehicles-incidents-pdf',
                 body,
-                { responseType: 'blob' }
+                { responseType: 'blob', timeout: API_CONFIG.TIMEOUTS.REPORT_PDF }
             );
             const blob = response.data as Blob;
             const contentType = response.headers['content-type'] || '';
@@ -426,6 +431,23 @@ const ReportesUnificadosPage: React.FC = () => {
             setOrgIncidentsError(msg);
         } finally {
             setOrgIncidentsLoading(false);
+        }
+    };
+
+    const handleOpenLab = async () => {
+        setLabLoading(true);
+        setLabReport(null);
+        setLabError(null);
+        try {
+            const url = REPORTS_ENDPOINTS.ORG_VEHICLES_INCIDENTS_LAB(orgIncidentsFrom, orgIncidentsTo, true);
+            const res = await api.get(url);
+            setLabReport(res.data as { from: string; to: string; vehicles: Array<{ vehicleName: string; speedingLab: Array<Record<string, unknown>> }> });
+            setShowLabDialog(true);
+        } catch (err: unknown) {
+            logger.error('Error cargando reporte lab', err);
+            setLabError((err as { message?: string })?.message ?? 'Error al cargar laboratorio de métodos');
+        } finally {
+            setLabLoading(false);
         }
     };
 
@@ -705,17 +727,50 @@ const ReportesUnificadosPage: React.FC = () => {
                                             {template.description}
                                         </Typography>
 
-                                        <Stack direction="row" justifyContent="space-between" alignItems="center">
+                                        <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1}>
                                             <Typography variant="caption" color="text.secondary">
                                                 Tiempo estimado: {template.estimatedTime}
                                             </Typography>
-                                            <Button
-                                                size="small"
-                                                variant="contained"
-                                                color={getCategoryColor(template.category)}
-                                            >
-                                                Generar
-                                            </Button>
+                                            <Stack direction="row" spacing={1}>
+                                                {template.id === 'org-vehicles-incidents' && (
+                                                    <Tooltip title="Laboratorio: comparar métodos de duración (A–F)">
+                                                        <Button
+                                                            size="small"
+                                                            variant="outlined"
+                                                            startIcon={labLoading ? <CircularProgress size={16} /> : <ScienceIcon />}
+                                                            onClick={async (e) => {
+                                                                e.stopPropagation();
+                                                                setOrgIncidentsFrom('2025-10-01');
+                                                                setOrgIncidentsTo('2026-03-01');
+                                                                setLabLoading(true);
+                                                                setLabReport(null);
+                                                                setLabError(null);
+                                                                try {
+                                                                    const url = REPORTS_ENDPOINTS.ORG_VEHICLES_INCIDENTS_LAB('2025-10-01', '2026-03-01', true);
+                                                                    const res = await api.get(url);
+                                                                    setLabReport(res.data as { from: string; to: string; vehicles: Array<{ vehicleName: string; speedingLab: Array<Record<string, unknown>> }> });
+                                                                    setShowLabDialog(true);
+                                                                } catch (err: unknown) {
+                                                                    logger.error('Error cargando reporte lab', err);
+                                                                    setLabError((err as { message?: string })?.message ?? 'Error al cargar laboratorio');
+                                                                } finally {
+                                                                    setLabLoading(false);
+                                                                }
+                                                            }}
+                                                            disabled={labLoading}
+                                                        >
+                                                            Lab
+                                                        </Button>
+                                                    </Tooltip>
+                                                )}
+                                                <Button
+                                                    size="small"
+                                                    variant="contained"
+                                                    color={getCategoryColor(template.category)}
+                                                >
+                                                    Generar
+                                                </Button>
+                                            </Stack>
                                         </Stack>
                                     </CardContent>
                                 </Card>
@@ -1184,6 +1239,23 @@ const ReportesUnificadosPage: React.FC = () => {
                             PDF generado correctamente.
                         </Alert>
                     )}
+                    <Box sx={{ mt: 2, pt: 2, borderTop: 1, borderColor: 'divider' }}>
+                        <Typography variant="subtitle2" sx={{ mb: 1 }}>
+                            Laboratorio de métodos de duración
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+                            Compara 7 métodos (A–E desde BD, F/G desde GPS). <strong>G (conservador)</strong>: suma de intervalos entre puntos consecutivos — solo tiempo entre mediciones reales, el más fiable.
+                        </Typography>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            startIcon={labLoading ? <CircularProgress size={18} /> : <ScienceIcon />}
+                            onClick={handleOpenLab}
+                            disabled={labLoading}
+                        >
+                            {labLoading ? 'Cargando...' : 'Ver laboratorio de métodos'}
+                        </Button>
+                    </Box>
                 </DialogContent>
                 <DialogActions>
                     <Button onClick={() => setShowOrgIncidentsDialog(false)}>
@@ -1197,6 +1269,75 @@ const ReportesUnificadosPage: React.FC = () => {
                     >
                         {orgIncidentsLoading ? 'Generando PDF...' : 'Generar reporte'}
                     </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Diálogo: Laboratorio de métodos de duración */}
+            <Dialog
+                open={showLabDialog}
+                onClose={() => setShowLabDialog(false)}
+                maxWidth="lg"
+                fullWidth
+            >
+                <DialogTitle>Laboratorio: métodos de duración de velocidad</DialogTitle>
+                <DialogContent>
+                    {labError && (
+                        <Alert severity="error" sx={{ mb: 2 }}>
+                            {labError}
+                        </Alert>
+                    )}
+                    {labReport && (
+                        <Box sx={{ mt: 1 }}>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                Período: {labReport.from} – {labReport.to}
+                            </Typography>
+                            {labReport.vehicles.filter((v) => (v.speedingLab?.length ?? 0) > 0).length === 0 ? (
+                                <Alert severity="info">No hay datos de velocidad en el período seleccionado.</Alert>
+                            ) : (
+                                <TableContainer>
+                                    <Table size="small">
+                                        <TableHead>
+                                            <TableRow>
+                                                <TableCell>Vehículo</TableCell>
+                                                <TableCell>Tipo vía</TableCell>
+                                                <TableCell>Severidad</TableCell>
+                                                <TableCell>A (actual)</TableCell>
+                                                <TableCell>B (ventana)</TableCell>
+                                                <TableCell>C (trapecio)</TableCell>
+                                                <TableCell>D (distancia)</TableCell>
+                                                <TableCell>E (suma)</TableCell>
+                                                <TableCell>F (GPS)</TableCell>
+                                                <TableCell title="Suma de intervalos entre puntos GPS consecutivos. Solo tiempo entre mediciones reales.">G (conservador)</TableCell>
+                                            </TableRow>
+                                        </TableHead>
+                                        <TableBody>
+                                            {labReport.vehicles
+                                                .filter((v) => (v.speedingLab?.length ?? 0) > 0)
+                                                .flatMap((v) =>
+                                                    (v.speedingLab ?? []).map((lab: Record<string, unknown>, idx: number) => (
+                                                        <TableRow key={`${v.vehicleName}-${idx}`}>
+                                                            <TableCell>{idx === 0 ? v.vehicleName : ''}</TableCell>
+                                                            <TableCell>{String(lab.roadType ?? '')}</TableCell>
+                                                            <TableCell>{String(lab.eventType ?? '')}</TableCell>
+                                                            <TableCell>{Number(lab.methodA_seconds ?? 0)}s</TableCell>
+                                                            <TableCell>{Number(lab.methodB_seconds ?? 0)}s</TableCell>
+                                                            <TableCell>{Number(lab.methodC_seconds ?? 0)}s</TableCell>
+                                                            <TableCell>{Number(lab.methodD_seconds ?? 0)}s</TableCell>
+                                                            <TableCell>{Number(lab.methodE_seconds ?? 0)}s</TableCell>
+                                                            <TableCell>{lab.methodF_seconds != null ? `${Number(lab.methodF_seconds)}s` : '—'}</TableCell>
+                                                            <TableCell title="Solo tiempo entre mediciones reales">{lab.methodG_seconds != null ? `${Number(lab.methodG_seconds)}s` : '—'}</TableCell>
+                                                        </TableRow>
+                                                    ))
+                                                )}
+                                        </TableBody>
+                                    </Table>
+                                </TableContainer>
+                            )}
+                        </Box>
+                    )}
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setShowLabDialog(false)}>Cerrar</Button>
                 </DialogActions>
             </Dialog>
         </Container>

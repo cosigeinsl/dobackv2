@@ -40,6 +40,9 @@ class SpeedViolationPersistenceService {
                 metadata: violation.metadata ?? null,
                 rotativoOn: violation.metadata?.rotativoOn ?? false,
                 inPark: violation.metadata?.inPark ?? false,
+                // Punto a punto: startTime/endTime = timestamp (duración 0 por punto; el reporte agrupa por episodios)
+                startTime: violation.timestamp,
+                endTime: violation.timestamp,
             }));
 
             const result = await prisma.speedViolation.createMany({ data });
