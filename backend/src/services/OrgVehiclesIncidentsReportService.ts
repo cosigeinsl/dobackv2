@@ -8,6 +8,7 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
+import { querySpeedDurationMethodG } from './SpeedDurationMethodGService';
 
 export interface StabilityRow {
     vehicle_id: string;
@@ -40,8 +41,6 @@ export interface OrgVehiclesIncidentsReport {
     to: string;
     vehicles: VehicleReportEntry[];
 }
-
-const EPISODE_GAP_SECONDS = 10;
 
 /**
  * Normaliza violationType a formato legible (LEVE, MODERADO, GRAVE, CRITICO)
@@ -87,7 +86,7 @@ export async function generateOrgVehiclesIncidentsReport(
     const [vehicles, stabilityRows, speedRows] = await Promise.all([
         getVehicles(organizationId),
         queryStabilityAggregation(organizationId, rangeStart, rangeEnd),
-        querySpeedDurationAggregation(organizationId, rangeStart, rangeEnd),
+        querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd),
     ]);
 
     const report = mergeResults(vehicles, stabilityRows, speedRows, from, to);
@@ -122,48 +121,6 @@ async function queryStabilityAggregation(
           AND se.timestamp < ${toDate}::timestamptz
         WHERE v."organizationId" = ${organizationId}
         GROUP BY v.id, se.type
-    `);
-    return rows;
-}
-
-async function querySpeedDurationAggregation(
-    organizationId: string,
-    fromDate: Date,
-    toDate: Date
-): Promise<SpeedRow[]> {
-    const rows = await prisma.$queryRaw<SpeedRow[]>(Prisma.sql`
-        WITH ordered AS (
-          SELECT "vehicleId", "violationType", "roadType", timestamp, "startTime", "endTime",
-            LAG(timestamp) OVER (PARTITION BY "vehicleId", "violationType", "roadType" ORDER BY timestamp) AS prev_ts
-          FROM speed_violations
-          WHERE "organizationId" = ${organizationId}
-            AND timestamp >= ${fromDate}::timestamptz
-            AND timestamp < ${toDate}::timestamptz
-            AND ("confirmationStatus" IN ('CONFIRMED', 'NOT_CONFIRMED') OR "confirmationStatus" IS NULL)
-        ),
-        episode_starts AS (
-          SELECT *, CASE WHEN prev_ts IS NULL OR EXTRACT(EPOCH FROM (timestamp - prev_ts)) > ${EPISODE_GAP_SECONDS} THEN 1 ELSE 0 END AS is_start
-          FROM ordered
-        ),
-        episode_ids AS (
-          SELECT *, SUM(is_start) OVER (PARTITION BY "vehicleId", "violationType", "roadType" ORDER BY timestamp) AS episode_id
-          FROM episode_starts
-        ),
-        episode_durations AS (
-          SELECT "vehicleId", "violationType", "roadType", episode_id,
-            GREATEST(
-              COALESCE(
-                EXTRACT(EPOCH FROM (MAX("endTime") - MIN("startTime")))::int,
-                EXTRACT(EPOCH FROM (MAX(timestamp) - MIN(timestamp)))::int
-              ),
-              1
-            ) AS duration_seconds
-          FROM episode_ids
-          GROUP BY "vehicleId", "violationType", "roadType", episode_id
-        )
-        SELECT "vehicleId", "violationType", "roadType", SUM(duration_seconds)::int AS total_duration_seconds
-        FROM episode_durations
-        GROUP BY "vehicleId", "violationType", "roadType"
     `);
     return rows;
 }

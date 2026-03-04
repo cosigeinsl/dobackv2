@@ -2350,7 +2350,10 @@ export class UnifiedFileProcessorV2 {
                                 speedQuality: exceso.speedQuality ?? undefined,
                                 confirmationStatus,
                                 reasonCodes: reasonCodes.length > 0 ? reasonCodes : undefined,
-                                analysisVersion: 'v2.2'
+                                analysisVersion: 'v2.2',
+                                // Punto a punto: startTime/endTime = timestamp (el reporte agrupa por episodios; SpeedViolationPostProcessor sobrescribe con episodios reales)
+                                startTime: exceso.timestamp,
+                                endTime: exceso.timestamp
                             });
                         }
 

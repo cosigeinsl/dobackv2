@@ -55,6 +55,7 @@ import parksRoutes from './parks';
 // import pushNotificationsRoutes from './pushNotifications';
 import radarRoutes from './radar';
 import reportsRoutes from './reports';
+import reportsLabRoutes from './reportsLab';
 import routeAnalysisRoutes from './routeAnalysis';
 import settingsRoutes from './settings';
 import simpleReportsRoutes from './simple-reports';
@@ -2771,6 +2772,7 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 });
 router.use('/panel', panelRoutes);
 router.use('/reports', reportsRoutes);
+router.use('/reports-lab', reportsLabRoutes);
 router.use('/route-analysis', routeAnalysisRoutes);
 router.use('/simple-reports', simpleReportsRoutes);
 router.use('/uploads', uploadsRoutes);

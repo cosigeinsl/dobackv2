@@ -133,3 +133,23 @@ El script `listar-violaciones-speedlimit-20.ts` muestra: `source`, `reviewStatus
 
 - **Valhalla:** 4 GB RAM asignados al contenedor (`mem_limit` en docker-compose).
 - **road_speed_limits:** Índice GIST sobre `(geom::geography)` para acelerar consultas ST_DWithin.
+
+---
+
+## 10. Acciones tras alineación de reportes (startTime/endTime)
+
+Tras la alineación de `VehicleReportFichaService` y `OrgVehiclesIncidentsReportService` (filtro `startTime`/`endTime` NOT NULL, sin fallback a `timestamp`):
+
+1. **Regenerar violaciones** para que todas las filas tengan `startTime` y `endTime` correctos:
+   ```powershell
+   cd backend
+   npm run regenerar:violaciones -- <organizationId>
+   # O para todas las orgs:
+   npx tsx src/scripts/regenerar-violaciones-velocidad.ts
+   ```
+
+2. **Probar con rango corto:** Validar el reporte org-vehicles-incidents con 1 semana para comprobar si las horas son coherentes.
+
+3. **Laboratorio de métodos:** Usar el botón "Ver laboratorio de métodos" en el diálogo de generación del reporte. **Método G (conservador)** es el más fiable: suma solo los intervalos entre puntos GPS consecutivos que superaron el límite — no interpola ni extrapola.
+
+4. **Reportes en producción:** El reporte organizacional de vehículos e incidencias (PDF) usa **Método G** para la duración de exceso de velocidad. Ver [docs/DURACION-EXCESO-VELOCIDAD-METODOS.md](DURACION-EXCESO-VELOCIDAD-METODOS.md).

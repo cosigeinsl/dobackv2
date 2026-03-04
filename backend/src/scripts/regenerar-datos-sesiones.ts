@@ -8,9 +8,10 @@
  * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--only-events] [--only-segments] [--only-violations]
  */
 
+import './regenerar-env'; // Carga .env y ajusta pool Prisma
 import { prisma } from '../lib/prisma';
-import { createLogger } from '../utils/logger';
 import { geofenceDetectorService } from '../services/geoprocessing/GeofenceDetectorService';
+import { createLogger } from '../utils/logger';
 
 const logger = createLogger('RegenerarDatosSesiones');
 
@@ -269,91 +270,37 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                         }
                     }
 
-                    // 5. Regenerar violaciones (omitido si --skip-violations)
-                    if (faseViolaciones) {
-                        try {
-                            // Eliminar violaciones existentes si se fuerza
-                            if (options.force) {
-                                await prisma.speedViolation.deleteMany({
-                                    where: { sessionId: session.id }
-                                });
-                            }
-
-                            const { detectarExcesosSesion } = await import('../services/speedAnalyzer');
-                            const { excesos } = await detectarExcesosSesion(session.id);
-
-                            if (excesos.length > 0) {
-                                const sessionData = await prisma.session.findUnique({
-                                    where: { id: session.id },
-                                    select: { vehicleId: true, organizationId: true }
-                                });
-
-                                if (sessionData) {
-                                    // Filtrar violaciones dentro de geocercas
-                                    const speedViolationsData: any[] = [];
-                                    for (const exceso of excesos) {
-                                        const geocercaResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
-                                            SELECT COUNT(*)::bigint as count
-                                            FROM "Geofence"
-                                            WHERE "organizationId" = ${sessionData.organizationId}
-                                              AND enabled = true
-                                              AND (
-                                                (type = 'CIRCLE' AND "geometryCenter" IS NOT NULL AND "geometryRadius" IS NOT NULL
-                                                 AND ST_DWithin(
-                                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326)::geography,
-                                                     ST_SetSRID(ST_MakePoint((("geometryCenter"->>'lng')::text)::float, (("geometryCenter"->>'lat')::text)::float), 4326)::geography,
-                                                     ("geometryRadius"::float)::int
-                                                 ))
-                                                OR
-                                                (type = 'POLYGON' AND geometry IS NOT NULL
-                                                 AND ST_Within(
-                                                     ST_SetSRID(ST_MakePoint(${exceso.lon}, ${exceso.lat}), 4326),
-                                                     ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
-                                                 ))
-                                              )
-                                        `.catch(() => [{ count: BigInt(0) }]);
-
-                                        const count = geocercaResult[0]?.count ? Number(geocercaResult[0].count) : 0;
-                                        if (count > 0) continue; // Descartar si está en geocerca
-
-                                        speedViolationsData.push({
-                                            id: `${session.id}_${exceso.timestamp.getTime()}_${exceso.lat}_${exceso.lon}`.replace(/[^a-zA-Z0-9_-]/g, '_'),
-                                            sessionId: session.id,
-                                            timestamp: exceso.timestamp,
-                                            lat: exceso.lat,
-                                            lon: exceso.lon,
-                                            speed: exceso.velocidad,
-                                            speedLimit: exceso.limite,
-                                            excess: exceso.exceso,
-                                            violationType: exceso.severidad === 'GRAVE' ? 'grave' : exceso.severidad === 'MODERADA' ? 'moderada' : 'leve',
-                                            roadType: exceso.tipoVia || 'unknown',
-                                            rotativoOn: exceso.rotativoOn || false,
-                                            inPark: false,
-                                            vehicleId: sessionData.vehicleId,
-                                            organizationId: sessionData.organizationId,
-                                            confidence: exceso.limitSource === 'osm' ? 'high' : exceso.limitSource === 'heuristic' ? 'medium' : 'low',
-                                            source: exceso.limitSource ?? 'unknown'
-                                        });
-                                    }
-
-                                    if (speedViolationsData.length > 0) {
-                                        await prisma.speedViolation.createMany({
-                                            data: speedViolationsData,
-                                            skipDuplicates: true
-                                        });
-                                        violacionesRegeneradas += speedViolationsData.length;
-                                        logger.info(`${progress} ✅ Violaciones: ${speedViolationsData.length} para sesión ${session.id}`);
-                                    }
-                                }
-                            }
-                        } catch (error: any) {
-                            logger.error(`${progress} ❌ Error generando violaciones: ${error.message}`);
-                            errores++;
-                        }
-                    }
+                    // 5. Violaciones: se procesan en lote tras el loop (motor avanzado con durationConsecutiveIntervalsSeconds)
                 } catch (error: any) {
                     logger.error(`${progress} ❌ Error procesando sesión ${session.id}: ${error.message}`);
                     errores++;
+                }
+            }
+
+            // 5. Regenerar violaciones con motor avanzado (episodios + durationConsecutiveIntervalsSeconds)
+            if (faseViolaciones && sessions.length > 0) {
+                const idsToProcess = sessions.filter(s => sessionIdsConGps.has(s.id)).map(s => s.id);
+                if (idsToProcess.length > 0) {
+                    try {
+                        if (options.force) {
+                            await prisma.speedViolation.deleteMany({
+                                where: { sessionId: { in: idsToProcess } }
+                            });
+                        }
+                        const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
+                        const res = await processSessionsWithAdvancedViolations(idsToProcess, { skipSpatial: false });
+                        violacionesRegeneradas = res.totalViolations;
+                        if (res.errors.length > 0) {
+                            res.errors.forEach(e => logger.warn(`Violaciones: ${e}`));
+                            errores += res.errors.length;
+                        }
+                        logger.info(`📌 Fase 5: Motor avanzado → ${violacionesRegeneradas} violaciones en ${res.sessionsWithViolations} sesiones`);
+                    } catch (error: any) {
+                        logger.error(`❌ Error generando violaciones (motor avanzado): ${error.message}`);
+                        errores++;
+                    }
+                } else {
+                    logger.warn('📌 Fase 5: No hay sesiones con GPS para violaciones');
                 }
             }
         }
