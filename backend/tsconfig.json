@@ -39,7 +39,8 @@
         ]
     },
     "include": [
-        "src/**/*"
+        "src/**/*",
+        "scripts/recalculate-all-kpis.ts"
     ],
     "exclude": [
         "node_modules",
