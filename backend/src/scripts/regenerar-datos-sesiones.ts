@@ -5,7 +5,8 @@
  * Orden alineado con UploadPostProcessor: segmentos primero (para keyType correcto en eventos).
  *
  * USO:
- * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--only-events] [--only-segments] [--only-violations]
+ * npx tsx src/scripts/regenerar-datos-sesiones.ts [organizationId] [--force] [--from-date YYYY-MM-DD]
+ * Siempre ejecuta pipeline completo: datos + violaciones + KPIs
  */
 
 import './regenerar-env'; // Carga .env y ajusta pool Prisma
@@ -362,9 +363,22 @@ if (!organizationId) {
 }
 
 regenerarDatosSesiones(organizationId, options)
-    .then(() => {
-        logger.info('\n✅ Regeneración completada');
-        process.exit(0);
+    .then(async () => {
+        logger.info('\n✅ Datos completados. Ejecutando violaciones y KPIs...');
+        const { runRegeneration } = await import('./run-regeneration');
+        const result = await runRegeneration(organizationId, {
+            fromDate: fromDateStr || undefined,
+            skipPreflight: true,
+            skipDatos: true
+        });
+        if (result.success) {
+            logger.info('\n✅ Pipeline completo finalizado');
+            process.exit(0);
+        } else {
+            const failed = result.steps.find((s) => !s.success);
+            logger.error('❌ Pipeline falló:', failed?.error);
+            process.exit(1);
+        }
     })
     .catch((error) => {
         logger.error('❌ Error:', error);

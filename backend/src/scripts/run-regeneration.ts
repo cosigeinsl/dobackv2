@@ -117,33 +117,46 @@ function runStep(
 
 export async function runRegeneration(
     organizationId: string,
-    options: { fromDate?: string; concurrency?: number } = {}
+    options: {
+        fromDate?: string;
+        concurrency?: number;
+        skipPreflight?: boolean;
+        skipDatos?: boolean;
+    } = {}
 ): Promise<{ success: boolean; steps: Array<{ name: string; success: boolean; error?: string }> }> {
-    const { fromDate, concurrency = 2 } = options;
+    const { fromDate, concurrency = 2, skipPreflight = false, skipDatos = false } = options;
     const steps: Array<{ name: string; success: boolean; error?: string }> = [];
 
     const baseArgs = [organizationId];
     const fromDateArgs = fromDate ? ['--from-date', fromDate] : [];
 
-    logger.info('🔄 Iniciando regeneración completa', { organizationId, fromDate });
+    logger.info('🔄 Iniciando regeneración completa', { organizationId, fromDate, skipPreflight, skipDatos });
 
-    // 1. Preflight (usa dist en prod, npm run en dev)
-    logger.info('▶️ Paso 1/5: Preflight...');
-    const preflightPath = path.resolve(DIST_SCRIPTS, 'preflight-org.js');
-    const preflight = await runStep(preflightPath, [organizationId], 'Preflight');
-    steps.push({ name: 'Preflight', success: preflight.success, error: preflight.error });
-    if (!preflight.success) {
-        return { success: false, steps };
+    // 1. Preflight (omitible si ya se validó, p. ej. desde regenerar-datos-sesiones --full)
+    if (!skipPreflight) {
+        logger.info('▶️ Paso 1/5: Preflight...');
+        const preflightPath = path.resolve(DIST_SCRIPTS, 'preflight-org.js');
+        const preflight = await runStep(preflightPath, [organizationId], 'Preflight');
+        steps.push({ name: 'Preflight', success: preflight.success, error: preflight.error });
+        if (!preflight.success) {
+            return { success: false, steps };
+        }
+    } else {
+        steps.push({ name: 'Preflight', success: true });
     }
 
-    // 2. Regenerar datos sesiones
-    logger.info('▶️ Paso 2/5: Regenerar datos sesiones (segmentos, eventos, geocercas)...');
-    const datosArgs = [...baseArgs, '--force', '--skip-violations', ...fromDateArgs];
-    const datosPath = path.resolve(DIST_SCRIPTS, 'regenerar-datos-sesiones.js');
-    const datos = await runStep(datosPath, datosArgs, 'Regenerar datos sesiones');
-    steps.push({ name: 'Regenerar datos sesiones', success: datos.success, error: datos.error });
-    if (!datos.success) {
-        return { success: false, steps };
+    // 2. Regenerar datos sesiones (omitible si ya se ejecutó, p. ej. desde regenerar-datos-sesiones --full)
+    if (!skipDatos) {
+        logger.info('▶️ Paso 2/5: Regenerar datos sesiones (segmentos, eventos, geocercas)...');
+        const datosArgs = [...baseArgs, '--force', '--skip-violations', ...fromDateArgs];
+        const datosPath = path.resolve(DIST_SCRIPTS, 'regenerar-datos-sesiones.js');
+        const datos = await runStep(datosPath, datosArgs, 'Regenerar datos sesiones');
+        steps.push({ name: 'Regenerar datos sesiones', success: datos.success, error: datos.error });
+        if (!datos.success) {
+            return { success: false, steps };
+        }
+    } else {
+        steps.push({ name: 'Regenerar datos sesiones', success: true });
     }
 
     // 3. Regenerar violaciones

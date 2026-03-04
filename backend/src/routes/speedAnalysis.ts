@@ -477,28 +477,8 @@ router.get('/violations',
             const tBeforeDb = Date.now();
             const storedViolations = await prisma.speedViolation.findMany({
                 where: baseViolationWhere,
-                orderBy: { timestamp: 'asc' },
-                select: {
-                    id: true,
-                    sessionId: true,
-                    vehicleId: true,
-                    organizationId: true,
-                    timestamp: true,
-                    lat: true,
-                    lon: true,
-                    speed: true,
-                    speedLimit: true,
-                    excess: true,
-                    violationType: true,
-                    roadType: true,
-                    source: true,
-                    confidence: true,
-                    rotativoOn: true,
-                    inPark: true,
-                    createdAt: true,
-                    startTime: true,
-                    endTime: true
-                }
+                orderBy: { timestamp: 'asc' }
+                // Sin select para incluir durationConsecutiveIntervalsSeconds (Método G)
             });
             const timeDbMs = Date.now() - tBeforeDb;
 
@@ -621,7 +601,9 @@ router.get('/violations',
                         .map((v: any) => {
                             const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime);
                             const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime);
-                            const durationSeconds = Math.round((end.getTime() - start.getTime()) / 1000);
+                            const durationFromRange = Math.round((end.getTime() - start.getTime()) / 1000);
+                            const durationConsecutiveIntervalsSeconds = v.durationConsecutiveIntervalsSeconds != null ? Number(v.durationConsecutiveIntervalsSeconds) : undefined;
+                            const durationSeconds = durationConsecutiveIntervalsSeconds ?? durationFromRange;
                             return {
                                 id: v.id,
                                 vehicleId: v.vehicleId,
@@ -629,6 +611,7 @@ router.get('/violations',
                                 startTime: start,
                                 endTime: end,
                                 durationSeconds,
+                                durationConsecutiveIntervalsSeconds,
                                 lat: v.lat,
                                 lon: v.lon,
                                 maxExcess: v.excess ?? 0,
@@ -706,8 +689,8 @@ router.get('/violations',
                         inPark: checkInParkSync(episodio.lat, episodio.lon),
                         roadType: isRoadTypeCode(episodio.tipoVia) ? episodio.tipoVia : 'RESTO_VIAS_FUERA_POBLADO',
                         excess: episodio.maxExcess ?? 0,
-                        // Información adicional del episodio
-                        durationSeconds: episodio.durationSeconds,
+                        // Información adicional del episodio (Método G preferido para duración)
+                        durationSeconds: (episodio as { durationConsecutiveIntervalsSeconds?: number }).durationConsecutiveIntervalsSeconds ?? episodio.durationSeconds,
                         distanceKm: episodio.distanceKm,
                         totalViolations: episodio.totalViolations,
                         avgExcess: episodio.avgExcess,
@@ -1109,13 +1092,8 @@ router.get('/summary',
             const tDb = Date.now();
             const storedViolations = await prisma.speedViolation.findMany({
                 where: baseViolationWhere,
-                orderBy: { timestamp: 'asc' },
-                select: {
-                    id: true, sessionId: true, vehicleId: true, organizationId: true, timestamp: true,
-                    lat: true, lon: true, speed: true, speedLimit: true, excess: true, violationType: true,
-                    roadType: true, source: true, confidence: true, rotativoOn: true, inPark: true, createdAt: true,
-                    startTime: true, endTime: true
-                }
+                orderBy: { timestamp: 'asc' }
+                // Sin select para incluir durationConsecutiveIntervalsSeconds (Método G)
             });
             const timeDb = Date.now() - tDb;
 
@@ -1195,7 +1173,9 @@ router.get('/summary',
                     rotativoOn: ep.rotativoOn ?? false,
                     inPark: checkInParkSync(ep.lat, ep.lon),
                     roadType: isRoadTypeCode(ep.tipoVia) ? ep.tipoVia : 'RESTO_VIAS_FUERA_POBLADO',
-                    excess: ep.maxExcess ?? 0
+                    excess: ep.maxExcess ?? 0,
+                    durationSeconds: ep.durationConsecutiveIntervalsSeconds ?? ep.durationSeconds,
+                    distanceKm: ep.distanceKm
                 } as SpeedViolation));
 
             const filteredViolations = applyViolationFilters(violationsFromEpisodios, filters);

@@ -485,25 +485,7 @@ export class PDFExportController {
             });
 
             const report = await generateOrgVehiclesIncidentsReport(organizationId, from, to);
-
-            // Nombre de organización: BD o override para Bomberos Madrid
-            const BOMBEROS_MADRID_ID = '9d91c088-5941-40d7-8ff0-7bcd104fd563';
-            const BOMBEROS_MADRID_NAME = 'Cuerpo de Bomberos de la Comunidad de Madrid';
-            let organizationName: string | undefined;
-            if (organizationId === BOMBEROS_MADRID_ID) {
-                organizationName = BOMBEROS_MADRID_NAME;
-            } else {
-                const org = await prisma.organization.findUnique({
-                    where: { id: organizationId },
-                    select: { name: true }
-                });
-                organizationName = org?.name ?? undefined;
-            }
-
-            const pdfBuffer = await PDFExportService.generateOrgVehiclesIncidentsPDF({
-                report,
-                organizationName
-            });
+            const pdfBuffer = await PDFExportService.generateOrgVehiclesIncidentsPDF({ report });
 
             const fileName = `org-vehicles-incidents-${organizationId}-${Date.now()}.pdf`;
             const reportsDir = process.env.REPORTS_DIR || path.resolve('./reports');

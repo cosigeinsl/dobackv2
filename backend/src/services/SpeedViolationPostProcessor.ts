@@ -121,6 +121,7 @@ export async function processSessionsWithAdvancedViolations(
                     confidenceScore,
                     startTime: episodio.startTime,
                     endTime: episodio.endTime,
+                    durationConsecutiveIntervalsSeconds: episodio.durationConsecutiveIntervalsSeconds ?? undefined,
                     osmWayId: episodio.osmWayId ?? undefined,
                     limitSource: d?.source ?? episodio.limitSource ?? undefined,
                     ruleApplied: d?.ruleApplied ?? undefined,

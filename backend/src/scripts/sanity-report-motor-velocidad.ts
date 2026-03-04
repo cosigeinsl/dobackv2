@@ -177,6 +177,9 @@ async function main() {
     logger.info(`Total km (matcheddistance, metros→km): ${totalKm.toFixed(1)}`);
     logger.info(`Total horas: matchedduration (segundos) o endTime-startTime; sesiones con duración: ${sessionsWithDuration}/${sessions.length}`);
     logger.info(`  Total horas: ${totalHours.toFixed(1)}${totalHours === 0 ? ' (matchedduration null en BD; usar endTime-startTime si disponible)' : ''}`);
+    if (totalHours === 0 && sessions.length > 0) {
+        logger.warn('  ⚠️ BUG: totalHours=0 con sesiones. Verificar matchedduration en Session (RouteProcessorService).');
+    }
     logger.info('');
     logger.info('--- Violaciones por 100 km / por hora ---');
     logger.info(`  Global: ${violationsPer100km.toFixed(1)} / 100 km, ${violationsPerHour.toFixed(1)} / hora`);
@@ -258,12 +261,13 @@ async function main() {
     // Exportar auditoría top 10 para visor (roadLimitReal, source, matchDistance, corridorConflict proxy vía LIMIT_CONFLICT)
     const top10Ids = top10Density.map((t) => t.sessionId);
     const top10Violations = violations.filter((v) => top10Ids.includes(v.sessionId));
-    const auditBySession: Record<string, Array<{ roadLimitReal?: number; roadLimitSource?: string; limitSource?: string; matchDistance?: number; valhallaRoadClass?: string; roadType: string; highway?: string; reasonCodes?: string[]; hasLimitConflict?: boolean }>> = {};
+    const auditBySession: Record<string, Array<{ truckLimitDgt?: number; roadLimitReal?: number; roadLimitSource?: string; limitSource?: string; matchDistance?: number; valhallaRoadClass?: string; roadType: string; highway?: string; reasonCodes?: string[]; hasLimitConflict?: boolean; conflictSource?: string }>> = {};
     for (const v of top10Violations) {
-        const raw = v.rawOsmTags as { roadLimitReal?: number; roadLimitSource?: string; highway?: string } | null;
+        const raw = v.rawOsmTags as { truckLimitDgt?: number; roadLimitReal?: number; roadLimitSource?: string; highway?: string } | null;
         const codes = (v.reasonCodes as string[] | null) ?? [];
         if (!auditBySession[v.sessionId]) auditBySession[v.sessionId] = [];
         auditBySession[v.sessionId].push({
+            truckLimitDgt: raw?.truckLimitDgt,
             roadLimitReal: raw?.roadLimitReal,
             roadLimitSource: raw?.roadLimitSource ?? v.limitSource ?? undefined,
             limitSource: v.limitSource ?? undefined,
@@ -272,7 +276,10 @@ async function main() {
             roadType: v.roadType,
             highway: raw?.highway ?? undefined,
             reasonCodes: codes.length > 0 ? codes : undefined,
-            hasLimitConflict: codes.includes('LIMIT_CONFLICT_WITH_CORRIDOR')
+            hasLimitConflict: codes.includes('LIMIT_CONFLICT_WITH_CORRIDOR'),
+            conflictSource: codes.includes('LIMIT_CONFLICT_WITH_CORRIDOR')
+                ? (raw?.roadLimitSource ?? v.limitSource ?? undefined)
+                : undefined
         });
     }
     const auditDir = path.join(__dirname, '../audit');

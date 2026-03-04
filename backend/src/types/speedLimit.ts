@@ -50,7 +50,9 @@ export type ReasonCode =
     | 'SEGMENT_CONFLICT_UNRESOLVED'
     | 'LIMIT_CONFLICT_WITH_CORRIDOR'
     | 'CONTINUITY_WEAK'
-    | 'LIMIT_VELOCITY_MISMATCH';
+    | 'LIMIT_VELOCITY_MISMATCH'
+    | 'MISSING_ROADTYPE'
+    | 'MISSING_LIMIT';
 
 /** Plan PR1: Calidad velocidad para auditoría */
 export type SpeedQualityLevel = 'VALID' | 'MISSING';
