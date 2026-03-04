@@ -300,6 +300,7 @@ type ConfirmationInput = Pick<
     | 'episodeConsistentPoints'
     | 'episodeMedianMatchDistance'
     | 'saltosViaEnVentana'
+    | 'tipoVia'
 > & { speedLimit?: number; maxSpeed?: number };
 
 /**
@@ -346,7 +347,20 @@ export function computeConfirmationStatusAndReasons(episodio: ConfirmationInput)
         reasons.push('LIMIT_CONFLICT_WITH_CORRIDOR');
     }
     const speedLimit = episodio.speedLimit ?? (episodio as ExcesoVelocidad).limite ?? 0;
-    const maxSpeed = episodio.maxSpeed ?? (episodio as ExcesoVelocidad).velocidad ?? 0;
+    const maxSpeedForRule = episodio.maxSpeed ?? (episodio as ExcesoVelocidad).velocidad ?? 0;
+    const highway = (episodio.decision?.rawOsmTags as { highway?: string } | undefined)?.highway ?? '';
+    const hw = highway.toLowerCase();
+    if (['path', 'footway', 'cycleway'].includes(hw) && maxSpeedForRule > 40) {
+        reasons.push('ANTI_PARALLEL_ROAD');
+    }
+    const maxSpeed = maxSpeedForRule;
+    const tipoVia = episodio.tipoVia;
+    if ((tipoVia as string) === 'unknown') {
+        reasons.push('MISSING_ROADTYPE');
+    }
+    if (speedLimit <= 0) {
+        reasons.push('MISSING_LIMIT');
+    }
     if ((episodio.saltosViaEnVentana ?? 0) >= 3) {
         reasons.push('CONTINUITY_WEAK');
     }
@@ -375,8 +389,10 @@ export function computeConfirmationStatusAndReasons(episodio: ConfirmationInput)
     const continuityOk = (episodio.saltosViaEnVentana ?? 0) < 3 && (episodio.decision?.viterbiAudit?.transitionCost ?? 0) < 50;
     const emissionOk = (episodio.decision?.viterbiAudit?.emissionCost ?? 0) <= 80;
     const noLimitVelocityMismatch = !(speedLimit <= 30 && maxSpeed >= 70);
+    const roadTypeOk = (tipoVia as string) !== 'unknown';
+    const limitOk = speedLimit > 0;
 
-    if (sourceOk && matchOk && gpsOk && speedOk && ruleOk && noCorridorConflict && continuityOk && emissionOk && noLimitVelocityMismatch) {
+    if (sourceOk && matchOk && gpsOk && speedOk && ruleOk && noCorridorConflict && continuityOk && emissionOk && noLimitVelocityMismatch && roadTypeOk && limitOk) {
         return { confirmationStatus: 'CONFIRMED', reasonCodes: [] };
     }
 
@@ -387,7 +403,9 @@ export function computeConfirmationStatusAndReasons(episodio: ConfirmationInput)
         (episodio.episodeConsistentPoints ?? 0) >= 3 &&
         episodio.episodeMedianMatchDistance != null &&
         episodio.episodeMedianMatchDistance <= 40 &&
-        episodio.gpsQuality !== 'BAD';
+        episodio.gpsQuality !== 'BAD' &&
+        roadTypeOk &&
+        limitOk;
     if (canPromoteBySegment) {
         const promotedReasons = reasons.filter(r => r !== 'MATCH_DISTANCE_HIGH');
         return { confirmationStatus: 'CONFIRMED', reasonCodes: promotedReasons, promotedBySegmentConsistency: true };
@@ -1039,16 +1057,17 @@ export async function detectarExcesosSesion(
         const wayIdResult = valhallaResult?.wayId != null ? wayIdMap.get(valhallaResult.wayId) ?? null : null;
         const cellKey = `${gps.latitude.toFixed(4)}_${gps.longitude.toFixed(4)}`;
         const top3 = spatialCache.get(cellKey) ?? [];
-        // Filtro motorway/trunk: usar corredor dominante (ventana) para no desactivar por saltos de matching
+        // Filtro motorway/trunk: rechazar spatial con highway incompatible (vía paralela / servicio)
         const corridorIsMotorway = dominantRoadClassPerPoint[idx] === 'motorway';
+        const SPATIAL_REJECT_HIGHWAY = ['path', 'footway', 'cycleway', 'track', 'service', 'residential', 'parking_aisle'];
         const filteredTop3 = corridorIsMotorway
             ? top3.filter((sp) => {
                   const hw = (sp.highway ?? sp.rawOsmTags?.highway ?? '').toLowerCase();
-                  return !['service', 'parking_aisle', 'residential'].includes(hw);
+                  return !SPATIAL_REJECT_HIGHWAY.includes(hw);
               })
             : top3;
-        // Si el filtro deja vacío, fallback a top3 original para no perder evidencia
-        const effectiveTop3 = filteredTop3.length > 0 ? filteredTop3 : top3;
+        // No fallback: si el filtro rechazó todo, no usar spatial (evitar path/footway en motorway)
+        const effectiveTop3 = filteredTop3;
         const osmSpatialResult = effectiveTop3.length > 0
             ? {
                   lat: 0,

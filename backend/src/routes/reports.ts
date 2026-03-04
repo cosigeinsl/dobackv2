@@ -127,20 +127,12 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
             stabilityTotal: first?.stability?.total,
             operationalKeysTotalSeconds: first?.operationalKeysTotalSeconds,
         });
-        const BOMBEROS_MADRID_ID = '9d91c088-5941-40d7-8ff0-7bcd104fd563';
-        const BOMBEROS_MADRID_NAME = 'Cuerpo de Bomberos de la Comunidad de Madrid';
-        let organizationName: string | undefined;
-        if (orgId === BOMBEROS_MADRID_ID) {
-            organizationName = BOMBEROS_MADRID_NAME;
-        } else {
-            const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } });
-            organizationName = org?.name ?? undefined;
-        }
+        const org = await prisma.organization.findUnique({ where: { id: orgId }, select: { name: true } });
         const pdfBuffer = await PDFExportService.generateOrgVehiclesFichaPDF({
             from: report.from,
             to: report.to,
             vehicles: report.vehicles,
-            organizationName,
+            organizationName: org?.name ?? undefined,
         });
         if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length === 0) {
             logger.error('PDF buffer inválido o vacío');

@@ -1778,6 +1778,7 @@ model SpeedViolation {
   confidenceScore  Float?
   startTime        DateTime? @db.Timestamptz(6)
   endTime          DateTime? @db.Timestamptz(6)
+  durationConsecutiveIntervalsSeconds Int?
   osmWayId         BigInt?
   limitSource      String?   @db.VarChar(20)
   edgeId           String?

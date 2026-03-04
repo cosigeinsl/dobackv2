@@ -5,13 +5,15 @@
 import { computeConfirmationStatusAndReasons } from '../../services/speedAnalyzer';
 
 describe('computeConfirmationStatusAndReasons', () => {
-    it('debe retornar CONFIRMED cuando source valhalla, match OK, gps OK, speed OK', () => {
+    it('debe retornar CONFIRMED cuando source valhalla, match OK, gps OK, speed OK, roadType y limit OK', () => {
         const result = computeConfirmationStatusAndReasons({
             decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
             limitSource: 'valhalla',
             matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
-            speedQuality: 'VALID'
+            speedQuality: 'VALID',
+            tipoVia: 'AUTOPISTA_AUTOVIA',
+            speedLimit: 90
         });
         expect(result.confirmationStatus).toBe('CONFIRMED');
         expect(result.reasonCodes).toEqual([]);
@@ -99,12 +101,61 @@ describe('computeConfirmationStatusAndReasons', () => {
             matchQuality: { acceptable: false, matchDistance: 35, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
             speedQuality: 'VALID',
+            tipoVia: 'AUTOPISTA_AUTOVIA',
+            speedLimit: 90,
             episodeConsistentPoints: 5,
             episodeMedianMatchDistance: 32
         });
         expect(result.confirmationStatus).toBe('CONFIRMED');
         expect(result.reasonCodes).not.toContain('MATCH_DISTANCE_HIGH');
         expect(result.promotedBySegmentConsistency).toBe(true);
+    });
+
+    it('tipoVia=unknown => NOT_CONFIRMED con MISSING_ROADTYPE', () => {
+        const result = computeConfirmationStatusAndReasons({
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            limitSource: 'valhalla',
+            matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
+            gpsQuality: 'GOOD',
+            speedQuality: 'VALID',
+            tipoVia: 'unknown' as any,
+            speedLimit: 90
+        });
+        expect(result.confirmationStatus).toBe('NOT_CONFIRMED');
+        expect(result.reasonCodes).toContain('MISSING_ROADTYPE');
+    });
+
+    it('highway=path + speed>40 => REJECTED con ANTI_PARALLEL_ROAD', () => {
+        const result = computeConfirmationStatusAndReasons({
+            decision: {
+                source: 'osm_explicit',
+                ruleApplied: 'MIN_TRUCK_AND_ROAD',
+                rawOsmTags: { highway: 'path' }
+            } as any,
+            limitSource: 'osm_explicit',
+            matchQuality: { acceptable: true, matchDistance: 5, matchType: 'matched', roadClass: 'path' },
+            gpsQuality: 'GOOD',
+            speedQuality: 'VALID',
+            tipoVia: 'NO_PAVIMENTADA',
+            speedLimit: 30,
+            maxSpeed: 50
+        });
+        expect(result.confirmationStatus).toBe('REJECTED');
+        expect(result.reasonCodes).toContain('ANTI_PARALLEL_ROAD');
+    });
+
+    it('speedLimit=0 => NOT_CONFIRMED con MISSING_LIMIT', () => {
+        const result = computeConfirmationStatusAndReasons({
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            limitSource: 'valhalla',
+            matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
+            gpsQuality: 'GOOD',
+            speedQuality: 'VALID',
+            tipoVia: 'AUTOPISTA_AUTOVIA',
+            speedLimit: 0
+        });
+        expect(result.confirmationStatus).toBe('NOT_CONFIRMED');
+        expect(result.reasonCodes).toContain('MISSING_LIMIT');
     });
 
     it('MATCH_DISTANCE_HIGH sin consistencia suficiente => NOT_CONFIRMED', () => {
