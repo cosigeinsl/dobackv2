@@ -226,16 +226,16 @@ export const EvaluacionPage: React.FC = () => {
     };
 
     return (
-        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: '#f8fafc' }}>
+        <Box sx={{ p: { xs: 2, sm: 3 }, height: '100%', overflow: 'auto', bgcolor: '#f8fafc' }}>
             {/* Header */}
             <Box sx={{ mb: 4 }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 0.5, flexWrap: 'wrap' }}>
                     <AssessmentIcon sx={{ color: 'primary.main', fontSize: 28 }} />
                     <Typography variant="h5" fontWeight={600} color="text.primary" letterSpacing="-0.02em">
                         Mis Evaluaciones
                     </Typography>
                 </Box>
-                <Typography variant="body2" color="text.secondary" sx={{ ml: 4.5 }}>
+                <Typography variant="body2" color="text.secondary" sx={{ ml: { xs: 0, sm: 4.5 } }}>
                     Historial de evaluaciones y progreso de formación
                 </Typography>
             </Box>
@@ -338,7 +338,105 @@ export const EvaluacionPage: React.FC = () => {
                 </Grid>
             </Grid>
 
-            {/* Tabla de evaluaciones */}
+            {/* Tarjetas de resumen */}
+            <Grid container spacing={2} sx={{ mb: 4 }}>
+                <Grid item xs={6} md={3}>
+                    <Card sx={{ ...cardSx, bgcolor: 'primary.main', color: 'white', borderColor: 'transparent' }}>
+                        <CardContent sx={{ py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <Box>
+                                    <Typography variant="overline" sx={{ opacity: 0.85, letterSpacing: 0.8, fontSize: '0.7rem' }}>
+                                        Puntuación Media
+                                    </Typography>
+                                    <Typography variant="h3" fontWeight={700} sx={{ mt: 0.5, letterSpacing: '-0.03em', fontSize: { xs: '1.75rem', md: '3rem' } }}>
+                                        {stats.avgScore}
+                                    </Typography>
+                                </Box>
+                                <Avatar sx={{ bgcolor: 'rgba(255,255,255,0.2)', width: 44, height: 44 }}>
+                                    <AssessmentIcon sx={{ fontSize: 24 }} />
+                                </Avatar>
+                            </Box>
+                            <LinearProgress
+                                variant="determinate"
+                                value={stats.avgScore}
+                                sx={{
+                                    mt: 2,
+                                    height: 6,
+                                    borderRadius: 3,
+                                    bgcolor: 'rgba(255,255,255,0.25)',
+                                    '& .MuiLinearProgress-bar': { bgcolor: 'white', borderRadius: 3 }
+                                }}
+                            />
+                        </CardContent>
+                    </Card>
+                </Grid>
+
+                <Grid item xs={6} md={3}>
+                    <Card sx={cardSx}>
+                        <CardContent sx={{ py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <Box>
+                                    <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.8, fontSize: '0.7rem' }}>
+                                        Sesiones Evaluadas
+                                    </Typography>
+                                    <Typography variant="h3" fontWeight={700} color="text.primary" sx={{ mt: 0.5, letterSpacing: '-0.03em', fontSize: { xs: '1.75rem', md: '3rem' } }}>
+                                        {stats.totalSessions}
+                                    </Typography>
+                                </Box>
+                                <Avatar sx={{ bgcolor: 'rgba(25,118,210,0.1)', width: 44, height: 44 }}>
+                                    <TimelineIcon sx={{ color: 'primary.main', fontSize: 24 }} />
+                                </Avatar>
+                            </Box>
+                        </CardContent>
+                    </Card>
+                </Grid>
+
+                <Grid item xs={6} md={3}>
+                    <Card sx={{ ...cardSx, bgcolor: stats.improvement >= 0 ? 'rgba(34,197,94,0.06)' : 'rgba(239,68,68,0.06)' }}>
+                        <CardContent sx={{ py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <Box>
+                                    <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.8, fontSize: '0.7rem' }}>
+                                        Mejora Media
+                                    </Typography>
+                                    <Typography
+                                        variant="h3"
+                                        fontWeight={700}
+                                        sx={{ mt: 0.5, letterSpacing: '-0.03em', color: stats.improvement >= 0 ? '#16a34a' : '#dc2626', fontSize: { xs: '1.75rem', md: '3rem' } }}
+                                    >
+                                        {stats.improvement > 0 ? '+' : ''}{stats.improvement}
+                                    </Typography>
+                                </Box>
+                                <Avatar sx={{ bgcolor: stats.improvement >= 0 ? 'rgba(34,197,94,0.15)' : 'rgba(239,68,68,0.15)', width: 44, height: 44 }}>
+                                    {stats.improvement >= 0 ? <TrendingUpIcon sx={{ color: '#16a34a', fontSize: 24 }} /> : <TrendingDownIcon sx={{ color: '#dc2626', fontSize: 24 }} />}
+                                </Avatar>
+                            </Box>
+                        </CardContent>
+                    </Card>
+                </Grid>
+
+                <Grid item xs={6} md={3}>
+                    <Card sx={{ ...cardSx, bgcolor: 'rgba(245,158,11,0.06)' }}>
+                        <CardContent sx={{ py: 2.5, '&:last-child': { pb: 2.5 } }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+                                <Box>
+                                    <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 0.8, fontSize: '0.7rem' }}>
+                                        Mejor Puntuación
+                                    </Typography>
+                                    <Typography variant="h3" fontWeight={700} sx={{ mt: 0.5, letterSpacing: '-0.03em', color: '#d97706', fontSize: { xs: '1.75rem', md: '3rem' } }}>
+                                        {stats.bestScore}
+                                    </Typography>
+                                </Box>
+                                <Avatar sx={{ bgcolor: 'rgba(245,158,11,0.15)', width: 44, height: 44 }}>
+                                    <TrophyIcon sx={{ color: '#d97706', fontSize: 24 }} />
+                                </Avatar>
+                            </Box>
+                        </CardContent>
+                    </Card>
+                </Grid>
+            </Grid>
+
+            {/* Historial de Evaluaciones */}
             <Paper
                 elevation={0}
                 sx={{
@@ -349,165 +447,259 @@ export const EvaluacionPage: React.FC = () => {
                     overflow: 'hidden'
                 }}
             >
-                <Box sx={{ px: 3, py: 2, borderBottom: '1px solid', borderColor: 'rgba(0,0,0,0.06)', bgcolor: '#fafbfc' }}>
+                <Box sx={{ px: { xs: 2, sm: 3 }, py: 2, borderBottom: '1px solid', borderColor: 'rgba(0,0,0,0.06)', bgcolor: '#fafbfc' }}>
                     <Typography variant="subtitle1" fontWeight={600} color="text.primary">
                         Historial de Evaluaciones
                     </Typography>
                 </Box>
-                <TableContainer data-tour="evaluacion-list">
-                    <Table size="medium">
-                        <TableHead>
-                            <TableRow sx={{ bgcolor: 'transparent' }}>
-                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Fecha</TableCell>
-                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Vehículo</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Puntuación</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Tendencia</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Eventos</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Estado</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Valoración</TableCell>
-                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Instructor</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Acciones</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {evaluations.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
-                                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                                            <AssessmentIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
-                                            <Typography variant="body2" color="text.secondary">
-                                                No hay evaluaciones disponibles
-                                            </Typography>
-                                            <Typography variant="caption" color="text.secondary">
-                                                Las evaluaciones aparecerán aquí cuando completes sesiones
-                                            </Typography>
-                                        </Box>
-                                    </TableCell>
+
+                {/* Tabla — solo visible en md+ */}
+                <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                    <TableContainer data-tour="evaluacion-list">
+                        <Table size="medium">
+                            <TableHead>
+                                <TableRow sx={{ bgcolor: 'transparent' }}>
+                                    <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Fecha</TableCell>
+                                    <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Vehículo</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Puntuación</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Tendencia</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Eventos</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Estado</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Valoración</TableCell>
+                                    <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Instructor</TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Acciones</TableCell>
                                 </TableRow>
-                            ) : (
-                                evaluations.map((evaluation) => {
-                                    const config = statusConfig[evaluation.status];
-                                    return (
-                                        <TableRow key={evaluation.id} hover>
-                                            <TableCell>
-                                                <Typography variant="body2" fontWeight="medium">
-                                                    {new Date(evaluation.date).toLocaleDateString()}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Typography variant="body2">
-                                                    {evaluation.vehicleName}
+                            </TableHead>
+                            <TableBody>
+                                {evaluations.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={9} align="center" sx={{ py: 8 }}>
+                                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                                                <AssessmentIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
+                                                <Typography variant="body2" color="text.secondary">
+                                                    No hay evaluaciones disponibles
                                                 </Typography>
                                                 <Typography variant="caption" color="text.secondary">
-                                                    {evaluation.vehicleId}
+                                                    Las evaluaciones aparecerán aquí cuando completes sesiones
                                                 </Typography>
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Typography
-                                                    variant="h6"
-                                                    fontWeight="bold"
-                                                    sx={{ color: config.color }}
-                                                >
-                                                    {evaluation.score}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
-                                                    {getTrendIcon(evaluation.score, evaluation.previousScore)}
-                                                    {evaluation.previousScore !== null && (
-                                                        <Typography variant="caption" color="text.secondary">
-                                                            ({evaluation.score - evaluation.previousScore > 0 ? '+' : ''}
-                                                            {evaluation.score - evaluation.previousScore})
-                                                        </Typography>
-                                                    )}
-                                                </Box>
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Chip
-                                                    label={evaluation.eventCount}
-                                                    size="small"
-                                                    sx={{
-                                                        bgcolor: evaluation.eventCount > 5 ? 'rgba(239,68,68,0.1)' : evaluation.eventCount > 3 ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
-                                                        color: evaluation.eventCount > 5 ? '#dc2626' : evaluation.eventCount > 3 ? '#d97706' : '#16a34a',
-                                                        fontWeight: 500,
-                                                        border: 'none'
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Chip
-                                                    label={config.label}
-                                                    size="small"
-                                                    sx={{
-                                                        bgcolor: config.bgcolor,
-                                                        color: config.color,
-                                                        fontWeight: 500,
-                                                        border: 'none',
-                                                        fontSize: '0.75rem'
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                {evaluation.rating ? (
-                                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                                                        {[...Array(5)].map((_, i) => (
-                                                            <StarIcon
-                                                                key={i}
-                                                                sx={{
-                                                                    fontSize: 16,
-                                                                    color: i < evaluation.rating! ? '#ffc107' : 'action.disabled'
-                                                                }}
-                                                            />
-                                                        ))}
+                                            </Box>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    evaluations.map((evaluation) => {
+                                        const config = statusConfig[evaluation.status];
+                                        return (
+                                            <TableRow key={evaluation.id} hover>
+                                                <TableCell>
+                                                    <Typography variant="body2" fontWeight="medium">
+                                                        {new Date(evaluation.date).toLocaleDateString()}
+                                                    </Typography>
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Typography variant="body2">{evaluation.vehicleName}</Typography>
+                                                    <Typography variant="caption" color="text.secondary">{evaluation.vehicleId}</Typography>
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Typography variant="h6" fontWeight="bold" sx={{ color: config.color }}>
+                                                        {evaluation.score}
+                                                    </Typography>
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.5 }}>
+                                                        {getTrendIcon(evaluation.score, evaluation.previousScore)}
+                                                        {evaluation.previousScore !== null && (
+                                                            <Typography variant="caption" color="text.secondary">
+                                                                ({evaluation.score - evaluation.previousScore > 0 ? '+' : ''}
+                                                                {evaluation.score - evaluation.previousScore})
+                                                            </Typography>
+                                                        )}
                                                     </Box>
-                                                ) : (
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Chip
+                                                        label={evaluation.eventCount}
+                                                        size="small"
+                                                        sx={{
+                                                            bgcolor: evaluation.eventCount > 5 ? 'rgba(239,68,68,0.1)' : evaluation.eventCount > 3 ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
+                                                            color: evaluation.eventCount > 5 ? '#dc2626' : evaluation.eventCount > 3 ? '#d97706' : '#16a34a',
+                                                            fontWeight: 500,
+                                                            border: 'none'
+                                                        }}
+                                                    />
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Chip
+                                                        label={config.label}
+                                                        size="small"
+                                                        sx={{ bgcolor: config.bgcolor, color: config.color, fontWeight: 500, border: 'none', fontSize: '0.75rem' }}
+                                                    />
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    {evaluation.rating ? (
+                                                        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                                                            {[...Array(5)].map((_, i) => (
+                                                                <StarIcon key={i} sx={{ fontSize: 16, color: i < evaluation.rating! ? '#ffc107' : 'action.disabled' }} />
+                                                            ))}
+                                                        </Box>
+                                                    ) : (
+                                                        <Typography variant="caption" color="text.secondary">Sin valorar</Typography>
+                                                    )}
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Typography variant="body2">{evaluation.instructorName}</Typography>
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                    <Tooltip title="Ver sesión">
+                                                        <IconButton
+                                                            size="small"
+                                                            sx={{ width: 44, height: 44 }}
+                                                            onClick={() => navigate(`/formacion/visor?session=${evaluation.sessionId}`)}
+                                                        >
+                                                            <ViewIcon sx={{ fontSize: 18 }} />
+                                                        </IconButton>
+                                                    </Tooltip>
+                                                    <Tooltip title="Asignar conductor">
+                                                        <IconButton
+                                                            size="small"
+                                                            sx={{ width: 44, height: 44 }}
+                                                            onClick={() => {
+                                                                setAssignConductorSession({
+                                                                    id: evaluation.sessionId,
+                                                                    label: `${evaluation.vehicleName || evaluation.vehicleId} - ${new Date(evaluation.date).toLocaleDateString()}`
+                                                                });
+                                                                setAssignConductorOpen(true);
+                                                            }}
+                                                        >
+                                                            <PersonAddIcon sx={{ fontSize: 18 }} />
+                                                        </IconButton>
+                                                    </Tooltip>
+                                                    <Tooltip title="Descargar informe">
+                                                        <IconButton size="small" sx={{ width: 44, height: 44 }}>
+                                                            <DownloadIcon sx={{ fontSize: 18 }} />
+                                                        </IconButton>
+                                                    </Tooltip>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })
+                                )}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                </Box>
+
+                {/* Cards móvil — solo visible en xs/sm */}
+                <Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', gap: 0 }} data-tour="evaluacion-list">
+                    {evaluations.length === 0 ? (
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, py: 6 }}>
+                            <AssessmentIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
+                            <Typography variant="body2" color="text.secondary">No hay evaluaciones disponibles</Typography>
+                            <Typography variant="caption" color="text.secondary" textAlign="center">
+                                Las evaluaciones aparecerán aquí cuando completes sesiones
+                            </Typography>
+                        </Box>
+                    ) : (
+                        evaluations.map((evaluation, idx) => {
+                            const config = statusConfig[evaluation.status];
+                            return (
+                                <Box
+                                    key={evaluation.id}
+                                    sx={{
+                                        px: 2,
+                                        py: 2,
+                                        borderBottom: idx < evaluations.length - 1 ? '1px solid rgba(0,0,0,0.06)' : 'none',
+                                    }}
+                                >
+                                    {/* Fila 1: fecha + vehículo + puntuación */}
+                                    <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', mb: 1 }}>
+                                        <Box>
+                                            <Typography variant="body2" fontWeight={600} color="text.primary">
+                                                {evaluation.vehicleName}
+                                            </Typography>
+                                            <Typography variant="caption" color="text.secondary">
+                                                {new Date(evaluation.date).toLocaleDateString()} · {evaluation.instructorName}
+                                            </Typography>
+                                        </Box>
+                                        <Box sx={{ textAlign: 'right', flexShrink: 0 }}>
+                                            <Typography variant="h5" fontWeight={700} sx={{ color: config.color, lineHeight: 1 }}>
+                                                {evaluation.score}
+                                            </Typography>
+                                            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-end', gap: 0.25, mt: 0.25 }}>
+                                                {getTrendIcon(evaluation.score, evaluation.previousScore)}
+                                                {evaluation.previousScore !== null && (
                                                     <Typography variant="caption" color="text.secondary">
-                                                        Sin valorar
+                                                        {evaluation.score - evaluation.previousScore > 0 ? '+' : ''}
+                                                        {evaluation.score - evaluation.previousScore}
                                                     </Typography>
                                                 )}
-                                            </TableCell>
-                                            <TableCell>
-                                                <Typography variant="body2">
-                                                    {evaluation.instructorName}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell align="right">
-                                                <Tooltip title="Ver sesión">
-                                                    <IconButton
-                                                        size="small"
-                                                        sx={{ width: 32, height: 32 }}
-                                                        onClick={() => navigate(`/formacion/visor?session=${evaluation.sessionId}`)}
-                                                    >
-                                                        <ViewIcon sx={{ fontSize: 18 }} />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                <Tooltip title="Asignar conductor">
-                                                    <IconButton
-                                                        size="small"
-                                                        sx={{ width: 32, height: 32 }}
-                                                        onClick={() => {
-                                                            setAssignConductorSession({
-                                                                id: evaluation.sessionId,
-                                                                label: `${evaluation.vehicleName || evaluation.vehicleId} - ${new Date(evaluation.date).toLocaleDateString()}`
-                                                            });
-                                                            setAssignConductorOpen(true);
-                                                        }}
-                                                    >
-                                                        <PersonAddIcon sx={{ fontSize: 18 }} />
-                                                    </IconButton>
-                                                </Tooltip>
-                                                <Tooltip title="Descargar informe">
-                                                    <IconButton size="small" sx={{ width: 32, height: 32 }}>
-                                                        <DownloadIcon sx={{ fontSize: 18 }} />
-                                                    </IconButton>
-                                                </Tooltip>
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                }))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                                            </Box>
+                                        </Box>
+                                    </Box>
+
+                                    {/* Fila 2: chips estado + eventos + estrellas */}
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5 }}>
+                                        <Chip
+                                            label={config.label}
+                                            size="small"
+                                            sx={{ bgcolor: config.bgcolor, color: config.color, fontWeight: 500, border: 'none', fontSize: '0.72rem' }}
+                                        />
+                                        <Chip
+                                            label={`${evaluation.eventCount} eventos`}
+                                            size="small"
+                                            sx={{
+                                                bgcolor: evaluation.eventCount > 5 ? 'rgba(239,68,68,0.1)' : evaluation.eventCount > 3 ? 'rgba(245,158,11,0.1)' : 'rgba(34,197,94,0.1)',
+                                                color: evaluation.eventCount > 5 ? '#dc2626' : evaluation.eventCount > 3 ? '#d97706' : '#16a34a',
+                                                fontWeight: 500,
+                                                border: 'none',
+                                                fontSize: '0.72rem'
+                                            }}
+                                        />
+                                        {evaluation.rating ? (
+                                            <Box sx={{ display: 'flex', alignItems: 'center' }}>
+                                                {[...Array(5)].map((_, i) => (
+                                                    <StarIcon key={i} sx={{ fontSize: 14, color: i < evaluation.rating! ? '#ffc107' : 'action.disabled' }} />
+                                                ))}
+                                            </Box>
+                                        ) : null}
+                                    </Box>
+
+                                    {/* Fila 3: botones de acción */}
+                                    <Box sx={{ display: 'flex', gap: 0.5 }}>
+                                        <Tooltip title="Ver sesión">
+                                            <IconButton
+                                                size="small"
+                                                sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }}
+                                                onClick={() => navigate(`/formacion/visor?session=${evaluation.sessionId}`)}
+                                            >
+                                                <ViewIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                        </Tooltip>
+                                        <Tooltip title="Asignar conductor">
+                                            <IconButton
+                                                size="small"
+                                                sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }}
+                                                onClick={() => {
+                                                    setAssignConductorSession({
+                                                        id: evaluation.sessionId,
+                                                        label: `${evaluation.vehicleName || evaluation.vehicleId} - ${new Date(evaluation.date).toLocaleDateString()}`
+                                                    });
+                                                    setAssignConductorOpen(true);
+                                                }}
+                                            >
+                                                <PersonAddIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                        </Tooltip>
+                                        <Tooltip title="Descargar informe">
+                                            <IconButton size="small" sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }}>
+                                                <DownloadIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                        </Tooltip>
+                                    </Box>
+                                </Box>
+                            );
+                        })
+                    )}
+                </Box>
             </Paper>
 
             {/* Notas del instructor (si hay) */}

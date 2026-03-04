@@ -624,7 +624,7 @@ export const ComparisonPage: React.FC = () => {
         <Box
             className="comparison-page-container"
             sx={{
-                minHeight: '100vh',
+                minHeight: '100dvh',
                 width: '100%',
                 maxWidth: '100%',
                 display: 'flex',
@@ -717,7 +717,7 @@ export const ComparisonPage: React.FC = () => {
                 minHeight: 0,
                 width: '100%',
                 overflow: 'hidden',
-                height: 'calc(100vh - 48px)' // Altura del AppBar es 48px según minHeight
+                height: 'calc(100dvh - 48px)' // Altura del AppBar es 48px según minHeight
             }}>
                 {error && (
                     <Alert severity="error" sx={{ mb: 0, flexShrink: 0, py: 0 }} onClose={() => setError(null)}>
@@ -739,6 +739,7 @@ export const ComparisonPage: React.FC = () => {
                 <NoPaddingBox sx={{
                     mb: 0,
                     display: 'flex',
+                    flexDirection: { xs: 'column', sm: 'row' },
                     gap: 0,
                     flexShrink: 0,
                     width: '100%',
@@ -753,7 +754,7 @@ export const ComparisonPage: React.FC = () => {
                         borderLeft: '4px solid #3b82f6',
                         boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                         minWidth: 0,
-                        maxWidth: '50%',
+                        maxWidth: { xs: '100%', sm: '50%' },
                         overflow: 'hidden'
                     }}>
                         <Typography variant="caption" fontWeight="bold" sx={{ mb: 0, color: '#1e40af', fontSize: '0.7rem', display: 'block' }}>
@@ -795,7 +796,7 @@ export const ComparisonPage: React.FC = () => {
                         borderLeft: '4px solid #22c55e',
                         boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
                         minWidth: 0,
-                        maxWidth: '50%',
+                        maxWidth: { xs: '100%', sm: '50%' },
                         overflow: 'hidden',
                         p: 0.5
                     }}>

@@ -28,10 +28,13 @@ import BuildIcon from '@mui/icons-material/Build';
 import CarIcon from '@mui/icons-material/DirectionsCar';
 import FenceIcon from '@mui/icons-material/Fence';
 import HomeIcon from '@mui/icons-material/Home';
+import MapIcon from '@mui/icons-material/Map';
 import FireIcon from '@mui/icons-material/LocalFireDepartment';
 import SpeedIcon from '@mui/icons-material/Speed';
+import ViewListIcon from '@mui/icons-material/ViewList';
 import WarningIcon from '@mui/icons-material/Warning';
 import Box from '@mui/material/Box';
+import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import { useTheme } from '@mui/material/styles';
@@ -296,6 +299,8 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+    // Vista activa en móvil: 'list' | 'map'
+    const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
     const animationFrameRef = useRef<number | null>(null);
     const lastFrameTimeRef = useRef<number>(0);
@@ -1074,6 +1079,44 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 isPlaying={isPlaying}
             />
 
+            {/* Toggle móvil: alternar entre sesiones y mapa */}
+            {isMobile && !hideMap && (
+                <Box sx={{ display: 'flex', gap: 0, mb: '2px', flexShrink: 0 }}>
+                    <Button
+                        fullWidth
+                        variant={mobileView === 'list' ? 'contained' : 'outlined'}
+                        size="small"
+                        startIcon={<ViewListIcon />}
+                        onClick={() => setMobileView('list')}
+                        sx={{
+                            borderRadius: 0,
+                            minHeight: 44,
+                            textTransform: 'none',
+                            fontSize: '0.82rem',
+                            fontWeight: mobileView === 'list' ? 600 : 400,
+                        }}
+                    >
+                        Sesiones
+                    </Button>
+                    <Button
+                        fullWidth
+                        variant={mobileView === 'map' ? 'contained' : 'outlined'}
+                        size="small"
+                        startIcon={<MapIcon />}
+                        onClick={() => setMobileView('map')}
+                        sx={{
+                            borderRadius: 0,
+                            minHeight: 44,
+                            textTransform: 'none',
+                            fontSize: '0.82rem',
+                            fontWeight: mobileView === 'map' ? 600 : 400,
+                        }}
+                    >
+                        Mapa
+                    </Button>
+                </Box>
+            )}
+
             <Grid container spacing={0} sx={{
                 width: '100%',
                 maxWidth: '100%',
@@ -1093,7 +1136,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                 <Grid item xs={12} md={hideMap ? 12 : (preferMapWidth ? 4 : 6)} sx={{
                     p: 0,
                     m: 0,
-                    display: 'flex',
+                    display: isMobile && !hideMap ? (mobileView === 'list' ? 'flex' : 'none') : 'flex',
                     flexDirection: 'column',
                     gap: 0,
                     boxSizing: 'border-box',
@@ -1365,7 +1408,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                     <Grid item xs={12} md={preferMapWidth ? 8 : 6} sx={{
                         p: 0,
                         m: 0,
-                        display: 'flex',
+                        display: isMobile ? (mobileView === 'map' ? 'flex' : 'none') : 'flex',
                         flexDirection: 'column',
                         gap: 0,
                         boxSizing: 'border-box',

@@ -303,7 +303,7 @@ export const ConductoresPage: React.FC = () => {
     };
 
     return (
-        <Box sx={{ p: 3, height: '100%', overflow: 'auto', bgcolor: '#f8fafc' }}>
+        <Box sx={{ p: { xs: 2, sm: 3 }, height: '100%', overflow: 'auto', bgcolor: '#f8fafc' }}>
             {/* Header */}
             <Box sx={{ mb: 4, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap', gap: 2 }}>
                 <Box>
@@ -313,11 +313,11 @@ export const ConductoresPage: React.FC = () => {
                             Gestión de Conductores
                         </Typography>
                     </Box>
-                    <Typography variant="body2" color="text.secondary" sx={{ ml: 4.5 }}>
+                    <Typography variant="body2" color="text.secondary" sx={{ ml: { xs: 0, sm: 4.5 } }}>
                         {total} conductores registrados en el sistema
                     </Typography>
                 </Box>
-                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}>
+                <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
                     <Tooltip title="Refrescar">
                         <span>
                             <IconButton
@@ -328,8 +328,8 @@ export const ConductoresPage: React.FC = () => {
                                     bgcolor: 'white',
                                     border: '1px solid',
                                     borderColor: 'rgba(0,0,0,0.08)',
-                                    width: 32,
-                                    height: 32,
+                                    width: 44,
+                                    height: 44,
                                     '&:hover': { bgcolor: '#f8fafc' }
                                 }}
                             >
@@ -509,152 +509,223 @@ export const ConductoresPage: React.FC = () => {
                 }}
                 data-tour="conductores-list"
             >
-                <TableContainer>
-                    <Table size="medium">
-                        <TableHead>
-                            <TableRow sx={{ bgcolor: '#fafbfc' }}>
-                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Conductor</TableCell>
-                                <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Contacto</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Nivel</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Estado</TableCell>
-                                <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Licencia</TableCell>
-                                <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Acciones</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {loading && conductores.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
-                                        <CircularProgress size={32} sx={{ color: 'primary.main' }} />
-                                    </TableCell>
+                {/* Tabla — solo md+ */}
+                <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                    <TableContainer>
+                        <Table size="medium">
+                            <TableHead>
+                                <TableRow sx={{ bgcolor: '#fafbfc' }}>
+                                    <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Conductor</TableCell>
+                                    <TableCell sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Contacto</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Nivel</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Estado</TableCell>
+                                    <TableCell align="center" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Licencia</TableCell>
+                                    <TableCell align="right" sx={{ fontWeight: 600, color: 'text.secondary', fontSize: '0.8rem', py: 2 }}>Acciones</TableCell>
                                 </TableRow>
-                            ) : conductores.length === 0 ? (
-                                <TableRow>
-                                    <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
-                                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
-                                            <SchoolIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
-                                            <Typography color="text.secondary" variant="body2">
-                                                No hay conductores registrados
-                                            </Typography>
-                                            <Typography color="text.secondary" variant="caption">
-                                                Añade el primer conductor con el botón superior
-                                            </Typography>
-                                        </Box>
-                                    </TableCell>
-                                </TableRow>
-                            ) : (
-                                conductores.map((conductor, idx) => {
-                                    const level = levelConfig[conductor.level];
-                                    const status = statusConfig[conductor.status];
-                                    const displayName = getDriverDisplayName(conductor, anonymize, idx);
-                                    return (
-                                        <TableRow key={conductor.id} hover>
-                                            <TableCell>
-                                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
-                                                    <Avatar sx={{ bgcolor: level.color }}>
-                                                        {displayName.charAt(0).toUpperCase()}
-                                                    </Avatar>
-                                                    <Box>
-                                                        <Typography variant="body2" fontWeight="medium">
-                                                            {displayName}
-                                                        </Typography>
-                                                        <Typography variant="caption" color="text.secondary">
-                                                            {conductor.dni || 'Sin DNI'}
-                                                        </Typography>
+                            </TableHead>
+                            <TableBody>
+                                {loading && conductores.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
+                                            <CircularProgress size={32} sx={{ color: 'primary.main' }} />
+                                        </TableCell>
+                                    </TableRow>
+                                ) : conductores.length === 0 ? (
+                                    <TableRow>
+                                        <TableCell colSpan={6} sx={{ textAlign: 'center', py: 8 }}>
+                                            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1 }}>
+                                                <SchoolIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
+                                                <Typography color="text.secondary" variant="body2">No hay conductores registrados</Typography>
+                                                <Typography color="text.secondary" variant="caption">Añade el primer conductor con el botón superior</Typography>
+                                            </Box>
+                                        </TableCell>
+                                    </TableRow>
+                                ) : (
+                                    conductores.map((conductor, idx) => {
+                                        const level = levelConfig[conductor.level];
+                                        const status = statusConfig[conductor.status];
+                                        const displayName = getDriverDisplayName(conductor, anonymize, idx);
+                                        return (
+                                            <TableRow key={conductor.id} hover>
+                                                <TableCell>
+                                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                                                        <Avatar sx={{ bgcolor: level.color }}>{displayName.charAt(0).toUpperCase()}</Avatar>
+                                                        <Box>
+                                                            <Typography variant="body2" fontWeight="medium">{displayName}</Typography>
+                                                            <Typography variant="caption" color="text.secondary">{conductor.dni || 'Sin DNI'}</Typography>
+                                                        </Box>
                                                     </Box>
-                                                </Box>
-                                            </TableCell>
-                                            <TableCell>
-                                                <Typography variant="body2">{conductor.email || '-'}</Typography>
-                                                <Typography variant="caption" color="text.secondary">
-                                                    {conductor.phone || '-'}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Chip
-                                                    label={`${level.icon} ${level.label}`}
-                                                    size="small"
-                                                    sx={{
-                                                        bgcolor: `${level.color}18`,
-                                                        color: level.color,
-                                                        fontWeight: 500,
-                                                        border: 'none',
-                                                        fontSize: '0.75rem'
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Chip
-                                                    label={status.label}
-                                                    size="small"
-                                                    sx={{
-                                                        bgcolor: `${status.color}15`,
-                                                        color: status.color,
-                                                        fontWeight: 500,
-                                                        border: 'none',
-                                                        fontSize: '0.75rem'
-                                                    }}
-                                                />
-                                            </TableCell>
-                                            <TableCell align="center">
-                                                <Typography variant="body2">
-                                                    {conductor.licenseType || '-'}
-                                                </Typography>
-                                            </TableCell>
-                                            <TableCell align="right">
-                                                <Tooltip title="Ver detalle">
-                                                    <IconButton size="small" sx={{ width: 32, height: 32 }} onClick={() => handleViewConductor(conductor)}>
-                                                        <ViewIcon sx={{ fontSize: 18 }} />
+                                                </TableCell>
+                                                <TableCell>
+                                                    <Typography variant="body2">{conductor.email || '-'}</Typography>
+                                                    <Typography variant="caption" color="text.secondary">{conductor.phone || '-'}</Typography>
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Chip
+                                                        label={`${level.icon} ${level.label}`}
+                                                        size="small"
+                                                        sx={{ bgcolor: `${level.color}18`, color: level.color, fontWeight: 500, border: 'none', fontSize: '0.75rem' }}
+                                                    />
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Chip
+                                                        label={status.label}
+                                                        size="small"
+                                                        sx={{ bgcolor: `${status.color}15`, color: status.color, fontWeight: 500, border: 'none', fontSize: '0.75rem' }}
+                                                    />
+                                                </TableCell>
+                                                <TableCell align="center">
+                                                    <Typography variant="body2">{conductor.licenseType || '-'}</Typography>
+                                                </TableCell>
+                                                <TableCell align="right">
+                                                    <Tooltip title="Ver detalle">
+                                                        <IconButton size="small" sx={{ width: 44, height: 44 }} onClick={() => handleViewConductor(conductor)}>
+                                                            <ViewIcon sx={{ fontSize: 18 }} />
+                                                        </IconButton>
+                                                    </Tooltip>
+                                                    {isAdmin && (
+                                                        <>
+                                                            <Tooltip title="Generar certificado">
+                                                                <IconButton size="small" color="warning" sx={{ width: 44, height: 44 }} onClick={() => handleGenerateCertificate(conductor)}>
+                                                                    <CertificateIcon sx={{ fontSize: 18 }} />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                            <Tooltip title="Editar">
+                                                                <IconButton size="small" sx={{ width: 44, height: 44 }} onClick={() => handleEditConductor(conductor)}>
+                                                                    <EditIcon sx={{ fontSize: 18 }} />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                            <Tooltip title="Eliminar">
+                                                                <IconButton size="small" color="error" sx={{ width: 44, height: 44 }} onClick={() => handleDeleteClick(conductor)}>
+                                                                    <DeleteIcon sx={{ fontSize: 18 }} />
+                                                                </IconButton>
+                                                            </Tooltip>
+                                                        </>
+                                                    )}
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })
+                                )}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+                    <TablePagination
+                        rowsPerPageOptions={[5, 10, 25]}
+                        component="div"
+                        count={total}
+                        rowsPerPage={rowsPerPage}
+                        page={page}
+                        onPageChange={(_, newPage) => setPage(newPage)}
+                        onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
+                        labelRowsPerPage="Filas:"
+                        labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
+                        sx={{ borderTop: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}
+                    />
+                </Box>
+
+                {/* Cards móvil — solo xs/sm */}
+                <Box sx={{ display: { xs: 'flex', md: 'none' }, flexDirection: 'column', gap: 0 }}>
+                    {loading && conductores.length === 0 ? (
+                        <Box sx={{ py: 6, display: 'flex', justifyContent: 'center' }}>
+                            <CircularProgress size={32} sx={{ color: 'primary.main' }} />
+                        </Box>
+                    ) : conductores.length === 0 ? (
+                        <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 1, py: 6 }}>
+                            <SchoolIcon sx={{ fontSize: 48, color: 'action.disabled' }} />
+                            <Typography color="text.secondary" variant="body2">No hay conductores registrados</Typography>
+                            <Typography color="text.secondary" variant="caption">Añade el primer conductor con el botón superior</Typography>
+                        </Box>
+                    ) : (
+                        conductores.map((conductor, idx) => {
+                            const level = levelConfig[conductor.level];
+                            const status = statusConfig[conductor.status];
+                            const displayName = getDriverDisplayName(conductor, anonymize, idx);
+                            return (
+                                <Box
+                                    key={conductor.id}
+                                    sx={{
+                                        px: 2,
+                                        py: 2,
+                                        borderBottom: idx < conductores.length - 1 ? '1px solid rgba(0,0,0,0.06)' : 'none',
+                                    }}
+                                >
+                                    {/* Fila 1: avatar + nombre + nivel */}
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5, mb: 1 }}>
+                                        <Avatar sx={{ bgcolor: level.color, width: 40, height: 40 }}>
+                                            {displayName.charAt(0).toUpperCase()}
+                                        </Avatar>
+                                        <Box sx={{ flex: 1, minWidth: 0 }}>
+                                            <Typography variant="body2" fontWeight={600} noWrap>{displayName}</Typography>
+                                            <Typography variant="caption" color="text.secondary">{conductor.dni || 'Sin DNI'}</Typography>
+                                        </Box>
+                                        <Chip
+                                            label={status.label}
+                                            size="small"
+                                            sx={{ bgcolor: `${status.color}15`, color: status.color, fontWeight: 500, border: 'none', fontSize: '0.7rem', flexShrink: 0 }}
+                                        />
+                                    </Box>
+                                    {/* Fila 2: email + licencia + nivel */}
+                                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexWrap: 'wrap', mb: 1.5, pl: 0.5 }}>
+                                        {conductor.email && (
+                                            <Typography variant="caption" color="text.secondary">{conductor.email}</Typography>
+                                        )}
+                                        {conductor.licenseType && (
+                                            <Chip label={conductor.licenseType} size="small" variant="outlined" sx={{ fontSize: '0.7rem', height: 20 }} />
+                                        )}
+                                        <Chip
+                                            label={`${level.icon} ${level.label}`}
+                                            size="small"
+                                            sx={{ bgcolor: `${level.color}18`, color: level.color, fontWeight: 500, border: 'none', fontSize: '0.7rem' }}
+                                        />
+                                    </Box>
+                                    {/* Fila 3: botones */}
+                                    <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap' }}>
+                                        <Tooltip title="Ver detalle">
+                                            <IconButton size="small" sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }} onClick={() => handleViewConductor(conductor)}>
+                                                <ViewIcon sx={{ fontSize: 18 }} />
+                                            </IconButton>
+                                        </Tooltip>
+                                        {isAdmin && (
+                                            <>
+                                                <Tooltip title="Generar certificado">
+                                                    <IconButton size="small" color="warning" sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }} onClick={() => handleGenerateCertificate(conductor)}>
+                                                        <CertificateIcon sx={{ fontSize: 18 }} />
                                                     </IconButton>
                                                 </Tooltip>
-                                                {isAdmin && (
-                                                    <>
-                                                        <Tooltip title="Generar certificado">
-                                                            <IconButton
-                                                                size="small"
-                                                                color="warning"
-                                                                sx={{ width: 32, height: 32 }}
-                                                                onClick={() => handleGenerateCertificate(conductor)}
-                                                            >
-                                                                <CertificateIcon sx={{ fontSize: 18 }} />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Editar">
-                                                            <IconButton size="small" sx={{ width: 32, height: 32 }} onClick={() => handleEditConductor(conductor)}>
-                                                                <EditIcon sx={{ fontSize: 18 }} />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                        <Tooltip title="Eliminar">
-                                                            <IconButton size="small" color="error" sx={{ width: 32, height: 32 }} onClick={() => handleDeleteClick(conductor)}>
-                                                                <DeleteIcon sx={{ fontSize: 18 }} />
-                                                            </IconButton>
-                                                        </Tooltip>
-                                                    </>
-                                                )}
-                                            </TableCell>
-                                        </TableRow>
-                                    );
-                                })
-                            )}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
-
-                <TablePagination
-                    rowsPerPageOptions={[5, 10, 25]}
-                    component="div"
-                    count={total}
-                    rowsPerPage={rowsPerPage}
-                    page={page}
-                    onPageChange={(_, newPage) => setPage(newPage)}
-                    onRowsPerPageChange={(e) => {
-                        setRowsPerPage(parseInt(e.target.value, 10));
-                        setPage(0);
-                    }}
-                    labelRowsPerPage="Filas:"
-                    labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
-                    sx={{ borderTop: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}
-                />
+                                                <Tooltip title="Editar">
+                                                    <IconButton size="small" sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }} onClick={() => handleEditConductor(conductor)}>
+                                                        <EditIcon sx={{ fontSize: 18 }} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                                <Tooltip title="Eliminar">
+                                                    <IconButton size="small" color="error" sx={{ width: 44, height: 44, bgcolor: 'rgba(0,0,0,0.03)', borderRadius: 1 }} onClick={() => handleDeleteClick(conductor)}>
+                                                        <DeleteIcon sx={{ fontSize: 18 }} />
+                                                    </IconButton>
+                                                </Tooltip>
+                                            </>
+                                        )}
+                                    </Box>
+                                </Box>
+                            );
+                        })
+                    )}
+                    {/* Paginación móvil */}
+                    {conductores.length > 0 && (
+                        <TablePagination
+                            rowsPerPageOptions={[5, 10, 25]}
+                            component="div"
+                            count={total}
+                            rowsPerPage={rowsPerPage}
+                            page={page}
+                            onPageChange={(_, newPage) => setPage(newPage)}
+                            onRowsPerPageChange={(e) => { setRowsPerPage(parseInt(e.target.value, 10)); setPage(0); }}
+                            labelRowsPerPage="Filas:"
+                            labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
+                            sx={{ borderTop: '1px solid', borderColor: 'rgba(0,0,0,0.06)' }}
+                        />
+                    )}
+                </Box>
             </Paper>
 
             {/* Diálogo de Crear/Editar */}

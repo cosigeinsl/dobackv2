@@ -335,7 +335,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
                 <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
                     Valoración del Instructor
                 </Typography>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2 }}>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 2, flexWrap: 'wrap' }}>
                     <Rating
                         value={overallRating}
                         onChange={(_, value) => setOverallRating(value)}
@@ -357,7 +357,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
                 <Typography variant="subtitle2" fontWeight="bold" sx={{ mb: 1 }}>
                     Anotaciones
                 </Typography>
-                <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
+                <Box sx={{ display: 'flex', gap: 1, mb: 2, alignItems: 'center', flexWrap: 'wrap' }}>
                     <TextField
                         fullWidth
                         size="small"
@@ -370,6 +370,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
                         color="primary"
                         onClick={handleAddAnnotation}
                         disabled={!newAnnotation.trim()}
+                        sx={{ minWidth: 44, minHeight: 44 }}
                     >
                         <AddIcon />
                     </IconButton>
