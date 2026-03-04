@@ -54,6 +54,7 @@ Tras importar, ejecutar el script de regeneración (recomendado):
 O manualmente desde `backend/`:
 - `npm run preflight:org -- <orgId>`
 - `npm run regenerar:datos-sesiones -- <orgId> --force --skip-violations`
+- **En contenedor aparte** (no se interrumpe si el backend se reinicia): `.\scripts\regenerar-en-contenedor.ps1 -OrgId "guid" [-FromDate "2025-05-04"]` o `docker compose run --rm backend npm run regenerar:all:standalone -- <orgId> [--from-date YYYY-MM-DD]`
 - `npm run regenerar:violaciones -- <orgId> --concurrency 2`
 - `npm run recalcular:kpis -- <orgId>`
 - `npm run postcheck:org -- <orgId>`

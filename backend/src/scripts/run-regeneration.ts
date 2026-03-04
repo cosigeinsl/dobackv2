@@ -36,8 +36,25 @@ function runNodeScript(
         let stdout = '';
         let stderr = '';
 
-        proc.stdout?.on('data', (chunk) => { stdout += chunk.toString(); });
-        proc.stderr?.on('data', (chunk) => { stderr += chunk.toString(); });
+        const forwardLine = (s: string, isErr: boolean) => {
+            const lines = s.split(/\r?\n/).filter(Boolean);
+            for (const line of lines) {
+                if (line.trim().length > 0) {
+                    (isErr ? logger.warn : logger.info)(`[${description}] ${line}`);
+                }
+            }
+        };
+
+        proc.stdout?.on('data', (chunk) => {
+            const s = chunk.toString();
+            stdout += s;
+            forwardLine(s, false);
+        });
+        proc.stderr?.on('data', (chunk) => {
+            const s = chunk.toString();
+            stderr += s;
+            forwardLine(s, true);
+        });
 
         proc.on('close', (code) => {
             if (code === 0) {

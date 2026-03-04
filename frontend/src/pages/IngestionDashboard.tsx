@@ -21,6 +21,7 @@ import ScheduleIcon from '@mui/icons-material/Schedule';
 import SettingsIcon from '@mui/icons-material/Settings';
 import BuildIcon from '@mui/icons-material/Build';
 import BackupIcon from '@mui/icons-material/Backup';
+import StorageIcon from '@mui/icons-material/Storage';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
@@ -1126,6 +1127,28 @@ const IngestionDashboard: React.FC = () => {
                             <PlayIcon sx={{ mr: 1, color: 'primary.main', fontSize: 20 }} />
                             Acciones de Gestión
                         </Typography>
+                        {/* Regenerar todo servidor - acción destacada */}
+                        {!isViewingAllOrgs && (
+                            <Box sx={{ mb: 2, p: 1.5, bgcolor: 'action.hover', borderRadius: 1, border: '1px solid', borderColor: 'primary.main' }}>
+                                <Button
+                                    variant="contained"
+                                    color="primary"
+                                    size="medium"
+                                    startIcon={regenerating ? <CircularProgress size={20} color="inherit" /> : <StorageIcon />}
+                                    onClick={() => setRegenerateDialogOpen(true)}
+                                    disabled={scanning || processing || forceRescanning || regenerating || deletingSessions}
+                                    sx={{
+                                        background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
+                                        '&:hover': { background: 'linear-gradient(135deg, #1565c0 0%, #0d47a1 100%)' }
+                                    }}
+                                >
+                                    {regenerating ? 'Iniciando...' : 'Regenerar todo servidor'}
+                                </Button>
+                                <Typography variant="caption" color="text.secondary" sx={{ ml: 1, display: 'inline-block' }}>
+                                    Segmentos, eventos, violaciones y KPIs
+                                </Typography>
+                            </Box>
+                        )}
                         {/* Fila 1: Escaneo + Procesar (25) + Procesar todos sin límite - siempre visible */}
                         <Grid container spacing={1.5}>
                             <Grid item xs={12} sm={4}>
@@ -2148,7 +2171,7 @@ const IngestionDashboard: React.FC = () => {
                 </DialogActions>
             </Dialog>
 
-            {/* Dialog para Regenerar Datos */}
+            {/* Dialog para Regenerar Datos / Regenerar todo servidor */}
             <Dialog
                 open={regenerateDialogOpen}
                 onClose={() => !regenerating && setRegenerateDialogOpen(false)}
@@ -2156,7 +2179,7 @@ const IngestionDashboard: React.FC = () => {
                 fullWidth
             >
                 <DialogTitle>
-                    Regenerar Datos (segmentos, eventos, violaciones, KPIs)
+                    Regenerar todo servidor
                 </DialogTitle>
                 <DialogContent>
                     <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
