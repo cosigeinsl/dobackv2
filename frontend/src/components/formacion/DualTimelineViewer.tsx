@@ -55,7 +55,14 @@ interface TimelineData {
     speedViolations?: unknown[];
     geofenceEvents?: unknown[];
     geofences?: unknown[];
-    ruta?: { puntos?: unknown[]; bounds?: { north: number; south: number; east: number; west: number } };
+    ruta?: {
+        puntos?: unknown[];
+        bounds?: { north: number; south: number; east: number; west: number };
+        eventosEstabilidad?: unknown[];
+        eventosVelocidad?: unknown[];
+        eventosGeocerca?: unknown[];
+        geocercas?: unknown[];
+    };
 }
 
 interface DualTimelineViewerProps {

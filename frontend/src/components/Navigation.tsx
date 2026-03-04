@@ -708,12 +708,44 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
         return filteredNavCategories.filter(c => !idsInBar.includes(c.id));
     }, [useCategorizedMenu, filteredAdminMenuMvp, filteredNavCategories]);
 
-    // Navegación para dispositivos móviles (drawer)
+    // Navegación para dispositivos móviles: AppBar con hamburguesa + Drawer
     const mobileNavigation = (
-        <Drawer
-            anchor="left"
-            open={isOpen}
-            onClose={onToggle}
+        <>
+            {/* AppBar fija con botón hamburguesa (3 rayas) */}
+            <AppBar
+                position="fixed"
+                elevation={0}
+                sx={{
+                    backgroundColor: '#1e3a8a',
+                    height: 60,
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    zIndex: 1100
+                }}
+            >
+                <Toolbar sx={{ minHeight: '60px !important', px: 1.5, gap: 1 }}>
+                    <IconButton
+                        color="inherit"
+                        edge="start"
+                        onClick={onToggle}
+                        sx={{ minWidth: 44, minHeight: 44 }}
+                        aria-label="Abrir menú de navegación"
+                    >
+                        <MenuIcon />
+                    </IconButton>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1 }}>
+                        <LogoIcon color="inherit" sx={{ fontSize: 24 }} />
+                        <Typography variant="h6" component="span" sx={{ fontWeight: 600, fontSize: '1rem' }}>
+                            {t('DobackSoft_1')}
+                        </Typography>
+                    </Box>
+                </Toolbar>
+            </AppBar>
+            <Drawer
+                anchor="left"
+                open={isOpen}
+                onClose={onToggle}
             sx={{
                 '& .MuiDrawer-paper': { width: 260, bgcolor: 'background.paper' },
             }}
@@ -909,6 +941,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 </MenuItem>
             </Box>
         </Drawer>
+        </>
     );
 
     // Navegación para escritorio

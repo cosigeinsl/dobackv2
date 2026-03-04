@@ -6,7 +6,7 @@
 import Add from '@mui/icons-material/Add';
 import Delete from '@mui/icons-material/Delete';
 import Edit from '@mui/icons-material/Edit';
-import Map from '@mui/icons-material/Map';
+import MapIcon from '@mui/icons-material/Map';
 import People from '@mui/icons-material/People';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
@@ -307,7 +307,7 @@ export const ParksManagement: React.FC = () => {
                                     </TableCell>
                                     <TableCell align="center">
                                         <Chip
-                                            icon={<Map />}
+                                            icon={<MapIcon />}
                                             label={park._count?.zones || 0}
                                             size="small"
                                             color="secondary"

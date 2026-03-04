@@ -164,7 +164,7 @@ export const StudentPage: React.FC = () => {
     if (loading) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress />
+                <CircularProgress sx={{ color: '#0d47a1' }} />
             </Box>
         );
     }

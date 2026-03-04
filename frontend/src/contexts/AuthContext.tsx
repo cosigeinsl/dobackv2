@@ -91,9 +91,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           const needsRefreshForViewMode = user.viewMode === undefined || user.anonymize === undefined;
           if (needsRefreshForViewMode) {
             try {
-              const profileResponse = await apiService.post<{ success: boolean; data?: User }>('/api/auth/refresh-profile');
+              const profileResponse = await apiService.post<User>('/api/auth/refresh-profile');
               if (profileResponse?.success && profileResponse?.data) {
-                const userData = profileResponse.data;
+                const userData = profileResponse.data as User;
                 authService['currentUser'] = userData;
                 localStorage.setItem('auth_user', JSON.stringify(userData));
                 setState((prev) => ({
@@ -399,9 +399,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const refreshProfile = useCallback(async (): Promise<User | null> => {
     lastExplicitRefreshRef.current = Date.now();
     try {
-      const profileResponse = await apiService.post<{ success: boolean; data?: User }>('/api/auth/refresh-profile');
+      const profileResponse = await apiService.post<User>('/api/auth/refresh-profile');
       if (profileResponse?.success && profileResponse?.data) {
-        const userData: User = profileResponse.data;
+        const userData = profileResponse.data as User;
         authService['currentUser'] = userData;
         localStorage.setItem('auth_user', JSON.stringify(userData));
         setState((prev) => ({

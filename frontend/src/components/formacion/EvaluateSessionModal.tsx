@@ -428,12 +428,12 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 <Autocomplete<Conductor | string, false, true, true>
                     options={conductores}
                     getOptionLabel={(option) => (typeof option === 'string' ? option : `${option.name}${option.email ? ` (${option.email})` : ''}`)}
-                    value={conductorValue}
-                    onChange={(_, newValue) => setConductorValue(newValue)}
+                    value={conductorValue ?? undefined}
+                    onChange={(_, newValue) => setConductorValue(newValue ?? null)}
                     isOptionEqualToValue={(option, value) => {
                         if (!value) return false;
-                        if (typeof value === 'string') return option.name === value || (option.email && `${option.name} (${option.email})` === value);
-                        return option.id === value.id;
+                        if (typeof value === 'string') return typeof option !== 'string' && (option.name === value || (option.email ? `${option.name} (${option.email})` === value : false));
+                        return typeof option !== 'string' && option.id === value.id;
                     }}
                     freeSolo
                     loading={loadingConductores}
@@ -441,10 +441,11 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         const search = inputValue.trim().toLowerCase();
                         if (!search) return options;
                         return options.filter(
-                            (c) =>
+                            (c): c is Conductor => typeof c !== 'string' && (
                                 c.name.toLowerCase().includes(search) ||
-                                (c.email && c.email.toLowerCase().includes(search)) ||
-                                (c.dni && c.dni.toLowerCase().includes(search))
+                                (c.email ? c.email.toLowerCase().includes(search) : false) ||
+                                (c.dni ? c.dni.toLowerCase().includes(search) : false)
+                            )
                         );
                     }}
                     renderInput={(params) => (

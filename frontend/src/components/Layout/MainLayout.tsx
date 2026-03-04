@@ -1,5 +1,7 @@
+import FilterListIcon from '@mui/icons-material/FilterList';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
@@ -61,8 +63,9 @@ export const MainLayout: React.FC = () => {
         );
     }
 
-    // Calcular margin-top dinámico: 130px si hay barra (60px nav + 65px filters + 5px separación) para evitar que títulos se corten
-    const mainContentMarginTop = shouldShowFiltersBar ? 130 : 60;
+    // Calcular margin-top dinámico: en móvil la barra de filtros puede hacer wrap (4-5 filas), necesitamos más espacio
+    const filterBarHeight = isMobile ? 320 : 70; // 70px desktop, 320px móvil (barra apilada en varias filas)
+    const mainContentMarginTop = shouldShowFiltersBar ? (60 + filterBarHeight) : 60;
     const isFormacionRoute = location.pathname.startsWith('/formacion');
 
     const layoutContent = (
@@ -80,19 +83,33 @@ export const MainLayout: React.FC = () => {
             {/* Barra de filtros global - Centralizada en el layout */}
             {/* En rutas /formacion la barra debe estar dentro de FormacionProvider para que "Añadir nuevo caso" abra el modal */}
             {shouldShowFiltersBar && (
-                <div
+                <Box
                     data-tour={(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/dashboard/visor-operativo') ? 'formacion-filters' : undefined}
-                    style={{
-                    position: 'fixed',
-                    top: '60px',
-                    left: 0,
-                    right: 0,
-                    width: '100%',
-                    zIndex: 999,
-                    backgroundColor: '#ffffff',
-                    background: '#ffffff',
-                    boxShadow: '0 1px 3px rgba(0,0,0,0.08)'
-                }}>
+                    sx={{
+                        position: 'fixed',
+                        top: 60,
+                        left: 0,
+                        right: 0,
+                        width: '100%',
+                        zIndex: 999,
+                        backgroundColor: '#f8fafc',
+                        borderBottom: '1px solid rgba(0,0,0,0.08)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
+                        minHeight: isMobile ? 100 : 50,
+                        overflowY: 'visible',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        justifyContent: 'center'
+                    }}
+                >
+                    <Box sx={{ display: 'flex', alignItems: 'center', px: { xs: 1, sm: 1.5 }, py: 0.5, gap: 1 }}>
+                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                            <FilterListIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                Filtros
+                            </Typography>
+                        </Box>
+                        <Box sx={{ flex: 1, minWidth: 0 }}>
                     <GlobalFiltersBar
                         hideVehicles={false}
                         hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
@@ -105,7 +122,9 @@ export const MainLayout: React.FC = () => {
                             location.pathname === '/formacion/visor-operativo' ||
                             location.pathname === '/formacion/visor'}
                     />
-                </div>
+                        </Box>
+                    </Box>
+                </Box>
             )}
 
             {/* Overlay modo TV Wall (cuando está activo) */}

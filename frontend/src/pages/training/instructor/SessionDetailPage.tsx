@@ -42,11 +42,12 @@ import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { useTrainingSessionDetail, type TrainingStatus } from '../../../hooks/useTrainingSessionDetail';
 import { useTrainingSessionExam } from '../../../hooks/useTrainingSessionExam';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 
 
 const LOADING_SKELETON = (
     <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-        <CircularProgress />
+        <CircularProgress sx={{ color: '#0d47a1' }} />
     </Box>
 );
 
@@ -148,8 +149,10 @@ export const SessionDetailPage: React.FC = () => {
         );
     }
 
+    const sessionTitle = `${summary.trainingRouteCode || summary.trainingRouteName || 'Sesión'} • ${summary.studentDisplayName || summary.studentIdentifier || 'Alumno'}`;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title={sessionTitle} backTo="/training/instructor/students" />
         <Box className="training-body-full" sx={{ p: 2, flex: 1, minHeight: 0, overflow: 'auto', bgcolor: 'background.paper', width: '100%', maxWidth: '100%', ...designTokens.paper }}>
             <Card variant="outlined" sx={{ mb: 2, ...designTokens.contentCard }}>
                 <CardContent>
@@ -214,14 +217,6 @@ export const SessionDetailPage: React.FC = () => {
             </Card>
 
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
-                <Button
-                    variant="outlined"
-                    size="small"
-                    onClick={() => navigate('/training/instructor/students')}
-                    sx={{ minHeight: 44 }}
-                >
-                    Volver
-                </Button>
                 <Button
                     variant="contained"
                     size="small"

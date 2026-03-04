@@ -391,7 +391,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                     let fillColor = "#3388ff";
                                     if (timeline && timeline.length > 0) {
                                         const timelinePoint = timeline.find((tp: { timestamp?: string }) => {
-                                            const tpTime = new Date(tp.timestamp).getTime();
+                                            const tpTime = tp.timestamp ? new Date(tp.timestamp).getTime() : 0;
                                             const puntoTime = punto.timestamp ? new Date(punto.timestamp).getTime() : 0;
                                             return Math.abs(tpTime - puntoTime) < 1000;
                                         }) as { opKey?: number } | undefined;

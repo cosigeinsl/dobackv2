@@ -19,6 +19,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 
 interface ExamConfig {
     maxStabilityLeve: number;
@@ -133,13 +134,14 @@ export const AdminExamConfigPage: React.FC = () => {
     if (loading && routes.length === 0) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress />
+                <CircularProgress sx={{ color: '#0d47a1' }} />
             </Box>
         );
     }
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title="Config. examen" backTo="/training/instructor/students" />
             <Box className="training-body-full" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Umbrales por defecto (organización) o por ruta. Si se superan, la sesión se califica SUSPENSO.

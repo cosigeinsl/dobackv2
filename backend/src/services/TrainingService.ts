@@ -329,7 +329,7 @@ export async function finishSession(
         throw new Error('Sesión ya finalizada o invalidada');
     }
 
-    const skipVehicleCheck = options?.forceFinish && config.training.devLoginEnabled;
+    const skipVehicleCheck = !!options?.forceFinish;
     if (!skipVehicleCheck && session.vehicleId) {
         const { isActive } = await checkVehicleActive(session.vehicleId);
         if (isActive) {

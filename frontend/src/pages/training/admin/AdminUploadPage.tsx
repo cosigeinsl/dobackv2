@@ -36,6 +36,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -210,6 +211,7 @@ export const AdminUploadPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title="Subida manual" backTo="/training/instructor/students" />
             <Box className="training-body-full" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Sube archivos de un día completo (ej. DOBACK777 2026-02-05 Sesión:1). El vehículo se extrae del nombre del archivo.

@@ -351,14 +351,15 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     borderBottom: '1px solid rgba(0, 0, 0, 0.08)',
                     boxShadow: 'none',
                     display: 'flex',
-                    alignItems: 'center',
+                    flexDirection: { xs: 'column', md: 'row' },
+                    alignItems: { xs: 'stretch', md: 'center' },
                     justifyContent: 'space-between',
                     padding: '4px 10px',
                     boxSizing: 'border-box',
                     gap: '6px',
-                    flexWrap: 'nowrap',
-                    overflowX: 'auto',
-                    overflowY: 'hidden',
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                    overflowX: { xs: 'visible', md: 'auto' },
+                    overflowY: { xs: 'visible', md: 'hidden' },
                     margin: 0,
                     '& .MuiFormControl-root': {
                         margin: 0,
@@ -372,7 +373,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '6px',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        width: { xs: '100%', md: 'auto' }
                     }}>
                         <FormControl
                             size="small"
@@ -489,7 +491,9 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     gap: '8px',
                     flexShrink: 1,
                     flex: 1,
-                    minWidth: 0
+                    minWidth: 0,
+                    flexWrap: { xs: 'wrap', md: 'nowrap' },
+                    width: { xs: '100%', md: 'auto' }
                 }}>
                     {/* Autocomplete Parque - ancho fijo, mismo estilo que vehículos */}
                     {!hideParks && (
@@ -501,8 +505,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: '180px',
-                                width: '180px',
+                                minWidth: { xs: '100%', md: '180px' },
+                                width: { xs: '100%', md: '180px' },
                                 flexShrink: 0,
                                 ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
@@ -543,7 +547,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     {!hideVehicles && (
                         <FormControl
                             size="small"
-                            sx={{ minWidth: '220px', flexShrink: 0 }}
+                            sx={{ minWidth: { xs: '100%', md: '220px' }, flexShrink: 0 }}
                         >
                             <Autocomplete
                                 className="global-filters-vehicles-autocomplete"
@@ -576,8 +580,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 disableClearable
                                 size="small"
                                 sx={{
-                                    minWidth: '220px',
-                                    width: '220px',
+                                    minWidth: { xs: '100%', md: '220px' },
+                                    width: { xs: '100%', md: '220px' },
                                     flexShrink: 0,
                                     ...commonInputStyles,
                                     '& .MuiOutlinedInput-root': {
@@ -665,7 +669,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 size: 'small',
                                 sx: {
                                     ...commonInputStyles,
-                                    minWidth: '118px',
+                                    minWidth: { xs: 'calc(50% - 4px)', md: '118px' },
                                     flexShrink: 0
                                 }
                             },
@@ -721,7 +725,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     size: 'small',
                                     sx: {
                                         ...commonInputStyles,
-                                        minWidth: '118px',
+                                        minWidth: { xs: 'calc(50% - 4px)', md: '118px' },
                                         flexShrink: 0
                                     }
                                 },
@@ -766,7 +770,9 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         display: 'flex',
                         gap: '6px',
                         alignItems: 'center',
-                        flexShrink: 0
+                        flexShrink: 0,
+                        flexWrap: { xs: 'wrap', md: 'nowrap' },
+                        width: { xs: '100%', md: 'auto' }
                     }}>
                         {/* Botón Vista Básica/Avanzada */}
                         {showVistaToggle && (
