@@ -484,7 +484,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     <Typography variant="subtitle1" gutterBottom fontWeight="bold">
                         Puntuación (0-100)
                     </Typography>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+                    <Box sx={{ display: 'flex', alignItems: { xs: 'stretch', sm: 'center' }, flexDirection: { xs: 'column', sm: 'row' }, gap: 2 }}>
                         <Slider
                             value={score}
                             onChange={(_, value) => setScore(value as number)}
@@ -519,6 +519,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         row
                         value={status}
                         onChange={(e) => setStatus(e.target.value as any)}
+                        sx={{ flexWrap: 'wrap', gap: { xs: 0, sm: 1 } }}
                     >
                         <FormControlLabel
                             value="aprobado"
@@ -633,7 +634,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                 )}
             </DialogContent>
 
-            <DialogActions sx={{ p: 2, gap: 1 }}>
+            <DialogActions sx={{ p: 2, gap: 1, flexWrap: 'wrap' }}>
                 <Button onClick={onClose} disabled={loading}>
                     Cancelar
                 </Button>
@@ -644,6 +645,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     startIcon={loading ? <CircularProgress size={20} /> : getStatusIcon(status)}
                     sx={{
                         bgcolor: getStatusColor(status),
+                        width: { xs: '100%', sm: 'auto' },
                         '&:hover': {
                             bgcolor: getStatusColor(status),
                             filter: 'brightness(0.9)'

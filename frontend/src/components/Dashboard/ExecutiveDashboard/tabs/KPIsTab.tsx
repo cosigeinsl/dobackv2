@@ -967,7 +967,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
             {/* Grid de cajas de KPIs */}
             <div
-                className={`grid w-full grid-cols-1 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'} ${tvWallMode ? 'xl:grid-cols-2 gap-8 text-lg' : ''}`}
+                className={`grid w-full grid-cols-1 md:grid-cols-2 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'} ${tvWallMode ? 'xl:grid-cols-2 gap-8 text-lg' : ''}`}
                 id="kpis-main-grid"
                 data-tour="kpis-grid"
                 style={{ padding: tvWallMode ? 32 : theme.spacing(2) }}
@@ -1203,7 +1203,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
             {/* GRÁFICAS OCULTAS - Solo para exportación PDF */}
             {(stateIntervals.length > 0 || stabilityNormalized.total_incidents > 0) && (
-                <div style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden', pointerEvents: 'none', opacity: 0 }}>
+                <div style={{ position: 'absolute', left: '-9999px', top: '-9999px', visibility: 'hidden', pointerEvents: 'none', opacity: 0, overflow: 'hidden', width: 0, height: 0 }}>
                     {/* Gráfica de pastel: Claves Operacionales */}
                     {stateIntervals.length > 0 && (
                         <div style={{ width: '800px', height: '600px', backgroundColor: '#ffffff' }}>
@@ -1236,8 +1236,8 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             {/* Modal de eventos detallados */}
             {showEventsModal && (
                 <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50" onClick={() => setShowEventsModal(false)}>
-                    <div className={`${PANEL_UI.cardWrapper} max-w-4xl w-full max-h-[80vh]`} onClick={(e) => e.stopPropagation()}>
-                        <div className={`${PANEL_UI.headerPadding} flex justify-between items-center ${PANEL_UI.headerText}`} style={{ backgroundColor: PANEL_UI.headerBg }}>
+                    <div className={`${PANEL_UI.cardWrapper} max-w-4xl w-full max-h-[90dvh] mx-2`} onClick={(e) => e.stopPropagation()}>
+                        <div className={`${PANEL_UI.headerPadding} flex justify-between items-center flex-wrap gap-2 ${PANEL_UI.headerText}`} style={{ backgroundColor: PANEL_UI.headerBg }}>
                             <h3 className={`text-lg font-semibold flex items-center gap-2 ${PANEL_UI.headerText}`}>
                                 <ExclamationTriangleIcon className="h-6 w-6" />
                                 Eventos {selectedSeverity === 'critical' ? 'Críticos' : selectedSeverity === 'moderate' ? 'Moderados' : 'Leves'}
@@ -1245,12 +1245,13 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                             </h3>
                             <button
                                 onClick={() => setShowEventsModal(false)}
-                                className="text-slate-500 hover:text-slate-700 text-2xl font-bold"
+                                className="text-slate-500 hover:text-slate-700 text-2xl font-bold w-11 h-11 flex items-center justify-center rounded"
+                                aria-label="Cerrar"
                             >
                                 ×
                             </button>
                         </div>
-                        <div className="p-4 overflow-y-auto max-h-[calc(80vh-80px)]">
+                        <div className="p-4 overflow-y-auto overflow-x-auto max-h-[calc(90dvh-80px)]">
                             {getSelectedEvents().length > 0 ? (
                                 <table className="min-w-full divide-y divide-slate-200">
                                     <thead className="bg-slate-50 sticky top-0">

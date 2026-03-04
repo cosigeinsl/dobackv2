@@ -10,17 +10,24 @@
 
 import FireIcon from '@mui/icons-material/LocalFireDepartment';
 import LogoutIcon from '@mui/icons-material/Logout';
+import MenuIcon from '@mui/icons-material/Menu';
 import AppBar from '@mui/material/AppBar';
 import Box from '@mui/material/Box';
 import CssBaseline from '@mui/material/CssBaseline';
+import Divider from '@mui/material/Divider';
+import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItem from '@mui/material/ListItem';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemText from '@mui/material/ListItemText';
 import Tab from '@mui/material/Tab';
 import Tabs from '@mui/material/Tabs';
 import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
 import { FormacionProvider, useFormacionContext } from '../../contexts/FormacionContext';
@@ -40,7 +47,15 @@ function useFormacionTheme() {
     }), [parentTheme]);
 }
 
-const HEADER_HEIGHT = 64; // Header fijo con espacio para filtros sticky
+const HEADER_HEIGHT = 64;
+
+const NAV_ITEMS = [
+    { label: 'Visor', path: '/formacion/visor' },
+    { label: 'Casos', path: '/formacion/casos' },
+    { label: 'Comparador', path: '/formacion/comparador' },
+    { label: 'Subida', path: '/formacion/subida-manual' },
+    { label: 'Ir a DobackSoft', path: '/dashboard' },
+];
 
 // Componente interno (debe estar dentro de FormacionProvider para usar useFormacionContext)
 const FormacionLayoutContent: React.FC = () => {
@@ -48,6 +63,7 @@ const FormacionLayoutContent: React.FC = () => {
     const { daysWithSessions } = useFormacionContext();
     const navigate = useNavigate();
     const location = useLocation();
+    const [drawerOpen, setDrawerOpen] = useState(false);
 
     // Determinar tab activo según la ruta
     const currentTab = useMemo(() => {
@@ -55,31 +71,30 @@ const FormacionLayoutContent: React.FC = () => {
         if (path.includes('/formacion/casos')) return 1;
         if (path.includes('/formacion/comparador')) return 2;
         if (path.includes('/formacion/subida-manual')) return 3;
+        if (path.includes('/dashboard')) return 4;
         return 0; // visor por defecto
     }, [location.pathname]);
 
     const handleTabChange = (_: React.SyntheticEvent, newValue: number) => {
-        if (newValue === 4) {
-            navigate('/dashboard');
-            return;
-        }
-        const paths = [
-            '/formacion/visor',
-            '/formacion/casos',
-            '/formacion/comparador',
-            '/formacion/subida-manual'
-        ];
-        navigate(paths[newValue]);
+        navigate(NAV_ITEMS[newValue]?.path ?? '/formacion/visor');
+    };
+
+    const handleNavItem = (path: string) => {
+        setDrawerOpen(false);
+        navigate(path);
     };
 
     const handleLogout = async () => {
+        setDrawerOpen(false);
         await logout();
         navigate('/login-formacion');
     };
 
+    const isVisor = location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo';
+
     return (
-        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
-            {/* AppBar compacto con una sola fila */}
+        <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100dvh' }}>
+            {/* AppBar compacto */}
             <AppBar
                 position="fixed"
                 elevation={3}
@@ -93,31 +108,61 @@ const FormacionLayoutContent: React.FC = () => {
                     sx={{
                         minHeight: HEADER_HEIGHT,
                         height: HEADER_HEIGHT,
-                        px: 3,
-                        gap: 3
+                        px: { xs: 1.5, sm: 3 },
+                        gap: { xs: 1, sm: 3 }
                     }}
                 >
+                    {/* Botón hamburguesa — solo xs/sm */}
+                    <IconButton
+                        color="inherit"
+                        edge="start"
+                        onClick={() => setDrawerOpen(true)}
+                        sx={{
+                            display: { xs: 'flex', md: 'none' },
+                            minWidth: 44,
+                            minHeight: 44,
+                        }}
+                        aria-label="Abrir menú de navegación"
+                    >
+                        <MenuIcon />
+                    </IconButton>
+
                     {/* Logo */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <FireIcon sx={{ color: '#ff6b35', fontSize: 28 }} />
-                        <Typography variant="h6" fontWeight="bold" sx={{ fontSize: '1.1rem', letterSpacing: '0.5px' }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, flexShrink: 0 }}>
+                        <FireIcon sx={{ color: '#ff6b35', fontSize: { xs: 22, sm: 28 } }} />
+                        <Typography
+                            variant="h6"
+                            fontWeight="bold"
+                            sx={{
+                                fontSize: { xs: '0.9rem', sm: '1.1rem' },
+                                letterSpacing: '0.5px',
+                                display: { xs: 'none', sm: 'block' }
+                            }}
+                        >
                             DOBACK TRAINING
+                        </Typography>
+                        <Typography
+                            variant="h6"
+                            fontWeight="bold"
+                            sx={{
+                                fontSize: '0.9rem',
+                                letterSpacing: '0.5px',
+                                display: { xs: 'block', sm: 'none' }
+                            }}
+                        >
+                            TRAINING
                         </Typography>
                     </Box>
 
-                    {/* Tabs de navegación */}
+                    {/* Tabs de navegación — solo md+ */}
                     <Tabs
                         value={currentTab}
                         onChange={handleTabChange}
                         textColor="inherit"
-                        TabIndicatorProps={{
-                            style: {
-                                backgroundColor: '#ff6b35',
-                                height: 3
-                            }
-                        }}
+                        TabIndicatorProps={{ style: { backgroundColor: '#ff6b35', height: 3 } }}
                         sx={{
                             flexGrow: 1,
+                            display: { xs: 'none', md: 'flex' },
                             '& .MuiTab-root': {
                                 color: 'rgba(255,255,255,0.6)',
                                 fontWeight: 500,
@@ -125,40 +170,45 @@ const FormacionLayoutContent: React.FC = () => {
                                 minHeight: HEADER_HEIGHT,
                                 textTransform: 'uppercase',
                                 letterSpacing: '0.5px',
-                                '&.Mui-selected': {
-                                    color: 'white',
-                                    fontWeight: 600
-                                },
-                                '&:hover': {
-                                    color: 'rgba(255,255,255,0.9)',
-                                    backgroundColor: 'rgba(255,255,255,0.05)'
-                                }
+                                '&.Mui-selected': { color: 'white', fontWeight: 600 },
+                                '&:hover': { color: 'rgba(255,255,255,0.9)', backgroundColor: 'rgba(255,255,255,0.05)' }
                             }
                         }}
                     >
-                        <Tab label="Visor" />
-                        <Tab label="Casos" />
-                        <Tab label="Comparador" />
-                        <Tab label="Subida" />
-                        <Tab label="Ir a DobackSoft" />
+                        {NAV_ITEMS.map((item) => (
+                            <Tab key={item.path} label={item.label} />
+                        ))}
                     </Tabs>
 
+                    {/* Espaciador en xs para empujar usuario a la derecha */}
+                    <Box sx={{ flexGrow: 1, display: { xs: 'block', md: 'none' } }} />
+
                     {/* Usuario y logout */}
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
-                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.9)', fontWeight: 500 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                        <Typography
+                            variant="body2"
+                            sx={{
+                                color: 'rgba(255,255,255,0.9)',
+                                fontWeight: 500,
+                                display: { xs: 'none', sm: 'block' },
+                                maxWidth: { sm: 140, md: 200 },
+                                overflow: 'hidden',
+                                textOverflow: 'ellipsis',
+                                whiteSpace: 'nowrap'
+                            }}
+                        >
                             {user?.name || user?.email}
                         </Typography>
                         <Tooltip title="Cerrar sesión">
                             <IconButton
                                 color="inherit"
                                 onClick={handleLogout}
-                                size="medium"
                                 sx={{
-                                    '&:hover': {
-                                        bgcolor: 'rgba(255, 107, 53, 0.1)',
-                                        color: '#ff6b35'
-                                    }
+                                    minWidth: 44,
+                                    minHeight: 44,
+                                    '&:hover': { bgcolor: 'rgba(255, 107, 53, 0.1)', color: '#ff6b35' }
                                 }}
+                                aria-label="Cerrar sesión"
                             >
                                 <LogoutIcon />
                             </IconButton>
@@ -167,8 +217,71 @@ const FormacionLayoutContent: React.FC = () => {
                 </Toolbar>
             </AppBar>
 
+            {/* Drawer móvil — solo visible en xs/sm */}
+            <Drawer
+                anchor="left"
+                open={drawerOpen}
+                onClose={() => setDrawerOpen(false)}
+                sx={{ display: { xs: 'block', md: 'none' } }}
+                PaperProps={{ sx: { width: 260, bgcolor: '#2c3e50', color: 'white' } }}
+            >
+                <Box sx={{ p: 2, display: 'flex', alignItems: 'center', gap: 1.5 }}>
+                    <FireIcon sx={{ color: '#ff6b35', fontSize: 28 }} />
+                    <Typography variant="h6" fontWeight="bold" sx={{ color: 'white' }}>
+                        DOBACK TRAINING
+                    </Typography>
+                </Box>
+                <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                {user?.name && (
+                    <Box sx={{ px: 2, py: 1.5 }}>
+                        <Typography variant="caption" sx={{ color: 'rgba(255,255,255,0.5)', textTransform: 'uppercase', letterSpacing: 1 }}>
+                            Usuario
+                        </Typography>
+                        <Typography variant="body2" sx={{ color: 'rgba(255,255,255,0.9)', mt: 0.25 }}>
+                            {user.name || user.email}
+                        </Typography>
+                    </Box>
+                )}
+                <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)' }} />
+                <List sx={{ pt: 1 }}>
+                    {NAV_ITEMS.map((item, index) => (
+                        <ListItem key={item.path} disablePadding>
+                            <ListItemButton
+                                onClick={() => handleNavItem(item.path)}
+                                selected={currentTab === index}
+                                sx={{
+                                    minHeight: 52,
+                                    px: 2.5,
+                                    color: currentTab === index ? '#ff6b35' : 'rgba(255,255,255,0.75)',
+                                    bgcolor: currentTab === index ? 'rgba(255,107,53,0.12)' : 'transparent',
+                                    '&:hover': { bgcolor: 'rgba(255,255,255,0.06)' },
+                                    '&.Mui-selected': { bgcolor: 'rgba(255,107,53,0.12)' },
+                                    '&.Mui-selected:hover': { bgcolor: 'rgba(255,107,53,0.18)' },
+                                    borderLeft: currentTab === index ? '3px solid #ff6b35' : '3px solid transparent',
+                                }}
+                            >
+                                <ListItemText
+                                    primary={item.label}
+                                    primaryTypographyProps={{ fontWeight: currentTab === index ? 600 : 400, fontSize: '0.95rem' }}
+                                />
+                            </ListItemButton>
+                        </ListItem>
+                    ))}
+                </List>
+                <Divider sx={{ borderColor: 'rgba(255,255,255,0.1)', mt: 'auto' }} />
+                <ListItem disablePadding>
+                    <ListItemButton
+                        onClick={handleLogout}
+                        sx={{ minHeight: 52, px: 2.5, color: 'rgba(255,255,255,0.6)', '&:hover': { bgcolor: 'rgba(255,255,255,0.06)' } }}
+                    >
+                        <LogoutIcon sx={{ mr: 1.5, fontSize: 20 }} />
+                        <ListItemText primary="Cerrar sesión" primaryTypographyProps={{ fontSize: '0.95rem' }} />
+                    </ListItemButton>
+                </ListItem>
+            </Drawer>
+
             {/* Barra de filtros global - Solo para rutas de visores */}
-            {(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo') && (
+            {isVisor && (
                 <Box
                     data-tour="formacion-filters"
                     sx={{
@@ -195,12 +308,10 @@ const FormacionLayoutContent: React.FC = () => {
                 component="main"
                 sx={{
                     flexGrow: 1,
-                    mt: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
-                        ? `${HEADER_HEIGHT + 60}px`
-                        : `${HEADER_HEIGHT}px`,
-                    height: (location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo')
-                        ? `calc(100vh - ${HEADER_HEIGHT + 60}px)`
-                        : `calc(100vh - ${HEADER_HEIGHT}px)`,
+                    mt: isVisor ? `${HEADER_HEIGHT + 60}px` : `${HEADER_HEIGHT}px`,
+                    height: isVisor
+                        ? `calc(100dvh - ${HEADER_HEIGHT + 60}px)`
+                        : `calc(100dvh - ${HEADER_HEIGHT}px)`,
                     overflow: 'auto',
                     bgcolor: 'background.default',
                     p: 0,

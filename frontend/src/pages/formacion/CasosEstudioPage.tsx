@@ -642,7 +642,7 @@ export const CasosEstudioPage: React.FC = () => {
                             placeholder="Buscar casos..."
                             value={searchQuery}
                             onChange={(e) => setSearchQuery(e.target.value)}
-                            sx={{ minWidth: 250 }}
+                            sx={{ minWidth: { xs: '100%', sm: 250 } }}
                             InputProps={{
                                 startAdornment: (
                                     <InputAdornment position="start">
@@ -845,6 +845,8 @@ export const CasosEstudioPage: React.FC = () => {
                                                         disabled={togglingFavorite === caseStudy.id}
                                                         sx={{
                                                             ml: 'auto',
+                                                            width: 44,
+                                                            height: 44,
                                                             color: caseStudy.isFavorite ? '#eab308' : '#94a3b8'
                                                         }}
                                                     >
@@ -879,7 +881,7 @@ export const CasosEstudioPage: React.FC = () => {
                                                 )}
 
                                                 {/* Metadatos: vehículo y fecha */}
-                                                <Box sx={{ display: 'flex', gap: 2, color: 'text.secondary', fontSize: '0.75rem', mb: 1.5 }}>
+                                                <Box sx={{ display: 'flex', gap: 2, color: 'text.secondary', fontSize: '0.75rem', mb: 1.5, flexWrap: 'wrap' }}>
                                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
                                                         <VehicleIcon sx={{ fontSize: 14 }} />
                                                         {caseStudy.vehicleName || caseStudy.vehicleId}
@@ -926,7 +928,7 @@ export const CasosEstudioPage: React.FC = () => {
                                                 >
                                                     Ver caso
                                                 </Button>
-                                                <IconButton size="small" onClick={(e) => handleMenuOpen(e, caseStudy.id)}>
+                                                <IconButton size="small" onClick={(e) => handleMenuOpen(e, caseStudy.id)} sx={{ width: 44, height: 44 }}>
                                                     <MoreIcon />
                                                 </IconButton>
                                             </CardActions>
