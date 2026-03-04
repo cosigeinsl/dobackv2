@@ -25,6 +25,7 @@ import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '..
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { useTrainingStudentDetail, type StudentDetail, type TrainingStatus } from '../../../hooks/useTrainingStudentDetail';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -207,7 +208,7 @@ export const StudentDetailPage: React.FC = () => {
     if (loading) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', py: 4 }}>
-                <CircularProgress />
+                <CircularProgress sx={{ color: '#0d47a1' }} />
             </Box>
         );
     }
@@ -225,8 +226,8 @@ export const StudentDetailPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title={student.displayName || student.identifier} backTo="/training/instructor/students" />
             <Box className="training-body-full" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2 }}>
-
             <Typography variant="subtitle2" fontWeight={600} color="text.secondary" sx={{ mb: 1 }}>
                 Sesiones
             </Typography>
@@ -249,16 +250,16 @@ export const StudentDetailPage: React.FC = () => {
                                 sx={{ cursor: 'pointer', '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}
                                 onClick={() => navigate(`/training/instructor/sessions/${s.id}`)}
                             >
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     {s.trainingRouteCode || s.trainingRouteName || '-'}
                                 </TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     <StatusBadge status={s.trainingStatus} hasMetrics={s.hasMetrics} matcheddistance={s.matcheddistance} />
                                 </TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     {s.startTime ? new Date(s.startTime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
                                 </TableCell>
-                                <TableCell align="right" sx={{ py: 1, px: 2 }} onClick={(e) => e.stopPropagation()}>
+                                <TableCell align="right" sx={{ py: 0.5, px: 1 }} onClick={(e) => e.stopPropagation()}>
                                     <Button
                                         size="small"
                                         startIcon={<VisibilityIcon fontSize="small" />}

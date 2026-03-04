@@ -3,6 +3,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
 import { TrainingHeader } from './layout/TrainingHeader';
+import { TrainingSidebar } from './layout/TrainingSidebar';
 import '../../styles/training-layout.css';
 
 function getContextualTitle(pathname: string): string {
@@ -72,12 +73,13 @@ export const TrainingLayout: React.FC = () => {
                     isStudentPage={isStudentPage}
                     onLogout={handleLogout}
                     showLogout={!!user}
-                    showNav={showSidebar}
-                    isAdmin={isAdmin}
+                    showNav={false}
+                    isAdmin={!!isAdmin}
                 />
             </Box>
-            <Box className="training-main-wrapper" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', width: '100%', p: 0, m: 0 }}>
-                <Box component="main" className="training-main" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: 'flex', flexDirection: 'column', m: 0, p: 0, bgcolor: '#faf9f8' }}>
+            <Box className="training-main-wrapper" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'row', width: '100%', p: 0, m: 0 }}>
+                {showSidebar && <TrainingSidebar isAdmin={!!isAdmin} />}
+                <Box component="main" className="training-main" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', width: '100%', display: 'flex', flexDirection: 'column', m: 0, p: 0, bgcolor: '#faf9f8' }}>
                     <Outlet />
                 </Box>
             </Box>

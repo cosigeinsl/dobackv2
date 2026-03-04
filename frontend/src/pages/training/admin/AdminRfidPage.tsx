@@ -25,6 +25,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -136,14 +137,16 @@ export const AdminRfidPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            {!loading && cards.length > 0 && (
-                <Box sx={{ flexShrink: 0, py: 0.25, display: 'flex', justifyContent: 'flex-end' }}>
+            <PageHeader
+                title="RFID"
+                backTo="/training/instructor/students"
+                action={!loading && cards.length > 0 ? (
                     <Button size="small" variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={handleOpenCreate}
-                        sx={{ minHeight: 24, py: 0.25, px: 0.75, fontSize: '0.75rem', borderRadius: 0, ...designTokens.btnPrimary }}>
+                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', borderRadius: 0, ...designTokens.btnPrimary }}>
                         Crear tarjeta
                     </Button>
-                </Box>
-            )}
+                ) : undefined}
+            />
             {loading ? (
                 <Box className="training-body-full" sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Cargando...</Typography>
@@ -177,13 +180,13 @@ export const AdminRfidPage: React.FC = () => {
                         <TableBody>
                             {cards.map((c) => (
                                 <TableRow key={c.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{c.uid}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{c.TrainingUser?.displayName || c.TrainingUser?.identifier || '-'}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{c.active ? 'Sí' : 'No'}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.uid}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.TrainingUser?.displayName || c.TrainingUser?.identifier || '-'}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.active ? 'Sí' : 'No'}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
                                         {c.createdAt ? new Date(c.createdAt).toLocaleString('es-ES', { dateStyle: 'short' }) : '-'}
                                     </TableCell>
-                                    <TableCell align="right" sx={{ py: 1, px: 2 }}>
+                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                         {c.active && (
                                             <IconButton size="small" onClick={() => handleRevoke(c.id)} aria-label="Revocar" sx={{ color: 'error.main' }}>
                                                 <BlockIcon fontSize="small" />

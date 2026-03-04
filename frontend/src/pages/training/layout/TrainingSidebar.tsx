@@ -44,7 +44,6 @@ export const TrainingSidebar: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => 
     <Box
       component="nav"
       sx={{
-        width: designTokens.sidebar.width,
         flexShrink: 0,
         ...designTokens.sidebar,
         display: 'flex',

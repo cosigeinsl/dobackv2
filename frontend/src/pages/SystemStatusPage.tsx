@@ -1,7 +1,7 @@
 import { API_CONFIG } from '@/config/api';
 import Assessment from '@mui/icons-material/Assessment';
 import CheckCircle from '@mui/icons-material/CheckCircle';
-import Error from '@mui/icons-material/Error';
+import ErrorIcon from '@mui/icons-material/Error';
 import Memory from '@mui/icons-material/Memory';
 import Notifications from '@mui/icons-material/Notifications';
 import People from '@mui/icons-material/People';
@@ -166,7 +166,7 @@ const SystemStatusPage: React.FC = () => {
             case 'degraded':
                 return <Warning color="warning" />;
             case 'down':
-                return <Error color="error" />;
+                return <ErrorIcon color="error" />;
         }
     };
 

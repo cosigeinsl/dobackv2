@@ -133,9 +133,9 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
             fetchActiveSession();
             const interval = setInterval(fetchActiveSession, 15000);
             return () => clearInterval(interval);
-        } else {
-            setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
         }
+        setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
+        return undefined;
     }, [state.user?.role, state.token, fetchActiveSession]);
 
     const refreshMe = useCallback(async () => {
@@ -158,10 +158,11 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
             } else {
                 localStorage.removeItem(TRAINING_TOKEN_KEY);
                 localStorage.removeItem(TRAINING_USER_KEY);
-                setState({ user: null, token: null, isAuthenticated: false, isLoading: false, activeSession: null });
+                setState({ user: null, token: null, isAuthenticated: false, isLoading: false, activeSession: null, kioskVehicleId: null, kioskCode: null });
             }
         } catch {
             loadFromStorage();
+            return;
         }
     }, [loadFromStorage]);
 

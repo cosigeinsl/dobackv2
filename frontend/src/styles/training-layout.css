@@ -86,42 +86,30 @@
   max-height: 44px !important;
 }
 
-/* Tabla Alumnos (header 40 + filtros 44 = 84px): máximo largo */
+/* Tabla: flex para ocupar espacio restante (scroll interno) */
 .training-table-container {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 84px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
 }
 
-/* Cuerpo de página: ancho completo */
+/* Cuerpo de página: flex para ocupar espacio restante */
 .training-body-full {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 40px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
 }
 
-/* Tabla admin SIN barra de acción: máximo largo (solo header 40px) */
-.training-table-container-with-page-header {
-  flex: 1 1 0 !important;
-  min-height: 0 !important;
-  height: calc(100dvh - 40px) !important;
-  overflow: auto !important;
-  width: 100% !important;
-  max-width: 100% !important;
-}
-
-/* Tabla admin CON barra de acción (Crear...): máximo largo (header 40 + barra 28 = 68px) */
+/* Tabla admin: flex para ocupar espacio restante */
+.training-table-container-with-page-header,
 .training-table-container-with-action-bar {
   flex: 1 1 0 !important;
   min-height: 0 !important;
-  height: calc(100dvh - 68px) !important;
   overflow: auto !important;
   width: 100% !important;
   max-width: 100% !important;

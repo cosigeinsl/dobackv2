@@ -154,19 +154,15 @@ export const useVehicleStats = (vehicleId: string): UseVehicleStatsReturn => {
     };
 
     useEffect(() => {
-        if (vehicleId) {
-            fetchStats();
-
-            // Configurar actualización periódica con intervalo más largo
-            const intervalId = setInterval(fetchStats, 300000); // Actualizar cada 5 minutos
-
-            return () => {
-                clearInterval(intervalId);
-                if (abortControllerRef.current) {
-                    abortControllerRef.current.abort();
-                }
-            };
-        }
+        if (!vehicleId) return;
+        fetchStats();
+        const intervalId = setInterval(fetchStats, 300000);
+        return () => {
+            clearInterval(intervalId);
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+        };
     }, [vehicleId]);
 
     return {
@@ -245,19 +241,15 @@ export const useVehicleWithStats = (vehicleId: string): UseVehicleWithStatsRetur
     };
 
     useEffect(() => {
-        if (vehicleId) {
-            fetchData();
-
-            // Configurar actualización periódica con intervalo más largo
-            const intervalId = setInterval(fetchData, 300000); // Actualizar cada 5 minutos
-
-            return () => {
-                clearInterval(intervalId);
-                if (abortControllerRef.current) {
-                    abortControllerRef.current.abort();
-                }
-            };
-        }
+        if (!vehicleId) return;
+        fetchData();
+        const intervalId = setInterval(fetchData, 300000);
+        return () => {
+            clearInterval(intervalId);
+            if (abortControllerRef.current) {
+                abortControllerRef.current.abort();
+            }
+        };
     }, [vehicleId]);
 
     return {

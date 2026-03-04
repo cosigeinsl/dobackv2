@@ -252,7 +252,7 @@ export const TrainingSessionViewer: React.FC = () => {
     if (loading) {
         return (
             <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', minHeight: 300 }}>
-                <CircularProgress />
+                <CircularProgress sx={{ color: '#0d47a1' }} />
             </Box>
         );
     }

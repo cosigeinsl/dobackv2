@@ -24,6 +24,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -156,6 +157,7 @@ export const AdminUnassignedPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title="Sin asignar" backTo="/training/instructor/students" />
             {loading ? (
                 <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Cargando...</Typography>
@@ -176,15 +178,15 @@ export const AdminUnassignedPage: React.FC = () => {
                         <TableBody>
                             {items.map((s) => (
                                 <TableRow key={s.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                    <TableCell sx={{ py: 1, px: 2 }}>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
                                         {new Date(s.startTime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}
                                     </TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{s.Vehicle?.name || s.Vehicle?.identifier || '-'}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{formatDuration(s.startTime, s.endTime)}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{s.Vehicle?.name || s.Vehicle?.identifier || '-'}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{formatDuration(s.startTime, s.endTime)}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
                                         {s.matcheddistance != null ? `${Math.round(s.matcheddistance)}m` : '-'}
                                     </TableCell>
-                                    <TableCell align="right" sx={{ py: 1, px: 2 }}>
+                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                         <Button
                                             size="small"
                                             variant="outlined"

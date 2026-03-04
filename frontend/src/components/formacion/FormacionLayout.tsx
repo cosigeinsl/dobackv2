@@ -8,6 +8,7 @@
  * @date 2026-01-12
  */
 
+import FilterListIcon from '@mui/icons-material/FilterList';
 import FireIcon from '@mui/icons-material/LocalFireDepartment';
 import LogoutIcon from '@mui/icons-material/Logout';
 import MenuIcon from '@mui/icons-material/Menu';
@@ -27,6 +28,7 @@ import Toolbar from '@mui/material/Toolbar';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { createTheme, ThemeProvider, useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
@@ -58,7 +60,13 @@ const NAV_ITEMS = [
 ];
 
 // Componente interno (debe estar dentro de FormacionProvider para usar useFormacionContext)
+const FILTER_BAR_HEIGHT_DESKTOP = 60;
+const FILTER_BAR_HEIGHT_MOBILE = 100; // En móvil la barra puede hacer wrap a 2 filas
+
 const FormacionLayoutContent: React.FC = () => {
+    const theme = useTheme();
+    const isMobileOrTablet = useMediaQuery(theme.breakpoints.down('md'));
+    const filterBarHeight = isMobileOrTablet ? FILTER_BAR_HEIGHT_MOBILE : FILTER_BAR_HEIGHT_DESKTOP;
     const { user, logout } = useAuth();
     const { daysWithSessions } = useFormacionContext();
     const navigate = useNavigate();
@@ -280,7 +288,7 @@ const FormacionLayoutContent: React.FC = () => {
                 </ListItem>
             </Drawer>
 
-            {/* Barra de filtros global - Solo para rutas de visores */}
+            {/* Barra de filtros - Solo para rutas de visores (claramente distinta del menú) */}
             {isVisor && (
                 <Box
                     data-tour="formacion-filters"
@@ -290,16 +298,29 @@ const FormacionLayoutContent: React.FC = () => {
                         left: 0,
                         right: 0,
                         width: '100%',
-                        zIndex: 999
+                        zIndex: 998,
+                        bgcolor: '#f8fafc',
+                        borderBottom: '1px solid rgba(0,0,0,0.08)',
+                        boxShadow: '0 1px 3px rgba(0,0,0,0.04)'
                     }}
                 >
-                    <GlobalFiltersBar
-                        hideVehicles={false}
-                        hideVehiclesInfo={true}
-                        hideEndDate={true}
-                        singleVehicle={true}
-                        daysWithSessions={daysWithSessions}
-                    />
+                    <Box sx={{ display: 'flex', alignItems: 'center', minHeight: 36, px: { xs: 1, sm: 1.5 }, py: 0.5, gap: 1, flexWrap: 'wrap' }}>
+                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                            <FilterListIcon sx={{ fontSize: 18, color: '#64748b' }} />
+                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                                Filtros
+                            </Typography>
+                        </Box>
+                        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0 }}>
+                            <GlobalFiltersBar
+                                hideVehicles={false}
+                                hideVehiclesInfo={true}
+                                hideEndDate={true}
+                                singleVehicle={true}
+                                daysWithSessions={daysWithSessions}
+                            />
+                        </Box>
+                    </Box>
                 </Box>
             )}
 
@@ -308,9 +329,9 @@ const FormacionLayoutContent: React.FC = () => {
                 component="main"
                 sx={{
                     flexGrow: 1,
-                    mt: isVisor ? `${HEADER_HEIGHT + 60}px` : `${HEADER_HEIGHT}px`,
+                    mt: isVisor ? `${HEADER_HEIGHT + filterBarHeight}px` : `${HEADER_HEIGHT}px`,
                     height: isVisor
-                        ? `calc(100dvh - ${HEADER_HEIGHT + 60}px)`
+                        ? `calc(100dvh - ${HEADER_HEIGHT + filterBarHeight}px)`
                         : `calc(100dvh - ${HEADER_HEIGHT}px)`,
                     overflow: 'auto',
                     bgcolor: 'background.default',

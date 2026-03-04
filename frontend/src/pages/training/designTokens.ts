@@ -126,16 +126,16 @@ export const designTokens = {
     boxShadow: '0 4px 12px rgba(0,0,0,0.06), 0 2px 4px rgba(0,0,0,0.04)',
     borderRadius: 0,
   },
-  /** Encabezados tabla: fondo azul sólido + texto blanco, máximo contraste */
+  /** Encabezados tabla: fondo azul sólido + texto blanco, compacto */
   tableHeader: {
     background: '#0d47a1 !important',
     fontWeight: 700,
-    fontSize: '0.8rem',
+    fontSize: '0.75rem',
     textTransform: 'uppercase' as const,
     letterSpacing: '0.05em',
     color: '#ffffff !important',
     borderBottom: 'none !important',
-    padding: '6px 12px',
+    padding: '4px 8px',
     '& .MuiTableSortLabel-root': { color: '#ffffff !important' },
     '& .MuiTableSortLabel-icon': { color: 'rgba(255,255,255,0.9) !important' },
     '&.MuiTableCell-root': { color: '#ffffff !important' },

@@ -27,6 +27,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 
 
 interface Route {
@@ -189,14 +190,16 @@ export const AdminRoutesPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            {!loading && routes.length > 0 && (
-                <Box sx={{ flexShrink: 0, py: 0.25, display: 'flex', justifyContent: 'flex-end' }}>
+            <PageHeader
+                title="Rutas"
+                backTo="/training/instructor/students"
+                action={!loading && routes.length > 0 ? (
                     <Button size="small" variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={handleOpenCreate}
-                        sx={{ minHeight: 24, py: 0.25, px: 0.75, fontSize: '0.75rem', borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}>
+                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}>
                         Crear ruta
                     </Button>
-                </Box>
-            )}
+                ) : undefined}
+            />
             {loading ? (
                 <Box className="training-body-full" sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                     <Typography variant="body2" color="text.secondary">Cargando...</Typography>
@@ -231,12 +234,12 @@ export const AdminRoutesPage: React.FC = () => {
                         <TableBody>
                                 {routes.map((r) => (
                                 <TableRow key={r.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{r.code}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{r.name}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{r.order}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{r.vehicle?.name || r.vehicle?.identifier || '—'}</TableCell>
-                                    <TableCell sx={{ py: 1, px: 2 }}>{r.active ? 'Sí' : 'No'}</TableCell>
-                                    <TableCell align="right" sx={{ py: 1, px: 2 }}>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.code}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.name}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.order}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.vehicle?.name || r.vehicle?.identifier || '—'}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.active ? 'Sí' : 'No'}</TableCell>
+                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                         <IconButton size="small" onClick={() => handleOpenEdit(r)} aria-label="Editar">
                                             <EditIcon fontSize="small" />
                                         </IconButton>

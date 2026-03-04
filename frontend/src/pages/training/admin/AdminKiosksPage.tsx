@@ -24,6 +24,7 @@ import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -165,14 +166,16 @@ export const AdminKiosksPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            {kiosks.length > 0 && (
-                <Box sx={{ flexShrink: 0, py: 0.25, display: 'flex', justifyContent: 'flex-end' }}>
+            <PageHeader
+                title="Kiosks"
+                backTo="/training/instructor/students"
+                action={kiosks.length > 0 ? (
                     <Button size="small" startIcon={<AddIcon sx={{ fontSize: 16 }} />} variant="contained" onClick={handleOpenCreate}
-                        sx={{ minHeight: 24, py: 0.25, px: 0.75, fontSize: '0.75rem', borderRadius: 0, ...designTokens.btnPrimary }}>
+                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', ...designTokens.btnPrimary, borderRadius: 0 }}>
                         Crear kiosk
                     </Button>
-                </Box>
-            )}
+                ) : undefined}
+            />
             <TableContainer component={Paper} variant="outlined" className={kiosks.length > 0 ? 'training-table-container-with-action-bar' : 'training-table-container-with-page-header'} sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', ...designTokens.paper, bgcolor: '#ffffff' }}>
                 <Table size="small" sx={{ width: '100%' }}>
                     <TableHead>
@@ -187,15 +190,15 @@ export const AdminKiosksPage: React.FC = () => {
                     <TableBody>
                         {kiosks.map((k) => (
                             <TableRow key={k.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     <Typography fontWeight="medium">{k.kioskCode}</Typography>
                                 </TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     {k.vehicle?.identifier ?? k.vehicle?.name ?? k.vehicleId}
                                 </TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>{formatDate(k.lastSeenAt)}</TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>{k.active ? 'Sí' : 'No'}</TableCell>
-                                <TableCell align="right" sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>{formatDate(k.lastSeenAt)}</TableCell>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>{k.active ? 'Sí' : 'No'}</TableCell>
+                                <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                     <Button
                                         size="small"
                                         startIcon={<BuildIcon />}

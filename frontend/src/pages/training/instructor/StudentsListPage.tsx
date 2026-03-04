@@ -264,7 +264,7 @@ export const StudentsListPage: React.FC = () => {
                                 }}
                                 onClick={() => navigate(`/training/instructor/students/${s.id}`)}
                             >
-                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
+                                <TableCell sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
                                         <Typography variant="body1" fontWeight="medium" sx={{ fontSize: '0.8rem', color: `${BLUE} !important` }}>
                                             {s.displayName || s.identifier}
@@ -285,7 +285,7 @@ export const StudentsListPage: React.FC = () => {
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell align="center" sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
+                                <TableCell align="center" sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
                                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, alignItems: 'center' }}>
                                         <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
                                             <Chip
@@ -309,7 +309,7 @@ export const StudentsListPage: React.FC = () => {
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1.5, bgcolor: designTokens.tableRowBg }}>
+                                <TableCell sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
                                     <Typography variant="body2" sx={{ fontSize: '0.75rem', color: `${BLUE} !important` }}>
                                         {s.lastActivityAt
                                             ? new Date(s.lastActivityAt).toLocaleString('es-ES', {

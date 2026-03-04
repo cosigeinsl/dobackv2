@@ -11,6 +11,7 @@ import Typography from '@mui/material/Typography';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
 import { designTokens } from '../designTokens';
+import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
 
 
@@ -67,6 +68,7 @@ export const AuditLogPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
+            <PageHeader title="Audit Log" backTo="/training/instructor/students" />
             <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <TableContainer component={Paper} variant="outlined" className="training-table-container-with-page-header" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
                 <Table size="small" sx={{ width: '100%' }}>
@@ -82,13 +84,13 @@ export const AuditLogPage: React.FC = () => {
                     <TableBody>
                         {items.map((a) => (
                             <TableRow key={a.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     {new Date(a.createdAt).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'medium' })}
                                 </TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>{a.action}</TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>{a.actorDisplayName || a.actorIdentifier || '-'}</TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>{a.sessionId ? a.sessionId.slice(0, 8) + '...' : '-'}</TableCell>
-                                <TableCell sx={{ py: 1, px: 2 }}>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>{a.action}</TableCell>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>{a.actorDisplayName || a.actorIdentifier || '-'}</TableCell>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>{a.sessionId ? a.sessionId.slice(0, 8) + '...' : '-'}</TableCell>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
                                     <Typography variant="caption" sx={{ maxWidth: 200, display: 'block', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                                         {JSON.stringify(a.metadata || {})}
                                     </Typography>
