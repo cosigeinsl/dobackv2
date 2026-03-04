@@ -372,14 +372,15 @@ const ReportesUnificadosPage: React.FC = () => {
         setShowGenerateDialog(true);
     };
 
-    const handleOrgIncidentsGenerate = async () => {
+    const handleOrgIncidentsGenerate = async (withRecalculation = false) => {
         setOrgIncidentsLoading(true);
         setOrgIncidentsError(null);
         setOrgIncidentsResult(null);
         try {
-            const body: { from: string; to: string; vehicleIds?: string[] } = {
+            const body: { from: string; to: string; vehicleIds?: string[]; skipRecalculation?: boolean } = {
                 from: orgIncidentsFrom,
                 to: orgIncidentsTo,
+                skipRecalculation: !withRecalculation,
             };
             if (orgIncidentsVehicleIds.length > 0) {
                 body.vehicleIds = orgIncidentsVehicleIds;
@@ -393,7 +394,8 @@ const ReportesUnificadosPage: React.FC = () => {
             const contentType = response.headers['content-type'] || '';
             const isPdf = response.status === 200 && (contentType.includes('application/pdf') || (blob.size > 100 && blob.type !== 'application/json'));
             if (isPdf && blob && blob.size > 0) {
-                const fileName = `reporte-vehiculos-incidencias-${orgIncidentsFrom}-${orgIncidentsTo}.pdf`;
+                const suffix = withRecalculation ? '-con-recalculo' : '';
+                const fileName = `reporte-vehiculos-incidencias-${orgIncidentsFrom}-${orgIncidentsTo}${suffix}.pdf`;
                 const pdfBlob = blob.type === 'application/pdf' ? blob : new Blob([blob], { type: 'application/pdf' });
                 const url = URL.createObjectURL(pdfBlob);
                 const a = document.createElement('a');
@@ -1262,8 +1264,17 @@ const ReportesUnificadosPage: React.FC = () => {
                         Cerrar
                     </Button>
                     <Button
+                        variant="outlined"
+                        onClick={() => handleOrgIncidentsGenerate(true)}
+                        disabled={orgIncidentsLoading}
+                        startIcon={orgIncidentsLoading ? <CircularProgress size={20} /> : undefined}
+                        title="Recalcula sesiones legacy sin duration (más lento, para comparar)"
+                    >
+                        {orgIncidentsLoading ? 'Generando...' : 'PDF con recálculo'}
+                    </Button>
+                    <Button
                         variant="contained"
-                        onClick={handleOrgIncidentsGenerate}
+                        onClick={() => handleOrgIncidentsGenerate(false)}
                         disabled={orgIncidentsLoading}
                         startIcon={orgIncidentsLoading ? <CircularProgress size={20} /> : <ViewIcon />}
                     >

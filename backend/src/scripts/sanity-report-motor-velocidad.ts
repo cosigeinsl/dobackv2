@@ -43,9 +43,14 @@ async function main() {
             speedLimit: true,
             limitSource: true,
             matchDistance: true,
+            matchType: true,
             valhallaRoadClass: true,
             rawOsmTags: true,
-            reasonCodes: true
+            reasonCodes: true,
+            timestamp: true,
+            startTime: true,
+            endTime: true,
+            durationConsecutiveIntervalsSeconds: true
         }
     });
 
@@ -237,6 +242,86 @@ async function main() {
         const matchDistHigh = byReasonCode['MATCH_DISTANCE_HIGH'] ?? 0;
         if (matchDistHigh > notConfirmed.length * 0.5) {
             logger.info(`  ⚠️ MATCH_DISTANCE_HIGH masivo (${pct(matchDistHigh, notConfirmed.length)}%) → revisar match/GPS`);
+        }
+        // Desglose CONTINUITY_WEAK: matchType, buckets matchDistance, valhallaRoadClass
+        const continuityWeak = notConfirmed.filter((v) => {
+            const codes = (v.reasonCodes as string[] | null) ?? [];
+            return codes.includes('CONTINUITY_WEAK');
+        });
+        if (continuityWeak.length > 0) {
+            logger.info('');
+            logger.info('--- CONTINUITY_WEAK: desglose (matchType, matchDistance, valhallaRoadClass) ---');
+            const byMatchType: Record<string, number> = {};
+            const matchDistBuckets: Record<string, number> = { '0-10m': 0, '10-20m': 0, '20-30m': 0, '30-50m': 0, '>50m': 0 };
+            const byValhallaRoadClass: Record<string, number> = {};
+            for (const v of continuityWeak) {
+                const mt = v.matchType ?? 'null';
+                byMatchType[mt] = (byMatchType[mt] ?? 0) + 1;
+                const md = v.matchDistance ?? 0;
+                if (md <= 10) matchDistBuckets['0-10m']++;
+                else if (md <= 20) matchDistBuckets['10-20m']++;
+                else if (md <= 30) matchDistBuckets['20-30m']++;
+                else if (md <= 50) matchDistBuckets['30-50m']++;
+                else matchDistBuckets['>50m']++;
+                const vrc = v.valhallaRoadClass ?? 'null';
+                byValhallaRoadClass[vrc] = (byValhallaRoadClass[vrc] ?? 0) + 1;
+            }
+            logger.info('  Por matchType:');
+            for (const [k, c] of Object.entries(byMatchType).sort((a, b) => b[1] - a[1])) {
+                logger.info(`    ${k}: ${c} (${pct(c, continuityWeak.length)}%)`);
+            }
+            logger.info('  Por matchDistance (m):');
+            for (const [k, c] of Object.entries(matchDistBuckets)) {
+                if (c > 0) logger.info(`    ${k}: ${c} (${pct(c, continuityWeak.length)}%)`);
+            }
+            logger.info('  Por valhallaRoadClass:');
+            for (const [k, c] of Object.entries(byValhallaRoadClass).sort((a, b) => b[1] - a[1])) {
+                logger.info(`    ${k}: ${c} (${pct(c, continuityWeak.length)}%)`);
+            }
+            const interpolatedOver30 = continuityWeak.filter(
+                (v) => (v.matchType === 'interpolated' || v.matchType === 'extrapolated') && (v.matchDistance ?? 0) > 30
+            ).length;
+            if (interpolatedOver30 > 0) {
+                logger.info(`  ⚠️ interpolated/extrapolated + >30m: ${interpolatedOver30} (${pct(interpolatedOver30, continuityWeak.length)}%) → concentración posible`);
+            }
+        }
+        // Promoción por segment_consistency vs bloqueo por CONTINUITY_WEAK
+        const matchDistHighAndContinuity = notConfirmed.filter((v) => {
+            const codes = (v.reasonCodes as string[] | null) ?? [];
+            return codes.includes('MATCH_DISTANCE_HIGH') && codes.includes('CONTINUITY_WEAK');
+        });
+        if (matchDistHighAndContinuity.length > 0) {
+            logger.info('');
+            logger.info('--- promoted_by_segment_consistency: candidatos bloqueados por CONTINUITY_WEAK ---');
+            logger.info(`  NOT_CONFIRMED con MATCH_DISTANCE_HIGH + CONTINUITY_WEAK: ${matchDistHighAndContinuity.length}`);
+            logger.info('  (podrían promocionar si se relajara CONTINUITY_WEAK; revisar umbral saltosViaEnVentana>=3 y transitionCost>=50)');
+        }
+    }
+    // Checks de integridad: timestamp en [startTime,endTime], duration vs (endTime-startTime)
+    const withDuration = violations.filter(
+        (v) =>
+            v.durationConsecutiveIntervalsSeconds != null &&
+            v.startTime != null &&
+            v.endTime != null
+    );
+    if (withDuration.length > 0) {
+        const timestampOutOfRange = withDuration.filter((v) => {
+            const ts = v.timestamp.getTime();
+            const start = v.startTime!.getTime();
+            const end = v.endTime!.getTime();
+            return ts < start || ts > end;
+        });
+        const durationMismatch = withDuration.filter((v) => {
+            const dur = v.durationConsecutiveIntervalsSeconds!;
+            const spanSec = (v.endTime!.getTime() - v.startTime!.getTime()) / 1000;
+            return Math.abs(dur - spanSec) > 1;
+        });
+        logger.info('');
+        logger.info('--- Checks de integridad (violaciones con duration != null) ---');
+        logger.info(`  % timestamp fuera [startTime,endTime]: ${pct(timestampOutOfRange.length, withDuration.length)}% (${timestampOutOfRange.length}/${withDuration.length})`);
+        logger.info(`  % duration != (endTime-startTime) ±1s: ${pct(durationMismatch.length, withDuration.length)}% (${durationMismatch.length}/${withDuration.length})`);
+        if (timestampOutOfRange.length > 0 || durationMismatch.length > 0) {
+            logger.warn('  ⚠️ Revisar lógica de persistencia de episodios (timestamp, startTime, endTime, duration).');
         }
     }
     logger.info('');

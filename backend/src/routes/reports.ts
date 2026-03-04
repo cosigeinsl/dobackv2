@@ -110,8 +110,9 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
             });
         }
         const vehicleIds = Array.isArray(req.body?.vehicleIds) ? req.body.vehicleIds.filter((id: unknown) => typeof id === 'string') : undefined;
-        logger.info('Reporte org-vehicles-incidents-pdf: request', { from, to, vehicleIds, vehicleCount: vehicleIds?.length ?? 'all' });
-        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds);
+        const skipRecalculation = req.body?.skipRecalculation !== false; // true = solo datos persistidos; false = recalcular sesiones legacy
+        logger.info('Reporte org-vehicles-incidents-pdf: request', { from, to, vehicleIds, vehicleCount: vehicleIds?.length ?? 'all', skipRecalculation });
+        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds, { skipRecalculation });
         if (report.vehicles.length === 0) {
             return res.status(400).json({
                 success: false,
