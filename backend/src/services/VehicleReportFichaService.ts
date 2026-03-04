@@ -91,6 +91,11 @@ function normalizeStabilitySeverity(sev: string): 'leves' | 'moderadas' | 'grave
     return 'leves';
 }
 
+export interface VehicleFichaReportOptions {
+    /** Si false, recalcula sesiones legacy sin duration (más lento, para comparar con datos persistidos) */
+    skipRecalculation?: boolean;
+}
+
 /**
  * Genera fichas por vehículo para el reporte PDF profesional.
  */
@@ -98,7 +103,8 @@ export async function generateVehicleFichaReport(
     organizationId: string,
     from: string,
     to: string,
-    vehicleIds?: string[]
+    vehicleIds?: string[],
+    options?: VehicleFichaReportOptions
 ): Promise<VehicleFichaReport> {
     const fromDate = new Date(from);
     const toDate = new Date(to);
@@ -122,9 +128,10 @@ export async function generateVehicleFichaReport(
 
     const vIds = vehicles.map((v) => v.id);
 
+    const skipRecalc = options?.skipRecalculation !== false;
     const [drivingRows, speedRows, stabilityRows, claveRows] = await Promise.all([
         queryDrivingTime(vIds, rangeStart, rangeEnd),
-        querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd, vIds),
+        querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd, vIds, { skipRecalculation: skipRecalc }),
         queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds),
         queryOperationalKeys(vIds, rangeStart, rangeEnd),
     ]);

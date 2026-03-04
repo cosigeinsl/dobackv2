@@ -7,13 +7,13 @@ import { OrganizationService } from './OrganizationService';
 // ✅ CORRECCIÓN P0: Importar utilidades para generar gráficas y mapas reales
 import { fetchStaticMap } from '../utils/report/staticMap';
 // ✅ CORRECCIÓN P1: Importar formateadores de fechas
-import { formatDate, formatDateTime, formatDateTimeForCover, secondsToHhMmSs, secondsToHmsDisplay } from '../utils/dateFormatters';
+import { formatDate, formatDateTime, formatDateTimeForCover, secondsToHmsDisplay } from '../utils/dateFormatters';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
 import { PDF_EVENT_LIMITS, PDF_OPERATIONAL_KEY_LIMITS } from '../utils/pdfLimits';
 // ✅ CORRECCIÓN P1: Importar cache para gráficas y mapas
 import { chartMapCache } from '../utils/cache/chartMapCache';
 // ✅ CORRECCIÓN P2: Importar branding y estilos
-import { PDF_BRANDING, applyPageHeader, applyCoverBranding, applyVehicleFichaHeader, applyTableStyle, applyFooter, drawSectionBlockStart, drawSectionContentBox, drawTableRowWithBorders } from '../utils/pdfBranding';
+import { PDF_BRANDING, applyCoverBranding, applyFooter, applyPageHeader, applyTableStyle, applyVehicleFichaHeader, drawSectionBlockStart, drawSectionContentBox, drawTableRowWithBorders } from '../utils/pdfBranding';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
 import fetch from 'node-fetch';
@@ -129,10 +129,10 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
         }
 
         const buffer = Buffer.from(await res.arrayBuffer());
-        
+
         // ✅ CORRECCIÓN P1: Guardar en cache
         chartMapCache.setChart(chartConfig, buffer);
-        
+
         return buffer;
     } catch (error) {
         logger.error('Error generando gráfica de severidad', error);
@@ -174,19 +174,19 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
             },
             options: {
                 plugins: {
-                    legend: { 
-                        display: true, 
+                    legend: {
+                        display: true,
                         position: 'bottom',
                         labels: { color: '#000000' } // ✅ CORRECCIÓN: Texto negro en leyenda
                     },
-                    title: { 
-                        display: true, 
+                    title: {
+                        display: true,
                         text: 'Evolución Temporal de Eventos',
                         color: '#000000' // ✅ CORRECCIÓN: Texto negro en título
                     }
                 },
                 scales: {
-                    y: { 
+                    y: {
                         beginAtZero: true,
                         ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
                         grid: { color: '#e0e0e0' }
@@ -225,10 +225,10 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
         }
 
         const buffer = Buffer.from(await res.arrayBuffer());
-        
+
         // ✅ CORRECCIÓN P1: Guardar en cache
         chartMapCache.setChart(chartConfig, buffer);
-        
+
         return buffer;
     } catch (error) {
         logger.error('Error generando gráfica temporal', error);
@@ -269,14 +269,14 @@ async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | nul
             options: {
                 plugins: {
                     legend: { display: false },
-                    title: { 
-                        display: true, 
+                    title: {
+                        display: true,
                         text: 'Distribución por Tipo de Vía',
                         color: '#000000' // ✅ CORRECCIÓN: Texto negro en título
                     }
                 },
                 scales: {
-                    y: { 
+                    y: {
                         beginAtZero: true,
                         ticks: { color: '#000000' }, // ✅ CORRECCIÓN: Texto negro en ejes
                         grid: { color: '#e0e0e0' }
@@ -344,12 +344,12 @@ async function generateEventsMap(events: any[]): Promise<Buffer | null> {
 
         // Generar mapa estático centrado en el promedio
         const buffer = await fetchStaticMap(avgLat, avgLng, 13, 800, 400);
-        
+
         // ✅ CORRECCIÓN P1: Guardar en cache
         if (buffer) {
             chartMapCache.setMap(avgLat, avgLng, 13, 800, 400, buffer);
         }
-        
+
         return buffer;
     } catch (error) {
         logger.error('Error generando mapa de eventos', error);
@@ -838,21 +838,55 @@ export class PDFExportService {
             y += 24;
         }
 
-        // Leyenda: definiciones de severidad
-        doc.fontSize(12).fillColor('#0f172a').font('Helvetica-Bold').text('Leyenda:', m, y);
-        y += 16;
+        // Metodología y definiciones (leyenda completa)
+        const pageBreakY = 800;
+        if (y > pageBreakY - 50) {
+            doc.addPage();
+            y = margins.page + 20;
+        }
+        doc.fontSize(12).fillColor('#0f172a').font('Helvetica-Bold').text('Metodología y definiciones', m, y);
+        y += 18;
 
-        doc.fontSize(10).fillColor('#ef4444').font('Helvetica-Bold').text('Velocidad:', m, y);
+        const t1 = 'Límites aplicados (normativa DGT): Autopista/Autovía: 90 km/h | Carretera convencional: 80 km/h | Urbana 2 carriles: 50 km/h | Urbana 1 carril: 30 km/h | Plataforma única: 20 km/h | No pavimentada: 30 km/h';
+        const t2 = 'Severidad del exceso (clasificación DGT): LEVE: 0-10 km/h por encima del límite | MODERADO: 10-20 km/h | GRAVE: más de 20 km/h';
+        const t3 = 'Cálculo de la duración: Se suma solo el tiempo entre puntos GPS consecutivos que superaron el límite. No se interpola ni extrapola. Cada segundo es trazable a mediciones reales.';
+        const t4 = 'Índice de Estabilidad (SI): Relación entre fuerzas que determinan el riesgo de vuelco. Calculado a partir de aceleraciones (ax, ay, az), ángulos (roll, pitch) y datos del firmware Doback.';
+        const t5 = 'Severidad por rango de SI: LEVE: 0.35 a 0.50 (50-65% estabilidad) | MODERADA: 0.20 a 0.35 (65-80%) | GRAVE: menor de 0.20 (80% o más riesgo de vuelco)';
+        const t6 = 'Tiempo total de conducción: suma de las duraciones de las sesiones en el rango seleccionado. Cada sesión se recorta al intervalo solicitado (desde/hasta).';
+        const t7 = 'Clave 1: Parque | Clave 2: Emergencia en movimiento (rotativo ON) | Clave 3: Emergencia parado | Clave 5: Fuera de parque sin rotativo. Calculadas desde segmentos operacionales (datos CAN/GPS). Los datos provienen de mediciones GPS y sensores de estabilidad.';
+
+        doc.fontSize(10).fillColor('#ef4444').font('Helvetica-Bold').text('Velocidad (tiempo incumpliendo límite)', m, y);
         y += 14;
         doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
-        doc.text('Tiempo excediendo el límite. LEVE: 0-10 km/h | MODERADO: 10-20 km/h | GRAVE: >20 km/h', m, y, { width: w, height: 18 });
-        y += 20;
+        doc.text(t1, m, y, { width: w });
+        y += doc.heightOfString(t1, { width: w }) + 4;
+        doc.text(t2, m, y, { width: w });
+        y += doc.heightOfString(t2, { width: w }) + 4;
+        doc.text(t3, m, y, { width: w });
+        y += doc.heightOfString(t3, { width: w }) + 12;
 
-        doc.fontSize(10).fillColor('#f97316').font('Helvetica-Bold').text('Estabilidad:', m, y);
-        y += 12;
+        if (y > pageBreakY) {
+            doc.addPage();
+            y = margins.page + 20;
+        }
+        doc.fontSize(10).fillColor('#f97316').font('Helvetica-Bold').text('Estabilidad', m, y);
+        y += 14;
         doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
-        doc.text('LEVE: 50-65% | MODERADA: 65-80% | GRAVE: ≥80% riesgo de vuelco', m, y, { width: w, height: 18 });
-        y += 20;
+        doc.text(t4, m, y, { width: w });
+        y += doc.heightOfString(t4, { width: w }) + 4;
+        doc.text(t5, m, y, { width: w });
+        y += doc.heightOfString(t5, { width: w }) + 12;
+
+        doc.fontSize(10).fillColor('#3b82f6').font('Helvetica-Bold').text('Conducción', m, y);
+        y += 14;
+        doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
+        doc.text(t6, m, y, { width: w });
+        y += doc.heightOfString(t6, { width: w }) + 12;
+
+        doc.fontSize(10).fillColor('#22c55e').font('Helvetica-Bold').text('Claves operativas', m, y);
+        y += 14;
+        doc.fontSize(fontSizes.small).fillColor('#0f172a').font('Helvetica');
+        doc.text(t7, m, y, { width: w });
     }
 
     private static buildVehicleFichaPage(
@@ -1266,10 +1300,10 @@ export class PDFExportService {
         } catch (error) {
             logger.error('Error generando mapa de velocidad', error);
             doc.fontSize(12).text('Error al generar mapa. Mostrando información textual:', { underline: true });
-        doc.moveDown();
-        doc.fontSize(12).text('• Mapa de calor de eventos de velocidad');
-        doc.fontSize(12).text('• Ubicaciones de puntos críticos');
-        doc.fontSize(12).text('• Rutas con mayor incidencia');
+            doc.moveDown();
+            doc.fontSize(12).text('• Mapa de calor de eventos de velocidad');
+            doc.fontSize(12).text('• Ubicaciones de puntos críticos');
+            doc.fontSize(12).text('• Rutas con mayor incidencia');
         }
 
         doc.moveDown(2);
@@ -1355,7 +1389,7 @@ export class PDFExportService {
             const severity = (event.severity || '').toString().toLowerCase();
             const severityLabel = severity === 'grave' ? 'Grave' :
                 severity === 'moderada' ? 'Moderada' :
-                severity === 'leve' ? 'Leve' : severity || 'N/A';
+                    severity === 'leve' ? 'Leve' : severity || 'N/A';
             doc.text(severityLabel, 250, doc.y);
             doc.text(event.location || 'N/A', 350, doc.y);
             doc.moveDown();
@@ -1397,10 +1431,10 @@ export class PDFExportService {
         } catch (error) {
             logger.error('Error generando mapa de eventos', error);
             doc.fontSize(12).text('Error al generar mapa. Mostrando información textual:', { underline: true });
-        doc.moveDown();
-        doc.fontSize(12).text('• Mapa de calor de eventos');
-        doc.fontSize(12).text('• Ubicaciones críticas');
-        doc.fontSize(12).text('• Rutas con mayor incidencia');
+            doc.moveDown();
+            doc.fontSize(12).text('• Mapa de calor de eventos');
+            doc.fontSize(12).text('• Ubicaciones críticas');
+            doc.fontSize(12).text('• Rutas con mayor incidencia');
         }
 
         doc.moveDown(2);
@@ -1445,7 +1479,7 @@ export class PDFExportService {
                         fit: [500, 300],
                         align: 'center'
                     });
-        doc.moveDown();
+                    doc.moveDown();
                 }
 
                 // Gráfica de evolución temporal
