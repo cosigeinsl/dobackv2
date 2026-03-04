@@ -14,8 +14,8 @@ import * as fs from 'fs';
 import { spawn } from 'child_process';
 import { logger } from '../utils/logger';
 
-// __dirname en prod = dist/src/scripts, en dev (ts-node) = src/scripts
-const BACKEND_DIR = path.resolve(__dirname, '../..');
+// __dirname en prod = .../backend/dist/src/scripts → ../../.. = backend
+const BACKEND_DIR = path.resolve(__dirname, '../../..');
 const DIST_SCRIPTS = path.join(BACKEND_DIR, 'dist', 'src', 'scripts');
 const DIST_SCRIPTS_ROOT = path.join(BACKEND_DIR, 'dist', 'scripts');
 
