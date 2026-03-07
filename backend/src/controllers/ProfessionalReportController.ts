@@ -41,8 +41,10 @@ export class ProfessionalReportController {
                 clusteringOptions
             });
 
+            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
             const config = {
                 sessionId,
+                organizationId,
                 title,
                 includeClusterAnalysis,
                 includeMaps,
@@ -194,9 +196,11 @@ export class ProfessionalReportController {
                 });
             }
 
+            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
             // Simular la recopilación de datos para preview
             const config = {
                 sessionId,
+                organizationId,
                 title: 'Vista Previa',
                 includeClusterAnalysis: clusteringEnabled === 'true',
                 includeMaps: true,
@@ -258,7 +262,7 @@ export class ProfessionalReportController {
     async listProfessionalReports(req: Request, res: Response) {
         try {
             const REPORTS_DIR = process.env.REPORTS_DIR || path.resolve('./reports');
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
 
             logger.info('Iniciando listado de reportes profesionales', {
                 REPORTS_DIR,

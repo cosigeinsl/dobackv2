@@ -506,10 +506,12 @@ export class GestorDeEventoService {
         }
     }
 
-    async obtenerEvento(id: string) {
+    async obtenerEvento(id: string, organizationId?: string) {
         try {
-            return await prisma.gestorDeEvento.findUnique({
-                where: { id },
+            const where: { id: string; organizationId?: string } = { id };
+            if (organizationId) where.organizationId = organizationId;
+            return await prisma.gestorDeEvento.findFirst({
+                where,
                 include: {
                     EventCondition: true,
                     GestorDeEventoVehicle: { include: { Vehicle: true } },
@@ -530,8 +532,10 @@ export class GestorDeEventoService {
         }
     }
 
-    async actualizarEvento(id: string, data: any) {
+    async actualizarEvento(id: string, data: any, organizationId?: string) {
         try {
+            const where: { id: string; organizationId?: string } = { id };
+            if (organizationId) where.organizationId = organizationId;
             if (data.vehicles) {
                 await prisma.gestorDeEventoVehicle.deleteMany({
                     where: { gestorDeEventoId: id }
@@ -539,7 +543,7 @@ export class GestorDeEventoService {
             }
 
             const evento = await prisma.gestorDeEvento.update({
-                where: { id },
+                where,
                 data: {
                     name: data.name,
                     description: data.description,
@@ -572,15 +576,16 @@ export class GestorDeEventoService {
         }
     }
 
-    async eliminarEvento(id: string) {
+    async eliminarEvento(id: string, organizationId?: string) {
         try {
-            // Eliminar dependencias hijas manualmente antes de eliminar el evento principal
+            const where: { id: string; organizationId?: string } = { id };
+            if (organizationId) where.organizationId = organizationId;
             await prisma.ejecucionEvento.deleteMany({ where: { eventId: id } });
             await prisma.eventCondition.deleteMany({ where: { eventId: id } });
             await prisma.eventoVariableVisible.deleteMany({ where: { eventoId: id } });
             await prisma.gestorDeEventoVehicle.deleteMany({ where: { gestorDeEventoId: id } });
             logger.info('Dependencias eliminadas para el evento', { id });
-            await prisma.gestorDeEvento.delete({ where: { id } });
+            await prisma.gestorDeEvento.delete({ where });
             logger.info('Evento eliminado correctamente', { id });
         } catch (error) {
             logger.error('Error eliminando evento:', error);
@@ -588,9 +593,10 @@ export class GestorDeEventoService {
         }
     }
 
-    async eliminarTodosEventos() {
+    async eliminarTodosEventos(organizationId?: string) {
         try {
-            await prisma.gestorDeEvento.deleteMany({});
+            const where = organizationId ? { organizationId } : {};
+            await prisma.gestorDeEvento.deleteMany({ where });
         } catch (error) {
             logger.error('Error eliminando todos los eventos:', error);
             throw error;
