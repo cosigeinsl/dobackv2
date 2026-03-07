@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { professionalReportController } from '../controllers/ProfessionalReportController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 
-// Aplicar middleware de autenticación a todas las rutas
-router.use(authenticate);
+// Aplicar middleware de autenticación y organización a todas las rutas
+router.use(authenticate, requireOrg);
 
 /**
  * @swagger

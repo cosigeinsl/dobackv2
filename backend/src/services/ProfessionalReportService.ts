@@ -10,6 +10,7 @@ import { getStabilityEvents } from './StabilityEventService';
 
 interface ReportConfig {
     sessionId: string;
+    organizationId?: string;
     title?: string;
     includeClusterAnalysis: boolean;
     includeMaps: boolean;
@@ -82,11 +83,14 @@ export class ProfessionalReportService {
      * Recopila todos los datos necesarios para el reporte
      */
     private async gatherReportData(config: ReportConfig): Promise<ReportData> {
-        const { sessionId, filters } = config;
+        const { sessionId, organizationId, filters } = config;
 
-        // Obtener sesión
-        const session = await prisma.session.findUnique({
-            where: { id: sessionId },
+        const sessionWhere: { id: string; Vehicle?: { organizationId: string } } = { id: sessionId };
+        if (organizationId) sessionWhere.Vehicle = { organizationId };
+
+        // Obtener sesión (filtrada por org si se proporciona)
+        const session = await prisma.session.findFirst({
+            where: sessionWhere,
             include: {
                 Vehicle: true,
                 GpsMeasurement: {
