@@ -51,7 +51,7 @@ export interface Alert {
         lat: number;
         lng: number;
     };
-    metadata?: any;
+    metadata?: Record<string, unknown>;
 }
 
 export interface RealtimeEvent {
@@ -65,7 +65,7 @@ export interface RealtimeEvent {
         lat: number;
         lng: number;
     };
-    data: any;
+    data: Record<string, unknown>;
 }
 
 export interface PanelFilters {

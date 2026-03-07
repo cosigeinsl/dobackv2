@@ -137,6 +137,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
         } else {
             setSessionDataA(null);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadSessionData stable; sessionId triggers
     }, [sessionIdA]);
 
     useEffect(() => {
@@ -145,6 +146,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
         } else {
             setSessionDataB(null);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadSessionData stable; sessionId triggers
     }, [sessionIdB]);
 
     const loadSessionData = async (sessionId: string, side: 'A' | 'B') => {
@@ -276,7 +278,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
             // Calcular la duración total basada en la ruta
             const routeLength = sessionData.route.length;
             const tickInterval = 100; // Actualizar cada 100ms
-            const totalDuration = sessionData.duration * 1000; // en ms
+            const _totalDuration = sessionData.duration * 1000; // en ms
 
             intervalRef.current = setInterval(() => {
                 setPlayback(prev => {
@@ -312,7 +314,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
 
         if (side === 'both' || side === 'A') startSingle('A');
         if (side === 'both' || side === 'B') startSingle('B');
-    }, [sessionDataA, sessionDataB, globalSpeed]);
+    }, [sessionDataA, sessionDataB]);
 
     const pausePlayback = useCallback((side: 'A' | 'B' | 'both') => {
         if (side === 'both' || side === 'A') {

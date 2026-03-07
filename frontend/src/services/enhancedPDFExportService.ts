@@ -78,7 +78,7 @@ export interface EnhancedKPIData {
 export interface PDFSection {
     title: string;
     type: 'text' | 'list' | 'grid' | 'highlight' | 'analysis';
-    content: string | string[] | Record<string, any>;
+    content: string | string[] | Record<string, unknown>;
     icon?: string;
     colorAccent?: string;
 }
@@ -124,7 +124,7 @@ export interface EnhancedTableData {
     title: string;
     subtitle?: string;
     headers: string[];
-    rows: any[][];
+    rows: unknown[][];
     columnWidths?: number[]; // Porcentajes de ancho para cada columna
     highlightRows?: number[]; // Índices de filas a resaltar
     footerText?: string;
@@ -143,7 +143,7 @@ export interface ChartData {
     type: 'bar' | 'line' | 'pie' | 'donut';
     title: string;
     subtitle?: string;
-    data: any[];
+    data: unknown[];
     image?: string;
 }
 
@@ -223,7 +223,7 @@ class EnhancedPDFExportService {
      * Captura un elemento HTML como imagen (alta calidad)
      * ✅ CORRECCIÓN P1: Soporte para calidad configurable
      */
-    async captureElement(elementId: string, scale: number = 2, quality: number = 0.95): Promise<string | null> {
+    async captureElement(elementId: string, scale = 2, quality = 0.95): Promise<string | null> {
         try {
             const element = document.getElementById(elementId);
             if (!element) {
@@ -282,9 +282,9 @@ class EnhancedPDFExportService {
      * Geocodifica ubicaciones antes de generar el PDF
      * ✅ OPTIMIZADO: Paralelización, cache y opción rápida
      */
-    private async geocodeLocations(items: any[], options?: { fastMode?: boolean }): Promise<any[]> {
-        const fastMode = options?.fastMode ?? false;
-        const geocodedItems: any[] = [];
+    private async geocodeLocations(items: unknown[], options?: { fastMode?: boolean }): Promise<unknown[]> {
+        const _fastMode = options?.fastMode ?? false;
+        const geocodedItems: unknown[] = [];
 
         // ✅ Cache de geocodificaciones en localStorage
         const cacheKey = 'dobacksoft_geocode_cache';
@@ -311,7 +311,7 @@ class EnhancedPDFExportService {
         };
 
         const cache = getCache();
-        const itemsToGeocode: Array<{ item: any; index: number; cacheKey: string }> = [];
+        const itemsToGeocode: Array<{ item: unknown; index: number; cacheKey: string }> = [];
 
         // Preparar items que necesitan geocodificación
         items.forEach((item, index) => {
@@ -408,7 +408,7 @@ class EnhancedPDFExportService {
 
                         if (data.results && Array.isArray(data.results)) {
                             // Mapear resultados a los items correspondientes
-                            data.results.forEach((result: any, resultIndex: number) => {
+                            data.results.forEach((result: unknown, resultIndex: number) => {
                                 const originalIndex = i + resultIndex;
                                 if (originalIndex < itemsToGeocode.length) {
                                     const { index, cacheKey } = itemsToGeocode[originalIndex];
@@ -493,7 +493,7 @@ class EnhancedPDFExportService {
             );
             if (ubicationIndex < 0) return;
 
-            table.rows.forEach((row: any[]) => {
+            table.rows.forEach((row: unknown[]) => {
                 if (Array.isArray(row) && row.length > ubicationIndex) {
                     const rank = row[0];
                     const geocoded = locationByRank.get(Number(rank));
@@ -573,8 +573,8 @@ class EnhancedPDFExportService {
             // Calidad/resolución por defecto (opciones legacy no expuestas en UI)
             const internalOpts = (exportData.exportOptions || {}) as InternalExportOptions;
             const lightMode = internalOpts.lightMode ?? false;
-            const imageQuality = internalOpts.imageQuality ?? (lightMode ? 0.7 : 0.85);
-            const mapResolution = internalOpts.mapResolution ?? (lightMode ? 'medium' : 'high');
+            const _imageQuality = internalOpts.imageQuality ?? (lightMode ? 0.7 : 0.85);
+            const _mapResolution = internalOpts.mapResolution ?? (lightMode ? 'medium' : 'high');
 
             // GEOCODIFICAR ubicaciones antes de generar PDF
             // ✅ OPTIMIZADO: Usar modo rápido si hay muchos items (>50) o en modo ligero
@@ -646,7 +646,7 @@ class EnhancedPDFExportService {
             };
 
             // ✅ CORRECCIÓN: Obtener opciones de exportación desde exportData
-            const opts = exportData.exportOptions || {};
+            const opts = (exportData.exportOptions || {}) as InternalExportOptions;
             const includeKPIs = opts.includeKPIs !== false;
             const includeCharts = opts.includeCharts !== false;
             const includeMaps = opts.includeMaps !== false;
@@ -807,7 +807,7 @@ class EnhancedPDFExportService {
                 });
                 
                 const pageWidth = minimalPdf.internal.pageSize.getWidth();
-                const pageHeight = minimalPdf.internal.pageSize.getHeight();
+                const _pageHeight = minimalPdf.internal.pageSize.getHeight();
                 const margin = 15;
                 
                 // Portada de error
@@ -916,7 +916,7 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         const summary = this.generateExecutiveSummary(exportData);
         const summaryLines = pdf.splitTextToSize(summary, contentWidth - 10);
@@ -1044,7 +1044,7 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        includeAllEvents: boolean = false
+        includeAllEvents = false
     ): number {
         // Título de sección
         pdf.setFillColor(...this.colors.danger);
@@ -1125,8 +1125,8 @@ class EnhancedPDFExportService {
     }
 
     // Helper: Agrupar excesos por vehículo
-    private groupViolationsByVehicle(violations: SpeedViolationDetail[]): any[] {
-        const grouped: Record<string, any> = {};
+    private groupViolationsByVehicle(violations: SpeedViolationDetail[]): unknown[] {
+        const grouped: Record<string, unknown> = {};
 
         violations.forEach(v => {
             if (!grouped[v.vehicleName]) {
@@ -1163,11 +1163,11 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        includeAllEvents = false
     ): number {
         const spotsToRender = includeAllEvents
             ? blackSpots
-            : blackSpots.slice(0, PDF_BLACKSPOT_LIMITS.MAX_TOP_BLACK_SPOTS);
+            : blackSpots.slice(0, PDF_BLACKSPOT_LIMITS.MAX_SAMPLE_BLACKSPOTS);
 
         // Renderizar puntos negros con detalles individuales (sin ranking)
         const leftOffset = margin + 5;
@@ -1421,7 +1421,7 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         // ✅ CORRECCIÓN: Validar que table tiene los datos necesarios
         if (!table) {
@@ -1548,7 +1548,7 @@ class EnhancedPDFExportService {
                 const headerLines = pdf.splitTextToSize(header, maxHeaderWidth);
                 const lineHeight = 4;
                 const startY = y + (headerRowHeight / 2) - ((headerLines.length - 1) * lineHeight / 2);
-                headerLines.forEach((line, lineIndex) => {
+                headerLines.forEach((line: string, lineIndex: number) => {
                     pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), { maxWidth: maxHeaderWidth, align: 'left' });
                 });
                 xPos += colWidths[i];
@@ -1619,7 +1619,7 @@ class EnhancedPDFExportService {
                     // Mostrar todas las líneas de la celda centradas verticalmente
                     const lineHeight = 3.5;
                     const startY = yPosition + (dynamicRowHeight / 2) - ((cellLines.length - 1) * lineHeight / 2);
-                    cellLines.forEach((line, lineIndex) => {
+                    cellLines.forEach((line: string, lineIndex: number) => {
                         pdf.text(line, xPos + 2, startY + (lineIndex * lineHeight), {
                             maxWidth: cellWidth,
                             align: 'left'
@@ -1818,7 +1818,7 @@ class EnhancedPDFExportService {
         pageWidth: number,
         pageHeight: number,
         margin: number,
-        skipFirstPage: boolean = true
+        skipFirstPage = true
     ): void {
         const systemVersion = getSystemVersion();
         const generatedAt = exportData.generatedAt || new Date();
@@ -1894,7 +1894,7 @@ class EnhancedPDFExportService {
         vehicleId: string;
         totalEvents: number;
         speedViolations: SpeedViolationDetail[];
-        stabilityEvents?: any[];
+        stabilityEvents?: unknown[];
         period: { start: string; end: string };
         stats: {
             totalKm: number;
@@ -2103,7 +2103,7 @@ class EnhancedPDFExportService {
                 tabIndex: 99,
                 kpis: [],
                 generatedBy: 'Sistema'
-            } as any, pageWidth, pageHeight, margin);
+            } as Record<string, unknown>, pageWidth, pageHeight, margin);
 
             // Guardar
             const now = new Date();
@@ -2357,7 +2357,7 @@ class EnhancedPDFExportService {
                 allMapImagesLength: allMapImages.length,
                 hasMapImage: !!routeData.mapImage,
                 routeDataKeys: Object.keys(routeData),
-                allMapImagesMethods: allMapImages.map((m: any) => m.method)
+                allMapImagesMethods: allMapImages.map((m: { method: unknown }) => m.method)
             });
 
             if (allMapImages.length > 0) {
@@ -2400,7 +2400,7 @@ class EnhancedPDFExportService {
                         const img = new Image();
                         img.src = compressedMapImage;
 
-                        await new Promise<void>((resolve, reject) => {
+                        await new Promise<void>((resolve, _reject) => {
                             img.onload = () => {
                                 try {
                                     const imgAspectRatio = img.width / img.height;
@@ -2658,7 +2658,8 @@ class EnhancedPDFExportService {
 
                 // ✅ MEJORA: Añadir gráficas de eventos si hay datos (eventos o stabilityChartData) y la opción está habilitada
                 const routeIncludeCharts = routeData.exportOptions?.includeCharts !== false;
-                const hasEventsForCharts = (routeData.events && routeData.events.length > 0) || (routeData.stabilityChartData && routeData.stabilityChartData.length > 0);
+                const stabilityChartData = (routeData as { stabilityChartData?: unknown[] }).stabilityChartData;
+                const hasEventsForCharts = (routeData.events && routeData.events.length > 0) || (stabilityChartData != null && stabilityChartData.length > 0);
                 if (routeIncludeCharts && hasEventsForCharts) {
                     yPosition = await this.renderEventCharts(
                         pdf,
@@ -2673,7 +2674,7 @@ class EnhancedPDFExportService {
             }
 
             // ✅ NARRATIVAS: Resumen del día y salidas (expandir Narrativas antes de exportar para incluirlas)
-            const narrativas = routeData.narrativas as { resumenDia?: string[]; salidas?: Array<{ numero: number; titulo: string; horaInicio: string; horaFin: string; duracionMinutos: number; distanciaKm: number; intervenciones?: Array<{ hora: string; ubicacion: string; duracionMinutos: number }>; segmentos?: Array<{ tipo: string; tipoNombre: string; horaInicio: string; horaFin: string; duracionSegundos: number; distanciaMetros: number; rotativoOn: boolean }>; timeline?: string[] }>; totalSalidas?: number; totalIntervenciones?: number } | undefined;
+            const narrativas = (routeData as { narrativas?: { resumenDia?: string[]; salidas?: Array<{ numero: number; titulo: string; horaInicio: string; horaFin: string; duracionMinutos: number; distanciaKm: number; intervenciones?: Array<{ hora: string; ubicacion: string; duracionMinutos: number }>; segmentos?: Array<{ tipo: string; tipoNombre: string; horaInicio: string; horaFin: string; duracionSegundos: number; distanciaMetros: number; rotativoOn: boolean }>; timeline?: string[] }>; totalSalidas?: number; totalIntervenciones?: number } }).narrativas;
             if (narrativas && (narrativas.resumenDia?.length || narrativas.salidas?.length)) {
                 yPosition = this.renderNarrativasSection(pdf, narrativas, margin, contentWidth, yPosition, checkPageBreak, pageHeight);
             }
@@ -2772,7 +2773,7 @@ class EnhancedPDFExportService {
                 });
 
                 // ✅ CORRECCIÓN: Crear una página separada para cada sesión
-                routeData.sessionAnalyses.forEach((session, idx) => {
+                routeData.sessionAnalyses.forEach((session, _idx) => {
                     pdf.addPage();
                     yPosition = margin;
                     
@@ -2781,7 +2782,7 @@ class EnhancedPDFExportService {
                         pdf,
                         session,
                         routeData.vehicleName,
-                        routeData.events?.filter((e: any) => {
+                        routeData.events?.filter((e: Record<string, unknown>) => {
                             // Filtrar eventos de esta sesión si es posible
                             const eventTime = new Date(e.timestamp);
                             const sessionStart = new Date(session.startTime);
@@ -2802,7 +2803,7 @@ class EnhancedPDFExportService {
                 tabIndex: 98,
                 kpis: [],
                 generatedBy: 'Sistema'
-            } as any, pageWidth, pageHeight, margin);
+            } as Record<string, unknown>, pageWidth, pageHeight, margin);
 
             // ✅ Sección de análisis y recomendaciones eliminada según solicitud del usuario
 
@@ -2939,7 +2940,7 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         // Agrupar por tipo
         const grave = violations.filter(v => v.violationType === 'grave');
@@ -3004,7 +3005,7 @@ class EnhancedPDFExportService {
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         const rowHeight = 6;
         const headerHeight = 7;
@@ -3095,14 +3096,14 @@ class EnhancedPDFExportService {
      */
     private renderEventsByTypeAndSeverity(
         pdf: jsPDF,
-        events: any[],
+        events: unknown[],
         sectionTitle: string,
         margin: number,
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         // Agrupar por severidad
         const grave = events.filter(e => (e.severity || '').toLowerCase() === 'grave');
@@ -3158,23 +3159,23 @@ class EnhancedPDFExportService {
      */
     private renderEventsTable(
         pdf: jsPDF,
-        events: any[],
+        events: unknown[],
         margin: number,
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
         pageHeight: number,
-        includeAllEvents: boolean = false
+        _includeAllEvents = false
     ): number {
         const rowHeight = 6;
         const headerHeight = 7;
 
-        const hasSi = events.some((e: any) => e.si !== undefined && e.si !== null && !isNaN(Number(e.si)));
-        const hasLateralAccel = events.some((e: any) => {
+        const hasSi = events.some((e: Record<string, unknown>) => e.si !== undefined && e.si !== null && !isNaN(Number(e.si)));
+        const hasLateralAccel = events.some((e: Record<string, unknown>) => {
             const v = e.lateralAccel ?? e.lateral_accel ?? (e.ax != null && !isNaN(Number(e.ax)) ? e.ax : null);
             return v != null;
         });
-        const hasLongitudinalAccel = events.some((e: any) => {
+        const hasLongitudinalAccel = events.some((e: Record<string, unknown>) => {
             const v = e.longitudinalAccel ?? e.longitudinal_accel ?? (e.ay != null && !isNaN(Number(e.ay)) ? e.ay : null);
             return v != null;
         });
@@ -3287,7 +3288,7 @@ class EnhancedPDFExportService {
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        _pageHeight: number
     ): number {
         const lineHeight = 5;
         const sectionGap = 8;
@@ -3401,31 +3402,31 @@ class EnhancedPDFExportService {
      */
     private async renderEventCharts(
         pdf: jsPDF,
-        routeData: any,
+        routeData: Record<string, unknown>,
         margin: number,
         contentWidth: number,
         yPosition: number,
         checkPageBreak: (height: number) => boolean,
-        pageHeight: number
+        _pageHeight: number
     ): Promise<number> {
         checkPageBreak(100);
         yPosition = renderSectionHeader(pdf, 'GRÁFICAS DE ANÁLISIS', margin, contentWidth, yPosition, this.colors.info, pdfTheme);
 
         // Separar eventos de estabilidad y velocidad
         const eventsList = routeData.events || [];
-        const stabilityEvents = eventsList.filter((e: any) => {
+        const stabilityEvents = eventsList.filter((e: Record<string, unknown>) => {
             const type = (e.type || '').toLowerCase();
             return !type.includes('velocidad') && !type.includes('speed') && !type.includes('violation');
         });
-        const speedEvents = eventsList.filter((e: any) => {
+        const _speedEvents = eventsList.filter((e: Record<string, unknown>) => {
             const type = (e.type || '').toLowerCase();
             return type.includes('velocidad') || type.includes('speed') || type.includes('violation');
         });
 
         // Gráfica de distribución de eventos por severidad (estabilidad)
         if (stabilityEvents.length > 0) {
-            const graveCount = stabilityEvents.filter((e: any) => (e.severity || '').toLowerCase() === 'grave').length;
-            const moderadaCount = stabilityEvents.filter((e: any) => (e.severity || '').toLowerCase() === 'moderada').length;
+            const graveCount = stabilityEvents.filter((e: Record<string, unknown>) => (e.severity || '').toLowerCase() === 'grave').length;
+            const moderadaCount = stabilityEvents.filter((e: Record<string, unknown>) => (e.severity || '').toLowerCase() === 'moderada').length;
             const leveCount = stabilityEvents.length - graveCount - moderadaCount;
 
             if (graveCount > 0 || moderadaCount > 0 || leveCount > 0) {
@@ -3497,18 +3498,18 @@ class EnhancedPDFExportService {
         const chartHeight = PDF_CHART_HEIGHT_MM;
 
         if (stabilityChartData && stabilityChartData.length > 0) {
-            const hasSi = stabilityChartData.some((p: any) => p.si != null && !isNaN(Number(p.si)));
-            const hasRollPitch = stabilityChartData.some((p: any) => (p.roll != null && !isNaN(Number(p.roll))) || (p.pitch != null && !isNaN(Number(p.pitch))));
-            const hasAngular = stabilityChartData.some((p: any) => (p.gx != null && !isNaN(Number(p.gx))) || (p.gy != null && !isNaN(Number(p.gy))) || (p.gz != null && !isNaN(Number(p.gz))));
+            const hasSi = stabilityChartData.some((p: Record<string, unknown>) => p.si != null && !isNaN(Number(p.si)));
+            const hasRollPitch = stabilityChartData.some((p: Record<string, unknown>) => (p.roll != null && !isNaN(Number(p.roll))) || (p.pitch != null && !isNaN(Number(p.pitch))));
+            const hasAngular = stabilityChartData.some((p: Record<string, unknown>) => (p.gx != null && !isNaN(Number(p.gx))) || (p.gy != null && !isNaN(Number(p.gy))) || (p.gz != null && !isNaN(Number(p.gz))));
 
             const sampleSize = Math.min(80, stabilityChartData.length);
             const step = Math.max(1, Math.floor(stabilityChartData.length / sampleSize));
-            const sampled = stabilityChartData.filter((_: any, i: number) => i % step === 0).slice(0, sampleSize);
-            const labels = sampled.map((_: any, i: number) => String(i));
+            const sampled = stabilityChartData.filter((_: unknown, i: number) => i % step === 0).slice(0, sampleSize);
+            const labels = sampled.map((_: unknown, i: number) => String(i));
 
             if (hasSi) {
                 try {
-                    const siData = sampled.map((p: any) => (p.si != null && !isNaN(Number(p.si))) ? Number((Number(p.si) * 100).toFixed(1)) : null);
+                    const siData = sampled.map((p: Record<string, unknown>) => (p.si != null && !isNaN(Number(p.si))) ? Number((Number(p.si) * 100).toFixed(1)) : null);
                     const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
                         type: 'line',
                         data: {
@@ -3547,8 +3548,8 @@ class EnhancedPDFExportService {
 
             if (hasRollPitch) {
                 try {
-                    const rollData = sampled.map((p: any) => (p.roll != null && !isNaN(Number(p.roll))) ? Number(Number(p.roll).toFixed(2)) : null);
-                    const pitchData = sampled.map((p: any) => (p.pitch != null && !isNaN(Number(p.pitch))) ? Number(Number(p.pitch).toFixed(2)) : null);
+                    const rollData = sampled.map((p: Record<string, unknown>) => (p.roll != null && !isNaN(Number(p.roll))) ? Number(Number(p.roll).toFixed(2)) : null);
+                    const pitchData = sampled.map((p: Record<string, unknown>) => (p.pitch != null && !isNaN(Number(p.pitch))) ? Number(Number(p.pitch).toFixed(2)) : null);
                     const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
                         type: 'line',
                         data: {
@@ -3590,7 +3591,7 @@ class EnhancedPDFExportService {
 
             if (hasAngular) {
                 try {
-                    const gxData = sampled.map((p: any) => (p.gx != null && !isNaN(Number(p.gx))) ? Number(Number(p.gx).toFixed(1)) : null);
+                    const gxData = sampled.map((p: Record<string, unknown>) => (p.gx != null && !isNaN(Number(p.gx))) ? Number(Number(p.gx).toFixed(1)) : null);
                     const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
                         type: 'line',
                         data: {
@@ -3634,10 +3635,10 @@ class EnhancedPDFExportService {
                 // Muestrear puntos para la gráfica (máximo 50 puntos)
                 const sampleSize = Math.min(50, routeData.route.length);
                 const step = Math.floor(routeData.route.length / sampleSize);
-                const sampledRoute = routeData.route.filter((_: any, i: number) => i % step === 0).slice(0, sampleSize);
+                const sampledRoute = routeData.route.filter((_: unknown, i: number) => i % step === 0).slice(0, sampleSize);
 
-                const speeds = sampledRoute.map((point: any) => point.speed || 0);
-                const labels = sampledRoute.map((_: any, i: number) => `${i * step}`);
+                const speeds = sampledRoute.map((point: Record<string, unknown>) => (point.speed as number) || 0);
+                const labels = sampledRoute.map((_: unknown, i: number) => `${i * step}`);
 
                 const chartUrl = `https://quickchart.io/chart?c=${encodeURIComponent(JSON.stringify({
                     type: 'line',
@@ -3871,7 +3872,7 @@ class EnhancedPDFExportService {
                     event.severity === 'moderada' ? [251, 146, 60] : [234, 179, 8];
                 pdf.setTextColor(...(severityColor as [number, number, number]));
                 pdf.setFont('helvetica', 'bold');
-                pdf.text(formatSeverityLabel(event.severity || 'leve').toUpperCase(), xPos, yPosition + 5);
+                pdf.text(formatSeverityLabel((event.severity || 'leve') as 'grave' | 'moderada' | 'leve').toUpperCase(), xPos, yPosition + 5);
                 pdf.setFont('helvetica', 'normal');
                 pdf.setTextColor(...this.colors.text);
 
@@ -3941,16 +3942,16 @@ class EnhancedPDFExportService {
             });
         };
 
-        const fmtNum = (value?: number, decimals: number = 2, suffix = ''): string => {
+        const fmtNum = (value?: number, decimals = 2, suffix = ''): string => {
             if (value === undefined || value === null || !Number.isFinite(value)) return 'N/D';
             return `${value.toFixed(decimals)}${suffix}`;
         };
 
-        const getWinnerLabel = (valueA?: number, valueB?: number, higherIsBetter: boolean = true): string => {
+        const getWinnerLabel = (valueA?: number, valueB?: number, higherIsBetter = true): string => {
             if (!Number.isFinite(valueA) || !Number.isFinite(valueB)) return 'N/D';
             if (valueA === valueB) return 'Empate';
-            if (higherIsBetter) return valueA! > valueB! ? 'Sesión A' : 'Sesión B';
-            return valueA! < valueB! ? 'Sesión A' : 'Sesión B';
+            if (higherIsBetter) return (valueA ?? 0) > (valueB ?? 0) ? 'Sesión A' : 'Sesión B';
+            return (valueA ?? 0) < (valueB ?? 0) ? 'Sesión A' : 'Sesión B';
         };
 
         const shortId = (id: string) => safeText(id).slice(0, 8);
@@ -4082,7 +4083,7 @@ class EnhancedPDFExportService {
             }
         };
 
-        const addSectionTitle = (text: string, numbered: boolean = true) => {
+        const addSectionTitle = (text: string, numbered = true) => {
             ensureSpace(15);
             const title = numbered ? `${++sectionCounter}. ${text}` : text;
             pdf.setFont('helvetica', 'bold');

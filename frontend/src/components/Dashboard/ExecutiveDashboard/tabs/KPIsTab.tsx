@@ -70,12 +70,12 @@ const PANEL_UI = {
     headerBg: '#1e3a8a',
     headerText: 'text-white',
     headerIcon: 'h-5 w-5 text-white',
-    headerPadding: 'px-6 py-4',
+    headerPadding: 'px-3 py-1.5',
     headerTitle: 'text-sm font-semibold uppercase tracking-wide text-white',
     // Superficie elevada: sombra única suave + borde apenas visible (craft: subtle layering)
     cardWrapper: 'rounded-lg overflow-hidden flex flex-col bg-white border border-slate-100 shadow-[0_1px_3px_rgba(0,0,0,0.06)]',
-    contentPadding: 'p-6',
-    contentGap: 'gap-4',
+    contentPadding: 'p-3',
+    contentGap: 'gap-1.5',
     // Barra de contexto: misma jerarquía sutil
     barBorder: 'border border-slate-100',
     barBg: 'bg-white',
@@ -408,14 +408,14 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     const theme = useTheme();
     const { user } = useAuth();
     const { anonymize } = useAppMode();
-    const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
+    const { filters, updateTrigger: _updateTrigger, vehicles, selectedFireStation: _selectedFireStation } = useGlobalFilters();
 
     // Usar hook unificado para cargar KPIs (refetchWithForce para Actualizar/Reintentar y bypass de caché)
     const {
         data: kpisData,
         isLoading: loading,
         error: queryError,
-        refetch: reload,
+        refetch: _reload,
         refetchWithForce
     } = useKPIsData({
         enabled: !!user?.organizationId
@@ -607,7 +607,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                 }
             }
         }
-    }), [theme]);
+    }), []);
 
     // Datos para gráfica de barras temporal (distribución por día)
     const hasTimeDistribution = timeDistribution && Array.isArray(timeDistribution) && timeDistribution.length > 0;
@@ -821,7 +821,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
     return (
         <div
-            className={`relative flex flex-col w-full pb-0 min-h-full overflow-auto ${tvWallMode ? 'bg-transparent text-slate-100' : 'bg-slate-50'}`}
+            className={`relative flex flex-col w-full min-h-0 overflow-auto ${tvWallMode ? 'bg-transparent text-slate-100' : 'bg-slate-50'}`}
             id="kpis-tab-content"
             style={{
                 padding: 0,
@@ -934,7 +934,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
                 return (
                     <div
-                        className={`${PANEL_UI.barBorder} ${PANEL_UI.barRadius} ${PANEL_UI.barBg} ${PANEL_UI.barShadow} mx-4 mt-2 flex flex-wrap items-center py-2 px-3 gap-x-4 gap-y-1 text-xs leading-normal`}
+                        className={`${PANEL_UI.barBorder} ${PANEL_UI.barRadius} ${PANEL_UI.barBg} ${PANEL_UI.barShadow} mx-1 mt-0.5 flex flex-wrap items-center py-0 px-1.5 gap-x-3 gap-y-0 text-xs leading-normal`}
                     >
                         {/* Vehículos */}
                         {vehicleCount > 0 && (
@@ -967,10 +967,10 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
             {/* Grid de cajas de KPIs */}
             <div
-                className={`grid w-full grid-cols-1 md:grid-cols-2 xl:grid-cols-3 transition-opacity gap-5 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'} ${tvWallMode ? 'xl:grid-cols-2 gap-8 text-lg' : ''}`}
+                className={`grid w-full grid-cols-1 md:grid-cols-2 xl:grid-cols-3 transition-opacity gap-2 ${loading ? 'opacity-40 pointer-events-none' : 'opacity-100'} ${tvWallMode ? 'xl:grid-cols-2 gap-8 text-lg' : ''}`}
                 id="kpis-main-grid"
                 data-tour="kpis-grid"
-                style={{ padding: tvWallMode ? 32 : theme.spacing(2) }}
+                style={{ padding: tvWallMode ? 32 : 2, paddingBottom: 0 }}
             >
                 {/* COLUMNA 1: MÉTRICAS GENERALES */}
                 <div className={PANEL_UI.cardWrapper}>
@@ -997,17 +997,17 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                             const diferencia = Math.abs(horasPorClaves - horasPorVelocidad);
                             const diferenciaPorcentual = horasPorClaves > 0 ? (diferencia / horasPorClaves) * 100 : 0;
 
-                            let statusColor = 'bg-emerald-100 text-emerald-800';
+                            let _statusColor = 'bg-emerald-100 text-emerald-800';
                             let statusText = 'Coherente';
                             if (diferenciaPorcentual > 10) {
-                                statusColor = 'bg-rose-100 text-rose-800';
+                                _statusColor = 'bg-rose-100 text-rose-800';
                                 statusText = 'Inconsistente';
                             } else if (diferenciaPorcentual > 5) {
-                                statusColor = 'bg-amber-100 text-amber-800';
+                                _statusColor = 'bg-amber-100 text-amber-800';
                                 statusText = 'Revisar';
                             }
 
-                            const formatHours = (hours: number) => {
+                            const _formatHours = (hours: number) => {
                                 const h = Math.floor(hours);
                                 const m = Math.floor((hours - h) * 60);
                                 return `${h}h ${m}m`;
@@ -1023,7 +1023,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                                 return `${days}d:${hours.toString().padStart(2, '0')}h:${minutes.toString().padStart(2, '0')}m`;
                             };
 
-                            const shouldExplain = statusText !== 'Coherente';
+                            const _shouldExplain = statusText !== 'Coherente';
 
                             return (
                                 <KPICard

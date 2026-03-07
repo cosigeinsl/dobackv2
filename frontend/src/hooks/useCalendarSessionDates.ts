@@ -87,7 +87,8 @@ export function useCalendarSessionDates(
                 { signal: abortRef.current.signal }
             );
 
-            const dates = (response as any)?.dates ?? (response as any)?.data?.dates ?? [];
+            const resp = response as { dates?: string[]; data?: { dates?: string[] } };
+            const dates = resp?.dates ?? resp?.data?.dates ?? [];
             if (Array.isArray(dates)) {
                 // Guardar en caché para los 3 meses consultados
                 cacheRef.current.set(cacheKey, dates);
@@ -105,12 +106,13 @@ export function useCalendarSessionDates(
                     count: dates.length
                 });
             }
-        } catch (error: any) {
-            if (error?.name === 'AbortError' || error?.name === 'CanceledError') {
+        } catch (error: unknown) {
+            const err = error as { name?: string; message?: string };
+            if (err?.name === 'AbortError' || err?.name === 'CanceledError') {
                 return; // Petición cancelada, ignorar
             }
             logger.error('Error cargando fechas con sesiones para calendario', {
-                error: error?.message,
+                error: err?.message,
                 vehicleId,
                 from,
                 to
@@ -138,6 +140,7 @@ export function useCalendarSessionDates(
         } else {
             setFetchedDates([]);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- selectedDate omitted to avoid refetch on date change
     }, [vehicleId, fetchDatesForMonth]); // No incluir selectedDate para evitar refetch en cada cambio de fecha
 
     // Handler para onMonthChange del DatePicker

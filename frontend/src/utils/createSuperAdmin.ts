@@ -25,8 +25,8 @@ export const createSuperAdmin = async () => {
             const data = await response.json();
             response = { data };
 
-        } catch (authError) {
-            logger.info('Error con endpoint auth:', authError.message);
+        } catch (authError: unknown) {
+            logger.info('Error con endpoint auth:', authError instanceof Error ? authError.message : String(authError));
 
             // Intentar con el endpoint directo como fallback
             try {
@@ -44,8 +44,10 @@ export const createSuperAdmin = async () => {
 
                 const data = await response.json();
                 response = { data };
-            } catch (directError) {
-                throw new Error(`Ambos endpoints fallaron. Auth: ${authError.message}, Direct: ${directError.message}`);
+            } catch (directError: unknown) {
+                const authMsg = authError instanceof Error ? authError.message : String(authError);
+                const directMsg = directError instanceof Error ? directError.message : String(directError);
+                throw new Error(`Ambos endpoints fallaron. Auth: ${authMsg}, Direct: ${directMsg}`);
             }
         }
 

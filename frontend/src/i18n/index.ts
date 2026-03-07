@@ -1,5 +1,5 @@
 // Mock básico de i18n para desarrollo
-export const t = (key: string, options?: any): string => {
+export const t = (key: string, _options?: any): string => {
     // Traducciones básicas en español
     const translations: Record<string, string> = {
         'dashboard.title': 'Dashboard',

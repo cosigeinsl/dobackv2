@@ -117,7 +117,9 @@ export function getDGTCategory(vehicleId: string): DGTVehicleCategory {
     const category = DGT_VEHICLE_CATEGORIES.find(cat => cat.id === categoryId);
 
     // Retornar categoría encontrada o la primera como fallback
-    return category ?? DGT_VEHICLE_CATEGORIES[0]!;
+    const fallback = DGT_VEHICLE_CATEGORIES[0];
+    if (!fallback) throw new Error('DGT_VEHICLE_CATEGORIES está vacío');
+    return category ?? fallback;
 }
 
 // Función para obtener el límite de velocidad aplicable

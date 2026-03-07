@@ -98,13 +98,13 @@ const EstadosYTiemposTab: React.FC = () => {
     // Hook para filtros globales
     const { filters, updateTrigger, vehicles, selectedFireStation } = useGlobalFilters();
 
-    // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
+    // Hook para exportación PDF (captureElementEnhanced desde contexto para evitar ReferenceError global)
+    const { exportEnhancedTabToPDF, isExporting } = usePDFExport();
 
     // Hook para opciones de exportación (el hook ya tiene fallback si no está disponible)
     const { getOptions } = usePDFExportOptions();
 
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting, captureElementEnhanced } = usePDFExportContext();
 
     // Función para obtener datos con filtros
     const fetchEstadosData = useCallback(async () => {
@@ -450,7 +450,7 @@ const EstadosYTiemposTab: React.FC = () => {
 
         // Incluir gráficas si la opción no está desactivada (por defecto sí)
         const charts: any[] = [];
-        if (options.includeCharts !== false) {
+        if (options.includeCharts !== false && typeof captureElementEnhanced === 'function') {
             try {
                 // Capturar gráfica de pastel
                 const pieChartImage = await captureElementEnhanced('estados-pie-chart-canvas', 2);
@@ -513,6 +513,7 @@ const EstadosYTiemposTab: React.FC = () => {
                     : undefined
             }
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- defaultExportOptions is stable object
     }, [data, numEmergencias, tiempoTotalEmergencias, tiempoPromedioIncidencia, statesInData, stateNames, hasTimeDistribution, captureElementEnhanced, emergenciasState, filters.vehicles, filters.dateRange, vehicles, anonymize]);
 
     // Registrar función de exportación en el contexto

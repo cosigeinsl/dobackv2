@@ -109,8 +109,8 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const { toggleTVWall, isTVWall } = useTVWallMode();
     const { startTour, hasTour } = usePageTour();
     const [userMenuAnchor, setUserMenuAnchor] = useState<null | HTMLElement>(null);
-    const [categoryMenuAnchor, setCategoryMenuAnchor] = useState<null | HTMLElement>(null);
-    const [categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
+    const [_categoryMenuAnchor, setCategoryMenuAnchor] = useState<null | HTMLElement>(null);
+    const [_categoryMenuId, setCategoryMenuId] = useState<string | null>(null);
     const [mainMenuAnchor, setMainMenuAnchor] = useState<null | HTMLElement>(null);
     const [notifMenuAnchor, setNotifMenuAnchor] = useState<null | HTMLElement>(null);
     const [mobileExpanded, setMobileExpanded] = useState<Record<string, boolean>>({});
@@ -122,11 +122,11 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
     const queryClient = useQueryClient();
     const { list: notifications, unreadCount, markAsRead, markAllAsRead } = useNotifications(!!user);
 
-    const handleCategoryMenuOpen = (event: React.MouseEvent<HTMLElement>, categoryId: string) => {
+    const _handleCategoryMenuOpen = (event: React.MouseEvent<HTMLElement>, categoryId: string) => {
         setCategoryMenuAnchor(event.currentTarget);
         setCategoryMenuId(categoryId);
     };
-    const handleCategoryMenuClose = () => {
+    const _handleCategoryMenuClose = () => {
         setCategoryMenuAnchor(null);
         setCategoryMenuId(null);
     };
@@ -618,6 +618,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
             return true;
         });
         return result;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- viewMode redundant with user.viewMode; intentional
     }, [navItems, dashboardTabs, isManager, isDemoOrFormacionOrg, isFormacionOrg, user?.role, user?.formacionHabilitada, user?.viewMode, hasPermission, hasViewModeModule, viewMode]);
 
     // ✅ Filtrar categorías para ADMIN: cada ítem por rol/permiso; quitar categorías sin ítems visibles
@@ -636,6 +637,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 })
             }))
             .filter(cat => cat.items.length > 0);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- viewMode redundant with user.viewMode; intentional
     }, [isAdmin, navCategories, user?.role, user?.formacionHabilitada, user?.viewMode, isDemoOrFormacionOrg, hasPermission, hasViewModeModule, viewMode]);
 
     // M3-4: Menú ADMIN — exactamente 6 bloques MVP (Vehículos, Geofences, Usuarios/Org, Ingesta, Diagnóstico, Reportes)

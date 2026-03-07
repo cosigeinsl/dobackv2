@@ -12,7 +12,7 @@ import { StabilityEvent } from '../types/stability';
 import { getMetricColor } from '../utils/colors';
 import { formatDate } from '../utils/format';
 
-interface StabilityMeasurement {
+interface _StabilityMeasurement {
     timestamp: number;
     ltr: number;
     ssf: number;
@@ -36,7 +36,7 @@ interface StabilitySessionProps {
 
 export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) => {
     const { sessionId } = useParams<{ sessionId: string }>();
-    const { data: sessionData, isLoading, error } = useStabilitySession(sessionId!);
+    const { data: sessionData, isLoading, error } = useStabilitySession(sessionId ?? '');
     const { mutate: exportReport, isPending: isExporting } = useStabilityExport();
     const [zoomDomain, setZoomDomain] = useState<[number, number] | undefined>(undefined);
     const { isAdmin } = useAuth();
@@ -63,7 +63,7 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
     const { measurements } = sessionData.data;
 
     const handleExport = () => {
-        exportReport({ sessionId: sessionId! }, {
+        exportReport({ sessionId: sessionId ?? '' }, {
             onSuccess: (blob) => {
                 const url = window.URL.createObjectURL(blob);
                 const link = document.createElement('a');

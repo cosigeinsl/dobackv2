@@ -1,6 +1,6 @@
-const { createProxyMiddleware } = require('http-proxy-middleware');
+import { createProxyMiddleware } from 'http-proxy-middleware';
 
-module.exports = function (app) {
+export default function (app) {
   app.use(
     '/api',
     createProxyMiddleware({
@@ -9,14 +9,14 @@ module.exports = function (app) {
       pathRewrite: {
         '^/api': '/api'
       },
-      onProxyReq: (proxyReq, req, res) => {
+      onProxyReq: (proxyReq, req, _res) => {
         console.log('Proxy request:', {
           method: req.method,
           url: req.url,
           target: 'http://localhost:9998'
         });
       },
-      onProxyRes: (proxyRes, req, res) => {
+      onProxyRes: (proxyRes, req, _res) => {
         console.log('Proxy response:', {
           status: proxyRes.statusCode,
           url: req.url
@@ -24,4 +24,4 @@ module.exports = function (app) {
       }
     })
   );
-}; 
+} 

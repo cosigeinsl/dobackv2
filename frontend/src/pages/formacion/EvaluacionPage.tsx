@@ -209,7 +209,7 @@ export const EvaluacionPage: React.FC = () => {
                 <Alert severity="error" sx={{ mb: 2, borderRadius: 2 }} onClose={() => setError(null)}>
                     {error}
                 </Alert>
-                <Button variant="contained" size="small" onClick={() => window.location.reload()} sx={{ borderRadius: 2 }}>
+                <Button variant="contained" size="small" onClick={() => window.location.reload()} sx={{ borderRadius: 2, minHeight: 44 }}>
                     Reintentar
                 </Button>
             </Box>
@@ -538,7 +538,7 @@ export const EvaluacionPage: React.FC = () => {
                                                     {evaluation.rating ? (
                                                         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                                                             {[...Array(5)].map((_, i) => (
-                                                                <StarIcon key={i} sx={{ fontSize: 16, color: i < evaluation.rating! ? '#ffc107' : 'action.disabled' }} />
+                                                                <StarIcon key={i} sx={{ fontSize: 16, color: i < (evaluation.rating ?? 0) ? '#ffc107' : 'action.disabled' }} />
                                                             ))}
                                                         </Box>
                                                     ) : (
@@ -657,7 +657,7 @@ export const EvaluacionPage: React.FC = () => {
                                         {evaluation.rating ? (
                                             <Box sx={{ display: 'flex', alignItems: 'center' }}>
                                                 {[...Array(5)].map((_, i) => (
-                                                    <StarIcon key={i} sx={{ fontSize: 14, color: i < evaluation.rating! ? '#ffc107' : 'action.disabled' }} />
+                                                    <StarIcon key={i} sx={{ fontSize: 14, color: i < (evaluation.rating ?? 0) ? '#ffc107' : 'action.disabled' }} />
                                                 ))}
                                             </Box>
                                         ) : null}

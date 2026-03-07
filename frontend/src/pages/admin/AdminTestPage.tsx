@@ -3,7 +3,6 @@
  * Área de experimentación y validación rápida.
  */
 import ScienceIcon from '@mui/icons-material/Science';
-import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Container from '@mui/material/Container';

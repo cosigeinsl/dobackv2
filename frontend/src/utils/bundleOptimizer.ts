@@ -151,7 +151,7 @@ export const analyzeBundleSize = () => {
     // Esta función se ejecutaría en tiempo de build
     // Para análisis en tiempo real, se puede usar webpack-bundle-analyzer
 
-    const bundleAnalysis = {
+    const bundleAnalysis: { totalSize: number; chunks: Record<string, number>; recommendations: string[] } = {
         totalSize: 0,
         chunks: {},
         recommendations: []
@@ -169,7 +169,7 @@ export const analyzeBundleSize = () => {
         bundleAnalysis.recommendations.push('Considerar más code splitting');
     }
 
-    if (bundleAnalysis.chunks.vendor > 500000) { // > 500KB
+    if ((bundleAnalysis.chunks as Record<string, number>).vendor > 500000) { // > 500KB
         bundleAnalysis.recommendations.push('Optimizar imports de librerías de terceros');
     }
 
@@ -181,7 +181,7 @@ export const cleanupUnusedImports = () => {
     // Esta función ayudaría a identificar imports no utilizados
     // En un entorno real, se usaría una herramienta como eslint-plugin-unused-imports
 
-    const unusedImports = [
+    const unusedImports: string[] = [
         // Ejemplo de imports que podrían no estar siendo utilizados
         // 'react-router-dom/Router', // Si solo se usa BrowserRouter
         // '@mui/material/Box', // Si se usa solo en algunos componentes
@@ -249,20 +249,22 @@ export const WEBPACK_OPTIMIZATIONS = {
 
 // Función para monitorear el rendimiento del bundle
 export const monitorBundlePerformance = () => {
-    const performance = {
-        loadTime: performance.now(),
-        memoryUsage: (performance as any).memory?.usedJSHeapSize || 0,
+    const perf = typeof performance !== 'undefined' ? performance : { now: () => 0 };
+    const metrics = {
+        loadTime: perf.now(),
+        memoryUsage: (perf as { memory?: { usedJSHeapSize?: number } }).memory?.usedJSHeapSize || 0,
         bundleSize: 0,
         chunkCount: 0
     };
 
     // Obtener información de chunks cargados
-    if ((window as any).__webpack_require__) {
-        const chunks = (window as any).__webpack_require__.cache;
-        performance.chunkCount = Object.keys(chunks).length;
+    const win = window as unknown as { __webpack_require__?: { cache: object } };
+    if (win.__webpack_require__) {
+        const chunks = win.__webpack_require__.cache;
+        metrics.chunkCount = Object.keys(chunks).length;
     }
 
-    return performance;
+    return metrics;
 };
 
 export default {

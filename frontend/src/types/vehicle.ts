@@ -38,11 +38,11 @@ export interface VehicleStats {
 
 export interface VehicleWithStats extends Vehicle {
   stats: VehicleStats;
-  stabilitySessions?: any[];
-  canGpsSessions?: any[];
-  events?: any[];
-  alarms?: any[];
-  maintenanceRequests?: any[];
+  stabilitySessions?: unknown[];
+  canGpsSessions?: unknown[];
+  events?: unknown[];
+  alarms?: unknown[];
+  maintenanceRequests?: unknown[];
 }
 
 export interface VehicleLocation {

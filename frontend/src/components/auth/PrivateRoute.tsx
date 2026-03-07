@@ -1,6 +1,6 @@
 import React from 'react';
 import { Navigate } from 'react-router-dom';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface PrivateRouteProps {
     children: React.ReactNode;

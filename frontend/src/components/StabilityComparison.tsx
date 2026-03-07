@@ -79,11 +79,11 @@ const StabilityComparison: React.FC<StabilityComparisonProps> = ({
     onComparisonSessionChange,
     availableSessions
 }) => {
-    const theme = useTheme();
+    const _theme = useTheme();
 
     // Estados
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [_loading, _setLoading] = useState(false);
+    const [_error, _setError] = useState<string | null>(null);
 
     // Hooks para datos de ambas sesiones
     const {

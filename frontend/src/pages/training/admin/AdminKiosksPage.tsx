@@ -169,6 +169,7 @@ export const AdminKiosksPage: React.FC = () => {
             <PageHeader
                 title="Kiosks"
                 backTo="/training/instructor/students"
+                hideBack
                 action={kiosks.length > 0 ? (
                     <Button size="small" startIcon={<AddIcon sx={{ fontSize: 16 }} />} variant="contained" onClick={handleOpenCreate}
                         sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', ...designTokens.btnPrimary, borderRadius: 0 }}>

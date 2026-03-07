@@ -75,6 +75,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                 mapInstanceRef.current = null;
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- madridCenter constant
     }, []);
 
     useEffect(() => {
@@ -111,6 +112,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
             mapInstanceRef.current.setView(madridCenter, 11);
         }
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- addGeofenceToMap/madridCenter stable
     }, [geofences, mapLoaded]);
 
     useEffect(() => {
@@ -122,6 +124,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
             mapInstanceRef.current.setView(center, 15);
         }
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getGeofenceCenter stable
     }, [selectedGeofence]);
 
     const getGeofenceCenter = (geofence: Geofence): [number, number] | null => {

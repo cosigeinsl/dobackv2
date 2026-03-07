@@ -50,6 +50,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
         } else {
             setEvents(propEvents);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadSpeedData stable; filter params sufficient
     }, [propEvents, vehicleIds, startDate, endDate, parkId]);
 
     const loadSpeedData = async () => {

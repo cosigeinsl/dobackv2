@@ -182,6 +182,55 @@ async function main() {
     create: { id: randomUUID(), uid: uid102, trainingUserId: alumno102.id, active: true },
   });
 
+  // Kiosk KIOSK_01 para modo pruebas (dev login con identifier 1, 3, 4)
+  const trainVehicle = await prisma.vehicle.findFirst({
+    where: { organizationId: org.id },
+    select: { id: true },
+  });
+  if (trainVehicle) {
+    await prisma.trainingKiosk.upsert({
+      where: { kioskCode: 'KIOSK_01' },
+      update: { vehicleId: trainVehicle.id, organizationId: org.id, active: true },
+      create: {
+        id: randomUUID(),
+        kioskCode: 'KIOSK_01',
+        vehicleId: trainVehicle.id,
+        organizationId: org.id,
+        active: true,
+      },
+    });
+    console.log('Kiosk KIOSK_01 creado/actualizado para org:', org.name);
+  } else {
+    const trainId = `TRAIN-01-${org.id.slice(0, 8)}`;
+    const plate = `TRN-KIOSK-${org.id.slice(0, 8)}`;
+    const newVehicle = await prisma.vehicle.upsert({
+      where: { identifier: trainId },
+      update: { organizationId: org.id },
+      create: {
+        name: 'Vehículo Formación 01',
+        identifier: trainId,
+        model: 'BOMBERO',
+        licensePlate: plate,
+        type: 'TRUCK',
+        status: 'ACTIVE',
+        organizationId: org.id,
+        updatedAt: new Date(),
+      },
+    });
+    await prisma.trainingKiosk.upsert({
+      where: { kioskCode: 'KIOSK_01' },
+      update: { vehicleId: newVehicle.id, organizationId: org.id, active: true },
+      create: {
+        id: randomUUID(),
+        kioskCode: 'KIOSK_01',
+        vehicleId: newVehicle.id,
+        organizationId: org.id,
+        active: true,
+      },
+    });
+    console.log('Vehículo + Kiosk KIOSK_01 creados para org:', org.name);
+  }
+
   console.log('Training seed completado:');
   console.log('- Rutas R1..R20');
   console.log('- Modo pruebas: 1=alumno, 2=alumno, 3=admin, 4=manager');

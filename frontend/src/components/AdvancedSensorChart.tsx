@@ -105,7 +105,7 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
     const [selectedSensor, setSelectedSensor] = useState<SensorType>(initialSensor);
     const [selectedAxis, setSelectedAxis] = useState<AxisType>(initialAxis);
     const [chartMode, setChartMode] = useState<ChartMode>('normal');
-    const [showThresholds, setShowThresholds] = useState<boolean>(true);
+    const [showThresholds, _setShowThresholds] = useState<boolean>(true);
 
     // Mapeo de nombres de sensores
     const sensorNames = {
@@ -193,13 +193,13 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
 
                     // Si min/max son diferentes al primer punto, añadirlos
                     if (minValue < baseValue) {
-                        const minPoint = chunk.find(d => getSensorValue(d, selectedSensor, axis) === minValue)!;
-                        result.push(convertToProcessedData(minPoint, selectedSensor));
+                        const minPoint = chunk.find(d => getSensorValue(d, selectedSensor, axis) === minValue);
+                        if (minPoint) result.push(convertToProcessedData(minPoint, selectedSensor));
                     }
 
                     if (maxValue > baseValue) {
-                        const maxPoint = chunk.find(d => getSensorValue(d, selectedSensor, axis) === maxValue)!;
-                        result.push(convertToProcessedData(maxPoint, selectedSensor));
+                        const maxPoint = chunk.find(d => getSensorValue(d, selectedSensor, axis) === maxValue);
+                        if (maxPoint) result.push(convertToProcessedData(maxPoint, selectedSensor));
                     }
                 });
             }
@@ -207,6 +207,7 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
 
         // Ordenar por timestamp (ya que al añadir min/max pueden desordenarse)
         return result.sort((a, b) => a.timestamp - b.timestamp);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- options.timeWindow/decimationFactor used; full options would cause extra rerenders
     }, [telemetryData, selectedSensor, options.timeWindow, options.decimationFactor]);
 
     // Calcular derivadas (tasas de cambio)

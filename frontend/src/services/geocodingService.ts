@@ -21,7 +21,8 @@ class GeocodingService {
 
         // Verificar cache
         if (this.cache.has(key)) {
-            const cached = this.cache.get(key)!;
+            const cached = this.cache.get(key);
+if (!cached) throw new Error('Cache miss');
             return cached.success ? this.formatAddress(cached) : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
         }
 

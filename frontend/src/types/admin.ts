@@ -18,14 +18,14 @@ export interface Permission {
     name: string;
     resource: string;
     action: string;
-    conditions?: Record<string, any>;
+    conditions?: Record<string, unknown>;
     granted: boolean;
 }
 
 export interface UserMetadata {
     timezone: string;
     language: string;
-    preferences: Record<string, any>;
+    preferences: Record<string, unknown>;
     loginAttempts: number;
     lastFailedLogin?: string;
     mfaEnabled: boolean;
@@ -64,8 +64,8 @@ export interface FeatureFlag {
     name: string;
     description: string;
     enabled: boolean;
-    value?: any;
-    conditions?: Record<string, any>;
+    value?: unknown;
+    conditions?: Record<string, unknown>;
     expiresAt?: string;
     createdAt: string;
     updatedAt: string;
@@ -100,7 +100,7 @@ export interface OrganizationMetadata {
     timezone: string;
     compliance: string[];
     integrations: string[];
-    customFields: Record<string, any>;
+    customFields: Record<string, unknown>;
 }
 
 export interface ApiKeyDTO {
@@ -122,7 +122,7 @@ export interface ApiKeyDTO {
 export interface ApiKeyPermission {
     resource: string;
     actions: string[];
-    conditions?: Record<string, any>;
+    conditions?: Record<string, unknown>;
 }
 
 export interface RateLimit {
@@ -220,7 +220,7 @@ export interface AuditLogDTO {
     action: string;
     resource: string;
     resourceId?: string;
-    details: Record<string, any>;
+    details: Record<string, unknown>;
     ipAddress: string;
     userAgent: string;
     timestamp: string;
@@ -249,7 +249,7 @@ export interface SecurityEventDTO {
     ipAddress?: string;
     userAgent?: string;
     userId?: string;
-    details: Record<string, any>;
+    details: Record<string, unknown>;
     status: 'open' | 'investigating' | 'resolved' | 'false_positive';
     createdAt: string;
     updatedAt: string;
@@ -372,24 +372,24 @@ export interface IntegrationSettings {
     email: {
         enabled: boolean;
         provider: string;
-        settings: Record<string, any>;
+        settings: Record<string, unknown>;
     };
     sms: {
         enabled: boolean;
         provider: string;
-        settings: Record<string, any>;
+        settings: Record<string, unknown>;
     };
 }
 
 export interface NotificationSettings {
     email: {
         enabled: boolean;
-        templates: Record<string, any>;
+        templates: Record<string, unknown>;
         recipients: string[];
     };
     sms: {
         enabled: boolean;
-        templates: Record<string, any>;
+        templates: Record<string, unknown>;
         recipients: string[];
     };
     webhook: {
@@ -425,6 +425,6 @@ export interface AdminRealtimeEvent {
         userId?: string;
         orgId?: string;
         eventId?: string;
-        details?: any;
+        details?: unknown;
     };
 }

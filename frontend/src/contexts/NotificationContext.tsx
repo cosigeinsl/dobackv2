@@ -21,7 +21,7 @@ export const NotificationProvider: React.FC<{ children: React.ReactNode }> = ({ 
     type: 'info'
   });
 
-  const showNotification = useCallback(({ message, type, duration = 5000 }: Notification) => {
+  const showNotification = useCallback(({ message, type, duration: _duration = 5000 }: Notification) => {
     setNotification({ message, type });
     setOpen(true);
   }, []);

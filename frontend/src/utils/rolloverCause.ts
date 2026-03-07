@@ -20,7 +20,7 @@ export function detectRolloverCause(
     const roll = Math.abs(curr.roll);
     const ay = Math.abs(curr.ay);
     const yawRate = Math.abs(curr.gz); // gyro_z como yaw_rate aprox.
-    const speed = Math.max(curr.time > 0 ? (curr.accmag ?? 0) : 0.1, 0.1); // estimación burda
+    const speed = Math.max((curr.time ?? 0) > 0 ? (curr.accmag ?? 0) : 0.1, 0.1); // estimación burda
 
     // 1) Pendiente lateral
     if (roll > 5 && ay < 0.5) return 'pendiente_lateral';
@@ -29,7 +29,7 @@ export function detectRolloverCause(
     if (ay > 1.5 && yawRate > 0.1 && roll < 5) return 'curva_brusca';
 
     if (prev) {
-        const dt = (curr.time - prev.time) / 1000;
+        const dt = ((curr.time ?? 0) - (prev.time ?? 0)) / 1000;
         if (dt > 0) {
             // 3) Maniobra brusca
             const dyawDt = Math.abs(yawRate - Math.abs(prev.gz)) / dt;

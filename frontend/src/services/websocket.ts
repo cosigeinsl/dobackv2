@@ -1,3 +1,4 @@
+import { API_CONFIG } from '../config/api';
 import { store } from '../store';
 import { addAlert } from '../store/slices/alertSlice';
 import { addStabilityData } from '../store/slices/stabilitySlice';
@@ -32,32 +33,15 @@ class WebSocketService {
     private pingInterval: NodeJS.Timeout | null = null;
     private readonly PING_INTERVAL = 30000; // 30 segundos
     
-    // Detectar URL de WebSocket según el entorno
-    private getWsUrl(): string {
-        // En producción, usar wss:// o ws:// según el protocolo de la página
-        if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            return `${protocol}//${window.location.host}/ws`;
-        }
-        // En desarrollo, usar localhost
-        return "ws://localhost:9998/ws";
+    private get wsUrl(): string {
+        return `${API_CONFIG.WS_BASE_URL}/ws`;
     }
-    
-    private getWsHost(): string {
-        if (import.meta.env.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
-            return window.location.host;
-        }
-        return 'localhost:9998';
-    }
-    
-    private WS_URL = this.getWsUrl();
-    private wsHost = this.getWsHost();
 
     private constructor() {
         this.messageHandlers = new Map();
-        this.messageHandlers.set('telemetry', (data) => store.dispatch(addTelemetryData(data)));
-        this.messageHandlers.set('stability', (data) => store.dispatch(addStabilityData(data)));
-        this.messageHandlers.set('alert', (data) => store.dispatch(addAlert(data)));
+        this.messageHandlers.set('telemetry', (data) => store.dispatch(addTelemetryData(data as Parameters<typeof addTelemetryData>[0])));
+        this.messageHandlers.set('stability', (data) => store.dispatch(addStabilityData(data as Parameters<typeof addStabilityData>[0])));
+        this.messageHandlers.set('alert', (data) => store.dispatch(addAlert(data as Parameters<typeof addAlert>[0])));
         this.messageHandlers.set('welcome', (data) => logger.info('Conexión WebSocket establecida:', data));
         this.messageHandlers.set('pong', (data) => logger.info('Pong recibido:', data));
         this.messageHandlers.set('error', (data) => {
@@ -65,8 +49,10 @@ class WebSocketService {
             store.dispatch(addAlert({
                 id: Date.now().toString(),
                 type: 'error',
-                message: data.message || 'Error en la conexión WebSocket',
-                timestamp: new Date().toISOString()
+                message: (data as { message?: string })?.message || 'Error en la conexión WebSocket',
+                severity: 'high',
+                timestamp: new Date().toISOString(),
+                status: 'active'
             }));
         });
 
@@ -107,14 +93,7 @@ class WebSocketService {
 
         try {
             this.isConnecting = true;
-
-            // Configuración base del WebSocket
-            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-            const host = window.location.hostname;
-            const port = '9998';
-            const wsPath = '/ws';
-            const wsUrl = `${protocol}//${host}:${port}${wsPath}`;
-
+            const wsUrl = this.wsUrl;
             logger.info(`Conectando WebSocket a: ${wsUrl}`);
             this.ws = new WebSocket(wsUrl);
 
@@ -138,7 +117,7 @@ class WebSocketService {
             };
 
             this.ws.onclose = (event: CloseEvent) => {
-                logger.info('WebSocket desconectado:', event.code, event.reason);
+                logger.info('WebSocket desconectado', { code: event.code, reason: event.reason });
                 this.cleanup();
                 this.handleReconnect();
             };
@@ -187,11 +166,12 @@ class WebSocketService {
     }
 
     private isValidMessage(message: unknown): message is WebSocketMessage {
-        return message
+        const m = message as { type?: string };
+        return Boolean(message
             && typeof message === 'object'
-            && typeof message.type === 'string'
-            && Object.hasOwn(message, 'data')
-            && ['telemetry', 'stability', 'alert', 'welcome', 'pong', 'error'].includes(message.type);
+            && typeof m.type === 'string'
+            && Object.hasOwn(message as object, 'data')
+            && ['telemetry', 'stability', 'alert', 'welcome', 'pong', 'error'].includes(m.type));
     }
 
     private cleanup(): void {
@@ -261,7 +241,7 @@ class WebSocketService {
         }
         this.simulationInterval = setInterval(() => {
             const data = this.generateSimulatedData();
-            store.dispatch(addTelemetryData(data));
+            store.dispatch(addTelemetryData(data as unknown as Parameters<typeof addTelemetryData>[0]));
         }, 100);
     }
 

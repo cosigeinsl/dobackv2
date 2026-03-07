@@ -9,7 +9,7 @@ import { getAvailableLanguages, getLang, setLang } from '../i18n';
 type Lang = 'es' | 'en' | 'fr';
 
 const LanguageSwitcher: React.FC = () => {
-    const { t } = useTranslation();
+    const { t: _t } = useTranslation();
     const [lang, setLangState] = React.useState<Lang>(getLang() as Lang);
     const availableLanguages = getAvailableLanguages();
 

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Bell, TrendingUp, TrendingDown, Minus, DollarSign, AlertTriangle, CheckCircle } from 'lucide-react';
+import { Bell, TrendingUp, TrendingDown as _TrendingDown, Minus as _Minus, DollarSign, AlertTriangle as _AlertTriangle, CheckCircle } from 'lucide-react';
 import CriticalAlertsWidget from './CriticalAlertsWidget';
 import FleetHealthWidget from './FleetHealthWidget';
 import AIPredictionsWidget from './AIPredictionsWidget';

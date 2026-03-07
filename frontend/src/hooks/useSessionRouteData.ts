@@ -45,7 +45,8 @@ export const useSessionRouteData = (): UseSessionRouteDataResult => {
 
         // Verificar caché
         if (!forceRefresh && cache.has(sessionId)) {
-            const cachedData = cache.get(sessionId)!;
+            const cachedData = cache.get(sessionId);
+            if (!cachedData) return;
             logger.debug('✅ useSessionRouteData: Usando datos de caché', { sessionId });
             setRouteData(cachedData);
             return;

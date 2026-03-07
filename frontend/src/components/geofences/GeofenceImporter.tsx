@@ -25,7 +25,7 @@ export const GeofenceImporter: React.FC<GeofenceImporterProps> = ({
     onSuccess,
     onClose,
 }) => {
-    const { t } = useTranslation();
+    const { t: _t } = useTranslation();
     const { importFromRadar, fetchGeofences } = useGeofences();
 
     const [open, setOpen] = useState(false);

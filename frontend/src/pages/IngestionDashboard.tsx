@@ -236,6 +236,7 @@ const IngestionDashboard: React.FC = () => {
             // ✅ CORRECCIÓN: NO usar setInterval automático - solo recargar manualmente
             // El auto-refresh cada 30s causaba problemas cuando el backend se reiniciaba
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadData/loadVehicles stable; user triggers
     }, [user]);
 
     // Recargar cuando cambia la fecha seleccionada
@@ -249,6 +250,7 @@ const IngestionDashboard: React.FC = () => {
         if ((isAdmin || (isManager && isAllowedEmail)) && hasData && !autoFindData) {
             loadData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadData/autoFindData stable; selectedDate triggers
     }, [selectedDate]);
 
     // Sincronizar org seleccionada con usuario
@@ -285,8 +287,8 @@ const IngestionDashboard: React.FC = () => {
                 INGESTION_ENDPOINTS.FILEWATCHER_STATUS,
                 getOrgConfig()
             );
-            if (response.success && response.status) {
-                setFileWatcherStatus(response.status);
+            if (response.success && response.data?.status) {
+                setFileWatcherStatus(response.data.status);
             }
         } catch (err: unknown) {
             logger.warn('Error cargando estado de FileWatcher', err);
@@ -355,7 +357,7 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
-    const handleFileWatcherStart = async (autoProcess: boolean = false) => {
+    const handleFileWatcherStart = async (autoProcess = false) => {
         try {
             setFileWatcherLoading(true);
             const response = await apiService.post<{ success: boolean; message: string; status: { isWatching: boolean; autoProcess: boolean } }>(
@@ -364,11 +366,11 @@ const IngestionDashboard: React.FC = () => {
                 getOrgConfig()
             );
 
-            if (response.success) {
-                setFileWatcherStatus(response.status);
+            if (response.success && response.data) {
+                setFileWatcherStatus(response.data.status);
                 setSnackbar({
                     open: true,
-                    message: response.message || 'FileWatcher iniciado exitosamente',
+                    message: (response.data as { message?: string }).message || response.message || 'FileWatcher iniciado exitosamente',
                     severity: 'success'
                 });
             } else {
@@ -464,11 +466,11 @@ const IngestionDashboard: React.FC = () => {
                 getOrgConfig()
             );
 
-            if (response.success) {
-                setFileWatcherStatus(response.status);
+            if (response.success && response.data) {
+                setFileWatcherStatus(response.data.status);
                 setSnackbar({
                     open: true,
-                    message: response.message || 'FileWatcher detenido exitosamente',
+                    message: (response.data as { message?: string }).message || response.message || 'FileWatcher detenido exitosamente',
                     severity: 'success'
                 });
             } else {
@@ -498,21 +500,21 @@ const IngestionDashboard: React.FC = () => {
                     organizations.map(async (org) => {
                         const cfg = getOrgConfig(org.id);
                         const [dailyRes, summaryRes, jobsRes] = await Promise.all([
-                            apiService.get<{ success: boolean; data: DailySummary }>(
+                            apiService.get<DailySummary>(
                                 INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse),
                                 cfg
                             ),
-                            apiService.get<{ success: boolean; data: IngestionSummary }>(
+                            apiService.get<IngestionSummary>(
                                 INGESTION_ENDPOINTS.SUMMARY,
                                 cfg
                             ),
-                            apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(
+                            apiService.get<{ jobs: IngestionJob[] }>(
                                 `${INGESTION_ENDPOINTS.JOBS}?limit=50`,
                                 cfg
                             )
                         ]);
                         const jobs = (jobsRes.success && jobsRes.data?.jobs)
-                            ? jobsRes.data.jobs.filter((j) => j.fileType && !j.fileType.toUpperCase().includes('CAN'))
+                            ? jobsRes.data.jobs.filter((j: IngestionJob) => j.fileType && !j.fileType.toUpperCase().includes('CAN'))
                             : [];
                         return {
                             orgId: org.id,
@@ -540,7 +542,7 @@ const IngestionDashboard: React.FC = () => {
                         testDate.setDate(today.getDate() - i);
                         const dateStr = testDate.toISOString().split('T')[0];
                         try {
-                            const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
+                            const dailyResponse = await apiService.get<DailySummary>(
                                 INGESTION_ENDPOINTS.DAILY_SUMMARY(dateStr),
                                 getOrgConfig()
                             );
@@ -563,7 +565,7 @@ const IngestionDashboard: React.FC = () => {
                         return;
                     }
                 } else {
-                    const dailyResponse = await apiService.get<{ success: boolean; data: DailySummary }>(
+                    const dailyResponse = await apiService.get<DailySummary>(
                         INGESTION_ENDPOINTS.DAILY_SUMMARY(dateToUse),
                         getOrgConfig()
                     );
@@ -571,20 +573,20 @@ const IngestionDashboard: React.FC = () => {
                         setDailySummary(dailyResponse.data);
                     }
                 }
-                const summaryResponse = await apiService.get<{ success: boolean; data: IngestionSummary }>(
+                const summaryResponse = await apiService.get<IngestionSummary>(
                     INGESTION_ENDPOINTS.SUMMARY,
                     getOrgConfig()
                 );
                 if (summaryResponse.success && summaryResponse.data) {
                     setSummary(summaryResponse.data);
                 }
-                const jobsResponse = await apiService.get<{ success: boolean; data: { jobs: IngestionJob[] } }>(
+                const jobsResponse = await apiService.get<{ jobs: IngestionJob[] }>(
                     `${INGESTION_ENDPOINTS.JOBS}?limit=50`,
                     getOrgConfig()
                 );
-                if (jobsResponse.success && jobsResponse.data) {
+                if (jobsResponse.success && jobsResponse.data?.jobs) {
                     const filteredJobs = jobsResponse.data.jobs.filter(
-                        (job) => job.fileType && !job.fileType.toUpperCase().includes('CAN')
+                        (job: IngestionJob) => job.fileType && !job.fileType.toUpperCase().includes('CAN')
                     );
                     setJobs(filteredJobs);
                 }
@@ -617,7 +619,7 @@ const IngestionDashboard: React.FC = () => {
         setExpandedVehicles(newExpanded);
     };
 
-    const getVehicleStatusColor = (vehicle: VehicleSummary) => {
+    const _getVehicleStatusColor = (vehicle: VehicleSummary) => {
         if (vehicle.successfulSessions > 0 && vehicle.failedUploads === 0 && vehicle.missingFiles.length === 0) {
             return 'success';
         } else if (vehicle.failedUploads > 0 || vehicle.missingFiles.length > 0) {
@@ -671,7 +673,7 @@ const IngestionDashboard: React.FC = () => {
             if (response.success) {
                 setSnackbar({
                     open: true,
-                    message: `Escaneo completado: ${response.data.filesDetected} archivos detectados, ${response.data.jobsCreated} jobs creados`,
+                    message: `Escaneo completado: ${(response.data as any)?.filesDetected ?? 0} archivos detectados, ${(response.data as any)?.jobsCreated ?? 0} jobs creados`,
                     severity: 'success'
                 });
                 await loadData();
@@ -711,7 +713,7 @@ const IngestionDashboard: React.FC = () => {
             const data = response.data;
             const pending = (response as any).pendingJobsRemaining ?? 0;
             const suggest = (response as any).suggestContinue === true;
-            let message = `Procesamiento completado: ${data?.jobsCompleted ?? 0} jobs completados`;
+            let message = `Procesamiento completado: ${(data as any)?.jobsCompleted ?? 0} jobs completados`;
             if (suggest && pending > 0) {
                 message += `. Quedan ${pending} pendientes. Pulse "Procesar" de nuevo para continuar.`;
             }
@@ -732,7 +734,7 @@ const IngestionDashboard: React.FC = () => {
             const data = response.data;
             setSnackbar({
                 open: true,
-                message: `Procesamiento completado (sin límite): ${data?.jobsCompleted ?? 0} jobs completados`,
+                message: `Procesamiento completado (sin límite): ${(data as any)?.jobsCompleted ?? 0} jobs completados`,
                 severity: 'success'
             });
             await loadData();
@@ -776,7 +778,7 @@ const IngestionDashboard: React.FC = () => {
             if (response.success) {
                 setSnackbar({
                     open: true,
-                    message: response.message || `Force rescan completado: ${response.data.filesDetected} archivos detectados, ${response.data.jobsCreated} jobs creados`,
+                    message: response.message || `Force rescan completado: ${(response.data as any)?.filesDetected ?? 0} archivos detectados, ${(response.data as any)?.jobsCreated ?? 0} jobs creados`,
                     severity: 'success'
                 });
                 await loadData();
@@ -806,7 +808,7 @@ const IngestionDashboard: React.FC = () => {
             );
 
             if (response.success) {
-                const fixedCount = response.data?.fixed || 0;
+                const fixedCount = (response.data as any)?.fixed || 0;
                 setSnackbar({
                     open: true,
                     message: response.message || `Corrección completada: ${fixedCount} archivos corregidos`,
@@ -847,7 +849,7 @@ const IngestionDashboard: React.FC = () => {
             );
 
             if (response.success) {
-                const deleted = response.data?.deleted || {};
+                const deleted = (response.data as any)?.deleted || {};
                 setSnackbar({
                     open: true,
                     message: `✅ Todas las sesiones eliminadas: ${deleted.sessions || 0} sesiones, ${deleted.events || 0} eventos, ${deleted.gps || 0} GPS, ${deleted.can || 0} CAN, ${deleted.geofenceEvents || 0} geocercas`,
@@ -1837,7 +1839,7 @@ const IngestionDashboard: React.FC = () => {
 
                             // Obtener fecha de hoy
                             const today = new Date();
-                            const todayKey = today.toISOString().split('T')[0]; // YYYY-MM-DD
+                            const _todayKey = today.toISOString().split('T')[0]; // YYYY-MM-DD
                             const todayLabel = today.toLocaleDateString('es-ES', {
                                 weekday: 'long',
                                 year: 'numeric',
@@ -1981,7 +1983,7 @@ const IngestionDashboard: React.FC = () => {
                                                                                 </TableCell>
                                                                                 <TableCell sx={{ py: 0.5 }}>
                                                                                     <Chip
-                                                                                        icon={getStatusIcon(job.status)}
+                                                                                        icon={getStatusIcon(job.status) ?? undefined}
                                                                                         label={job.status}
                                                                                         color={getStatusColor(job.status) as any}
                                                                                         size="small"

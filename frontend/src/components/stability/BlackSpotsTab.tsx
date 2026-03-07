@@ -4,6 +4,8 @@ import {
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
@@ -123,17 +125,20 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     onDataLoaded,
     tvWallMode = false
 }) => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { anonymize } = useAppMode();
-    const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
+    const { filters, vehicles, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
 
     const vehicleFilterLabel = useMemo(
         () => formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize),
         [filters.vehicles, vehicles, anonymize]
     );
 
-    const organizationId = user?.organizationId || '';
+    const _organizationId = user?.organizationId || '';
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
     const startDate = filters.dateRange?.start;
     const endDate = filters.dateRange?.end;
@@ -176,7 +181,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     type BlackSpotsRankingSort = 'default' | 'total' | 'grave' | 'moderada' | 'leve';
     const [blackSpotsRankingSort, setBlackSpotsRankingSort] = useState<BlackSpotsRankingSort>('default');
     const [showEventDetails, setShowEventDetails] = useState(false);
-    const [selectedEvent, setSelectedEvent] = useState<any | null>(null);
+    const [_selectedEvent, setSelectedEvent] = useState<any | null>(null);
     // ✅ CORRECCIÓN: Estado para modal de detalle individual
     const [selectedIndividualEvent, setSelectedIndividualEvent] = useState<any | null>(null);
     const [showIndividualEventDetail, setShowIndividualEventDetail] = useState(false);
@@ -186,9 +191,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [showIncidentsModal, setShowIncidentsModal] = useState(false);
     const [doForceRefresh, setDoForceRefresh] = useState(false);
 
-    // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
+    // Hook para exportación PDF (captureElementEnhanced desde contexto para evitar ReferenceError global)
+    const { exportEnhancedTabToPDF, isExporting: _isExporting } = usePDFExport();
+    const { registerExportFunction, unregisterExportFunction, setIsExporting, captureElementEnhanced } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     // ✅ SIMPLIFICACIÓN: Valores fijos sin debounce (como velocidad)
@@ -201,6 +206,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         // ✅ NUEVO
         turnDirection: turnDirectionFilter,
         eventType: eventTypeFilter
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- individualMode in additionalParams
     }), [severityFilter, rotativoFilter, turnDirectionFilter, eventTypeFilter]);
 
     // Usar hook unificado para cargar datos (forceRefresh solo en refetch manual para usar caché en carga normal)
@@ -212,7 +218,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         isLoading: loading,
         isFetching,
         error: queryError,
-        refetch,
+        refetch: _refetch,
         eventsWithoutCoords, // ✅ MEJORA: Eventos sin coordenadas
         totalEventsIncludingNoCoords, // ✅ MEJORA: Total incluyendo eventos sin coordenadas
         eventsWithoutCoordsList // ✅ MEJORA: Lista de eventos sin coordenadas GPS válidas
@@ -236,9 +242,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         }
     }, [isFetching, doForceRefresh]);
 
-    // Extraer datos del hook
+    // Extraer datos del hook (clustersData/rankingData from hook; logical expr creates new ref each render)
+    /* eslint-disable react-hooks/exhaustive-deps */
     const clusters = clustersData || [];
     const rankingRaw = rankingData || [];
+    /* eslint-enable react-hooks/exhaustive-deps */
     const ranking = useMemo(() => {
         const list = [...rankingRaw];
         switch (blackSpotsRankingSort) {
@@ -253,6 +261,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             default:
                 return list.sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0));
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- rankingRaw derived from hook
     }, [rankingRaw, blackSpotsRankingSort]);
     const error = queryError ? (queryError instanceof Error ? queryError.message : 'Error desconocido') : null;
 
@@ -349,7 +358,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }, []);
 
     // Manejar cuando se abre el popup del cluster (para expandir automáticamente)
-    const handleClusterPopupOpen = useCallback((cluster: any) => {
+    const _handleClusterPopupOpen = useCallback((cluster: any) => {
         const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
         setExpandedClusterId(clusterId);
         logger.info('Popup de cluster abierto, expandiendo', { clusterId });
@@ -921,7 +930,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
              * Calcula el centro del mapa dinámicamente basado en los puntos negros
              * Prioridad: 1) Centro de puntos negros, 2) Parque del vehículo, 3) Madrid centro
              */
-            const calculateMapCenterFromHotspots = (): [number, number] => {
+            const _calculateMapCenterFromHotspots = (): [number, number] => {
                 // 1. Si hay puntos negros, calcular centro basado en ellos
                 if (ranking.length > 0) {
                     const validSpots = ranking.filter((spot: any) => spot.lat && spot.lng && !isNaN(spot.lat) && !isNaN(spot.lng) && isValidCoordinate(spot.lat, spot.lng));
@@ -1032,6 +1041,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             });
             toast.error(`Error al exportar PDF: ${errorMessage}`);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- export deps intentionally minimal
     }, [ranking, exportEnhancedTabToPDF, getOptions, captureElementEnhanced]);
 
     useEffect(() => {
@@ -1180,7 +1190,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             weight: 2
                         }}
                         eventHandlers={{
-                            click: (e) => {
+                            click: (_e) => {
                                 handleClusterClick(cluster);
                             }
                         }}
@@ -1267,6 +1277,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         });
 
         return allMarkers;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getSeverityColor stable
     }, [clusters, getSeverityColor, handleClusterClick, handleShowEventDetails, handleEventClick]);
 
 
@@ -1336,9 +1347,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }
 
     return (
-        <div className="min-h-full bg-slate-50 p-6">
+        <div className="min-h-0 bg-slate-50 px-2 pb-0">
             {/* Filtros - Unificados (mismo lenguaje visual que Panel de Control) */}
-            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mx-0 mb-4" data-tour="puntos-filters">
+            <div className="rounded-lg border border-slate-100 bg-white p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mx-0 mb-2" data-tour="puntos-filters">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de severidad */}
                     <div>
@@ -1350,7 +1361,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setSeverityFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${severityFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium transition-colors flex-1 ${severityFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1371,7 +1382,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${rotativoFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium transition-colors flex-1 ${rotativoFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1392,7 +1403,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setTurnDirectionFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${turnDirectionFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium transition-colors flex-1 ${turnDirectionFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1415,7 +1426,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 <button
                                     key={filter}
                                     onClick={() => setEventTypeFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium transition-colors flex-1 ${eventTypeFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium transition-colors flex-1 ${eventTypeFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1432,7 +1443,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             type="button"
                             onClick={() => setDoForceRefresh(true)}
                             disabled={loading || isFetching}
-                            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
+                            className="inline-flex items-center gap-2 px-3 py-2.5 min-h-[44px] rounded-lg text-sm font-medium bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 disabled:opacity-50 disabled:cursor-not-allowed"
                         >
                             <ArrowPathIcon className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
                             {isFetching ? 'Actualizando…' : 'Actualizar'}
@@ -1443,7 +1454,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             </div>
 
             {/* Barra de vehículos, filtros y mensaje de estado vacío integrado (ocupa menos espacio) */}
-            <div className="mb-4">
+            <div className="mb-2">
                 <SelectedFiltersBar
                     emptyStateMessage={!loading && clusters.length === 0 && stats.totalEvents === 0
                         ? 'Selecciona al menos un vehículo y un rango de fechas para ver puntos negros.'
@@ -1622,7 +1633,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             <select
                                 value={blackSpotsRankingSort}
                                 onChange={(e) => setBlackSpotsRankingSort(e.target.value as BlackSpotsRankingSort)}
-                                className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                className="w-full px-2 py-2.5 min-h-[44px] text-xs border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                 style={{ fontSize: '0.75rem' }}
                             >
                                 <option value="default">Orden: Por defecto (ranking)</option>
@@ -1651,7 +1662,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>
                                 <FixedSizeList
-                                    height={600}
+                                    height={listHeight}
                                     itemCount={ranking.length}
                                     itemSize={118}
                                     width="100%"

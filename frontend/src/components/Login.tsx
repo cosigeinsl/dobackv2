@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 import { t } from "../i18n";
 
 const Login: React.FC = () => {
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const { login } = useAuth();
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');

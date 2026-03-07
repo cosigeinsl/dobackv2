@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 export const useFileProcessing = () => {
     const [isProcessingAuto, setIsProcessingAuto] = useState(false);
     const [autoProcessProgress, setAutoProcessProgress] = useState(0);
-    const [autoProcessResults, setAutoProcessResults] = useState<any>(null);
+    const [autoProcessResults, setAutoProcessResults] = useState<Record<string, unknown> | null>(null);
     const [autoProcessError, setAutoProcessError] = useState<string | null>(null);
     const [isRegeneratingEvents, setIsRegeneratingEvents] = useState(false);
     
@@ -52,8 +52,9 @@ export const useFileProcessing = () => {
             });
 
             // ✅ El backend ahora devuelve inmediatamente con el ID del reporte
-            if (response.success && (response.data as any)?.reportId) {
-                const reportId = (response.data as any).reportId;
+            const respData = response.data as { reportId?: string };
+            if (response.success && respData?.reportId) {
+                const reportId = respData.reportId;
                 logger.info(`📝 Procesamiento iniciado con reportId: ${reportId}`);
 
                 setAutoProcessProgress(20);
@@ -68,8 +69,9 @@ export const useFileProcessing = () => {
                     try {
                         const statusResponse = await apiService.get(`/api/processing-reports/status/${reportId}`);
 
-                        if (statusResponse.success && (statusResponse as any).report) {
-                            const report = (statusResponse as any).report;
+                        const statusData = statusResponse as { success?: boolean; report?: { status?: string; reportData?: unknown; duration?: number; totalFiles?: number; totalSessions?: number; errorMessage?: string } };
+                        if (statusResponse.success && statusData.report) {
+                            const report = statusData.report;
 
                             if (report.status === 'COMPLETED') {
                                 if (pollInterval) clearInterval(pollInterval);
@@ -127,16 +129,17 @@ export const useFileProcessing = () => {
             } else {
                 setAutoProcessError(response.error || 'Error en el procesamiento automático');
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { code?: string; message?: string; response?: { data?: { error?: string } } };
             // Si es timeout, dar un mensaje específico
-            if (error?.code === 'ECONNABORTED' && error?.message?.includes('timeout')) {
+            if (err?.code === 'ECONNABORTED' && err?.message?.includes('timeout')) {
                 const timeoutMsg = '⏱️ Timeout: El procesamiento está tardando más de lo esperado. Continúa en segundo plano. Revisa el historial en unos minutos.';
                 setAutoProcessError(timeoutMsg);
-                logger.error('Timeout en procesamiento automático:', error.message);
+                logger.error('Timeout en procesamiento automático:', err.message);
             } else {
-                const errorMessage = error?.response?.data?.error || error?.message || 'Error de conexión durante el procesamiento';
+                const errorMessage = err?.response?.data?.error || err?.message || 'Error de conexión durante el procesamiento';
                 setAutoProcessError(errorMessage);
-                logger.error('Error en procesamiento automático:', error);
+                logger.error('Error en procesamiento automático:', err);
             }
         } finally {
             setIsProcessingAuto(false);
@@ -162,18 +165,20 @@ export const useFileProcessing = () => {
 
             const response = await apiService.get('/api/processing-reports/latest');
 
-            if (response.success && (response as any).report) {
-                setAutoProcessResults((response as any).report);
+            const respReport = response as { success?: boolean; report?: Record<string, unknown> };
+            if (response.success && respReport.report) {
+                setAutoProcessResults(respReport.report);
                 logger.info('✅ Reporte cargado exitosamente');
-                return (response as any).report;
+                return respReport.report;
             } else {
                 setAutoProcessError('No se encontró ningún reporte de procesamiento previo');
                 return null;
             }
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.message || error?.message || 'Error al cargar el reporte';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { message?: string } }; message?: string };
+            const errorMessage = err?.response?.data?.message || err?.message || 'Error al cargar el reporte';
             setAutoProcessError(errorMessage);
-            logger.error('Error cargando último reporte:', error);
+            logger.error('Error cargando último reporte:', err);
             return null;
         }
     };
@@ -192,7 +197,7 @@ export const useFileProcessing = () => {
                 logger.info('✅ Eventos regenerados correctamente', response.data);
 
                 // Mostrar alerta de éxito
-                const data = response.data as any;
+                const data = response.data as { sesionesProcesadas?: number; totalEventosGenerados?: number; totalEventosBD?: number };
                 const { sesionesProcesadas = 0, totalEventosGenerados = 0, totalEventosBD = 0 } = data;
                 setAutoProcessError(null);
                 setAutoProcessResults({
@@ -205,10 +210,11 @@ export const useFileProcessing = () => {
                 setAutoProcessError(response.error || 'Error regenerando eventos');
                 return { success: false, error: response.error };
             }
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error regenerando eventos';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error regenerando eventos';
             setAutoProcessError(`Error regenerando eventos: ${errorMessage}`);
-            logger.error('Error regenerando eventos:', error);
+            logger.error('Error regenerando eventos:', err);
             return { success: false, error: errorMessage };
         } finally {
             setIsRegeneratingEvents(false);

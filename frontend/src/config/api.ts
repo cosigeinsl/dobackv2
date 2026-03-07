@@ -3,26 +3,44 @@
  * Centraliza todas las URLs y configuraciones de endpoints
  */
 
+/** Env seguro para Node (tests) donde import.meta.env puede ser undefined */
+const safeEnv = (): Record<string, unknown> => {
+    if (typeof import.meta !== 'undefined' && import.meta.env) return import.meta.env as Record<string, unknown>;
+    return typeof process !== 'undefined' ? process.env as Record<string, unknown> : {};
+};
+
 // Configuración base de la API
 // En producción, usar rutas relativas para que funcione con el proxy de Apache2
 // En desarrollo, usar localhost:9998
 const getApiBaseUrl = (): string => {
+    const env = safeEnv();
     // Si hay una variable de entorno explícita, usarla
-    if (import.meta.env.VITE_API_URL) {
-        return import.meta.env.VITE_API_URL;
+    if (env?.VITE_API_URL) {
+        return String(env.VITE_API_URL);
     }
     // En producción (cuando se accede desde el servidor), usar rutas relativas
-    if (import.meta.env.PROD || window.location.hostname !== 'localhost') {
+    if (env?.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
         return ''; // Rutas relativas - el proxy de Apache2 manejará /api
     }
-    // En desarrollo local, usar localhost
+    // En desarrollo local o Node (tests), usar localhost
     return 'http://localhost:9998';
 };
 
 const API_BASE_URL = getApiBaseUrl();
+
+/** URL base para WebSocket (ws:// o wss://) derivada de la API */
+const getWsBaseUrl = (): string => {
+    const env = safeEnv();
+    if (env?.PROD || (typeof window !== 'undefined' && window.location.hostname !== 'localhost')) {
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        return `${protocol}//${window.location.host}`;
+    }
+    return 'ws://localhost:9998';
+};
+
 /** @deprecated Use API_CONFIG.BASE_URL */
 export const API_URL = API_BASE_URL;
-const API_TIMEOUT = parseInt((import.meta.env.VITE_API_TIMEOUT as string) || '30000', 10);
+const API_TIMEOUT = parseInt((safeEnv().VITE_API_TIMEOUT as string) || '30000', 10);
 
 // Endpoints del dashboard
 export const DASHBOARD_ENDPOINTS = {
@@ -173,6 +191,7 @@ export const DEFAULT_HEADERS = {
 // Configuración completa de la API
 export const API_CONFIG = {
     BASE_URL: API_BASE_URL,
+    WS_BASE_URL: getWsBaseUrl(),
     TIMEOUTS: {
         REQUEST: API_TIMEOUT,
         AUTH: 10000, // 10 segundos para autenticación
@@ -242,15 +261,16 @@ export const createOrgHeaders = (token: string, organizationId: string) => ({
 });
 
 // Configuración de proveedores de mapas
+const env = safeEnv();
 export const MAP_CONFIG = {
-    TOMTOM_KEY: (import.meta.env.VITE_TOMTOM_API_KEY as string) || 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
-    RADAR_KEY: (import.meta.env.VITE_RADAR_API_KEY as string) || '',
-    GOOGLE_MAPS_KEY: (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
+    TOMTOM_KEY: (env.VITE_TOMTOM_API_KEY as string) || 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
+    RADAR_KEY: (env.VITE_RADAR_API_KEY as string) || '',
+    GOOGLE_MAPS_KEY: (env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 } as const;
 
 // Configuración de Google Maps APIs
 export const GOOGLE_MAPS_CONFIG = {
-    API_KEY: (import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
+    API_KEY: (env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 
     // Endpoints de Google Maps APIs
     ROUTES_API: 'https://routes.googleapis.com/directions/v2:computeRoutes',

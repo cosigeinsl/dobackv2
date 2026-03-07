@@ -145,6 +145,7 @@ const ManagerAdministration: React.FC = () => {
             fetchUsers();
             fetchConfig();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init; fetchParks/fetchUsers stable
     }, []);
 
     const fetchParks = async () => {

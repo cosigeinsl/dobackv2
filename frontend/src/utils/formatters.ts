@@ -5,7 +5,7 @@
  * en toda la aplicación. Elimina duplicación de código y asegura consistencia visual.
  */
 
-import { getStabilitySeverityColor, getSpeedSeverityColor, SEVERITY_COLORS_STABILITY, SEVERITY_COLORS_SPEED } from '../constants/severityColors';
+import { getStabilitySeverityColor, getSpeedSeverityColor, SEVERITY_COLORS_STABILITY, SEVERITY_COLORS_SPEED as _SEVERITY_COLORS_SPEED_UNUSED } from '../constants/severityColors';
 
 /**
  * Formatea duración en segundos a formato HH:MM:SS

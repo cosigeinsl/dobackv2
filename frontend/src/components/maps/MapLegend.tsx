@@ -24,7 +24,7 @@ const DEFAULT_SEVERITY_ITEMS: LegendItem[] = [
  */
 export const MapLegend: React.FC<MapLegendProps> = ({
   items = DEFAULT_SEVERITY_ITEMS,
-  variant = 'severity',
+  variant: _variant = 'severity',
 }) => (
   <div
     className="leaflet-bottom leaflet-left"

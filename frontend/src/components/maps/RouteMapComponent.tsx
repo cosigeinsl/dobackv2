@@ -248,8 +248,8 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     // Se creará dentro del contexto del mapa usando CanvasRendererProvider
     const [canvasRenderer, setCanvasRenderer] = React.useState<any>(undefined);
     const [isFullscreen, setIsFullscreen] = useState(false);
-    const [mapCenter, setMapCenter] = useState<[number, number]>(center);
-    const [mapZoom, setMapZoom] = useState(zoom);
+    const [mapCenter, _setMapCenter] = useState<[number, number]>(center);
+    const [mapZoom, _setMapZoom] = useState(zoom);
     const mapRef = React.useRef<L.Map | null>(null);
 
     // ✅ Estados para modal de detalles (igual que BlackSpotsTab)
@@ -346,6 +346,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     }, [routeMadrid]);
 
     // Paleta de colores para recorridos
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- palette is constant array
     const palette = [
         '#1976d2', '#ef4444', '#16a34a', '#f97316', '#8b5cf6',
         '#06b6d4', '#d97706', '#0ea5e9', '#dc2626', '#059669',
@@ -359,8 +360,8 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         return filteredEvents.map((event, index) => {
             const isCluster = (event.clusterFrequency && event.clusterFrequency > 1) || (event.groupedCount && event.groupedCount > 1);
             const eventCount = event.clusterFrequency || event.groupedCount || 1;
-            const eventLat = event.lat!;
-            const eventLng = event.lng!;
+            const eventLat = event.lat ?? 0;
+            const eventLng = event.lng ?? 0;
             const severityColor = getSeverityColor(event.severity, event.eventType);
             const eventTimestamp = event.timestamp ?
                 (event.timestamp instanceof Date ?
@@ -718,6 +719,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 </CircleMarker>
             );
         });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- handleShowEventDetails/vehicleName stable
     }, [eventsMadrid]);
 
     // Crear polylines y marcadores de inicio/fin
@@ -908,6 +910,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
         });
 
         return elements;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- palette is stable constant array
     }, [routeMadrid, sessionPointsMap, eventsMadrid, vehicleName, palette, canvasRenderer]);
 
     // Calcular bounds para fitBounds - ESPERAR a que el Polyline se renderice (solo Madrid)

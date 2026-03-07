@@ -193,9 +193,10 @@ export const AdminRoutesPage: React.FC = () => {
             <PageHeader
                 title="Rutas"
                 backTo="/training/instructor/students"
+                hideBack
                 action={!loading && routes.length > 0 ? (
                     <Button size="small" variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={handleOpenCreate}
-                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}>
+                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', fontWeight: 600, ...designTokens.btnPrimary, borderRadius: 0 }}>
                         Crear ruta
                     </Button>
                 ) : undefined}
@@ -213,7 +214,7 @@ export const AdminRoutesPage: React.FC = () => {
                         <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                             Crea la primera ruta para que los alumnos puedan iniciar sesiones
                         </Typography>
-                        <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} sx={{ borderRadius: 0, ...designTokens.btnPrimary }}>
+                        <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} sx={{ ...designTokens.btnPrimary, borderRadius: 0 }}>
                             Crear ruta
                         </Button>
                     </Box>

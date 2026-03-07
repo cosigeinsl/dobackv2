@@ -1,5 +1,5 @@
 import { SessionStatus } from '../types/enums';
-import type { StabilitySession } from '../types/stability';
+import type { StabilitySession, StabilitySessionDTO } from '../types/stability';
 import { logger } from '../utils/logger';
 import { apiService } from './api';
 import { DataService } from './dataService';
@@ -296,14 +296,14 @@ export const getVehicleSessions = async (vehicleId: string): Promise<StabilitySe
 export const getSessionDetails = async (sessionId: string): Promise<StabilitySession> => {
   try {
     logger.info('Obteniendo detalles de la sesión', { sessionId });
-    const response = await apiService.get<ApiResponse<StabilitySession>>(`/api/stability/sessions/${sessionId}`);
+    const response = await apiService.get<StabilitySessionDTO>(`/api/stability/sessions/${sessionId}`);
 
     if (!response.success) {
       throw new Error(response.message || 'Error al obtener los detalles de la sesión');
     }
 
     logger.info('Detalles de la sesión obtenidos exitosamente', { sessionId });
-    return response.data;
+    return response.data as StabilitySession;
   } catch (error) {
     logger.error('Error obteniendo detalles de la sesión:', { error, sessionId });
     throw error;

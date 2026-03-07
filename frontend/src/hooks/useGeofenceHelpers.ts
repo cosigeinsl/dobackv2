@@ -2,7 +2,7 @@
  * Hook con funciones helper para geofences (reglas de negocio)
  */
 export const useGeofenceHelpers = () => {
-    const getGeofenceColor = (geofence: any): string => {
+    const getGeofenceColor = (geofence: { enabled?: boolean; live?: boolean }): string => {
         if (!geofence.enabled) return '#9e9e9e';
         if (geofence.live) return '#4caf50';
         return '#2196f3';

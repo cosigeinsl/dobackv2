@@ -11,9 +11,9 @@ export interface StabilitySession {
   summary: string;
   startTime?: string;
   endTime?: string;
-  canData?: any[];
-  gpsData?: any[];
-  events?: any[];
+  canData?: unknown[];
+  gpsData?: unknown[];
+  events?: unknown[];
 }
 
 export interface InterpolatedData {
@@ -26,7 +26,7 @@ export interface InterpolatedData {
   latitude: number;
   longitude: number;
   altitude: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface Event {
@@ -36,7 +36,7 @@ export interface Event {
   severity: 'info' | 'warning' | 'critical';
   description: string;
   timestamp: string;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface SessionWithDetails extends StabilitySession {

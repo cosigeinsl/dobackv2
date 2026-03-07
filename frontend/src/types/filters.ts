@@ -146,7 +146,7 @@ export const DEFAULT_FILTER_PRESETS: FilterPreset[] = [
 ];
 
 // ✅ Helper para limitar rangos de fechas a un máximo de días (optimización de rendimiento)
-export const limitDateRange = (dateRange: { start?: string; end?: string }, maxDays: number = 7): { start: string; end: string } => {
+export const limitDateRange = (dateRange: { start?: string; end?: string }, maxDays = 7): { start: string; end: string } => {
     if (!dateRange.start || !dateRange.end) {
         const today = new Date().toISOString().split('T')[0] || '';
         const daysAgo = new Date(Date.now() - maxDays * 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';
@@ -172,14 +172,14 @@ export const limitDateRange = (dateRange: { start?: string; end?: string }, maxD
 };
 
 // Helper para obtener día anterior (ayer)
-const getYesterdayString = (): string => {
+const _getYesterdayString = (): string => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);
     return yesterday.toISOString().split('T')[0] || '';
 };
 
 // Helper para obtener fecha de hace N días
-const getDaysAgoString = (daysAgo: number): string => {
+const _getDaysAgoString = (daysAgo: number): string => {
     const date = new Date();
     date.setDate(date.getDate() - daysAgo);
     return date.toISOString().split('T')[0] || '';
@@ -191,26 +191,35 @@ const getTodayString = (): string => {
 };
 
 // Helper para primer día del mes actual
-const getFirstDayOfMonthString = (): string => {
+const _getFirstDayOfMonthString = (): string => {
     const d = new Date();
     d.setDate(1);
     return d.toISOString().split('T')[0] || '';
 };
 
 // Helper para primer día del año actual
-const getFirstDayOfYearString = (): string => {
+const _getFirstDayOfYearString = (): string => {
     const d = new Date();
     d.setMonth(0);
     d.setDate(1);
     return d.toISOString().split('T')[0] || '';
 };
 
+// Helper para primer día de la semana actual (lunes)
+// getDay(): 0=domingo, 1=lunes, ..., 6=sábado → (getDay() + 6) % 7 = días desde el lunes
+const getFirstDayOfWeekString = (): string => {
+    const d = new Date();
+    const daysFromMonday = (d.getDay() + 6) % 7;
+    d.setDate(d.getDate() - daysFromMonday);
+    return d.toISOString().split('T')[0] || '';
+};
+
 // Filtros por defecto (calculados una vez al cargar el módulo)
-// ✅ Usar "Este Año" por defecto: más datos visibles en Velocidad/Estabilidad (evita "No hay excesos" con rango muy estrecho)
+// ✅ Usar principio de semana actual: cada semana muestra desde el lunes de esa semana
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        start: getFirstDayOfYearString(),
+        start: getFirstDayOfWeekString(),
         end: getTodayString()
     },
     rotativo: 'all',

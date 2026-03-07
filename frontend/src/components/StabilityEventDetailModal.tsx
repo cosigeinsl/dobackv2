@@ -1,6 +1,6 @@
 import React, { useMemo } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
-import { logger } from '../utils/logger';
+import { logger as _logger } from '../utils/logger';
 
 interface StabilityEventDetail {
     id: string;
@@ -141,7 +141,7 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
         }
     };
 
-    const getEventTypeText = (type: string): string => {
+    const _getEventTypeText = (type: string): string => {
         if (!type) return 'Evento Desconocido';
         const typeMap: Record<string, string> = {
             'rollover_risk': 'Riesgo de Vuelco',

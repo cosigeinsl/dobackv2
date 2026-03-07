@@ -12,7 +12,7 @@ interface FilteredPageWrapperProps {
  */
 const FilteredPageWrapper: React.FC<FilteredPageWrapperProps> = ({
     children,
-    showFilters = true // Mantenido para compatibilidad pero no se usa
+    showFilters: _showFilters = true // Mantenido para compatibilidad pero no se usa
 }) => {
     return (
         <div className="relative w-full" style={{ minHeight: 'auto', height: 'auto', margin: 0, padding: 0, backgroundColor: '#ffffff', position: 'relative' }}>
@@ -20,7 +20,7 @@ const FilteredPageWrapper: React.FC<FilteredPageWrapperProps> = ({
             <div
                 className="w-full"
                 style={{
-                    paddingTop: 0, // El padding lo maneja MainLayout con margin-top
+                    paddingTop: 0,
                     backgroundColor: '#ffffff',
                     minHeight: 'auto',
                     height: 'auto',

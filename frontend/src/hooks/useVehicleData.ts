@@ -163,6 +163,7 @@ export const useVehicleStats = (vehicleId: string): UseVehicleStatsReturn => {
                 abortControllerRef.current.abort();
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchStats stable; vehicleId sufficient
     }, [vehicleId]);
 
     return {
@@ -250,6 +251,7 @@ export const useVehicleWithStats = (vehicleId: string): UseVehicleWithStatsRetur
                 abortControllerRef.current.abort();
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchData stable; vehicleId sufficient
     }, [vehicleId]);
 
     return {

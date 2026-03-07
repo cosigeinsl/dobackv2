@@ -216,6 +216,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
         if (activeTab === 1) { // Solo cargar cuando esté en la pestaña de Puntos Negros
             loadHeatmapData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadHeatmapData stable; filter changes sufficient
     }, [selectedVehicle, heatmapEventFilter, heatmapTimeFilter, heatmapParkFilter, activeTab]);
 
     // Cargar datos del dashboard
@@ -365,6 +366,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
             }
         };
         loadDashboardData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicles.length not needed for load
     }, [selectedPeriod, selectedFilter, selectedVehicle, selectedFireStation, selectedVehicles]);
 
     // Función para exportar PDF

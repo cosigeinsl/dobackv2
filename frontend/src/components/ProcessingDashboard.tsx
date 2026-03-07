@@ -228,7 +228,7 @@ const ProcessingDashboard: React.FC = () => {
 
             <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
                 <Tabs value={activeTab} onChange={(_, newValue) => setActiveTab(newValue)}>
-                    {tabs.map((tab, index) => (
+                    {tabs.map((tab, _index) => (
                         <Tab key={tab.label} icon={tab.icon} label={tab.label} />
                     ))}
                 </Tabs>

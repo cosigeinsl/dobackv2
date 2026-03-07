@@ -357,6 +357,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
             });
             return undefined;
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- user/vehicles.length stable for init
     }, [user?.id, user?.organizationId, isAuthenticated, authLoading]);
     
 

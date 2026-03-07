@@ -38,8 +38,7 @@ export default function ObservabilityDashboard() {
         try {
             const response = await apiService.get('/api/observability/metrics');
             if (response.success && response.data) {
-                // Adaptar respuesta según estructura real
-                setMetrics(response.data);
+                setMetrics(response.data as MetricsData);
             }
         } catch (error) {
             logger.error('Error cargando métricas', { error });

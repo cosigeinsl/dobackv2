@@ -130,7 +130,8 @@ const MassUpload: React.FC = () => {
                 });
             }
 
-            const group = groups.get(key)!;
+            const group = groups.get(key);
+            if (!group) return;
             const fileType = fileInfo.type as keyof typeof group.files;
 
             if (fileType in group.files) {

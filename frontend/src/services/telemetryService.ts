@@ -72,18 +72,21 @@ class TelemetryService {
 
   // API Methods
   async getCurrent(vehicleId: number): Promise<TelemetryData> {
-    return await apiService.get<TelemetryData>(`/telemetry/current?vehicle_id=${vehicleId}`);
+    const res = await apiService.get<TelemetryData>(`/telemetry/current?vehicle_id=${vehicleId}`);
+    return (res as { data: TelemetryData }).data;
   }
 
   async getHistory(vehicleId: number, startDate?: Date, endDate?: Date): Promise<TelemetryData[]> {
     const params = new URLSearchParams();
     if (startDate) params.append('start_date', startDate.toISOString());
     if (endDate) params.append('end_date', endDate.toISOString());
-    return await apiService.get<TelemetryData[]>(`/telemetry/history?vehicle_id=${vehicleId}&${params.toString()}`);
+    const res = await apiService.get<TelemetryData[]>(`/telemetry/history?vehicle_id=${vehicleId}&${params.toString()}`);
+    return (res as { data: TelemetryData[] }).data;
   }
 
   async upload(data: Partial<TelemetryData>): Promise<TelemetryData> {
-    return await apiService.post<TelemetryData>('/telemetry/upload', data);
+    const res = await apiService.post<TelemetryData>('/telemetry/upload', data);
+    return (res as { data: TelemetryData }).data;
   }
 }
 

@@ -14,7 +14,7 @@ import { t } from "../../i18n";
 const Header: React.FC = () => {
     const theme = useTheme();
     const [darkMode, setDarkMode] = useState(false);
-    const [notificationCount, setNotificationCount] = useState(3); // Número de notificaciones como ejemplo
+    const [notificationCount, _setNotificationCount] = useState(3); // Número de notificaciones como ejemplo
 
     const toggleDarkMode = () => {
         setDarkMode(!darkMode);

@@ -23,7 +23,7 @@ interface SessionActionsProps {
 export const SessionActions: React.FC<SessionActionsProps> = ({
     selectedSessionId,
     selectedVehicleId,
-    selectedDay,
+    selectedDay: _selectedDay,
     onExportPDF,
     onExportMonthlyPDF,
     generatingPDF = false,

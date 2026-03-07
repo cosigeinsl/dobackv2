@@ -35,7 +35,7 @@ export const ParkKPIWidget: React.FC<ParkKPIWidgetProps> = ({ parkId, token, onP
     const [date, setDate] = useState('');
     const [eventType, setEventType] = useState('');
     const [severity, setSeverity] = useState('');
-    const [filters, setFilters] = useState({ parkId: selectedParkId, date, eventType, severity });
+    const [_filters, setFilters] = useState({ parkId: selectedParkId, date, eventType, severity });
 
     useEffect(() => {
         setFilters({ parkId: selectedParkId, date, eventType, severity });

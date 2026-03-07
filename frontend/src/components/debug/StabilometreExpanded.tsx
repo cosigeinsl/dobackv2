@@ -33,7 +33,7 @@ interface StabilometreExpandedProps {
 
 export const StabilometreExpanded: React.FC<StabilometreExpandedProps> = ({
     state,
-    isPlaying,
+    isPlaying: _isPlaying,
     onMute,
     onToggleMode,
     maxGapMsUsed,

@@ -66,6 +66,7 @@ const DeviceControlPanel: React.FC<DeviceControlPanelProps> = ({ className = '' 
         if (user?.organizationId) {
             loadDeviceData();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- loadDeviceData runs when org changes
     }, [user?.organizationId]);
 
     const handleRefresh = () => {

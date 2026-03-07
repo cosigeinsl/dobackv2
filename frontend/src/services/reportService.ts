@@ -57,7 +57,7 @@ class ReportService {
     /**
      * Obtiene lista paginada de reportes
      */
-    async getReports(page: number = 1, limit: number = 20): Promise<ReportsResponse> {
+    async getReports(page = 1, limit = 20): Promise<ReportsResponse> {
         try {
             const headers = await this.getAuthHeaders();
             const url = `${this.baseURL}${this.basePath}/history?page=${page}&limit=${limit}`;
@@ -108,7 +108,7 @@ class ReportService {
                 id: backendData.id,
                 organizationId: backendData.orgId,
                 requestedById: backendData.createdBy,
-                filePath: null,
+                filePath: '',
                 sizeBytes: 0,
                 params: backendData.input,
                 status: backendData.status === 'pending' ? 'PENDING' :

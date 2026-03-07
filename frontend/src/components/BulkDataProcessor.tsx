@@ -132,7 +132,7 @@ const BulkDataProcessor: React.FC = () => {
         }
     };
 
-    const getFileTypeColor = (type: string) => {
+    const _getFileTypeColor = (type: string) => {
         switch (type) {
             case 'CAN': return 'primary';
             case 'GPS': return 'success';

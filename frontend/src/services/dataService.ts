@@ -212,19 +212,21 @@ export class DataService {
     public async getMockVehicles(): Promise<Vehicle[]> {
         return [
             {
-                id: 1,
+                id: '1',
                 name: 'Vehículo de Prueba 1',
+                plate: '',
                 model: 'Modelo A',
                 brand: 'Marca X',
-                type: 'TRUCK',
+                type: 'truck',
                 status: 'ACTIVE'
             },
             {
-                id: 2,
+                id: '2',
                 name: 'Vehículo de Prueba 2',
+                plate: '',
                 model: 'Modelo B',
                 brand: 'Marca Y',
-                type: 'VAN',
+                type: 'van',
                 status: 'ACTIVE'
             }
         ];

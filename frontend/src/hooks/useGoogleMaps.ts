@@ -85,7 +85,7 @@ export function useGeocodingReverse(
         // Verificar cache
         if (cacheResults && cacheRef.current.has(key)) {
             setState({
-                result: cacheRef.current.get(key)!,
+                result: cacheRef.current.get(key) ?? null,
                 loading: false,
                 error: null,
             });
@@ -111,13 +111,13 @@ export function useGeocodingReverse(
                         error: null,
                     });
                 }
-            } catch (error: any) {
+            } catch (error: unknown) {
                 if (!cancelled) {
                     logger.error('useGeocodingReverse: Error', { lat, lng, error });
                     setState({
                         result: null,
                         loading: false,
-                        error: error as Error,
+                        error: error instanceof Error ? error : new Error(String(error)),
                     });
                 }
             }
@@ -172,12 +172,12 @@ export function useRoute(
                 loading: false,
                 error: null,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('useRoute: Error', { error });
             setState({
                 route: null,
                 loading: false,
-                error: error as Error,
+                error: error instanceof Error ? error : new Error(String(error)),
             });
         }
     }, [originLat, originLng, destLat, destLng, enabled]);
@@ -223,12 +223,12 @@ export function useSnapToRoads(
                 loading: false,
                 error: null,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('useSnapToRoads: Error', { error });
             setState({
                 snappedPoints: [],
                 loading: false,
-                error: error as Error,
+                error: error instanceof Error ? error : new Error(String(error)),
             });
         }
     }, [path, interpolate, enabled]);
@@ -274,12 +274,12 @@ export function useElevationProfile(
                 loading: false,
                 error: null,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('useElevationProfile: Error', { error });
             setState({
                 profile: null,
                 loading: false,
-                error: error as Error,
+                error: error instanceof Error ? error : new Error(String(error)),
             });
         }
     }, [path, samples, enabled]);
@@ -333,12 +333,12 @@ export function useNearbyPlaces(
                 loading: false,
                 error: null,
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('useNearbyPlaces: Error', { error });
             setState({
                 places: [],
                 loading: false,
-                error: error as Error,
+                error: error instanceof Error ? error : new Error(String(error)),
             });
         }
     }, [lat, lng, radius, types, enabled]);
@@ -347,6 +347,7 @@ export function useNearbyPlaces(
         if (enabled && lat !== null && lng !== null) {
             searchNearby();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- JSON.stringify(types) for stable comparison
     }, [lat, lng, radius, JSON.stringify(types), enabled, searchNearby]);
     
     return { ...state, refetch: searchNearby };

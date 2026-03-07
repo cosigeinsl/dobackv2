@@ -1,7 +1,8 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
+import { authService } from '../../services/auth';
 import { vehicleService } from '../../services/vehicles';
 import { Vehicle } from '../../types';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface VehicleState {
     vehicles: Vehicle[];
@@ -20,35 +21,41 @@ const initialState: VehicleState = {
 export const fetchVehicles = createAsyncThunk(
     'vehicles/fetchAll',
     async () => {
-        return await vehicleService.getAll();
+        const token = authService.getToken() || '';
+        const data = await vehicleService.getAllVehicles(token);
+        return Array.isArray(data) ? data : (data as { data?: Vehicle[] })?.data ?? [];
     }
 );
 
 export const fetchVehicleById = createAsyncThunk(
     'vehicles/fetchById',
     async (id: number) => {
-        return await vehicleService.getById(id);
+        const token = authService.getToken() || '';
+        return await vehicleService.getVehicleById(String(id), token) as Vehicle;
     }
 );
 
 export const createVehicle = createAsyncThunk(
     'vehicles/create',
     async (data: Omit<Vehicle, 'id' | 'createdAt' | 'updatedAt'>) => {
-        return await vehicleService.create(data);
+        const token = authService.getToken() || '';
+        return await vehicleService.createVehicle(data as Parameters<typeof vehicleService.createVehicle>[0], token) as Vehicle;
     }
 );
 
 export const updateVehicle = createAsyncThunk(
     'vehicles/update',
     async ({ id, data }: { id: number; data: Partial<Vehicle> }) => {
-        return await vehicleService.update(id, data);
+        const token = authService.getToken() || '';
+        return await vehicleService.updateVehicle(String(id), data, token) as Vehicle;
     }
 );
 
 export const deleteVehicle = createAsyncThunk(
     'vehicles/delete',
     async (id: number) => {
-        await vehicleService.delete(id);
+        const token = authService.getToken() || '';
+        await vehicleService.deleteVehicle(String(id), token);
         return id;
     }
 );

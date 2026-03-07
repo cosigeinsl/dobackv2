@@ -73,7 +73,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
     currentPage
 }) => {
     const location = useLocation();
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const { exportPDF, isExporting, setIsExporting } = usePDFExportContext();
     const { setOptions: setExportOptions } = usePDFExportOptions();
 

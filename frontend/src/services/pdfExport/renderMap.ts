@@ -24,7 +24,7 @@ export function renderMapFallback(
     theme: PDFTheme
 ): number {
     const fallbackHeight = 60;
-    const { colors, getMapTypeLabel } = theme;
+    const { colors: _colors, getMapTypeLabel } = theme;
 
     pdf.setFillColor(248, 250, 252);
     pdf.setDrawColor(203, 213, 225);

@@ -38,15 +38,15 @@ interface StabilometreHUDProps {
 
 export const StabilometreHUD = React.memo<StabilometreHUDProps>(({
     state,
-    isPlaying,
+    isPlaying: _isPlaying,
     onMute,
-    maxGapMsUsed,
+    maxGapMsUsed: _maxGapMsUsed,
     enabled,
     muted,
     onToggleEnabled,
-    hasStabilityEvent = false,
-    onToggleExpanded,
-    siHistory = [],
+    hasStabilityEvent: _hasStabilityEvent = false,
+    onToggleExpanded: _onToggleExpanded,
+    siHistory: _siHistory = [],
     // ✅ NUEVO: Dirección y aceleración lateral
     turnDirection = 'recto',
     lateralAccel = 0

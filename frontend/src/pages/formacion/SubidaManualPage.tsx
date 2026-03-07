@@ -26,6 +26,8 @@ import Step from '@mui/material/Step';
 import StepLabel from '@mui/material/StepLabel';
 import Stepper from '@mui/material/Stepper';
 import { styled } from '@mui/material/styles';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { useEffect, useState, type ReactNode } from 'react';
@@ -113,6 +115,8 @@ const LinearProgress = ({ value }: { value: number }) => (
 );
 
 export const SubidaManualPage = () => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const [activeStep, setActiveStep] = useState(0);
     const [selectedVehicle, setSelectedVehicle] = useState<string>('');
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -214,7 +218,7 @@ export const SubidaManualPage = () => {
             const response = await apiService.post('/api/vehicles', vehicleData);
 
             if (response.success && response.data) {
-                const newVehicle = response.data;
+                const newVehicle = response.data as Vehicle;
                 setVehicles(prev => [...prev, newVehicle]);
                 setSelectedVehicle(newVehicle.id);
                 localStorage.setItem('selectedVehicle', newVehicle.id);
@@ -331,7 +335,12 @@ export const SubidaManualPage = () => {
                 }}
             >
                 <CardContent sx={{ p: { xs: 3, md: 4 } }}>
-                    <Stepper activeStep={activeStep} alternativeLabel sx={{ mb: 4 }}>
+                    <Stepper
+                        activeStep={activeStep}
+                        orientation={isMobile ? 'vertical' : 'horizontal'}
+                        alternativeLabel={!isMobile}
+                        sx={{ mb: 4 }}
+                    >
                         {steps.map((label) => (
                             <Step key={label}>
                                 <StepLabel>{label}</StepLabel>
@@ -450,6 +459,7 @@ export const SubidaManualPage = () => {
                                                         startIcon={<CloudUploadIcon />}
                                                         fullWidth
                                                         sx={{
+                                                            minHeight: { xs: 44, md: 36 },
                                                             borderColor: fileSelection.color,
                                                             color: fileSelection.color,
                                                             '&:hover': {
@@ -491,7 +501,7 @@ export const SubidaManualPage = () => {
                                     onClick={handleUpload}
                                     disabled={!canUpload}
                                     startIcon={<CloudUploadIcon />}
-                                    sx={{ minWidth: 200 }}
+                                    sx={{ minWidth: { xs: '100%', md: 200 }, minHeight: 44 }}
                                 >
                                     {loading ? 'Subiendo...' : 'Subir archivos'}
                                 </Button>
@@ -551,7 +561,7 @@ export const SubidaManualPage = () => {
                             <Button
                                 variant="outlined"
                                 onClick={handleBack}
-                                sx={{ mt: 3 }}
+                                sx={{ mt: 3, minHeight: 44 }}
                             >
                                 Volver
                             </Button>
@@ -608,14 +618,15 @@ export const SubidaManualPage = () => {
                         </FormControl>
                     </Box>
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setShowCreateVehicle(false)} disabled={creatingVehicle}>
+                <DialogActions sx={{ px: 2, pb: 2 }}>
+                    <Button onClick={() => setShowCreateVehicle(false)} disabled={creatingVehicle} sx={{ minHeight: 44 }}>
                         Cancelar
                     </Button>
                     <Button
                         onClick={handleCreateVehicle}
                         variant="contained"
                         disabled={creatingVehicle || !newVehicleData.name.trim()}
+                        sx={{ minHeight: 44 }}
                     >
                         {creatingVehicle ? 'Creando...' : 'Crear'}
                     </Button>

@@ -66,7 +66,7 @@ const STABILITY_PATH_TO_TAB: Record<string, number> = {
 
 const StabilityChart = lazy(() => import('../components/StabilityChart'));
 const GPSMap = lazy(() => import('../components/GPSMap'));
-const StabilityChartsPanel = lazy(() => import('../components/stability/StabilityChartsPanel'));
+const StabilityChartsPanel = lazy(() => import('../components/stability/StabilityChartsPanel').then(m => ({ default: m.StabilityChartsPanel })));
 
 // Componentes styled
 const MainContainer = styled(Box)(({ theme }) => ({
@@ -311,31 +311,7 @@ const UnifiedEstabilidad: React.FC = () => {
         };
     }, [stabilityData, criticalEvents, acknowledgedEvents]);
 
-    // Efectos
-    useEffect(() => {
-        if (!isAuthenticated) {
-            navigate('/login');
-        }
-    }, [isAuthenticated, navigate]);
-
-    useEffect(() => {
-        loadVehicles();
-    }, [loadVehicles]);
-
-    useEffect(() => {
-        if (selectedVehicle && selectedVehicle !== '') {
-            // Los IDs de vehículos son strings, no necesitamos convertirlos a número
-            loadSessions(selectedVehicle);
-        }
-    }, [selectedVehicle, loadSessions]);
-
-    useEffect(() => {
-        if (selectedSession) {
-            loadSessionData(selectedSession);
-        }
-    }, [selectedSession, loadSessionData]);
-
-    // Funciones
+    // Funciones (declaradas antes de los efectos que las usan)
     const loadVehicles = useCallback(async () => {
         try {
             const response = await apiService.get<{ success: boolean; data: VehicleType[] }>('/api/vehicles');
@@ -400,6 +376,29 @@ const UnifiedEstabilidad: React.FC = () => {
             setLoadingSessions(false);
         }
     }, []);
+
+    // Efectos
+    useEffect(() => {
+        if (!isAuthenticated) {
+            navigate('/login');
+        }
+    }, [isAuthenticated, navigate]);
+
+    useEffect(() => {
+        loadVehicles();
+    }, [loadVehicles]);
+
+    useEffect(() => {
+        if (selectedVehicle && selectedVehicle !== '') {
+            loadSessions(selectedVehicle);
+        }
+    }, [selectedVehicle, loadSessions]);
+
+    useEffect(() => {
+        if (selectedSession) {
+            loadSessionData(selectedSession);
+        }
+    }, [selectedSession, loadSessionData]);
 
     const handleVehicleChange = (vehicleId: string) => {
         setSelectedVehicle(vehicleId);
@@ -855,7 +854,7 @@ const UnifiedEstabilidad: React.FC = () => {
                                                             Sesión {session.id.slice(-4)}
                                                         </Typography>
                                                         <Typography variant="body2" color="text.secondary">
-                                                            {(session.startTime || session.startedAt) ? new Date(session.startTime || session.startedAt).toLocaleString() : 'Sin fecha'}
+                                                            {(session.startTime ?? session.startedAt) ? new Date((session.startTime ?? session.startedAt) as string).toLocaleString() : 'Sin fecha'}
                                                         </Typography>
                                                     </CardContent>
                                                 </Card>

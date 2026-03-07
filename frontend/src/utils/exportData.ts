@@ -34,7 +34,7 @@ const exportToCSV = () => {
             point.time,
             point.timestamp,
             phase,
-            point.speed.toFixed(2),
+            (point.speed ?? 0).toFixed(2),
             point.ax.toFixed(3),
             point.ay.toFixed(3),
             point.az.toFixed(3),

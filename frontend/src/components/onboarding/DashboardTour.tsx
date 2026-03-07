@@ -5,7 +5,7 @@
 
 import { driver, type DriveStep } from 'driver.js';
 import 'driver.js/dist/driver.css';
-import React, { useCallback } from 'react';
+import { useCallback } from 'react';
 import { logger } from '../../utils/logger';
 
 const TOUR_STORAGE_KEY = 'dobacksoft_dashboard_tour_completed';

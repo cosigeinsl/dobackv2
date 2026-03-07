@@ -69,7 +69,7 @@ export const GeofenceMapManager: React.FC = () => {
     const [mapError, setMapError] = useState<string | null>(null);
     const [selectedGeofence, setSelectedGeofence] = useState<Geofence | null>(null);
     const [showForm, setShowForm] = useState(false);
-    const [drawingMode, setDrawingMode] = useState<'POLYGON' | 'CIRCLE' | 'RECTANGLE' | null>(null);
+    const [_drawingMode, _setDrawingMode] = useState<'POLYGON' | 'CIRCLE' | 'RECTANGLE' | null>(null);
     const [currentLayer, setCurrentLayer] = useState<L.Layer | null>(null);
 
     // Form data
@@ -212,6 +212,7 @@ export const GeofenceMapManager: React.FC = () => {
                 mapInstanceRef.current = null;
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- madridCenter constant
     }, []);
 
     // Cargar geocercas existentes en el mapa

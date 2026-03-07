@@ -527,6 +527,15 @@ Write-Host "  Ver logs: Abrir archivos en logs/" -ForegroundColor Gray
 Write-Host "  Reiniciar: Ejecutar .\iniciar.ps1 nuevamente" -ForegroundColor Gray
 Write-Host "  Backend con watch (reinicio al guardar): en backend ejecutar npm run dev:watch" -ForegroundColor Gray
 Write-Host ""
+Write-Host "EXPLORADOR DE ARCHIVOS (Cursor/VS Code):" -ForegroundColor Yellow
+Write-Host "  El script elimina cachés (dist, .vite, .ts-node-dev). Si no ves los cambios" -ForegroundColor Gray
+Write-Host "  en el explorador, presiona F5 en el panel de archivos o Ctrl+Shift+E y F5" -ForegroundColor Gray
+Write-Host ""
+
+# Marcador para que el IDE detecte cambios y refresque el árbol de archivos
+$refreshMarker = Join-Path $projectRoot ".iniciar.lastrun"
+Set-Content -Path $refreshMarker -Value (Get-Date -Format "o") -Force -ErrorAction SilentlyContinue
+Write-Host ""
 
 if ($backendReady -and $frontendReady) {
     Write-Host "✅ Listo para usar!" -ForegroundColor Green

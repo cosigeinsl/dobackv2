@@ -1,6 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { api } from '../services/api';
-import { StabilityApiResponse } from '../types/stability';
+import { StabilityApiResponse as _StabilityApiResponse } from '../types/stability';
 import { logger } from '../utils/logger';
 
 interface StabilityUploadParams {

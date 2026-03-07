@@ -110,8 +110,8 @@ interface SessionStabilityData {
 }
 
 /** Tipos esperados por OperationalTimelinePlayer para evitar unknown[] */
-type TimelineSegment = { clave: number; nombre: string; startTime: string; endTime: string; duracionSegundos: number; startIdx?: number; endIdx?: number; anchorIdx?: number; labelHuman?: string };
-type TimelineStabilityEvent = { id?: string; timestamp: string; tipo: string; severidad: string; si?: number; anchorIdx?: number; turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto'; lateralAccel?: number; longitudinalAccel?: number; verticalAccel?: number };
+type _TimelineSegment = { clave: number; nombre: string; startTime: string; endTime: string; duracionSegundos: number; startIdx?: number; endIdx?: number; anchorIdx?: number; labelHuman?: string };
+type _TimelineStabilityEvent = { id?: string; timestamp: string; tipo: string; severidad: string; si?: number; anchorIdx?: number; turnDirection?: 'derecha' | 'izquierda' | 'frontal' | 'recto'; lateralAccel?: number; longitudinalAccel?: number; verticalAccel?: number };
 
 export const ComparisonPage: React.FC = () => {
     const navigate = useNavigate();
@@ -281,7 +281,7 @@ export const ComparisonPage: React.FC = () => {
             }
 
             const options = getOptions();
-            const safe = (value: any, fallback: string = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
+            const safe = (value: any, fallback = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
 
             const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
                 const metrics = timelineData?.officialMetrics || {};
@@ -517,6 +517,7 @@ export const ComparisonPage: React.FC = () => {
                 });
             }
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionA/B/timeline lengths in canRender*; avoid loops
     }, [bothSessionsReady, primaryLoading, comparisonLoading, canRenderMap, canRenderSessions]);
 
     // Callbacks para cambios de currentIdx
@@ -657,7 +658,7 @@ export const ComparisonPage: React.FC = () => {
                         edge="start"
                         color="inherit"
                         onClick={() => navigate(-1)}
-                        sx={{ mr: 1, flexShrink: 0 }}
+                        sx={{ mr: 1, flexShrink: 0, minWidth: 44, minHeight: 44 }}
                         size="small"
                         aria-label="Volver atrás"
                     >
@@ -696,6 +697,7 @@ export const ComparisonPage: React.FC = () => {
                                     py: 0.25,
                                     flexShrink: 0,
                                     minWidth: 'auto',
+                                    minHeight: 44,
                                     px: 1,
                                     ml: 1
                                 }}
@@ -872,23 +874,23 @@ export const ComparisonPage: React.FC = () => {
                                 {canRenderMap && primaryTimelineData && comparisonTimelineData ? (
                                     <SharedRouteMap
                                         rutaA={{
-                                            puntos: (primaryTimelineData.ruta?.puntos ?? []) as Array<{ lat: number; lon: number; timestamp: string; speed?: number | null }>,
-                                            eventosEstabilidad: (primaryTimelineData.ruta?.eventosEstabilidad ?? []) as Array<{ lat: number; lon: number; timestamp: string; tipo: string; severidad: string; anchorIdx?: number }>,
-                                            eventosVelocidad: (primaryTimelineData.ruta?.eventosVelocidad ?? []) as Array<{ lat: number; lon: number; timestamp: string; velocidad: number; limite: number; exceso: number; anchorIdx?: number }>,
-                                            eventosGeocerca: (primaryTimelineData.ruta?.eventosGeocerca ?? []) as Array<{ geofenceId: string; geofenceName?: string; type: 'ENTER' | 'EXIT'; lat: number; lon: number; timestamp: string; anchorIdx?: number }>,
-                                            geocercas: (primaryTimelineData.ruta?.geocercas ?? primaryTimelineData.geofences ?? []) as Array<{ id: string; name: string; polygon?: [number, number][]; color?: string; type?: string }>,
+                                            puntos: (primaryTimelineData.ruta?.puntos ?? []) as any,
+                                            eventosEstabilidad: (primaryTimelineData.ruta?.eventosEstabilidad ?? []) as any,
+                                            eventosVelocidad: (primaryTimelineData.ruta?.eventosVelocidad ?? []) as any,
+                                            eventosGeocerca: (primaryTimelineData.ruta?.eventosGeocerca ?? []) as any,
+                                            geocercas: (primaryTimelineData.ruta?.geocercas ?? primaryTimelineData.geofences ?? []) as any,
                                             bounds: primaryTimelineData.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
                                         }}
                                         rutaB={{
-                                            puntos: (comparisonTimelineData.ruta?.puntos ?? []) as Array<{ lat: number; lon: number; timestamp: string; speed?: number | null }>,
-                                            eventosEstabilidad: (comparisonTimelineData.ruta?.eventosEstabilidad ?? []) as Array<{ lat: number; lon: number; timestamp: string; tipo: string; severidad: string; anchorIdx?: number }>,
-                                            eventosVelocidad: (comparisonTimelineData.ruta?.eventosVelocidad ?? []) as Array<{ lat: number; lon: number; timestamp: string; velocidad: number; limite: number; exceso: number; anchorIdx?: number }>,
-                                            eventosGeocerca: (comparisonTimelineData.ruta?.eventosGeocerca ?? []) as Array<{ geofenceId: string; geofenceName?: string; type: 'ENTER' | 'EXIT'; lat: number; lon: number; timestamp: string; anchorIdx?: number }>,
-                                            geocercas: (comparisonTimelineData.ruta?.geocercas ?? comparisonTimelineData.geofences ?? []) as Array<{ id: string; name: string; polygon?: [number, number][]; color?: string; type?: string }>,
+                                            puntos: (comparisonTimelineData.ruta?.puntos ?? []) as any,
+                                            eventosEstabilidad: (comparisonTimelineData.ruta?.eventosEstabilidad ?? []) as any,
+                                            eventosVelocidad: (comparisonTimelineData.ruta?.eventosVelocidad ?? []) as any,
+                                            eventosGeocerca: (comparisonTimelineData.ruta?.eventosGeocerca ?? []) as any,
+                                            geocercas: (comparisonTimelineData.ruta?.geocercas ?? comparisonTimelineData.geofences ?? []) as any,
                                             bounds: comparisonTimelineData.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 }
                                         }}
-                                        timelineA={(primaryTimelineData.timeline ?? []) as Array<{ lat: number; lon: number; timestamp: string; speed?: number | null }>}
-                                        timelineB={(comparisonTimelineData.timeline ?? []) as Array<{ lat: number; lon: number; timestamp: string; speed?: number | null }>}
+                                        timelineA={(primaryTimelineData.timeline ?? []) as any}
+                                        timelineB={(comparisonTimelineData.timeline ?? []) as any}
                                         currentIdxA={currentIdxA}
                                         currentIdxB={currentIdxB}
                                     />
@@ -929,7 +931,7 @@ export const ComparisonPage: React.FC = () => {
                                                     enabled={stabilometreSettings.enabled}
                                                     muted={stabilometreSettings.muted}
                                                     onToggleEnabled={toggleEnabled}
-                                                    hasStabilityEvent={!!(primaryTimelineData?.timeline?.[currentIdxA]?.stability)}
+                                                    hasStabilityEvent={!!(primaryTimelineData?.timeline?.[currentIdxA] && (primaryTimelineData.timeline[currentIdxA] as any).stability)}
                                                 />
                                             </Box>
                                         )}
@@ -951,21 +953,21 @@ export const ComparisonPage: React.FC = () => {
                                                 <OperationalTimelinePlayer
                                                     ref={playerARef}
                                                     hideMap={true}
-                                                    timeline={primaryTimelineData.timeline || []}
-                                                    siSeries={primaryTimelineData.siSeries || []}
+                                                    timeline={(primaryTimelineData.timeline || []) as any}
+                                                    siSeries={(primaryTimelineData.siSeries || []) as any}
                                                     maxGapMsUsed={primaryTimelineData.maxGapMsUsed}
-                                                    officialMetrics={primaryTimelineData.officialMetrics}
-                                                    segments={(primaryTimelineData.segments || []) as TimelineSegment[]}
-                                                    stabilityEvents={(primaryTimelineData.stabilityEvents || []) as TimelineStabilityEvent[]}
-                                                    speedViolations={primaryTimelineData.speedViolations || []}
-                                                    geofenceEvents={primaryTimelineData.geofenceEvents || []}
-                                                    geofences={primaryTimelineData.geofences || []}
+                                                    officialMetrics={primaryTimelineData.officialMetrics as any}
+                                                    segments={(primaryTimelineData.segments || []) as any}
+                                                    stabilityEvents={(primaryTimelineData.stabilityEvents || []) as any}
+                                                    speedViolations={(primaryTimelineData.speedViolations || []) as any}
+                                                    geofenceEvents={(primaryTimelineData.geofenceEvents || []) as any}
+                                                    geofences={(primaryTimelineData.geofences || primaryTimelineData.ruta?.geocercas || []) as any}
                                                     ruta={{
-                                                        puntos: primaryTimelineData.ruta?.puntos || [],
-                                                        eventosEstabilidad: primaryTimelineData.ruta?.eventosEstabilidad || [],
-                                                        eventosVelocidad: primaryTimelineData.ruta?.eventosVelocidad || [],
-                                                        eventosGeocerca: primaryTimelineData.ruta?.eventosGeocerca || [],
-                                                        geocercas: primaryTimelineData.ruta?.geocercas || primaryTimelineData.geofences || [],
+                                                        puntos: (primaryTimelineData.ruta?.puntos || []) as any,
+                                                        eventosEstabilidad: (primaryTimelineData.ruta?.eventosEstabilidad || []) as any,
+                                                        eventosVelocidad: (primaryTimelineData.ruta?.eventosVelocidad || []) as any,
+                                                        eventosGeocerca: (primaryTimelineData.ruta?.eventosGeocerca || []) as any,
+                                                        geocercas: (primaryTimelineData.ruta?.geocercas || primaryTimelineData.geofences || []) as any,
                                                         bounds: primaryTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                                                     }}
                                                     onCurrentIdxChange={handleCurrentIdxChangeA}
@@ -1001,7 +1003,7 @@ export const ComparisonPage: React.FC = () => {
                                                     enabled={stabilometreSettings.enabled}
                                                     muted={stabilometreSettings.muted}
                                                     onToggleEnabled={toggleEnabled}
-                                                    hasStabilityEvent={!!(comparisonTimelineData?.timeline?.[currentIdxB]?.stability)}
+                                                    hasStabilityEvent={!!(comparisonTimelineData?.timeline?.[currentIdxB] && (comparisonTimelineData.timeline[currentIdxB] as any).stability)}
                                                 />
                                             </Box>
                                         )}
@@ -1023,21 +1025,21 @@ export const ComparisonPage: React.FC = () => {
                                                 <OperationalTimelinePlayer
                                                     ref={playerBRef}
                                                     hideMap={true}
-                                                    timeline={comparisonTimelineData.timeline || []}
-                                                    siSeries={comparisonTimelineData.siSeries || []}
+                                                    timeline={(comparisonTimelineData.timeline || []) as any}
+                                                    siSeries={(comparisonTimelineData.siSeries || []) as any}
                                                     maxGapMsUsed={comparisonTimelineData.maxGapMsUsed}
-                                                    officialMetrics={comparisonTimelineData.officialMetrics}
-                                                    segments={(comparisonTimelineData.segments || []) as TimelineSegment[]}
-                                                    stabilityEvents={(comparisonTimelineData.stabilityEvents || []) as TimelineStabilityEvent[]}
-                                                    speedViolations={comparisonTimelineData.speedViolations || []}
-                                                    geofenceEvents={comparisonTimelineData.geofenceEvents || []}
-                                                    geofences={comparisonTimelineData.geofences || []}
+                                                    officialMetrics={comparisonTimelineData.officialMetrics as any}
+                                                    segments={(comparisonTimelineData.segments || []) as any}
+                                                    stabilityEvents={(comparisonTimelineData.stabilityEvents || []) as any}
+                                                    speedViolations={(comparisonTimelineData.speedViolations || []) as any}
+                                                    geofenceEvents={(comparisonTimelineData.geofenceEvents || []) as any}
+                                                    geofences={(comparisonTimelineData.geofences || []) as any}
                                                     ruta={{
-                                                        puntos: comparisonTimelineData.ruta?.puntos || [],
-                                                        eventosEstabilidad: comparisonTimelineData.ruta?.eventosEstabilidad || [],
-                                                        eventosVelocidad: comparisonTimelineData.ruta?.eventosVelocidad || [],
-                                                        eventosGeocerca: comparisonTimelineData.ruta?.eventosGeocerca || [],
-                                                        geocercas: comparisonTimelineData.ruta?.geocercas || comparisonTimelineData.geofences || [],
+                                                        puntos: (comparisonTimelineData.ruta?.puntos || []) as any,
+                                                        eventosEstabilidad: (comparisonTimelineData.ruta?.eventosEstabilidad || []) as any,
+                                                        eventosVelocidad: (comparisonTimelineData.ruta?.eventosVelocidad || []) as any,
+                                                        eventosGeocerca: (comparisonTimelineData.ruta?.eventosGeocerca || []) as any,
+                                                        geocercas: (comparisonTimelineData.ruta?.geocercas || comparisonTimelineData.geofences || []) as any,
                                                         bounds: comparisonTimelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                                                     }}
                                                     onCurrentIdxChange={handleCurrentIdxChangeB}

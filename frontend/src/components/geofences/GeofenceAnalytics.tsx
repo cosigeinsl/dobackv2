@@ -58,6 +58,7 @@ export const GeofenceAnalytics: React.FC = () => {
 
     useEffect(() => {
         fetchStats();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init
     }, []);
 
     const fetchStats = async () => {

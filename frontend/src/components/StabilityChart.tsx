@@ -48,7 +48,7 @@ const StabilityChart = forwardRef<Chart<'line'>, StabilityChartProps>(({
     onHover,
     handleVariableChange,
     onZoomChange,
-    initialZoom
+    initialZoom: _initialZoom
 }, ref) => {
     const [hoveredIndex, setHoveredIndex] = useState<number | null>(null);
     const chartRef = useRef<Chart<'line'> | null>(null);
@@ -117,7 +117,7 @@ const StabilityChart = forwardRef<Chart<'line'>, StabilityChartProps>(({
                     color: 'rgba(0, 0, 0, 0.7)',
                     boxWidth: 12,
                     boxHeight: 12,
-                    generateLabels: (chart: any) => {
+                    generateLabels: (_chart: any) => {
                         return variableGroups.flatMap(group =>
                             group.variables.map(variable => {
                                 const isSelected = selectedVariables[variable.key as keyof StabilityDataPoint];
@@ -144,7 +144,7 @@ const StabilityChart = forwardRef<Chart<'line'>, StabilityChartProps>(({
                         );
                     }
                 },
-                onClick: (e: any, legendItem: any, legend: any) => {
+                onClick: (e: any, legendItem: any, _legend: any) => {
                     const allVariables = variableGroups.flatMap(g => g.variables);
                     const variableKey = allVariables[legendItem.index || 0]?.key as keyof StabilityDataPoint;
 
@@ -219,6 +219,7 @@ const StabilityChart = forwardRef<Chart<'line'>, StabilityChartProps>(({
                 suggestedMax: 1
             }
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- onHover stable; parent wraps in useCallback
     }), [downsampledData, selectedVariables, handleVariableChange, variableGroups, hoveredIndex]);
 
     const resetZoom = () => {

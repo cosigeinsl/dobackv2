@@ -125,14 +125,14 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const MaintenanceManager: React.FC = () => {
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados principales
     const [maintenanceTasks, setMaintenanceTasks] = useState<MaintenanceTask[]>([]);
     const [maintenanceSchedules, setMaintenanceSchedules] = useState<MaintenanceSchedule[]>([]);
     const [maintenanceStats, setMaintenanceStats] = useState<MaintenanceStats | null>(null);
-    const [realStats, setRealStats] = useState<any>(null);
+    const [_realStats, setRealStats] = useState<any>(null);
 
     // Estados de carga y errores
     const [loading, setLoading] = useState(false);
@@ -140,10 +140,10 @@ const MaintenanceManager: React.FC = () => {
     const [success, setSuccess] = useState<string | null>(null);
 
     // Estados para formularios
-    const [showTaskDialog, setShowTaskDialog] = useState(false);
-    const [showScheduleDialog, setShowScheduleDialog] = useState(false);
-    const [editingTask, setEditingTask] = useState<MaintenanceTask | null>(null);
-    const [editingSchedule, setEditingSchedule] = useState<MaintenanceSchedule | null>(null);
+    const [_showTaskDialog, setShowTaskDialog] = useState(false);
+    const [_showScheduleDialog, setShowScheduleDialog] = useState(false);
+    const [_editingTask, setEditingTask] = useState<MaintenanceTask | null>(null);
+    const [_editingSchedule, _setEditingSchedule] = useState<MaintenanceSchedule | null>(null);
 
     // Estados para filtros
     const [searchTerm, setSearchTerm] = useState('');

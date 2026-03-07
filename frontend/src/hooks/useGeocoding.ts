@@ -46,7 +46,7 @@ export const useGeocoding = (
 
         // Verificar caché primero
         if (addressCache.has(key)) {
-            const cached = addressCache.get(key)!;
+            const cached = addressCache.get(key) ?? null;
             setAddress(cached || null);
             setLoading(false);
             return;
@@ -73,7 +73,7 @@ export const useGeocoding = (
             lastRequestTime = Date.now();
 
             // Función de reintento con backoff exponencial
-            const attemptGeocoding = async (retryCount: number = 0): Promise<void> => {
+            const attemptGeocoding = async (retryCount = 0): Promise<void> => {
                 if (cancelled) return;
 
                 try {
@@ -111,9 +111,9 @@ export const useGeocoding = (
                     setLoading(false);
                     pendingRequests.delete(key);
 
-                } catch (error: any) {
+                } catch (error: unknown) {
                     if (cancelled) return;
-
+                    const errMsg = error instanceof Error ? error.message : String(error);
                     // Si aún tenemos reintentos disponibles, reintentar
                     if (retryCount < MAX_RETRIES) {
                         const retryDelay = Math.min(
@@ -121,7 +121,7 @@ export const useGeocoding = (
                             MAX_RETRY_DELAY
                         );
 
-                        logger.warn(`Error en geocodificación inversa (intento ${retryCount + 1}/${MAX_RETRIES + 1}), reintentando en ${retryDelay}ms:`, error.message);
+                        logger.warn(`Error en geocodificación inversa (intento ${retryCount + 1}/${MAX_RETRIES + 1}), reintentando en ${retryDelay}ms:`, errMsg);
 
                         // Esperar antes de reintentar
                         await new Promise(resolve => setTimeout(resolve, retryDelay));
@@ -130,7 +130,7 @@ export const useGeocoding = (
                         return attemptGeocoding(retryCount + 1);
                     } else {
                         // Se agotaron los reintentos, usar fallback
-                        logger.warn(`Error en geocodificación inversa después de ${MAX_RETRIES + 1} intentos, usando fallback:`, error.message);
+                        logger.warn(`Error en geocodificación inversa después de ${MAX_RETRIES + 1} intentos, usando fallback:`, errMsg);
                         const fallback = fallbackToCoords ? `${numLat.toFixed(4)}, ${numLon.toFixed(4)}` : null;
                         addressCache.set(key, fallback || '');
                         setAddress(fallback);
@@ -191,7 +191,7 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
 
                 // Verificar caché
                 if (addressCache.has(key)) {
-                    const cached = addressCache.get(key)!;
+                    const cached = addressCache.get(key) ?? undefined;
                     if (cached) {
                         newAddresses.set(coord.id, cached);
                     }
@@ -199,7 +199,7 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
                 }
 
                 // Función de reintento con backoff exponencial para múltiples coordenadas
-                const attemptGeocoding = async (retryCount: number = 0): Promise<void> => {
+                const attemptGeocoding = async (retryCount = 0): Promise<void> => {
                     if (cancelled) return;
 
                     try {
@@ -232,9 +232,9 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
                         } else {
                             throw new Error(`HTTP ${response.status}`);
                         }
-                    } catch (error: any) {
+                    } catch (error: unknown) {
                         if (cancelled) return;
-
+                        const errMsg = error instanceof Error ? error.message : String(error);
                         // Si aún tenemos reintentos disponibles, reintentar
                         if (retryCount < MAX_RETRIES) {
                             const retryDelay = Math.min(
@@ -242,7 +242,7 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
                                 MAX_RETRY_DELAY
                             );
 
-                            logger.warn(`Error geocodificando coordenada ${coord.id} (intento ${retryCount + 1}/${MAX_RETRIES + 1}), reintentando en ${retryDelay}ms:`, error.message);
+                            logger.warn(`Error geocodificando coordenada ${coord.id} (intento ${retryCount + 1}/${MAX_RETRIES + 1}), reintentando en ${retryDelay}ms:`, errMsg);
 
                             // Esperar antes de reintentar
                             await new Promise(resolve => setTimeout(resolve, retryDelay));
@@ -251,7 +251,7 @@ export const useMultipleGeocoding = (coordinates: Array<{ lat: number, lng: numb
                             return attemptGeocoding(retryCount + 1);
                         } else {
                             // Se agotaron los reintentos
-                            logger.warn(`Error geocodificando coordenada ${coord.id} después de ${MAX_RETRIES + 1} intentos:`, error.message);
+                            logger.warn(`Error geocodificando coordenada ${coord.id} después de ${MAX_RETRIES + 1} intentos:`, errMsg);
                         }
                     }
                 };

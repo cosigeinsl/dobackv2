@@ -66,6 +66,7 @@ export const useVehicleEvents = (vehicleId: string | null, sessionId: string | n
         };
 
         fetchEvents();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicleId omitted; sessionId primary
     }, [sessionId]); // Solo depender de sessionId, no de vehicleId
 
     return { events, loading };

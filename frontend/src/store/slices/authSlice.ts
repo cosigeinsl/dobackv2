@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice } from '@reduxjs/toolkit';
 import { userService } from '../../services/userService';
 import { LoginForm, RegisterForm, User } from '../../types';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface AuthState {
     user: User | null;

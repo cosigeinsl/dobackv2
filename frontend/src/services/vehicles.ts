@@ -27,7 +27,7 @@ export interface CreateVehicleDTO {
   organizationId: string;
 }
 
-export interface UpdateVehicleDTO extends Partial<CreateVehicleDTO> { }
+export type UpdateVehicleDTO = Partial<CreateVehicleDTO>
 
 export interface VehicleFilters {
   search?: string;
@@ -37,13 +37,13 @@ export interface VehicleFilters {
   year?: number;
 }
 
-interface ApiResponse<T> {
+interface _ApiResponse<T> {
   success: boolean;
   data: T;
   message?: string;
 }
 
-export async function getAllVehicles(token: string, parkId?: string) {
+export async function getAllVehicles(_token: string, parkId?: string) {
   const url = parkId ? `/api/vehicles?parkId=${parkId}` : '/api/vehicles';
   // apiService.get ya añade el token automáticamente
   const response = await apiService.get(url);
@@ -52,25 +52,25 @@ export async function getAllVehicles(token: string, parkId?: string) {
   return response.data;
 }
 
-export async function getVehicleById(id: string, token: string) {
+export async function getVehicleById(id: string, _token: string) {
   const response = await apiService.get(`/api/vehicles/${id}`);
   if (!response.success) throw new Error(response.message || 'Error al obtener vehículo');
   return response.data;
 }
 
-export async function createVehicle(data: any, token: string) {
+export async function createVehicle(data: any, _token: string) {
   const response = await apiService.post('/api/vehicles', data);
   if (!response.success) throw new Error(response.message || 'Error al crear vehículo');
   return response.data;
 }
 
-export async function updateVehicle(id: string, data: any, token: string) {
+export async function updateVehicle(id: string, data: any, _token: string) {
   const response = await apiService.put(`/api/vehicles/${id}`, data);
   if (!response.success) throw new Error(response.message || 'Error al actualizar vehículo');
   return response.data;
 }
 
-export async function deleteVehicle(id: string, token: string) {
+export async function deleteVehicle(id: string, _token: string) {
   const response = await apiService.delete(`/api/vehicles/${id}`);
   if (!response.success) throw new Error(response.message || 'Error al eliminar vehículo');
 }

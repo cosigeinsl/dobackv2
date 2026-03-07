@@ -894,7 +894,7 @@ export const ConductoresPage: React.FC = () => {
                             </>
                         )}
                     </Box>
-                    <IconButton size="small" onClick={() => setDetailDialogOpen(false)} sx={{ width: 32, height: 32 }}>
+                    <IconButton size="small" onClick={() => setDetailDialogOpen(false)} sx={{ minWidth: 44, minHeight: 44 }}>
                         <CloseIcon sx={{ fontSize: 20 }} />
                     </IconButton>
                 </DialogTitle>

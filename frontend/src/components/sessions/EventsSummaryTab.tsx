@@ -21,7 +21,7 @@ interface EventsSummaryTabProps {
 }
 
 const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
-    const { user } = useAuth();
+    const { user: _user } = useAuth();
     const [clusters, setClusters] = useState<any[]>([]);
     const [stats, setStats] = useState({ grave: 0, moderada: 0, leve: 0, total: 0 });
     const [loading, setLoading] = useState(false);

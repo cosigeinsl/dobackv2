@@ -5,7 +5,7 @@ import { logger } from '../utils/logger';
 export const useAIData = () => {
     const queryClient = useQueryClient();
 
-    const useExplanations = (filters: any = {}) => {
+    const useExplanations = (filters: Record<string, unknown> = {}) => {
         return useQuery({
             queryKey: ['ai-explanations', filters],
             queryFn: () => AIAPI.getExplanations(filters),
@@ -82,7 +82,7 @@ export const useAIData = () => {
 
     const useGenerateExplanation = () => {
         return useMutation({
-            mutationFn: (request: any) => AIAPI.generateExplanation(request),
+            mutationFn: (request: Record<string, unknown>) => AIAPI.generateExplanation(request),
             onSuccess: (data) => {
                 logger.info('Explicación generada exitosamente', { explanationId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['ai-explanations'] });
@@ -95,7 +95,7 @@ export const useAIData = () => {
 
     const usePerformAnalysis = () => {
         return useMutation({
-            mutationFn: (request: any) => AIAPI.performAnalysis(request),
+            mutationFn: (request: Record<string, unknown>) => AIAPI.performAnalysis(request),
             onSuccess: (data) => {
                 logger.info('Análisis completado exitosamente', { analysisId: data.explanation.id });
                 queryClient.invalidateQueries({ queryKey: ['ai-explanations'] });
@@ -137,7 +137,7 @@ export const useAIData = () => {
 
     const useGenerateSuggestions = () => {
         return useMutation({
-            mutationFn: ({ module, context }: { module: string; context: any }) =>
+            mutationFn: ({ module, context }: { module: string; context: Record<string, unknown> }) =>
                 AIAPI.generateSuggestions(module, context),
             onSuccess: (data) => {
                 logger.info('Sugerencias generadas', { count: data.length });
@@ -150,7 +150,7 @@ export const useAIData = () => {
 
     const useApplySuggestion = () => {
         return useMutation({
-            mutationFn: ({ suggestionId, parameters }: { suggestionId: string; parameters?: Record<string, any> }) =>
+            mutationFn: ({ suggestionId, parameters }: { suggestionId: string; parameters?: Record<string, unknown> }) =>
                 AIAPI.applySuggestion(suggestionId, parameters),
             onSuccess: (data) => {
                 logger.info('Sugerencia aplicada exitosamente', { suggestionId: data.id });
@@ -164,7 +164,7 @@ export const useAIData = () => {
 
     const useGetModuleExplanation = () => {
         return useMutation({
-            mutationFn: ({ module, context }: { module: string; context: any }) =>
+            mutationFn: ({ module, context }: { module: string; context: Record<string, unknown> }) =>
                 AIAPI.getModuleExplanation(module, context),
             onSuccess: (data) => {
                 logger.info('Explicación del módulo obtenida', { explanationId: data.id, module });
@@ -177,7 +177,7 @@ export const useAIData = () => {
 
     const useUpdateAISettings = () => {
         return useMutation({
-            mutationFn: (settings: any) => AIAPI.updateAISettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => AIAPI.updateAISettings(settings),
             onSuccess: (data) => {
                 logger.info('Configuración de IA actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['ai-settings'] });

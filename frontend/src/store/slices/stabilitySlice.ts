@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { stabilityService } from '../../services/stabilityService';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 export interface StabilityData {
     id: string;
@@ -29,14 +29,14 @@ const initialState: StabilityState = {
 export const fetchCurrentStability = createAsyncThunk(
     'stability/fetchCurrent',
     async (vehicleId: number) => {
-        return await stabilityService.getCurrent(vehicleId);
+        return await stabilityService.getCurrent(String(vehicleId));
     }
 );
 
 export const fetchHistoricalStability = createAsyncThunk(
     'stability/fetchHistorical',
     async ({ vehicleId, startDate, endDate }: { vehicleId: number; startDate: string; endDate: string }) => {
-        return await stabilityService.getHistory(vehicleId, startDate, endDate);
+        return await stabilityService.getHistory(String(vehicleId), new Date(startDate), new Date(endDate));
     }
 );
 
@@ -78,7 +78,7 @@ const stabilitySlice = createSlice({
             })
             .addCase(fetchCurrentStability.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.currentData = action.payload;
+                state.currentData = action.payload as unknown as StabilityData;
             })
             .addCase(fetchCurrentStability.rejected, (state, action) => {
                 state.isLoading = false;
@@ -90,14 +90,14 @@ const stabilitySlice = createSlice({
             })
             .addCase(fetchHistoricalStability.fulfilled, (state, action) => {
                 state.isLoading = false;
-                state.historicalData = action.payload;
+                state.historicalData = action.payload as unknown as StabilityData[];
             })
             .addCase(fetchHistoricalStability.rejected, (state, action) => {
                 state.isLoading = false;
                 state.error = action.error.message || 'Error al cargar historial de estabilidad';
             })
             .addCase(analyzeStability.fulfilled, (state, action) => {
-                state.currentData = action.payload;
+                state.currentData = action.payload as unknown as StabilityData;
             });
     },
 });

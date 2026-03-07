@@ -31,7 +31,7 @@ interface LoginResponse {
 
 interface AuthState {
     isAuthenticated: boolean;
-    user: any | null;
+    user: { id: string; email: string; role: string } | null;
     isLoading: boolean;
     isInitialized: boolean;
 }
@@ -68,7 +68,7 @@ export const useAuth = () => {
             const response = await apiService.get<ApiResponse<AuthVerifyResponse>>('/api/auth/verify');
 
             if (response.success && mounted.current) {
-                const authResponse = response.data as any;
+                const authResponse = response.data;
                 setAuthState(prev => ({
                     ...prev,
                     isAuthenticated: authResponse?.valid || false,
@@ -111,12 +111,12 @@ export const useAuth = () => {
     const login = useCallback(async (email: string, password: string) => {
         try {
             const response = await apiService.post<ApiResponse<LoginResponse>>('/api/auth/login', { email, password });
-            if (response.success && (response.data as any)?.access_token) {
+            if (response.success && (response.data as { access_token?: string })?.access_token) {
                 await authService.login(email, password);
                 setAuthState(prev => ({
                     ...prev,
                     isAuthenticated: true,
-                    user: (response.data as any)?.user,
+                    user: (response.data as { user?: { id: string; email: string; role: string } })?.user ?? null,
                     isLoading: false,
                     isInitialized: true
                 }));

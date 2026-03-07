@@ -32,7 +32,7 @@ async function fetchStudents(token: string): Promise<StudentItem[]> {
 export function useTrainingStudents(token: string | null) {
     return useQuery({
         queryKey: ['training', 'students'],
-        queryFn: () => fetchStudents(token!),
+        queryFn: () => fetchStudents(token ?? ''),
         enabled: !!token,
         staleTime: 30 * 1000,
     });

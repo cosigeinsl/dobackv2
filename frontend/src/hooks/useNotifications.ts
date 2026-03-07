@@ -19,7 +19,7 @@ export interface AppNotification {
     updatedAt: string;
 }
 
-export function useNotifications(enabled: boolean = true) {
+export function useNotifications(enabled = true) {
     const [list, setList] = useState<AppNotification[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -33,7 +33,7 @@ export function useNotifications(enabled: boolean = true) {
             const data = Array.isArray(res) ? res : (res as { data?: AppNotification[] })?.data;
             setList(Array.isArray(data) ? data : []);
         } catch (e) {
-            const msg = e && typeof e === 'object' && 'message' in e ? String((e as any).message) : 'Error cargando notificaciones';
+            const msg = e && typeof e === 'object' && 'message' in e ? String((e as { message?: unknown }).message) : 'Error cargando notificaciones';
             logger.warn('useNotifications fetch', { error: msg });
             setError(msg);
             setList([]);

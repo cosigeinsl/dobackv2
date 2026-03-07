@@ -77,11 +77,11 @@ class GoogleTimeZoneService extends GoogleMapsServiceBase {
             
             return response;
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('TimeZone: Error en petición', {
                 lat,
                 lng,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return null;
         }

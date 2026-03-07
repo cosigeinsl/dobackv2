@@ -33,9 +33,10 @@ export class ObservabilityAPI {
             }
 
             return response.data || [];
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo logs';
-            logger.error('Error obteniendo logs', { error, filters, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo logs';
+            logger.error('Error obteniendo logs', { error: err, filters, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -55,15 +56,16 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo log';
-            logger.error('Error obteniendo log', { error, logId, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo log';
+            logger.error('Error obteniendo log', { error: err, logId, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
 
     // Gestión de métricas
-    static async getMetrics(filters: any = {}): Promise<MetricDTO[]> {
+    static async getMetrics(filters: ObservabilityFilters = {}): Promise<MetricDTO[]> {
         try {
             const response = await apiService.get<MetricDTO[]>(
                 '/api/observability/metrics',
@@ -75,9 +77,10 @@ export class ObservabilityAPI {
             }
 
             return response.data || [];
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo métricas';
-            logger.error('Error obteniendo métricas', { error, filters, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo métricas';
+            logger.error('Error obteniendo métricas', { error: err, filters, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -101,9 +104,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo métricas del sistema';
-            logger.error('Error obteniendo métricas del sistema', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo métricas del sistema';
+            logger.error('Error obteniendo métricas del sistema', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -123,9 +127,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo métricas de rendimiento';
-            logger.error('Error obteniendo métricas de rendimiento', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo métricas de rendimiento';
+            logger.error('Error obteniendo métricas de rendimiento', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -150,9 +155,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo estado de salud';
-            logger.error('Error obteniendo estado de salud', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo estado de salud';
+            logger.error('Error obteniendo estado de salud', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -172,15 +178,16 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo health check';
-            logger.error('Error obteniendo health check', { error, checkName, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo health check';
+            logger.error('Error obteniendo health check', { error: err, checkName, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
 
     // Gestión de alertas
-    static async getAlerts(filters: any = {}): Promise<AlertDTO[]> {
+    static async getAlerts(filters: ObservabilityFilters = {}): Promise<AlertDTO[]> {
         try {
             const response = await apiService.get<AlertDTO[]>(
                 '/api/observability/alerts',
@@ -192,9 +199,10 @@ export class ObservabilityAPI {
             }
 
             return response.data || [];
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo alertas';
-            logger.error('Error obteniendo alertas', { error, filters, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo alertas';
+            logger.error('Error obteniendo alertas', { error: err, filters, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -214,9 +222,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo alerta';
-            logger.error('Error obteniendo alerta', { error, alertId, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo alerta';
+            logger.error('Error obteniendo alerta', { error: err, alertId, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -237,9 +246,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error reconociendo alerta';
-            logger.error('Error reconociendo alerta', { error, alertId, message, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error reconociendo alerta';
+            logger.error('Error reconociendo alerta', { error, alertId, message, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -260,9 +270,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error resolviendo alerta';
-            logger.error('Error resolviendo alerta', { error, alertId, message, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error resolviendo alerta';
+            logger.error('Error resolviendo alerta', { error, alertId, message, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -283,9 +294,10 @@ export class ObservabilityAPI {
             }
 
             return response.data || [];
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo suites de tests';
-            logger.error('Error obteniendo suites de tests', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo suites de tests';
+            logger.error('Error obteniendo suites de tests', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -305,9 +317,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo suite de tests';
-            logger.error('Error obteniendo suite de tests', { error, suiteId, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo suite de tests';
+            logger.error('Error obteniendo suite de tests', { error: err, suiteId, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -332,9 +345,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error ejecutando suite de tests';
-            logger.error('Error ejecutando suite de tests', { error, suiteType, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error ejecutando suite de tests';
+            logger.error('Error ejecutando suite de tests', { error: err, suiteType, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -358,9 +372,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo resultado de test';
-            logger.error('Error obteniendo resultado de test', { error, testId, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo resultado de test';
+            logger.error('Error obteniendo resultado de test', { error: err, testId, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -385,9 +400,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo estadísticas de observabilidad';
-            logger.error('Error obteniendo estadísticas de observabilidad', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo estadísticas de observabilidad';
+            logger.error('Error obteniendo estadísticas de observabilidad', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -412,9 +428,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error obteniendo configuración de observabilidad';
-            logger.error('Error obteniendo configuración de observabilidad', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error obteniendo configuración de observabilidad';
+            logger.error('Error obteniendo configuración de observabilidad', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -435,9 +452,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error actualizando configuración de observabilidad';
-            logger.error('Error actualizando configuración de observabilidad', { error, settings, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error actualizando configuración de observabilidad';
+            logger.error('Error actualizando configuración de observabilidad', { error: err, settings, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }
@@ -454,13 +472,14 @@ export class ObservabilityAPI {
             );
 
             return response.data as Blob;
-        } catch (error) {
-            logger.error('Error exportando logs', { error, filters, format });
+        } catch (error: unknown) {
+            const err = error as { message?: string };
+            logger.error('Error exportando logs', { error: err, filters, format });
             throw error;
         }
     }
 
-    static async exportMetrics(filters: any = {}, format: 'json' | 'csv' = 'json'): Promise<Blob> {
+    static async exportMetrics(filters: ObservabilityFilters = {}, format: 'json' | 'csv' = 'json'): Promise<Blob> {
         try {
             const response = await apiService.get(
                 '/api/observability/metrics/export',
@@ -471,14 +490,15 @@ export class ObservabilityAPI {
             );
 
             return response.data as Blob;
-        } catch (error) {
-            logger.error('Error exportando métricas', { error, filters, format });
+        } catch (error: unknown) {
+            const err = error as { message?: string };
+            logger.error('Error exportando métricas', { error: err, filters, format });
             throw error;
         }
     }
 
     // Suscribirse a eventos en tiempo real
-    static subscribeToObservabilityEvents(_callback: (event: any) => void): () => void {
+    static subscribeToObservabilityEvents(_callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real
         logger.info('Suscribiéndose a eventos de observabilidad');
 
@@ -489,9 +509,9 @@ export class ObservabilityAPI {
     }
 
     // Borrar todas las sesiones y datos relacionados
-    static async deleteAllSessions(): Promise<{ message: string; deleted: any }> {
+    static async deleteAllSessions(): Promise<{ message: string; deleted: Record<string, unknown> }> {
         try {
-            const response = await apiService.post<{ message: string; deleted: any }>(
+            const response = await apiService.post<{ message: string; deleted: Record<string, unknown> }>(
                 '/api/observability/sessions/delete-all'
             );
             
@@ -500,9 +520,10 @@ export class ObservabilityAPI {
             }
 
             return response.data;
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error borrando todas las sesiones';
-            logger.error('Error borrando todas las sesiones', { error, errorMessage, status: error?.response?.status });
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string }; status?: number }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error borrando todas las sesiones';
+            logger.error('Error borrando todas las sesiones', { error: err, errorMessage, status: err?.response?.status });
             throw new Error(errorMessage);
         }
     }

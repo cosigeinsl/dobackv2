@@ -70,7 +70,7 @@ export const CurrentInstantCard: React.FC<CurrentInstantCardProps> = ({
     currentInstant,
     activeSegment,
     eventsAtCurrent,
-    onInstantClick
+    onInstantClick: _onInstantClick
 }) => {
     if (!currentInstant) {
         return null;

@@ -66,8 +66,8 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
     initialTab = 0
 }) => {
     const [activeTab, setActiveTab] = useState(initialTab);
-    const [selectedLog, setSelectedLog] = useState<LogEntryDTO | null>(null);
-    const [selectedAlert, setSelectedAlert] = useState<AlertDTO | null>(null);
+    const [_selectedLog, setSelectedLog] = useState<LogEntryDTO | null>(null);
+    const [_selectedAlert, setSelectedAlert] = useState<AlertDTO | null>(null);
     const [deleteSessionsDialogOpen, setDeleteSessionsDialogOpen] = useState(false);
     const [deletingSessions, setDeletingSessions] = useState(false);
     const { user } = useAuth();
@@ -206,7 +206,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
         }
     };
 
-    const mockLogs: LogEntryDTO[] = [
+    const _mockLogs: LogEntryDTO[] = [
         {
             id: 'log-1',
             timestamp: '2024-01-15T10:30:00Z',
@@ -261,7 +261,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
         }
     ];
 
-    const mockAlerts: AlertDTO[] = [
+    const _mockAlerts: AlertDTO[] = [
         {
             id: 'alert-1',
             name: 'High CPU Usage',

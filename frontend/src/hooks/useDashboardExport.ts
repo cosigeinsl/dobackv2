@@ -5,7 +5,7 @@ import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useRouteExportFunction } from './useRouteExportFunction';
 import { useGlobalFilters } from './useGlobalFilters';
 import { useAuth } from './useAuth';
-import { formatSelectedVehicleLabel } from '../components/kpi/utils/kpiAnalysis';
+import { formatSelectedVehicleLabel as _formatSelectedVehicleLabel } from '../components/kpi/utils/kpiAnalysis';
 import { generateKPIAnalysisComment } from '../components/kpi/utils/kpiAnalysis';
 import { logger } from '../utils/logger';
 import { EnhancedKPIData, EnhancedTabExportData } from '../services/enhancedPDFExportService';
@@ -13,14 +13,14 @@ import { generateReportId } from '../utils/report/getSystemVersion';
 
 interface UseDashboardExportProps {
     activeTab: number;
-    kpisData: any;
-    heatmapData: any;
-    speedViolations: any[];
-    blackSpotsData: any;
+    kpisData: Record<string, unknown>;
+    heatmapData: Record<string, unknown>;
+    speedViolations: unknown[];
+    blackSpotsData: Record<string, unknown>;
     vehicleFilterLabel: string;
     selectedSessionData: {
-        session: any;
-        routeData: any;
+        session: Record<string, unknown>;
+        routeData: Record<string, unknown>;
     } | null;
 }
 
@@ -33,7 +33,7 @@ export const useDashboardExport = ({
     vehicleFilterLabel,
     selectedSessionData
 }: UseDashboardExportProps) => {
-    const { exportEnhancedTabToPDF, captureElementEnhanced, isExporting } = usePDFExport();
+    const { exportEnhancedTabToPDF, captureElementEnhanced: _captureElementEnhanced, isExporting } = usePDFExport();
     const { getOptions } = usePDFExportOptions();
     const exportRouteFunction = useRouteExportFunction();
     const { filters } = useGlobalFilters();
@@ -59,7 +59,7 @@ export const useDashboardExport = ({
                     : 'Severidad: Todas'
             };
 
-            const normalizedSpeedViolations = (speedViolations || []).map((v: any, idx: number) => ({
+            const normalizedSpeedViolations = (speedViolations || []).map((v: Record<string, unknown>, idx: number) => ({
                 timestamp: v.timestamp || v.time || new Date().toISOString(),
                 vehicleName: v.vehicleName || v.vehicle || 'Vehículo',
                 vehicleIdentifier: v.vehicleIdentifier,
@@ -77,7 +77,7 @@ export const useDashboardExport = ({
                 id: v.id || `v-${idx}`
             }));
 
-            const normalizedBlackSpots = (blackSpotsData?.ranking || []).map((spot: any, idx: number) => ({
+            const normalizedBlackSpots = ((blackSpotsData as { ranking?: unknown[] })?.ranking || []).map((spot: Record<string, unknown>, idx: number) => ({
                 rank: Number(spot.rank ?? idx + 1),
                 location: spot.location || spot.name || 'Ubicación no disponible',
                 totalEvents: Number(spot.totalEvents ?? spot.count ?? 0),
@@ -94,7 +94,7 @@ export const useDashboardExport = ({
             let exportData: EnhancedTabExportData;
 
             switch (activeTab) {
-                case 0: // Estados & Tiempos
+                case 0: { // Estados & Tiempos
                     const activity = kpisData?.activity;
                     const stability = kpisData?.stability;
                     const avgSpeed = activity?.km_total && activity?.driving_hours
@@ -161,11 +161,12 @@ export const useDashboardExport = ({
                         appliedFilters
                     };
                     break;
+                }
 
-                case 1: // Puntos Negros
+                case 1: { // Puntos Negros
                     const ranking = blackSpotsData?.ranking || [];
-                    const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
-                    const graveSpots = ranking.filter((spot: any) => spot.grave > 0).length;
+                    const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: Record<string, unknown>) => sum + (Number(spot.totalEvents) || 0), 0);
+                    const graveSpots = ranking.filter((spot: Record<string, unknown>) => (spot.grave as number) > 0).length;
 
                     const kpisPuntosNegros: EnhancedKPIData[] = [
                         {
@@ -215,13 +216,14 @@ export const useDashboardExport = ({
                         appliedFilters
                     };
                     break;
+                }
 
-                case 2: // Velocidad
-                    const graveViolations = speedViolations.filter((v: any) => v.violationType === 'grave');
-                    const moderadaViolations = speedViolations.filter((v: any) => v.violationType === 'moderada');
-                    const leveViolations = speedViolations.filter((v: any) => v.violationType === 'leve');
+                case 2: { // Velocidad
+                    const graveViolations = speedViolations.filter((v: Record<string, unknown>) => v.violationType === 'grave');
+                    const moderadaViolations = speedViolations.filter((v: Record<string, unknown>) => v.violationType === 'moderada');
+                    const leveViolations = speedViolations.filter((v: Record<string, unknown>) => v.violationType === 'leve');
                     const avgExcess = speedViolations.length > 0
-                        ? speedViolations.reduce((sum: number, v: any) => sum + (v.speed - v.speedLimit), 0) / speedViolations.length
+                        ? speedViolations.reduce((sum: number, v: Record<string, unknown>) => sum + (Number(v.speed) - Number(v.speedLimit)), 0) / speedViolations.length
                         : 0;
 
                     const kpisVelocidad: EnhancedKPIData[] = [
@@ -278,6 +280,7 @@ export const useDashboardExport = ({
                         appliedFilters
                     };
                     break;
+                }
 
                 default:
                     throw new Error(`Tab ${activeTab} no soporta exportación mejorada`);
@@ -299,6 +302,7 @@ export const useDashboardExport = ({
             logger.error('Error exportando PDF:', error);
             throw error;
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- user fields stable for export metadata
     }, [activeTab, kpisData, heatmapData, speedViolations, blackSpotsData, vehicleFilterLabel, filters, exportEnhancedTabToPDF, getOptions]);
 
     const handleExportRoute = useCallback(async () => {

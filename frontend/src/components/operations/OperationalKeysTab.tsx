@@ -44,7 +44,7 @@ const DefaultIcon = L.icon({
 
 L.Marker.prototype.options.icon = DefaultIcon;
 
-interface OperationalKey {
+interface _OperationalKey {
     id: string;
     tipo: number;
     tipoNombre: string;
@@ -100,6 +100,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
 
     useEffect(() => {
         cargarDatos();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cargarDatos stable; filter params sufficient
     }, [organizationId, vehicleIds, startDate, endDate]);
 
     const cargarDatos = async () => {

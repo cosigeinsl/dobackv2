@@ -45,7 +45,7 @@ export interface ReportTemplate {
     description: string;
     type: 'basic' | 'executive' | 'detailed' | 'comparative';
     sections: ReportSection[];
-    defaultParams: Record<string, any>;
+    defaultParams: Record<string, unknown>;
 }
 
 export interface ReportSection {
@@ -57,7 +57,7 @@ export interface ReportSection {
         dataSource?: string;
         chartType?: 'line' | 'bar' | 'pie' | 'heatmap';
         columns?: string[];
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
         aiPrompt?: string;
     };
     order: number;
@@ -111,7 +111,7 @@ export interface AIAnalysis {
         title: string;
         description: string;
         confidence: number;
-        data: any;
+        data: Record<string, unknown>;
     }>;
     recommendations: Array<{
         priority: 'low' | 'medium' | 'high' | 'critical';

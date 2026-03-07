@@ -194,6 +194,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
                 mapInstanceRef.current = null;
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- center/zoom init only
     }, []);
 
     useEffect(() => {
@@ -390,6 +391,7 @@ const SimpleMapComponent: React.FC<SimpleMapProps> = ({
             map.setView(center, zoom);
         }
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- center/zoom stable; points/routes primary
     }, [points, routes, onPointClick]);
 
     return (

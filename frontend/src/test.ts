@@ -1,7 +1,7 @@
 import './test-setup.js';
 import { runAllTests } from './utils/eventTester.js';
 import { logger } from './utils/logger.js';
-import { t } from "./i18n";
+import { t as _t } from "./i18n";
 
 async function main() {
     try {

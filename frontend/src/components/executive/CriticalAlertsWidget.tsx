@@ -37,10 +37,10 @@ const CriticalAlertsWidget: React.FC<CriticalAlertsWidgetProps> = ({ organizatio
 
   useEffect(() => {
     loadCriticalAlerts();
-    
     // Refresh cada 2 minutos
     const interval = setInterval(loadCriticalAlerts, 2 * 60 * 1000);
     return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadCriticalAlerts runs on mount and interval
   }, [organizationId]);
 
   const loadCriticalAlerts = async () => {

@@ -29,7 +29,7 @@ class ApiService {
     private isRedirecting = false;
     private failedQueue: Array<{
         resolve: (value?: unknown) => void;
-        reject: (reason?: any) => void;
+        reject: (reason?: unknown) => void;
         config: AxiosRequestConfig;
     }> = [];
     private requestCount = 0;
@@ -72,7 +72,7 @@ class ApiService {
                             timeout: config.timeout
                         });
                     }
-                    return config;
+                    return config as InternalAxiosRequestConfig;
                 }
 
                 const applyHeader = (name: string, value: string) => {
@@ -162,7 +162,7 @@ class ApiService {
                             dataType: typeof response.data,
                             dataKeys: response.data ? Object.keys(response.data) : [],
                             dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
-                            dataSuccess: (response.data as any)?.success,
+                            dataSuccess: (response.data as { success?: boolean })?.success,
                             fullData: JSON.stringify(response.data).substring(0, 500)
                         });
                     } else if (this.shouldLog()) {
@@ -427,7 +427,7 @@ class ApiService {
                     dataType: typeof response.data,
                     dataKeys: response.data ? Object.keys(response.data) : [],
                     dataIsEmpty: response.data && typeof response.data === 'object' && Object.keys(response.data).length === 0,
-                    dataSuccess: (response.data as any)?.success,
+                    dataSuccess: (response.data as { success?: boolean })?.success,
                     dataStringified: JSON.stringify(response.data).substring(0, 500),
                     willReturn: response.data
                 });
@@ -446,17 +446,18 @@ class ApiService {
             }
 
             return response.data;
-        } catch (error: any) {
+        } catch (error: unknown) {
             // ✅ DEBUG: Log detallado de errores para hotspots
             if (url.includes('/hotspots/')) {
+                const err = error as { message?: string; response?: { data?: unknown; status?: number; statusText?: string } };
                 logger.error('❌ apiService.get - Error en petición', {
                     url,
-                    error: error,
-                    message: error?.message,
-                    response: error?.response,
-                    responseData: error?.response?.data,
-                    responseStatus: error?.response?.status,
-                    responseStatusText: error?.response?.statusText
+                    error,
+                    message: err?.message,
+                    response: err?.response,
+                    responseData: err?.response?.data,
+                    responseStatus: err?.response?.status,
+                    responseStatusText: err?.response?.statusText
                 });
             }
             throw error;

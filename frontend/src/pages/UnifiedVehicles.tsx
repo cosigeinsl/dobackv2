@@ -95,8 +95,8 @@ function TabPanel(props: TabPanelProps) {
 const UnifiedVehicles = () => {
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('sm'));
-    const { user } = useAuth();
-    const navigate = useNavigate();
+    const { user: _user } = useAuth();
+    const _navigate = useNavigate();
 
     // Estados principales
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
@@ -109,7 +109,7 @@ const UnifiedVehicles = () => {
     // Estados de diálogos
     const [openDialog, setOpenDialog] = useState(false);
     const [openDeleteDialog, setOpenDeleteDialog] = useState(false);
-    const [openEditDialog, setOpenEditDialog] = useState(false);
+    const [_openEditDialog, setOpenEditDialog] = useState(false);
     const [openDeleteSessionDialog, setOpenDeleteSessionDialog] = useState(false);
     const [openEditSessionDialog, setOpenEditSessionDialog] = useState(false);
 
@@ -136,6 +136,7 @@ const UnifiedVehicles = () => {
         if (selectedVehicle && tabValue === 1) {
             fetchVehicleSessions();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchVehicleSessions stable; selectedVehicle/tabValue triggers
     }, [selectedVehicle, tabValue]);
 
     const fetchVehicles = async () => {
@@ -143,8 +144,8 @@ const UnifiedVehicles = () => {
             setLoading(true);
             setError(null);
             const token = authService.getToken() || '';
-            const data = await vehicleService.getAllVehicles(token);
-            setVehicles(data.data || data);
+            const data = await vehicleService.getAllVehicles(token) as Vehicle[] | { data: Vehicle[] };
+            setVehicles(Array.isArray(data) ? data : (data?.data ?? []));
         } catch (error) {
             logger.error('Error al cargar vehículos:', error);
             setError('Error al cargar vehículos');

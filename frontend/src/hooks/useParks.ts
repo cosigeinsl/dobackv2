@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getAllParks } from '../services/parks';
 
 export function useParks(token: string) {
-    const [parks, setParks] = useState<any[]>([]);
+    const [parks, setParks] = useState<Record<string, unknown>[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -12,8 +12,8 @@ export function useParks(token: string) {
         try {
             const data = await getAllParks(token);
             setParks(data);
-        } catch (err: any) {
-            setError(err.message || 'Error al obtener parques');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al obtener parques');
         } finally {
             setLoading(false);
         }

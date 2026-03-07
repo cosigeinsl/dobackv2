@@ -47,7 +47,7 @@ export type TelemetryEvent = {
     latitude: number;
     longitude: number;
     description?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
     message?: string;
     acknowledged?: boolean;
     acknowledgedBy?: string;
@@ -93,7 +93,7 @@ export interface TelemetrySession {
     pointsCount: number;
     eventsCount: number;
     status: 'ACTIVE' | 'COMPLETED' | 'ERROR';
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface Vehicle {
@@ -103,7 +103,7 @@ export interface Vehicle {
     type: string;
     status: 'ACTIVE' | 'INACTIVE';
     organizationId: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface Event {
@@ -116,7 +116,7 @@ export interface Event {
     latitude: number;
     longitude: number;
     description?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface MapPoint {
@@ -129,7 +129,7 @@ export interface MapPoint {
     heading?: number;
     altitude?: number;
     accuracy?: number;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface Alarm {
@@ -140,19 +140,20 @@ export interface Alarm {
     message: string;
     timestamp: string;
     acknowledged: boolean;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 // Función de validación
-export function validateTelemetrySession(session: any): session is TelemetrySession {
+export function validateTelemetrySession(session: unknown): session is TelemetrySession {
+    if (!session || typeof session !== 'object') return false;
+    const s = session as Record<string, unknown>;
     return (
-        session &&
-        typeof session.id === 'string' &&
-        typeof session.vehicleId === 'string' &&
-        typeof session.startTime === 'string' &&
-        typeof session.pointsCount === 'number' &&
-        typeof session.eventsCount === 'number' &&
-        ['ACTIVE', 'COMPLETED', 'ERROR'].includes(session.status)
+        typeof s.id === 'string' &&
+        typeof s.vehicleId === 'string' &&
+        typeof s.startTime === 'string' &&
+        typeof s.pointsCount === 'number' &&
+        typeof s.eventsCount === 'number' &&
+        ['ACTIVE', 'COMPLETED', 'ERROR'].includes(s.status as string)
     );
 }
 

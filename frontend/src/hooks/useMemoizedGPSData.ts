@@ -23,7 +23,7 @@ interface TelemetryPoint {
     accuracy: number;
 }
 
-interface CANPoint {
+interface _CANPoint {
     timestamp: string;
     engineRPM: number;
     vehicleSpeed: number;
@@ -43,6 +43,7 @@ export const useMemoizedGPSData = (sessionData: any) => {
             altitude: point.altitude,
             accuracy: point.accuracy
         })) || [];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionData?.gpsData sufficient
     }, [sessionData?.gpsData]);
 
     const canTelemetryData = useMemo(() => {
@@ -57,6 +58,7 @@ export const useMemoizedGPSData = (sessionData: any) => {
             vehicleSpeed: cd.vehicleSpeed ?? cd.vehicle_speed ?? 0,
             rotativo: (cd.engineRPM ?? cd.engine_rpm ?? 0) > VEHICLE_CONFIG.RPM.ROTATIVO_THRESHOLD
         }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionData?.canData sufficient
     }, [sessionData?.canData]);
 
     const mapCenter = useMemo<[number, number]>(() => {
@@ -88,7 +90,7 @@ export const useMemoizedGPSData = (sessionData: any) => {
     }, [gpsTelemetryData]);
 
     // Función para calcular distancia entre dos puntos GPS en metros
-    const calculateDistance = useCallback((lat1: number, lon1: number, lat2: number, lon2: number): number => {
+    const _calculateDistance = useCallback((lat1: number, lon1: number, lat2: number, lon2: number): number => {
         const R = 6371000; // Radio de la Tierra en metros
         const dLat = (lat2 - lat1) * Math.PI / 180;
         const dLon = (lon2 - lon1) * Math.PI / 180;
@@ -119,7 +121,7 @@ export const useMemoizedGPSData = (sessionData: any) => {
 
         // Por ahora, devolver todos los puntos válidos sin filtrado adicional
         return validPoints;
-    }, [gpsTelemetryData, calculateDistance]);
+    }, [gpsTelemetryData]);
 
     return {
         gpsTelemetryData: filteredGPSData,

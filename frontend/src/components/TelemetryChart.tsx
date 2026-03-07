@@ -45,11 +45,11 @@ const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
     selectedVariables,
     variableGroups,
     onHover,
-    handleVariableChange,
+    handleVariableChange: _handleVariableChange,
     onZoomChange,
     initialZoom
 }, ref) => {
-    const [zoom, setZoom] = useState(initialZoom || null);
+    const [_zoom, setZoom] = useState(initialZoom || null);
 
     const chartData: ChartData<'line'> = useMemo(() => {
         const datasets = variableGroups.flatMap(group =>

@@ -162,7 +162,7 @@ export const UploadConfigPanel: React.FC<Props> = ({ onConfigChange }) => {
         }
     };
 
-    const addVehicle = () => {
+    const _addVehicle = () => {
         if (vehicleInput && !config.allowedVehicles.includes(vehicleInput)) {
             setConfig({
                 ...config,

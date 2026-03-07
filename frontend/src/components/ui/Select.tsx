@@ -1,5 +1,5 @@
 import React, { forwardRef } from 'react';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 export interface SelectOption {
     value: string | number;

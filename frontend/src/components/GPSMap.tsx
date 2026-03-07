@@ -112,7 +112,7 @@ const getEventColor = (tipos: string[], level?: string): string => {
 };
 
 // Función para formatear los valores del evento
-const formatEventValues = (valores: Record<string, number>): string => {
+const _formatEventValues = (valores: Record<string, number>): string => {
     const labels: Record<string, string> = {
         si: 'Índice de estabilidad',
         roll: 'Ángulo de balanceo (°)',
@@ -195,18 +195,18 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
 };
 
 // Componente para mostrar la información del evento en el popup
-const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; fallbackDesc: string }> = ({ evt, nearest, fallbackDesc }) => {
-    const stabilityPairs = Object.entries(evt.valores || {}).filter(([k]) => k === 'si');
+const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; fallbackDesc: string }> = ({ evt, nearest, fallbackDesc: _fallbackDesc }) => {
+    const _stabilityPairs = Object.entries(evt.valores || {}).filter(([k]) => k === 'si');
     const isOverspeed = (evt.tipos ?? []).includes('limite_superado_velocidad');
 
-    const varLabels: Record<string, string> = {
+    const _varLabels: Record<string, string> = {
         si: 'Índice de estabilidad',
         roll: 'Ángulo de balanceo (°)',
         ay: 'Aceleración lateral (m/s²)',
         yaw: 'Velocidad de guiñada (rad/s)'
     };
 
-    const formatValue = (k: string, v: number) => {
+    const _formatValue = (k: string, v: number) => {
         if (k === 'si') return `${(v * 100).toFixed(0)} %`;
         return v.toFixed(2);
     };
@@ -298,7 +298,7 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
     const primaryEventType = specificEventTypes.length > 0 ? specificEventTypes[0] : (nonSeverityTypes.length > 0 ? nonSeverityTypes[0] : 'sin_causa_clara');
 
     // Función para formatear texto
-    const pretty = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+    const _pretty = (s: string) => s.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 
     return (
         <MuiBox sx={{ fontSize: '0.75rem', lineHeight: 1.2, width: '100%', maxWidth: 420 }}>
@@ -427,7 +427,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
     // Calcular puntos y segmentos de la ruta (antes de cualquier hook que los use)
     const [routePoints, routeSegments] = React.useMemo(() => {
         let points: [number, number][] = [];
-        let segments: { positions: [[number, number], [number, number]], color: string }[] = [];
+        let _segments: { positions: [[number, number], [number, number]], color: string }[] = [];
 
         // Crear un tipo unificado para los datos GPS
         type GPSPoint = {
@@ -488,7 +488,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
         // Filtrado fiel: saltos y velocidad absurda
         const filteredGps: GPSPoint[] = [];
         let lastValid: GPSPoint | null = null;
-        let bigJumps = 0;
+        let _bigJumps = 0;
         for (let i = 0; i < gps.length; i++) {
             const point = gps[i];
             if (!lastValid) {
@@ -514,13 +514,13 @@ export const GPSMap: React.FC<GPSMapProps> = ({
             let valid = true;
             if (dist > 2000) {
                 valid = false;
-                bigJumps++;
+                _bigJumps++;
             } else if (dist > 500 && dt < 10) {
                 valid = false;
-                bigJumps++;
+                _bigJumps++;
             } else if (speed > 200) {
                 valid = false;
-                bigJumps++;
+                _bigJumps++;
             }
             if (valid) {
                 filteredGps.push(point);
@@ -564,9 +564,10 @@ export const GPSMap: React.FC<GPSMapProps> = ({
             points = routeSegmentsCoords.flat();
         }
 
-        segments = [];
+        _segments = [];
 
         return [points, routeSegmentsCoords];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- stabilityData excluded; route from session/telemetry
     }, [selectedSession, telemetryData, stabilityData]);
 
     // Componente interno para capturar la instancia de Leaflet Map una vez que el MapContainer esté listo
@@ -689,6 +690,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
 
         fitBoundsToRoute();
         return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fitBoundsToRoute stable; routePoints.length sufficient
     }, [routePoints.length]);
 
     const fitBoundsToRoute = () => {

@@ -89,13 +89,14 @@ export const evaluationsService = {
             if (filters?.limit) params.append('limit', filters.limit.toString());
             if (filters?.offset) params.append('offset', filters.offset.toString());
 
-            const response = await apiService.get(`/api/evaluations?${params.toString()}`);
+            const response = await apiService.get<Evaluation[]>(`/api/evaluations?${params.toString()}`);
 
             if (response.success) {
-                logger.info('✅ Evaluaciones obtenidas', { count: response.data.length });
+                const data = response.data as Evaluation[];
+                logger.info('✅ Evaluaciones obtenidas', { count: data.length });
                 return {
-                    evaluations: response.data,
-                    total: response.total || response.data.length
+                    evaluations: data,
+                    total: (response as { total?: number }).total ?? data.length
                 };
             }
 
@@ -113,11 +114,11 @@ export const evaluationsService = {
         try {
             logger.info('📄 Obteniendo evaluación', { id });
 
-            const response = await apiService.get(`/api/evaluations/${id}`);
+            const response = await apiService.get<Evaluation>(`/api/evaluations/${id}`);
 
             if (response.success) {
                 logger.info('✅ Evaluación obtenida');
-                return response.data;
+                return response.data as Evaluation;
             }
 
             throw new Error(response.message || 'Error obteniendo evaluación');
@@ -134,11 +135,11 @@ export const evaluationsService = {
         try {
             logger.info('📝 Creando evaluación', data);
 
-            const response = await apiService.post('/api/evaluations', data);
+            const response = await apiService.post<Evaluation>('/api/evaluations', data);
 
             if (response.success) {
-                logger.info('✅ Evaluación creada', { id: response.data.id });
-                return response.data;
+                logger.info('✅ Evaluación creada', { id: (response.data as Evaluation).id });
+                return response.data as Evaluation;
             }
 
             throw new Error(response.message || 'Error creando evaluación');
@@ -159,7 +160,7 @@ export const evaluationsService = {
 
             if (response.success) {
                 logger.info('✅ Evaluación actualizada', { id });
-                return response.data;
+                return response.data as Evaluation;
             }
 
             throw new Error(response.message || 'Error actualizando evaluación');
@@ -193,7 +194,7 @@ export const evaluationsService = {
     /**
      * Obtener progreso de conductor
      */
-    async getConductorProgress(conductorId: string): Promise<any> {
+    async getConductorProgress(conductorId: string): Promise<Record<string, unknown>> {
         try {
             logger.info('📊 Obteniendo progreso de conductor', { conductorId });
 
@@ -214,7 +215,7 @@ export const evaluationsService = {
     /**
      * Obtener estadísticas de evaluaciones
      */
-    async getStats(): Promise<any> {
+    async getStats(): Promise<Record<string, unknown>> {
         try {
             logger.info('📊 Obteniendo estadísticas de evaluaciones');
 

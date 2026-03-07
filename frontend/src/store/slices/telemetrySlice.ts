@@ -1,7 +1,7 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { telemetryService } from '../../services/telemetryService';
 import { TelemetryData } from '../../types';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface TelemetryState {
     data: TelemetryData[];
@@ -25,7 +25,7 @@ export const fetchCurrentTelemetry = createAsyncThunk(
 export const fetchHistoricalTelemetry = createAsyncThunk(
     'telemetry/fetchHistorical',
     async ({ vehicleId, startDate, endDate }: { vehicleId: number; startDate: string; endDate: string }) => {
-        return await telemetryService.getHistory(vehicleId, startDate, endDate);
+        return await telemetryService.getHistory(vehicleId, new Date(startDate), new Date(endDate));
     }
 );
 

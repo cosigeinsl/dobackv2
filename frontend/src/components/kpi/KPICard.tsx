@@ -24,7 +24,7 @@ export const KPICard: React.FC<KPICardProps> = ({
     colorClass = 'text-slate-800', 
     description, 
     subtitle, 
-    subtitleInline = true, 
+    subtitleInline: _subtitleInline = true, 
     onClick 
 }) => (
     <div

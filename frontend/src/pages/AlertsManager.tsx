@@ -120,13 +120,13 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const AlertsManager: React.FC = () => {
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados principales
     const [alertRules, setAlertRules] = useState<AlertRule[]>([]);
     const [alertEvents, setAlertEvents] = useState<AlertEvent[]>([]);
-    const [realAlerts, setRealAlerts] = useState<OperationsAlert[]>([]);
+    const [_realAlerts, setRealAlerts] = useState<OperationsAlert[]>([]);
     const [alertStats, setAlertStats] = useState<any>(null);
 
     // Estados de carga y errores
@@ -135,8 +135,8 @@ const AlertsManager: React.FC = () => {
     const [success, setSuccess] = useState<string | null>(null);
 
     // Estados para formularios
-    const [showRuleDialog, setShowRuleDialog] = useState(false);
-    const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
+    const [_showRuleDialog, setShowRuleDialog] = useState(false);
+    const [_editingRule, setEditingRule] = useState<AlertRule | null>(null);
 
     // Estados para filtros
     const [searchTerm, setSearchTerm] = useState('');
@@ -170,7 +170,7 @@ const AlertsManager: React.FC = () => {
         };
     };
 
-    const mockAlertEvents: AlertEvent[] = [
+    const _mockAlertEvents: AlertEvent[] = [
         {
             id: '1',
             ruleId: '1',
@@ -219,6 +219,7 @@ const AlertsManager: React.FC = () => {
 
     useEffect(() => {
         loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init
     }, []);
 
     const loadData = async () => {

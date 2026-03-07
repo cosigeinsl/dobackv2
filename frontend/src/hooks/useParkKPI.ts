@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getParkKPI } from '../services/kpi';
 
 export function useParkKPI(parkId: string, token: string, date?: string) {
-    const [kpi, setKpi] = useState<any>(null);
+    const [kpi, setKpi] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -12,8 +12,8 @@ export function useParkKPI(parkId: string, token: string, date?: string) {
         try {
             const data = await getParkKPI(parkId, token, date);
             setKpi(data);
-        } catch (err: any) {
-            setError(err.message || 'Error al obtener KPIs');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al obtener KPIs');
         } finally {
             setLoading(false);
         }

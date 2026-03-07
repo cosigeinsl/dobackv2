@@ -4,7 +4,19 @@
  */
 
 import { ALARM_THRESHOLDS, DANGER_WEIGHTS, GRAVITY } from '../config/stabilityConfig';
-import { Alarm, DangerInfo, StabilityMetrics, TelemetryData, TrendInfo } from '../types/stability';
+import type { Alarm, DangerInfo, StabilityMetrics, TrendInfo } from '../types/stability';
+
+/** Datos de telemetría usados en cálculos de estabilidad (roll, lateral_acc, etc.) */
+interface StabilityTelemetryInput {
+    timestamp: string;
+    roll_angle?: number;
+    pitch_angle?: number;
+    lateral_acc?: number;
+    acceleration_x?: number;
+    acceleration_z?: number;
+    speed?: number;
+    [key: string]: unknown;
+}
 import { logger } from '../utils/logger';
 
 interface StabilityInput {
@@ -124,9 +136,9 @@ export function calculateDangerLevel(
  * Obtiene todas las métricas de estabilidad para un punto de datos
  */
 export function getStabilityMetrics(
-    telemetryData: TelemetryData,
+    telemetryData: StabilityTelemetryInput,
     vehicleConfig: { track_width: number; cg_height: number }
-): StabilityMetrics {
+): StabilityMetrics & { ltr: number; ssf: number; drs: number; dangerLevel: number; timestamp: string } {
     // Calcular métricas individuales
     const ltr = calculateLTR({
         lateral_acc: telemetryData.lateral_acc,
@@ -150,31 +162,28 @@ export function getStabilityMetrics(
     // Calcular nivel de peligrosidad
     const dangerLevel = calculateDangerLevel(ltr, ssf, drs);
 
-    // En este ejemplo, usamos valores simulados para las métricas adicionales
-    // requeridas por la interfaz StabilityMetrics
     return {
         ltr,
         ssf,
         drs,
         dangerLevel,
         timestamp: telemetryData.timestamp,
-
-        // Campos adicionales requeridos por la interfaz
-        rsc: 0.9 - Math.abs(ltr), // Valor simulado para Roll Stability Control
-        loadTransfer: Math.abs(ltr) * vehicleConfig.track_width * 0.5, // Valor simulado
-        rollAngle: telemetryData.roll_angle,
-        pitchAngle: telemetryData.pitch_angle,
-        lateralAcceleration: telemetryData.lateral_acc,
-        verticalAcceleration: telemetryData.acceleration_z || -1.0, // Valor por defecto si no existe
-        longitudinalAcceleration: telemetryData.acceleration_x || 0.0 // Valor por defecto si no existe
-    };
+        overallStability: (1 - dangerLevel) * 100,
+        lateralAcceleration: { max: Math.abs(telemetryData.lateral_acc ?? 0), avg: 0, std: 0 },
+        longitudinalAcceleration: { max: Math.abs(telemetryData.acceleration_x ?? 0), avg: 0, std: 0 },
+        verticalAcceleration: { max: Math.abs(telemetryData.acceleration_z ?? -1), avg: 0, std: 0 },
+        stabilityIndex: (1 - dangerLevel) * 100,
+        riskLevel: dangerLevel >= 0.9 ? 'critical' : dangerLevel >= 0.5 ? 'high' : 'low',
+        instabilityCount: 0,
+        criticalEventsCount: 0
+    } as StabilityMetrics & { ltr: number; ssf: number; drs: number; dangerLevel: number; timestamp: string };
 }
 
 /**
  * Verifica condiciones de alarma en los datos de telemetría
  */
 export function checkAlarms(
-    telemetryData: TelemetryData,
+    telemetryData: StabilityTelemetryInput,
     vehicleConfig: { track_width: number; cg_height: number }
 ): Alarm[] {
     const alarms: Alarm[] = [];
@@ -183,108 +192,47 @@ export function checkAlarms(
         // Obtener métricas
         const metrics = getStabilityMetrics(telemetryData, vehicleConfig);
         const ltr = Math.abs(metrics.ltr);
-        const ssf = metrics.ssf;
-        const drs = metrics.drs;
-        const roll_angle = Math.abs(telemetryData.roll_angle);
-        const lateral_acc = Math.abs(telemetryData.lateral_acc);
+        const _ssf = metrics.ssf;
+        const _drs = metrics.drs;
+        const roll_angle = Math.abs(telemetryData.roll_angle ?? 0);
+        const lateral_acc = Math.abs(telemetryData.lateral_acc ?? 0);
+
+        const toAlarm = (id: string, type: string, severity: 'low' | 'medium' | 'high' | 'critical', desc: string): Alarm => ({
+            id,
+            vehicleId: '',
+            type,
+            severity,
+            message: desc,
+            timestamp: telemetryData.timestamp,
+            acknowledged: false,
+            resolved: false
+        });
 
         // Verificar LTR
         if (ltr >= ALARM_THRESHOLDS.ltr.critical) {
-            alarms.push({
-                id: `ltr-${telemetryData.timestamp}`,
-                type: 'LTR',
-                level: 'critical',
-                value: ltr,
-                threshold: ALARM_THRESHOLDS.ltr.critical,
-                description: 'LTR crítico - Riesgo de vuelco inminente',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`ltr-${telemetryData.timestamp}`, 'LTR', 'critical', 'LTR crítico - Riesgo de vuelco inminente'));
         } else if (ltr >= ALARM_THRESHOLDS.ltr.danger) {
-            alarms.push({
-                id: `ltr-${telemetryData.timestamp}`,
-                type: 'LTR',
-                level: 'danger',
-                value: ltr,
-                threshold: ALARM_THRESHOLDS.ltr.danger,
-                description: 'LTR peligroso - Alta transferencia de carga',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`ltr-${telemetryData.timestamp}`, 'LTR', 'high', 'LTR peligroso - Alta transferencia de carga'));
         } else if (ltr >= ALARM_THRESHOLDS.ltr.warning) {
-            alarms.push({
-                id: `ltr-${telemetryData.timestamp}`,
-                type: 'LTR',
-                level: 'warning',
-                value: ltr,
-                threshold: ALARM_THRESHOLDS.ltr.warning,
-                description: 'LTR elevado - Precaución recomendada',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`ltr-${telemetryData.timestamp}`, 'LTR', 'medium', 'LTR elevado - Precaución recomendada'));
         }
 
         // Verificar ángulo de rolido (roll)
         if (roll_angle >= ALARM_THRESHOLDS.roll_angle.critical) {
-            alarms.push({
-                id: `roll-${telemetryData.timestamp}`,
-                type: 'ROLL',
-                level: 'critical',
-                value: roll_angle,
-                threshold: ALARM_THRESHOLDS.roll_angle.critical,
-                description: 'Ángulo de rolido crítico',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`roll-${telemetryData.timestamp}`, 'ROLL', 'critical', 'Ángulo de rolido crítico'));
         } else if (roll_angle >= ALARM_THRESHOLDS.roll_angle.danger) {
-            alarms.push({
-                id: `roll-${telemetryData.timestamp}`,
-                type: 'ROLL',
-                level: 'danger',
-                value: roll_angle,
-                threshold: ALARM_THRESHOLDS.roll_angle.danger,
-                description: 'Ángulo de rolido peligroso',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`roll-${telemetryData.timestamp}`, 'ROLL', 'high', 'Ángulo de rolido peligroso'));
         } else if (roll_angle >= ALARM_THRESHOLDS.roll_angle.warning) {
-            alarms.push({
-                id: `roll-${telemetryData.timestamp}`,
-                type: 'ROLL',
-                level: 'warning',
-                value: roll_angle,
-                threshold: ALARM_THRESHOLDS.roll_angle.warning,
-                description: 'Ángulo de rolido elevado',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`roll-${telemetryData.timestamp}`, 'ROLL', 'medium', 'Ángulo de rolido elevado'));
         }
 
         // Verificar aceleración lateral
         if (lateral_acc >= ALARM_THRESHOLDS.lateral_acc.critical) {
-            alarms.push({
-                id: `lat_acc-${telemetryData.timestamp}`,
-                type: 'LATERAL_ACC',
-                level: 'critical',
-                value: lateral_acc,
-                threshold: ALARM_THRESHOLDS.lateral_acc.critical,
-                description: 'Aceleración lateral crítica',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`lat_acc-${telemetryData.timestamp}`, 'LATERAL_ACC', 'critical', 'Aceleración lateral crítica'));
         } else if (lateral_acc >= ALARM_THRESHOLDS.lateral_acc.danger) {
-            alarms.push({
-                id: `lat_acc-${telemetryData.timestamp}`,
-                type: 'LATERAL_ACC',
-                level: 'danger',
-                value: lateral_acc,
-                threshold: ALARM_THRESHOLDS.lateral_acc.danger,
-                description: 'Aceleración lateral peligrosa',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`lat_acc-${telemetryData.timestamp}`, 'LATERAL_ACC', 'high', 'Aceleración lateral peligrosa'));
         } else if (lateral_acc >= ALARM_THRESHOLDS.lateral_acc.warning) {
-            alarms.push({
-                id: `lat_acc-${telemetryData.timestamp}`,
-                type: 'LATERAL_ACC',
-                level: 'warning',
-                value: lateral_acc,
-                threshold: ALARM_THRESHOLDS.lateral_acc.warning,
-                description: 'Aceleración lateral elevada',
-                timestamp: telemetryData.timestamp
-            });
+            alarms.push(toAlarm(`lat_acc-${telemetryData.timestamp}`, 'LATERAL_ACC', 'medium', 'Aceleración lateral elevada'));
         }
 
         return alarms;
@@ -298,29 +246,20 @@ export function checkAlarms(
  * Calcula la tendencia del nivel de peligrosidad
  */
 export function calculateDangerTrend(
-    telemetryData: TelemetryData[],
+    telemetryData: StabilityTelemetryInput[],
     vehicleConfig: { track_width: number; cg_height: number }
 ): TrendInfo {
     if (telemetryData.length < 10) {
-        return {
-            trend: 'stable',
-            changeRate: 0,
-            direction: 'none'
-        };
+        return { direction: 'stable', magnitude: 0, confidence: 0 };
     }
 
-    // Tomar últimos 10 puntos para análisis
     const recentData = telemetryData.slice(-10);
-
-    // Calcular nivel de peligrosidad para cada punto
     const dangerLevels = recentData.map(data =>
         getStabilityMetrics(data, vehicleConfig).dangerLevel
     );
 
-    // Calcular tendencia (regresión lineal simple)
     let sumX = 0, sumY = 0, sumXY = 0, sumX2 = 0;
     const n = dangerLevels.length;
-
     for (let i = 0; i < n; i++) {
         sumX += i;
         sumY += dangerLevels[i];
@@ -329,26 +268,13 @@ export function calculateDangerTrend(
     }
 
     const slope = (n * sumXY - sumX * sumY) / (n * sumX2 - sumX * sumX) || 0;
-
-    // Determinar dirección
-    let trend: 'increasing' | 'decreasing' | 'stable' = 'stable';
-    let direction: 'up' | 'down' | 'none' = 'none';
-
-    if (Math.abs(slope) < 0.005) {
-        trend = 'stable';
-        direction = 'none';
-    } else if (slope > 0) {
-        trend = 'increasing';
-        direction = 'up';
-    } else {
-        trend = 'decreasing';
-        direction = 'down';
-    }
+    const direction: 'up' | 'down' | 'stable' =
+        Math.abs(slope) < 0.005 ? 'stable' : slope > 0 ? 'up' : 'down';
 
     return {
-        trend,
-        changeRate: Math.abs(slope),
-        direction
+        direction,
+        magnitude: Math.abs(slope),
+        confidence: Math.min(1, Math.abs(slope) * 100)
     };
 }
 
@@ -356,44 +282,28 @@ export function calculateDangerTrend(
  * Calcula información completa de peligrosidad
  */
 export function calculateDangerInfo(
-    telemetryData: TelemetryData,
+    telemetryData: StabilityTelemetryInput,
     vehicleConfig: { track_width: number; cg_height: number }
 ): DangerInfo {
-    // Calcular métricas
     const metrics = getStabilityMetrics(telemetryData, vehicleConfig);
 
-    // Determinar nivel de peligrosidad
-    let level: 'safe' | 'warning' | 'danger' | 'critical' = 'safe';
-    let color = '#00FF00';
-    let description = 'Condiciones seguras';
+    let level: 'low' | 'medium' | 'high' | 'critical' = 'low';
+    let message = 'Condiciones seguras';
 
-    // Clasificación de nivel de riesgo
-    // Se asume dangerLevel = 1 - StabilityIndex.
-    // Por lo tanto, StabilityIndex < 10 %  ⇒ dangerLevel ≥ 0.90  → Riesgo crítico
-    //              10 % ≤ SI < 30 %     ⇒ dangerLevel ∈ [0.70 – 0.90) → Riesgo peligroso
-    //              30 % ≤ SI < 50 %     ⇒ dangerLevel ∈ [0.50 – 0.70) → Riesgo moderado
     if (metrics.dangerLevel >= 0.9) {
         level = 'critical';
-        color = '#FF0000';
-        description = 'Riesgo de vuelco crítico';
+        message = 'Riesgo de vuelco crítico';
     } else if (metrics.dangerLevel >= 0.7) {
-        level = 'danger';
-        color = '#FFA500';
-        description = 'Riesgo de vuelco peligroso';
+        level = 'high';
+        message = 'Riesgo de vuelco peligroso';
     } else if (metrics.dangerLevel >= 0.5) {
-        level = 'warning';
-        color = '#FFFF00';
-        description = 'Riesgo de vuelco moderado';
+        level = 'medium';
+        message = 'Riesgo de vuelco moderado';
     }
 
     return {
-        dangerLevel: metrics.dangerLevel,
         level,
-        color,
-        description,
-        ltrValue: metrics.ltr,
-        ssfValue: metrics.ssf,
-        drsValue: metrics.drs,
+        message,
         timestamp: metrics.timestamp
     };
 }

@@ -78,8 +78,18 @@ export const designTokens = {
     pill: 0,
   },
 
-  /** Transiciones */
+  /** Transiciones y motion (frontend-design-system) */
   transition: '0.2s ease',
+  duration: {
+    fast: 150,
+    normal: 200,
+    slow: 300,
+  },
+  ease: {
+    inOut: 'cubic-bezier(0.4, 0, 0.2, 1)',
+    out: 'cubic-bezier(0, 0, 0.2, 1)',
+    in: 'cubic-bezier(0.4, 0, 1, 1)',
+  },
 
   /** Página y tabla (unificado con studentsListTokens) */
   pageBg: '#faf9f8',
@@ -135,7 +145,7 @@ export const designTokens = {
     letterSpacing: '0.05em',
     color: '#ffffff !important',
     borderBottom: 'none !important',
-    padding: '4px 8px',
+    padding: '6px 8px',
     '& .MuiTableSortLabel-root': { color: '#ffffff !important' },
     '& .MuiTableSortLabel-icon': { color: 'rgba(255,255,255,0.9) !important' },
     '&.MuiTableCell-root': { color: '#ffffff !important' },

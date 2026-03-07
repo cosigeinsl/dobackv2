@@ -140,9 +140,10 @@ export const AdminRfidPage: React.FC = () => {
             <PageHeader
                 title="RFID"
                 backTo="/training/instructor/students"
+                hideBack
                 action={!loading && cards.length > 0 ? (
                     <Button size="small" variant="contained" startIcon={<AddIcon sx={{ fontSize: 16 }} />} onClick={handleOpenCreate}
-                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', borderRadius: 0, ...designTokens.btnPrimary }}>
+                        sx={{ minHeight: 44, py: 0.5, px: 1, fontSize: '0.75rem', ...designTokens.btnPrimary, borderRadius: 0 }}>
                         Crear tarjeta
                     </Button>
                 ) : undefined}

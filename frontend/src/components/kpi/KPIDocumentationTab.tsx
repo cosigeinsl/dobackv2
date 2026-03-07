@@ -630,7 +630,7 @@ export const KPIDocumentationTab: React.FC = () => {
                 }
                 case 'incidents-total': {
                     const total = stability?.total_incidents ?? 0;
-                    let status: KPIStatus = 'ok';
+                    const status: KPIStatus = 'ok';
                     let statusLabel = 'Sin incidencias registradas';
                     if (total > 0) {
                         statusLabel = 'Incidencias detectadas';
@@ -650,7 +650,7 @@ export const KPIDocumentationTab: React.FC = () => {
                 }
                 case 'incidents-critical': {
                     const critical = stability?.critical ?? 0;
-                    let status: KPIStatus = 'ok';
+                    const status: KPIStatus = 'ok';
                     let statusLabel = 'Sin incidencias graves';
                     if (critical > 0) {
                         statusLabel = 'Incidencias graves presentes';
@@ -672,7 +672,7 @@ export const KPIDocumentationTab: React.FC = () => {
                 }
                 case 'incidents-moderate': {
                     const moderate = stability?.moderate ?? 0;
-                    let status: KPIStatus = 'ok';
+                    const status: KPIStatus = 'ok';
                     let statusLabel = 'Sin incidencias moderadas';
                     if (moderate > 0) {
                         statusLabel = 'Incidencias moderadas presentes';
@@ -694,7 +694,7 @@ export const KPIDocumentationTab: React.FC = () => {
                 }
                 case 'incidents-light': {
                     const light = stability?.light ?? 0;
-                    let status: KPIStatus = 'ok';
+                    const status: KPIStatus = 'ok';
                     let statusLabel = 'Sin incidencias leves';
                     if (light > 0) {
                         statusLabel = 'Incidencias leves presentes';

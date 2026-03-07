@@ -1,7 +1,7 @@
 /**
  * Hook para detalle de alumno Training con React Query.
  */
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation as _useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
 
 export type TrainingStatus = 'RUNNING' | 'FINISHED' | 'PROCESSED' | 'ERROR' | 'INVALIDATED' | 'UNASSIGNED';
@@ -38,7 +38,7 @@ export function useTrainingStudentDetail(studentId: string | undefined, token: s
 
     const query = useQuery({
         queryKey: ['training', 'student', studentId],
-        queryFn: () => fetchStudentDetail(studentId!, token!),
+        queryFn: () => fetchStudentDetail(studentId ?? '', token ?? ''),
         enabled: !!studentId && !!token,
         staleTime: 30 * 1000,
     });

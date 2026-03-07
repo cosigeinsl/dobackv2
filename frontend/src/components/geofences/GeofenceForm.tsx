@@ -101,7 +101,7 @@ export const GeofenceForm: React.FC<GeofenceFormProps> = ({
         }));
     };
 
-    const handleGeometryChange = (geometry: any) => {
+    const _handleGeometryChange = (geometry: any) => {
         setFormData(prev => ({
             ...prev,
             geometry,

@@ -231,15 +231,15 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
             className={className}
             sx={{
                 border: '1px solid rgba(59, 130, 246, 0.3)',
-                borderRadius: '8px',
-                padding: '8px 12px',
+                borderRadius: '6px',
+                padding: '4px 8px',
                 backgroundColor: '#ffffff',
                 display: 'flex',
                 flexDirection: 'row',
-                gap: '12px',
+                gap: '8px',
                 alignItems: 'center',
                 flexWrap: 'wrap',
-                minHeight: '36px'
+                minHeight: '28px'
             }}
         >
             {/* ✅ Vehículos seleccionados - Oculto si shouldHideVehicles es true */}

@@ -43,8 +43,8 @@ export interface GoogleMapsError {
 
 export abstract class GoogleMapsServiceBase {
     protected apiKey: string;
-    protected cache: Map<string, { data: any; timestamp: number }> = new Map();
-    protected requestQueue: Promise<any>[] = [];
+    protected cache: Map<string, { data: unknown; timestamp: number }> = new Map();
+    protected requestQueue: Promise<unknown>[] = [];
     protected lastRequestTime = 0;
     
     constructor() {
@@ -103,7 +103,7 @@ export abstract class GoogleMapsServiceBase {
     /**
      * Cache: almacena datos en el cache
      */
-    protected setCached(key: string, data: any): void {
+    protected setCached(key: string, data: unknown): void {
         this.cache.set(key, {
             data,
             timestamp: Date.now(),
@@ -167,8 +167,9 @@ export abstract class GoogleMapsServiceBase {
             
             return data as T;
             
-        } catch (error: any) {
-            if (error.name === 'AbortError') {
+        } catch (error: unknown) {
+            const err = error as { name?: string; message?: string };
+            if (err.name === 'AbortError') {
                 logger.error('Google Maps API: Request timeout', { url });
                 throw {
                     code: 'TIMEOUT',
@@ -178,7 +179,7 @@ export abstract class GoogleMapsServiceBase {
             
             logger.error('Google Maps API: Request failed', {
                 url,
-                error: error.message,
+                error: err.message,
             });
             
             throw error;

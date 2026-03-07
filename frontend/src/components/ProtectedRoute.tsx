@@ -6,10 +6,11 @@ import { t } from '../i18n';
 
 interface ProtectedRouteProps {
     children: React.ReactNode;
+    allowedRoles?: string[];
 }
 
-export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
-    const { isAuthenticated, isLoading, isInitialized } = useAuth();
+export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children, allowedRoles }) => {
+    const { isAuthenticated, isLoading, isInitialized, user } = useAuth();
     const [isVerifying, setIsVerifying] = useState(false);
     const location = useLocation();
 
@@ -31,6 +32,10 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({ children }) => {
 
     if (!isAuthenticated) {
         return <Navigate to="/login" state={{ from: location }} replace />;
+    }
+
+    if (allowedRoles && allowedRoles.length > 0 && user?.role && !allowedRoles.includes(user.role)) {
+        return <Navigate to="/dashboard" replace />;
     }
 
     return <>{children}</>;

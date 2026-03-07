@@ -34,7 +34,7 @@ export const AIPage: React.FC<AIPageProps> = ({
     initialModule
 }) => {
     const [activeTab, setActiveTab] = useState(0);
-    const [selectedModule, setSelectedModule] = useState(initialModule || 'panel');
+    const [_selectedModule, setSelectedModule] = useState(initialModule || 'panel');
     const [chatMessage, setChatMessage] = useState('');
     const [isLoading] = useState(false);
     const [error] = useState<string | null>(null);
@@ -137,7 +137,7 @@ export const AIPage: React.FC<AIPageProps> = ({
         setActiveTab(newValue);
     };
 
-    const handleModuleChange = (module: string) => {
+    const _handleModuleChange = (module: string) => {
         setSelectedModule(module);
         logger.info('Módulo de IA cambiado', { module });
     };

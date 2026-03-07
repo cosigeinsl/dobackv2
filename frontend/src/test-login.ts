@@ -1,5 +1,5 @@
 import { authService } from './services/auth';
-import { t } from "./i18n";
+import { t as _t } from "./i18n";
 import { logger } from '@/utils/logger';
 
 async function testLogin() {

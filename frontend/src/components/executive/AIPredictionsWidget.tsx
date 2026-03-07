@@ -5,7 +5,7 @@ interface AIPredictionsWidgetProps {
   organizationId: string;
 }
 
-const AIPredictionsWidget: React.FC<AIPredictionsWidgetProps> = ({ organizationId }) => {
+const AIPredictionsWidget: React.FC<AIPredictionsWidgetProps> = ({ organizationId: _organizationId }) => {
   // Mock predictions - will be connected to AI service
   const predictions = [
     {

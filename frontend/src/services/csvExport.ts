@@ -159,7 +159,7 @@ export class CSVExportService {
     /**
      * Genera CSV desde datos locales (para exportación rápida)
      */
-    static generateLocalCSV(data: any[], headers: string[], fileName: string): void {
+    static generateLocalCSV(data: Record<string, unknown>[], headers: string[], fileName: string): void {
         try {
             // Crear contenido CSV
             let csvContent = headers.join(',') + '\n';

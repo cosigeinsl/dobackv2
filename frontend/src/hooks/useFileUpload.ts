@@ -35,18 +35,21 @@ export interface UploadResult {
 
 /** Transforma respuesta de upload-unified a formato UploadResult para compatibilidad UI */
 export function transformUploadUnifiedResponse(
-    raw: any,
+    raw: Record<string, unknown>,
     filesCount: number
 ): UploadResult {
-    const sessionDetails = raw?.sessionDetails || raw?.data?.sessionDetails || raw?.results?.[0]?.sessionDetails || [];
-    const problemas = raw?.data?.problemas || raw?.problemas || [];
+    const rawData = raw?.data as Record<string, unknown> | undefined;
+    const rawResults = raw?.results as { sessionDetails?: unknown[] }[] | undefined;
+    const sessionDetails = (raw?.sessionDetails ?? rawData?.sessionDetails ?? rawResults?.[0]?.sessionDetails ?? []) as Record<string, unknown>[];
+    const problemas = (rawData?.problemas ?? raw?.problemas ?? []) as unknown[];
 
-    const byVehicle = new Map<string, { date: string; sessions: any[] }>();
+    const byVehicle = new Map<string, { date: string; sessions: Record<string, unknown>[] }>();
     for (const s of sessionDetails) {
         const vid = s.vehicleIdentifier || s.vehicle_id || 'Desconocido';
         const date = s.startTime ? new Date(s.startTime).toISOString().slice(0, 10) : '';
         if (!byVehicle.has(vid)) byVehicle.set(vid, { date, sessions: [] });
-        byVehicle.get(vid)!.sessions.push(s);
+        const entry = byVehicle.get(vid);
+        if (entry) entry.sessions.push(s);
     }
 
     const results: UploadResult['results'] = Array.from(byVehicle.entries()).map(([vehicleId, { date, sessions }]) => {
@@ -73,10 +76,10 @@ export function transformUploadUnifiedResponse(
             date: new Date().toISOString().slice(0, 10),
             files: {},
             sessions: {},
-            totalSessions: raw?.totalSaved || raw?.data?.sesionesCreadas || 0,
-            totalMeasurements: raw?.data?.estadisticas?.totalMediciones || 0
+            totalSessions: (raw?.totalSaved ?? rawData?.sesionesCreadas ?? 0) as number,
+            totalMeasurements: ((rawData?.estadisticas as Record<string, unknown>)?.totalMediciones ?? 0) as number
         }],
-        errors: problemas.length > 0 ? problemas.map((p: any) => ({ file: p.archivo || p.file || 'archivo', error: p.error || p.message || '' })) : undefined
+        errors: problemas.length > 0 ? (problemas as { archivo?: string; file?: string; error?: string; message?: string }[]).map((p) => ({ file: p.archivo || p.file || 'archivo', error: p.error || p.message || '' })) : undefined
     };
 }
 
@@ -114,7 +117,7 @@ export const useFileUpload = () => {
                 formData.append('files', file);
             });
 
-            const response = await apiService.post<any>('/api/upload-unified/unified', formData, {
+            const response = await apiService.post<Record<string, unknown>>('/api/upload-unified/unified', formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
                 },
@@ -130,8 +133,9 @@ export const useFileUpload = () => {
                 setUploadError(response.error || 'Error subiendo archivos');
                 return null;
             }
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error de conexión al subir archivos';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: { error?: string } }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error de conexión al subir archivos';
             setUploadError(errorMessage);
             logger.error('Error al subir archivos:', error);
             return null;

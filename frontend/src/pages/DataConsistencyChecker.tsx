@@ -55,11 +55,12 @@ interface ComparisonData {
         panelKPI: any;
         sessions: any[];
         missions?: any[];
+        dailyReportMetrics?: any;
     };
 }
 
 export const DataConsistencyChecker: React.FC = () => {
-    const { user } = useAuth();
+    const { user: _user } = useAuth();
     const { vehicles } = useGlobalFilters();
 
     const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
@@ -259,6 +260,7 @@ export const DataConsistencyChecker: React.FC = () => {
                 rawData: {
                     dailyReport: dailyReportData,
                     panelKPI: panelKPIData,
+                    sessions: missions,
                     missions: missions,
                     dailyReportMetrics
                 }

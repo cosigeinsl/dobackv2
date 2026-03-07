@@ -80,6 +80,7 @@ const AutomatedReportsManagement: React.FC = () => {
     useEffect(() => {
         loadConfig();
         loadSchedulerStatus();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init
     }, []);
 
     if (process.env.NODE_ENV === 'development') {

@@ -4,7 +4,7 @@ export interface AIExplanationDTO {
     orgId: string;
     module: 'panel' | 'telemetry' | 'stability' | 'reports' | 'uploads';
     context: string;
-    data: any;
+    data: Record<string, unknown>;
     explanation: string;
     confidence: number; // 0-100
     references: AIReference[];
@@ -18,7 +18,7 @@ export interface AIReference {
     type: 'kpi' | 'endpoint' | 'session' | 'event' | 'metric';
     id: string;
     name: string;
-    value?: any;
+    value?: unknown;
     description?: string;
     url?: string;
 }
@@ -31,7 +31,7 @@ export interface AISuggestion {
     priority: 'low' | 'medium' | 'high' | 'critical';
     actionable: boolean;
     actionUrl?: string;
-    parameters?: Record<string, any>;
+    parameters?: Record<string, unknown>;
     confidence: number; // 0-100
     reasoning: string[];
     estimatedImpact: {
@@ -64,7 +64,7 @@ export interface AIChatMessage {
     timestamp: string;
     metadata?: {
         module?: string;
-        context?: any;
+        context?: Record<string, unknown>;
         references?: AIReference[];
         suggestions?: AISuggestion[];
     };
@@ -84,8 +84,8 @@ export interface AIChatSession {
 
 export interface AIChatContext {
     currentModule?: string;
-    filters?: Record<string, any>;
-    selectedData?: any;
+    filters?: Record<string, unknown>;
+    selectedData?: unknown;
     conversationHistory?: string[];
     userPreferences?: {
         detailLevel: 'basic' | 'detailed' | 'expert';
@@ -98,8 +98,8 @@ export interface AIChatContext {
 export interface AIAnalysisRequest {
     module: 'panel' | 'telemetry' | 'stability' | 'reports' | 'uploads';
     context: string;
-    data: any;
-    filters?: Record<string, any>;
+    data: Record<string, unknown>;
+    filters?: Record<string, unknown>;
     analysisType: 'trend' | 'anomaly' | 'comparison' | 'prediction' | 'optimization';
     depth: 'surface' | 'medium' | 'deep';
     includeSuggestions: boolean;
@@ -121,10 +121,10 @@ export interface AIInsight {
     description: string;
     confidence: number;
     impact: 'low' | 'medium' | 'high' | 'critical';
-    data: any;
+    data: Record<string, unknown>;
     visualization?: {
         type: 'chart' | 'table' | 'map' | 'timeline';
-        config: any;
+        config: Record<string, unknown>;
     };
 }
 
@@ -151,7 +151,7 @@ export interface AIWarning {
     severity: 'info' | 'warning' | 'error' | 'critical';
     title: string;
     description: string;
-    affectedData?: any;
+    affectedData?: unknown;
     resolution?: string;
     autoResolvable: boolean;
 }
@@ -165,7 +165,7 @@ export interface AIPrediction {
     timeframe: string;
     factors: string[];
     scenario: 'optimistic' | 'realistic' | 'pessimistic';
-    data: any;
+    data: Record<string, unknown>;
 }
 
 export interface AIPattern {
@@ -175,7 +175,7 @@ export interface AIPattern {
     description: string;
     frequency: number;
     confidence: number;
-    examples: any[];
+    examples: unknown[];
     conditions: string[];
     implications: string[];
 }
@@ -312,6 +312,6 @@ export interface AIRealtimeEvent {
         warningId?: string;
         analysisId?: string;
         module?: string;
-        context?: any;
+        context?: Record<string, unknown>;
     };
 }

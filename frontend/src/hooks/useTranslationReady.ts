@@ -61,7 +61,7 @@ export const useSafeTranslation = () => {
     const isReady = useTranslationReady();
 
     // Función de traducción segura que maneja claves faltantes
-    const safeT = (key: string, options?: any) => {
+    const safeT = (key: string, options?: Record<string, unknown>) => {
         if (!isReady) {
             return key; // Retornar la clave si no está listo
         }

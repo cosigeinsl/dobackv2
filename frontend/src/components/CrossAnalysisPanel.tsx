@@ -284,6 +284,7 @@ const CrossAnalysisPanel = ({ stabilityData, canData, onEventsDetected }: CrossA
             return () => clearTimeout(timer);
         }
         return undefined;
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- createTimelineEvents is stable
     }, [stabilityData, canData, onEventsDetected]);
 
     // Crear eventos de línea de tiempo a partir de eventos cruzados

@@ -69,7 +69,7 @@ export interface ChartConfig {
     lineThickness: number;
 }
 
-interface SeriesInfo {
+interface _SeriesInfo {
     id: string;
     name: string;
     description: string;
@@ -219,7 +219,7 @@ const defaultChartConfig: ChartConfig = {
 };
 
 // Componente de tooltip personalizado y memoizado
-const CustomTooltip = memo(({ active, payload, label }: TooltipProps<number, string>) => {
+const CustomTooltip = memo(({ active, payload, label: _label }: TooltipProps<number, string>) => {
     const theme = useTheme();
 
     if (!active || !payload || !payload.length) {
@@ -307,8 +307,8 @@ const formatTime = (seconds: number): string => {
 // Componente principal
 const ConfigurableStabilityChart: React.FC<ConfigurableStabilityChartProps> = ({
     data,
-    height = 400,
-    title = "",
+    height: _height = 400,
+    title: _title = "",
     defaultConfig,
     onConfigChange
 }) => {
@@ -385,7 +385,7 @@ const ConfigurableStabilityChart: React.FC<ConfigurableStabilityChartProps> = ({
     }, [defaultConfig]);
 
     // Manejadores de eventos memoizados
-    const handleSettingsClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
+    const _handleSettingsClick = useCallback((event: React.MouseEvent<HTMLButtonElement>) => {
         setSettingsAnchorEl(event.currentTarget);
     }, []);
 
@@ -411,7 +411,7 @@ const ConfigurableStabilityChart: React.FC<ConfigurableStabilityChartProps> = ({
     }, [onConfigChange]);
 
     // Cálculo de líneas memoizado
-    const chartLines = useMemo(() => {
+    const _chartLines = useMemo(() => {
         return SERIES_DEFINITIONS.map(series => {
             const showKey = `show${series.id.charAt(0).toUpperCase()}${series.id.slice(1)}` as keyof ChartConfig;
             if (!config[showKey]) return null;

@@ -356,6 +356,7 @@ export const AdvancedKPIDashboardEnhanced: React.FC<AdvancedKPIDashboardEnhanced
 
     useEffect(() => {
         fetchKPIData();
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- fetchKPIData includes all deps internally
     }, [vehicleId, date, dateRangeConfig, vehicleSelection]);
 
 

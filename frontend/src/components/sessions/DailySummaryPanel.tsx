@@ -114,7 +114,7 @@ export const DailySummaryPanel: React.FC<DailySummaryPanelProps> = ({ summary, s
         }
 
         // Evaluación general
-        const porcentajeEmergencia = (tiempoEmergencia / summary.totalDurationSeconds) * 100;
+        const _porcentajeEmergencia = (tiempoEmergencia / summary.totalDurationSeconds) * 100;
         const tasaEventos = summary.totalEvents / (summary.totalDistanceKm || 1);
 
         if (eventosGraves > 0) {

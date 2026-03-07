@@ -87,7 +87,7 @@ export interface DetectedFileInfo {
     timestamp?: string;
     fileType: 'telemetry' | 'stability' | 'events' | 'unknown';
     confidence: number; // 0-100
-    extractedData: Record<string, any>;
+    extractedData: Record<string, unknown>;
 }
 
 export interface ProcessingResult {
@@ -98,7 +98,7 @@ export interface ProcessingResult {
     duration: number;
     dataQuality: 'excellent' | 'good' | 'fair' | 'poor';
     warnings: string[];
-    metadata: Record<string, any>;
+    metadata: Record<string, unknown>;
 }
 
 export interface UploadErrorDTO {
@@ -108,7 +108,7 @@ export interface UploadErrorDTO {
     type: 'validation' | 'parsing' | 'database' | 'network' | 'permission' | 'unknown';
     severity: 'low' | 'medium' | 'high' | 'critical';
     message: string;
-    details?: Record<string, any>;
+    details?: Record<string, unknown>;
     timestamp: string;
     resolved: boolean;
     resolution?: string;
@@ -177,7 +177,7 @@ export interface VehicleCreationAssistant {
         name: string;
         type: string;
         provider: string;
-        metadata: Record<string, any>;
+        metadata: Record<string, unknown>;
     };
     confidence: number;
     reasoning: string[];

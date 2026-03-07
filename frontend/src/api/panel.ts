@@ -31,8 +31,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener los KPIs');
             }
-
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo KPIs', { error, filters });
             throw error;
@@ -59,8 +60,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener los datos de heatmap');
             }
-
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo datos de heatmap', { error, type, filters });
             throw error;
@@ -155,8 +157,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener las estadísticas de tiempo');
             }
-
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo estadísticas de tiempo', { error, filters });
             throw error;
@@ -180,8 +183,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener las estadísticas de velocidad');
             }
-
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo estadísticas de velocidad', { error, filters });
             throw error;
@@ -205,8 +209,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener las estadísticas de geocercas');
             }
-
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo estadísticas de geocercas', { error, filters });
             throw error;
@@ -259,8 +264,9 @@ export class PanelAPI {
             if (!response.success) {
                 throw new Error(response.error || 'No se pudo obtener el resumen ejecutivo');
             }
-
-            return response.data! as any;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data as { summary: string; trends: Array<{ metric: string; change: number; direction: 'up' | 'down' | 'stable'; period: string }>; recommendations: Array<{ type: 'warning' | 'info' | 'success'; message: string; action?: string }> };
         } catch (error) {
             logger.error('Error obteniendo resumen ejecutivo', { error, filters });
             throw error;

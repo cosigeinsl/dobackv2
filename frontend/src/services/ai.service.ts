@@ -50,7 +50,7 @@ export interface VehicleComparison {
   comparison: string;
   reasoning: string;
   winner: string;
-  metrics: any;
+  metrics: Record<string, unknown>;
 }
 
 export interface PatternDetection {
@@ -129,7 +129,7 @@ class AIService {
   async chat(
     message: string,
     previousResponseId?: string,
-    includeContext: boolean = true
+    includeContext = true
   ): Promise<ChatResponse> {
     return this.request<ChatResponse>('/api/ai/chat', {
       method: 'POST',
@@ -144,7 +144,7 @@ class AIService {
   /**
    * Análisis de riesgo estructurado con JSON Schema
    */
-  async analyzeRisk(timeRange: string = '30d'): Promise<RiskAnalysis> {
+  async analyzeRisk(timeRange = '30d'): Promise<RiskAnalysis> {
     return this.request<RiskAnalysis>('/api/ai/risk/analyze', {
       method: 'POST',
       body: JSON.stringify({ timeRange }),
@@ -167,7 +167,7 @@ class AIService {
   /**
    * Detección de patrones con code_interpreter
    */
-  async detectPatterns(timeRange: string = '7d'): Promise<PatternDetection> {
+  async detectPatterns(timeRange = '7d'): Promise<PatternDetection> {
     return this.request<PatternDetection>('/api/ai/patterns/detect', {
       method: 'POST',
       body: JSON.stringify({ timeRange }),

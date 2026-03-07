@@ -128,7 +128,7 @@ function TabPanel(props: TabPanelProps) {
 }
 
 const UnifiedAdmin: React.FC = () => {
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const [activeTab, setActiveTab] = useState(0);
 
     // Estados principales
@@ -143,10 +143,10 @@ const UnifiedAdmin: React.FC = () => {
     const [success, setSuccess] = useState<string | null>(null);
 
     // Estados para formularios
-    const [showUserDialog, setShowUserDialog] = useState(false);
-    const [showVehicleDialog, setShowVehicleDialog] = useState(false);
-    const [showDepartmentDialog, setShowDepartmentDialog] = useState(false);
-    const [editingItem, setEditingItem] = useState<any>(null);
+    const [_showUserDialog, setShowUserDialog] = useState(false);
+    const [_showVehicleDialog, setShowVehicleDialog] = useState(false);
+    const [_showDepartmentDialog, _setShowDepartmentDialog] = useState(false);
+    const [_editingItem, setEditingItem] = useState<any>(null);
 
     // Estados para filtros
     const [searchTerm, setSearchTerm] = useState('');

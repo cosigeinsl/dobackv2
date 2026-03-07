@@ -110,7 +110,7 @@ export interface DataUpload extends BaseEntity {
     status: 'pending' | 'processing' | 'completed' | 'failed';
     progress: number;
     error?: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 // Tipos para Equipo
@@ -132,10 +132,10 @@ export interface AIAnalysis extends BaseEntity {
     vehicleId: number;
     type: 'stability' | 'performance' | 'maintenance' | 'safety';
     status: 'pending' | 'processing' | 'completed' | 'failed';
-    result: Record<string, any>;
+    result: Record<string, unknown>;
     confidence: number;
     recommendations: string[];
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 // Tipos para Reportes
@@ -146,7 +146,7 @@ export interface Report extends BaseEntity {
     endDate: Date;
     generatedBy: number;
     status: 'draft' | 'published' | 'archived';
-    data: Record<string, any>;
+    data: Record<string, unknown>;
     format: 'pdf' | 'excel' | 'csv';
     recipients?: number[];
 }
@@ -161,7 +161,7 @@ export interface Settings extends BaseEntity {
         push: boolean;
         sms: boolean;
     };
-    preferences: Record<string, any>;
+    preferences: Record<string, unknown>;
 }
 
 // Tipos para Perfil de Usuario
@@ -174,7 +174,7 @@ export interface UserProfile extends BaseEntity {
     role: string;
     department?: string;
     avatar?: string;
-    preferences?: Record<string, any>;
+    preferences?: Record<string, unknown>;
 }
 
 // Tipos para Alertas
@@ -186,7 +186,7 @@ export interface Alert extends BaseEntity {
     status: 'active' | 'acknowledged' | 'resolved';
     acknowledgedBy?: number;
     resolvedAt?: Date;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 // Tipos para Base de Conocimiento
@@ -206,10 +206,10 @@ export interface KnowledgeArticle extends BaseEntity {
 export interface Analytics extends BaseEntity {
     type: 'vehicle' | 'fleet' | 'user' | 'system';
     metrics: Record<string, number>;
-    dimensions: Record<string, any>;
+    dimensions: Record<string, unknown>;
     timeRange: {
         start: Date;
         end: Date;
     };
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
 } 

@@ -46,7 +46,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
     const [generatingAllReports, setGeneratingAllReports] = useState(false);
     const [reportGenerationProgress, setReportGenerationProgress] = useState<{ current: number; total: number; currentDate: string } | null>(null);
 
-    const generateMonthlyReports = useCallback(async () => {
+    const _generateMonthlyReports = useCallback(async () => {
         if (!selectedVehicleId || !dateRangeStart || !dateRangeEnd) {
             logger.warn('No se puede generar reporte del mes: faltan parámetros', {
                 selectedVehicleId,
@@ -258,8 +258,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
         sessions,
         exportFunction,
         eventDisplayMode,
-        user,
-        formatDuration
+        user
     ]);
 
     // No renderizar nada si no está activo

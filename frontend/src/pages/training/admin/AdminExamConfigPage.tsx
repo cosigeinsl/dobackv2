@@ -141,7 +141,7 @@ export const AdminExamConfigPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <PageHeader title="Config. examen" backTo="/training/instructor/students" />
+            <PageHeader title="Config. examen" backTo="/training/instructor/students" hideBack />
             <Box className="training-body-full" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
                 Umbrales por defecto (organización) o por ruta. Si se superan, la sesión se califica SUSPENSO.

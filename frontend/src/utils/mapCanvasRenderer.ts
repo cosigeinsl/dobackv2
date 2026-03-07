@@ -5,6 +5,7 @@
  * Esto evita completamente el problema de transformaciones CSS de Leaflet.
  */
 
+import L from 'leaflet';
 import { MAP_CONFIG } from '../config/api';
 import { logger } from './logger';
 
@@ -296,7 +297,7 @@ export async function renderMapToCanvas(
  */
 async function renderMapToCanvasUsingLeaflet(
     routePoints: RoutePoint[],
-    events: EventPoint[] = [],
+    _events: EventPoint[] = [],
     options: {
         width: number;
         height: number;

@@ -3,14 +3,14 @@ import { api } from '../services/api';
 import { StabilityEvent } from '../types/stability';
 import { logger } from '../utils/logger';
 
-interface GPSPoint {
+interface _GPSPoint {
     timestamp: string;
     latitude: number;
     longitude: number;
     speed?: number;
 }
 
-interface CANPoint {
+interface _CANPoint {
     timestamp: string;
     engineRPM: number;
     vehicleSpeed: number;

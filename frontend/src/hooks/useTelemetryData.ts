@@ -6,8 +6,8 @@ import {
 } from '../types/telemetry';
 
 // Hook para gestionar datos de telemetría
-export const useTelemetryData = (sessionId?: string) => {
-    const queryClient = useQueryClient();
+export const useTelemetryData = (_sessionId?: string) => {
+    const _queryClient = useQueryClient();
 
     // Query para sesiones (con paginación y filtros)
     const useSessions = (params: TelemetrySessionParams = {}) => {

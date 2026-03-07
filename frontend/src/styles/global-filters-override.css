@@ -19,11 +19,23 @@ div.global-filters-bar,
 .global-filters-bar .MuiFormControl-root,
 .global-filters-bar .MuiOutlinedInput-root,
 .global-filters-bar .MuiInputBase-root {
+    margin: 0 !important;
     margin-bottom: 0 !important;
-    padding-bottom: 0 !important;
     margin-top: 0 !important;
+    padding: 0 !important;
+    padding-bottom: 0 !important;
     background-color: #ffffff !important;
     overflow: visible !important;
+}
+
+/* FormHelperText: ocultar para no añadir altura extra */
+.global-filters-bar .MuiFormHelperText-root {
+    display: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
 }
 
 .global-filters-bar .MuiOutlinedInput-root {

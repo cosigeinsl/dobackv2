@@ -3,6 +3,13 @@ import { apiService } from './api';
 
 export type GeofencesInsightSeverity = 'info' | 'warn' | 'critical';
 
+export interface KPIFilters {
+    from?: string;
+    to?: string;
+    vehicleIds?: string[];
+    force?: boolean;
+}
+
 export interface GeofencesInsight {
     severity: GeofencesInsightSeverity;
     code: string;
@@ -270,7 +277,7 @@ class KPIService {
                 `/api/kpis/states${params}`
             );
 
-            if ((response as any).success !== undefined) {
+            if ((response as { success?: boolean }).success !== undefined) {
                 // Soportar ApiResponse envolviendo data
                 const resp = response as unknown as { success: boolean; data: StatesSummary };
                 if (resp.success && resp.data) return resp.data;
@@ -296,7 +303,7 @@ class KPIService {
                 `/api/kpis/activity${params}`
             );
 
-            if ((response as any).success !== undefined) {
+            if ((response as { success?: boolean }).success !== undefined) {
                 const resp = response as unknown as { success: boolean; data: ActivityMetrics };
                 if (resp.success && resp.data) return resp.data;
             } else {
@@ -320,7 +327,7 @@ class KPIService {
                 `/api/kpis/stability${params}`
             );
 
-            if ((response as any).success !== undefined) {
+            if ((response as { success?: boolean }).success !== undefined) {
                 const resp = response as unknown as { success: boolean; data: StabilityMetrics };
                 if (resp.success && resp.data) return resp.data;
             } else {
@@ -419,7 +426,7 @@ class KPIService {
         }
 
         if (f.vehicleIds && f.vehicleIds.length > 0) {
-            f.vehicleIds.forEach(id => {
+            f.vehicleIds.forEach((id: string) => {
                 params.append('vehicleIds[]', id);
             });
         }

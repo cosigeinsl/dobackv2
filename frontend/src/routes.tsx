@@ -20,7 +20,7 @@ import { Login } from './pages/Login';
 
 // Lazy load main pages for better performance
 const GeofencesManager = lazy(() => import('./pages/GeofencesManager'));
-const UnifiedGeofences = lazy(() => import('./pages/UnifiedGeofences'));
+const _UnifiedGeofences = lazy(() => import('./pages/UnifiedGeofences'));
 const AlertsManager = lazy(() => import('./pages/AlertsManager'));
 const MaintenanceManager = lazy(() => import('./pages/MaintenanceManager'));
 const RouteAnalysis = lazy(() => import('./pages/RouteAnalysis'));
@@ -29,18 +29,18 @@ const UnifiedEstabilidad = lazy(() => import('./pages/UnifiedEstabilidad'));
 const UnifiedTelemetria = lazy(() => import('./pages/UnifiedTelemetria'));
 const UnifiedVehicles = lazy(() => import('./pages/UnifiedVehicles'));
 const UnifiedAI = lazy(() => import('./pages/UnifiedAI'));
-const UnifiedReports = lazy(() => import('./pages/UnifiedReports'));
+const _UnifiedReports = lazy(() => import('./pages/UnifiedReports'));
 const UnifiedAdmin = lazy(() => import('./pages/UnifiedAdmin'));
 const UnifiedOperations = lazy(() => import('./pages/UnifiedOperations'));
 const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
 const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
-const UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
+const _UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));
 const ReportesUnificadosPage = lazy(() => import('./pages/ReportesUnificadosPage'));
-const AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
+const _AutomatedReportsPage = lazy(() => import('./pages/AutomatedReportsPage'));
 
 // Visor para Formación (legacy)
 const VisorPage = lazy(() => import('./pages/VisorPage'));
@@ -90,6 +90,11 @@ const NotificacionesPage = lazy(() => import('./pages/NotificacionesPage'));
 const Settings = lazy(() => import('./pages/Settings'));
 const UploadData = lazy(() => import('./pages/UploadData'));
 const UploadPage = lazy(() => import('./pages/UploadPage'));
+
+const SingleSessionUploadWithOrg: React.FC = () => {
+    const { user } = useAuth();
+    return <SingleSessionUpload organizationId={user?.organizationId ?? ''} />;
+};
 
 // Wrapper para rutas de formación: requiere formacionHabilitada o estar en org Demo/Formación (fallback).
 // Evaluación y Conductores: solo org Formación (Demo tiene formación básica sin conductores).
@@ -723,7 +728,7 @@ export const AppRoutes: React.FC = () => {
                 <Route path="/upload-single" element={
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
-                            <SingleSessionUpload />
+                            <SingleSessionUploadWithOrg />
                         </Suspense>
                     </ProtectedRoute>
                 } />

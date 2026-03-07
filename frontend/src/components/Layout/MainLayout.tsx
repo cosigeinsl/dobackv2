@@ -1,7 +1,5 @@
-import FilterListIcon from '@mui/icons-material/FilterList';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
-import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useState } from 'react';
@@ -43,7 +41,6 @@ export const MainLayout: React.FC = () => {
     // Forzar actualización del Outlet cuando cambia la ruta
     useEffect(() => {
         setOutletKey(`${location.pathname}-${Date.now()}`);
-        // Scroll to top del contenedor (el scroll está en .main-content, no en window)
         const main = document.querySelector('.main-content');
         if (main) main.scrollTo(0, 0);
     }, [location.pathname, location.search]);
@@ -63,13 +60,36 @@ export const MainLayout: React.FC = () => {
         );
     }
 
-    // Calcular margin-top dinámico: en móvil la barra de filtros puede hacer wrap (4-5 filas), necesitamos más espacio
-    const filterBarHeight = isMobile ? 320 : 70; // 70px desktop, 320px móvil (barra apilada en varias filas)
-    const mainContentMarginTop = shouldShowFiltersBar ? (60 + filterBarHeight) : 60;
     const isFormacionRoute = location.pathname.startsWith('/formacion');
 
     const layoutContent = (
         <div className="app-layout" style={{ gap: 0, margin: 0, padding: 0 }}>
+            {/* Skip link: visible solo al enfocar (teclado/lectores de pantalla) */}
+            <a
+                href="#main-content"
+                className="skip-link"
+                style={{
+                    position: 'fixed',
+                    left: '-9999px',
+                    top: '16px',
+                    zIndex: 10001,
+                    padding: '12px 16px',
+                    backgroundColor: '#1e3a8a',
+                    color: '#fff',
+                    fontWeight: 600,
+                    borderRadius: '4px',
+                    textDecoration: 'none',
+                    fontSize: '0.875rem'
+                }}
+                onFocus={(e) => {
+                    (e.target as HTMLElement).style.left = '16px';
+                }}
+                onBlur={(e) => {
+                    (e.target as HTMLElement).style.left = '-9999px';
+                }}
+            >
+                Saltar al contenido
+            </a>
             {/* Navegación fija */}
             <div className="navigation-container" style={{ margin: 0, padding: 0 }}>
                 <Navigation
@@ -80,67 +100,62 @@ export const MainLayout: React.FC = () => {
                 />
             </div>
 
-            {/* Barra de filtros global - Centralizada en el layout */}
-            {/* En rutas /formacion la barra debe estar dentro de FormacionProvider para que "Añadir nuevo caso" abra el modal */}
-            {shouldShowFiltersBar && (
-                <Box
-                    data-tour={(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/dashboard/visor-operativo') ? 'formacion-filters' : undefined}
-                    sx={{
-                        position: 'fixed',
-                        top: 60,
-                        left: 0,
-                        right: 0,
-                        width: '100%',
-                        zIndex: 999,
-                        backgroundColor: '#f8fafc',
-                        borderBottom: '1px solid rgba(0,0,0,0.08)',
-                        boxShadow: '0 1px 3px rgba(0,0,0,0.04)',
-                        minHeight: isMobile ? 100 : 50,
-                        overflowY: 'visible',
-                        display: 'flex',
-                        flexDirection: 'column',
-                        justifyContent: 'center'
-                    }}
-                >
-                    <Box sx={{ display: 'flex', alignItems: 'center', px: { xs: 1, sm: 1.5 }, py: 0.5, gap: 1 }}>
-                        <Box sx={{ display: { xs: 'none', sm: 'flex' }, alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                            <FilterListIcon sx={{ fontSize: 18, color: '#64748b' }} />
-                            <Typography variant="caption" sx={{ color: '#64748b', fontWeight: 600, textTransform: 'uppercase', letterSpacing: 0.5 }}>
-                                Filtros
-                            </Typography>
-                        </Box>
-                        <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <GlobalFiltersBar
-                        hideVehicles={false}
-                        hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
-                        hideEndDate={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
-                        singleVehicle={location.pathname === '/dashboard/sesiones' ||
-                            location.pathname === '/formacion/visor-operativo' ||
-                            location.pathname === '/formacion/visor'}
-                    />
-                        </Box>
-                    </Box>
-                </Box>
-            )}
-
             {/* Overlay modo TV Wall (cuando está activo) */}
             {isTVWall && <TVWallOverlay />}
 
-            {/* Contenido principal: margin-top dinámico según si hay barra de filtros */}
+            {/* Contenido principal: padding-top para nav; barra sticky dentro del scroll */}
             <div
+                id="main-content"
                 className="main-content"
+                tabIndex={-1}
                 style={{
-                    marginTop: `${mainContentMarginTop}px`,
-                    padding: '16px 0 0 0',
+                    padding: '60px 0 0 0',
                     width: '100%',
                     backgroundColor: '#ffffff'
                 }}
                 role="main"
             >
+                {shouldShowFiltersBar && (
+                    <Box
+                        className="filter-bar-section"
+                        component="section"
+                    role="region"
+                    aria-label="Filtros de búsqueda"
+                    data-tour={(location.pathname === '/formacion/visor' || location.pathname === '/formacion/visor-operativo' || location.pathname === '/dashboard/visor-operativo') ? 'formacion-filters' : undefined}
+                    sx={{
+                        position: 'sticky',
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        width: '100%',
+                        zIndex: 999,
+                        flexShrink: 0,
+                        height: 'fit-content',
+                        backgroundColor: '#ffffff',
+                        borderBottom: '1px solid rgba(0,0,0,0.06)',
+                        boxShadow: 'none',
+                        padding: 0,
+                        margin: 0
+                    }}
+                >
+                    <Box sx={{ display: 'flex', alignItems: 'center', px: 0, py: 0, gap: 0, width: '100%', flexShrink: 0, padding: 0, margin: 0, minHeight: 0 }}>
+                        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, padding: 0, margin: 0 }}>
+                            <GlobalFiltersBar
+                                hideVehicles={false}
+                                hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
+                                    location.pathname === '/formacion/visor-operativo' ||
+                                    location.pathname === '/formacion/visor'}
+                                hideEndDate={location.pathname === '/dashboard/sesiones' ||
+                                    location.pathname === '/formacion/visor-operativo' ||
+                                    location.pathname === '/formacion/visor'}
+                                singleVehicle={location.pathname === '/dashboard/sesiones' ||
+                                    location.pathname === '/formacion/visor-operativo' ||
+                                    location.pathname === '/formacion/visor'}
+                            />
+                        </Box>
+                    </Box>
+                </Box>
+                )}
                 <Outlet key={outletKey} />
             </div>
         </div>

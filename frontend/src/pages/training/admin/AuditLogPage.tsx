@@ -68,7 +68,7 @@ export const AuditLogPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <PageHeader title="Audit Log" backTo="/training/instructor/students" />
+            <PageHeader title="Audit Log" backTo="/training/instructor/students" hideBack />
             <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
             <TableContainer component={Paper} variant="outlined" className="training-table-container-with-page-header" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
                 <Table size="small" sx={{ width: '100%' }}>

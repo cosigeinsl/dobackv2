@@ -306,7 +306,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         Evaluar Sesión
                     </Typography>
                 </Box>
-                <IconButton onClick={onClose} sx={{ color: 'white' }}>
+                <IconButton onClick={onClose} sx={{ color: 'white', minWidth: 44, minHeight: 44 }}>
                     <CloseIcon />
                 </IconButton>
             </DialogTitle>
@@ -351,6 +351,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                                 size="small"
                                 variant="outlined"
                                 onClick={() => setSelectedSessionIds(sessionsOfDay.map((s) => s.sessionId))}
+                                sx={{ minHeight: 44 }}
                             >
                                 Seleccionar todas
                             </Button>
@@ -358,6 +359,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                                 size="small"
                                 variant="outlined"
                                 onClick={() => setSelectedSessionIds([])}
+                                sx={{ minHeight: 44 }}
                             >
                                 Desmarcar todas
                             </Button>
@@ -636,7 +638,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
             </DialogContent>
 
             <DialogActions sx={{ p: 2, gap: 1, flexWrap: 'wrap' }}>
-                <Button onClick={onClose} disabled={loading}>
+                <Button onClick={onClose} disabled={loading} sx={{ minHeight: 44 }}>
                     Cancelar
                 </Button>
                 <Button
@@ -645,6 +647,7 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     disabled={loading || sessionsToEvaluate.length === 0 || !notes.trim() || !conductorName.trim()}
                     startIcon={loading ? <CircularProgress size={20} /> : getStatusIcon(status)}
                     sx={{
+                        minHeight: 44,
                         bgcolor: getStatusColor(status),
                         width: { xs: '100%', sm: 'auto' },
                         '&:hover': {

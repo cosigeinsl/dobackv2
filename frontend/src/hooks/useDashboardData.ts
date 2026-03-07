@@ -67,6 +67,7 @@ export function useDashboardData(): UseDashboardDataResult {
         } finally {
             setLoading(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dataService stable
     }, []);
 
     useEffect(() => {

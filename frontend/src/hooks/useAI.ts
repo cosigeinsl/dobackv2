@@ -74,9 +74,9 @@ export const useAI = (): UseAIReturn => {
           includeContext
         );
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMessage =
-          err.message || 'Error al comunicarse con la IA';
+          (err as { message?: string })?.message || 'Error al comunicarse con la IA';
         setError(errorMessage);
         return null;
       } finally {
@@ -97,9 +97,9 @@ export const useAI = (): UseAIReturn => {
       try {
         const response = await aiService.analyzeRisk(timeRange);
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMessage =
-          err.message || 'Error al analizar el riesgo';
+          (err as { message?: string })?.message || 'Error al analizar el riesgo';
         setError(errorMessage);
         return null;
       } finally {
@@ -126,9 +126,9 @@ export const useAI = (): UseAIReturn => {
           vehicle2Id
         );
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMessage =
-          err.message || 'Error al comparar vehículos';
+          (err as { message?: string })?.message || 'Error al comparar vehículos';
         setError(errorMessage);
         return null;
       } finally {
@@ -149,9 +149,9 @@ export const useAI = (): UseAIReturn => {
       try {
         const response = await aiService.detectPatterns(timeRange);
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMessage =
-          err.message || 'Error al detectar patrones';
+          (err as { message?: string })?.message || 'Error al detectar patrones';
         setError(errorMessage);
         return null;
       } finally {
@@ -172,9 +172,9 @@ export const useAI = (): UseAIReturn => {
       try {
         const response = await aiService.predictMaintenance(vehicleId);
         return response;
-      } catch (err: any) {
+      } catch (err: unknown) {
         const errorMessage =
-          err.message || 'Error al generar predicciones';
+          (err as { message?: string })?.message || 'Error al generar predicciones';
         setError(errorMessage);
         return null;
       } finally {

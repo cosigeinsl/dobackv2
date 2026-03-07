@@ -178,6 +178,14 @@ export const VehiclesManagement: React.FC = () => {
         }
     };
 
+    // Estadísticas por parque (parques ordenados por id para índice estable en Modo Feria) - hooks antes de cualquier return
+    const parksSorted = useMemo(() => [...parks].sort((a, b) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p, i) => [p.id, i])), [parksSorted]);
+    const vehiclesByPark = parksSorted.map(park => ({
+        park,
+        count: vehicles.filter(v => v.parkId === park.id).length
+    }));
+
     if (loading) {
         return (
             <Box display="flex" justifyContent="center" alignItems="center" minHeight={400}>
@@ -185,14 +193,6 @@ export const VehiclesManagement: React.FC = () => {
             </Box>
         );
     }
-
-    // Estadísticas por parque (parques ordenados por id para índice estable en Modo Feria)
-    const parksSorted = useMemo(() => [...parks].sort((a, b) => a.id.localeCompare(b.id)), [parks]);
-    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p, i) => [p.id, i])), [parksSorted]);
-    const vehiclesByPark = parksSorted.map(park => ({
-        park,
-        count: vehicles.filter(v => v.parkId === park.id).length
-    }));
 
     return (
         <Box>

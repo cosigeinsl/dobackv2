@@ -1,4 +1,4 @@
-﻿import { apiService } from '../services/api';
+import { apiService } from '../services/api';
 import { ApiResponse } from '../types/api';
 import { logger } from '../utils/logger';
 
@@ -23,8 +23,9 @@ export const getGeofences = async (): Promise<RadarGeofence[]> => {
             throw new Error(response.error || 'No se pudieron obtener las geocercas');
         }
         const payload = response.data;
-        if (Array.isArray((payload as any).geofences)) {
-            return (payload as any).geofences as RadarGeofence[];
+        const payloadObj = payload as { geofences?: unknown } | null;
+        if (payloadObj && Array.isArray(payloadObj.geofences)) {
+            return payloadObj.geofences as RadarGeofence[];
         }
         if (Array.isArray(payload)) {
             return payload;

@@ -251,7 +251,7 @@ export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativa
                                                         📍 Segmentos del recorrido ({salida.segmentos.length}):
                                                     </Typography>
                                                     {(salida.segmentos ?? []).map((seg: NonNullable<NarrativeSalida['segmentos']>[number], idx: number) => {
-                                                        const segWithAnchor = seg as NonNullable<NarrativeSalida['segmentos']>[number] & { anchor?: unknown };
+                                                        const _segWithAnchor = seg as NonNullable<NarrativeSalida['segmentos']>[number] & { anchor?: unknown };
                                                         const isClickable = onSegmentClick !== undefined;
                                                         return (
                                                             <Box

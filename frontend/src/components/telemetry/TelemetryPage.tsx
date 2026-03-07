@@ -103,7 +103,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }
     const isLoading = loadingSessions || loadingPoints || loadingEvents || loadingGeofences;
 
     // Handlers
-    const handleSessionChange = (sessionId: string) => {
+    const _handleSessionChange = (sessionId: string) => {
         setSelectedSessionId(sessionId);
         stop(); // Detener replay al cambiar sesión
     };
@@ -323,7 +323,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }
                                 min={0}
                                 max={Math.max(0, points.length - 1)}
                                 step={1}
-                                marks={events.map((event, index) => ({
+                                marks={events.map((event, _index) => ({
                                     value: points.findIndex(p => p.ts === event.ts),
                                     label: event.severity
                                 })).filter(mark => mark.value !== -1)}

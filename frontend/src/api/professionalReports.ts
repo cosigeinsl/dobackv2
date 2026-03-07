@@ -54,7 +54,7 @@ export interface ProfessionalReportPreview {
   };
   recommendations: string[];
   estimatedPages: number;
-  filters: any;
+  filters: PreviewFilters;
 }
 
 export interface PreviewFilters {
