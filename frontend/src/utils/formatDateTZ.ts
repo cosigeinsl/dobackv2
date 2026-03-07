@@ -52,10 +52,8 @@ export function formatRangeTZ(
     try {
         // Algunos navegadores soportan formatRange
         const formatter = new Intl.DateTimeFormat(locale, { timeZone: userTimezone, year: 'numeric', month: 'short', day: '2-digit', hour: '2-digit', minute: '2-digit' });
-        // @ts-expect-error: formatRange no está tipado en TS estándar
-        if (typeof formatter.formatRange === 'function') {
-            // @ts-expect-error: formatRange no está tipado en TS estándar
-            return formatter.formatRange(start, end);
+        if (typeof (formatter as any).formatRange === 'function') {
+            return (formatter as Intl.DateTimeFormat & { formatRange: (start: Date, end: Date) => string }).formatRange(start, end);
         }
     } catch { /* noop */ }
     return `${formatDateTZ(start, userTimezone, { preset: 'short', locale })} – ${formatDateTZ(end, userTimezone, { preset: 'short', locale })}`;

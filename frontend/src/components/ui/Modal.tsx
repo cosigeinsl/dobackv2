@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 export interface ModalProps {
     isOpen: boolean;

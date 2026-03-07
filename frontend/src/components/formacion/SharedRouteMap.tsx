@@ -149,8 +149,8 @@ export const SharedRouteMap: React.FC<SharedRouteMapProps> = ({
     timelineB,
     currentIdxA,
     currentIdxB,
-    onPointClickA,
-    onPointClickB
+    onPointClickA: _onPointClickA,
+    onPointClickB: _onPointClickB
 }) => {
     const containerRef = useRef<HTMLDivElement | null>(null);
 

@@ -121,13 +121,13 @@ export function createLazyComponent<T extends ComponentType<any>>(
             setTimeout(() => {
                 setRetryKey(prev => prev + 1);
             }, retryDelay);
-        }, [retryDelay]);
+        }, []);
 
         const SuspenseWrapper = React.useCallback(({ children }: { children: React.ReactNode }) => (
             <Suspense fallback={fallback}>
                 {children}
             </Suspense>
-        ), [fallback]);
+        ), []);
 
         const ComponentWrapper = React.useCallback(({ children }: { children: React.ReactNode }) => {
             if (errorBoundary) {
@@ -138,7 +138,7 @@ export function createLazyComponent<T extends ComponentType<any>>(
                 );
             }
             return <>{children}</>;
-        }, [errorBoundary, handleRetry]);
+        }, [handleRetry]);
 
         const ComponentWithKey = React.useMemo(() => {
             return React.createElement(LazyComponent, { key: retryKey, ...props });

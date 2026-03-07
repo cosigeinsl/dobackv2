@@ -55,12 +55,12 @@ import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useEmergencyDashboard } from '../hooks/useEmergencyDashboard';
-import type { DashboardStats, VehicleStatus } from '../hooks/useEmergencyDashboard';
+import type { DashboardStats as _DashboardStats, VehicleStatus } from '../hooks/useEmergencyDashboard';
 import { getVehicleDisplayName } from '../utils/displayNames';
 import { logger } from '../utils/logger';
 
 // Tipos
-interface GPSData {
+interface _GPSData {
     vehicleId: string;
     timestamp: string;
     latitude: number;
@@ -148,7 +148,7 @@ const EmergencyDashboard: React.FC = () => {
     const [tabValue, setTabValue] = useState(0);
     const [searchTerm, setSearchTerm] = useState('');
     const [statusFilter, setStatusFilter] = useState<string>('ALL');
-    const [showAlerts, setShowAlerts] = useState(true);
+    const [_showAlerts, _setShowAlerts] = useState(true);
 
     // Hook personalizado para el dashboard
     const {

@@ -47,6 +47,7 @@ const StabilityMapWithFilters: React.FC<StabilityMapWithFiltersProps> = ({
         } else {
             setEvents(propEvents);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadStabilityData stable; filter params sufficient
     }, [propEvents, vehicleIds, startDate, endDate, parkId]);
 
     const loadStabilityData = async () => {

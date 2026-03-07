@@ -25,7 +25,7 @@ export function renderEnhancedCover(
     theme: PDFTheme
 ): number {
     const systemVersion = getSystemVersion();
-    const reportId = data.reportId || generateReportId();
+    const _reportId = data.reportId || generateReportId();
     const generatedAt = data.generatedAt || new Date();
     const fullDate = formatFullDate(generatedAt);
     const { colors } = theme;

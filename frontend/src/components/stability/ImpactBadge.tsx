@@ -61,13 +61,13 @@ function classifyImpact(verticalAccel: number): {
 export function ImpactBadge({
     verticalAccel,
     verticalAccelGs,
-    type,
+    type: _type,
     severity,
     showAccel = false,
     className = ''
 }: ImpactBadgeProps) {
     const classification = classifyImpact(verticalAccel);
-    const actualSeverity = severity || classification.severity;
+    const _actualSeverity = severity || classification.severity;
     const label = classification.label;
     
     // Calcular gs si no se proporciona

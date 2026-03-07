@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { UploadsAPI } from '../api/uploads';
+import type { FilePattern, UploadBatchParams, UploadFilters } from '../types/uploads';
 import { logger } from '../utils/logger';
 
 export const useUploadsData = () => {
     const queryClient = useQueryClient();
 
-    const useUploadBatches = (params: any = {}) => {
+    const useUploadBatches = (params: Record<string, unknown> = {}) => {
         return useQuery({
             queryKey: ['upload-batches', params],
             queryFn: () => UploadsAPI.getBatches(params),
@@ -24,7 +25,7 @@ export const useUploadsData = () => {
         });
     };
 
-    const useUploadStats = (filters: any = {}) => {
+    const useUploadStats = (filters: UploadFilters = {}) => {
         return useQuery({
             queryKey: ['upload-stats', filters],
             queryFn: () => UploadsAPI.getUploadStats(filters),
@@ -147,7 +148,7 @@ export const useUploadsData = () => {
 
     const useCreateFilePattern = () => {
         return useMutation({
-            mutationFn: (pattern: any) => UploadsAPI.createFilePattern(pattern),
+            mutationFn: (pattern: Partial<FilePattern>) => UploadsAPI.createFilePattern(pattern),
             onSuccess: (data) => {
                 logger.info('Patrón de archivo creado', { patternId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['file-patterns'] });
@@ -160,7 +161,7 @@ export const useUploadsData = () => {
 
     const useUpdateFilePattern = () => {
         return useMutation({
-            mutationFn: ({ patternId, pattern }: { patternId: string; pattern: any }) =>
+            mutationFn: ({ patternId, pattern }: { patternId: string; pattern: Partial<FilePattern> }) =>
                 UploadsAPI.updateFilePattern(patternId, pattern),
             onSuccess: (data) => {
                 logger.info('Patrón de archivo actualizado', { patternId: data.id });

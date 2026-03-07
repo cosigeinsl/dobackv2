@@ -47,7 +47,7 @@ class EventDetailsErrorBoundary extends React.Component<ErrorBoundaryProps, Erro
         if (this.state.hasError) {
             if (this.props.fallback) {
                 const FallbackComponent = this.props.fallback;
-                return <FallbackComponent error={this.state.error!} retry={this.handleRetry} />;
+                return <FallbackComponent error={this.state.error ?? new Error('Error desconocido')} retry={this.handleRetry} />;
             }
 
             return (

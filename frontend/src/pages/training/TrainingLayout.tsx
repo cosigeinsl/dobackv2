@@ -3,7 +3,7 @@ import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
 import { TrainingHeader } from './layout/TrainingHeader';
-import { TrainingSidebar } from './layout/TrainingSidebar';
+import { designTokens } from './designTokens';
 import '../../styles/training-layout.css';
 
 function getContextualTitle(pathname: string): string {
@@ -37,6 +37,16 @@ export const TrainingLayout: React.FC = () => {
         return getContextualTitle(location.pathname);
     }, [isStudentPage, location.pathname]);
 
+    const showBack = useMemo(() => {
+        const p = location.pathname;
+        return (
+            p.match(/\/instructor\/students\/[^/]+$/) != null ||
+            p.match(/\/instructor\/sessions\/[^/]+$/) != null ||
+            p.startsWith('/training/admin/') ||
+            p.match(/\/viewer\/[^/]+$/) != null
+        );
+    }, [location.pathname]);
+
     const handleLogout = () => {
         logout();
         navigate('/training/kiosk');
@@ -61,27 +71,24 @@ export const TrainingLayout: React.FC = () => {
                 overflow: 'hidden',
                 display: 'flex',
                 flexDirection: 'column',
-                bgcolor: '#faf9f8',
+                bgcolor: designTokens.pageBg,
                 p: 0,
                 px: 0,
                 m: 0,
             }}
         >
-            <Box component="header" sx={{ flexShrink: 0 }}>
-                <TrainingHeader
-                    title={headerTitle}
-                    isStudentPage={isStudentPage}
-                    onLogout={handleLogout}
-                    showLogout={!!user}
-                    showNav={false}
-                    isAdmin={!!isAdmin}
-                />
-            </Box>
-            <Box className="training-main-wrapper" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'row', width: '100%', p: 0, m: 0 }}>
-                {showSidebar && <TrainingSidebar isAdmin={!!isAdmin} />}
-                <Box component="main" className="training-main" sx={{ flex: 1, minHeight: 0, overflow: 'hidden', width: '100%', display: 'flex', flexDirection: 'column', m: 0, p: 0, bgcolor: '#faf9f8' }}>
-                    <Outlet />
-                </Box>
+            <TrainingHeader
+                title={headerTitle}
+                isStudentPage={isStudentPage}
+                onLogout={handleLogout}
+                showLogout={!!user}
+                showNav={!!showSidebar}
+                isAdmin={!!isAdmin}
+                showBack={showBack}
+                onBack={() => navigate('/training/instructor/students')}
+            />
+            <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', width: '100%', p: 0, m: 0, bgcolor: designTokens.pageBg }}>
+                <Outlet />
             </Box>
         </Box>
     );

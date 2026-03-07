@@ -45,6 +45,7 @@ export const DiagnosticPanel: React.FC = () => {
         if (isOpen && !data) {
             loadDiagnosticData();
         }
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- loadDiagnosticData runs only when isOpen changes
     }, [isOpen]);
 
     const loadDiagnosticData = async () => {

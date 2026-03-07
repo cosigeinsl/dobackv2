@@ -55,8 +55,6 @@ export type {
     RouteDetail,
     RouteLeg,
     RouteStep,
-    DistanceMatrixRequest,
-    DistanceMatrixResponse,
 } from './routesService';
 
 export type {
@@ -92,12 +90,9 @@ export type {
     WeatherAlert,
 } from './weatherService';
 
-// Exportar utilidades
+// Exportar utilidades (tipos como export type, valores como export)
+export type { LatLng, LatLngLiteral, Bounds, GoogleMapsError } from './index';
 export {
-    LatLng,
-    LatLngLiteral,
-    Bounds,
-    GoogleMapsError,
     toLatLngLiteral,
     fromLatLngLiteral,
     isValidCoordinate,

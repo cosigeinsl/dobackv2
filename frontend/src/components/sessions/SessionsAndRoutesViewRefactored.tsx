@@ -33,9 +33,9 @@ interface SessionsAndRoutesViewProps {
  */
 export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
     const { user } = useAuth();
-    const exportFunction = useRouteExportFunction();
+    const _exportFunction = useRouteExportFunction();
     const { filters } = useGlobalFilters();
-    const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
+    const { registerExportFunction: _registerExportFunction, unregisterExportFunction: _unregisterExportFunction, setIsExporting: _setContextExporting } = usePDFExportContext();
     const { data: vehicles = [] } = useVehicles();
 
     // Estados principales
@@ -54,7 +54,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
     // Estados para reportes
     const [exportingPDF, setExportingPDF] = useState(false);
     const [generatingAllReports, setGeneratingAllReports] = useState(false);
-    const [reportGenerationProgress, setReportGenerationProgress] = useState<{
+    const [_reportGenerationProgress, setReportGenerationProgress] = useState<{
         current: number;
         total: number;
         currentDay?: string;
@@ -82,7 +82,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
     const {
         routeData,
         loadingRoute,
-        error: routeError,
+        error: _routeError,
         fetchRouteData
     } = useSessionRouteData();
 
@@ -110,7 +110,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
         return getCurrentDailySummary(dailySummaries, selectedVehicleId, selectedDay);
     }, [dailySummaries, selectedVehicleId, selectedDay]);
 
-    const sessionDayIdentifier = useMemo(() => {
+    const _sessionDayIdentifier = useMemo(() => {
         return generateSessionDayIdentifier(selectedVehicleId, selectedDay);
     }, [selectedVehicleId, selectedDay]);
 

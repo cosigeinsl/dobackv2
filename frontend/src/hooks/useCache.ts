@@ -26,7 +26,7 @@ interface CacheManager {
 }
 
 class MemoryCacheManager implements CacheManager {
-    private cache = new Map<string, CacheEntry<any>>();
+    private cache = new Map<string, CacheEntry<unknown>>();
     private cleanupInterval: NodeJS.Timeout | null = null;
 
     constructor() {
@@ -257,7 +257,7 @@ export const useCache = <T>(
 export const useCacheWithInvalidation = <T>(
     key: string,
     fetchFunction: () => Promise<T>,
-    dependencies: any[] = [],
+    dependencies: unknown[] = [],
     options: CacheOptions = {}
 ) => {
     const cacheResult = useCache(key, fetchFunction, options);
@@ -265,6 +265,7 @@ export const useCacheWithInvalidation = <T>(
     // Invalidate cache when dependencies change
     useEffect(() => {
         cacheResult.invalidate();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dependencies passed by caller; cacheResult stable
     }, dependencies);
 
     return cacheResult;

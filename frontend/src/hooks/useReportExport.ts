@@ -3,7 +3,7 @@ import { toast } from 'react-hot-toast';
 import { ReportsAPI } from '../api/reports';
 
 interface UseReportExportOptions {
-    onSuccess?: (result: any) => void;
+    onSuccess?: (result: unknown) => void;
     onError?: (error: Error) => void;
 }
 
@@ -11,7 +11,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
     const [isExporting, setIsExporting] = useState(false);
     const [exportProgress, setExportProgress] = useState(0);
 
-    const exportStabilityReport = async (config: any) => {
+    const exportStabilityReport = async (config: Record<string, unknown>) => {
         setIsExporting(true);
         setExportProgress(0);
 
@@ -37,7 +37,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportTelemetryReport = async (config: any) => {
+    const exportTelemetryReport = async (config: Record<string, unknown>) => {
         setIsExporting(true);
         setExportProgress(0);
 
@@ -63,7 +63,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportKpiReport = async (config: any) => {
+    const exportKpiReport = async (config: Record<string, unknown>) => {
         setIsExporting(true);
         setExportProgress(0);
 
@@ -89,7 +89,7 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportComparisonReport = async (sessionId1: string, sessionId2: string, config?: any) => {
+    const exportComparisonReport = async (sessionId1: string, sessionId2: string, config?: Record<string, unknown>) => {
         setIsExporting(true);
         setExportProgress(0);
 

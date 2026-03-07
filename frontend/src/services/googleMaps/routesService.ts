@@ -124,7 +124,7 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
         
         // Añadir waypoints si existen
         if (request.waypoints && request.waypoints.length > 0) {
-            (body as any).intermediates = request.waypoints.map((wp) => ({
+            (body as Record<string, unknown>).intermediates = request.waypoints.map((wp) => ({
                 location: {
                     latLng: toLatLngLiteral(wp.lat, wp.lng),
                 },
@@ -133,7 +133,7 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
         
         // Añadir departure time si existe
         if (request.departureTime) {
-            (body as any).departureTime = request.departureTime.toISOString();
+            (body as Record<string, unknown>).departureTime = request.departureTime.toISOString();
         }
         
         try {
@@ -159,10 +159,10 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
             
             return this.parseRoute(response.routes[0]);
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Routes: Error al calcular ruta', {
                 request,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return null;
         }
@@ -183,10 +183,10 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
             const result = await this.computeRoute(routeRequest);
             return result ? [result] : [];
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Routes: Error al calcular rutas alternativas', {
                 request,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return [];
         }
@@ -283,7 +283,7 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
     /**
      * Parsea ruta de la respuesta de la API
      */
-    private parseRoute(route: any): RouteDetail {
+    private parseRoute(route: Record<string, unknown>): RouteDetail {
         const durationSeconds = this.parseDuration(route.duration || 'PT0S');
         
         return {
@@ -311,7 +311,7 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
     /**
      * Parsea leg de la ruta
      */
-    private parseLeg(leg: any): RouteLeg {
+    private parseLeg(leg: Record<string, unknown>): RouteLeg {
         const durationSeconds = this.parseDuration(leg.duration || 'PT0S');
         
         return {
@@ -326,14 +326,14 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
                 lat: leg.endLocation?.latLng?.latitude || 0,
                 lng: leg.endLocation?.latLng?.longitude || 0,
             },
-            steps: (leg.steps || []).map((step: any) => this.parseStep(step)),
+            steps: ((leg.steps as Record<string, unknown>[]) || []).map((step) => this.parseStep(step)),
         };
     }
     
     /**
      * Parsea step de la ruta
      */
-    private parseStep(step: any): RouteStep {
+    private parseStep(step: Record<string, unknown>): RouteStep {
         const durationSeconds = this.parseDuration(step.duration || 'PT0S');
         
         return {

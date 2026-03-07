@@ -123,7 +123,7 @@ export const PDFMapRenderer: React.FC<PDFMapRendererProps> = ({
                     const tileUrl = `https://tile.openstreetmap.org/${zoom}/${x}/${y}.png`;
                     
                     tilePromises.push(
-                        new Promise((resolve, reject) => {
+                        new Promise((resolve, _reject) => {
                             const img = new Image();
                             img.crossOrigin = 'anonymous';
                             img.onload = () => {

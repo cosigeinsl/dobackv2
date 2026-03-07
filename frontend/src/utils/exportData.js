@@ -1,8 +1,6 @@
 import { logger } from '../utils/logger';
-
-const fs = require('fs');
-const path = require('path');
-const { format } = require('date-fns');
+import fs from 'node:fs';
+import { format } from 'date-fns';
 
 // Función para generar datos de estabilidad
 const generateStabilityData = (startTime, durationMinutes) => {

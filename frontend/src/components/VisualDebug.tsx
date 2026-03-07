@@ -53,15 +53,12 @@ export const VisualDebug: React.FC = () => {
                         Estilos Computados del #root
                     </Typography>
                     <Typography variant="body2" component="pre" sx={{ fontSize: '0.8rem' }}>
-                        {JSON.stringify({
-                            margin: getComputedStyle(document.getElementById('root')!).margin,
-                            padding: getComputedStyle(document.getElementById('root')!).padding,
-                            overflow: getComputedStyle(document.getElementById('root')!).overflow,
-                            height: getComputedStyle(document.getElementById('root')!).height,
-                            width: getComputedStyle(document.getElementById('root')!).width,
-                            display: getComputedStyle(document.getElementById('root')!).display,
-                            position: getComputedStyle(document.getElementById('root')!).position
-                        }, null, 2)}
+                        {JSON.stringify((() => {
+                            const root = document.getElementById('root');
+                            if (!root) return {};
+                            const s = getComputedStyle(root);
+                            return { margin: s.margin, padding: s.padding, overflow: s.overflow, height: s.height, width: s.width, display: s.display, position: s.position };
+                        })(), null, 2)}
                     </Typography>
                 </CardContent>
             </Card>

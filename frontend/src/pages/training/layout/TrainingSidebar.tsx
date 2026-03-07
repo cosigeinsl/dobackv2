@@ -45,7 +45,10 @@ export const TrainingSidebar: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => 
       component="nav"
       sx={{
         flexShrink: 0,
-        ...designTokens.sidebar,
+        width: designTokens.sidebar.width,
+        background: designTokens.sidebar.background,
+        borderRight: designTokens.sidebar.borderRight,
+        boxShadow: designTokens.sidebar.boxShadow,
         display: 'flex',
         flexDirection: 'column',
         overflowY: 'auto',

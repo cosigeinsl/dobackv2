@@ -1,4 +1,4 @@
-import { t } from "./i18n";
+import { t as _t } from "./i18n";
 
 /// <reference types="vite/client" />
 

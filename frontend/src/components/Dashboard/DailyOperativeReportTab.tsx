@@ -113,10 +113,10 @@ interface AIAnalysis {
 
 export const DailyOperativeReportTab: React.FC = () => {
     const theme = useTheme();
-    const { filters, updateFilters, vehicles } = useGlobalFilters();
+    const { filters, updateFilters: _updateFilters, vehicles: _vehicles } = useGlobalFilters();
     const { data: vehiclesList = [] } = useVehicles();
     const { exportEnhancedTabToPDF } = usePDFExport();
-    const { registerExportFunction, unregisterExportFunction } = usePDFExportContext();
+    const { registerExportFunction: _registerExportFunction, unregisterExportFunction: _unregisterExportFunction } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
     const [activeSection, setActiveSection] = useState<number>(0);

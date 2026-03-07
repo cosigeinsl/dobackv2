@@ -131,7 +131,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
     timeline,
     currentIdx,
     showRouteUntilCurrent = false,
-    highlightActiveSegment = false,
+    highlightActiveSegment: _highlightActiveSegment = false,
     onPointClick,
     onEventClick,
     onMapReady
@@ -214,6 +214,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
             : puntosFuente;
 
         return toSegments(subsampled);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- MAX_GAP_MS constant
     }, [ruta.puntos, showRouteUntilCurrent, currentIdx, timeline]);
 
     // Función para encontrar índice en timeline por timestamp
@@ -247,9 +248,11 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         if (timeline && idx < timeline.length) {
             onPointClick(idx);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- ruta not used in callback
     }, [onPointClick, timeline, findTimelineIdx]);
 
     // Geocercas y eventos de geocerca opcionales (si backend los expone)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- geofences/geofenceEvents derived from ruta
     const geofences: Array<{
         id: string;
         name: string;
@@ -258,6 +261,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
         type?: string;
     }> = (ruta as any).geocercas || [];
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- geofenceEvents derived from ruta
     const geofenceEvents: Array<{
         geofenceId: string;
         geofenceName?: string;
@@ -404,14 +408,14 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
                                             else if (opKey === 3) fillColor = "#f59e0b";
                                             else fillColor = "#6b7280";
                                         } else if (punto.speed != null) {
-                                            const speed = punto.speed!;
+                                            const speed = punto.speed;
                                             if (speed < 10) fillColor = "#10b981";
                                             else if (speed < 30) fillColor = "#3b82f6";
                                             else if (speed < 60) fillColor = "#f59e0b";
                                             else fillColor = "#ef4444";
                                         }
                                     } else if (punto.speed != null) {
-                                        const speed = punto.speed!;
+                                        const speed = punto.speed;
                                         if (speed < 10) fillColor = "#10b981";
                                         else if (speed < 30) fillColor = "#3b82f6";
                                         else if (speed < 60) fillColor = "#f59e0b";

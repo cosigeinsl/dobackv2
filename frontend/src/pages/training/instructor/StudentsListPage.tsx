@@ -4,10 +4,7 @@ import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
-import FormControl from '@mui/material/FormControl';
-import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
 import TableCell from '@mui/material/TableCell';
@@ -22,7 +19,7 @@ import Alert from '@mui/material/Alert';
 import SearchIcon from '@mui/icons-material/Search';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { useTrainingStudents, type StudentItem } from '../../../hooks/useTrainingStudents';
+import { useTrainingStudents } from '../../../hooks/useTrainingStudents';
 import { designTokens } from '../designTokens';
 
 const BLUE = designTokens.palette.primary.main;
@@ -33,9 +30,9 @@ type SortOrder = 'asc' | 'desc';
 
 function SummaryCard({ label, value, valueColor }: { label: string; value: number; valueColor: string }) {
     return (
-        <Box sx={{ display: 'inline-flex', alignItems: 'baseline', gap: 0.125 }}>
-            <Typography component="span" sx={{ fontSize: '0.65rem', color: `${BLUE} !important`, fontWeight: 600 }}>{label}:</Typography>
-            <Typography component="span" sx={{ fontWeight: 700, color: `${valueColor} !important`, fontSize: '0.7rem' }}>{value}</Typography>
+        <Box sx={{ height: 30, display: 'flex', alignItems: 'center', gap: 0.25 }}>
+            <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1 }}>{label}:</Typography>
+            <Typography component="span" sx={{ fontWeight: 700, color: `${valueColor} !important`, fontSize: '0.8rem', lineHeight: 1 }}>{value}</Typography>
         </Box>
     );
 }
@@ -128,61 +125,95 @@ export const StudentsListPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: designTokens.pageBg, width: '100%' }}>
-            {/* Filtros: una línea, altura mínima */}
-            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 0.5, px: 0.5, minHeight: 44, display: 'flex', alignItems: 'center', gap: 0.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
-                <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.75, minWidth: 0, flex: '1 1 auto' }}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.25, flexShrink: 0 }}>
-                        <SummaryCard label="Compl." value={summary.completadas} valueColor="#16a34a" />
-                        <SummaryCard label="Pend." value={summary.noCompletadas} valueColor="#0d47a1" />
-                        <SummaryCard label="Aptas" value={summary.aptas} valueColor="#16a34a" />
-                        <SummaryCard label="Susp." value={summary.suspensas} valueColor="#dc2626" />
+            {/* Filtros: una línea, 36px barra, items 30px, alineados */}
+            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 0, px: 1, height: 36, minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                    <SummaryCard label="Completadas" value={summary.completadas} valueColor="#16a34a" />
+                </Box>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                    <SummaryCard label="Pendientes" value={summary.noCompletadas} valueColor="#0d47a1" />
+                </Box>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                    <SummaryCard label="Aptas" value={summary.aptas} valueColor="#16a34a" />
+                </Box>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                    <SummaryCard label="Suspensas" value={summary.suspensas} valueColor="#dc2626" />
+                </Box>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                    <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Buscar</Typography>
+                    <Box className="training-filter-input-wrap" sx={{ width: 180, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                        <TextField
+                            fullWidth
+                            size="small"
+                            margin="none"
+                            placeholder="Buscar..."
+                            value={filter}
+                            onChange={(e) => setFilter(e.target.value)}
+                            InputProps={{
+                                startAdornment: (
+                                    <InputAdornment position="start" sx={{ '& .MuiSvgIcon-root': { color: `${BLUE} !important`, fontSize: 18 } }}>
+                                        <SearchIcon fontSize="small" />
+                                    </InputAdornment>
+                                ),
+                            }}
+                            sx={{
+                                '& .MuiOutlinedInput-root': {
+                                    bgcolor: '#fff',
+                                    borderRadius: 0,
+                                    fontSize: '0.8rem',
+                                    minHeight: 30,
+                                    height: 30,
+                                    '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.25, px: 1, fontSize: '0.8rem' },
+                                    '& fieldset': { borderColor: `${BLUE}99` },
+                                },
+                            }}
+                        />
                     </Box>
-                    <TextField
-                        size="small"
-                        placeholder="Buscar..."
-                        value={filter}
-                        onChange={(e) => setFilter(e.target.value)}
-                        InputProps={{
-                            startAdornment: (
-                                <InputAdornment position="start" sx={{ '& .MuiSvgIcon-root': { color: `${BLUE} !important`, fontSize: 14 } }}>
-                                    <SearchIcon fontSize="small" />
-                                </InputAdornment>
-                            ),
-                        }}
-                        sx={{
-                            width: 90,
-                            minWidth: 64,
-                            '& .MuiOutlinedInput-root': {
-                                bgcolor: '#fff',
-                                borderRadius: 0,
-                                fontSize: '0.7rem',
-                                minHeight: 44,
-                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.5, fontSize: '0.7rem' },
-                                '& fieldset': { borderColor: `${BLUE}99` },
-                            },
-                        }}
-                    />
-                    <FormControl size="small" sx={{ minWidth: 64, flexShrink: 0, '& .MuiInputLabel-root': { fontSize: '0.65rem' }, '& .MuiSelect-select': { py: 0.5, fontSize: '0.7rem' }, '& .MuiOutlinedInput-root': { minHeight: 44 } }}>
-                        <InputLabel>Estado</InputLabel>
-                        <Select
+                </Box>
+                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                    <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Estado</Typography>
+                    <Box className="training-filter-input-wrap" sx={{ width: 180, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                        <TextField
+                            fullWidth
+                            select
+                            size="small"
+                            margin="none"
                             value={statusFilter}
                             onChange={(e) => setStatusFilter(e.target.value as StatusFilter)}
-                            label="Estado"
-                            sx={{ borderRadius: 0, bgcolor: '#ffffff', color: `${BLUE} !important`, fontSize: '0.75rem' }}
-                            MenuProps={{ PaperProps: { sx: { '& .MuiMenuItem-root': { color: `${BLUE} !important` } } } }}
+                            SelectProps={{
+                                MenuProps: {
+                                    PaperProps: {
+                                        className: 'training-estado-menu-paper',
+                                        sx: {
+                                            '& .MuiMenuItem-root': { color: `${BLUE} !important`, fontSize: '0.8rem' },
+                                            '& .MuiMenuItem-root.Mui-selected:hover': { bgcolor: 'rgba(13,71,161,0.18)' },
+                                        },
+                                    },
+                                },
+                            }}
+                            sx={{
+                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.25, px: 1, fontSize: '0.8rem' },
+                                '& .MuiOutlinedInput-root': {
+                                    bgcolor: '#fff',
+                                    borderRadius: 0,
+                                    minHeight: 30,
+                                    height: 30,
+                                    '& fieldset': { borderColor: `${BLUE}99` },
+                                },
+                            }}
                         >
                             <MenuItem value="all" sx={{ color: `${BLUE} !important` }}>Todos</MenuItem>
                             <MenuItem value="running" sx={{ color: `${BLUE} !important` }}>En curso</MenuItem>
                             <MenuItem value="with_sessions" sx={{ color: `${BLUE} !important` }}>Con sesiones</MenuItem>
                             <MenuItem value="completed" sx={{ color: `${BLUE} !important` }}>Completada</MenuItem>
                             <MenuItem value="with_errors" sx={{ color: `${BLUE} !important` }}>Con errores</MenuItem>
-                        </Select>
-                    </FormControl>
+                        </TextField>
+                    </Box>
                 </Box>
                 {fetchError ? (
                     <Alert
                         severity="error"
-                        sx={{ borderRadius: 0, py: 0.25, flexShrink: 0 }}
+                        sx={{ borderRadius: 0, py: 0.5, flexShrink: 0 }}
                         action={
                             <Button color="inherit" size="small" onClick={() => refetch()} sx={{ color: `${BLUE} !important` }}>
                                 Reintentar
@@ -194,7 +225,7 @@ export const StudentsListPage: React.FC = () => {
                 ) : null}
             </Box>
 
-            {/* Tabla: ocupa TODO el espacio restante (flex + calc como fallback) */}
+            {/* Tabla: ocupa espacio restante */}
             <TableContainer
                 component={Box}
                 className="training-table-container"
@@ -217,7 +248,7 @@ export const StudentsListPage: React.FC = () => {
                         </Typography>
                     </Box>
                 ) : (
-                <Table size="small" sx={{ width: '100%', tableLayout: 'auto' }}>
+                <Table size="small" sx={{ width: '100%', tableLayout: 'auto', '& .MuiTableCell-root': { borderBottom: `1px solid ${designTokens.tableBorder}` } }}>
                     <TableHead>
                         <TableRow>
                             <TableCell sx={designTokens.tableHeader}>
@@ -264,53 +295,40 @@ export const StudentsListPage: React.FC = () => {
                                 }}
                                 onClick={() => navigate(`/training/instructor/students/${s.id}`)}
                             >
-                                <TableCell sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
+                                <TableCell sx={{ py: 0.15, px: 1, bgcolor: designTokens.tableRowBg, verticalAlign: 'middle' }}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexWrap: 'wrap' }}>
-                                        <Typography variant="body1" fontWeight="medium" sx={{ fontSize: '0.8rem', color: `${BLUE} !important` }}>
-                                            {s.displayName || s.identifier}
-                                        </Typography>
-                                        <Typography variant="caption" sx={{ fontSize: '0.7rem', color: `${BLUE} !important` }}>
-                                            {s.identifier}
-                                        </Typography>
+                                        <Typography variant="body1" fontWeight="medium" sx={{ fontSize: '0.8rem', color: `${BLUE} !important`, lineHeight: 1.2 }}>{s.displayName || s.identifier}</Typography>
+                                        <Typography variant="caption" sx={{ fontSize: '0.7rem', color: `${BLUE} !important`, lineHeight: 1.2 }}>{s.identifier}</Typography>
                                         {(s.runningCount ?? 0) > 0 && (
-                                            <Chip label="En curso" size="small" color="info" sx={{ borderRadius: 0, fontSize: '0.65rem', height: 20 }} />
+                                            <Chip label="En curso" size="small" color="info" sx={{ borderRadius: 0, fontSize: '0.62rem', height: 16, minHeight: 16 }} />
                                         )}
                                         {(s.errorCount ?? 0) > 0 && (
-                                            <Chip
-                                                label={`${s.errorCount} err`}
-                                                size="small"
-                                                color="error"
-                                                sx={{ borderRadius: 0, fontSize: '0.65rem', height: 20 }}
-                                            />
+                                            <Chip label={`${s.errorCount} err`} size="small" color="error" sx={{ borderRadius: 0, fontSize: '0.62rem', height: 16, minHeight: 16 }} />
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell align="center" sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.25, alignItems: 'center' }}>
-                                        <Box sx={{ display: 'flex', gap: 0.5, flexWrap: 'wrap', justifyContent: 'center' }}>
-                                            <Chip
-                                                label={`${s.completedCount ?? 0} compl.`}
-                                                size="small"
-                                                color="success"
-                                                variant="outlined"
-                                                sx={{ borderRadius: 0, fontSize: '0.65rem', height: 20, color: '#16a34a !important', borderColor: '#16a34a99' }}
-                                            />
-                                            <Chip
-                                                label={`${(s.sessionCount ?? 0) - (s.completedCount ?? 0) - (s.errorCount ?? 0)} pend.`}
-                                                size="small"
-                                                variant="outlined"
-                                                sx={{ borderRadius: 0, fontSize: '0.65rem', height: 20, color: `${BLUE} !important`, borderColor: `${BLUE}66` }}
-                                            />
-                                        </Box>
+                                <TableCell align="center" sx={{ py: 0.15, px: 1, bgcolor: designTokens.tableRowBg, verticalAlign: 'middle' }}>
+                                    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.35, alignItems: 'center', justifyContent: 'center' }}>
+                                        <Chip
+                                            label={`${s.completedCount ?? 0} compl.`}
+                                            size="small"
+                                            color="success"
+                                            variant="outlined"
+                                            sx={{ borderRadius: 0, fontSize: '0.65rem', height: 16, minHeight: 16, color: '#16a34a !important', borderColor: '#16a34a99' }}
+                                        />
+                                        <Chip
+                                            label={`${(s.sessionCount ?? 0) - (s.completedCount ?? 0) - (s.errorCount ?? 0)} pend.`}
+                                            size="small"
+                                            variant="outlined"
+                                            sx={{ borderRadius: 0, fontSize: '0.65rem', height: 16, minHeight: 16, color: `${BLUE} !important`, borderColor: `${BLUE}66` }}
+                                        />
                                         {(s.completedCount ?? 0) > 0 && (
-                                            <Typography variant="caption" sx={{ fontSize: '0.65rem', color: `${BLUE} !important` }}>
-                                                Apto: {s.aptoCount ?? 0} · Susp: {s.suspensoCount ?? 0}
-                                            </Typography>
+                                            <Typography component="span" sx={{ fontSize: '0.65rem', color: `${BLUE} !important`, lineHeight: 1.2 }}>Apto: {s.aptoCount ?? 0} · Susp: {s.suspensoCount ?? 0}</Typography>
                                         )}
                                     </Box>
                                 </TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1, bgcolor: designTokens.tableRowBg }}>
-                                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: `${BLUE} !important` }}>
+                                <TableCell sx={{ py: 0.15, px: 1, bgcolor: designTokens.tableRowBg, verticalAlign: 'middle' }}>
+                                    <Typography variant="body2" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, lineHeight: 1.2 }}>
                                         {s.lastActivityAt
                                             ? new Date(s.lastActivityAt).toLocaleString('es-ES', {
                                                   day: '2-digit',
@@ -336,7 +354,7 @@ export const StudentsListPage: React.FC = () => {
                     rowsPerPage={PAGE_SIZE}
                     rowsPerPageOptions={[PAGE_SIZE]}
                     labelDisplayedRows={({ from, to, count }) => `${from}-${to} de ${count}`}
-                    sx={{ flexShrink: 0, borderTop: `1px solid ${designTokens.tableBorder}`, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { fontSize: '0.75rem' } }}
+                    sx={{ flexShrink: 0, minHeight: 40, borderTop: `1px solid ${designTokens.tableBorder}`, '& .MuiTablePagination-selectLabel, & .MuiTablePagination-displayedRows': { fontSize: '0.8rem' }, '& .MuiTablePagination-toolbar': { minHeight: 40 } }}
                 />
             )}
         </Box>

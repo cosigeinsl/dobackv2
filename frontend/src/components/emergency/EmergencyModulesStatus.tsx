@@ -145,6 +145,7 @@ export const EmergencyModulesStatus: React.FC<EmergencyModulesStatusProps> = ({
 
     useEffect(() => {
         checkAllModules();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init
     }, []);
 
     useEffect(() => {

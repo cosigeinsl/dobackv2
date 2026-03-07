@@ -117,7 +117,7 @@ export const useSimulatedStabilityEvents = (telemetryData: TelemetryData[] | nul
             // Generar eventos para los puntos seleccionados (telemetryData son puntos con lat/lon/timestamp)
             type PointWithCoords = { latitude?: number; longitude?: number; timestamp: string; vehicleSpeed?: number; speed?: number };
             const simulatedEvents: StabilityEvent[] = Array.from(selectedIndices).map((index, i) => {
-                const point = telemetryData[index] as PointWithCoords;
+                const point = telemetryData[index] as unknown as PointWithCoords;
                 const eventTypes = getRandomEventTypes();
 
                 // Simular CAN data realista

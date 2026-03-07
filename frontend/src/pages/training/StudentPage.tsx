@@ -237,7 +237,7 @@ export const StudentPage: React.FC = () => {
                     variant="contained"
                     onClick={() => handleFinishClick(false)}
                     disabled={finishing}
-                    sx={{ minHeight: 48, minWidth: 48, borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}
+                    sx={{ minHeight: 48, minWidth: 48, fontWeight: 600, ...designTokens.btnPrimary, borderRadius: 0 }}
                 >
                     {finishing ? 'Finalizando...' : 'Finalizar'}
                 </Button>
@@ -332,8 +332,8 @@ export const StudentPage: React.FC = () => {
                                 borderLeft: 4,
                                 borderColor: statusColor,
                                 bgcolor: statusBg,
-                                borderRadius: 0,
                                 ...designTokens.card,
+                                borderRadius: 0,
                                 '&:hover': r.status === 'PENDING' && !hasRunning
                                     ? { boxShadow: '0 4px 12px rgba(0,0,0,0.12)', transform: 'translateY(-2px)' }
                                     : {},

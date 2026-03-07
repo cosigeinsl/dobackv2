@@ -2,7 +2,33 @@
  * Training module: layout forzado para evitar conflictos con CSS global.
  * Aplicado a TODAS las páginas: compacto, sin espacio en blanco, contenido a tamaño completo.
  * Sin bordes redondeados. Cuerpo ancho completo.
+ * Motion: interface-design + frontend-design-system.
  */
+
+/* Motion tokens (150ms micro-interactions) */
+.training-root {
+  --training-duration-fast: 150ms;
+  --training-duration-normal: 200ms;
+  --training-ease-out: cubic-bezier(0, 0, 0.2, 1);
+  --training-ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Hover transitions suaves */
+.training-root .MuiButton-root,
+.training-root .MuiIconButton-root,
+.training-root .MuiTableRow-root {
+  transition: background-color var(--training-duration-fast) var(--training-ease-out),
+    box-shadow var(--training-duration-fast) var(--training-ease-out),
+    transform var(--training-duration-fast) var(--training-ease-out) !important;
+}
+
+/* Accesibilidad: focus visible (WCAG 2.1) */
+.training-root .MuiButton-root:focus-visible,
+.training-root .MuiIconButton-root:focus-visible,
+.training-root .MuiTextField-root .MuiOutlinedInput-root:focus-within {
+  outline: 2px solid rgba(13, 71, 161, 0.6) !important;
+  outline-offset: 2px !important;
+}
 
 /* Contenedor principal: 100% viewport, ancho completo, sin padding */
 .training-root,
@@ -31,8 +57,6 @@
 }
 
 /* Solo contenedores de layout: anular padding de DobackSoft-v2 (no afectar contenido) */
-.training-root .training-main-wrapper,
-.training-root .training-main,
 .training-root main,
 .training-root .training-viewer-area {
   padding: 0 !important;
@@ -41,6 +65,17 @@
   padding-right: 0 !important;
 }
 
+/* Anular cualquier margen/padding de global sobre el header */
+.training-root header,
+.training-header-bar {
+  flex-shrink: 0 !important;
+  height: 44px !important;
+  min-height: 44px !important;
+  max-height: 44px !important;
+  margin: 0 !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
 
 /* Sin bordes redondeados en todo el módulo Training */
 .training-root .MuiPaper-root,
@@ -53,12 +88,22 @@
   border-radius: 0 !important;
 }
 
-/* Header principal: 40px (touch-friendly) */
+/* Header principal: 44px para iconos visibles (merge con override anterior) */
 .training-header-bar {
+  align-items: center !important;
+  overflow: visible !important;
+}
+
+.training-header-bar .MuiButton-root,
+.training-header-bar .MuiIconButton-root {
   flex-shrink: 0 !important;
-  height: 40px !important;
-  min-height: 40px !important;
-  max-height: 40px !important;
+}
+
+/* Iconos del menú: centrados verticalmente, sin recorte */
+.training-header-bar .MuiIconButton-root {
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
 /* PageHeader (título + botón volver): touch-friendly */
@@ -78,15 +123,105 @@
   font-size: 0.85rem !important;
 }
 
-/* Filtros: 44px (touch-friendly) */
+/* Filtros: una sola línea, 36px barra, todos los items 30px altura, centrados */
 .training-filters-bar {
   flex-shrink: 0 !important;
-  height: 44px !important;
-  min-height: 44px !important;
-  max-height: 44px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  max-height: 36px !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: center !important;
 }
 
-/* Tabla: flex para ocupar espacio restante (scroll interno) */
+.training-filters-bar .training-filter-row-item {
+  height: 30px !important;
+  min-height: 30px !important;
+  max-height: 30px !important;
+  align-self: center !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+.training-filters-bar .MuiTextField-root {
+  margin: 0 !important;
+  height: 30px !important;
+  min-height: 30px !important;
+}
+
+.training-filters-bar .MuiOutlinedInput-root {
+  min-height: 30px !important;
+  height: 30px !important;
+  max-height: 30px !important;
+  display: flex !important;
+  align-items: center !important;
+}
+
+/* Wrappers de filtros: mismo ancho fijo (180px) para búsqueda y Estado */
+.training-filters-bar .training-filter-input-wrap {
+  width: 180px !important;
+  min-width: 180px !important;
+  max-width: 180px !important;
+  flex: 0 0 180px !important;
+  box-sizing: border-box !important;
+}
+
+.training-filters-bar .training-filter-input-wrap .MuiTextField-root {
+  width: 100% !important;
+  min-width: 100% !important;
+  display: block !important;
+}
+
+/* Unificar bordes de inputs en filtros (evitar marcos raros) */
+.training-filters-bar .MuiOutlinedInput-root fieldset,
+.training-filters-bar .MuiOutlinedInput-root .MuiOutlinedInput-notchedOutline {
+  border: 1px solid rgba(13, 71, 161, 0.6) !important;
+  border-width: 1px !important;
+}
+
+.training-filters-bar .MuiTextField-root .MuiOutlinedInput-root:focus-within {
+  outline: none !important;
+  outline-offset: 0 !important;
+}
+
+.training-filters-bar .MuiOutlinedInput-root:focus-within fieldset {
+  border-width: 2px !important;
+  border-color: #0d47a1 !important;
+}
+
+/* Ítem seleccionado en dropdown Estado (Menu en portal, fuera de training-root) */
+.training-estado-menu-paper .MuiMenuItem-root.Mui-selected {
+  background-color: rgba(13, 71, 161, 0.15) !important;
+  color: #0d47a1 !important;
+}
+
+/* Celdas de tabla: padding mínimo, filas compactas */
+.training-root .MuiTableBody-root .MuiTableCell-root {
+  padding-top: 2px !important;
+  padding-bottom: 2px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  line-height: 1.2 !important;
+  vertical-align: middle !important;
+}
+
+.training-root .MuiTableBody-root .MuiTableRow-root {
+  min-height: 0 !important;
+  height: auto !important;
+}
+
+/* Cabecera de tabla compacta */
+.training-root .MuiTableHead .MuiTableCell-root {
+  padding-top: 3px !important;
+  padding-bottom: 3px !important;
+  padding-left: 6px !important;
+  padding-right: 6px !important;
+  font-size: 0.7rem !important;
+}
+
+/* Tabla: ocupa espacio restante */
 .training-table-container {
   flex: 1 1 0 !important;
   min-height: 0 !important;
@@ -132,20 +267,14 @@
   overflow: visible !important;
 }
 
-/* Inputs en barra filtros: touch-friendly (44px) */
-.training-filters-bar .MuiOutlinedInput-root,
-.training-filters-bar .MuiInputBase-root {
-  min-height: 44px !important;
-  height: 44px !important;
+
+/* Labels de formularios visibles (evitar cortes) */
+.training-root .MuiInputLabel-root {
+  white-space: nowrap !important;
 }
 
-.training-filters-bar .MuiInputBase-input {
-  padding: 8px 12px !important;
-  font-size: 0.875rem !important;
-}
-
-.training-filters-bar .MuiFormControl-root {
-  min-height: 44px !important;
+.training-filters-bar .MuiFormControl-label {
+  overflow: visible !important;
 }
 
 /* Cuerpo ancho completo: sin márgenes que reduzcan el ancho útil */
@@ -167,7 +296,6 @@
 
 /* Layout Training: sin padding/margin que reduzcan ancho */
 .training-root,
-.training-root > div,
 .training-root main,
 .training-root [class*="training-viewer-area"] {
   padding-left: 0 !important;

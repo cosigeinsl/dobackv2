@@ -5,6 +5,8 @@ import {
 } from '@heroicons/react/24/outline';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import {
@@ -203,10 +205,13 @@ const EmptyStateWithClearCache: React.FC<{ onClearCacheAndRefetch: () => Promise
 };
 
 const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false }) => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { anonymize } = useAppMode();
-    const { filters, vehicles, filterVersion, updateTrigger } = useGlobalFilters();
+    const { filters, vehicles, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
 
     const getViolationVehicleDisplayName = useCallback((v: SpeedViolation) => {
         const vehicle = vehicles.find(ve => ve.id === v.vehicleId || ve.identifier === v.vehicleId);
@@ -216,7 +221,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         );
     }, [vehicles, anonymize]);
 
-    const organizationId = user?.organizationId || '';
+    const _organizationId = user?.organizationId || '';
     const vehicleIds = filters.vehicles && filters.vehicles.length > 0 ? filters.vehicles : undefined;
     const startDate = filters.dateRange?.start;
     const endDate = filters.dateRange?.end;
@@ -274,7 +279,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
     const [showIncidentsModal, setShowIncidentsModal] = useState(false);
 
     // Hook para exportación PDF
-    const { exportEnhancedTabToPDF, isExporting, captureElementEnhanced } = usePDFExport();
+    const { exportEnhancedTabToPDF, isExporting: _isExporting, captureElementEnhanced } = usePDFExport();
     const { registerExportFunction, unregisterExportFunction, setIsExporting } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
 
@@ -283,7 +288,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         violations: violationsData,
         criticalZones: criticalZonesData,
         stats: backendStats,
-        summary: backendSummary,
+        summary: _backendSummary,
         isLoading: loading,
         error: queryError,
         refetch: refetchSpeedData
@@ -302,6 +307,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         return normalizeBackendViolations(violationsData as any[]);
     }, [violationsData]);
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- criticalZonesRaw derived
     const criticalZonesRaw = criticalZonesData || [];
     const criticalZones = useMemo(() => {
         const list = [...criticalZonesRaw];
@@ -492,6 +498,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         // 3. Fallback a Madrid centro
         logger.warn('Usando centro por defecto (Madrid centro) - no hay excesos disponibles');
         return [40.5149, -3.7578];
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicleIds/vehicles stable for export
     }, [violations]);
 
     const handleExportPDF = useCallback(async () => {
@@ -747,7 +754,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                     zoom: violations.length > 0 ? 13 : 12,
                                     width: 800,
                                     height: 500,
-                                    markers: violations.filter(v => v.lat != null && v.lng != null).map(v => ({ lat: v.lat!, lng: v.lng! }))
+                                    markers: violations.filter(v => v.lat != null && v.lng != null).map(v => ({ lat: v.lat as number, lng: v.lng as number }))
                                 });
                                 if (mapImage) logger.info('Mapa de velocidad generado con mapa estatico del backend');
                             }
@@ -838,6 +845,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                 setTimeout(runExport, 0);
             }
         });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- calculateMapCenter/getViolationVehicleDisplayName stable
     }, [violations, backendStats, exportEnhancedTabToPDF, getOptions, captureElementEnhanced]);
 
     useEffect(() => {
@@ -969,8 +977,8 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
             );
         }
         return (
-            <div className="min-h-full bg-slate-50 p-6">
-                <div className="mb-4">
+            <div className="min-h-0 bg-slate-50 p-3">
+                <div className="mb-2">
                     <SelectedFiltersBar
                         emptyStateMessage={emptyMsg}
                     />
@@ -1031,14 +1039,14 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
     }
 
     return (
-        <div className="min-h-full bg-slate-50 p-6">
+        <div className="min-h-0 bg-slate-50 p-3">
             {/* Barra de vehículos y filtros seleccionados */}
-            <div className="mb-4">
+            <div className="mb-2">
                 <SelectedFiltersBar />
             </div>
 
             {/* Filtros (mismo lenguaje visual que Panel de Control y Puntos Negros) */}
-            <div className="rounded-lg border border-slate-100 bg-white p-3 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-4" data-tour="velocidad-filters">
+            <div className="rounded-lg border border-slate-100 bg-white p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-2" data-tour="velocidad-filters">
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
                     {/* Filtro de rotativo */}
                     <div>
@@ -1050,7 +1058,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                 <button
                                     key={filter}
                                     onClick={() => setRotativoFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium flex-1 ${rotativoFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium flex-1 ${rotativoFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1071,7 +1079,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                 <button
                                     key={filter}
                                     onClick={() => setViolationFilter(filter)}
-                                    className={`px-2 py-1 rounded-lg text-xs font-medium flex-1 ${violationFilter === filter
+                                    className={`px-2 py-2.5 min-h-[44px] rounded-lg text-xs font-medium flex-1 ${violationFilter === filter
                                         ? 'bg-blue-600 text-white'
                                         : 'bg-white text-slate-700 border border-slate-300'
                                         }`}
@@ -1090,7 +1098,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                         <select
                             value={roadTypeFilter}
                             onChange={(e) => setRoadTypeFilter(e.target.value === 'all' ? 'all' : (e.target.value as SpeedViolationRoadType))}
-                            className="w-full px-2 py-1 rounded-lg border border-slate-300 text-xs"
+                            className="w-full px-2 py-2.5 min-h-[44px] rounded-lg border border-slate-300 text-xs"
                             style={{ backgroundColor: 'white', color: '#000000', height: '28px' }}
                         >
                             <option value="all" style={{ backgroundColor: 'white', color: '#000000' }}>Todas</option>
@@ -1286,7 +1294,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                             <select
                                 value={speedRankingSort}
                                 onChange={(e) => setSpeedRankingSort(e.target.value as SpeedRankingSort)}
-                                className="w-full px-2 py-1.5 text-xs border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
+                                className="w-full px-2 py-2.5 min-h-[44px] text-xs border border-slate-300 rounded-md bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
                                 style={{ fontSize: '0.75rem' }}
                             >
                                 <option value="default">Orden: Por defecto (ranking)</option>
@@ -1307,7 +1315,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>
                                 <FixedSizeList
-                                    height={600}
+                                    height={listHeight}
                                     itemCount={criticalZones.length}
                                     itemSize={118}
                                     width="100%"

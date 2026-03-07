@@ -47,6 +47,7 @@ import { useReplay } from '../hooks/useReplay';
 import { useTelemetryData } from '../hooks/useTelemetryData';
 import { useSessionsData } from '../hooks/useUnifiedDataLoader';
 import { apiService } from '../services/api';
+import type { ExportOptions as UseExportOptions } from '../hooks/useExport';
 import { Alarm, EventDTO, ExportOptions, TelemetryFilters, TelemetryPointDTO, TelemetrySessionDTO, Vehicle } from '../types/telemetry';
 import { logger } from '../utils/logger';
 
@@ -254,7 +255,7 @@ const UnifiedTelemetria: React.FC = () => {
 
     // Cálculos derivados
     const selectedSessionData = useMemo(() =>
-        sessions.find(s => s.id === selectedSession),
+        sessions.find((s: TelemetrySessionDTO) => s.id === selectedSession),
         [sessions, selectedSession]
     );
 
@@ -299,62 +300,7 @@ const UnifiedTelemetria: React.FC = () => {
         };
     }, [telemetryData]);
 
-    // Efectos
-    useEffect(() => {
-        if (!isAuthenticated) {
-            navigate('/login');
-        }
-    }, [isAuthenticated, navigate]);
-
-    useEffect(() => {
-        if (isAuthenticated) {
-            loadVehicles();
-        }
-    }, [isAuthenticated, loadVehicles]);
-
-    // Resetear página cuando cambian los filtros
-    useEffect(() => {
-        setPage(1);
-    }, [selectedVehicle, filters.from, filters.to]);
-
-    // Actualizar sesiones disponibles cuando cambian los datos del hook
-    useEffect(() => {
-        if (sessions && sessions.length > 0) {
-            // Si hay vehículo seleccionado, filtrar por ese vehículo
-            if (selectedVehicle) {
-                const filteredSessions = sessions.filter(s => s.vehicleId === selectedVehicle);
-                setAvailableSessions(filteredSessions);
-                // Auto-seleccionar la primera sesión si no hay ninguna seleccionada
-                const firstSession = filteredSessions[0];
-                if (!selectedSession && firstSession) {
-                    setSelectedSession(firstSession.id);
-                }
-            } else {
-                // Si no hay vehículo seleccionado, mostrar todas las sesiones
-                setAvailableSessions(sessions);
-                // Auto-seleccionar la primera sesión si no hay ninguna seleccionada
-                const firstSession = sessions[0];
-                if (!selectedSession && firstSession) {
-                    setSelectedSession(firstSession.id);
-                }
-            }
-        } else {
-            // Limpiar sesiones si no hay datos
-            setAvailableSessions([]);
-            setSelectedSession('');
-        }
-    }, [sessions, selectedSession, selectedVehicle]);
-
-    useEffect(() => {
-        if (selectedSession) {
-            const session = sessions.find(s => s.id === selectedSession);
-            if (session) {
-                setTelemetryData(session);
-            }
-        }
-    }, [selectedSession, sessions]);
-
-    // Funciones
+    // Funciones (declaradas antes de los efectos que las usan)
     const loadVehicles = useCallback(async () => {
         try {
             setLoading(true);
@@ -379,6 +325,60 @@ const UnifiedTelemetria: React.FC = () => {
         }
     }, [navigate]);
 
+    // Efectos
+    useEffect(() => {
+        if (!isAuthenticated) {
+            navigate('/login');
+        }
+    }, [isAuthenticated, navigate]);
+
+    useEffect(() => {
+        if (isAuthenticated) {
+            loadVehicles();
+        }
+    }, [isAuthenticated, loadVehicles]);
+
+    // Resetear página cuando cambian los filtros
+    useEffect(() => {
+        setPage(1);
+    }, [selectedVehicle, filters.from, filters.to]);
+
+    // Actualizar sesiones disponibles cuando cambian los datos del hook
+    useEffect(() => {
+        if (sessions && sessions.length > 0) {
+            // Si hay vehículo seleccionado, filtrar por ese vehículo
+            if (selectedVehicle) {
+                const filteredSessions = sessions.filter((s: TelemetrySessionDTO) => s.vehicleId === selectedVehicle);
+                setAvailableSessions(filteredSessions);
+                // Auto-seleccionar la primera sesión si no hay ninguna seleccionada
+                const firstSession = filteredSessions[0];
+                if (!selectedSession && firstSession) {
+                    setSelectedSession(firstSession.id);
+                }
+            } else {
+                // Si no hay vehículo seleccionado, mostrar todas las sesiones
+                setAvailableSessions(sessions);
+                // Auto-seleccionar la primera sesión si no hay ninguna seleccionada
+                const firstSession = sessions[0];
+                if (!selectedSession && firstSession) {
+                    setSelectedSession(firstSession.id);
+                }
+            }
+        } else {
+            // Limpiar sesiones si no hay datos
+            setAvailableSessions([]);
+            setSelectedSession('');
+        }
+    }, [sessions, selectedSession, selectedVehicle]);
+
+    useEffect(() => {
+        if (selectedSession) {
+            const session = sessions.find((s: TelemetrySessionDTO) => s.id === selectedSession);
+            if (session) {
+                setTelemetryData(session);
+            }
+        }
+    }, [selectedSession, sessions]);
 
     const handleVehicleChange = (vehicleId: string) => {
         setSelectedVehicle(vehicleId);
@@ -412,21 +412,20 @@ const UnifiedTelemetria: React.FC = () => {
         try {
             logger.info('Exportando datos', { format, options, sessionId: selectedSession });
 
-            // ✅ Implementación real de exportación
+            const adaptedOptions: UseExportOptions = {
+                format,
+                vehicleIds: selectedVehicle ? [selectedVehicle] : [],
+                dateRange: options.dateRange && 'from' in options.dateRange
+                    ? { start: new Date(options.dateRange.from), end: new Date(options.dateRange.to) }
+                    : options.dateRange && 'start' in (options.dateRange as object)
+                        ? (options.dateRange as { start: Date; end: Date })
+                        : undefined
+            };
+
             if (selectedSession) {
-                // Exportar sesión específica
-                await exportSession(selectedSession, {
-                    format,
-                    ...options,
-                    vehicleIds: selectedVehicle ? [selectedVehicle] : []
-                });
+                await exportSession(selectedSession, adaptedOptions);
             } else {
-                // Exportar telemetría general
-                await exportTelemetry({
-                    format,
-                    ...options,
-                    vehicleIds: selectedVehicle ? [selectedVehicle] : []
-                });
+                await exportTelemetry(adaptedOptions);
             }
         } catch (error) {
             logger.error('Error en exportación', { error, format, options });
@@ -795,7 +794,7 @@ const UnifiedTelemetria: React.FC = () => {
                                         <CircularProgress />
                                     </Box>
                                 }>
-                                    <RealTimeData session={telemetryData} />
+                                    <RealTimeData session={{ ...telemetryData, startTime: telemetryData.startedAt, pointsCount: telemetryData.pointsCount, eventsCount: 0, status: 'ACTIVE' } as import('../types/telemetry').TelemetrySession} />
                                 </Suspense>
                             ) : (
                                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 400 }}>

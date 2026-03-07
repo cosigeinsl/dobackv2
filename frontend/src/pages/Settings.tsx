@@ -33,7 +33,7 @@ import { logger } from '../utils/logger';
 
 // Definir un tipo más preciso para el manejador de eventos
 type InputChangeEvent = React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement> | SelectChangeEvent;
-type InputChangeHandler = (event: InputChangeEvent) => void;
+type _InputChangeHandler = (event: InputChangeEvent) => void;
 
 // Componente para una sección de configuración
 const SettingsSection = ({ title, children, icon }: { title: string, children: React.ReactNode, icon: React.ReactNode }) => {
@@ -80,7 +80,7 @@ const defaultFormValues: FormValues = {
 };
 
 const Settings = () => {
-    const theme = useTheme();
+    const _theme = useTheme();
     const [tabValue, setTabValue] = useState(0);
     const [formValues, setFormValues] = useState<FormValues>(defaultFormValues);
     const [loading, setLoading] = useState(true);

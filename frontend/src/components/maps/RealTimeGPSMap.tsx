@@ -94,6 +94,7 @@ export const RealTimeGPSMap: React.FC<RealTimeGPSMapProps> = ({
                 mapInstanceRef.current = null;
             }
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- madridCenter constant
     }, []);
 
     useEffect(() => {
@@ -120,8 +121,8 @@ export const RealTimeGPSMap: React.FC<RealTimeGPSMapProps> = ({
                     !isNaN(v.gpsData.latitude) && !isNaN(v.gpsData.longitude));
 
                 if (validVehicles.length > 0) {
-                    const lats = validVehicles.map(v => v.gpsData!.latitude);
-                    const lngs = validVehicles.map(v => v.gpsData!.longitude);
+                    const lats = validVehicles.map(v => (v.gpsData?.latitude ?? 0));
+                    const lngs = validVehicles.map(v => (v.gpsData?.longitude ?? 0));
 
                     const bounds = L.latLngBounds(
                         L.latLng(Math.min(...lats), Math.min(...lngs)),
@@ -144,6 +145,7 @@ export const RealTimeGPSMap: React.FC<RealTimeGPSMapProps> = ({
             mapInstanceRef.current.setView(madridCenter, 11);
         }
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- addVehicleToMap/madridCenter stable
     }, [vehicles, mapLoaded]);
 
     const getVehicleColor = (status: string): string => {

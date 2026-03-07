@@ -101,7 +101,7 @@ class AuthService {
   async login(email: string, password: string): Promise<AuthResponse> {
     logger.info('Iniciando login', { email });
     try {
-      const response = await post<any>('/api/auth/login', {
+      const response = await post<LoginResponse | BackendResponse<LoginResponse>>('/api/auth/login', {
         email,
         password,
       });
@@ -151,7 +151,9 @@ class AuthService {
         throw new Error(response.error || 'Error en la respuesta del servidor');
       }
 
-      const { access_token, refresh_token, user } = response.data as LoginResponse;
+      const inner = response.data as BackendResponse<LoginResponse>;
+      const loginData = inner.data ?? (response.data as unknown as LoginResponse);
+      const { access_token, refresh_token, user } = loginData;
       if (!access_token || !refresh_token) {
         throw new Error('Tokens no recibidos del servidor');
       }
@@ -188,8 +190,8 @@ class AuthService {
   }
 
   async refreshToken(): Promise<void> {
-    if (this.isRefreshing) {
-      return this.refreshPromise!;
+    if (this.isRefreshing && this.refreshPromise) {
+      return this.refreshPromise;
     }
 
     this.isRefreshing = true;
@@ -210,7 +212,9 @@ class AuthService {
           throw new Error(response.error || 'Error al refrescar token');
         }
 
-        const { access_token, refresh_token, user } = response.data as RefreshResponse;
+        const innerRefresh = response.data as BackendResponse<RefreshResponse>;
+        const refreshData = innerRefresh.data ?? (response.data as unknown as RefreshResponse);
+        const { access_token, refresh_token, user } = refreshData;
         if (!access_token || !refresh_token) {
           throw new Error('Tokens no recibidos al refrescar');
         }
@@ -314,11 +318,11 @@ class AuthService {
     return this.isInitialized;
   }
 
-  async switchRole(newRole: string): Promise<{ success: boolean; message: string; data?: any }> {
+  async switchRole(newRole: string): Promise<{ success: boolean; message: string; data?: unknown }> {
     try {
       logger.info('Solicitando cambio de rol temporal', { newRole });
 
-      const response = await post<{ success: boolean; message: string; data?: any }>('/api/auth/switch-role', {
+      const response = await post<{ success: boolean; message: string; data?: unknown }>('/api/auth/switch-role', {
         role: newRole
       });
 
@@ -344,7 +348,7 @@ class AuthService {
           logger.info('Rol actualizado en localStorage', { newRole, tempRole });
         }
 
-        return response as { success: boolean; message: string; data?: any };
+        return response as { success: boolean; message: string; data?: unknown };
       } else {
         throw new Error((response as { message?: string }).message || 'Error al cambiar el rol');
       }

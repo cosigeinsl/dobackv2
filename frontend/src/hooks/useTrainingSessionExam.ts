@@ -29,7 +29,7 @@ async function fetchExamResult(sessionId: string, token: string): Promise<ExamRe
 export function useTrainingSessionExam(sessionId: string | undefined, token: string | null) {
     return useQuery({
         queryKey: ['training', 'session', sessionId, 'exam'],
-        queryFn: () => fetchExamResult(sessionId!, token!),
+        queryFn: () => fetchExamResult(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,
     });

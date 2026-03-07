@@ -1,4 +1,6 @@
 import { API_CONFIG } from '@/config/api';
+import { getOrganizationId } from '@/config/organization';
+import { useAuth } from '@/contexts/AuthContext';
 import BugReportIcon from '@mui/icons-material/BugReport';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import ErrorIcon from '@mui/icons-material/Error';
@@ -22,6 +24,8 @@ interface DiagnosticResult {
 }
 
 const SystemDiagnostics: React.FC = () => {
+    const { user } = useAuth();
+    const organizationId = getOrganizationId(user?.organizationId);
     const [filtersResult, setFiltersResult] = useState<string>('');
     const [kpiResult, setKpiResult] = useState<DiagnosticResult>({});
     const [kpiFilteredResult, setKpiFilteredResult] = useState<DiagnosticResult>({});
@@ -105,7 +109,7 @@ const SystemDiagnostics: React.FC = () => {
         try {
             const response = await fetch(`${API_CONFIG.BASE_URL}/api/kpis/summary`, {
                 headers: {
-                    'x-organization-id': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
+                    'x-organization-id': organizationId
                 }
             });
             const data = await response.json();
@@ -126,7 +130,7 @@ const SystemDiagnostics: React.FC = () => {
                 `${API_CONFIG.BASE_URL}/api/kpis/summary?from=${fromDate}&to=${toDate}`,
                 {
                     headers: {
-                        'x-organization-id': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
+                        'x-organization-id': organizationId
                     }
                 }
             );
@@ -146,7 +150,7 @@ const SystemDiagnostics: React.FC = () => {
         try {
             const response = await fetch(`${API_CONFIG.BASE_URL}/api/vehicles`, {
                 headers: {
-                    'x-organization-id': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
+                    'x-organization-id': organizationId
                 }
             });
             const data = await response.json();
@@ -163,7 +167,7 @@ const SystemDiagnostics: React.FC = () => {
         try {
             const response = await fetch(`${API_CONFIG.BASE_URL}/api/sessions?limit=10`, {
                 headers: {
-                    'x-organization-id': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
+                    'x-organization-id': organizationId
                 }
             });
             const data = await response.json();

@@ -83,7 +83,7 @@ class GooglePlacesService extends GoogleMapsServiceBase {
         }
         
         try {
-            const response = await this.fetchAPI<any>(
+            const response = await this.fetchAPI<Record<string, unknown>>(
                 GOOGLE_MAPS_CONFIG.PLACES_NEARBY_API,
                 {
                     method: 'POST',
@@ -102,12 +102,13 @@ class GooglePlacesService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.places.map((place: any) => this.parsePlace(place));
+            return response.places.map((place: Record<string, unknown>) => this.parsePlace(place));
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Places: Error en búsqueda cercana', {
                 request,
-                error: error.message,
+                error: err.message,
             });
             return [];
         }
@@ -146,7 +147,7 @@ class GooglePlacesService extends GoogleMapsServiceBase {
         }
         
         try {
-            const response = await this.fetchAPI<any>(
+            const response = await this.fetchAPI<Record<string, unknown>>(
                 `${GOOGLE_MAPS_CONFIG.PLACES_API}:searchText`,
                 {
                     method: 'POST',
@@ -165,12 +166,13 @@ class GooglePlacesService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.places.map((place: any) => this.parsePlace(place));
+            return response.places.map((place: Record<string, unknown>) => this.parsePlace(place));
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Places: Error en búsqueda de texto', {
                 query,
-                error: error.message,
+                error: err.message,
             });
             return [];
         }
@@ -186,7 +188,7 @@ class GooglePlacesService extends GoogleMapsServiceBase {
         await this.rateLimit(GOOGLE_MAPS_CONFIG.RATE_LIMITS.PLACES);
         
         try {
-            const response = await this.fetchAPI<any>(
+            const response = await this.fetchAPI<Record<string, unknown>>(
                 `${GOOGLE_MAPS_CONFIG.PLACES_API}/${placeId}`,
                 {
                     method: 'GET',
@@ -201,10 +203,11 @@ class GooglePlacesService extends GoogleMapsServiceBase {
             
             return this.parsePlace(response);
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Places: Error al obtener detalles del lugar', {
                 placeId,
-                error: error.message,
+                error: err.message,
             });
             return null;
         }
@@ -272,7 +275,7 @@ class GooglePlacesService extends GoogleMapsServiceBase {
     /**
      * Parsea respuesta de lugar a nuestro formato
      */
-    private parsePlace(place: any): Place {
+    private parsePlace(place: Record<string, unknown>): Place {
         return {
             id: place.id,
             displayName: place.displayName?.text || 'Sin nombre',

@@ -4,7 +4,7 @@ import { logger } from '../utils/logger.js';
 import { apiService } from './api.js';
 import { authService } from './auth.js';
 
-interface Vehicle {
+interface _Vehicle {
     id: string;
     name: string;
     organizationId: string;
@@ -22,7 +22,7 @@ interface CreateEventDTO {
     estado: EventStatus;
     tipo: EventType;
     isPredefined: boolean;
-    conditions: any[];
+    conditions: EventCondition[];
     vehicles: string[];
     variablesAMostrar?: string[];
     autoEvaluate?: boolean;
@@ -39,7 +39,7 @@ interface EventFormData {
     organizationId: string;
     vehicles: string[];
     isPredefined?: boolean;
-    conditions?: any[];
+    conditions?: EventCondition[];
     severity?: string;
 }
 
@@ -53,14 +53,14 @@ export const eventService = {
                 throw new Error(response.message || 'Error al obtener eventos');
             }
 
-            // Log de la respuesta completa para depuración
+            // Log de la respuesta completa para depuraci?n
             logger.debug('Respuesta completa del servidor:', {
                 success: response.success,
                 message: response.message,
                 data: response.data
             });
 
-            // Verificar si tenemos datos válidos
+            // Verificar si tenemos datos v?lidos
             if (!response.data) {
                 logger.warn('No se encontraron eventos');
                 return [];
@@ -95,7 +95,7 @@ export const eventService = {
     async getEvent(id: string): Promise<Event> {
         try {
             if (!id) {
-                throw new Error('ID de evento no válido');
+                throw new Error('ID de evento no v?lido');
             }
 
             logger.debug('Obteniendo evento:', { id });
@@ -105,7 +105,7 @@ export const eventService = {
                 throw new Error(response.message || 'Error al obtener evento');
             }
 
-            // Log de la respuesta completa para depuración
+            // Log de la respuesta completa para depuraci?n
             logger.debug('Respuesta completa del servidor:', {
                 success: response.success,
                 message: response.message,
@@ -113,7 +113,7 @@ export const eventService = {
             });
 
             if (!response.data) {
-                throw new Error('No se encontró el evento');
+                throw new Error('No se encontr? el evento');
             }
 
             const event = response.data;
@@ -145,7 +145,7 @@ export const eventService = {
             const processedEvent: Event = {
                 ...event,
                 name: String(event.name || event.data?.name || 'Sin nombre'),
-                description: String(event.description || event.displayData?.message || 'Sin descripción'),
+                description: String(event.description || event.displayData?.message || 'Sin descripci?n'),
                 vehicles: Array.isArray(event.vehicles) ? event.vehicles : [],
                 conditions: conditions,
                 tipo: event.type || event.tipo || EventType.STABILITY,
@@ -179,11 +179,11 @@ export const eventService = {
     async createEvent(event: CreateEventDTO, organizationId: string): Promise<Event> {
         try {
             if (!organizationId) {
-                throw new Error('ID de organización no válido');
+                throw new Error('ID de organizaci?n no v?lido');
             }
 
             if (!event.vehicles || event.vehicles.length === 0) {
-                throw new Error('Debe seleccionar al menos un vehículo');
+                throw new Error('Debe seleccionar al menos un veh?culo');
             }
 
             if (!event.name || event.name.trim() === '') {
@@ -191,7 +191,7 @@ export const eventService = {
             }
 
             if (!event.description || event.description.trim() === '') {
-                throw new Error('La descripción del evento es requerida');
+                throw new Error('La descripci?n del evento es requerida');
             }
 
             logger.debug('Creando evento:', { event, organizationId });
@@ -236,14 +236,14 @@ export const eventService = {
         try {
             logger.debug('Actualizando evento:', { id, event });
 
-            // Validar que el evento tenga al menos un vehículo seleccionado
+            // Validar que el evento tenga al menos un veh?culo seleccionado
             if (!event.vehicles || event.vehicles.length === 0) {
-                throw new Error('Debe seleccionar al menos un vehículo');
+                throw new Error('Debe seleccionar al menos un veh?culo');
             }
 
-            // Validar que el evento tenga nombre y descripción
+            // Validar que el evento tenga nombre y descripci?n
             if (!event.name?.trim() || !event.description?.trim()) {
-                throw new Error('El nombre y la descripción son requeridos');
+                throw new Error('El nombre y la descripci?n son requeridos');
             }
 
             // Formatear los datos del evento para el backend
@@ -262,13 +262,13 @@ export const eventService = {
                 vehicleIds: event.vehicles
             };
 
-            logger.debug('Datos formateados para actualización:', eventData);
+            logger.debug('Datos formateados para actualizaci?n:', eventData);
 
             const response = await apiService.put<Event>(`/api/events/${id}`, eventData);
             logger.debug('Respuesta del servidor:', response.data);
 
             if (!response.data) {
-                throw new Error('No se recibió respuesta del servidor');
+                throw new Error('No se recibi? respuesta del servidor');
             }
 
             // Procesar la respuesta para asegurar que tiene la estructura correcta
@@ -307,11 +307,11 @@ export const eventService = {
     async updateEventStatus(id: string, status: EventStatus): Promise<Event> {
         try {
             if (!id) {
-                throw new Error('ID de evento no válido');
+                throw new Error('ID de evento no v?lido');
             }
 
             if (!status) {
-                throw new Error('Estado de evento no válido');
+                throw new Error('Estado de evento no v?lido');
             }
 
             logger.debug('Actualizando estado del evento', { id, status });
@@ -391,12 +391,12 @@ export const eventService = {
 
             const currentUser = authService.getCurrentUser();
             if (!currentUser?.organizationId) {
-                throw new Error('Usuario no autenticado o sin organización');
+                throw new Error('Usuario no autenticado o sin organizaci?n');
             }
 
             const testEvent: CreateEventDTO = {
                 name: `Evento de Prueba ${new Date().toISOString().slice(0, 19)}`,
-                description: 'Evento creado automáticamente para pruebas',
+                description: 'Evento creado autom?ticamente para pruebas',
                 estado: EventStatus.ACTIVE,
                 tipo: EventType.STABILITY,
                 isPredefined: false,
@@ -422,7 +422,7 @@ export const eventService = {
         }
     },
 
-    async getEventExecutions(filters: any = {}): Promise<any[]> {
+    async getEventExecutions(filters: Record<string, unknown> = {}): Promise<unknown[]> {
         try {
             logger.debug('Obteniendo ejecuciones de eventos con filtros:', filters);
             const response = await apiService.get('/api/eventos/executions', { params: filters });
@@ -440,11 +440,11 @@ export const eventService = {
         }
     },
 
-    async testAutoEvaluation(sessionId: string, vehicleId: string, testData: any): Promise<any> {
+    async testAutoEvaluation(sessionId: string, vehicleId: string, testData: Record<string, unknown>): Promise<unknown> {
         try {
-            logger.debug('Probando evaluación automática:', { sessionId, vehicleId, testData });
+            logger.debug('Probando evaluaci?n autom?tica:', { sessionId, vehicleId, testData });
 
-            // Llamar al endpoint real de evaluación
+            // Llamar al endpoint real de evaluaci?n
             const response = await apiService.post('/api/eventos/test-auto-evaluation', {
                 sessionId,
                 vehicleId,
@@ -452,36 +452,36 @@ export const eventService = {
             });
 
             if (!response.success) {
-                throw new Error(response.message || 'Error en evaluación automática');
+                throw new Error(response.message || 'Error en evaluaci?n autom?tica');
             }
 
-            logger.debug('Evaluación automática completada:', response.data);
+            logger.debug('Evaluaci?n autom?tica completada:', response.data);
             return response.data;
         } catch (error) {
-            logger.error('Error en evaluación automática:', error);
+            logger.error('Error en evaluaci?n autom?tica:', error);
             throw error;
         }
     },
 
-    async evaluateHistoricalSessions(): Promise<any> {
+    async evaluateHistoricalSessions(): Promise<unknown> {
         try {
-            logger.debug('Iniciando evaluación histórica de sesiones');
+            logger.debug('Iniciando evaluaci?n hist?rica de sesiones');
 
             const response = await apiService.post('/api/eventos/evaluate-historical', {});
 
             if (!response.success) {
-                throw new Error(response.message || 'Error en evaluación histórica');
+                throw new Error(response.message || 'Error en evaluaci?n hist?rica');
             }
 
-            logger.debug('Evaluación histórica completada:', response.data);
+            logger.debug('Evaluaci?n hist?rica completada:', response.data);
             return response.data;
         } catch (error) {
-            logger.error('Error en evaluación histórica:', error);
+            logger.error('Error en evaluaci?n hist?rica:', error);
             throw error;
         }
     },
 
-    async generateEventReport(eventId: string): Promise<any> {
+    async generateEventReport(eventId: string): Promise<unknown> {
         try {
             logger.debug('Generando informe PDF para evento:', { eventId });
 

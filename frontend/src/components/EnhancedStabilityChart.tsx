@@ -101,14 +101,14 @@ const VALIDATION_LIMITS = {
 const EnhancedStabilityChart: React.FC<EnhancedStabilityChartProps> = ({
     data,
     height = 400,
-    title = "",
+    title: _title = "",
     defaultConfig,
     onConfigChange
 }) => {
     // Estado para datos de emergencia y validación
     const [emergencyData, setEmergencyData] = useState<StabilityDataPoint[]>([]);
     const [isDataValid, setIsDataValid] = useState(true);
-    const [validationError, setValidationError] = useState<string | null>(null);
+    const [_validationError, setValidationError] = useState<string | null>(null);
 
     // Validación mejorada con tipado estricto
     const validateData = useCallback((dataToValidate: StabilityDataPoint[]): { isValid: boolean; error: string | null } => {

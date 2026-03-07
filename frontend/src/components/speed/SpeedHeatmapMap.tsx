@@ -69,7 +69,7 @@ const LegendContainer = styled(Box)({
 const EventMarker = styled(Box)<{
     severity: 'normal' | 'warning' | 'critical';
     rotativoActive: boolean;
-}>(({ theme, severity, rotativoActive }) => {
+}>(({ theme: _theme, severity, rotativoActive }) => {
     const getColor = () => {
         if (!rotativoActive) {
             return severity === 'critical' ? '#f44336' :

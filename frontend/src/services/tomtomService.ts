@@ -64,7 +64,6 @@ interface TomTomGeocodeResult {
         countryTertiarySubdivision: string;
         extendedPostalCode: string;
         neighbourhood: string;
-        countrySubdivisionCode: string;
     };
     type: string;
     viewport: {
@@ -104,7 +103,7 @@ class TomTomService {
     /**
      * Geocodificación: Convierte dirección a coordenadas
      */
-    async geocode(query: string, limit: number = 1): Promise<TomTomGeocodeResult[]> {
+    async geocode(query: string, limit = 1): Promise<TomTomGeocodeResult[]> {
         try {
             const encodedQuery = encodeURIComponent(query);
             const response = await fetch(
@@ -246,8 +245,8 @@ class TomTomService {
         lat: number,
         lng: number,
         query: string,
-        radius: number = 1000,
-        limit: number = 10
+        radius = 1000,
+        limit = 10
     ): Promise<any[]> {
         try {
             const response = await fetch(
@@ -272,7 +271,7 @@ class TomTomService {
     async findEmergencyServices(
         lat: number,
         lng: number,
-        radius: number = 5000
+        radius = 5000
     ): Promise<{
         hospitals: any[];
         fireStations: any[];

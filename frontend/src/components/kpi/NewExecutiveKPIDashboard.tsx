@@ -11,6 +11,7 @@ import {
 } from '@heroicons/react/24/outline';
 import React, { useEffect, useMemo, useState } from 'react';
 import { getOrganizationId } from '../../config/organization';
+import { logger } from '../../utils/logger';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../hooks/useAuth';
 import { useDashboardExport } from '../../hooks/useDashboardExport';
@@ -56,14 +57,14 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         heatmapData,
         speedViolations,
         blackSpotsData,
-        parksKPIs,
+        parksKPIs: _parksKPIs,
         setBlackSpotsData,
         fetchHeatmapData,
         fetchSpeedViolations
     } = useExecutiveDashboardData();
 
     const {
-        handleExportEnhancedPDF,
+        handleExportEnhancedPDF: _handleExportEnhancedPDF,
         handleExportRoute,
         isExporting
     } = useDashboardExport({
@@ -102,13 +103,13 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     }, [kpisData]);
 
     const getStateDuration = useMemo(() => {
-        if (!states) return (key: number) => '0d:00h:00m';
+        if (!states) return (_key: number) => '0d:00h:00m';
 
         // ✅ CORRECCIÓN: states.states es un array, no un objeto
         const stateIntervals = states.states || [];
         
-        // ✅ LOG: Verificar qué datos se están recibiendo
-        console.log('🔍 Panel de Control - Estados recibidos:', {
+        // Verificar qué datos se están recibiendo (debug)
+        logger.debug('Panel de Control - Estados recibidos:', {
             states: stateIntervals.map((s: any) => ({
                 key: s.key,
                 name: s.name,
@@ -122,13 +123,13 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         return (key: number) => {
             const state = stateIntervals.find((s: any) => s.key === key);
             if (!state) {
-                console.warn(`⚠️ Panel de Control - No se encontró estado para clave ${key}`);
+                logger.warn(`Panel de Control - No se encontró estado para clave ${key}`);
                 return '0d:00h:00m';
             }
 
             // Usar duration_formatted que ya viene del backend en formato correcto
             const result = state.duration_formatted || '0d:00h:00m';
-            console.log(`✅ Panel de Control - Clave ${key} (${state.name}): ${result} (${state.duration_seconds}s)`);
+            logger.debug(`Panel de Control - Clave ${key} (${state.name}): ${result} (${state.duration_seconds}s)`);
             return result;
         };
     }, [states]);
@@ -172,7 +173,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 <div className="mt-6">
                     <DeviceMonitoringPanel
                         organizationId={getOrganizationId(user?.organizationId)}
-                        onDeviceClick={(device) => {
+                        onDeviceClick={(_device) => {
                             // Handler opcional
                         }}
                     />

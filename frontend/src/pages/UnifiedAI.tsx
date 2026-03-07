@@ -39,7 +39,7 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
@@ -292,6 +292,11 @@ const UnifiedAI: React.FC = () => {
         retry: 2
     });
 
+    const queryClient = useQueryClient();
+    const loadAIData = useCallback(() => {
+        queryClient.invalidateQueries({ queryKey: ['ai'] });
+    }, [queryClient]);
+
     const { data: vehicleRecommendationsData } = useQuery({
         queryKey: ['ai', 'suggestions', 'vehicles'],
         queryFn: async () => {
@@ -313,29 +318,32 @@ const UnifiedAI: React.FC = () => {
 
     // Actualizar estados cuando cambian los datos
     useEffect(() => {
-        if (explanationsData?.success) {
-            setExplanations(explanationsData.data || []);
+        const expData = explanationsData as { success?: boolean; data?: any[] } | undefined;
+        if (expData?.success) {
+            setExplanations(expData.data || []);
 
-            if (statsData?.success && statsData.data) {
+            const stData = statsData as { success?: boolean; data?: { totalSessions?: number; recommendationsGenerated?: number; averageConfidence?: number; patternsDetected?: number } } | undefined;
+            if (stData?.success && stData.data) {
                 setAiMetrics({
-                    totalExplanations: statsData.data.totalSessions || 0,
-                    totalSuggestions: statsData.data.recommendationsGenerated || 0,
+                    totalExplanations: stData.data.totalSessions || 0,
+                    totalSuggestions: stData.data.recommendationsGenerated || 0,
                     activeChats: 1,
-                    confidenceScore: statsData.data.averageConfidence || 90,
-                    patternsDetected: statsData.data.patternsDetected || 0,
-                    recommendationsGenerated: statsData.data.recommendationsGenerated || 0,
+                    confidenceScore: stData.data.averageConfidence || 90,
+                    patternsDetected: stData.data.patternsDetected || 0,
+                    recommendationsGenerated: stData.data.recommendationsGenerated || 0,
                     issuesResolved: 0,
                     performanceImprovement: 0
                 });
             }
 
-            if (patternsData?.success) {
-                setPatterns(patternsData.data || []);
+            const patData = patternsData as { success?: boolean; data?: any[] } | undefined;
+            if (patData?.success) {
+                setPatterns(patData.data || []);
             }
 
-            // Extraer sugerencias
-            const explanationSuggestions = explanationsData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
-            const vehicleSuggestions = vehicleRecommendationsData?.success ? (vehicleRecommendationsData.data || []) : [];
+            const explanationSuggestions = expData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
+            const vehData = vehicleRecommendationsData as { success?: boolean; data?: any[] } | undefined;
+            const vehicleSuggestions = vehData?.success ? (vehData.data || []) : [];
             const allSuggestions = [...explanationSuggestions, ...vehicleSuggestions];
             setSuggestions(allSuggestions);
         }
@@ -380,12 +388,11 @@ const UnifiedAI: React.FC = () => {
                 context: { module: selectedModule }
             });
 
-            const data = response.data || response;
+            const data = (response.data || response) as { success?: boolean; data?: any; error?: string };
 
             if (data.success && data.data) {
                 setChatMessages(prev => [...prev, data.data]);
 
-                // Si hay sugerencias en la respuesta, agregarlas
                 if (data.data.metadata?.suggestions?.length > 0) {
                     setSuggestions(prev => [...prev, ...data.data.metadata.suggestions]);
                 }
@@ -426,7 +433,7 @@ const UnifiedAI: React.FC = () => {
                 context: { module: selectedModule }
             });
 
-            const data = response.data || response;
+            const data = (response.data || response) as { success?: boolean; data?: any; error?: string };
 
             if (data.success && data.data) {
                 setSuggestionExplanation(data.data);

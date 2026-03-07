@@ -5,7 +5,7 @@ import { useTheme } from '@mui/material/styles';
 import React from 'react';
 import { FiHome, FiSettings, FiUser } from 'react-icons/fi';
 import { Link, useLocation } from 'react-router-dom';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 const Sidebar: React.FC = () => {
     const location = useLocation();

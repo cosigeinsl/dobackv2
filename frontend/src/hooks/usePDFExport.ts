@@ -7,7 +7,7 @@ import { useAuth } from './useAuth';
 import { getVehicleDisplayName } from '../utils/displayNames';
 import { useGlobalFilters } from './useGlobalFilters';
 
-const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: any[], anonymize = false) => {
+const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: Array<Record<string, unknown>>, anonymize = false) => {
     if (!selectedIds || selectedIds.length === 0) {
         return undefined;
     }
@@ -70,6 +70,7 @@ export const usePDFExport = () => {
         } finally {
             setIsExporting(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicleFilterLabel stable
     }, [filters]);
 
     /**
@@ -104,6 +105,7 @@ export const usePDFExport = () => {
         } finally {
             setIsExporting(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicleFilterLabel stable
     }, [filters]);
 
     /**
@@ -133,7 +135,7 @@ export const usePDFExport = () => {
     /**
      * Exporta datos a CSV
      */
-    const exportToCSV = useCallback((data: any[], filename: string) => {
+    const exportToCSV = useCallback((data: unknown[], filename: string) => {
         try {
             pdfExportService.exportToCSV(data, filename);
             logger.info('Datos exportados a CSV', { filename });
@@ -146,7 +148,7 @@ export const usePDFExport = () => {
     /**
      * Exporta datos a Excel
      */
-    const exportToExcel = useCallback(async (data: any[], filename: string) => {
+    const exportToExcel = useCallback(async (data: unknown[], filename: string) => {
         try {
             await pdfExportService.exportToExcel(data, filename);
             logger.info('Datos exportados a Excel', { filename });
@@ -198,12 +200,13 @@ export const usePDFExport = () => {
         } finally {
             setIsExporting(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicleFilterLabel stable
     }, [filters, user]);
 
     /**
      * Captura elemento con el servicio mejorado (mayor calidad)
      */
-    const captureElementEnhanced = useCallback(async (elementId: string, scale: number = 3): Promise<string | null> => {
+    const captureElementEnhanced = useCallback(async (elementId: string, scale = 3): Promise<string | null> => {
         try {
             return await enhancedPDFExportService.captureElement(elementId, scale);
         } catch (error) {
@@ -219,8 +222,8 @@ export const usePDFExport = () => {
         vehicleName: string;
         vehicleId: string;
         totalEvents: number;
-        speedViolations: any[];
-        stabilityEvents?: any[];
+        speedViolations: unknown[];
+        stabilityEvents?: unknown[];
         period: { start: string; end: string };
         stats: {
             totalKm: number;

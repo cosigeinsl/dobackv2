@@ -76,7 +76,7 @@ export const ManagementDashboard: React.FC = () => {
     const emptyParams = useMemo(() => ({}), []);
     const { clusters: eventos, loading: loadingEventos, error: errorEventos } = useEventClusters(emptyParams, token);
 
-    const handleVehicleSelect = (vehicle: any) => {
+    const _handleVehicleSelect = (vehicle: any) => {
         setSelectedVehicle(vehicle);
     };
 
@@ -132,7 +132,7 @@ export const ManagementDashboard: React.FC = () => {
                         scrollButtons="auto"
                         sx={{ px: 1, minHeight: 40 }}
                     >
-                        {tabLabels.map((label, idx) => (
+                        {tabLabels.map((label, _idx) => (
                             <Tab key={label} label={label} sx={{ minHeight: 40, py: 0.5 }} />
                         ))}
                     </Tabs>

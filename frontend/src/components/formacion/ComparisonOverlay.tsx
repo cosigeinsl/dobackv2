@@ -125,7 +125,7 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
         return primaryTimeline.stabilityEvents
             .filter(e => e.anchorIdx !== undefined && e.anchorIdx < primaryTimeline.timeline.length)
             .map(e => {
-                const point = primaryTimeline.timeline[e.anchorIdx!];
+                const point = primaryTimeline.timeline[e.anchorIdx ?? 0];
                 return {
                     ...e,
                     lat: point?.lat,
@@ -141,7 +141,7 @@ export const ComparisonOverlay: React.FC<ComparisonOverlayProps> = ({
         return comparisonTimeline.stabilityEvents
             .filter(e => e.anchorIdx !== undefined && e.anchorIdx < comparisonTimeline.timeline.length)
             .map(e => {
-                const point = comparisonTimeline.timeline[e.anchorIdx!];
+                const point = comparisonTimeline.timeline[e.anchorIdx ?? 0];
                 return {
                     ...e,
                     lat: point?.lat,

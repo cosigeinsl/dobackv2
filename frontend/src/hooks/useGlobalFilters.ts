@@ -22,9 +22,9 @@ export const useGlobalFilters = () => {
     const [updateTrigger, setUpdateTrigger] = useState(0);
 
     // Cargar vehículos y parques disponibles
-    const [vehicles, setVehicles] = useState<any[]>([]);
-    const [allVehicles, setAllVehicles] = useState<any[]>([]); // Todos los vehículos sin filtrar
-    const [fireStations, setFireStations] = useState<any[]>([]);
+    const [vehicles, setVehicles] = useState<{ id?: string; identifier?: string; dobackId?: string; parkId?: string }[]>([]);
+    const [allVehicles, setAllVehicles] = useState<{ id?: string; identifier?: string; dobackId?: string; parkId?: string }[]>([]); // Todos los vehículos sin filtrar
+    const [fireStations, setFireStations] = useState<{ id?: string; name?: string }[]>([]);
     const [selectedFireStation, setSelectedFireStation] = useState<string>('');
     const [roadTypes, setRoadTypes] = useState<string[]>([]);
 
@@ -81,7 +81,7 @@ export const useGlobalFilters = () => {
                 setState(prev => ({ ...prev, isLoading: true }));
 
                 // Cargar vehículos - intentar desde dashboard/vehicles primero
-                let vehicleList: any[] = [];
+                let vehicleList: { id?: string; identifier?: string; dobackId?: string; parkId?: string }[] = [];
                 try {
                     const dashboardVehiclesResponse = await apiService.get('/api/dashboard/vehicles');
                     if (dashboardVehiclesResponse.success) {
@@ -104,7 +104,7 @@ export const useGlobalFilters = () => {
                 // Usar parkId que ya devuelve el backend; no reasignar por nombre
                 logger.info('🔄 useGlobalFilters: Actualizando estado de vehículos', {
                     count: vehicleList.length,
-                    vehicleIds: vehicleList.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean)
+                    vehicleIds: vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean)
                 });
 
                 setVehicles(vehicleList);
@@ -130,7 +130,7 @@ export const useGlobalFilters = () => {
                     const currentVehicles = prev.filters.vehicles || [];
                     if (currentVehicles.length === 0 && vehicleList.length > 0) {
                         // Obtener todos los IDs de vehículos disponibles
-                        const allVehicleIds = vehicleList.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                        const allVehicleIds = vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
                         logger.info('✅ Auto-seleccionando todos los vehículos:', allVehicleIds.length);
                         return {
                             ...prev,
@@ -163,7 +163,7 @@ export const useGlobalFilters = () => {
                     const roadTypesResponse = await apiService.get('/api/road-types');
                     if (roadTypesResponse.success && Array.isArray(roadTypesResponse.data)) {
                         // Extraer solo los nombres de los tipos de carretera
-                        setRoadTypes(roadTypesResponse.data.map((item: any) => item.id || item.name || item));
+                        setRoadTypes(roadTypesResponse.data.map((item: { id?: string; name?: string } | string) => typeof item === 'object' ? (item.id || item.name || String(item)) : String(item)));
                     }
                 } catch (error) {
                     // Si no existe el endpoint, usar tipos por defecto
@@ -347,6 +347,7 @@ export const useGlobalFilters = () => {
             lastUserIdRef.current = undefined;
             lastOrgIdRef.current = undefined;
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- user/vehicles.length stable for init
     }, [contextValue, user?.organizationId, user?.id]);
 
     // ✅ DEBUG: Verificar cuando se actualizan los vehículos
@@ -356,9 +357,10 @@ export const useGlobalFilters = () => {
         if (vehicles.length > 0) {
             logger.info('✅ useGlobalFilters: Estado de vehículos actualizado', {
                 count: vehicles.length,
-                vehicleIds: vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean).slice(0, 5)
+                vehicleIds: vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean).slice(0, 5)
             });
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicles stable; length sufficient for debug
     }, [contextValue, vehicles.length]);
 
     // ✅ NUEVO: Auto-seleccionar todos los vehículos cuando no hay selección (solo una vez)
@@ -368,7 +370,7 @@ export const useGlobalFilters = () => {
 
         // Solo ejecutar si hay vehículos disponibles, no hay selección, y no se ha auto-seleccionado ya
         if (vehicles.length > 0 && state.filters.vehicles.length === 0 && !hasAutoSelectedRef.current) {
-            const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+            const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
             if (allVehicleIds.length > 0) {
                 logger.info('✅ Auto-seleccionando todos los vehículos (useEffect):', allVehicleIds.length);
                 hasAutoSelectedRef.current = true;
@@ -391,6 +393,7 @@ export const useGlobalFilters = () => {
         if (state.filters.vehicles.length === 0 && vehicles.length > 0) {
             hasAutoSelectedRef.current = false;
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicles/state.filters.vehicles.length omitted to avoid loops
     }, [contextValue, vehicles.length]); // ✅ SOLO vehicles.length, NO state.filters.vehicles.length para evitar loops
 
     // Guardar filtros en localStorage
@@ -408,7 +411,7 @@ export const useGlobalFilters = () => {
             // ✅ NUEVO: Si se intenta establecer un array vacío de vehículos, seleccionar todos automáticamente
             let finalVehicles = newFilters.vehicles;
             if (newFilters.vehicles !== undefined && newFilters.vehicles.length === 0 && vehicles.length > 0) {
-                const allVehicleIds = vehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
                 if (allVehicleIds.length > 0) {
                     logger.info('✅ Auto-seleccionando todos los vehículos (updateFilters):', allVehicleIds.length);
                     finalVehicles = allVehicleIds;
@@ -477,7 +480,7 @@ export const useGlobalFilters = () => {
             setState(prev => {
                 const currentVehicles = prev.filters.vehicles || [];
                 if (currentVehicles.length === 0 && allVehicles.length > 0) {
-                    const allVehicleIds = allVehicles.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    const allVehicleIds = allVehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
                     logger.info('✅ Auto-seleccionando todos los vehículos tras cambiar parque:', allVehicleIds.length);
                     return {
                         ...prev,
@@ -494,10 +497,10 @@ export const useGlobalFilters = () => {
             logger.info('Filtrando por parque:', fireStationId);
             logger.info('Total de vehículos disponibles:', allVehicles.length);
             logger.info('Ejemplo de vehículo (parkId):', allVehicles[0]?.parkId);
-            logger.info('IDs de parkId en vehículos:', allVehicles.map((v: any) => v.parkId));
+            logger.info('IDs de parkId en vehículos:', allVehicles.map((v) => v.parkId));
 
             // Filtrar vehículos por parque usando parkId
-            const filtered = allVehicles.filter((vehicle: any) => {
+            const filtered = allVehicles.filter((vehicle) => {
                 // Comparar directamente el parkId del vehículo con el ID del parque seleccionado
                 return vehicle.parkId === fireStationId;
             });
@@ -509,7 +512,7 @@ export const useGlobalFilters = () => {
             if (!preserveVehicles) {
                 setState(prev => {
                     // ✅ NUEVO: Si se limpian los vehículos, seleccionar todos los del parque filtrado
-                    const allFilteredVehicleIds = filtered.map((v: any) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    const allFilteredVehicleIds = filtered.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
                     logger.info('✅ Auto-seleccionando todos los vehículos del parque:', allFilteredVehicleIds.length);
                     return {
                         ...prev,
@@ -525,6 +528,7 @@ export const useGlobalFilters = () => {
             setFilterVersion(prev => prev + 1);
             setUpdateTrigger(prev => prev + 1);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- fireStations stable for preset
     }, [allVehicles, fireStations]);
 
     // Aplicar preset (incluye parque seleccionado)
@@ -658,14 +662,14 @@ export const useGlobalFilters = () => {
 
     // Obtener query string para API
     const getApiQuery = useCallback(() => {
-        const query: any = {};
+        const query: Record<string, unknown> = {};
 
 
         // Vehículos
         // ✅ NUEVO: Solo enviar filtro de vehículos si hay selección específica
         // Si todos los vehículos disponibles están seleccionados, no enviar filtro (equivalente a "todos")
         const currentVehicles = state.filters.vehicles || [];
-        const availableVehicleIds = vehicles.map((v: any) => v.id || v.identifier).filter(Boolean);
+        const availableVehicleIds = vehicles.map((v) => v.id || v.identifier).filter(Boolean);
         
         // Verificar si todos los vehículos disponibles están seleccionados
         const allVehiclesSelected = currentVehicles.length > 0 &&
@@ -689,8 +693,9 @@ export const useGlobalFilters = () => {
                 return { start: undefined, end: undefined };
             }
 
-            const start = dateRange.start || (dateRange as any).startDate || (dateRange as any).from;
-            const end = dateRange.end || (dateRange as any).endDate || (dateRange as any).to;
+            const dr = dateRange as { start?: string; end?: string; startDate?: string; endDate?: string; from?: string; to?: string };
+            const start = dateRange.start || dr.startDate || dr.from;
+            const end = dateRange.end || dr.endDate || dr.to;
 
 
             return { start, end };

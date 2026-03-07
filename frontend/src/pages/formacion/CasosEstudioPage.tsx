@@ -56,7 +56,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { EditCaseStudyModal, type CaseStudyForEdit } from '../../components/formacion/EditCaseStudyModal';
+import { EditCaseStudyModal, type CaseStudyForEdit as _CaseStudyForEdit } from '../../components/formacion/EditCaseStudyModal';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { apiService } from '../../services/api';
@@ -121,7 +121,7 @@ export const CasosEstudioPage: React.FC = () => {
     const [searchQuery, setSearchQuery] = useState('');
     const [filterType, setFilterType] = useState<string | null>(null);
     const [showOnlyFavorites, setShowOnlyFavorites] = useState(false);
-    const [selectedCase, setSelectedCase] = useState<CaseStudy | null>(null);
+    const [_selectedCase, _setSelectedCase] = useState<CaseStudy | null>(null);
     const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
     const [menuCaseId, setMenuCaseId] = useState<string | null>(null);
     const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
@@ -150,6 +150,7 @@ export const CasosEstudioPage: React.FC = () => {
         }, searchQuery ? 500 : 0); // Esperar 500ms si hay búsqueda, si no cargar inmediatamente
 
         return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadCases stable; filter params sufficient
     }, [filterType, showOnlyFavorites, searchQuery, selectedTags, sortBy, sortOrder]);
 
     // Extraer tags únicos de los casos
@@ -685,6 +686,7 @@ export const CasosEstudioPage: React.FC = () => {
                                     setPage(0);
                                 }}
                                 color={showOnlyFavorites ? 'warning' : 'default'}
+                                sx={{ minWidth: 44, minHeight: 44 }}
                             >
                                 <Badge badgeContent={stats.favorites} color="warning">
                                     {showOnlyFavorites ? <StarIcon /> : <StarBorderIcon />}

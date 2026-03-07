@@ -65,7 +65,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /organizations | organizations.ts | authenticate | No requireOrg (ADMIN lista orgs) |
 | /radar | radar.ts | authenticate | Ver archivo |
 | /parks | parks.ts | authenticate, requireOrg | Sí |
-| /zones | zones.ts | requireAuth, extractOrganizationId | Legacy requireAuth |
+| /zones | zones.ts | authenticate, requireOrg | Sí |
 | /reprocess | reprocess.ts | Ver archivo | Ver archivo |
 | /geofences | geofences.ts | authenticate, requireOrg | Sí |
 | /geofence-alerts | geofence-alerts.ts | Ver archivo | Ver archivo |

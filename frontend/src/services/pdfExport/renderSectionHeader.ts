@@ -25,7 +25,7 @@ export function renderSectionHeader(
     contentWidth: number,
     yPosition: number,
     color: [number, number, number],
-    theme: PDFTheme
+    _theme: PDFTheme
 ): number {
     pdf.setFillColor(...color);
     pdf.rect(margin, yPosition, contentWidth, PDF_SECTION_BAR_HEIGHT, 'F');

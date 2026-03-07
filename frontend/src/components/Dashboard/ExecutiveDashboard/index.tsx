@@ -144,7 +144,7 @@ export const ExecutiveDashboard: React.FC = () => {
     return (
         <div className="h-full flex flex-col" style={{ backgroundColor: '#ffffff', margin: 0, padding: 0, width: '100%' }}>
             {/* Header con tabs y botón exportar */}
-            <div className="border-b border-slate-200 px-4 py-2" style={{ margin: 0, backgroundColor: '#ffffff' }}>
+            <div className="border-b border-slate-200 px-4 py-1.5" style={{ margin: 0, backgroundColor: '#ffffff' }}>
                 <div className="flex items-center justify-between">
                     {/* Tabs */}
                     <div className="flex gap-2">

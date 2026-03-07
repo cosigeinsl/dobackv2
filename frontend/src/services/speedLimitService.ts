@@ -14,7 +14,8 @@ const cache = new Map<string, number>();
  */
 export async function getSpeedLimit(lat: number, lon: number): Promise<number> {
     const key = `${lat.toFixed(4)},${lon.toFixed(4)}`;
-    if (cache.has(key)) return cache.get(key)!;
+    const cached = cache.get(key);
+    if (cached !== undefined) return cached;
 
     try {
         // Consulta Overpass: busca ways en un radio de 30 m que tengan maxspeed

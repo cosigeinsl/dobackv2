@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { GEOCODING_ENDPOINTS } from '../config/api';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
+import { usePDFExportContext } from '../contexts/PDFExportContext';
 import { usePDFExportOptions } from '../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../hooks/useGlobalFilters';
 import { getVehicleDisplayName } from '../utils/displayNames';
@@ -20,7 +21,7 @@ interface Session {
     distance: number;
     avgSpeed: number;
     maxSpeed: number;
-    events?: any[];
+    events?: unknown[];
 }
 
 /**
@@ -28,13 +29,14 @@ interface Session {
  * Maneja la captura del mapa, geocodificación de eventos y generación del PDF
  */
 export const useRouteExportFunction = () => {
-    const { exportRouteReport, captureElementEnhanced } = usePDFExport();
+    const { exportRouteReport } = usePDFExport();
+    const { captureElementEnhanced: _captureElementEnhanced } = usePDFExportContext();
     const { getOptions } = usePDFExportOptions();
     const { vehicles = [], filters } = useGlobalFilters();
     const { user } = useAuth();
     const { anonymize } = useAppMode();
 
-    return useCallback(async (selectedSession: any, routeData: any, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
+    return useCallback(async (selectedSession: { id: string } | null, routeData: { route?: unknown[]; events?: unknown[] }, viewMode?: 'session' | 'day', allSessions?: Session[], eventDisplayMode?: 'none' | 'stability' | 'speed') => {
         const exportOptions = getOptions();
         // ✅ CORRECCIÓN: Validación más robusta con logging detallado
         logger.info('🔍 [useRouteExportFunction] Validando datos para exportación', {
@@ -108,7 +110,7 @@ export const useRouteExportFunction = () => {
             // Solución: Probar TODOS los métodos posibles y usar el primero que funcione
             if (routeData.route && routeData.route.length > 0) {
                 try {
-                    const validPoints = routeData.route.filter((p: any) =>
+                    const validPoints = routeData.route.filter((p: Record<string, unknown>) =>
                         p.lat && p.lng &&
                         !isNaN(p.lat) && !isNaN(p.lng) &&
                         p.lat >= -90 && p.lat <= 90 &&
@@ -122,9 +124,10 @@ export const useRouteExportFunction = () => {
                         });
 
                         // Obtener instancia del mapa Leaflet
-                        let leafletMap: any = (window as any).sessionsRouteMap;
-                        if (!leafletMap && (window as any).L?.map?._instances) {
-                            const allMaps = (window as any).L.map._instances;
+                        const win = window as unknown as { sessionsRouteMap?: unknown; L?: { map?: { _instances?: unknown[] }; latLngBounds?: (coords: [number, number][]) => { isValid: () => boolean; pad: (n: number) => unknown }; fitBounds?: (b: unknown, o: object) => void; invalidateSize?: () => void } };
+                        let leafletMap: unknown = win.sessionsRouteMap;
+                        if (!leafletMap && win.L?.map?._instances) {
+                            const allMaps = win.L.map._instances as unknown[];
                             for (const map of allMaps) {
                                 const container = map.getContainer();
                                 if (mapElement && (container === mapElement || container.contains(mapElement as Node))) {
@@ -135,31 +138,30 @@ export const useRouteExportFunction = () => {
                         }
 
                         // Ajustar mapa a los bounds de la ruta (para métodos que lo necesiten)
-                        if (leafletMap) {
-                            const bounds = (window as any).L.latLngBounds(
-                                validPoints.map((p: any) => [p.lat, p.lng] as [number, number])
-                            );
+                        if (leafletMap && win.L?.latLngBounds) {
+                            const coords = validPoints.map((p: Record<string, unknown>) => [Number(p.lat), Number(p.lng)] as [number, number]);
+                            const bounds = win.L.latLngBounds(coords);
                             if (bounds.isValid()) {
-                                leafletMap.fitBounds(bounds.pad(0.1), {
+                                (leafletMap as { fitBounds: (b: unknown, o: object) => void; invalidateSize?: () => void }).fitBounds(bounds.pad(0.1), {
                                     padding: [50, 50],
                                     animate: false,
                                     maxZoom: 15
                                 });
-                                leafletMap.invalidateSize();
+                                (leafletMap as { invalidateSize?: () => void }).invalidateSize?.();
                                 await new Promise(resolve => setTimeout(resolve, 1000));
                             }
                         }
 
                         // Preparar eventos para los métodos
-                        const events = (routeData.events || []).map((e: any) => ({
+                        const events = (routeData.events || []).map((e: Record<string, unknown>) => ({
                             lat: e.lat,
                             lng: e.lng,
                             type: e.type,
                             severity: e.severity
-                        })).filter((e: any) => e.lat && e.lng);
+                        })).filter((e: { lat?: unknown; lng?: unknown }) => e.lat && e.lng);
 
                         // Preparar puntos de ruta
-                        const routePoints = validPoints.map((p: any) => ({
+                        const routePoints = validPoints.map((p: Record<string, unknown>) => ({
                             lat: p.lat,
                             lng: p.lng
                         }));
@@ -188,16 +190,17 @@ export const useRouteExportFunction = () => {
                             logger.warn('⚠️ Todos los métodos de captura fallaron, el PDF se generará sin mapa');
                         }
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
+                    const err = error as { message?: string; stack?: string };
                     logger.error('❌ Error en sistema de captura múltiple', {
-                        error: error?.message || error,
-                        stack: error?.stack
+                        error: err?.message || error,
+                        stack: err?.stack
                     });
                 }
             }
 
             // ✅ OPTIMIZADO: Preparar eventos con geocodificación usando endpoint batch del backend
-            logger.info('Preparando eventos para exportación con geocodificación batch...', { totalEvents: routeData.events.length });
+            logger.info('Preparando eventos para exportación con geocodificación batch...', { totalEvents: routeData.events?.length ?? 0 });
 
             type EventWithLocation = { id: string; lat: number; lng: number; location?: string; type: string; severity: string; timestamp: Date };
             const eventsWithLocations: EventWithLocation[] = [];
@@ -223,17 +226,20 @@ export const useRouteExportFunction = () => {
 
             // Obtener coordenadas únicas (muchos eventos pueden tener la misma coordenada)
             const uniqueCoordinates = new Map<string, { lat: number; lng: number }>();
-            const coordinateToEvents = new Map<string, any[]>();
+            const coordinateToEvents = new Map<string, Record<string, unknown>[]>();
 
-            routeData.events.forEach((event: any) => {
-                const key = `${event.lat.toFixed(4)},${event.lng.toFixed(4)}`;
+            (routeData.events || []).forEach((event: Record<string, unknown>) => {
+                const lat = Number(event.lat);
+                const lng = Number(event.lng);
+                const key = `${lat.toFixed(4)},${lng.toFixed(4)}`;
                 if (!uniqueCoordinates.has(key)) {
-                    uniqueCoordinates.set(key, { lat: event.lat, lng: event.lng });
+                    uniqueCoordinates.set(key, { lat, lng });
                 }
                 if (!coordinateToEvents.has(key)) {
                     coordinateToEvents.set(key, []);
                 }
-                coordinateToEvents.get(key)!.push(event);
+                const arr = coordinateToEvents.get(key);
+                if (arr) arr.push(event);
             });
 
             const coordinatesArray = Array.from(uniqueCoordinates.values());
@@ -260,13 +266,13 @@ export const useRouteExportFunction = () => {
 
                         if (data.results && Array.isArray(data.results)) {
                             // Mapear resultados a eventos
-                            data.results.forEach((result: any, resultIndex: number) => {
+                            data.results.forEach((result: Record<string, unknown>, resultIndex: number) => {
                                 if (resultIndex < batch.length) {
                                     const coord = batch[resultIndex];
                                     const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
                                     const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                                    eventsForCoord.forEach((event: any) => {
+                                    eventsForCoord.forEach((event: Record<string, unknown>) => {
                                         // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" si falla geocodificación
                                         const location = result.success && result.address 
                                             ? result.address 
@@ -293,7 +299,7 @@ export const useRouteExportFunction = () => {
                             const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
                             const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                            eventsForCoord.forEach((event: any) => {
+                            eventsForCoord.forEach((event: Record<string, unknown>) => {
                                 // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" en lugar de solo números
                                 eventsWithLocations.push({
                                     id: event.id,
@@ -314,7 +320,7 @@ export const useRouteExportFunction = () => {
                         const key = `${coord.lat.toFixed(4)},${coord.lng.toFixed(4)}`;
                         const eventsForCoord = coordinateToEvents.get(key) || [];
 
-                        eventsForCoord.forEach((event: any) => {
+                        eventsForCoord.forEach((event: Record<string, unknown>) => {
                             // ✅ CORRECCIÓN: Usar formato "Coordenadas: lat, lng" en lugar de solo números
                             eventsWithLocations.push({
                                 id: event.id,
@@ -503,13 +509,13 @@ export const useRouteExportFunction = () => {
             if (routeData.route && routeData.route.length > 0) {
                 // ✅ CORRECCIÓN: Ordenar puntos por timestamp y usar el mínimo y máximo, no el primero y último
                 const pointsWithTimestamps = routeData.route
-                    .filter((p: any) => p.timestamp)
-                    .map((p: any) => ({
+                    .filter((p: Record<string, unknown>) => p.timestamp)
+                    .map((p: Record<string, unknown>) => ({
                         ...p,
                         timestamp: new Date(p.timestamp)
                     }))
-                    .filter((p: any) => !isNaN(p.timestamp.getTime()))
-                    .sort((a: any, b: any) => a.timestamp.getTime() - b.timestamp.getTime());
+                    .filter((p: { timestamp: Date }) => !isNaN(p.timestamp.getTime()))
+                    .sort((a: { timestamp: Date }, b: { timestamp: Date }) => a.timestamp.getTime() - b.timestamp.getTime());
 
                 logger.info('🔍 Intentando calcular duración desde GPS', {
                     totalPoints: routeData.route.length,
@@ -610,7 +616,7 @@ export const useRouteExportFunction = () => {
                 duration: finalDuration, // ✅ Duración normalizada en formato HH:MM:SS
                 distance: selectedSession.distance || (isDailyMode && allSessions && allSessions.length > 0
                     ? allSessions.reduce((total, s) => total + (s.distance || 0), 0)
-                    : routeData.route.reduce((total: number, point: any) => total + (point.distance || 0), 0)),
+                    : routeData.route.reduce((total: number, point: Record<string, unknown>) => total + (Number(point.distance) || 0), 0)),
                 avgSpeed: selectedSession.avgSpeed || (isDailyMode && allSessions && allSessions.length > 0
                     ? allSessions.reduce((total, s) => total + (s.avgSpeed || 0), 0) / allSessions.length
                     : 0),
@@ -633,7 +639,7 @@ export const useRouteExportFunction = () => {
 
                     return rawMaxSpeed > 0 && rawMaxSpeed < 200 ? rawMaxSpeed : 0;
                 })(),
-                route: routeData.route.map((point: any) => ({
+                route: routeData.route.map((point: Record<string, unknown>) => ({
                     lat: point.lat,
                     lng: point.lng,
                     speed: point.speed,
@@ -648,11 +654,11 @@ export const useRouteExportFunction = () => {
                 },
                 mapImage: (exportOptions?.includeFullDayMap && fullDayMapImage) ? fullDayMapImage : (mapImage || undefined),
                 // ✅ Pasar todas las imágenes de mapa para comparación
-                allMapImages: (routeData as any).allMapImages || undefined,
+                allMapImages: (routeData as Record<string, unknown>).allMapImages || undefined,
                 // ✅ Fase 1.5: Datos de estabilidad para gráficas SI, Roll/Pitch, Angular
-                stabilityChartData: (routeData as any).stabilityChartData || undefined,
+                stabilityChartData: (routeData as Record<string, unknown>).stabilityChartData || undefined,
                 // ✅ Narrativas del día (expandir sección Narrativas antes de exportar para incluirlas)
-                narrativas: (routeData as any).narrativas || undefined,
+                narrativas: (routeData as Record<string, unknown>).narrativas || undefined,
                 // Si se solicita análisis de sesiones, incluir información adicional
                 ...(exportOptions?.includeSessionAnalysis && allSessions ? {
                     dailyMode: true,
@@ -731,6 +737,6 @@ export const useRouteExportFunction = () => {
             // Re-lanzar el error para que se muestre al usuario
             throw error;
         }
-    }, [captureElementEnhanced, exportRouteReport, getOptions, vehicles, user, filters, anonymize]);
+    }, [exportRouteReport, getOptions, vehicles, user, filters, anonymize]);
 };
 

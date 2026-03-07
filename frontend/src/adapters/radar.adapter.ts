@@ -8,7 +8,7 @@ export class RadarAdapter {
      */
     static webhookToEventDTO(payload: unknown): EventDTO {
         try {
-            const data = payload as any;
+            const data = payload as Record<string, unknown>;
 
             // Mapeo de tipos de eventos de Radar
             const eventTypeMap: Record<string, string> = {
@@ -53,7 +53,7 @@ export class RadarAdapter {
     /**
      * Convierte geocerca de Radar a GeofenceDTO
      */
-    static geofenceToDTO(geofence: any, orgId: string): GeofenceDTO {
+    static geofenceToDTO(geofence: Record<string, unknown>, orgId: string): GeofenceDTO {
         try {
             return {
                 id: geofence.id,
@@ -79,7 +79,7 @@ export class RadarAdapter {
     /**
      * Convierte lista de geocercas de Radar
      */
-    static geofencesToDTOs(geofences: any[], orgId: string): GeofenceDTO[] {
+    static geofencesToDTOs(geofences: Record<string, unknown>[], orgId: string): GeofenceDTO[] {
         return geofences
             .map(geofence => {
                 try {
@@ -97,7 +97,7 @@ export class RadarAdapter {
      */
     static isValidWebhookPayload(payload: unknown): boolean {
         try {
-            const data = payload as any;
+            const data = payload as Record<string, unknown>;
             return !!(
                 data &&
                 (data.id || data.timestamp) &&

@@ -73,7 +73,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     hidePDFButton = false,
     singleVehicle = false,
     hideVehicles = false,
-    hideVehiclesInfo = false,
+    hideVehiclesInfo: _hideVehiclesInfo = false,
     onGenerateMonthlyReports,
     generatingAllReports = false,
     reportGenerationProgress = null,
@@ -113,10 +113,11 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             vehicles: vehicles.slice(0, 3),
             fireStations: fireStations.slice(0, 3)
         });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- hidePDFButton/selectedFireStation stable for debug
     }, [vehicles, fireStations, hideParks]);
 
     // Hook para exportación PDF
-    const { exportPDF, isExporting } = usePDFExportContext();
+    const { exportPDF: _exportPDF, isExporting } = usePDFExportContext();
     const { useAdvancedTimeline, setUseAdvancedTimeline, isVisorOperativoTab } = useVisorOperativo();
     const location = useLocation();
     const navigate = useNavigate();
@@ -138,7 +139,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const [presetToDelete, setPresetToDelete] = useState<string | null>(null);
     const [showAdvancedExportModal, setShowAdvancedExportModal] = useState(false);
 
-    const handleVehicleChange = (event: any) => {
+    const _handleVehicleChange = (event: any) => {
         const value = event.target.value;
         if (singleVehicle) {
             // Si es selección única, tomar solo el primer valor
@@ -248,7 +249,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     }, [daysWithSessionsSet]);
 
     // Formatear vehículos seleccionados para mostrar
-    const selectedVehiclesDisplay = useMemo(() => {
+    const _selectedVehiclesDisplay = useMemo(() => {
         if (!filters.vehicles || filters.vehicles.length === 0) {
             return null;
         }
@@ -280,23 +281,24 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         return `Vehículos seleccionados (${selectedVehiclesList.length}): ${vehicleNames}${remaining}`;
     }, [filters.vehicles, vehicles, anonymize]);
 
-    // ✅ ESTILOS COMPARTIDOS - Altura mínima para barra compacta (28px)
+    // ✅ ESTILOS COMPARTIDOS - 44px en móvil (touch), 28px en desktop
     const commonInputStyles = {
-        height: '28px',
-        minHeight: '28px',
-        maxHeight: '28px',
+        height: { xs: '44px', md: '28px' },
+        minHeight: { xs: '44px', md: '28px' },
+        maxHeight: { xs: '44px', md: '28px' },
         backgroundColor: '#ffffff',
         borderRadius: '4px',
         margin: 0,
         padding: 0,
         '& .MuiOutlinedInput-root': {
-            height: '28px',
+            height: { xs: '44px', md: '28px' },
+            minHeight: { xs: '44px', md: '28px' },
             margin: 0,
             padding: 0,
             backgroundColor: '#ffffff',
             '& fieldset': {
                 borderColor: 'rgba(30, 58, 138, 0.3)',
-                height: '28px'
+                height: { xs: '44px', md: '28px' }
             },
             '&:hover fieldset': {
                 borderColor: 'rgba(30, 58, 138, 0.6)'
@@ -307,8 +309,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             }
         },
         '& .MuiInputBase-input': {
-            padding: '2px 8px',
-            height: '28px',
+            padding: { xs: '8px 12px', md: '2px 8px' },
+            height: { xs: '44px', md: '28px' },
             fontSize: '0.75rem',
             fontWeight: 600,
             color: '#1e3a8a'
@@ -329,8 +331,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
     const commonButtonStyles = {
         fontSize: '0.75rem',
-        height: '28px',
-        minHeight: '28px',
+        height: { xs: '44px', md: '28px' },
+        minHeight: { xs: '44px', md: '28px' },
         textTransform: 'none',
         fontWeight: 600
     };
@@ -342,21 +344,25 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
             <Box
                 className="global-filters-bar"
                 component="div"
+                role="group"
+                aria-label="Controles de filtros"
                 data-tour="filters-bar"
                 sx={{
                     width: '100%',
-                    minHeight: '36px',
+                    minHeight: '26px',
+                    height: 'fit-content',
                     background: '#ffffff',
                     backgroundColor: '#ffffff',
-                    borderBottom: '1px solid rgba(0, 0, 0, 0.08)',
+                    borderBottom: 'none',
                     boxShadow: 'none',
                     display: 'flex',
                     flexDirection: { xs: 'column', md: 'row' },
                     alignItems: { xs: 'stretch', md: 'center' },
                     justifyContent: 'space-between',
-                    padding: '4px 10px',
+                    padding: '0 2px',
+                    paddingBottom: 0,
                     boxSizing: 'border-box',
-                    gap: '6px',
+                    gap: '1px',
                     flexWrap: { xs: 'wrap', md: 'nowrap' },
                     overflowX: { xs: 'visible', md: 'auto' },
                     overflowY: { xs: 'visible', md: 'hidden' },
@@ -372,7 +378,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     <Box sx={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: '6px',
+                        gap: '4px',
                         flexShrink: 0,
                         width: { xs: '100%', md: 'auto' }
                     }}>
@@ -510,9 +516,9 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 flexShrink: 0,
                                 ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
-                                    height: '28px',
-                                    minHeight: '28px',
-                                    maxHeight: '28px'
+                                    height: { xs: '44px', md: '28px' },
+                                    minHeight: { xs: '44px', md: '28px' },
+                                    maxHeight: { xs: '44px', md: '28px' }
                                 }
                             }}
                             slotProps={{
@@ -585,9 +591,9 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     flexShrink: 0,
                                     ...commonInputStyles,
                                     '& .MuiOutlinedInput-root': {
-                                        height: '28px',
-                                        minHeight: '28px',
-                                        maxHeight: '28px'
+                                        height: { xs: '44px', md: '28px' },
+                                        minHeight: { xs: '44px', md: '28px' },
+                                        maxHeight: { xs: '44px', md: '28px' }
                                     },
                                     '& .MuiAutocomplete-input': {
                                         minWidth: 0
@@ -768,7 +774,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
-                        gap: '6px',
+                        gap: '4px',
                         alignItems: 'center',
                         flexShrink: 0,
                         flexWrap: { xs: 'wrap', md: 'nowrap' },
@@ -985,7 +991,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 {showFormacionButtons && (
                     <Box sx={{
                         display: 'flex',
-                        gap: '6px',
+                        gap: '4px',
                         alignItems: 'center',
                         flexShrink: 0
                     }}>

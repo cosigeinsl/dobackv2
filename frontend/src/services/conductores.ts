@@ -113,13 +113,14 @@ export const conductoresService = {
             if (filters?.limit) params.append('limit', filters.limit.toString());
             if (filters?.offset) params.append('offset', filters.offset.toString());
 
-            const response = await apiService.get(`/api/conductores?${params.toString()}`);
+            const response = await apiService.get<Conductor[]>(`/api/conductores?${params.toString()}`);
 
             if (response.success) {
-                logger.info('✅ Conductores obtenidos', { count: response.data.length });
+                const data = response.data as Conductor[];
+                logger.info('✅ Conductores obtenidos', { count: data.length });
                 return {
-                    conductores: response.data,
-                    total: response.total || response.data.length
+                    conductores: data,
+                    total: (response as { total?: number }).total ?? data.length
                 };
             }
 
@@ -137,11 +138,11 @@ export const conductoresService = {
         try {
             logger.info('📄 Obteniendo conductor', { id });
 
-            const response = await apiService.get(`/api/conductores/${id}`);
+            const response = await apiService.get<Conductor>(`/api/conductores/${id}`);
 
             if (response.success) {
                 logger.info('✅ Conductor obtenido');
-                return response.data;
+                return response.data as Conductor;
             }
 
             throw new Error(response.message || 'Error obteniendo conductor');
@@ -158,11 +159,11 @@ export const conductoresService = {
         try {
             logger.info('📝 Creando conductor', data);
 
-            const response = await apiService.post('/api/conductores', data);
+            const response = await apiService.post<Conductor>('/api/conductores', data);
 
             if (response.success) {
-                logger.info('✅ Conductor creado', { id: response.data.id });
-                return response.data;
+                logger.info('✅ Conductor creado', { id: (response.data as Conductor).id });
+                return response.data as Conductor;
             }
 
             throw new Error(response.message || 'Error creando conductor');
@@ -179,11 +180,11 @@ export const conductoresService = {
         try {
             logger.info('📝 Actualizando conductor', { id, data });
 
-            const response = await apiService.put(`/api/conductores/${id}`, data);
+            const response = await apiService.put<Conductor>(`/api/conductores/${id}`, data);
 
             if (response.success) {
                 logger.info('✅ Conductor actualizado', { id });
-                return response.data;
+                return response.data as Conductor;
             }
 
             throw new Error(response.message || 'Error actualizando conductor');
@@ -221,11 +222,11 @@ export const conductoresService = {
         try {
             logger.info('📊 Obteniendo progreso', { conductorId });
 
-            const response = await apiService.get(`/api/conductores/${conductorId}/progress`);
+            const response = await apiService.get<ConductorProgress>(`/api/conductores/${conductorId}/progress`);
 
             if (response.success) {
                 logger.info('✅ Progreso obtenido');
-                return response.data;
+                return response.data as ConductorProgress;
             }
 
             throw new Error(response.message || 'Error obteniendo progreso');
@@ -242,11 +243,12 @@ export const conductoresService = {
         try {
             logger.info('🏆 Obteniendo badges', { conductorId });
 
-            const response = await apiService.get(`/api/conductores/${conductorId}/badges`);
+            const response = await apiService.get<ConductorBadge[]>(`/api/conductores/${conductorId}/badges`);
 
             if (response.success) {
-                logger.info('✅ Badges obtenidos', { count: response.data.length });
-                return response.data;
+                const badges = response.data as ConductorBadge[];
+                logger.info('✅ Badges obtenidos', { count: badges.length });
+                return badges;
             }
 
             throw new Error(response.message || 'Error obteniendo badges');
@@ -263,14 +265,15 @@ export const conductoresService = {
         try {
             logger.info('🏆 Otorgando badge', { conductorId, badgeCode });
 
-            const response = await apiService.post(`/api/conductores/${conductorId}/badges`, {
+            const response = await apiService.post<ConductorBadge>(`/api/conductores/${conductorId}/badges`, {
                 badgeCode,
                 sessionId
             });
 
             if (response.success) {
-                logger.info('✅ Badge otorgado', { badge: response.data.badgeName });
-                return response.data;
+                const badge = response.data as ConductorBadge;
+                logger.info('✅ Badge otorgado', { badge: badge.badgeName });
+                return badge;
             }
 
             throw new Error(response.message || 'Error otorgando badge');
@@ -283,7 +286,7 @@ export const conductoresService = {
     /**
      * Obtener estadísticas de conductores
      */
-    async getStats(): Promise<any> {
+    async getStats(): Promise<Record<string, unknown>> {
         try {
             logger.info('📊 Obteniendo estadísticas de conductores');
 

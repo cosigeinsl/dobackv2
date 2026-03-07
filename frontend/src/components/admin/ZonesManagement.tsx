@@ -52,12 +52,12 @@ interface Park {
 
 export const ZonesManagement: React.FC = () => {
     const [zones, setZones] = useState<Zone[]>([]);
-    const [parks, setParks] = useState<Park[]>([]);
+    const [_parks, setParks] = useState<Park[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [openDialog, setOpenDialog] = useState(false);
-    const [selectedZone, setSelectedZone] = useState<Zone | null>(null);
-    const [formData, setFormData] = useState({
+    const [_openDialog, setOpenDialog] = useState(false);
+    const [_selectedZone, setSelectedZone] = useState<Zone | null>(null);
+    const [_formData, setFormData] = useState({
         name: '',
         type: 'PARK',
         parkId: ''
@@ -111,7 +111,7 @@ export const ZonesManagement: React.FC = () => {
         setOpenDialog(true);
     };
 
-    const handleCloseDialog = () => {
+    const _handleCloseDialog = () => {
         setOpenDialog(false);
         setSelectedZone(null);
     };

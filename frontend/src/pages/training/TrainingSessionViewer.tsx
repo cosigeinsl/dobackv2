@@ -15,7 +15,6 @@ import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
 import FormControl from '@mui/material/FormControl';
 import FormControlLabel from '@mui/material/FormControlLabel';
-import IconButton from '@mui/material/IconButton';
 import Radio from '@mui/material/Radio';
 import RadioGroup from '@mui/material/RadioGroup';
 import Typography from '@mui/material/Typography';
@@ -302,7 +301,7 @@ export const TrainingSessionViewer: React.FC = () => {
 
             {metrics && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2, flexShrink: 0 }}>
-                    <Card variant="outlined" sx={{ minWidth: 120, borderRadius: 0, ...designTokens.contentCard }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Estado
@@ -310,7 +309,7 @@ export const TrainingSessionViewer: React.FC = () => {
                             <Typography variant="body2">{metrics.trainingStatus || '-'}</Typography>
                         </CardContent>
                     </Card>
-                    <Card variant="outlined" sx={{ minWidth: 120, borderRadius: 0, ...designTokens.contentCard }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Incidencias estabilidad
@@ -324,7 +323,7 @@ export const TrainingSessionViewer: React.FC = () => {
                             </Typography>
                         </CardContent>
                     </Card>
-                    <Card variant="outlined" sx={{ minWidth: 120, borderRadius: 0, ...designTokens.contentCard }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Excesos velocidad
@@ -347,13 +346,13 @@ export const TrainingSessionViewer: React.FC = () => {
                         </Card>
                     )}
                     {(metrics.durationSeconds != null && metrics.durationSeconds > 0) && (
-                        <Card variant="outlined" sx={{ minWidth: 100, borderRadius: 0, ...designTokens.contentCard }}>
+                        <Card variant="outlined" sx={{ minWidth: 100, ...designTokens.contentCard, borderRadius: 0 }}>
                             <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                                 <Typography variant="caption" color="text.secondary">
                                     Duración
                                 </Typography>
                                 <Typography variant="body2">
-                                    {Math.floor(metrics.durationSeconds! / 60)} min {metrics.durationSeconds! % 60} s
+                                    {Math.floor((metrics.durationSeconds ?? 0) / 60)} min {(metrics.durationSeconds ?? 0) % 60} s
                                 </Typography>
                             </CardContent>
                         </Card>

@@ -110,11 +110,12 @@ class GoogleGeocodingService extends GoogleMapsServiceBase {
             // Tomar el primer resultado (más preciso)
             return this.parseGeocodingResult(response.results[0]);
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Geocoding: Error en reverse geocoding', {
                 lat,
                 lng,
-                error: error.message,
+                error: err.message,
             });
             return null;
         }
@@ -161,10 +162,11 @@ class GoogleGeocodingService extends GoogleMapsServiceBase {
             
             return this.parseGeocodingResult(response.results[0]);
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Geocoding: Error en geocoding', {
                 address,
-                error: error.message,
+                error: err.message,
             });
             return null;
         }
@@ -225,26 +227,26 @@ class GoogleGeocodingService extends GoogleMapsServiceBase {
     /**
      * Parsea el resultado de la API a nuestro formato
      */
-    private parseGeocodingResult(result: any): GeocodingResult {
-        const addressComponents = result.address_components || [];
+    private parseGeocodingResult(result: Record<string, unknown>): GeocodingResult {
+        const addressComponents = (result.address_components as Array<{ types: string[]; long_name?: string; short_name?: string }>) || [];
         
         // Extraer componentes de la dirección
         const getComponent = (types: string[]): string | undefined => {
-            const component = addressComponents.find((comp: any) =>
+            const component = addressComponents.find((comp) =>
                 types.some((type) => comp.types.includes(type))
             );
             return component?.long_name;
         };
         
         const getShortComponent = (types: string[]): string | undefined => {
-            const component = addressComponents.find((comp: any) =>
+            const component = addressComponents.find((comp) =>
                 types.some((type) => comp.types.includes(type))
             );
             return component?.short_name;
         };
         
         return {
-            formattedAddress: result.formatted_address,
+            formattedAddress: result.formatted_address as string,
             street: getComponent(['route', 'street_address']),
             streetNumber: getComponent(['street_number']),
             city: getComponent(['locality', 'administrative_area_level_3']),

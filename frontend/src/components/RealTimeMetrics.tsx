@@ -18,7 +18,7 @@ export const RealTimeMetrics: React.FC<RealTimeMetricsProps> = ({
     variableGroups,
     selectedVariables
 }) => {
-    const theme = useTheme();
+    const _theme = useTheme();
 
     if (!data) return null;
 

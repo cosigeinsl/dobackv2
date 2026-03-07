@@ -10,9 +10,10 @@ const localStorageMock = {
 
 global.localStorage = localStorageMock;
 
-// Mock window
+// Mock window (para tests en Node - api.ts usa window.location)
 global.window = {
     localStorage: localStorageMock,
+    location: { hostname: 'localhost', protocol: 'http:' },
 } as unknown as Window;
 
 // Configuración global para las pruebas

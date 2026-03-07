@@ -87,6 +87,7 @@ export const ConductorExerciseModal: React.FC<ConductorExerciseModalProps> = ({
         if (open && caseStudy.sessionId) {
             loadSessionEvents();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadSessionEvents stable; open/sessionId sufficient
     }, [open, caseStudy.sessionId]);
 
     const loadSessionEvents = async () => {

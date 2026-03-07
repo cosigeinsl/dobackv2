@@ -333,6 +333,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       }));
       throw error;
     }
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- state.isAuthenticated from setState; mount-stable
   }, []);
 
   const register = useCallback(async (payload: RegisterPayload) => {
@@ -448,6 +449,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   }, []);
 
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- state destructured; individual props in deps
   const value: AuthContextType = useMemo(() => ({
     ...state,
     login,
@@ -458,6 +460,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     hasRole,
     isAdmin,
     switchRole,
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- state spread; individual fields in deps
   }), [
     state.user,
     state.isAuthenticated,

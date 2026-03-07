@@ -78,7 +78,7 @@ describe('Routes Tests', () => {
         });
 
         it('MANAGER should have limited access', () => {
-            mockAuthContext.user!.role = UserRole.MANAGER;
+            if (mockAuthContext.user) mockAuthContext.user.role = UserRole.MANAGER;
             mockPermissions.isManager.mockReturnValue(true);
             mockPermissions.isAdmin.mockReturnValue(false);
 

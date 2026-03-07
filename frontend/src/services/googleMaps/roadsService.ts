@@ -80,7 +80,7 @@ class GoogleRoadsService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.snappedPoints.map((point: any) => ({
+            return response.snappedPoints.map((point: Record<string, unknown>) => ({
                 location: {
                     lat: point.location.latitude,
                     lng: point.location.longitude,
@@ -89,10 +89,10 @@ class GoogleRoadsService extends GoogleMapsServiceBase {
                 placeId: point.placeId,
             }));
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Roads: Error en snap-to-road', {
                 pointsCount: path.length,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return [];
         }
@@ -178,16 +178,16 @@ class GoogleRoadsService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.speedLimits.map((limit: any) => ({
+            return response.speedLimits.map((limit: Record<string, unknown>) => ({
                 placeId: limit.placeId,
                 speedLimit: limit.speedLimit,
                 units: limit.units || 'KPH',
             }));
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Roads: Error al obtener límites de velocidad', {
                 placeIds: placeIds.length,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return [];
         }

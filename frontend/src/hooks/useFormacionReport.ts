@@ -97,8 +97,8 @@ export const useFormacionReport = (): UseFormacionReportResult => {
             URL.revokeObjectURL(blobUrl);
 
             return response.data;
-        } catch (err: any) {
-            const errorMessage = err.message || 'Error generando informe de formación';
+        } catch (err: unknown) {
+            const errorMessage = err instanceof Error ? err.message : 'Error generando informe de formación';
             logger.error('Error generando informe de formación', {
                 error: errorMessage,
                 type,

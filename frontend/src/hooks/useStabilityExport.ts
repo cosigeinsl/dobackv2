@@ -32,8 +32,9 @@ export const useStabilityExport = () => {
                         responseType: 'blob',
                     });
                     return downloadResponse.data;
-                } catch (error: any) {
-                    if (error.response?.status === 404) {
+                } catch (error: unknown) {
+                    const err = error as { response?: { status?: number } };
+                    if (err.response?.status === 404) {
                         // Reporte aún no está listo, esperar antes del siguiente intento
                         if (attempt < maxAttempts - 1) {
                             await new Promise(resolve => setTimeout(resolve, pollInterval));

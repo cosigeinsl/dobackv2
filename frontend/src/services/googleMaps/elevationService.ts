@@ -79,7 +79,7 @@ class GoogleElevationService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.results.map((result: any) => ({
+            return response.results.map((result: Record<string, unknown>) => ({
                 location: {
                     lat: result.location.lat,
                     lng: result.location.lng,
@@ -88,10 +88,10 @@ class GoogleElevationService extends GoogleMapsServiceBase {
                 resolution: result.resolution,
             }));
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Elevation: Error al obtener elevación', {
                 pointsCount: locations.length,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return [];
         }

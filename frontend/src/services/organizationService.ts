@@ -23,7 +23,7 @@ export interface UserProfile {
 
 class OrganizationService {
     private cachedProfile: UserProfile | null = null;
-    private cacheExpiry: number = 0;
+    private cacheExpiry = 0;
     private readonly CACHE_DURATION = 5 * 60 * 1000; // 5 minutos
 
     /**

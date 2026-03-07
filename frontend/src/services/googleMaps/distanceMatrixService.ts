@@ -105,7 +105,7 @@ class GoogleDistanceMatrixService extends GoogleMapsServiceBase {
         const url = `${GOOGLE_MAPS_CONFIG.DISTANCE_MATRIX_API}?${params.toString()}`;
         
         try {
-            const response = await this.fetchAPI<any>(
+            const response = await this.fetchAPI<Record<string, unknown>>(
                 url,
                 {},
                 true,
@@ -126,9 +126,10 @@ class GoogleDistanceMatrixService extends GoogleMapsServiceBase {
                 rows: response.rows || [],
             };
             
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Distance Matrix: Error en petición', {
-                error: error.message,
+                error: err.message,
             });
             return null;
         }

@@ -143,7 +143,7 @@ export class AIAPI {
     }
 
     // Crear nueva sesión de chat
-    static async createChatSession(title: string, context?: any): Promise<AIChatSession> {
+    static async createChatSession(title: string, context?: Record<string, unknown>): Promise<AIChatSession> {
         try {
             const response = await apiService.post<AIApiResponse<AIChatSession>>(
                 '/api/ai/chat/sessions',
@@ -166,7 +166,7 @@ export class AIAPI {
     }
 
     // Enviar mensaje de chat
-    static async sendChatMessage(sessionId: string, content: string, context?: any): Promise<AIChatMessage> {
+    static async sendChatMessage(sessionId: string, content: string, context?: Record<string, unknown>): Promise<AIChatMessage> {
         try {
             const response = await apiService.post<AIApiResponse<AIChatMessage>>(
                 `/api/ai/chat/sessions/${sessionId}/messages`,
@@ -294,9 +294,9 @@ export class AIAPI {
     }
 
     // Generar sugerencias automáticas
-    static async generateSuggestions(module: string, context: any): Promise<any[]> {
+    static async generateSuggestions(module: string, context: Record<string, unknown>): Promise<unknown[]> {
         try {
-            const response = await apiService.post<AIApiResponse<any[]>>(
+            const response = await apiService.post<AIApiResponse<unknown[]>>(
                 '/api/ai/suggestions/generate',
                 { module, context }
             );
@@ -313,9 +313,9 @@ export class AIAPI {
     }
 
     // Aplicar sugerencia
-    static async applySuggestion(suggestionId: string, parameters?: Record<string, any>): Promise<any> {
+    static async applySuggestion(suggestionId: string, parameters?: Record<string, unknown>): Promise<unknown> {
         try {
-            const response = await apiService.post<AIApiResponse<any>>(
+            const response = await apiService.post<AIApiResponse<unknown>>(
                 `/api/ai/suggestions/${suggestionId}/apply`,
                 { parameters }
             );
@@ -336,7 +336,7 @@ export class AIAPI {
     }
 
     // Obtener explicación para módulo específico
-    static async getModuleExplanation(module: string, context: any): Promise<AIExplanationDTO> {
+    static async getModuleExplanation(module: string, context: Record<string, unknown>): Promise<AIExplanationDTO> {
         try {
             const response = await apiService.post<AIApiResponse<AIExplanationDTO>>(
                 `/api/ai/modules/${module}/explain`,
@@ -359,7 +359,7 @@ export class AIAPI {
     }
 
     // Suscribirse a eventos en tiempo real
-    static subscribeToAIEvents(_callback: (event: any) => void): () => void {
+    static subscribeToAIEvents(_callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real
         logger.info('Suscribiéndose a eventos de IA');
 

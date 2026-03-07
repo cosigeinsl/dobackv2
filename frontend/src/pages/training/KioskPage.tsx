@@ -51,7 +51,7 @@ export const KioskPage: React.FC = () => {
         return () => {
             cancelled = true;
         };
-    }, [KIOSK_CODE, setKioskInfo]);
+    }, [setKioskInfo]);
 
     useEffect(() => {
         if (isAuthenticated && user) {
@@ -75,7 +75,7 @@ export const KioskPage: React.FC = () => {
         } else {
             setError(result.error || 'Error');
         }
-    }, [uid, loginRfid, KIOSK_CODE, kioskCode]);
+    }, [uid, loginRfid, kioskCode]);
 
     useEffect(() => {
         if (uid.endsWith('\n') || (uid.length > 5 && uid.includes('\n'))) {
@@ -89,7 +89,7 @@ export const KioskPage: React.FC = () => {
                 });
             }
         }
-    }, [uid, loginRfid, KIOSK_CODE, kioskCode]);
+    }, [uid, loginRfid, kioskCode]);
 
     const handleDevSubmit = useCallback(async () => {
         if (!devIdentifier.trim()) return;
@@ -105,7 +105,7 @@ export const KioskPage: React.FC = () => {
         } else {
             setError(result.error || 'Error');
         }
-    }, [devIdentifier, loginDev, KIOSK_CODE, kioskCode]);
+    }, [devIdentifier, loginDev, kioskCode]);
 
     if (!kioskReady && KIOSK_CODE) {
         return (
@@ -211,7 +211,7 @@ export const KioskPage: React.FC = () => {
                             <Button
                                 variant="contained"
                                 onClick={handleDevSubmit}
-                                sx={{ minHeight: 44, borderRadius: 0, fontWeight: 600, ...designTokens.btnPrimary }}
+                                sx={{ minHeight: 44, fontWeight: 600, ...designTokens.btnPrimary, borderRadius: 0 }}
                             >
                                 Entrar
                             </Button>

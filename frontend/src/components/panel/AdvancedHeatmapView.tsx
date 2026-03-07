@@ -86,7 +86,7 @@ const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ cent
 };
 
 // Función para crear iconos de vehículos
-const createVehicleIcon = (color: string, status: string) => {
+const createVehicleIcon = (color: string, _status: string) => {
     const iconHtml = `
         <div style="
             background-color: ${color};
@@ -122,9 +122,9 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
     onExportPDF,
     vehicles = [],
     selectedVehicles = [],
-    onVehicleSelectionChange
+    onVehicleSelectionChange: _onVehicleSelectionChange
 }) => {
-    const { t } = useTranslation();
+    const { t: _t } = useTranslation();
     const { anonymize } = useAppMode();
 
     // Estados del mapa
@@ -150,9 +150,9 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
 
     // Estados de filtros avanzados
     const [showFilters, setShowFilters] = useState(false);
-    const [customDateFrom, setCustomDateFrom] = useState('');
-    const [customDateTo, setCustomDateTo] = useState('');
-    const [showVehicleSelector, setShowVehicleSelector] = useState(false);
+    const [_customDateFrom, _setCustomDateFrom] = useState('');
+    const [_customDateTo, _setCustomDateTo] = useState('');
+    const [_showVehicleSelector, setShowVehicleSelector] = useState(false);
 
     // Procesar datos del heatmap
     const processedData = useMemo(() => {
@@ -721,8 +721,8 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                                     center={[point.lat, point.lng]}
                                     radius={radius * 0.8}
                                     pathOptions={{
-                                        color: getSpeedColor(point.speed!),
-                                        fillColor: getSpeedColor(point.speed!),
+                                        color: getSpeedColor(point.speed ?? 0),
+                                        fillColor: getSpeedColor(point.speed ?? 0),
                                         fillOpacity: opacity * 0.7,
                                         weight: 2
                                     }}

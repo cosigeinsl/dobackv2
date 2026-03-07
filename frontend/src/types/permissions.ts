@@ -396,8 +396,8 @@ export function getPermissionDescription(permission: Permission): string {
 
         // ... resto de descripciones
         // (Por brevedad, solo muestro algunos ejemplos)
-    } as any;
+    } as Partial<Record<Permission, string>>;
 
-    return descriptions[permission] || permission;
+    return descriptions[permission] ?? permission;
 }
 

@@ -94,8 +94,9 @@ export class TelemetryAPI {
                 return payload;
             }
 
-            if (payload && Array.isArray((payload as any).data)) {
-                return (payload as any).data;
+            const payloadObj = payload as { data?: unknown } | null;
+            if (payloadObj && Array.isArray(payloadObj.data)) {
+                return payloadObj.data;
             }
 
             return [];
@@ -231,10 +232,11 @@ export class TelemetryAPI {
             });
 
             if (!response.success || !response.data) {
-                throw new Error((response as any).error || 'No se pudo obtener el bootstrap del visor');
+                const errResp = response as { error?: string };
+                throw new Error(errResp.error || 'No se pudo obtener el bootstrap del visor');
             }
 
-            const data = response.data as any;
+            const data = response.data as { sessions?: unknown[]; pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean }; dailySummary?: unknown[] };
             return {
                 sessions: data.sessions ?? [],
                 pagination: data.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 0, hasMore: false },
@@ -415,7 +417,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo crear la geocerca');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error creando geocerca', { error, geofence });
             throw error;
@@ -433,7 +437,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo actualizar la geocerca');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error actualizando geocerca', { error, id, geofence });
             throw error;
@@ -467,7 +473,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo procesar el webhook');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error procesando webhook de Radar', { error, payload });
             throw error;
@@ -514,7 +522,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo exportar a CSV');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error exportando a CSV', { error, sessionId, options });
             throw error;
@@ -543,7 +553,9 @@ export class TelemetryAPI {
                 throw new Error(response.error || 'No se pudo exportar a PDF');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error exportando a PDF', { error, sessionId, options });
             throw error;

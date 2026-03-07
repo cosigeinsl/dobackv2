@@ -257,7 +257,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     stabilityEvents,
     speedViolations,
     geofenceEvents,
-    geofences,
+    geofences: _geofences,
     ruta,
     onInstantClick,
     hideMap = false,
@@ -298,7 +298,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
     // ✅ MEJORA: Detectar dispositivos móviles
     const theme = useTheme();
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
-    const isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
+    const _isTablet = useMediaQuery(theme.breakpoints.between('md', 'lg'));
     // Vista activa en móvil: 'list' | 'map'
     const [mobileView, setMobileView] = useState<'list' | 'map'>('list');
 
@@ -446,8 +446,9 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
             let totalSpeed = 0;
             let speedCount = 0;
             for (let i = 0; i <= currentIdx; i++) {
-                if (timeline[i].speedKmh !== null && timeline[i].speedKmh! > 0) {
-                    totalSpeed += timeline[i].speedKmh!;
+                const speedVal = timeline[i].speedKmh ?? 0;
+                if (speedVal > 0) {
+                    totalSpeed += speedVal;
                     speedCount++;
                 }
             }
@@ -748,7 +749,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
         if (playMode === 'points') {
             // Modo puntos: usar setInterval con step basado en velocidad
             // playSpeed 0.5x = 1 punto cada 200ms, 1x = 1 punto cada 100ms, 2x = 2 puntos cada 50ms, 5x = 5 puntos cada 20ms, 10x = 10 puntos cada 10ms, 30x = 30 puntos cada 3ms
-            const step = Math.max(1, Math.ceil(playSpeed));
+            const _step = Math.max(1, Math.ceil(playSpeed));
             // Calcular intervalo basado en velocidad: más rápido = menos ms entre actualizaciones
             // playSpeed 0.5x = 200ms, 1x = 100ms, 2x = 50ms, 5x = 20ms, 10x = 10ms, 30x = 3ms
             const baseIntervalMs = 100; // Intervalo base para 1x
@@ -776,7 +777,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                         // ✅ AUTO-STOP: Detener reproducción al llegar al final
                         logger.info('⏹️ Timeline finalizado (modo puntos), deteniendo reproducción');
                         setIsPlaying(false);
-                        clearInterval(intervalIdRef.current!);
+                        if (intervalIdRef.current != null) clearInterval(intervalIdRef.current);
                         intervalIdRef.current = null;
                         return timeline.length - 1; // Mantenerse en el último punto
                     }
@@ -1348,7 +1349,7 @@ export const OperationalTimelinePlayer = React.forwardRef<OperationalTimelinePla
                                 }
                             }}>
                                 {Object.entries(OP_KEY_INFO).map(([key, info]) => {
-                                    const seconds = currentInstant.accumulatedTimes![Number(key)] || 0;
+                                    const seconds = currentInstant.accumulatedTimes?.[Number(key)] ?? 0;
                                     if (seconds === 0) return null;
 
                                     return (

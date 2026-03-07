@@ -118,42 +118,36 @@ export const LoginFormacion: React.FC = () => {
 
     // Verificar bloqueo por intentos fallidos
     useEffect(() => {
-        const checkLockout = () => {
-            const attempts = getFailedAttempts();
-            if (attempts.count >= MAX_LOGIN_ATTEMPTS) {
-                const timeSinceLastAttempt = Date.now() - attempts.timestamp;
-                if (timeSinceLastAttempt < LOCKOUT_DURATION) {
-                    const remainingTime = Math.ceil((LOCKOUT_DURATION - timeSinceLastAttempt) / 1000);
-                    setIsLocked(true);
-                    setLockoutTime(remainingTime);
+        const attempts = getFailedAttempts();
+        if (attempts.count >= MAX_LOGIN_ATTEMPTS) {
+            const timeSinceLastAttempt = Date.now() - attempts.timestamp;
+            if (timeSinceLastAttempt < LOCKOUT_DURATION) {
+                const remainingTime = Math.ceil((LOCKOUT_DURATION - timeSinceLastAttempt) / 1000);
+                setIsLocked(true);
+                setLockoutTime(remainingTime);
 
-                    // Actualizar contador cada segundo
-                    const interval = setInterval(() => {
-                        const newRemaining = Math.ceil((LOCKOUT_DURATION - (Date.now() - attempts.timestamp)) / 1000);
-                        if (newRemaining <= 0) {
-                            clearInterval(interval);
-                            setIsLocked(false);
-                            setLockoutTime(null);
-                            clearFailedAttempts();
-                        } else {
-                            setLockoutTime(newRemaining);
-                        }
-                    }, 1000);
+                const interval = setInterval(() => {
+                    const newRemaining = Math.ceil((LOCKOUT_DURATION - (Date.now() - attempts.timestamp)) / 1000);
+                    if (newRemaining <= 0) {
+                        clearInterval(interval);
+                        setIsLocked(false);
+                        setLockoutTime(null);
+                        clearFailedAttempts();
+                    } else {
+                        setLockoutTime(newRemaining);
+                    }
+                }, 1000);
 
-                    return () => clearInterval(interval);
-                } else {
-                    clearFailedAttempts();
-                    setIsLocked(false);
-                    setLockoutTime(null);
-                }
+                return () => clearInterval(interval);
             }
-        };
-
-        checkLockout();
+            clearFailedAttempts();
+            setIsLocked(false);
+            setLockoutTime(null);
+        }
+        return undefined;
     }, []);
 
     // ✅ CORRECCIÓN: Redirigir cuando el usuario esté completamente cargado
-    // Este useEffect maneja tanto usuarios ya autenticados como logins recientes
     useEffect(() => {
         logger.info('🔄 LoginFormacion useEffect - Estado actual:', {
             isAuthenticated,
@@ -174,12 +168,10 @@ export const LoginFormacion: React.FC = () => {
                 targetPath: from
             });
 
-            // Reset flag si estaba activo
             if (loginSuccessRef.current) {
                 loginSuccessRef.current = false;
             }
 
-            // Pequeño delay para asegurar que todos los contextos estén actualizados
             const timeoutId = setTimeout(() => {
                 logger.info('🚀 Ejecutando navegación a:', from);
                 navigate(from, { replace: true });
@@ -189,7 +181,8 @@ export const LoginFormacion: React.FC = () => {
                 clearTimeout(timeoutId);
                 logger.info('🧹 Limpiando timeout de redirección');
             };
-        } else if (isAuthenticated && !user?.organizationId) {
+        }
+        if (isAuthenticated && !user?.organizationId) {
             logger.info('⏳ Usuario autenticado pero sin organizationId, esperando...', {
                 hasUser: !!user,
                 userId: user?.id,
@@ -198,6 +191,8 @@ export const LoginFormacion: React.FC = () => {
         } else if (!isAuthenticated) {
             logger.info('ℹ️ Usuario no autenticado aún');
         }
+        return undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- user destructured; id/orgId sufficient
     }, [isAuthenticated, user?.organizationId, user?.id, navigate, location, authLoading]);
 
     // Validación en tiempo real del email

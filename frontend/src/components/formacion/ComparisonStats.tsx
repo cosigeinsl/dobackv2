@@ -254,7 +254,7 @@ export const ComparisonStats: React.FC<ComparisonStatsProps> = ({ sessionA, sess
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {metrics.map((metric, index) => {
+                        {metrics.map((metric, _index) => {
                             const diff = metric.showDiff
                                 ? getDifference(metric.rawA, metric.rawB, metric.inverse)
                                 : null;

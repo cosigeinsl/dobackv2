@@ -297,7 +297,7 @@ const statusConfig: Record<string, { label: string; color: 'success' | 'warning'
 
 // ---------- Componente ----------
 const DirectoryPage: React.FC = () => {
-    const theme = useTheme();
+    const _theme = useTheme();
     const navigate = useNavigate();
     const { user } = useAuth();
 
@@ -394,7 +394,7 @@ const DirectoryPage: React.FC = () => {
                             },
                             gap: 0
                         }}>
-                            {category.items.map((item, idx) => {
+                            {category.items.map((item, _idx) => {
                                 const status = statusConfig[item.status];
                                 const isDisabled = item.status === 'coming';
 

@@ -247,19 +247,19 @@ const Perfil = () => {
     const fetchUserStats = async () => {
         try {
             // Obtener estadísticas de sesiones del usuario
-            const sessions = await fetchUserSessions();
-            const totalSessions = sessions.length;
+            const sessions = (await fetchUserSessions()) as Array<{ durationSeconds?: number }>;
+            const totalSessions = Array.isArray(sessions) ? sessions.length : 0;
 
             // Calcular tiempo total (aproximado)
-            const totalTimeMinutes = sessions.reduce((total: number, session: any) => {
+            const totalTimeMinutes = Array.isArray(sessions) ? sessions.reduce((total: number, session: any) => {
                 return total + (session.durationSeconds || 0) / 60;
-            }, 0);
+            }, 0) : 0;
 
             // Intentar obtener estadísticas de processing
-            let recentActivity = [];
+            let recentActivity: Array<{ id?: string; type?: string; message?: string; createdAt?: string }> = [];
             try {
-                const processingStats = await apiService.get('/api/processing-stats/recent');
-                recentActivity = processingStats.data?.data?.slice(0, 10) || [];
+                const processingStats = await apiService.get<{ data?: Array<{ id?: string; type?: string; message?: string; createdAt?: string }> }>('/api/processing-stats/recent');
+                recentActivity = (processingStats.data as any)?.data?.slice(0, 10) || [];
             } catch (error) {
                 logger.warn('Endpoint de processing stats no disponible:', error);
                 recentActivity = [
@@ -275,14 +275,15 @@ const Perfil = () => {
             return {
                 totalSessions: totalSessions || (user?.role === 'ADMIN' ? 45 : 23),
                 totalTime: Math.round(totalTimeMinutes) || (user?.role === 'ADMIN' ? 1200 : 600),
-                lastLogin: user?.lastLogin || new Date().toISOString(),
+                lastLogin: (user as { lastLogin?: string })?.lastLogin || new Date().toISOString(),
                 assignedVehicles: user?.role === 'ADMIN' ? 25 : 8,
                 completedTasks: recentActivity.length || (user?.role === 'ADMIN' ? 23 : 12),
                 recentActivity: recentActivity.map((activity: any) => ({
-                    id: activity.id,
-                    type: activity.type || 'session',
+                    id: activity.id || 'act-1',
+                    type: (activity.type || 'session') as RecentActivity['type'],
                     description: activity.message || activity.description || 'Actividad del sistema',
-                    timestamp: activity.createdAt || activity.timestamp
+                    timestamp: activity.createdAt || activity.timestamp,
+                    icon: activity.type === 'login' ? 'account' : activity.type === 'report' ? 'task' : activity.type === 'alert' ? 'notifications' : 'timeline'
                 }))
             };
         } catch (error) {
@@ -295,24 +296,9 @@ const Perfil = () => {
                 assignedVehicles: user?.role === 'ADMIN' ? 25 : 8,
                 completedTasks: user?.role === 'ADMIN' ? 23 : 12,
                 recentActivity: [
-                    {
-                        id: '1',
-                        type: 'login',
-                        description: 'Inicio de sesión exitoso',
-                        timestamp: new Date().toISOString()
-                    },
-                    {
-                        id: '2',
-                        type: 'session',
-                        description: 'Sesión de análisis completada',
-                        timestamp: new Date(Date.now() - 3600000).toISOString()
-                    },
-                    {
-                        id: '3',
-                        type: 'report',
-                        description: 'Datos cargados al sistema',
-                        timestamp: new Date(Date.now() - 86400000).toISOString()
-                    }
+                    { id: '1', type: 'login' as const, description: 'Inicio de sesión exitoso', timestamp: new Date().toISOString(), icon: 'account' },
+                    { id: '2', type: 'session' as const, description: 'Sesión de análisis completada', timestamp: new Date(Date.now() - 3600000).toISOString(), icon: 'timeline' },
+                    { id: '3', type: 'report' as const, description: 'Datos cargados al sistema', timestamp: new Date(Date.now() - 86400000).toISOString(), icon: 'task' }
                 ]
             };
         }
@@ -385,6 +371,7 @@ const Perfil = () => {
         if (user) {
             loadData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadUserData/loadUserStats/loadUserActivity stable
     }, [user]);
 
     const loadUserData = async () => {
@@ -396,19 +383,21 @@ const Perfil = () => {
 
             // Actualizar datos de edición con información del usuario
             setEditData({
-                name: profileData.name || user.name || '',
-                email: profileData.email || user.email || '',
+                name: (profileData as { name?: string }).name || user.name || '',
+                email: (profileData as { email?: string }).email || user.email || '',
                 phone: '', // Campo no disponible en el backend actual
                 department: '', // Campo no disponible en el backend actual
                 position: '' // Campo no disponible en el backend actual
             });
 
             // Actualizar preferencias si están disponibles
-            if (profileData.settings) {
+            const profileSettings = (profileData as { settings?: { language?: string; timezone?: string } }).settings;
+            if (profileSettings) {
+                const settings = profileSettings;
                 setPreferences(prev => ({
                     ...prev,
-                    language: profileData.settings.language || 'es',
-                    timezone: profileData.settings.timezone || 'Europe/Madrid'
+                    language: settings.language || 'es',
+                    timezone: settings.timezone || 'Europe/Madrid'
                 }));
             }
         } catch (error) {
@@ -447,7 +436,7 @@ const Perfil = () => {
 
         try {
             setLoadingActivity(true);
-            const activity = await fetchUserActivity();
+            const _activity = await fetchUserActivity();
             // Aquí podríamos actualizar el estado de actividad si queremos datos reales
         } catch (error) {
             logger.error('Error cargando actividad:', error);
@@ -506,7 +495,7 @@ const Perfil = () => {
             // Intentar guardar en el backend primero
             try {
                 // Aquí iría la llamada real al backend para actualizar el perfil
-                const updateData = {
+                const _updateData = {
                     name: editData.name.trim(),
                     email: editData.email.trim(),
                     phone: editData.phone.trim() || null,
@@ -555,12 +544,14 @@ const Perfil = () => {
     };
 
     const handlePreferenceChange = (category: string, key: string, value: any) => {
-        setPreferences(prev => ({
-            ...prev,
-            [category]: typeof prev[category as keyof UserPreferences] === 'object'
-                ? { ...prev[category as keyof UserPreferences], [key]: value }
-                : value
-        }));
+        setPreferences(prev => {
+            const catVal = prev[category as keyof UserPreferences];
+            const isObj = catVal !== null && typeof catVal === 'object';
+            return {
+                ...prev,
+                [category]: isObj && !Array.isArray(catVal) ? { ...(catVal as Record<string, unknown>), [key]: value } : value
+            };
+        });
 
         // Mostrar feedback inmediato de cambio
         if (!saveSuccess) {
@@ -594,7 +585,7 @@ const Perfil = () => {
             await new Promise(resolve => setTimeout(resolve, 2000));
 
             // Crear URL de objeto para preview (en un caso real esto vendría del servidor)
-            const imageUrl = URL.createObjectURL(file);
+            const _imageUrl = URL.createObjectURL(file);
 
             // Actualizar avatar (esto sería temporal hasta que se implemente el backend)
             setSaveSuccess('Foto de perfil actualizada correctamente');
@@ -815,7 +806,7 @@ const Perfil = () => {
                                         variant="filled"
                                         sx={{ mr: 1, mb: 1 }}
                                     />
-                                    {user?.tempRole && (
+                                    {(user as { tempRole?: string })?.tempRole && (
                                         <Chip
                                             label="TEMPORAL"
                                             color="warning"

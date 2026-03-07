@@ -35,6 +35,7 @@ module.exports = {
         }],
         'no-case-declarations': 'warn',
         '@typescript-eslint/no-empty-interface': 'warn',
+        '@typescript-eslint/no-non-null-assertion': 'warn',
     },
     settings: {
         react: {

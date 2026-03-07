@@ -42,7 +42,7 @@ export function ContextualBadge({
     baseSeverity,
     adjustedSeverity,
     adjustments,
-    totalAdjustment,
+    totalAdjustment: _totalAdjustment,
     riskFactors,
     recommendations,
     showDetails = false,

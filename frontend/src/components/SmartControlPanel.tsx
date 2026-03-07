@@ -147,7 +147,7 @@ const SmartControlPanel: React.FC<SmartControlPanelProps> = ({
         }
     };
 
-    const getPriorityIcon = (priority: string) => {
+    const _getPriorityIcon = (priority: string) => {
         switch (priority) {
             case 'high': return <AlertTriangleIcon size={16} />;
             case 'medium': return <TrendingUpIcon size={16} />;
@@ -277,7 +277,7 @@ const SmartControlPanel: React.FC<SmartControlPanelProps> = ({
                             </Typography>
                             {analysis.recommendations.length > 0 ? (
                                 <Grid container spacing={2}>
-                                    {analysis.recommendations.map((rec, index) => (
+                                    {analysis.recommendations.map((rec, _index) => (
                                         <Grid item xs={12} md={6} key={rec.id}>
                                             <Alert
                                                 severity={rec.priority === 'high' ? 'error' : rec.priority === 'medium' ? 'warning' : 'info'}

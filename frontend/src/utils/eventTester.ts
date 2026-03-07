@@ -45,6 +45,7 @@ export const testEventCreation = async () => {
                 estado: EventStatus.ACTIVE,
                 tipo: event.type,
                 isPredefined: false,
+                autoEvaluate: false,
                 conditions: [],
                 vehicles: [event.vehicleId]
             };
@@ -89,7 +90,8 @@ export const testVehicleIdFormats = async () => {
                 tipo: EventType.STABILITY,
                 isPredefined: false,
                 conditions: [],
-                vehicles: [vehicleId?.toString() || '']
+                vehicles: [vehicleId?.toString() || ''],
+                autoEvaluate: false
             };
 
             logger.info('Probando vehicleId:', vehicleId);
@@ -127,6 +129,7 @@ export const testEventTypes = async () => {
                 estado: EventStatus.ACTIVE,
                 tipo: type,
                 isPredefined: false,
+                autoEvaluate: false,
                 conditions: [],
                 vehicles: ['388f72c2-011e-4444-bedb-6aeb647cefa1']
             };
@@ -167,6 +170,7 @@ export const testEventStatuses = async () => {
                 estado: status,
                 tipo: EventType.STABILITY,
                 isPredefined: false,
+                autoEvaluate: false,
                 conditions: [],
                 vehicles: ['388f72c2-011e-4444-bedb-6aeb647cefa1']
             };

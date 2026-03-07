@@ -12,7 +12,7 @@ const CURRENT_LOG_LEVEL = typeof import.meta !== 'undefined' && import.meta.env?
     ? LOG_LEVELS.DEBUG
     : LOG_LEVELS.WARN;
 
-const CONSOLE_METHODS: Record<keyof typeof LOG_LEVELS, (message?: any, ...optional: any[]) => void> = {
+const CONSOLE_METHODS: Record<keyof typeof LOG_LEVELS, (message?: unknown, ...optional: unknown[]) => void> = {
     DEBUG: console.debug.bind(console),
     INFO: console.info.bind(console),
     WARN: console.warn.bind(console),

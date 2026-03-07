@@ -264,12 +264,20 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
 
 /* Layout Containers - densidad 8px */
 .MuiContainer-root,
-.MuiBox-root:not(.timeline-compact-box),
+.MuiBox-root:not(.timeline-compact-box):not(.filter-bar-section),
 .MuiPaper-root,
 .MuiCard-root,
 .MuiCardContent-root {
     padding: var(--spacing-md) !important;
     margin-bottom: var(--spacing-md) !important;
+}
+
+/* Barra de filtros: sin padding/margin (compacta, ancho completo) */
+.filter-bar-section,
+.filter-bar-section .MuiBox-root {
+    padding: 0 !important;
+    margin: 0 !important;
+    margin-bottom: 0 !important;
 }
 
 /* Typography Overrides */

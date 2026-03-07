@@ -50,7 +50,7 @@ const EventItem: React.FC<EventItemProps> = ({ index, style, data }) => {
     const { events, onEventClick, selectedEventId, selectedIds, handleSelect } = data;
     const event = events[index];
 
-    const getLevelColor = (level: string) => {
+    const _getLevelColor = (level: string) => {
         switch (level) {
             case 'critical': return theme.palette.error.main;
             case 'danger': return theme.palette.warning.main;

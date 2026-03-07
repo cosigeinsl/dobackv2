@@ -190,7 +190,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     // Cargar timeline de comparación
     const {
         data: comparisonTimelineDataRaw,
-        isLoading: comparisonLoading
+        isLoading: _comparisonLoading
     } = useSessionsTimeline({
         sessionIds: comparisonSessionId ? [comparisonSessionId] : [],
         enabled: !!comparisonSessionId && mode !== 'single'
@@ -198,14 +198,14 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
     const comparisonTimelineData = comparisonTimelineDataRaw as TimelineData | null | undefined;
 
     // Control de reproducción sincronizada
-    const handlePlay = useCallback(() => {
+    const _handlePlay = useCallback(() => {
         primaryTimelineRef.current?.play();
         if (syncPlayback && comparisonTimelineRef.current) {
             comparisonTimelineRef.current.play();
         }
     }, [syncPlayback]);
 
-    const handlePause = useCallback(() => {
+    const _handlePause = useCallback(() => {
         primaryTimelineRef.current?.pause();
         if (comparisonTimelineRef.current) {
             comparisonTimelineRef.current.pause();

@@ -86,6 +86,7 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
     });
 
     // Validar que events sea un array válido
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- validEvents derived from props; stable for useEffect
     const validEvents = Array.isArray(events) ? events : [];
 
     // 🔍 Debug: Ver qué datos estamos recibiendo

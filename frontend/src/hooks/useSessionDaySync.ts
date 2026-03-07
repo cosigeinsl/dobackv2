@@ -65,5 +65,6 @@ export function useSessionDaySync(params: UseSessionDaySyncParams): void {
         } else if (summariesForVehicle.some(summary => summary.date === selectedDay)) {
             lastDateUpdateRef.current = '';
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dailySummaries.length sufficient
     }, [selectedVehicleId, dailySummaries.length, selectedDay, dateRangeEnd, updateFiltersRef, onClearRoute]);
 }

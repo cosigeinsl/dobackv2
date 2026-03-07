@@ -6,15 +6,16 @@ export function useReportGeneration(token: string) {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const requestReport = async (params: any) => {
+    const requestReport = async (params: Record<string, unknown>) => {
         setLoading(true);
         setError(null);
         setReportId(null);
         try {
             const result = await generateReport(params, token);
             setReportId(result.id || result.reportId);
-        } catch (err: any) {
-            setError(err.message || 'Error al generar informe');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Error al generar informe';
+            setError(msg);
         } finally {
             setLoading(false);
         }
@@ -30,8 +31,9 @@ export function useReportGeneration(token: string) {
             a.download = `informe_${reportId}.pdf`;
             a.click();
             window.URL.revokeObjectURL(url);
-        } catch (err: any) {
-            setError(err.message || 'Error al descargar informe');
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Error al descargar informe';
+            setError(msg);
         }
     };
 

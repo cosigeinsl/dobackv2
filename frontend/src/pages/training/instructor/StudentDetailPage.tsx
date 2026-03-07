@@ -23,7 +23,7 @@ import { toast } from 'react-hot-toast';
 import { useNavigate, useParams } from 'react-router-dom';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../../../config/api';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { useTrainingStudentDetail, type StudentDetail, type TrainingStatus } from '../../../hooks/useTrainingStudentDetail';
+import { useTrainingStudentDetail, type StudentDetail as _StudentDetail, type TrainingStatus } from '../../../hooks/useTrainingStudentDetail';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -226,7 +226,7 @@ export const StudentDetailPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <PageHeader title={student.displayName || student.identifier} backTo="/training/instructor/students" />
+            <PageHeader title={student.displayName || student.identifier} backTo="/training/instructor/students" hideBack />
             <Box className="training-body-full" sx={{ flex: 1, minHeight: 0, overflow: 'auto', p: 2 }}>
             <Typography variant="subtitle2" fontWeight={600} color="text.secondary" sx={{ mb: 1 }}>
                 Sesiones

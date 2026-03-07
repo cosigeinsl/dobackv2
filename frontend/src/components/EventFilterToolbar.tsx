@@ -29,7 +29,7 @@ interface EventFilterToolbarProps {
 }
 
 const EventFilterToolbar: React.FC<EventFilterToolbarProps> = ({
-    maxSpeed,
+    maxSpeed: _maxSpeed,
     speedFilter,
     onSpeedFilterChange,
     rotativoOnly,
@@ -40,7 +40,7 @@ const EventFilterToolbar: React.FC<EventFilterToolbarProps> = ({
     selectedTypes,
     onTypesChange,
     onRefresh,
-    sessionId,
+    sessionId: _sessionId,
 }) => {
     return (
         <Toolbar variant="dense" sx={{ width: '100%', minHeight: '40px !important', px: 0, py: 0, gap: 1, overflowX: 'auto', background: 'none' }}>

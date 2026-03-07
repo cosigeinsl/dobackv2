@@ -21,8 +21,16 @@ export type StabilityDataPoint = {
     yaw: number;
     // Métricas de estabilidad
     si: number;
-    sif?: number | null;  // ✅ NUEVO: Índice de Estabilidad Frontal (0-1)
+    sif?: number | null;  // Índice de Estabilidad Frontal (0-1)
     accmag: number;
+    // Campos de base de datos (opcionales)
+    timeantwifi?: number;
+    usciclo1?: number;
+    usciclo2?: number;
+    usciclo3?: number;
+    usciclo4?: number;
+    usciclo5?: number;
+    microsds?: number;
     // Ubicación GPS (opcional)
     lat?: number;
     lon?: number;
@@ -116,7 +124,7 @@ export interface StabilitySessionDTO {
     gpsPoints?: number; // Número de puntos GPS
     sessionNumber?: number;
     type?: string;
-    canData?: any[]; // Para filtrar sesiones CAN
+    canData?: Record<string, unknown>[]; // Para filtrar sesiones CAN
 }
 
 export interface StabilityMetrics {
@@ -167,7 +175,7 @@ export interface StabilityEventDTO {
         heading: number;
         roadType?: string;
     };
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
     /** Presente cuando el backend/envío incluye mensaje para notificaciones */
     message?: string;
     /** Métricas opcionales para visualización (LTR, SSF, DRS) */

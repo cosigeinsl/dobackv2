@@ -221,7 +221,7 @@ export const useDashboardExport = () => {
     const activity = kpisData?.activity;
     const stability = kpisData?.stability;
     const { filters } = useGlobalFilters();
-    const { user } = useAuth();
+    const { user: _user } = useAuth();
     const { anonymize } = useAppMode();
 
     const normalizedStability = useMemo(() => normalizeStabilityMetrics(stability), [stability]);
@@ -618,7 +618,7 @@ export const useDashboardExport = () => {
             const criticalZones = clusters.filter(cluster => cluster.severity === 'CRITICO').length;
             const warningZones = clusters.filter(cluster => cluster.severity === 'GRAVE').length;
             const monitoringZones = clusters.filter(cluster => cluster.severity === 'MODERADO').length;
-            const topZone = ranking[0];
+            const _topZone = ranking[0];
 
             const kpis: EnhancedKPIData[] = [
                 {
@@ -1257,6 +1257,7 @@ export const useDashboardExport = () => {
             default:
                 return await buildPanelGeneralExport();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filters intentionally omitted to avoid export rebuild loops
     }, [activity, normalizedStability, stateIntervals, states, anonymize]);
 
     const exportTab = useCallback(async (tabIndex: number, data: Partial<ExportData>) => {

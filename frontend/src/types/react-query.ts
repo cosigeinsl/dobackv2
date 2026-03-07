@@ -1,13 +1,13 @@
 import { UseQueryOptions, UseMutationOptions } from '@tanstack/react-query';
 import { AxiosError } from 'axios';
-export type ExtractFnReturnType<FnType extends (...args: any) => any> = Awaited<ReturnType<FnType>>;
+export type ExtractFnReturnType<FnType extends (...args: unknown[]) => unknown> = Awaited<ReturnType<FnType>>;
 
-export type QueryConfig<QueryFnType extends (...args: any) => any> = Omit<
+export type QueryConfig<QueryFnType extends (...args: unknown[]) => unknown> = Omit<
   UseQueryOptions<ExtractFnReturnType<QueryFnType>>,
   'queryKey' | 'queryFn'
 >;
 
-export type MutationConfig<MutationFnType extends (...args: any) => any> = UseMutationOptions<
+export type MutationConfig<MutationFnType extends (...args: unknown[]) => unknown> = UseMutationOptions<
   ExtractFnReturnType<MutationFnType>,
   AxiosError,
   Parameters<MutationFnType>[0]

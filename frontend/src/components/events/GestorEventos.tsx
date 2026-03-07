@@ -91,7 +91,7 @@ export const GestorEventos = () => {
     const [openDeleteAll, setOpenDeleteAll] = useState(false);
     const [editingEvent, setEditingEvent] = useState<Event | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
+    const [_error, setError] = useState<string | null>(null);
     const [formData, setFormData] = useState<EventFormData>({
         name: '',
         description: '',
@@ -264,8 +264,8 @@ export const GestorEventos = () => {
                 status: formData.estado
             };
 
-            if (editingEvent) {
-                const updatedEvent = await eventService.updateEvent(editingEvent.id!, eventData);
+            if (editingEvent?.id) {
+                const updatedEvent = await eventService.updateEvent(editingEvent.id, eventData);
                 setEvents(prevEvents =>
                     prevEvents.map(event =>
                         event.id === editingEvent.id ? updatedEvent : event

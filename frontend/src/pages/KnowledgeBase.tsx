@@ -34,7 +34,7 @@ const KnowledgeBase: React.FC = () => {
     const [selectedCategory, setSelectedCategory] = useState('Todos');
     const [uploadDialogOpen, setUploadDialogOpen] = useState(false);
     const [documents, setDocuments] = useState<any[]>([]);
-    const [loading, setLoading] = useState(false);
+    const [_loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
     const [file, setFile] = useState<File | null>(null);
@@ -44,8 +44,8 @@ const KnowledgeBase: React.FC = () => {
         setLoading(true);
         setError(null);
         try {
-            const res = await apiService.get<{ success: boolean; data: Array<{ id: string; name: string; type: string; createdAt: string; url: string }> }>('/api/knowledge');
-            const list = (res?.data ?? []) as Array<{ id: string; name: string; type: string; createdAt: string; url: string }>;
+            const res = await apiService.get<Array<{ id: string; name: string; type: string; createdAt: string; url: string }>>('/api/knowledge');
+            const list = res?.data ?? [];
             setDocuments(list.map(d => ({ ...d, url: d.url.startsWith('http') ? d.url : `${API_CONFIG.BASE_URL}${d.url}` })));
         } catch {
             setError('Error al cargar documentos');

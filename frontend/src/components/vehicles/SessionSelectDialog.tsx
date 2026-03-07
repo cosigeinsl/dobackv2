@@ -35,7 +35,7 @@ const SessionSelectDialog: React.FC<SessionSelectDialogProps> = ({
     onClose,
     vehicle,
     sessions,
-    loading,
+    loading: _loading,
     onSelectSession,
     locationInfo = null
 }) => {

@@ -45,7 +45,7 @@ class FrontendCacheService {
         return FrontendCacheService.instance;
     }
 
-    set<T>(key: string, data: T, ttl: number = 300000): void {
+    set<T>(key: string, data: T, ttl = 300000): void {
         const entry: CacheEntry<T> = {
             data,
             timestamp: Date.now(),
@@ -126,7 +126,7 @@ export function useOptimizedData<T>(
     const cacheKeyRef = useRef(cacheKey || `data:${endpoint}`);
     const abortControllerRef = useRef<AbortController | null>(null);
 
-    const fetchData = useCallback(async (forceRefresh: boolean = false) => {
+    const fetchData = useCallback(async (forceRefresh = false) => {
         const key = cacheKeyRef.current;
 
         // Verificar caché si no es refresh forzado
@@ -240,7 +240,7 @@ export function useOptimizedData<T>(
  */
 export function useOptimizedRealtimeData<T>(
     endpoint: string,
-    interval: number = 30000, // 30 segundos por defecto
+    interval = 30000, // 30 segundos por defecto
     options: OptimizedDataOptions = {}
 ): OptimizedDataState<T> {
     const optimizedData = useOptimizedData<T>(endpoint, {
@@ -255,6 +255,7 @@ export function useOptimizedRealtimeData<T>(
         }, interval);
 
         return () => clearInterval(intervalId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- optimizedData.refetch stable
     }, [interval, optimizedData.refetch]);
 
     return optimizedData;
@@ -265,8 +266,8 @@ export function useOptimizedRealtimeData<T>(
  */
 export function useOptimizedAutoData<T>(
     endpoint: string,
-    autoRefresh: boolean = true,
-    refreshInterval: number = 60000, // 1 minuto
+    autoRefresh = true,
+    refreshInterval = 60000, // 1 minuto
     options: OptimizedDataOptions = {}
 ): OptimizedDataState<T> {
     const optimizedData = useOptimizedData<T>(endpoint, options);
@@ -279,6 +280,7 @@ export function useOptimizedAutoData<T>(
         }, refreshInterval);
 
         return () => clearInterval(intervalId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- optimizedData.refetch stable
     }, [autoRefresh, refreshInterval, optimizedData.refetch]);
 
     return optimizedData;
@@ -331,8 +333,8 @@ export function useCacheStats() {
  */
 export function useOptimizedPaginatedData<T>(
     endpoint: string,
-    page: number = 1,
-    limit: number = 20,
+    page = 1,
+    limit = 20,
     options: OptimizedDataOptions = {}
 ): OptimizedDataState<{ items: T[]; total: number; page: number; limit: number }> {
     const cacheKey = `${endpoint}:page:${page}:limit:${limit}`;

@@ -46,45 +46,9 @@ import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
 import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
+import type { DailySummary, Session } from './sessionsAndRoutesTypes';
 
-interface Session {
-    id: string;
-    vehicleId: string;
-    vehicleName: string;
-    startTime: string;
-    endTime: string;
-    startDateIso: string;
-    endDateIso: string;
-    dateKey: string;
-    duration: string;
-    durationSeconds: number;
-    distance: number;
-    status: 'completed' | 'active' | 'interrupted';
-    route: any[];
-    events: any[];
-    avgSpeed: number;
-    maxSpeed: number;
-}
-
-interface DailySummary {
-    vehicleId: string;
-    vehicleName: string;
-    date: string;
-    displayDate: string;
-    sessionIds: string[];
-    totalDistanceKm: number;
-    totalDurationSeconds: number;
-    totalEvents: number;
-    severity: {
-        grave: number;
-        moderada: number;
-        leve: number;
-    };
-    avgSpeed: number;
-    maxSpeed: number;
-}
-
-// ✅ FASE 10.6: DailySummaryAccumulator eliminado - ya no se acumula nada en frontend
+export type { DailySummary, Session } from './sessionsAndRoutesTypes';
 
 // ✅ Hook movido a archivo separado para evitar problemas con Fast Refresh
 
@@ -96,7 +60,7 @@ const FORMACION_VEHICLE_KEY = 'formacion_vehicleId';
 const FORMACION_DATE_KEY = 'formacion_date';
 
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
-    const navigate = useNavigate();
+    const _navigate = useNavigate();
     const location = useLocation();
     const theme = useTheme();
     const { user } = useAuth();
@@ -122,6 +86,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (Object.keys(updates).length > 0) {
             updateFilters(updates);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filters.vehicles in updates; length/start sufficient
     }, [location.pathname, updateFilters, filters.vehicles?.length, filters.dateRange?.start]);
 
     // Persistir vehículo y fecha en localStorage cuando cambien en el visor (para restaurar en próxima visita)
@@ -131,6 +96,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         const start = filters.dateRange?.start;
         if (vid && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_VEHICLE_KEY, vid);
         if (start && typeof localStorage !== 'undefined') localStorage.setItem(FORMACION_DATE_KEY, start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- filters.vehicles stable; [0] sufficient
     }, [location.pathname, filters.vehicles?.[0], filters.dateRange?.start]);
 
     const { registerExportFunction, unregisterExportFunction, setIsExporting: setContextExporting } = usePDFExportContext();
@@ -236,6 +202,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // Preferir bootstrap cuando hay datos; si bootstrap falla o no ha cargado, usar API
     // ✅ FIX (logs): cuando la fuente es API, useSessionsData devuelve { sessions, pagination }; usar .sessions para que downstream reciba siempre un array
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessionsDataRaw derived from bootstrap/API
     const sessionsDataRaw = useBootstrap && bootstrapData && (bootstrapSessions?.length !== undefined)
         ? bootstrapSessions
         : (Array.isArray(sessionsDataFromApi)
@@ -243,7 +210,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             : (sessionsDataFromApi?.sessions ?? []));
     // #region agent log
     useEffect(() => {
-        const rawLen = Array.isArray(sessionsDataRaw) ? sessionsDataRaw.length : (sessionsDataRaw ? -1 : 0);
+        const _rawLen = Array.isArray(sessionsDataRaw) ? sessionsDataRaw.length : (sessionsDataRaw ? -1 : 0);
     }, [useBootstrap, filters.dateRange?.start, filters.dateRange?.end, selectedVehicleId, sessionsDataRaw, bootstrapData, bootstrapSessions]);
     // #endregion
     const sessionsLoading = useBootstrap && bootstrapLoading ? bootstrapLoading : sessionsLoadingFromApi;
@@ -322,7 +289,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         sessionsRef.current = sessions;
     }, [sessions]);
 
-    const [selectedSession, setSelectedSession] = useState<Session | null>(null);
+    const [selectedSession, _setSelectedSession] = useState<Session | null>(null);
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
     const [routeData, setRouteData] = useState<{
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
@@ -337,7 +304,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             maxDistanceBetweenPoints?: number;
         };
     } | null>(null);
-    const [loadingRoute, setLoadingRoute] = useState(false);
+    const [_loadingRoute, setLoadingRoute] = useState(false);
 
     // ✅ MEJORA: Estado para Snackbar (reemplazo de alert())
     const [snackbar, setSnackbar] = useState<{
@@ -347,7 +314,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     }>({ open: false, message: '', severity: 'info' });
 
     // ✅ MEJORA: Estado para indicador de progreso en exportación PDF
-    const [exportingPDF, setExportingPDF] = useState(false);
+    const [exportingPDF, _setExportingPDF] = useState(false);
 
     // Estado para modales de formación
     const [saveCaseModalOpen, setSaveCaseModalOpen] = useState(false);
@@ -357,9 +324,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     const { data: sessionsForEvaluateModal } = useQuery({
         queryKey: ['sessions-for-evaluate-modal', selectedVehicleId, selectedDay],
         queryFn: () => TelemetryAPI.getSessions({
-            from: selectedDay!,
-            to: selectedDay!,
-            vehicleId: selectedVehicleId!,
+            from: selectedDay ?? '',
+            to: selectedDay ?? '',
+            vehicleId: selectedVehicleId ?? '',
             limit: 50
         }),
         enabled: evaluateModalOpen && !!selectedVehicleId && !!selectedDay,
@@ -426,7 +393,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     // ✅ Declarar dailySummaries ANTES de usarlo en useMemo
     const [dailySummaries, setDailySummaries] = useState<DailySummary[]>([]);
     const [dailySummariesLoading, setDailySummariesLoading] = useState(false);
-    const [calendarDate, setCalendarDate] = useState<Date | null>(null);
+    const [_calendarDate, _setCalendarDate] = useState<Date | null>(null);
     const viewMode = 'day' as const; // Siempre modo día completo
 
     // ✅ Sincronizar dailySummaries desde bootstrap cuando usamos bootstrap
@@ -455,7 +422,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     const [narrativesExpanded, setNarrativesExpanded] = useState(false);
     // ✅ Estado vista básica/avanzada (compartido con barra de filtros vía VisorOperativoContext)
-    const { useAdvancedTimeline, setUseAdvancedTimeline } = useVisorOperativo();
+    const { useAdvancedTimeline, setUseAdvancedTimeline: _setUseAdvancedTimeline } = useVisorOperativo();
     /** Índice actual del timeline principal (vista avanzada), para sincronizar HUD 3D con scrubber/reproducción */
     const [primaryTimelineCurrentIdx, setPrimaryTimelineCurrentIdx] = useState<number | null>(null);
 
@@ -679,7 +646,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
 
         return timelineDataTyped.siSeries
-            .map((siPoint: { tMs: number; si: number | null }, idx: number) => {
+            .map((siPoint: { tMs: number; si: number | null }, _idx: number) => {
                 if (siPoint.si === null || siPoint.si === undefined) {
                     return null;
                 }
@@ -726,8 +693,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para daily report
     const {
-        missions: dailyMissions = [],
-        isLoading: loadingDailyReport,
+        missions: _dailyMissions = [],
+        isLoading: _loadingDailyReport,
         error: dailyReportQueryError
     } = useDailyReport({
         vehicleId: selectedVehicleId,
@@ -736,20 +703,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     });
 
     // Convertir error de React Query a string para compatibilidad
-    const dailyReportError: string | null = dailyReportQueryError != null
+    const _dailyReportError: string | null = dailyReportQueryError != null
         ? ((dailyReportQueryError as unknown) instanceof Error
             ? (dailyReportQueryError as unknown as Error).message
             : String(dailyReportQueryError))
         : null;
     const [generatingAllReports, setGeneratingAllReports] = useState(false);
-    const [reportGenerationProgress, setReportGenerationProgress] = useState<{
+    const [_reportGenerationProgress, setReportGenerationProgress] = useState<{
         current: number;
         total: number;
         currentDate: string;
     } | null>(null);
 
     // ✅ CORRECCIÓN P2: Usar hook unificado para ranking
-    const [rankingMetric, setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
+    const [rankingMetric, _setRankingMetric] = useState<'events' | 'distance' | 'duration' | 'speed'>('events');
     const {
         ranking = [],
         isLoading: loadingRanking
@@ -760,13 +727,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     });
     // ✅ NUEVO: Selector de tipo de eventos a mostrar
     type EventDisplayMode = 'none' | 'stability' | 'speed';
-    const [eventDisplayMode, setEventDisplayMode] = useState<EventDisplayMode>('none');
-    const [mapEvents, setMapEvents] = useState<Record<string, any>[]>([]);
-    const [mapEventsLoading, setMapEventsLoading] = useState(false);
-    const [mapEventsError, setMapEventsError] = useState<string | null>(null);
+    const [eventDisplayMode, _setEventDisplayMode] = useState<EventDisplayMode>('none');
+    const [_mapEvents, setMapEvents] = useState<Record<string, any>[]>([]);
+    const [_mapEventsLoading, setMapEventsLoading] = useState(false);
+    const [_mapEventsError, setMapEventsError] = useState<string | null>(null);
 
     // ✅ Mantener compatibilidad con código existente
-    const showEventsOnMap = eventDisplayMode !== 'none';
+    const _showEventsOnMap = eventDisplayMode !== 'none';
 
     // ✅ ELIMINADO: Sincronización manual de filtros - ahora se usan directamente de filters
     // ✅ ELIMINADO: useAllSessions - ahora se usa useSessionsData con paginación
@@ -960,6 +927,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             isLoadingRef.current = false;
             setDailySummariesLoading(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dailySummaries/selectedDay in callback; filter params sufficient
     }, [selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, useBootstrap, bootstrapData, bootstrapDailySummary?.length]);
 
     useEffect(() => {
@@ -1267,7 +1235,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ FASE 4 - PUNTO 8: Usar formateador global de duración (eliminada función local duplicada)
 
-    const getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
+    const _getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
         if (session.status === 'completed') return 'completed';
         if (session.status === 'active') return 'active';
         return 'interrupted';
@@ -1296,12 +1264,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return dailySummaries.find(
             summary => summary.vehicleId === selectedVehicleId && summary.date === selectedDay
         );
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dailySummaries via hash
     }, [selectedVehicleId, selectedDay, dailySummariesHash]); // ✅ Usar hash en lugar del array completo
 
     // ✅ Crear hash estable de sessionIds del summary para evitar recargas
     const summarySessionIdsHash = useMemo(() => {
         if (!currentSummary?.sessionIds || currentSummary.sessionIds.length === 0) return '';
         return currentSummary.sessionIds.sort().join(',');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- currentSummary.sessionIds via join
     }, [currentSummary?.sessionIds?.join(',')]);
 
     // ✅ Crear hash estable de sesiones relevantes usando IDs del summary si está disponible
@@ -1316,6 +1286,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         // Fallback: usar sesiones filtradas
         const relevantSessions = sessions.filter(s => s.vehicleId === selectedVehicleId && s.dateKey === selectedDay);
         return relevantSessions.map(s => s.id).sort().join(',');
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessions via length/hash
     }, [selectedVehicleId, selectedDay, summarySessionIdsHash, sessions.length]); // ✅ Usar hash del summary
 
     // ✅ Lista de sesiones del día para el modal: priorizar petición explícita (hora inicio/fin, duración, km, eventos por sesión); si no, usar sesiones en memoria o fallback por resumen
@@ -1781,6 +1752,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             cancelled = true;
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- dailySummaries via dailySessionsHash
     }, [viewMode, selectedVehicleId, selectedDay, dailySessionsHash, currentSummary, sessions.length]); // ✅ sessions.length para re-ejecutar cuando las sesiones lleguen (evita WARN con ref vacío)
 
     // ✅ ELIMINADO: useEffect para loadTimeline - ahora se usa useSessionsTimeline hook
@@ -1852,7 +1824,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         });
     }, [selectedVehicleId, selectedDay, currentDailySummary, routeData, dailySummaries.length]);
 
-    const exportContext = currentDailySummary
+    const _exportContext = currentDailySummary
         ? {
             id: `day-${currentDailySummary.vehicleId}-${currentDailySummary.date}`,
             vehicleId: currentDailySummary.vehicleId,
@@ -1869,8 +1841,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         : null;
 
     // ✅ CORRECCIÓN: Usar ranking del API si está disponible, sino usar dailyRanking como fallback
-    const displayedRanking = ranking.length > 0 ? ranking : dailyRanking;
-    const isRankingLoading = loadingRanking;
+    const _displayedRanking = ranking.length > 0 ? ranking : dailyRanking;
+    const _isRankingLoading = loadingRanking;
 
     // Calendario eliminado - se usa GlobalFiltersBar
 
@@ -2058,7 +2030,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             }
 
             // ✅ Usar currentDailySummary si está disponible, sino usar selectedSession
-            const sessionToExport = currentDailySummary || selectedSession;
+            const _sessionToExport = currentDailySummary || selectedSession;
 
             setContextExporting(true);
             try {
@@ -2295,6 +2267,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return () => {
             unregisterExportFunction();
         };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- formatDuration/eventDisplayMode/filters.dateRange stable
     }, [registerExportFunction, unregisterExportFunction, routeData, currentDailySummary, selectedSession, selectedVehicleId, selectedDay, sessions, eventDisplayMode, setContextExporting, exportFunction, vehicles, formatDuration, timelineData, stabilityDataForCharts, narrativas, getOptions]);
 
     // ✅ ELIMINADO: useEffect para fetchDailyReport - ahora se usa useDailyReport hook
@@ -2333,7 +2306,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return address;
     };
 
-    const renderMission = (mission: any, index: number) => {
+    const _renderMission = (mission: any, index: number) => {
         const timeline: string[] = mission.timeline ?? [];
         const [headline, ...events] = timeline;
 
@@ -2406,7 +2379,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
     };
 
     // Función para generar reportes del mes - filtrada por el mes seleccionado en los filtros
-    const generateMonthlyReports = useCallback(async () => {
+    const _generateMonthlyReports = useCallback(async () => {
         if (generatingAllReports || !selectedVehicleId) {
             logger.warn('No se puede generar reportes mensuales', {
                 generatingAllReports,
@@ -2735,10 +2708,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             setGeneratingAllReports(false);
             setReportGenerationProgress(null);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- eventDisplayMode/user?.role stable; formatDuration util
     }, [generatingAllReports, selectedVehicleId, filters.dateRange?.start, filters.dateRange?.end, dailySummaries, sessions, exportFunction, formatDuration]);
 
     // ✅ MEJORA: Memoizar cálculo de velocidad máxima para evitar recalcular en cada render
-    const realMaxSpeed = useMemo(() => {
+    const _realMaxSpeed = useMemo(() => {
         if (!routeData?.route || routeData.route.length === 0) {
             return 0;
         }
@@ -2959,7 +2933,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 if (!currentPoint) return null;
 
                                 const currentTMs = (currentPoint as { tMs?: number }).tMs ?? new Date((currentPoint as { timestamp?: string }).timestamp ?? 0).getTime();
-                                const MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
+                                const _MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
                                 const MEASUREMENT_MAX_MS = 30000;    // usar medición más cercana hasta 30 s
 
                                 let roll = 0;

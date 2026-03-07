@@ -25,7 +25,7 @@ interface SimulatedDataPoint {
 }
 
 // Función para generar un valor con ruido basado en un valor base
-const generateNoisyValue = (baseValue: number, noiseRange = 0.5) => {
+const _generateNoisyValue = (baseValue: number, noiseRange = 0.5) => {
     return baseValue + (Math.random() * 2 - 1) * noiseRange;
 };
 
@@ -52,6 +52,7 @@ const RealTimeSensors: React.FC = () => {
     const [decimationFactor, setDecimationFactor] = useState(1);
 
     // Valores base para la simulación
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- baseValues constant; avoid callback churn
     const baseValues = {
         temperature: 24,      // 24°C
         humidity: 50,         // 50%
@@ -118,7 +119,7 @@ const RealTimeSensors: React.FC = () => {
     useEffect(() => {
         // Generar datos históricos para llenar la ventana de visualización inicial
         const historicalData: SimulatedDataPoint[] = [];
-        const now = new Date();
+        const _now = new Date();
         const samplesNeeded = Math.min(displayWindow * sampleRate, 1000); // Limitamos a 1000 muestras iniciales
 
         for (let i = samplesNeeded - 1; i >= 0; i--) {

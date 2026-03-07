@@ -8,7 +8,6 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import ReplayIcon from '@mui/icons-material/Replay';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import WarningIcon from '@mui/icons-material/Warning';
-import Breadcrumbs from '@mui/material/Breadcrumbs';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -152,7 +151,7 @@ export const SessionDetailPage: React.FC = () => {
     const sessionTitle = `${summary.trainingRouteCode || summary.trainingRouteName || 'Sesión'} • ${summary.studentDisplayName || summary.studentIdentifier || 'Alumno'}`;
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <PageHeader title={sessionTitle} backTo="/training/instructor/students" />
+            <PageHeader title={sessionTitle} backTo="/training/instructor/students" hideBack />
         <Box className="training-body-full" sx={{ p: 2, flex: 1, minHeight: 0, overflow: 'auto', bgcolor: 'background.paper', width: '100%', maxWidth: '100%', ...designTokens.paper }}>
             <Card variant="outlined" sx={{ mb: 2, ...designTokens.contentCard }}>
                 <CardContent>
@@ -202,7 +201,7 @@ export const SessionDetailPage: React.FC = () => {
                                 <Typography variant="body2" sx={{ mt: 0.5 }}>
                                     Excesos de velocidad: {summary.speedViolationCount} infracciones
                                     {(summary.speedOverLimitSecondsApprox ?? 0) > 0 ? (
-                                        <> · ~{Math.round(summary.speedOverLimitSecondsApprox! / 60)} min con exceso</>
+                                        <> · ~{Math.round((summary.speedOverLimitSecondsApprox ?? 0) / 60)} min con exceso</>
                                     ) : null}
                                 </Typography>
                             ) : null}

@@ -67,8 +67,8 @@ export class TomTomAdapter {
             const route = data.routes[0];
 
             return {
-                coordinates: route.legs.flatMap((leg: any) =>
-                    leg.points.map((point: any) => ({
+                coordinates: route.legs.flatMap((leg: { points: Array<{ latitude: number; longitude: number }> }) =>
+                    leg.points.map((point) => ({
                         lat: point.latitude,
                         lng: point.longitude
                     }))
@@ -125,7 +125,7 @@ export class TomTomAdapter {
 
             const data = await response.json();
 
-            return data.results.map((result: any) => ({
+            return data.results.map((result: { position: { lat: number; lon: number }; address: { freeformAddress: string; country: string; municipality: string } }) => ({
                 lat: result.position.lat,
                 lng: result.position.lon,
                 address: result.address.freeformAddress,

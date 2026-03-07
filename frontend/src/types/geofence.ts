@@ -8,14 +8,14 @@ export interface Geofence {
     mode: 'CAR' | 'FOOT' | 'BIKE' | 'ALL';
     enabled: boolean;
     live: boolean;
-    geometry: any;
+    geometry: Record<string, unknown>;
     geometryCenter?: {
         type: 'Point';
         coordinates: [number, number];
     };
     geometryRadius?: number;
-    disallowedPrecedingTagSubstrings?: any;
-    ip?: any;
+    disallowedPrecedingTagSubstrings?: Record<string, unknown>;
+    ip?: Record<string, unknown>;
     organizationId: string;
     createdAt: string;
     updatedAt: string;
@@ -33,7 +33,7 @@ export interface GeofenceEvent {
     longitude: number;
     speed?: number;
     heading?: number;
-    data?: any;
+    data?: Record<string, unknown>;
     processed: boolean;
     createdAt: string;
     updatedAt: string;
@@ -48,7 +48,7 @@ export interface GeofenceFormData {
     mode: 'CAR' | 'FOOT' | 'BIKE' | 'ALL';
     enabled: boolean;
     live: boolean;
-    geometry: any;
+    geometry: Record<string, unknown>;
     geometryCenter?: {
         type: 'Point';
         coordinates: [number, number];

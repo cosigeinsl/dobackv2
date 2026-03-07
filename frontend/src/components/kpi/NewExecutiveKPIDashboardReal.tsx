@@ -73,10 +73,10 @@ const KPICard: React.FC<{
 
 export const NewExecutiveKPIDashboard: React.FC = () => {
     // Hook de telemetría para obtener sesiones reales
-    const { useSessions, useSessionPoints } = useTelemetryData();
+    const { useSessions, useSessionPoints: _useSessionPoints } = useTelemetryData();
 
     // Estado de filtros
-    const [filters, setFilters] = useState<DashboardFilters>({
+    const [filters, _setFilters] = useState<DashboardFilters>({
         scope: 'vehicles',
         vehicleIds: [],
         parkId: null,
@@ -114,7 +114,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     const [isGeneratingReport, setIsGeneratingReport] = useState(false);
 
     // Estados para detalles de eventos
-    const [selectedEventDetails, setSelectedEventDetails] = useState<{
+    const [_selectedEventDetails, _setSelectedEventDetails] = useState<{
         type: 'incident' | 'speeding' | 'session';
         title: string;
         data: any[];
@@ -122,13 +122,13 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     } | null>(null);
 
     // Query de sesiones reales de telemetría
-    const { data: sessionsData, isLoading: sessionsLoading, error: sessionsError } = useSessions({
+    const { data: _sessionsData, isLoading: _sessionsLoading, error: _sessionsError } = useSessions({
         vehicleId: filters.vehicleIds.length > 0 ? filters.vehicleIds[0] : undefined,
         timePreset: filters.timePreset
     });
 
     // Calcular KPIs reales
-    const { kpis: realKPIs, isLoading: kpisLoading, error: kpisError } = useRealKPICalculation({
+    const { kpis: realKPIs, isLoading: _kpisLoading, error: _kpisError } = useRealKPICalculation({
         vehicleIds: filters.vehicleIds,
         autoRefresh: true,
         refreshInterval: 60000 // 1 minuto
@@ -211,11 +211,11 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     }, [filters]);
 
     // Función para calcular KPIs reales desde datos de PostgreSQL
-    const calculateRealKPIs = (sessions: any[]) => {
+    const _calculateRealKPIs = (sessions: any[]) => {
         logger.info('🧮 Calculando KPIs reales desde sesiones', { count: sessions.length });
 
         let totalKm = 0;
-        const totalHours = 0;
+        const _totalHours = 0;
         let totalMinutes = 0;
         let activacionesClave2 = 0;
         const incidents = { total: 0, leve: 0, moderada: 0, grave: 0 };

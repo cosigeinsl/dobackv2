@@ -1,7 +1,7 @@
-import { useState, useCallback } from 'react';
-import { logger } from '../utils/logger';
+import { useState, useCallback as _useCallback } from 'react';
+import { logger as _logger } from '../utils/logger';
 
-interface SessionExportData {
+interface _SessionExportData {
     id: string;
     vehicleName: string;
     startTime: string;
@@ -10,7 +10,7 @@ interface SessionExportData {
     duration: string;
 }
 
-interface RouteExportData {
+interface _RouteExportData {
     route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
     events: Array<any>;
 }
@@ -26,8 +26,8 @@ interface UseSessionExportResult {
  * Este hook solo maneja el estado de carga
  */
 export const useSessionExport = (): UseSessionExportResult => {
-    const [exporting, setExporting] = useState(false);
-    const [exportError, setExportError] = useState<string | null>(null);
+    const [exporting, _setExporting] = useState(false);
+    const [exportError, _setExportError] = useState<string | null>(null);
 
     // TODO: En el futuro, mover la lógica de exportación aquí
     // Por ahora, este hook solo proporciona el estado

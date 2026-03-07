@@ -4,7 +4,7 @@
  * y reexportar desde este archivo para no romper imports.
  */
 import { useQuery, UseQueryOptions } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { useCallback, useEffect as _useEffect, useMemo, useRef } from 'react';
 import { TelemetryAPI } from '../api/telemetry-v2';
 import { SPEED_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
@@ -29,7 +29,7 @@ export function useKPIsData(options?: {
     gcTime?: number;
 }) {
     const { user } = useAuth();
-    const { filters, getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
+    const { filters: _filters, getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
     const forceNextRefetchRef = useRef(false);
 
     const apiQuery = getApiQuery();
@@ -75,6 +75,7 @@ export function useKPIsData(options?: {
     const refetchWithForce = useCallback(() => {
         forceNextRefetchRef.current = true;
         return query.refetch();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- query.refetch stable
     }, [query.refetch]);
 
     // Transformar datos a formato CompleteSummary para compatibilidad
@@ -96,7 +97,7 @@ export function useKPIsData(options?: {
 export function useBlackSpotsData(options?: {
     enabled?: boolean;
     staleTime?: number;
-    additionalParams?: Record<string, any>;
+    additionalParams?: Record<string, unknown>;
     /** Solo en refetch manual (ej. botón Actualizar); no enviar en carga normal para usar caché backend */
     forceRefresh?: boolean;
 }) {
@@ -106,7 +107,7 @@ export function useBlackSpotsData(options?: {
     const apiQuery = getApiQuery();
 
     // Construir parámetros de query base (SIN additionalParams para evitar duplicación)
-    const baseParams: Record<string, any> = {
+    const baseParams: Record<string, unknown> = {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
@@ -138,7 +139,7 @@ export function useBlackSpotsData(options?: {
             // Agregar parámetros adicionales específicos (solo una vez)
             if (options?.additionalParams) {
                 Object.keys(options.additionalParams).forEach(key => {
-                    const value = options.additionalParams![key];
+                    const value = options.additionalParams?.[key];
                     if (value !== undefined && value !== null && value !== 'all') {
                         criticalPointsParams.append(key, String(value));
                     }
@@ -157,7 +158,7 @@ export function useBlackSpotsData(options?: {
             // ✅ Bootstrap único: 1 request a /summary (clusters + ranking + statistics)
             try {
                 const summaryUrl = `/api/hotspots/summary?${summaryParams.toString()}${summarySuffix}`;
-                const summaryRaw = await apiService.get(summaryUrl) as any;
+                const summaryRaw = await apiService.get(summaryUrl) as { data?: Record<string, unknown> } | Record<string, unknown>;
                 const summaryResponse = summaryRaw?.data ?? summaryRaw;
                 if (summaryResponse && Array.isArray(summaryResponse.clusters)) {
                     const stats = summaryResponse.statistics || {};
@@ -203,7 +204,7 @@ export function useBlackSpotsData(options?: {
                             acc[key] = value;
                         }
                         return acc;
-                    }, {} as Record<string, any>)
+                    }, {} as Record<string, unknown>)
                 },
                 ranking: {
                     url: `/api/hotspots/ranking?${rankingParams.toString()}`,
@@ -213,8 +214,8 @@ export function useBlackSpotsData(options?: {
             });
 
             // Cargar ambos endpoints en paralelo (sin forceRefresh en carga normal para usar caché backend)
-            let clustersResponse: any;
-            let rankingResponse: any;
+            let clustersResponse: Record<string, unknown> | undefined;
+            let rankingResponse: Record<string, unknown> | undefined;
 
             try {
                 const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}${criticalPointsSuffix}`;
@@ -229,7 +230,7 @@ export function useBlackSpotsData(options?: {
                         if (import.meta.env.DEV) logger.info('✅ Critical-points response recibida en then', {
                             type: typeof response,
                             hasSuccess: 'success' in (response || {}),
-                            success: (response as any)?.success,
+                            success: (response as { success?: boolean })?.success,
                             keys: response ? Object.keys(response) : [],
                             isEmpty: response && typeof response === 'object' && Object.keys(response).length === 0,
                             responseValue: response
@@ -256,7 +257,7 @@ export function useBlackSpotsData(options?: {
                         if (import.meta.env.DEV) logger.info('✅ Ranking response recibida', {
                             type: typeof response,
                             hasSuccess: 'success' in (response || {}),
-                            success: (response as any)?.success,
+                            success: (response as { success?: boolean })?.success,
                             keys: response ? Object.keys(response) : []
                         });
                         return response;
@@ -289,24 +290,24 @@ export function useBlackSpotsData(options?: {
             // 🔍 DEBUG CRÍTICO: Log completo de respuestas sin procesar
             if (import.meta.env.DEV) logger.info('🔍 Hotspots API responses RAW:', {
                 clustersResponseType: typeof clustersResponse,
-                clustersResponseKeys: clustersResponse ? Object.keys(clustersResponse as any) : 'null/undefined',
-                clustersResponseSuccess: (clustersResponse as any)?.success,
-                clustersResponseHasData: !!(clustersResponse as any)?.data,
-                clustersResponseDataKeys: (clustersResponse as any)?.data ? Object.keys((clustersResponse as any).data) : 'no data',
-                clustersResponseDataClusters: (clustersResponse as any)?.data?.clusters,
-                clustersResponseDataClustersLength: Array.isArray((clustersResponse as any)?.data?.clusters) ? (clustersResponse as any).data.clusters.length : 'not array',
+                clustersResponseKeys: clustersResponse ? Object.keys(clustersResponse) : 'null/undefined',
+                clustersResponseSuccess: clustersResponse?.success,
+                clustersResponseHasData: !!clustersResponse?.data,
+                clustersResponseDataKeys: clustersResponse?.data ? Object.keys(clustersResponse.data as Record<string, unknown>) : 'no data',
+                clustersResponseDataClusters: (clustersResponse?.data as Record<string, unknown>)?.clusters,
+                clustersResponseDataClustersLength: Array.isArray((clustersResponse?.data as Record<string, unknown>)?.clusters) ? ((clustersResponse.data as Record<string, unknown>).clusters as unknown[]).length : 'not array',
                 rankingResponseType: typeof rankingResponse,
-                rankingResponseKeys: rankingResponse ? Object.keys(rankingResponse as any) : 'null/undefined',
-                rankingResponseSuccess: (rankingResponse as any)?.success,
-                rankingResponseHasData: !!(rankingResponse as any)?.data,
-                rankingResponseDataKeys: (rankingResponse as any)?.data ? Object.keys((rankingResponse as any).data) : 'no data',
-                rankingResponseDataRanking: (rankingResponse as any)?.data?.ranking,
-                rankingResponseDataRankingLength: Array.isArray((rankingResponse as any)?.data?.ranking) ? (rankingResponse as any).data.ranking.length : 'not array'
+                rankingResponseKeys: rankingResponse ? Object.keys(rankingResponse) : 'null/undefined',
+                rankingResponseSuccess: rankingResponse?.success,
+                rankingResponseHasData: !!rankingResponse?.data,
+                rankingResponseDataKeys: rankingResponse?.data ? Object.keys(rankingResponse.data as Record<string, unknown>) : 'no data',
+                rankingResponseDataRanking: (rankingResponse?.data as Record<string, unknown>)?.ranking,
+                rankingResponseDataRankingLength: Array.isArray((rankingResponse?.data as Record<string, unknown>)?.ranking) ? ((rankingResponse.data as Record<string, unknown>).ranking as unknown[]).length : 'not array'
             });
 
             // Extraer datos de clusters
-            let clustersData: any;
-            const clustersResp = clustersResponse as any;
+            let clustersData: unknown;
+            const clustersResp = clustersResponse;
 
             // ✅ CORRECCIÓN: Verificar si la respuesta está vacía o es null/undefined
             if (!clustersResp || (typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0)) {
@@ -359,8 +360,8 @@ export function useBlackSpotsData(options?: {
             }
 
             // Extraer datos de ranking
-            let rankingData: any;
-            const rankingResp = rankingResponse as any;
+            let rankingData: unknown;
+            const rankingResp = rankingResponse;
 
             // ✅ CORRECCIÓN: Verificar múltiples formatos de respuesta
             if (rankingResp?.success !== undefined) {
@@ -427,7 +428,7 @@ export function useBlackSpotsData(options?: {
             // El backend ahora devuelve todos los campos necesarios en el ranking
             const finalClustersForMap = clustersArray.length > 0
                 ? clustersArray
-                : rankingArray.map((rankItem: any) => ({
+                : rankingArray.map((rankItem: Record<string, unknown>) => ({
                     ...rankItem,
                     // ✅ Solo mapear si no existen ya en el backend
                     id: rankItem.id || `ranking_${rankItem.rank}`,
@@ -492,14 +493,14 @@ export function useBlackSpotsData(options?: {
 export function useSpeedData(options?: {
     enabled?: boolean;
     staleTime?: number;
-    additionalParams?: Record<string, any>;
+    additionalParams?: Record<string, unknown>;
 }) {
     const { user } = useAuth();
     const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
 
     const apiQuery = getApiQuery();
 
-    const baseParams: Record<string, any> = {
+    const baseParams: Record<string, unknown> = {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
@@ -524,7 +525,7 @@ export function useSpeedData(options?: {
             });
             if (options?.additionalParams) {
                 Object.keys(options.additionalParams).forEach(key => {
-                    const value = options.additionalParams![key];
+                    const value = options.additionalParams?.[key];
                     if (value !== undefined && value !== null && value !== 'all') {
                         params.append(key, String(value));
                     }
@@ -537,9 +538,9 @@ export function useSpeedData(options?: {
             const speedTimeout = 180000;
             const response = await apiService.get(url, { timeout: speedTimeout });
 
-            const resp = response as { success?: boolean; data?: any };
+            const resp = response as { success?: boolean; data?: Record<string, unknown>; error?: string; message?: string };
             if (resp.success !== undefined && !resp.success) {
-                throw new Error((response as any).error || (response as any).message || 'Invalid speed summary response');
+                throw new Error(resp.error || resp.message || 'Invalid speed summary response');
             }
             const data = resp.data ?? response;
             const violations = data.violations ?? [];
@@ -619,7 +620,7 @@ export function useSessionsData(options?: {
     limit?: number;
     enabled?: boolean;
     staleTime?: number;
-    additionalParams?: Record<string, any>;
+    additionalParams?: Record<string, unknown>;
 }) {
     const { user } = useAuth();
     const { getApiQuery, filterVersion, updateTrigger } = useGlobalFilters();
@@ -632,13 +633,13 @@ export function useSessionsData(options?: {
     // Construir parámetros de query
     // ✅ Si hay additionalParams, usarlos directamente y sobrescribir filtros globales
     // Si no hay additionalParams, usar filtros globales
-    const baseParams: Record<string, any> = {
+    const baseParams: Record<string, unknown> = {
         page: String(page),
         limit: String(limit),
         organizationId: user?.organizationId
     };
 
-    const queryParams: Record<string, any> = options?.additionalParams
+    const queryParams: Record<string, unknown> = options?.additionalParams
         ? {
             ...baseParams,
             ...options.additionalParams // ✅ additionalParams sobrescribe todo
@@ -685,43 +686,45 @@ export function useSessionsData(options?: {
             const response = await apiService.get(url);
 
             // ✅ DEBUG: Log detallado de la respuesta
+            const resp = response as { success?: boolean; data?: unknown; pagination?: unknown };
             if (process.env.NODE_ENV === 'development') {
                 logger.info('📥 useSessionsData - Respuesta recibida:', {
-                    success: (response as any).success,
-                    hasData: !!(response as any).data,
-                    dataType: typeof (response as any).data,
-                    dataIsArray: Array.isArray((response as any).data),
-                    dataLength: Array.isArray((response as any).data) ? (response as any).data.length : 'N/A',
+                    success: resp.success,
+                    hasData: !!resp.data,
+                    dataType: typeof resp.data,
+                    dataIsArray: Array.isArray(resp.data),
+                    dataLength: Array.isArray(resp.data) ? resp.data.length : 'N/A',
                     responseKeys: Object.keys(response),
-                    pagination: (response as any).pagination,
+                    pagination: resp.pagination,
                     fullResponse: JSON.stringify(response).substring(0, 500)
                 });
             }
 
             // Extraer datos de la respuesta
-            let data: any;
-            if ((response as any).success !== undefined) {
-                const resp = response as unknown as { success: boolean; data: any; pagination: any };
-                if (resp.success) {
+            let data: unknown;
+            if (resp.success !== undefined) {
+                const respTyped = response as { success: boolean; data?: unknown; pagination?: unknown };
+                if (respTyped.success) {
                     // ✅ CORRECCIÓN: Verificar que data sea un array
-                    let sessionsArray: any[] = [];
+                    let sessionsArray: unknown[] = [];
 
-                    if (Array.isArray(resp.data)) {
+                    if (Array.isArray(respTyped.data)) {
                         // Caso 1: data es directamente un array
-                        sessionsArray = resp.data;
-                    } else if (resp.data && typeof resp.data === 'object') {
+                        sessionsArray = respTyped.data;
+                    } else if (respTyped.data && typeof respTyped.data === 'object') {
+                        const dataObj = respTyped.data as Record<string, unknown>;
                         // Caso 2: data es un objeto, buscar array de sesiones dentro
-                        if (Array.isArray(resp.data.sessions)) {
-                            sessionsArray = resp.data.sessions;
-                        } else if (Array.isArray(resp.data.data)) {
-                            sessionsArray = resp.data.data;
+                        if (Array.isArray(dataObj.sessions)) {
+                            sessionsArray = dataObj.sessions;
+                        } else if (Array.isArray(dataObj.data)) {
+                            sessionsArray = dataObj.data;
                         } else {
                             // data es un objeto vacío o sin sesiones
                             if (process.env.NODE_ENV === 'development') {
                                 logger.warn('⚠️ useSessionsData - data es un objeto sin array de sesiones:', {
-                                    dataKeys: Object.keys(resp.data),
-                                    dataType: typeof resp.data,
-                                    isEmpty: Object.keys(resp.data).length === 0
+                                    dataKeys: Object.keys(dataObj),
+                                    dataType: typeof respTyped.data,
+                                    isEmpty: Object.keys(dataObj).length === 0
                                 });
                             }
                             sessionsArray = [];
@@ -730,23 +733,22 @@ export function useSessionsData(options?: {
 
                     data = {
                         sessions: sessionsArray,
-                        pagination: resp.pagination || null
+                        pagination: respTyped.pagination ?? null
                     };
 
                     if (process.env.NODE_ENV === 'development') {
                         logger.info('✅ useSessionsData - Sesiones extraídas:', {
                             count: sessionsArray.length,
-                            sample: sessionsArray.slice(0, 3).map((s: any) => ({
-                                id: s.id || s.sessionId,
-                                vehicleId: s.vehicleId,
-                                startTime: s.startTime
-                            }))
+                            sample: sessionsArray.slice(0, 3).map((s: unknown) => {
+                                const item = s as Record<string, unknown>;
+                                return { id: item.id ?? item.sessionId, vehicleId: item.vehicleId, startTime: item.startTime };
+                            })
                         });
                     }
                 } else {
                     logger.warn('⚠️ useSessionsData - Respuesta sin success:', {
-                        success: resp.success,
-                        hasData: !!resp.data
+                        success: respTyped.success,
+                        hasData: !!respTyped.data
                     });
                     data = {
                         sessions: [],
@@ -755,10 +757,11 @@ export function useSessionsData(options?: {
                 }
             } else {
                 // Respuesta sin campo success
-                data = response as unknown as { sessions: any[]; pagination: any };
-                if (!Array.isArray(data.sessions)) {
-                    data.sessions = [];
-                }
+                const raw = response as { sessions?: unknown[]; pagination?: unknown };
+                data = {
+                    sessions: Array.isArray(raw.sessions) ? raw.sessions : [],
+                    pagination: raw.pagination ?? null
+                };
                 if (process.env.NODE_ENV === 'development') {
                     logger.info('✅ useSessionsData - Respuesta directa (sin success):', {
                         hasSessions: !!data.sessions,
@@ -808,7 +811,7 @@ export function useSessionsData(options?: {
         if (typeof query.data === 'object') {
             // Buscar cualquier propiedad que sea un array y tenga objetos con estructura de sesión
             for (const key in query.data) {
-                const value = (query.data as any)[key];
+                const value = (query.data as Record<string, unknown>)[key];
                 if (Array.isArray(value) && value.length > 0) {
                     // Verificar si parece ser un array de sesiones (tiene id o sessionId)
                     const firstItem = value[0];
@@ -857,7 +860,7 @@ export function useTimeDistribution(options?: {
     const apiQuery = getApiQuery();
 
     // Construir parámetros de query
-    const queryParams: Record<string, any> = {
+    const queryParams: Record<string, unknown> = {
         organizationId: user?.organizationId,
         ...(apiQuery.startDate || apiQuery.from ? { from: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { to: apiQuery.endDate || apiQuery.to } : {})
@@ -868,7 +871,7 @@ export function useTimeDistribution(options?: {
     if (filters.vehicles && filters.vehicles.length > 0) {
         vehicleIdsToUse = filters.vehicles;
     } else if (selectedFireStation && vehicles.length > 0) {
-        vehicleIdsToUse = vehicles.map((v: any) => v.id);
+        vehicleIdsToUse = vehicles.map((v: { id?: string }) => v.id).filter((id): id is string => !!id);
     }
 
     if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
@@ -897,16 +900,14 @@ export function useTimeDistribution(options?: {
             const response = await apiService.get(`/api/operational-keys/estados-summary?${params.toString()}`);
 
             // Extraer datos de la respuesta
-            let data: any;
-            if ((response as any).success !== undefined) {
-                const resp = response as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    data = resp.data;
-                } else {
-                    throw new Error('Invalid response format');
-                }
+            const resp = response as { success?: boolean; data?: { timeDistribution?: unknown[] } };
+            let data: { timeDistribution?: unknown[] };
+            if (resp.success !== undefined && resp.success && resp.data) {
+                data = resp.data;
+            } else if (resp.success === undefined) {
+                data = (response as { timeDistribution?: unknown[] }) ?? { timeDistribution: [] };
             } else {
-                data = response as unknown as any;
+                throw new Error('Invalid response format');
             }
 
             return {
@@ -944,7 +945,7 @@ export function useSessionsRanking(options?: {
     const limit = options?.limit || 10;
 
     // Construir parámetros de query
-    const queryParams: Record<string, any> = {
+    const queryParams: Record<string, unknown> = {
         organizationId: user?.organizationId,
         metric: String(metric),
         limit: String(limit),
@@ -977,30 +978,32 @@ export function useSessionsRanking(options?: {
             const response = await apiService.get(`/api/sessions/ranking?${params.toString()}`);
 
             // Extraer datos de la respuesta
-            let data: any;
-            if ((response as any).success !== undefined) {
-                const resp = response as unknown as { success: boolean; data: any };
-                if (resp.success && resp.data) {
-                    const root: any = resp as any;
-                    data = (root.data && root.data.data) ? root.data.data : resp.data;
-                } else {
-                    throw new Error('Invalid response format');
-                }
+            const resp = response as { success?: boolean; data?: Record<string, unknown> };
+            let data: Record<string, unknown>;
+            if (resp.success !== undefined && resp.success && resp.data) {
+                const nested = resp.data.data as Record<string, unknown> | undefined;
+                data = (nested && nested.ranking) ? nested : resp.data;
+            } else if (resp.success === undefined) {
+                data = (response as Record<string, unknown>) ?? {};
             } else {
-                data = response as unknown as any;
+                throw new Error('Invalid response format');
             }
 
-            const rankingData = data?.ranking || data?.data?.ranking || [];
+            const raw = data?.ranking ?? (data?.data as Record<string, unknown>)?.ranking;
+            const rankingData = Array.isArray(raw) ? raw : [];
 
             // Adaptar formato del ranking
-            const adaptedRanking = rankingData.map((session: any) => ({
-                ...session,
-                isDaily: false,
-                sessionDate: session.startTime ? new Date(session.startTime).toISOString().split('T')[0] : undefined,
-                sessionId: session.sessionId || session.id,
-                vehicleName: session.vehicleName || 'Vehículo',
-                vehicleId: session.vehicleId
-            }));
+            const adaptedRanking = rankingData.map((session: unknown) => {
+                const s = session as Record<string, unknown>;
+                return {
+                    ...s,
+                    isDaily: false,
+                    sessionDate: s.startTime ? new Date(String(s.startTime)).toISOString().split('T')[0] : undefined,
+                    sessionId: s.sessionId ?? s.id,
+                    vehicleName: s.vehicleName ?? 'Vehículo',
+                    vehicleId: s.vehicleId
+                };
+            });
 
             return {
                 ranking: adaptedRanking,
@@ -1275,7 +1278,7 @@ export function useSessionRoute(options?: {
             }
 
             // Endpoint legacy (compatibilidad)
-            const response = await apiService.get<any>(`/api/session-route/${sessionId}`);
+            const response = await apiService.get<{ success?: boolean; data?: unknown }>(`/api/session-route/${sessionId}`);
 
             if (response.success && response.data) {
                 return response.data;
@@ -1418,7 +1421,7 @@ export function useStabilityDataForSession(options?: {
                     lat: number;
                     lon: number;
                     type: string;
-                    details: any;
+                    details: Record<string, unknown>;
                 }>;
             }>(url);
 
@@ -1540,7 +1543,7 @@ export function useDailyReport(options?: {
                 date
             });
 
-            const response = await apiService.get<any>(`/api/sessions/daily-report?${params.toString()}`, {
+            const response = await apiService.get<{ success?: boolean; data?: { missions?: unknown[] } }>(`/api/sessions/daily-report?${params.toString()}`, {
                 timeout: 120000 // 2 minutos
             });
 

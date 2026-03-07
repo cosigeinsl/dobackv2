@@ -1,6 +1,6 @@
 import React from 'react';
 import { cn } from '../../utils/cn';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface AlertProps extends React.HTMLAttributes<HTMLDivElement> {
     variant?: 'default' | 'destructive';

@@ -41,7 +41,7 @@ const severityColor = (severity: string): string => {
     }
 };
 
-const getHeatmapColor = (intensity: number): string => {
+const _getHeatmapColor = (intensity: number): string => {
     if (intensity > 0.8) return '#dc2626';
     if (intensity > 0.6) return '#ea580c';
     if (intensity > 0.4) return '#d97706';

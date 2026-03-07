@@ -94,30 +94,30 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const summaryQuery = useQuery({
         queryKey: ['training', 'session', sessionId],
-        queryFn: () => fetchSessionSummary(sessionId!, token!),
+        queryFn: () => fetchSessionSummary(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,
     });
 
     const auditQuery = useQuery({
         queryKey: ['training', 'session', sessionId, 'audit'],
-        queryFn: () => fetchAuditLog(sessionId!, token!),
+        queryFn: () => fetchAuditLog(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token && fetchAudit,
         staleTime: 30 * 1000,
     });
 
     const eventsQuery = useQuery({
         queryKey: ['training', 'session', sessionId, 'events'],
-        queryFn: () => fetchSessionEvents(sessionId!, token!),
+        queryFn: () => fetchSessionEvents(sessionId ?? '', token ?? ''),
         enabled: !!sessionId && !!token,
         staleTime: 30 * 1000,
     });
 
     const invalidateMutation = useMutation({
         mutationFn: async ({ reason, confirm }: { reason: string; confirm: string }) => {
-            const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_INVALIDATE(sessionId!), {
+            const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_INVALIDATE(sessionId ?? ''), {
                 method: 'POST',
-                headers: { ...createTrainingAuthHeaders(token!), 'Content-Type': 'application/json' },
+                headers: { ...createTrainingAuthHeaders(token ?? ''), 'Content-Type': 'application/json' },
                 body: JSON.stringify({ reason, confirm }),
             });
             if (!res.ok) {
@@ -133,9 +133,9 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const reprocessMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_REPROCESS(sessionId!), {
+            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_REPROCESS(sessionId ?? ''), {
                 method: 'POST',
-                headers: createTrainingAuthHeaders(token!),
+                headers: createTrainingAuthHeaders(token ?? ''),
             });
             if (!res.ok) throw new Error('Error al reprocesar');
         },
@@ -146,9 +146,9 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const validateMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_VALIDATE(sessionId!), {
+            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_VALIDATE(sessionId ?? ''), {
                 method: 'POST',
-                headers: createTrainingAuthHeaders(token!),
+                headers: createTrainingAuthHeaders(token ?? ''),
             });
             if (!res.ok) {
                 const data = await res.json();

@@ -77,7 +77,7 @@ interface StabilityData {
     riskLevel: string;
 }
 
-interface Session {
+interface _Session {
     id: string;
     vehicleId: string;
     startTime: string;
@@ -125,13 +125,13 @@ interface StabilitySessionResponse {
     };
 }
 
-export const useStabilityData = (vehicleId: string | null, sessionId: string | null) => {
+export const useStabilityData = (vehicleId: string | null, _sessionId: string | null) => {
     const [stabilityData, setStabilityData] = useState<StabilityDataPoint[]>([]);
     const [gpsData, setGpsData] = useState<GPSData[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [criticalEvents, setCriticalEvents] = useState<any[]>([]);
-    const [acknowledgedEvents, setAcknowledgedEvents] = useState<any[]>([]);
+    const [acknowledgedEvents, _setAcknowledgedEvents] = useState<any[]>([]);
 
     const loadSessionData = useCallback(async (sessionId: string) => {
         if (!vehicleId || !sessionId) {

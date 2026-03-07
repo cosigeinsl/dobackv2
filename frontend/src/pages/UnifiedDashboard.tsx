@@ -137,9 +137,10 @@ const UnifiedDashboard: React.FC = () => {
             const hasRequiredPermission = routeConfig.permission
                 ? hasPermission(routeConfig.permission)
                 : false;
-            const hasFallbackPermission = routeConfig.fallbackPermission
-                ? hasPermission(routeConfig.fallbackPermission)
-                : false;
+            const hasFallbackPermission = (() => {
+                const fp = 'fallbackPermission' in routeConfig ? (routeConfig as { fallbackPermission?: Permission }).fallbackPermission : undefined;
+                return fp ? hasPermission(fp) : false;
+            })();
 
             logger.info('Verificando permisos para ruta', {
                 currentPath,
@@ -147,7 +148,6 @@ const UnifiedDashboard: React.FC = () => {
                 hasRequiredPermission,
                 hasFallbackPermission,
                 permission: routeConfig.permission,
-                fallbackPermission: routeConfig.fallbackPermission,
                 isManager: isManager(),
                 isAdmin: isAdmin()
             });
@@ -179,7 +179,7 @@ const UnifiedDashboard: React.FC = () => {
                 }
 
                 // Para managers: display index = tabIndex - 1 (salvo 0). Tendencias (tabIndex 6) → display 5.
-                adjustedTabIndex = routeConfig.tabIndex > 0 ? routeConfig.tabIndex - 1 : 0;
+                adjustedTabIndex = (routeConfig.tabIndex > 0 ? routeConfig.tabIndex - 1 : 0) as 0 | 1 | 2 | 3 | 4 | 5 | 6;
             }
 
             logger.info('Permisos OK, estableciendo tab', {
@@ -189,7 +189,7 @@ const UnifiedDashboard: React.FC = () => {
                 isManager: isManager()
             });
 
-            setActiveTab(adjustedTabIndex);
+            setActiveTab(adjustedTabIndex as 0 | 1 | 2 | 3 | 4 | 5 | 6);
             return;
         }
 
@@ -198,6 +198,7 @@ const UnifiedDashboard: React.FC = () => {
         if (tabFromUrl) {
             const tabIndex = parseInt(tabFromUrl, 10);
             if (!isNaN(tabIndex) && tabIndex >= 0 && tabIndex <= 7) {
+                const validTabIndex = tabIndex as 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7;
                 // Validar permisos para tabs accedidos por query params
                 if (tabIndex === 1 && !isAdmin()) {
                     // Tab 1 (Estados & Tiempos) solo para ADMIN
@@ -211,7 +212,7 @@ const UnifiedDashboard: React.FC = () => {
                     setActiveTab(0);
                     return;
                 }
-                setActiveTab(tabIndex);
+                setActiveTab(validTabIndex);
                 return;
             }
         }
@@ -235,9 +236,10 @@ const UnifiedDashboard: React.FC = () => {
             const hasRequiredPermission = routeConfig.permission
                 ? hasPermission(routeConfig.permission)
                 : false;
-            const hasFallbackPermission = routeConfig.fallbackPermission
-                ? hasPermission(routeConfig.fallbackPermission)
-                : false;
+            const hasFallbackPermission = (() => {
+                const fp = 'fallbackPermission' in routeConfig ? (routeConfig as { fallbackPermission?: Permission }).fallbackPermission : undefined;
+                return fp ? hasPermission(fp) : false;
+            })();
 
             if (!hasRequiredPermission && !hasFallbackPermission) {
                 // Sin permisos: no cambiar de tab
@@ -285,7 +287,7 @@ const UnifiedDashboard: React.FC = () => {
     return (
         <FilteredPageWrapper showFilters={shouldShowFilters}>
             <DashboardErrorBoundary>
-                <div className="w-full min-h-0 bg-slate-50 p-0 m-0">
+                <div className="w-full min-h-0 bg-slate-50 pt-1 px-0 pb-0 m-0">
                     {/* ✅ Pestañas eliminadas: la navegación principal ya gestiona las secciones.
                          Las TabPanel siguen funcionando por rutas (DASHBOARD_ROUTES). */}
 

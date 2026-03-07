@@ -13,6 +13,8 @@ import { MapIcon } from '@heroicons/react/24/outline';
 import Button from '@mui/material/Button';
 import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 import { useQuery } from '@tanstack/react-query';
 import React, { useEffect, useMemo, useState } from 'react';
 import { toast } from 'react-hot-toast';
@@ -61,7 +63,10 @@ interface SessionsSimpleViewProps {
 }
 
 export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMode = false }) => {
-    const { user } = useAuth();
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
+    const { user: _user } = useAuth();
     const { filters, vehicles } = useGlobalFilters();
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
     const [page, setPage] = useState(1);
@@ -197,6 +202,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
         gcTime: 5 * 60 * 1000
     });
 
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessions derived from query
     const sessions = enabled ? (sessionsData?.sessions ?? []) : [];
     const paginationTotal = enabled ? (sessionsData?.paginationTotal ?? 0) : 0;
 
@@ -395,6 +401,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
         };
 
         loadRouteData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- sessions derived; selectedSessionId sufficient
     }, [selectedSessionId, sessions]);
 
     // Registrar función de exportación PDF para GlobalFiltersBar
@@ -503,11 +510,12 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
         // Aplicar ordenamiento
         const sorted = [...filtered].sort((a, b) => {
             switch (sortBy) {
-                case 'duration':
+                case 'duration': {
                     // Ordenar por duración (convertir HH:MM a minutos)
                     const aDuration = a.duration.split(':').reduce((acc, val, idx) => acc + (idx === 0 ? parseInt(val) * 60 : parseInt(val)), 0);
                     const bDuration = b.duration.split(':').reduce((acc, val, idx) => acc + (idx === 0 ? parseInt(val) * 60 : parseInt(val)), 0);
                     return bDuration - aDuration; // Mayor a menor
+                }
                 case 'distance':
                     return b.distance - a.distance; // Mayor a menor
                 case 'stability':
@@ -590,7 +598,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                 <button
                                     key={session.id}
                                     onClick={() => setSelectedSessionId(session.id)}
-                                    className={`px-3 py-1 rounded-lg text-sm cursor-pointer transition-all ${selectedSessionId === session.id
+                                    className={`px-3 py-2.5 min-h-[44px] rounded-lg text-sm cursor-pointer transition-all ${selectedSessionId === session.id
                                         ? 'bg-blue-600 text-white font-semibold shadow-md'
                                         : 'bg-white text-slate-700 border border-slate-300 hover:bg-slate-50'
                                         }`}
@@ -759,7 +767,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>
                                 <FixedSizeList
-                                    height={600}
+                                    height={listHeight}
                                     itemCount={sessionsToDisplay.length}
                                     itemSize={138}
                                     width="100%"
@@ -922,7 +930,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                         variant="outlined"
                                         disabled={page <= 1 || sessionsLoading}
                                         onClick={() => setPage(p => Math.max(1, p - 1))}
-                                        sx={{ fontSize: '0.75rem', textTransform: 'none' }}
+                                        sx={{ fontSize: '0.75rem', textTransform: 'none', minHeight: 44 }}
                                     >
                                         Anterior
                                     </Button>
@@ -931,7 +939,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                         variant="outlined"
                                         disabled={page * SESSIONS_PAGE_LIMIT >= paginationTotal || sessionsLoading}
                                         onClick={() => setPage(p => p + 1)}
-                                        sx={{ fontSize: '0.75rem', textTransform: 'none' }}
+                                        sx={{ fontSize: '0.75rem', textTransform: 'none', minHeight: 44 }}
                                     >
                                         Siguiente
                                     </Button>

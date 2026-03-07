@@ -37,7 +37,7 @@ export interface Event {
     tipo: EventType;
     isPredefined: boolean;
     autoEvaluate?: boolean;
-    conditions: any[];
+    conditions: EventCondition[];
     vehicles: string[];
     vehicle?: string;
     vehicleName?: string;
@@ -55,7 +55,7 @@ export interface EventFormData {
     tipo: EventType;
     isPredefined: boolean;
     autoEvaluate: boolean;
-    conditions: any[];
+    conditions: EventCondition[];
     vehicles: string[];
 }
 
@@ -77,7 +77,7 @@ export interface CreateEventDTO {
     tipo: EventType;
     isPredefined: boolean;
     autoEvaluate: boolean;
-    conditions: any[];
+    conditions: EventCondition[];
     vehicles: string[];
     severity?: EventSeverity;
 }

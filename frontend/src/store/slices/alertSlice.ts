@@ -1,6 +1,6 @@
 import { createAsyncThunk, createSlice, PayloadAction } from '@reduxjs/toolkit';
 import { alertService, type Alert } from '../../services/alert.service';
-import { t } from "../../i18n";
+import { t as _t } from "../../i18n";
 
 interface AlertState {
     alerts: Alert[];

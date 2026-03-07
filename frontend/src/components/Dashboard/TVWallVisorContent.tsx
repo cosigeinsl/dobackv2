@@ -33,7 +33,7 @@ export const TVWallVisorContent: React.FC = () => {
         primaryVehicleId={selectedVehicleId}
         primaryDate={selectedDay}
         comparisonSessionId={null}
-        onComparisonSelect={() => { }}
+        onComparisonSelect={() => { /* noop */ }}
       />
     </div>
   );

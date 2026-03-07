@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { getAllZones } from '../services/zones';
 
 export function useZones(token: string) {
-    const [zones, setZones] = useState<any[]>([]);
+    const [zones, setZones] = useState<Record<string, unknown>[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -12,8 +12,8 @@ export function useZones(token: string) {
         try {
             const data = await getAllZones(token);
             setZones(data);
-        } catch (err: any) {
-            setError(err.message || 'Error al obtener zonas');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al obtener zonas');
         } finally {
             setLoading(false);
         }

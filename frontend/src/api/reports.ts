@@ -34,7 +34,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo generar el reporte');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error generando reporte', { error, module, options, filters });
             throw error;
@@ -52,7 +54,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo obtener el estado del reporte');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo estado del reporte', { error, jobId });
             throw error;
@@ -111,7 +115,7 @@ export class ReportsAPI {
                 responseType: 'blob'
             });
 
-            return (response as any) as Blob;
+            return response as unknown as Blob;
         } catch (error) {
             logger.error('Error descargando reporte', { error, jobId });
             throw error;
@@ -147,7 +151,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo crear la plantilla');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error creando plantilla de reporte', { error, template });
             throw error;
@@ -165,7 +171,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo actualizar la plantilla');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error actualizando plantilla de reporte', { error, templateId, template });
             throw error;
@@ -217,7 +225,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo crear el reporte programado');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error creando reporte programado', { error, schedule });
             throw error;
@@ -235,7 +245,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo actualizar el reporte programado');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error actualizando reporte programado', { error, scheduleId, schedule });
             throw error;
@@ -269,7 +281,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo obtener el estado de la cola');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo estado de la cola', { error });
             throw error;
@@ -293,7 +307,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudieron obtener los datos comparativos');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo datos comparativos', { error, orgIds, filters });
             throw error;
@@ -317,7 +333,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudieron obtener los datos de telemetría');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo datos de telemetría', { error, sessionId, options });
             throw error;
@@ -341,7 +359,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudieron obtener los datos de estabilidad');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo datos de estabilidad', { error, sessionId, options });
             throw error;
@@ -365,7 +385,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudieron obtener los datos del panel');
             }
 
-            return response.data!;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data;
         } catch (error) {
             logger.error('Error obteniendo datos del panel', { error, filters, options });
             throw error;
@@ -377,7 +399,7 @@ export class ReportsAPI {
      */
     static async generateAIAnalysis(
         module: string,
-        data: any,
+        data: Record<string, unknown>,
         prompt?: string
     ): Promise<{
         summary: string;
@@ -405,7 +427,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo generar el análisis IA');
             }
 
-            return response.data! as any;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data as { summary: string; insights: Array<{ type: string; title: string; description: string; confidence: number }>; recommendations: Array<{ priority: string; action: string; impact: string; effort: string }> };
         } catch (error) {
             logger.error('Error generando análisis IA', { error, module, data, prompt });
             throw error;
@@ -436,7 +460,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo obtener el historial de reportes');
             }
 
-            return response.data! as any;
+            const data = response.data;
+            if (data === undefined) throw new Error('No se recibieron datos del servidor');
+            return data as { reports: ReportJobDTO[]; total: number; hasMore: boolean };
         } catch (error) {
             logger.error('Error obteniendo historial de reportes', { error, filters });
             throw error;

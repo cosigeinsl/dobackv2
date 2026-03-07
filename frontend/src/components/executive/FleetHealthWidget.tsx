@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { TrendingUp, TrendingDown, Minus, Truck, Clock, CheckCircle } from 'lucide-react';
+import { TrendingUp, TrendingDown, Minus, Truck, Clock as _Clock, CheckCircle as _CheckCircle } from 'lucide-react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 

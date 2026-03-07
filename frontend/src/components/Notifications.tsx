@@ -177,7 +177,7 @@ export const PersistentNotification: React.FC<PersistentNotificationProps> = ({
 
 // Hook para manejar notificaciones de API
 export const useApiNotifications = () => {
-    const { success, error, warning, info } = useNotifications();
+    const { success, error: showError, warning, info } = useNotifications();
 
     const handleApiSuccess = useCallback((message: string, data?: any) => {
         success(message);
@@ -186,23 +186,24 @@ export const useApiNotifications = () => {
         }
     }, [success]);
 
-    const handleApiError = useCallback((error: any, fallbackMessage?: string) => {
+    const handleApiError = useCallback((err: unknown, fallbackMessage?: string) => {
         let message = fallbackMessage || 'Error inesperado';
 
-        if (error?.response?.data?.error) {
-            message = error.response.data.error;
-        } else if (error?.message) {
-            message = error.message;
-        } else if (typeof error === 'string') {
-            message = error;
+        if (err && typeof err === 'object' && 'response' in err) {
+            const res = (err as { response?: { data?: { error?: string } } }).response;
+            if (res?.data?.error) message = res.data.error;
+        } else if (err && typeof err === 'object' && 'message' in err && typeof (err as { message: unknown }).message === 'string') {
+            message = (err as { message: string }).message;
+        } else if (typeof err === 'string') {
+            message = err;
         }
 
-        error(message);
+        showError(message);
 
         if (process.env.NODE_ENV === 'development') {
-            logger.error('API Error:', error);
+            logger.error('API Error:', err);
         }
-    }, [error]);
+    }, [showError]);
 
     const handleApiWarning = useCallback((message: string, data?: any) => {
         warning(message);

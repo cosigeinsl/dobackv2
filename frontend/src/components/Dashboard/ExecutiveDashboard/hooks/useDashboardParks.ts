@@ -115,6 +115,7 @@ export const useDashboardParks = () => {
         } finally {
             setLoading(false);
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- anonymize stable; mount-only load
     }, []);
 
     /**

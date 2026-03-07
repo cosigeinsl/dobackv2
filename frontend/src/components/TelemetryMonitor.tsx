@@ -57,7 +57,7 @@ export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId })
     const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
     const dispatch = useDispatch();
 
-    const checkThresholds = (data: TelemetryMonitorSnapshot) => {
+    const _checkThresholds = (data: TelemetryMonitorSnapshot) => {
         const newAlerts: Alert[] = [];
         const speed = data.speed ?? 0;
         const rollAngle = data.roll_angle ?? 0;

@@ -87,7 +87,7 @@ const RouteAnalysis: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [timeRange, setTimeRange] = useState<'week' | 'month' | 'quarter'>('month');
-    const [selectedRoute, setSelectedRoute] = useState<string>('all');
+    const [_selectedRoute, setSelectedRoute] = useState<string>('all');
 
     const [routes, setRoutes] = useState<RouteData[]>([]);
     const [bottlenecks, setBottlenecks] = useState<BottleneckArea[]>([]);
@@ -103,7 +103,7 @@ const RouteAnalysis: React.FC = () => {
         setTimeRange(event.target.value);
     };
 
-    const handleRouteChange = (event: any) => {
+    const _handleRouteChange = (event: any) => {
         setSelectedRoute(event.target.value);
     };
 

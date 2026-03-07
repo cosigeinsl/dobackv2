@@ -6,7 +6,7 @@ export const useAdminData = () => {
     const queryClient = useQueryClient();
 
     // Gestión de usuarios
-    const useUsers = (filters: any = {}) => {
+    const useUsers = (filters: Record<string, unknown> = {}) => {
         return useQuery({
             queryKey: ['admin-users', filters],
             queryFn: () => AdminAPI.getUsers(filters),
@@ -27,7 +27,7 @@ export const useAdminData = () => {
 
     const useCreateUser = () => {
         return useMutation({
-            mutationFn: (userData: any) => AdminAPI.createUser(userData),
+            mutationFn: (userData: Record<string, unknown>) => AdminAPI.createUser(userData),
             onSuccess: (data) => {
                 logger.info('Usuario creado exitosamente', { userId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['admin-users'] });
@@ -40,7 +40,7 @@ export const useAdminData = () => {
 
     const useUpdateUser = () => {
         return useMutation({
-            mutationFn: ({ userId, userData }: { userId: string; userData: any }) =>
+            mutationFn: ({ userId, userData }: { userId: string; userData: Record<string, unknown> }) =>
                 AdminAPI.updateUser(userId, userData),
             onSuccess: (data, { userId }) => {
                 logger.info('Usuario actualizado exitosamente', { userId });
@@ -88,7 +88,7 @@ export const useAdminData = () => {
 
     const useUpdateOrganization = () => {
         return useMutation({
-            mutationFn: ({ orgId, orgData }: { orgId: string; orgData: any }) =>
+            mutationFn: ({ orgId, orgData }: { orgId: string; orgData: Record<string, unknown> }) =>
                 AdminAPI.updateOrganization(orgId, orgData),
             onSuccess: (data, { orgId }) => {
                 logger.info('Organización actualizada exitosamente', { orgId });
@@ -113,7 +113,7 @@ export const useAdminData = () => {
 
     const useCreateApiKey = () => {
         return useMutation({
-            mutationFn: (apiKeyData: any) => AdminAPI.createApiKey(apiKeyData),
+            mutationFn: (apiKeyData: Record<string, unknown>) => AdminAPI.createApiKey(apiKeyData),
             onSuccess: (data) => {
                 logger.info('API key creada exitosamente', { apiKeyId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['admin-api-keys'] });
@@ -126,7 +126,7 @@ export const useAdminData = () => {
 
     const useUpdateApiKey = () => {
         return useMutation({
-            mutationFn: ({ apiKeyId, apiKeyData }: { apiKeyId: string; apiKeyData: any }) =>
+            mutationFn: ({ apiKeyId, apiKeyData }: { apiKeyId: string; apiKeyData: Record<string, unknown> }) =>
                 AdminAPI.updateApiKey(apiKeyId, apiKeyData),
             onSuccess: (data, { apiKeyId }) => {
                 logger.info('API key actualizada exitosamente', { apiKeyId });
@@ -163,7 +163,7 @@ export const useAdminData = () => {
 
     const useUpdateFeatureFlag = () => {
         return useMutation({
-            mutationFn: ({ flagId, flagData }: { flagId: string; flagData: any }) =>
+            mutationFn: ({ flagId, flagData }: { flagId: string; flagData: Record<string, unknown> }) =>
                 AdminAPI.updateFeatureFlag(flagId, flagData),
             onSuccess: (data, { flagId }) => {
                 logger.info('Feature flag actualizado exitosamente', { flagId });
@@ -187,7 +187,7 @@ export const useAdminData = () => {
 
     const useUpdateSecuritySettings = () => {
         return useMutation({
-            mutationFn: (settings: any) => AdminAPI.updateSecuritySettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateSecuritySettings(settings),
             onSuccess: (data) => {
                 logger.info('Configuración de seguridad actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['admin-security-settings'] });
@@ -199,7 +199,7 @@ export const useAdminData = () => {
     };
 
     // Eventos de seguridad
-    const useSecurityEvents = (filters: any = {}) => {
+    const useSecurityEvents = (filters: Record<string, unknown> = {}) => {
         return useQuery({
             queryKey: ['admin-security-events', filters],
             queryFn: () => AdminAPI.getSecurityEvents(filters),
@@ -223,7 +223,7 @@ export const useAdminData = () => {
     };
 
     // Logs de auditoría
-    const useAuditLogs = (filters: any = {}) => {
+    const useAuditLogs = (filters: Record<string, unknown> = {}) => {
         return useQuery({
             queryKey: ['admin-audit-logs', filters],
             queryFn: () => AdminAPI.getAuditLogs(filters),
@@ -254,7 +254,7 @@ export const useAdminData = () => {
 
     const useUpdateAdminSettings = () => {
         return useMutation({
-            mutationFn: (settings: any) => AdminAPI.updateAdminSettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateAdminSettings(settings),
             onSuccess: (data) => {
                 logger.info('Configuración de administración actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['admin-settings'] });

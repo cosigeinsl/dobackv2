@@ -15,7 +15,7 @@ const randomNormal = (mean: number, stdDev: number): number => {
 };
 
 // Función para generar un valor con tendencia y ruido
-const generateTrendValue = (time: number, baseValue: number, amplitude: number, noiseAmplitude: number, frequency = 0.1) => {
+const _generateTrendValue = (time: number, baseValue: number, amplitude: number, noiseAmplitude: number, frequency = 0.1) => {
     // En autopista, los cambios son muy sutiles
     const slowTrend = Math.sin(time * frequency * 0.1) * amplitude * 0.3;
     const microVariation = Math.sin(time * frequency) * amplitude * 0.1;
@@ -83,7 +83,7 @@ const perlinNoise = (() => {
 })();
 
 // Función para generar eventos aleatorios pero coherentes
-const generateTrafficEvent = (time: number, phase: string) => {
+const _generateTrafficEvent = (time: number, phase: string) => {
     // Usar ruido Perlin para generar eventos más naturales
     const noise = perlinNoise(time * 0.01);
     const hourOfDay = (time / 3600) % 24;
@@ -112,7 +112,7 @@ const generateTrafficEvent = (time: number, phase: string) => {
     const eventRoll = (noise + 1) / 2; // Normalizar a 0-1
     if (eventRoll < eventProb) {
         let cumProb = 0;
-        for (const [type, data] of Object.entries(events)) {
+        for (const [_type, data] of Object.entries(events)) {
             cumProb += data.prob;
             if (eventRoll / eventProb < cumProb) {
                 return data.speedMod;
@@ -142,7 +142,7 @@ const simulateTrafficLight = (time: number, phase: string, progress: number): { 
     const distanceInCity = cityProgress * 8000; // ~8km en ciudad
 
     // Usar un offset basado en la posición para variar la distancia entre semáforos
-    const baseDistance = TRAFFIC_CONSTANTS.CITY.SEMAFORO.DISTANCIA_MAX;
+    const _baseDistance = TRAFFIC_CONSTANTS.CITY.SEMAFORO.DISTANCIA_MAX;
     const variacion = TRAFFIC_CONSTANTS.CITY.SEMAFORO.DISTANCIA_MAX - TRAFFIC_CONSTANTS.CITY.SEMAFORO.DISTANCIA_MIN;
     const semaforoDistance = TRAFFIC_CONSTANTS.CITY.SEMAFORO.DISTANCIA_MIN + Math.sin(distanceInCity * 0.1) * variacion;
 
@@ -205,8 +205,7 @@ const simulateTraffic = (_time: number, phase: string, _progress: number): { spe
     return { speed: variation, isJammed: false };
 };
 
-// Función para simular comportamiento del conductor
-// @ts-expect-error - unused but kept for future use
+// Función para simular comportamiento del conductor (reservada para uso futuro)
 const _simulateDriverBehavior = (_time: number, phase: string, isJammed: boolean, isStopped: boolean): number => {
     if (isStopped) return -999; // Parada completa
     if (isJammed) return randomNormal(-5, 1);
@@ -229,8 +228,7 @@ const _simulateDriverBehavior = (_time: number, phase: string, isJammed: boolean
     }
 };
 
-// Función para generar velocidad según la fase
-// @ts-expect-error - unused but kept for future use
+// Función para generar velocidad según la fase (reservada para uso futuro)
 const _getTargetSpeedForPhase = (phase: string, time: number, progress: number): number => {
     let baseSpeed = 0;
     let currentSpeed = 0;
@@ -298,8 +296,7 @@ const _getTargetSpeedForPhase = (phase: string, time: number, progress: number):
     return Math.max(0, currentSpeed);
 };
 
-// Función para generar valores según la fase y el estado del vehículo
-// @ts-expect-error - unused but kept for future use
+// Función para generar valores según la fase y el estado del vehículo (reservada para uso futuro)
 const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) => {
     const baseParams = {
         rollAmplitude: 0,
@@ -367,8 +364,7 @@ const _getPhaseParameters = (phase: string, speed: number, isStopped: boolean) =
     }
 };
 
-// Función para generar velocidad base con patrón realista de autopista
-// @ts-expect-error - unused but kept for future use
+// Función para generar velocidad base con patrón realista de autopista (reservada para uso futuro)
 const _baseSpeed = (time: number): number => {
     const hourInSeconds = time / 3600;
     // Velocidad base de autopista (90-130 km/h)
@@ -388,8 +384,7 @@ const _baseSpeed = (time: number): number => {
     return Math.max(0, Math.min(130, baseSpeed + trafficVariation + eventVariation + jamVariation));
 };
 
-// Función para calcular la próxima parada en ciudad
-// @ts-expect-error - unused but kept for future use
+// Función para calcular la próxima parada en ciudad (reservada para uso futuro)
 const _calculateNextStop = (currentPosition: number, phase: string): number => {
     if (!phase.includes('city')) return Infinity;
 

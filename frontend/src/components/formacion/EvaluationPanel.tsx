@@ -125,9 +125,11 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
 
     // Tipo para la respuesta del timeline (puede venir en data o en raíz según backend)
     const timelinePayload = (timelineData as { data?: { stabilityEvents?: unknown[]; timeline?: unknown[]; speedViolations?: unknown[] }; stabilityEvents?: unknown[]; timeline?: unknown[]; speedViolations?: unknown[] } | null) ?? null;
+    /* eslint-disable react-hooks/exhaustive-deps -- timelineStabilityEvents/Points/SpeedViolations derived from timelinePayload */
     const timelineStabilityEvents = timelinePayload?.stabilityEvents ?? timelinePayload?.data?.stabilityEvents ?? [];
     const timelinePoints = timelinePayload?.timeline ?? timelinePayload?.data?.timeline ?? [];
     const timelineSpeedViolations = timelinePayload?.speedViolations ?? timelinePayload?.data?.speedViolations ?? [];
+    /* eslint-enable react-hooks/exhaustive-deps */
 
     // Calcular métricas
     const metrics = useMemo(() => {
@@ -158,6 +160,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
             totalPoints: timeline.length,
             duration: lastPoint != null && firstPoint != null ? Math.round((lastPoint - firstPoint) / 60000) : 0
         };
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- timelineStabilityEvents/Points/SpeedViolations derived from timelinePayload
     }, [timelinePayload, timelineStabilityEvents, timelinePoints, timelineSpeedViolations]);
 
     // Agregar anotación
@@ -391,6 +394,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
                                         edge="end"
                                         size="small"
                                         onClick={() => handleDeleteAnnotation(annotation.id)}
+                                        sx={{ minWidth: 44, minHeight: 44 }}
                                     >
                                         <DeleteIcon fontSize="small" />
                                     </IconButton>
@@ -412,6 +416,7 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
                     variant="outlined"
                     startIcon={<ExportIcon />}
                     onClick={handleExport}
+                    sx={{ minHeight: 44 }}
                 >
                     Exportar Evaluación
                 </Button>

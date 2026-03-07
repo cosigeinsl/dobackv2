@@ -76,6 +76,7 @@ interface FileInfo {
 interface DebugMetrics {
     timestamp: string;
     vehicleId: string;
+    siSeries?: Array<{ tMs: number; si: number | null }>;
     date: string;
     duration_ms: number;
     resumenBomberos?: {
@@ -416,13 +417,13 @@ const DebugDailyAnalysis: React.FC = () => {
         setResults(null);
     }, [files]);
 
-    const { getRootProps, getInputProps, isDragActive } = useDropzone({
+    const { getRootProps: _getRootProps, getInputProps: _getInputProps, isDragActive: _isDragActive } = useDropzone({
         onDrop,
         accept: { 'text/plain': ['.txt'] },
         multiple: true
     });
 
-    const removeFile = (type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO') => {
+    const _removeFile = (type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO') => {
         setFiles(prev => prev.filter(f => f.type !== type));
     };
 
@@ -477,7 +478,7 @@ const DebugDailyAnalysis: React.FC = () => {
         }
     }, [files, geocodificar]);
 
-    const formatBytes = (bytes: number) => {
+    const _formatBytes = (bytes: number) => {
         if (bytes === 0) return '0 Bytes';
         const k = 1024;
         const sizes = ['Bytes', 'KB', 'MB', 'GB'];

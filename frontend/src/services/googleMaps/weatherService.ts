@@ -76,12 +76,12 @@ class GoogleWeatherService extends GoogleMapsServiceBase {
             // Parsear respuesta (estructura puede variar según versión API)
             return this.parseWeatherResponse(response, lat, lng);
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             // Si Weather API no está disponible, retornar null
             logger.warn('Weather API: No disponible o no habilitada', {
                 lat,
                 lng,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return null;
         }
@@ -128,11 +128,11 @@ class GoogleWeatherService extends GoogleMapsServiceBase {
                 pressure: response.main?.pressure,
             };
             
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('OpenWeather: Error', {
                 lat,
                 lng,
-                error: error.message,
+                error: (error as { message?: string }).message,
             });
             return null;
         }
@@ -245,7 +245,7 @@ class GoogleWeatherService extends GoogleMapsServiceBase {
      * Helpers
      */
     
-    private parseWeatherResponse(response: any, lat: number, lng: number): WeatherCondition {
+    private parseWeatherResponse(response: Record<string, unknown>, lat: number, lng: number): WeatherCondition {
         // Estructura puede variar según versión de Google Weather API
         // Esta es una implementación de referencia
         return {

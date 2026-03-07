@@ -49,7 +49,7 @@ interface RealTimeDataProps {
 
 const RealTimeData: React.FC<RealTimeDataProps> = ({ session }) => {
     // Datos simulados para compatibilidad con TelemetrySession
-    const latestCANData = {
+    const _latestCANData = {
         timestamp: session.startTime,
         engineRPM: 0,
         vehicleSpeed: 0,
@@ -63,7 +63,7 @@ const RealTimeData: React.FC<RealTimeDataProps> = ({ session }) => {
         espActive: false
     };
 
-    const latestGPSData = {
+    const _latestGPSData = {
         timestamp: session.startTime,
         latitude: 0,
         longitude: 0,
@@ -74,7 +74,7 @@ const RealTimeData: React.FC<RealTimeDataProps> = ({ session }) => {
         accuracy: 0
     };
 
-    const formatValue = (value: number, unit = '') => {
+    const _formatValue = (value: number, unit = '') => {
         return `${value.toFixed(1)}${unit}`;
     };
 

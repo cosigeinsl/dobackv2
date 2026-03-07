@@ -1,4 +1,4 @@
-import { apiService } from './api';
+import { apiService as _apiService } from './api';
 import { logger } from '../utils/logger';
 import { API_CONFIG } from '../config/api';
 import { authService } from './auth';

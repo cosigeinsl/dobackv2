@@ -7,7 +7,7 @@ interface DashboardStats {
     activeVehicles: number;
     totalAlerts: number;
     activeAlerts: number;
-    recentEvents?: any[];
+    recentEvents?: unknown[];
 }
 
 export const useDashboardStats = () => {
@@ -51,14 +51,15 @@ export const useDashboardStats = () => {
             } else {
                 throw new Error('Error al cargar estadísticas del dashboard');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             // No mostrar error si fue cancelado (AbortError o CanceledError)
-            if (err?.name === 'AbortError' || err?.name === 'CanceledError' || err?.code === 'ERR_CANCELED') {
+            const errObj = err as { name?: string; code?: string; message?: string };
+            if (errObj?.name === 'AbortError' || errObj?.name === 'CanceledError' || errObj?.code === 'ERR_CANCELED') {
                 logger.debug('Petición de dashboard stats cancelada');
                 return;
             }
 
-            const errorMessage = err instanceof Error ? err.message : 'Error al cargar estadísticas';
+            const errorMessage = err instanceof Error ? err.message : (errObj?.message || 'Error al cargar estadísticas');
             setError(errorMessage);
             logger.error('Error al cargar estadísticas del dashboard:', err);
             setRetryCount(prev => prev + 1);

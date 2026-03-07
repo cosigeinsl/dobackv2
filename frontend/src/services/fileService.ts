@@ -1,7 +1,7 @@
 import { del, get, post } from './api';
 import { logger } from '../utils/logger';
 
-interface ApiResponse<T> {
+interface _ApiResponse<T> {
     ok: boolean;
     data: T;
     error?: string;
@@ -33,7 +33,8 @@ export class FileService {
 
     public async loadData<T>(filename: string): Promise<T> {
         try {
-            return await get<T>(`${this.basePath}/${filename}`);
+            const res = await get<T>(`${this.basePath}/${filename}`);
+            return (res as { data: T }).data;
         } catch (error) {
             logger.error(`Error loading data from ${filename}:`, error);
             throw new Error(`Failed to load data from ${filename}`);

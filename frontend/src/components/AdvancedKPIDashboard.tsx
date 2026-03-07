@@ -20,7 +20,7 @@ import Paper from '@mui/material/Paper';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 // import { styled } from '@mui/material/styles'; // Removido para evitar errores
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 
 // Tipos de datos
 interface KPICard {
@@ -114,7 +114,7 @@ const StatusChip = ({ status, $status, ...props }: { status?: string; $status?: 
 ); };
 
 // Función para obtener el color del tema
-function getThemeColor(color: string, theme: { palette: Record<string, { main: string }> }) {
+function _getThemeColor(color: string, theme: { palette: Record<string, { main: string }> }) {
     switch (color) {
         case 'success': return theme.palette.success.main;
         case 'warning': return theme.palette.warning.main;
@@ -168,7 +168,7 @@ export const AdvancedKPIDashboard: React.FC<AdvancedKPIDashboardProps> = ({
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const fetchKPIData = async () => {
+    const fetchKPIData = useCallback(async () => {
         if (!vehicleId) return;
 
         setLoading(true);
@@ -198,13 +198,13 @@ export const AdvancedKPIDashboard: React.FC<AdvancedKPIDashboardProps> = ({
         } finally {
             setLoading(false);
         }
-    };
+    }, [vehicleId, date]);
 
     useEffect(() => {
         fetchKPIData();
-    }, [vehicleId, date]);
+    }, [fetchKPIData]);
 
-    const renderKPICard = (card: KPICard, index: number) => (
+    const renderKPICard = (card: KPICard, _index: number) => (
         <Grid item xs={12} sm={6} md={4} lg={3} key={card.title}>
             <KPICard $status={card.status}>
                 <CardContent>

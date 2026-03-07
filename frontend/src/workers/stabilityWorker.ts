@@ -31,8 +31,7 @@ interface StabilityDataPoint {
     accmag: number;
 }
 
-// @ts-expect-error: Web Worker global scope
-self.onmessage = (ev: MessageEvent) => {
+addEventListener('message', (ev: MessageEvent) => {
     const { measurements } = ev.data as { measurements: Measurement[] };
 
     const MAX_POINTS = 10000;
@@ -65,5 +64,5 @@ self.onmessage = (ev: MessageEvent) => {
         };
     });
 
-    self.postMessage(transformed);
-}; 
+    postMessage(transformed);
+}); 

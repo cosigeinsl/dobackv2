@@ -54,7 +54,7 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
     const [isInitializing, setIsInitializing] = useState(true);
     const [isReady, setIsReady] = useState(false);
     const [errors, setErrors] = useState<{ stats?: string | null; emergency?: string | null }>({});
-    const [retryCount, setRetryCount] = useState(0);
+    const [_retryCount, setRetryCount] = useState(0);
 
     // Referencias para control de timers y abort controllers
     const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -67,7 +67,7 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
     const {
         vehicles,
         stats: dashboardStats,
-        loading: emergencyLoading,
+        loading: _emergencyLoading,
         error: emergencyError,
         loadDashboardData
     } = useEmergencyDashboard();

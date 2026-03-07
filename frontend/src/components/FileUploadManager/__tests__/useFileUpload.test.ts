@@ -21,7 +21,7 @@ describe('useFileUpload', () => {
         const { result } = renderHook(() => useFileUpload());
 
         const validFile = new File(['content'], 'ESTABILIDAD_DOBACK023_20250930.txt', { type: 'text/plain' });
-        const invalidFile = new File(['content'], 'archivo_invalido.txt', { type: 'text/plain' });
+        const _invalidFile = new File(['content'], 'archivo_invalido.txt', { type: 'text/plain' });
 
         const validEvent = {
             target: { files: [validFile] }

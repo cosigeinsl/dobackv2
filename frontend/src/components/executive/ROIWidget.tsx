@@ -7,7 +7,7 @@ interface ROIWidgetProps {
   organizationId: string;
 }
 
-const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
+const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId: _organizationId }) => {
   const [roi, setRoi] = useState<any>(null);
   const [loading, setLoading] = useState(true);
 
@@ -67,7 +67,7 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId }) => {
     } finally {
       setLoading(false);
     }
-  }, [organizationId]);
+  }, []);
 
   useEffect(() => {
     loadROI();

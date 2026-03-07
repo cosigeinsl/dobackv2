@@ -42,7 +42,7 @@ export const usePanelData = () => {
     };
 
     // Query para eventos en tiempo real
-    const useRealtimeEvents = (limit: number = 50) => {
+    const useRealtimeEvents = (limit = 50) => {
         return useQuery({
             queryKey: ['panel', 'realtime', limit],
             queryFn: () => PanelAPI.getRealtimeEvents(limit),

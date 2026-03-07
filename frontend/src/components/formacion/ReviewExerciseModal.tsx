@@ -92,7 +92,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
     exerciseId,
     onSuccess
 }) => {
-    const { user } = useAuth();
+    const { user: _user } = useAuth();
     const [exercise, setExercise] = useState<ExerciseData | null>(null);
     const [comparison, setComparison] = useState<ComparisonData | null>(null);
     const [loading, setLoading] = useState(true);
@@ -112,6 +112,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
         if (open && exerciseId) {
             loadExerciseData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadExerciseData stable; open/exerciseId triggers
     }, [open, exerciseId]);
 
     const loadExerciseData = async () => {

@@ -1,14 +1,14 @@
-import {
-  StabilitySession,
-  StabilitySessionDTO,
-  StabilityThreshold,
-  StabilityThresholdDTO,
-  mapSessionDTOToSession,
-  mapThresholdDTOToThreshold
-} from '../types';
+import type { StabilityThresholds } from '../types/domain';
+import type { StabilitySession, StabilitySessionDTO } from '../types/stability';
 import { DatabaseStabilityData, StabilityDataPoint } from '../types/stability';
 import { mapDatabaseArrayToStabilityDataPoints } from '../utils/stabilityDataMapper';
 import { get, post, put } from './index';
+
+type StabilityThreshold = StabilityThresholds;
+type StabilityThresholdDTO = StabilityThresholds;
+
+const mapSessionDTOToSession = (dto: StabilitySessionDTO): StabilitySession => dto as StabilitySession;
+const mapThresholdDTOToThreshold = (dto: StabilityThresholdDTO): StabilityThreshold => dto as StabilityThreshold;
 
 export const stabilityService = {
   getCurrent: async (vehicleId: string): Promise<StabilitySession> => {
@@ -16,7 +16,7 @@ export const stabilityService = {
     if (!response.success) {
       throw new Error(response.message || 'Error al obtener la sesión actual');
     }
-    return mapSessionDTOToSession(response.data);
+    return mapSessionDTOToSession((response as { data: StabilitySessionDTO }).data);
   },
 
   getHistory: async (vehicleId: string, startDate: Date, endDate: Date): Promise<StabilitySession[]> => {
@@ -26,7 +26,7 @@ export const stabilityService = {
     if (!response.success) {
       throw new Error(response.message || 'Error al obtener el historial');
     }
-    return response.data.map(mapSessionDTOToSession);
+    return ((response as { data: StabilitySessionDTO[] }).data).map(mapSessionDTOToSession);
   },
 
   getSessionData: async (sessionId: string): Promise<StabilityDataPoint[]> => {
@@ -49,7 +49,8 @@ export const stabilityService = {
       throw new Error('No se encontraron mediciones para esta sesión');
     }
 
-    return mapDatabaseArrayToStabilityDataPoints(response.data.data.measurements);
+    const measurements = (response as { data: { data: { measurements: unknown[] } } }).data?.data?.measurements ?? [];
+    return mapDatabaseArrayToStabilityDataPoints(measurements as Parameters<typeof mapDatabaseArrayToStabilityDataPoints>[0]);
   },
 
   getThresholds: async (vehicleId: string): Promise<StabilityThreshold> => {
@@ -57,7 +58,7 @@ export const stabilityService = {
     if (!response.success) {
       throw new Error(response.message || 'Error al obtener los umbrales');
     }
-    return mapThresholdDTOToThreshold(response.data);
+    return mapThresholdDTOToThreshold((response as { data: StabilityThresholdDTO }).data);
   },
 
   updateThresholds: async (vehicleId: string, data: Partial<StabilityThreshold>): Promise<StabilityThreshold> => {
@@ -65,7 +66,7 @@ export const stabilityService = {
     if (!response.success) {
       throw new Error(response.message || 'Error al actualizar los umbrales');
     }
-    return mapThresholdDTOToThreshold(response.data);
+    return mapThresholdDTOToThreshold((response as { data: StabilityThresholdDTO }).data);
   },
 
   analyze: async (data: Partial<StabilitySessionDTO>): Promise<StabilitySession> => {
@@ -73,7 +74,7 @@ export const stabilityService = {
     if (!response.success) {
       throw new Error(response.message || 'Error al analizar la sesión');
     }
-    return mapSessionDTOToSession(response.data);
+    return mapSessionDTOToSession((response as { data: StabilitySessionDTO }).data);
   },
 
   compareSession: async (sessionId: string, comparisonId: string): Promise<{
@@ -101,19 +102,20 @@ export const stabilityService = {
       throw new Error(response.message || 'Error al comparar las sesiones');
     }
 
+    const data = (response as { data: { primary: StabilitySessionDTO; comparison: StabilitySessionDTO; analysis: { stabilityDifference: number; riskLevelChange: string; significantEvents: string[]; recommendations: string[] } } }).data;
     return {
-      primary: mapSessionDTOToSession(response.data.primary),
-      comparison: mapSessionDTOToSession(response.data.comparison),
-      analysis: response.data.analysis
+      primary: mapSessionDTOToSession(data.primary),
+      comparison: mapSessionDTOToSession(data.comparison),
+      analysis: data.analysis
     };
   },
 
   // Reprocesar eventos con datos CAN
-  reprocessEvents: async (sessionId: string): Promise<any> => {
+  reprocessEvents: async (sessionId: string): Promise<unknown> => {
     const response = await post(`/api/stability/events/${sessionId}/reprocess`);
     if (!response.success) {
       throw new Error(response.message || 'Error al reprocesar eventos');
     }
-    return response.data;
+    return (response as { data: unknown }).data;
   }
-}; 
+};

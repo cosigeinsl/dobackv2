@@ -14,12 +14,12 @@ const unwrap = <T>(r: ApiResponse<T>): T => r.data;
 
 export const alertService = {
     getAll: async (): Promise<Alert[]> => {
-        const res = await get<ApiResponse<Alert[]>>('/alerts');
+        const res = await get<Alert[]>('/alerts');
         return unwrap(res);
     },
 
     getById: async (id: string): Promise<Alert> => {
-        const res = await get<ApiResponse<Alert>>(`/alerts/${id}`);
+        const res = await get<Alert>(`/alerts/${id}`);
         return unwrap(res);
     },
 

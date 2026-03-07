@@ -19,7 +19,7 @@ export interface LogEntryDTO {
         stack?: string;
         code?: string;
     };
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
     tags?: string[];
 }
 
@@ -82,7 +82,7 @@ export interface HealthCheckDTO {
     message?: string;
     duration?: number; // milliseconds
     lastCheck: string;
-    details?: Record<string, any>;
+    details?: Record<string, unknown>;
 }
 
 export interface SystemHealthDTO {
@@ -118,7 +118,7 @@ export interface AlertDTO {
     acknowledgedAt?: string;
     labels?: Record<string, string>;
     annotations?: Record<string, string>;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface TestResultDTO {
@@ -146,7 +146,7 @@ export interface TestResultDTO {
         message: string;
         stack?: string;
     }>;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface TestSuiteDTO {
@@ -176,7 +176,7 @@ export interface TestSuiteDTO {
         arch: string;
         memory: number;
     };
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface PerformanceMetricsDTO {
@@ -286,7 +286,7 @@ export interface ObservabilitySettings {
         enabled: boolean;
         channels: Array<{
             type: 'email' | 'slack' | 'webhook';
-            config: Record<string, any>;
+            config: Record<string, unknown>;
         }>;
         rules: Array<{
             name: string;
@@ -302,7 +302,7 @@ export interface ObservabilitySettings {
         checks: Array<{
             name: string;
             type: 'http' | 'database' | 'redis' | 'external';
-            config: Record<string, any>;
+            config: Record<string, unknown>;
             enabled: boolean;
         }>;
     };
@@ -347,6 +347,6 @@ export interface ObservabilityRealtimeEvent {
         message?: string;
         value?: number;
         status?: string;
-        details?: any;
+        details?: unknown;
     };
 }

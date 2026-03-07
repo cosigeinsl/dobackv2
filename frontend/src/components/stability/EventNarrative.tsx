@@ -68,7 +68,7 @@ export function EventNarrative({
     rotativo,
     episodeStartTs,
     episodeEndTs,
-    siMinTs,
+    siMinTs: _siMinTs,
     mode = 'full'
 }: EventNarrativeProps) {
     
@@ -209,7 +209,7 @@ function getFullNarrative(data: EventNarrativeData): string {
 function getMainDescription(
     type: string,
     turnDirection?: string,
-    severity?: string
+    _severity?: string
 ): string {
     const types = type.split(',').map(t => t.trim());
     const primaryType = types[0];

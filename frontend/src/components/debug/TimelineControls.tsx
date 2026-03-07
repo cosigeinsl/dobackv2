@@ -49,14 +49,14 @@ export const TimelineControls: React.FC<TimelineControlsProps> = ({
     playSpeed,
     playMode,
     pauseOnEvents,
-    highlightMode,
+    highlightMode: _highlightMode,
     onPlayPause,
     onStepBack,
     onStepForward,
     onSpeedChange,
     onModeChange,
     onPauseOnEventsChange,
-    onHighlightModeChange,
+    onHighlightModeChange: _onHighlightModeChange,
     onJumpToNextEvent
 }) => {
     const muiTheme = useMuiTheme();

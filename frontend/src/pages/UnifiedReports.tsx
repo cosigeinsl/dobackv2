@@ -141,6 +141,7 @@ const UnifiedReports: React.FC = () => {
     useEffect(() => {
         // Usar datos mock por ahora
         setReports(mockReports);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mockReports constant
     }, []);
 
     // Plantillas de reportes basadas en las pestañas del dashboard ejecutivo
@@ -356,6 +357,7 @@ const UnifiedReports: React.FC = () => {
     useEffect(() => {
         // Usar datos mock por ahora
         setReports(mockReports);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mockReports constant
     }, [page, rowsPerPage]);
 
 
@@ -382,6 +384,7 @@ const UnifiedReports: React.FC = () => {
         }
 
         return filtered;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- reportTemplates constant
     }, [reports, searchTerm, statusFilter, categoryFilter]);
 
     const handleTabChange = (_event: React.SyntheticEvent, newValue: number) => {

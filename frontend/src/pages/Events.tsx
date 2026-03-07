@@ -59,7 +59,7 @@ const Events = () => {
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
     const [isAddModalVisible, setIsAddModalVisible] = useState(false);
-    const [newEvent, setNewEvent] = useState({
+    const [_newEvent, _setNewEvent] = useState({
         type: '',
         vehicleId: '',
         location: '',
@@ -102,7 +102,7 @@ const Events = () => {
         setSearchTerm(event.target.value.toLowerCase());
     };
 
-    const handleTypeFilter = (event: React.MouseEvent<HTMLElement>, newTypes: string[]) => {
+    const _handleTypeFilter = (event: React.MouseEvent<HTMLElement>, newTypes: string[]) => {
         setSelectedTypes(newTypes);
     };
 

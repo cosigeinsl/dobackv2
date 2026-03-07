@@ -16,7 +16,7 @@ export interface SimulatedEvent {
     };
 }
 
-const EVENT_TYPES = [
+const _EVENT_TYPES = [
     'vuelco',
     'deriva',
     'bache',
@@ -93,8 +93,8 @@ export const useSimulatedEvents = (telemetryData: TelemetryData[] | null) => {
 
             return {
                 tipos: eventTypes,
-                lat: point.lat,
-                lon: point.lon,
+                lat: (point as { latitude?: number; longitude?: number }).latitude ?? 0,
+                lon: (point as { latitude?: number; longitude?: number }).longitude ?? 0,
                 timestamp: point.timestamp,
                 valores: generateEventValues(eventTypes)
             };

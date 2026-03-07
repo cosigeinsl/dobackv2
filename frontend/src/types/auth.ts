@@ -74,7 +74,7 @@ export interface AuthContextType extends AuthState {
   refreshProfile: () => Promise<User | null>;
   hasRole: (role: UserRole) => boolean;
   isAdmin: () => boolean;
-  switchRole: (newRole: string) => Promise<{ success: boolean; message: string; data?: any }>;
+  switchRole: (newRole: string) => Promise<{ success: boolean; message: string; data?: unknown }>;
 }
 
 export interface BackendResponse<T> {

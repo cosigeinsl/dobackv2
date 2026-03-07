@@ -163,6 +163,7 @@ export function useOptimizedDataFetching<T>({
             setIsLoading(false);
             abortControllerRef.current = null;
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cacheKey in dependencies
     }, [
         enabled,
         user,

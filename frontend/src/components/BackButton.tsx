@@ -3,7 +3,7 @@ import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-const BackButton: React.FC<{ sx?: any }> = ({ sx }) => {
+const BackButton: React.FC<{ sx?: any; label?: string }> = ({ sx, label = 'Volver' }) => {
     const navigate = useNavigate();
 
     const handleBack = () => {
@@ -15,7 +15,7 @@ const BackButton: React.FC<{ sx?: any }> = ({ sx }) => {
     };
 
     return (
-        <Tooltip title="Volver">
+        <Tooltip title={label}>
             <IconButton onClick={handleBack} sx={sx} aria-label="Volver">
                 <ArrowBackIcon />
             </IconButton>

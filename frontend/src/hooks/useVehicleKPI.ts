@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { apiService } from '../services/api';
 
-export function useVehicleKPI(vehicleId: string, token: string, date?: string) {
-    const [kpi, setKpi] = useState<any>(null);
+export function useVehicleKPI(vehicleId: string, _token: string, _date?: string) {
+    const [kpi, setKpi] = useState<unknown>(null);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -13,8 +13,8 @@ export function useVehicleKPI(vehicleId: string, token: string, date?: string) {
             // Usar el endpoint real del backend Node
             const response = await apiService.get(`/api/api/dashboard/metrics/vehicles/${vehicleId}`);
             setKpi(response);
-        } catch (err: any) {
-            setError(err.message || 'Error al obtener KPIs');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al obtener KPIs');
         } finally {
             setLoading(false);
         }

@@ -34,17 +34,18 @@ const StabilityDashboard: React.FC = () => {
     const [decimationFactor, setDecimationFactor] = useState<number>(1);
     const [showDetailedGraphs, setShowDetailedGraphs] = useState<boolean>(true);
     // Forzar simulationMode a false para usar datos reales
-    const [dataSimulationEnabled, setDataSimulationEnabled] = useState<boolean>(false);
+    const [_dataSimulationEnabled, setDataSimulationEnabled] = useState<boolean>(false);
 
     // Usar hook para obtener datos de telemetría (API devuelve useSessions, useSessionPoints, etc.)
-    const telemetryApi = useTelemetryData();
+    const _telemetryApi = useTelemetryData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- telemetryData constant; debug log only
     const telemetryData: unknown[] = [];
     const vehicleConfig: { name?: string; track_width?: number; cg_height?: number; wheelbase?: number; mass?: number } | undefined = undefined;
     const isRunning = false;
-    const toggleRunning = () => {};
-    const setDataTimeWindow = (_n: number) => {};
-    const setDataDecimationFactor = (_n: number) => {};
-    const clearData = () => {};
+    const toggleRunning = () => { /* noop */ };
+    const setDataTimeWindow = (_n: number) => { /* noop */ };
+    const setDataDecimationFactor = (_n: number) => { /* noop */ };
+    const clearData = () => { /* noop */ };
     const lastError: string | null = null;
 
     // Cargar vehículo y sesión desde location

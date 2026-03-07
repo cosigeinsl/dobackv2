@@ -114,6 +114,7 @@ const DailyIngestionSummary: React.FC = () => {
             setAutoFindData(true);
             loadData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadData/summary stable; user triggers
     }, [user]);
 
     // Recargar cuando cambia la fecha seleccionada manualmente (no cuando se cambia programáticamente)
@@ -125,6 +126,7 @@ const DailyIngestionSummary: React.FC = () => {
         if (isAdmin || (isManager && isAllowedEmail) && summary && !autoFindData) {
             loadData();
         }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- loadData/summary/autoFindData stable; selectedDate triggers
     }, [selectedDate]);
 
     const loadData = async () => {
@@ -197,7 +199,7 @@ const DailyIngestionSummary: React.FC = () => {
         setExpandedVehicles(newExpanded);
     };
 
-    const getVehicleStatusColor = (vehicle: VehicleSummary) => {
+    const _getVehicleStatusColor = (vehicle: VehicleSummary) => {
         if (vehicle.successfulSessions > 0 && vehicle.failedUploads === 0 && vehicle.missingFiles.length === 0) {
             return 'success'; // Todo bien
         } else if (vehicle.failedUploads > 0 || vehicle.missingFiles.length > 0) {

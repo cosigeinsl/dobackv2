@@ -59,7 +59,7 @@ export async function captureMethod1_BackendStaticAPI(
  */
 export async function captureMethod2_DomToImage(
     routePoints: RoutePoint[],
-    events: EventPoint[] = [],
+    _events: EventPoint[] = [],
     options: CaptureOptions = {}
 ): Promise<string | null> {
     try {
@@ -247,7 +247,7 @@ export async function captureMethod3_TileBased(
         const map = options.leafletMap;
         const canvasWidth = options.width || 1200;
         const canvasHeight = options.height || 800;
-        const padding = options.padding || 50;
+        const _padding = options.padding || 50;
 
         // Asegurar que el mapa esté ajustado
         const bounds = L.latLngBounds(
@@ -373,7 +373,7 @@ export async function captureMethod3_TileBased(
  */
 export async function captureMethod4_SimplifiedPoints(
     routePoints: RoutePoint[],
-    events: EventPoint[] = [],
+    _events: EventPoint[] = [],
     options: CaptureOptions = {}
 ): Promise<string | null> {
     try {
@@ -495,7 +495,7 @@ export async function captureMethod5_BackendPuppeteer(
  */
 export async function captureMethod6_Html2CanvasOptimized(
     routePoints: RoutePoint[],
-    events: EventPoint[] = [],
+    _events: EventPoint[] = [],
     options: CaptureOptions = {}
 ): Promise<string | null> {
     try {

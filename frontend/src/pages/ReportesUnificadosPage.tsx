@@ -297,6 +297,7 @@ const ReportesUnificadosPage: React.FC = () => {
     // Cargar datos iniciales
     useEffect(() => {
         loadInitialData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- mount-only init
     }, []);
 
     const loadInitialData = async () => {
@@ -337,9 +338,9 @@ const ReportesUnificadosPage: React.FC = () => {
         try {
             const response = await apiService.get('/api/automated-reports/config');
             if (response.data) {
-                const configData = response.data;
+                const configData = response.data as { automatedReportsEnabled?: boolean; automatedReportsFrequency?: string; automatedReportsRecipients?: string[] };
                 setEnabled(configData.automatedReportsEnabled || false);
-                setFrequency(configData.automatedReportsFrequency || 'weekly');
+                setFrequency((configData.automatedReportsFrequency || 'weekly') as 'weekly' | 'monthly');
                 setRecipients(configData.automatedReportsRecipients?.join(', ') || '');
             }
         } catch (error) {
@@ -545,7 +546,7 @@ const ReportesUnificadosPage: React.FC = () => {
             const response = await apiService.post('/api/automated-reports/templates', templateData);
 
             if (response.data) {
-                setAutomatedTemplates(prev => [...prev, response.data]);
+                setAutomatedTemplates(prev => [...prev, response.data as AutomatedTemplate]);
                 setShowAutoTemplateDialog(false);
                 setNewTemplateForm({
                     name: '',

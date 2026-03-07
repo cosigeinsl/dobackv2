@@ -3,8 +3,10 @@ import {
     StabilityApiResponse,
     StabilityComparisonDTO,
     StabilityComparisonParams,
+    StabilityEventDTO,
     StabilityExportOptions,
     StabilityFilters,
+    StabilityMetrics,
     StabilitySessionDTO,
     StabilitySessionParams
 } from '../types/stability';
@@ -53,9 +55,9 @@ export class StabilityAPI {
     }
 
     // Obtener eventos de una sesión
-    static async getSessionEvents(sessionId: string, filters?: StabilityFilters): Promise<any[]> {
+    static async getSessionEvents(sessionId: string, filters?: StabilityFilters): Promise<StabilityEventDTO[]> {
         try {
-            const response = await apiService.get<StabilityApiResponse<any[]>>(
+            const response = await apiService.get<StabilityApiResponse<StabilityEventDTO[]>>(
                 `/api/stability/sessions/${sessionId}/events`,
                 { params: filters }
             );
@@ -95,9 +97,9 @@ export class StabilityAPI {
     }
 
     // Obtener métricas de estabilidad
-    static async getStabilityMetrics(filters: StabilityFilters = {}): Promise<any> {
+    static async getStabilityMetrics(filters: StabilityFilters = {}): Promise<StabilityMetrics> {
         try {
-            const response = await apiService.get<StabilityApiResponse<any>>(
+            const response = await apiService.get<StabilityApiResponse<StabilityMetrics>>(
                 '/api/stability/metrics',
                 { params: filters }
             );
@@ -114,9 +116,9 @@ export class StabilityAPI {
     }
 
     // Obtener estadísticas de estabilidad
-    static async getStabilityStats(filters: StabilityFilters = {}): Promise<any> {
+    static async getStabilityStats(filters: StabilityFilters = {}): Promise<Record<string, unknown>> {
         try {
-            const response = await apiService.get<StabilityApiResponse<any>>(
+            const response = await apiService.get<StabilityApiResponse<Record<string, unknown>>>(
                 '/api/stability/stats',
                 { params: filters }
             );
@@ -207,9 +209,9 @@ export class StabilityAPI {
     }
 
     // Obtener vehículos con datos de estabilidad
-    static async getVehiclesWithStability(): Promise<any[]> {
+    static async getVehiclesWithStability(): Promise<{ id: string; name?: string; [key: string]: unknown }[]> {
         try {
-            const response = await apiService.get<StabilityApiResponse<any[]>>(
+            const response = await apiService.get<StabilityApiResponse<{ id: string; name?: string; [key: string]: unknown }[]>>(
                 '/api/stability/vehicles'
             );
 
@@ -225,9 +227,9 @@ export class StabilityAPI {
     }
 
     // Obtener datos en tiempo real de una sesión
-    static async getRealtimeData(sessionId: string): Promise<any> {
+    static async getRealtimeData(sessionId: string): Promise<Record<string, unknown>> {
         try {
-            const response = await apiService.get<StabilityApiResponse<any>>(
+            const response = await apiService.get<StabilityApiResponse<Record<string, unknown>>>(
                 `/api/stability/sessions/${sessionId}/realtime`
             );
 
@@ -243,7 +245,7 @@ export class StabilityAPI {
     }
 
     // Suscribirse a eventos en tiempo real
-    static subscribeToRealtimeEvents(sessionId: string, callback: (event: any) => void): () => void {
+    static subscribeToRealtimeEvents(sessionId: string, _callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real
         logger.info('Suscribiéndose a eventos en tiempo real', { sessionId });
 

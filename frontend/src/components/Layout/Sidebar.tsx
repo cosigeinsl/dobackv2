@@ -6,8 +6,8 @@ const { Sider } = Layout;
 
 const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
-  const navigate = useNavigate();
-  const location = useLocation();
+  const _navigate = useNavigate();
+  const _location = useLocation();
 
   // --- ELIMINADO: Todo el contenido del Sidebar de navegación global ---
   // Este archivo ya no debe contener lógica de navegación global.

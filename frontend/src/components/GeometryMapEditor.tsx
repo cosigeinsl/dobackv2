@@ -18,7 +18,7 @@ interface GeometryMapEditorProps {
     disabled?: boolean;
 }
 
-const DEFAULT_CENTER: LatLngExpression = [40.4168, -3.7038]; // Madrid
+const _DEFAULT_CENTER: LatLngExpression = [40.4168, -3.7038]; // Madrid
 const DEFAULT_RADIUS = 100;
 
 const DraggableMarker: React.FC<{

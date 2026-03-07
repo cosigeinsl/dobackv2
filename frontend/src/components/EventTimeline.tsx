@@ -63,6 +63,7 @@ export const EventTimeline: React.FC<EventTimelineProps> = ({
                 color
             };
         });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- getEventColor stable; events is primary input
     }, [events]);
 
     // Filtrar eventos por rango visible
@@ -181,7 +182,7 @@ export const EventTimeline: React.FC<EventTimelineProps> = ({
                 )}
 
                 {/* Eventos en timeline */}
-                {visibleEvents.map((event, index) => {
+                {visibleEvents.map((event, _index) => {
                     const eventId = `${event.lat}-${event.lon}-${event.timestamp}`;
                     const isSelected = selectedEventId === eventId;
 

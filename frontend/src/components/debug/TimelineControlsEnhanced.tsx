@@ -46,14 +46,14 @@ export const TimelineControlsEnhanced: React.FC<TimelineControlsEnhancedProps> =
     playSpeed,
     playMode,
     pauseOnEvents,
-    highlightMode,
+    highlightMode: _highlightMode,
     onPlayPause,
     onStepBack,
     onStepForward,
     onSpeedChange,
     onModeChange,
     onPauseOnEventsChange,
-    onHighlightModeChange,
+    onHighlightModeChange: _onHighlightModeChange,
     onJumpToNextEvent
 }) => {
     return (

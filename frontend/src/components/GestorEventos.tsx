@@ -9,7 +9,7 @@ import { t } from "../i18n";
 const GestorEventos: React.FC = () => {
     const [events, setEvents] = useState<Event[]>([]);
     const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
+    const [, setError] = useState<string | null>(null);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
     const [showForm, setShowForm] = useState(false);
@@ -25,7 +25,7 @@ const GestorEventos: React.FC = () => {
         vehicles: [],
         conditions: []
     });
-    const [isModalOpen, setIsModalOpen] = useState(false);
+    const [_isModalOpen, setIsModalOpen] = useState(false);
 
     useEffect(() => {
         loadEvents();

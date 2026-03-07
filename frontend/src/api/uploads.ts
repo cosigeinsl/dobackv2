@@ -1,5 +1,6 @@
 import { apiService } from '../services/api';
 import {
+    FilePattern,
     UploadApiResponse,
     UploadBatchDTO,
     UploadBatchParams,
@@ -232,9 +233,9 @@ export class UploadsAPI {
     }
 
     // Obtener patrones de archivo
-    static async getFilePatterns(): Promise<any[]> {
+    static async getFilePatterns(): Promise<FilePattern[]> {
         try {
-            const response = await apiService.get<UploadApiResponse<any[]>>(
+            const response = await apiService.get<UploadApiResponse<FilePattern[]>>(
                 '/api/uploads/patterns'
             );
 
@@ -250,9 +251,9 @@ export class UploadsAPI {
     }
 
     // Crear patrón de archivo
-    static async createFilePattern(pattern: any): Promise<any> {
+    static async createFilePattern(pattern: Partial<FilePattern>): Promise<FilePattern> {
         try {
-            const response = await apiService.post<UploadApiResponse<any>>(
+            const response = await apiService.post<UploadApiResponse<FilePattern>>(
                 '/api/uploads/patterns',
                 pattern
             );
@@ -273,9 +274,9 @@ export class UploadsAPI {
     }
 
     // Actualizar patrón de archivo
-    static async updateFilePattern(patternId: string, pattern: any): Promise<any> {
+    static async updateFilePattern(patternId: string, pattern: Partial<FilePattern>): Promise<FilePattern> {
         try {
-            const response = await apiService.put<UploadApiResponse<any>>(
+            const response = await apiService.put<UploadApiResponse<FilePattern>>(
                 `/api/uploads/patterns/${patternId}`,
                 pattern
             );
@@ -312,7 +313,7 @@ export class UploadsAPI {
     }
 
     // Asistente para crear vehículo
-    static async getVehicleCreationAssistant(filename: string, content?: any): Promise<VehicleCreationAssistant> {
+    static async getVehicleCreationAssistant(filename: string, content?: string | Record<string, unknown>): Promise<VehicleCreationAssistant> {
         try {
             const response = await apiService.post<UploadApiResponse<VehicleCreationAssistant>>(
                 '/api/uploads/vehicle-assistant',
@@ -335,9 +336,9 @@ export class UploadsAPI {
     }
 
     // Crear vehículo desde asistente
-    static async createVehicleFromAssistant(assistant: VehicleCreationAssistant): Promise<any> {
+    static async createVehicleFromAssistant(assistant: VehicleCreationAssistant): Promise<{ id: string; [key: string]: unknown }> {
         try {
-            const response = await apiService.post<UploadApiResponse<any>>(
+            const response = await apiService.post<UploadApiResponse<{ id: string; [key: string]: unknown }>>(
                 '/api/uploads/vehicle-assistant/create',
                 assistant
             );
@@ -358,7 +359,7 @@ export class UploadsAPI {
     }
 
     // Probar conexión FTP
-    static async testFTPConnection(config: any): Promise<{ success: boolean; message: string }> {
+    static async testFTPConnection(config: Record<string, unknown>): Promise<{ success: boolean; message: string }> {
         try {
             const response = await apiService.post<UploadApiResponse<{ success: boolean; message: string }>>(
                 '/api/uploads/test-ftp',
@@ -381,9 +382,9 @@ export class UploadsAPI {
     }
 
     // Escanear directorio local
-    static async scanLocalDirectory(directory: string): Promise<any[]> {
+    static async scanLocalDirectory(directory: string): Promise<{ path: string; name: string; size?: number }[]> {
         try {
-            const response = await apiService.post<UploadApiResponse<any[]>>(
+            const response = await apiService.post<UploadApiResponse<{ path: string; name: string; size?: number }[]>>(
                 '/api/uploads/scan-local',
                 { directory }
             );
@@ -400,7 +401,7 @@ export class UploadsAPI {
     }
 
     // Suscribirse a eventos en tiempo real
-    static subscribeToUploadEvents(callback: (event: any) => void): () => void {
+    static subscribeToUploadEvents(_callback: (event: unknown) => void): () => void {
         // TODO: Implementar WebSocket para eventos en tiempo real
         logger.info('Suscribiéndose a eventos de subida');
 

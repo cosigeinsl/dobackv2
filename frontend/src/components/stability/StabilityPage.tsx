@@ -31,7 +31,7 @@ interface StabilityPageProps {
 }
 
 export const StabilityPage: React.FC<StabilityPageProps> = ({
-    initialSessionId,
+    initialSessionId: _initialSessionId,
     initialFilters
 }) => {
     const [activeTab, setActiveTab] = useState(0);
@@ -80,7 +80,7 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
         setActiveTab(newValue);
     };
 
-    const handleSessionSelect = (sessionId: string, selected: boolean) => {
+    const _handleSessionSelect = (sessionId: string, selected: boolean) => {
         if (selected) {
             setSelectedSessions(prev => [...prev, sessionId]);
         } else {

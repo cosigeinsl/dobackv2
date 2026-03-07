@@ -27,7 +27,7 @@ export const useVehicles = () => {
 
                 logger.warn('Respuesta de vehículos vacía o inválida:', response.data);
                 return [];
-            } catch (error: any) {
+            } catch (error: unknown) {
                 logger.error('Error obteniendo vehículos:', error);
                 throw error;
             }
@@ -54,7 +54,7 @@ export const useVehicleById = (vehicleId: string | null) => {
                 }
 
                 return null;
-            } catch (error: any) {
+            } catch (error: unknown) {
                 logger.error(`Error obteniendo vehículo ${vehicleId}:`, error);
                 throw error;
             }
