@@ -64,6 +64,7 @@ const StudentsListPage = lazy(() => import('./pages/training/instructor/Students
 const StudentDetailPage = lazy(() => import('./pages/training/instructor/StudentDetailPage').then(m => ({ default: m.StudentDetailPage })));
 const SessionDetailPage = lazy(() => import('./pages/training/instructor/SessionDetailPage').then(m => ({ default: m.SessionDetailPage })));
 const TrainingViewerPage = lazy(() => import('./pages/training/TrainingViewerPage').then(m => ({ default: m.TrainingViewerPage })));
+const TrainingFireRescueSimulatorPage = lazy(() => import('./pages/training/TrainingFireRescueSimulatorPage').then(m => ({ default: m.TrainingFireRescueSimulatorPage })));
 const AdminRoutesPage = lazy(() => import('./pages/training/admin/AdminRoutesPage').then(m => ({ default: m.AdminRoutesPage })));
 const AdminRfidPage = lazy(() => import('./pages/training/admin/AdminRfidPage').then(m => ({ default: m.AdminRfidPage })));
 const AdminKiosksPage = lazy(() => import('./pages/training/admin/AdminKiosksPage').then(m => ({ default: m.AdminKiosksPage })));
@@ -251,6 +252,11 @@ export const AppRoutes: React.FC = () => {
                 <Route path="viewer/:sessionId" element={
                     <PrivateTrainingRoute>
                         <TrainingViewerPage />
+                    </PrivateTrainingRoute>
+                } />
+                <Route path="instructor/simulator/fire-rescue" element={
+                    <PrivateTrainingRoute>
+                        <TrainingFireRescueSimulatorPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="admin" element={
