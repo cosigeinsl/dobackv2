@@ -65,6 +65,7 @@ const StudentDetailPage = lazy(() => import('./pages/training/instructor/Student
 const SessionDetailPage = lazy(() => import('./pages/training/instructor/SessionDetailPage').then(m => ({ default: m.SessionDetailPage })));
 const TrainingViewerPage = lazy(() => import('./pages/training/TrainingViewerPage').then(m => ({ default: m.TrainingViewerPage })));
 const TrainingFireRescueSimulatorPage = lazy(() => import('./pages/training/TrainingFireRescueSimulatorPage').then(m => ({ default: m.TrainingFireRescueSimulatorPage })));
+const RolloverSimulationPage = lazy(() => import('./pages/training/RolloverSimulationPage').then(m => ({ default: m.RolloverSimulationPage })));
 const AdminRoutesPage = lazy(() => import('./pages/training/admin/AdminRoutesPage').then(m => ({ default: m.AdminRoutesPage })));
 const AdminRfidPage = lazy(() => import('./pages/training/admin/AdminRfidPage').then(m => ({ default: m.AdminRfidPage })));
 const AdminKiosksPage = lazy(() => import('./pages/training/admin/AdminKiosksPage').then(m => ({ default: m.AdminKiosksPage })));
@@ -197,6 +198,24 @@ export const AppRoutes: React.FC = () => {
                 } />
             </Route>
 
+            {/* Simulación de vuelco - ruta pública standalone (sin auth ni Training layout) */}
+            <Route path="/simulador-vuelco" element={
+                <Box sx={{
+                    position: 'fixed',
+                    top: 0, left: 0, right: 0, bottom: 0,
+                    width: '100%',
+                    height: '100dvh',
+                    overflow: 'hidden',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    bgcolor: '#faf9f8',
+                }}>
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <RolloverSimulationPage backTo="/" hideBack={false} />
+                    </Suspense>
+                </Box>
+            } />
+
             {/* 🆕 Ruta del Visor Operativo (sin MainLayout, solo el visor) */}
             <Route path="/visor" element={
                 <ProtectedRoute>
@@ -258,6 +277,11 @@ export const AppRoutes: React.FC = () => {
                     <PrivateTrainingRoute>
                         <TrainingFireRescueSimulatorPage />
                     </PrivateTrainingRoute>
+                } />
+                <Route path="instructor/simulator/rollover" element={
+                    <Suspense fallback={<PageLoadingSpinner />}>
+                        <RolloverSimulationPage />
+                    </Suspense>
                 } />
                 <Route path="admin" element={
                     <PrivateTrainingRoute>

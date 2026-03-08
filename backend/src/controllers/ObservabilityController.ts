@@ -1232,12 +1232,46 @@ export class ObservabilityController {
     };
 
     // Configuración de observabilidad
+    private validateObservabilitySettings(settings: unknown): Record<string, unknown> {
+        if (!settings || typeof settings !== 'object') {
+            throw new Error('Configuración inválida');
+        }
+        const s = settings as Record<string, unknown>;
+        const validLevels = ['error', 'warn', 'info', 'http', 'debug'];
+        if (s.logging && typeof s.logging === 'object') {
+            const log = s.logging as Record<string, unknown>;
+            if (log.level && !validLevels.includes(String(log.level))) {
+                throw new Error(`Nivel de log inválido. Permitidos: ${validLevels.join(', ')}`);
+            }
+            if (log.retention !== undefined && (typeof log.retention !== 'number' || log.retention < 1 || log.retention > 365)) {
+                throw new Error('Retención de logs debe ser entre 1 y 365 días');
+            }
+        }
+        return s;
+    }
+
     getObservabilitySettings = async (req: Request, res: Response) => {
         try {
             const orgId = req.orgId!;
 
-            // Mock observability settings para desarrollo
-            const mockSettings = {
+            const stored = await prisma.observabilitySettings.findUnique({
+                where: { organizationId: orgId }
+            });
+
+            if (stored) {
+                return res.json({
+                    success: true,
+                    data: {
+                        logging: (stored.logging as object) ?? {},
+                        metrics: (stored.metrics as object) ?? {},
+                        alerts: (stored.alerts as object) ?? {},
+                        retention: (stored.retention as object) ?? {}
+                    }
+                });
+            }
+
+            // Fallback: configuración por defecto para desarrollo
+            const defaultSettings = {
                 logging: {
                     level: 'info',
                     format: 'json',
@@ -1309,7 +1343,7 @@ export class ObservabilityController {
 
             res.json({
                 success: true,
-                data: mockSettings
+                data: defaultSettings
             });
 
         } catch (error) {
@@ -1323,16 +1357,47 @@ export class ObservabilityController {
 
     updateObservabilitySettings = async (req: Request, res: Response) => {
         try {
-            const settings = req.body;
+            const rawSettings = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Validar configuración
-            // TODO: Guardar en base de datos
-            // TODO: Aplicar cambios en tiempo real
+            const validated = this.validateObservabilitySettings(rawSettings);
+
+            const logging = (validated.logging as object) ?? {};
+            const metrics = (validated.metrics as object) ?? {};
+            const alerts = (validated.alerts as object) ?? {};
+            const retention = (validated.retention as object) ?? {};
+
+            const saved = await prisma.observabilitySettings.upsert({
+                where: { organizationId: orgId },
+                create: {
+                    organizationId: orgId,
+                    logging,
+                    metrics,
+                    alerts,
+                    retention
+                },
+                update: {
+                    logging,
+                    metrics,
+                    alerts,
+                    retention
+                }
+            });
+
+            const logConfig = logging as { level?: string };
+            if (logConfig?.level && ['error', 'warn', 'info', 'http', 'debug'].includes(logConfig.level)) {
+                logger.level = logConfig.level;
+                logger.info('Nivel de log actualizado en tiempo real', { level: logConfig.level, orgId });
+            }
 
             res.json({
                 success: true,
-                data: settings
+                data: {
+                    logging: saved.logging,
+                    metrics: saved.metrics,
+                    alerts: saved.alerts,
+                    retention: saved.retention
+                }
             });
 
         } catch (error) {

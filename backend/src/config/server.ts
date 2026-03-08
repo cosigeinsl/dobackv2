@@ -1,5 +1,6 @@
 import compression from 'compression';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import { randomUUID } from 'crypto';
 import express from 'express';
 import passport from 'passport';
@@ -51,8 +52,9 @@ app.use(passport.initialize());
     logger.error('❌ Error no capturado en inicialización de geocercas:', error?.message || String(error));
 });
 
-// Importar rutas DESPUÉS de inicializar servicios
+// Importar rutas y middleware CSRF DESPUÉS de inicializar servicios
 import routes from '../routes';
+import { csrfMiddleware, csrfTokenRoute } from '../middleware/csrf';
 
 // M6-1: Swagger UI en /api-docs/ — spec por import estático (el resolver del módulo siempre encuentra ../openapi.json)
 import openapiJson from '../openapi.json';
@@ -208,6 +210,9 @@ app.use(compression({
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
+// Cookie parser (requerido para CSRF)
+app.use(cookieParser());
+
 // Configuración de timeouts
 app.use((req, res, next) => {
     req.setTimeout(config.server.timeout);
@@ -236,8 +241,9 @@ app.use((req: express.Request & { requestId?: string; startTime?: number }, res,
     next();
 });
 
-// Rutas de la API
-app.use('/api', routes);
+// Rutas de la API (CSRF aplicado a /api salvo auth y health)
+app.get('/api/csrf-token', csrfTokenRoute);
+app.use('/api', csrfMiddleware, routes);
 
 // PR-M3-2: Health. Contrato: mismo JSON en GET /health y GET /api/health (alias). 503 solo si status === 'unhealthy' (DB down).
 // Redis solo si REDIS_URL. Disk: process.cwd() + R_OK (Windows/Linux); fallo → checks.disk.error, no throw.
