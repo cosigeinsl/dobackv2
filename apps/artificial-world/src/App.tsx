@@ -129,6 +129,52 @@ function getFocusedForensicFragments(
   }))
 }
 
+function resolveMemoryEntryContext(
+  entry: ComparisonMemoryEntry,
+  viewModel: ReturnType<typeof buildDobacksoftWorldReveal>,
+) {
+  const exactReferenceRepo = viewModel.referenceRepos.find(
+    (repo) => repo.id === entry.selectedReferenceRepoId && repo.title === entry.selectedReferenceRepoTitle,
+  )
+  const titleReferenceRepo = viewModel.referenceRepos.find(
+    (repo) => normalizeEvidenceText(repo.title) === normalizeEvidenceText(entry.selectedReferenceRepoTitle),
+  )
+  const referenceRepo = exactReferenceRepo ?? titleReferenceRepo
+
+  const exactNode = viewModel.worldNodes.find(
+    (node) => node.id === entry.selectedNodeId && node.title === entry.selectedNodeTitle,
+  )
+  const titleNode = viewModel.worldNodes.find(
+    (node) => normalizeEvidenceText(node.title) === normalizeEvidenceText(entry.selectedNodeTitle),
+  )
+  const node = exactNode ?? titleNode
+
+  if (!referenceRepo || !node) {
+    return {
+      isRestorable: false,
+      referenceRepoId: null,
+      nodeId: null,
+      detail: 'El snapshot actual ya no contiene esta referencia o este nodo.',
+    }
+  }
+
+  if (exactReferenceRepo && exactNode) {
+    return {
+      isRestorable: true,
+      referenceRepoId: exactReferenceRepo.id,
+      nodeId: exactNode.id,
+      detail: 'Restauracion exacta disponible en el snapshot actual.',
+    }
+  }
+
+  return {
+    isRestorable: true,
+    referenceRepoId: referenceRepo.id,
+    nodeId: node.id,
+    detail: 'Restauracion segura por titulo tras cambios de IDs entre snapshots.',
+  }
+}
+
 function App() {
   const viewModel = buildDobacksoftWorldReveal()
   const [selectedNodeId, setSelectedNodeId] = useState(viewModel.worldNodes[0]?.id ?? '')
@@ -293,6 +339,15 @@ function App() {
     viewModel.generatedAt,
     viewModel.projectName,
   ])
+
+  const resolvedMemoryEntries = useMemo(
+    () =>
+      memoryEntries.map((entry) => ({
+        entry,
+        resolution: resolveMemoryEntryContext(entry, viewModel),
+      })),
+    [memoryEntries, viewModel],
+  )
 
   return (
     <div className="app-shell">
@@ -771,8 +826,8 @@ function App() {
             recientes para restaurar contexto, referencias y nodos auditados.
           </p>
           <div className="trail">
-            {memoryEntries.length > 0 ? (
-              memoryEntries.map((entry) => (
+            {resolvedMemoryEntries.length > 0 ? (
+              resolvedMemoryEntries.map(({ entry, resolution }) => (
                 <article key={entry.id} className="trail-item">
                   <span className="trail-step">Memory</span>
                   <div>
@@ -787,13 +842,17 @@ function App() {
                       <button
                         type="button"
                         className="related-node-btn"
+                        disabled={!resolution.isRestorable}
                         onClick={() => {
-                          setSelectedReferenceRepoId(entry.selectedReferenceRepoId)
-                          setSelectedNodeId(entry.selectedNodeId)
+                          if (!resolution.isRestorable || !resolution.referenceRepoId || !resolution.nodeId) {
+                            return
+                          }
+                          setSelectedReferenceRepoId(resolution.referenceRepoId)
+                          setSelectedNodeId(resolution.nodeId)
                         }}
                       >
                         <strong>Restore context</strong>
-                        <span>Recuperar referencia y nodo guardados</span>
+                        <span>{resolution.detail}</span>
                       </button>
                     </div>
                   </div>
