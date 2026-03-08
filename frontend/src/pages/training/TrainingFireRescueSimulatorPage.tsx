@@ -24,6 +24,7 @@ const SPEED_SCALE = 8;
 const MAX_DAMAGE = 100;
 const MAX_STABILITY_SCORE = 100;
 const INITIAL_BUDGET = 325000;
+const STORAGE_KEY = 'training-fire-simulator-progress';
 
 type VehicleKey = 'rapid-response' | 'heavy-pumper' | 'rescue-command';
 type UpgradeKey = 'stability-kit' | 'performance-tyres' | 'brake-bias' | 'water-baffles';
@@ -277,15 +278,49 @@ const evaluateMission = (state: SimulationState, rolloverPeak: number): MissionE
     };
 };
 
+interface SavedProgress {
+    budget: number;
+    ownedVehicles: VehicleKey[];
+    installedUpgrades: Record<VehicleKey, UpgradeKey[]>;
+    activeVehicleId?: VehicleKey;
+}
+
+const loadProgress = (): SavedProgress | null => {
+    try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return null;
+        const parsed = JSON.parse(raw) as unknown;
+        if (!parsed || typeof parsed !== 'object') return null;
+        const p = parsed as Record<string, unknown>;
+        if (typeof p.budget !== 'number' || !Array.isArray(p.ownedVehicles) || typeof p.installedUpgrades !== 'object') return null;
+        const validVehicles: VehicleKey[] = ['rapid-response', 'heavy-pumper', 'rescue-command'];
+        const ownedVehicles = (p.ownedVehicles as unknown[]).filter((v): v is VehicleKey => validVehicles.includes(v as VehicleKey));
+        if (ownedVehicles.length === 0) ownedVehicles.push('rapid-response');
+        const av = p.activeVehicleId as VehicleKey | undefined;
+        const activeVehicleId = av && validVehicles.includes(av) && ownedVehicles.includes(av) ? av : ownedVehicles[0];
+        return { budget: p.budget, ownedVehicles, installedUpgrades: (p.installedUpgrades as Record<string, unknown>) as Record<VehicleKey, UpgradeKey[]>, activeVehicleId };
+    } catch {
+        return null;
+    }
+};
+
+const saveProgress = (data: SavedProgress) => {
+    try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+    } catch {
+        // Ignorar errores de localStorage (privado, cuota, etc.)
+    }
+};
+
 export const TrainingFireRescueSimulatorPage: React.FC = () => {
-    const [ownedVehicles, setOwnedVehicles] = useState<VehicleKey[]>(['rapid-response']);
-    const [activeVehicleId, setActiveVehicleId] = useState<VehicleKey>('rapid-response');
-    const [installedUpgrades, setInstalledUpgrades] = useState<Record<VehicleKey, UpgradeKey[]>>({
+    const [ownedVehicles, setOwnedVehicles] = useState<VehicleKey[]>(() => loadProgress()?.ownedVehicles ?? ['rapid-response']);
+    const [activeVehicleId, setActiveVehicleId] = useState<VehicleKey>(() => loadProgress()?.activeVehicleId ?? 'rapid-response');
+    const [installedUpgrades, setInstalledUpgrades] = useState<Record<VehicleKey, UpgradeKey[]>>(() => loadProgress()?.installedUpgrades ?? {
         'rapid-response': [],
         'heavy-pumper': [],
         'rescue-command': [],
     });
-    const [budget, setBudget] = useState(INITIAL_BUDGET);
+    const [budget, setBudget] = useState(() => loadProgress()?.budget ?? INITIAL_BUDGET);
     const [simulation, setSimulation] = useState<SimulationState>(createInitialState);
     const [missionEvaluation, setMissionEvaluation] = useState<MissionEvaluation | null>(null);
     const [rolloverPeak, setRolloverPeak] = useState(0);
@@ -322,6 +357,10 @@ export const TrainingFireRescueSimulatorPage: React.FC = () => {
         if (simulation.missionComplete) return 'Incendio alcanzado';
         return 'En ruta al incendio';
     }, [simulation]);
+
+    useEffect(() => {
+        saveProgress({ budget, ownedVehicles, installedUpgrades, activeVehicleId });
+    }, [budget, ownedVehicles, installedUpgrades, activeVehicleId]);
 
     const resetMission = useCallback(() => {
         setSimulation(createInitialState());
@@ -590,12 +629,54 @@ export const TrainingFireRescueSimulatorPage: React.FC = () => {
                             </Typography>
 
                             <Stack spacing={1} sx={{ mt: 2 }}>
-                                <Button variant="contained" onClick={resetMission} sx={designTokens.btnPrimary}>
+                                <Button variant="contained" onClick={resetMission} sx={designTokens.btnPrimary} aria-label="Reiniciar misión">
                                     Reiniciar misión
                                 </Button>
                                 <Typography variant="caption" sx={{ color: 'text.secondary' }}>
-                                    Controles: `WASD` o flechas. Frena antes de entrar a curva y evita zonas de baja adherencia.
+                                    Controles: WASD o flechas. Frena antes de entrar a curva y evita zonas de baja adherencia.
                                 </Typography>
+                                <Stack direction="row" spacing={1} sx={{ mt: 1 }} flexWrap="wrap" useFlexGap>
+                                    <Button
+                                        variant="outlined"
+                                        size="small"
+                                        onPointerDown={(e) => { e.preventDefault(); keysRef.current.w = true; }}
+                                        onPointerUp={() => { keysRef.current.w = false; }}
+                                        onPointerLeave={() => { keysRef.current.w = false; }}
+                                        aria-label="Acelerar"
+                                    >
+                                        ↑ Acel
+                                    </Button>
+                                    <Button
+                                        variant="outlined"
+                                        size="small"
+                                        onPointerDown={(e) => { e.preventDefault(); keysRef.current.s = true; }}
+                                        onPointerUp={() => { keysRef.current.s = false; }}
+                                        onPointerLeave={() => { keysRef.current.s = false; }}
+                                        aria-label="Frenar"
+                                    >
+                                        ↓ Freno
+                                    </Button>
+                                    <Button
+                                        variant="outlined"
+                                        size="small"
+                                        onPointerDown={(e) => { e.preventDefault(); keysRef.current.a = true; }}
+                                        onPointerUp={() => { keysRef.current.a = false; }}
+                                        onPointerLeave={() => { keysRef.current.a = false; }}
+                                        aria-label="Girar izquierda"
+                                    >
+                                        ← Izq
+                                    </Button>
+                                    <Button
+                                        variant="outlined"
+                                        size="small"
+                                        onPointerDown={(e) => { e.preventDefault(); keysRef.current.d = true; }}
+                                        onPointerUp={() => { keysRef.current.d = false; }}
+                                        onPointerLeave={() => { keysRef.current.d = false; }}
+                                        aria-label="Girar derecha"
+                                    >
+                                        Der →
+                                    </Button>
+                                </Stack>
                             </Stack>
 
                             {missionEvaluation && (
@@ -614,7 +695,7 @@ export const TrainingFireRescueSimulatorPage: React.FC = () => {
                             )}
                         </Paper>
 
-                        <Paper variant="outlined" sx={{ ...designTokens.paper, p: 2, bgcolor: '#ffffff', overflow: 'hidden' }}>
+                        <Paper variant="outlined" sx={{ ...designTokens.paper, p: 2, bgcolor: '#ffffff', overflow: 'auto' }}>
                             <Stack direction="row" justifyContent="space-between" alignItems="center" sx={{ mb: 1.5 }}>
                                 <Typography variant="subtitle1" sx={{ fontWeight: 700, color: designTokens.palette.primary.main }}>
                                     Teatro de operaciones
@@ -639,6 +720,8 @@ export const TrainingFireRescueSimulatorPage: React.FC = () => {
                                         'linear-gradient(90deg, rgba(224,231,255,0.18) 0 96px, rgba(255,255,255,0.98) 96px 160px, rgba(224,231,255,0.18) 160px 512px), linear-gradient(180deg, rgba(255,255,255,0.98) 0 110px, rgba(224,231,255,0.18) 110px 220px, rgba(255,255,255,0.98) 220px 512px)',
                                     overflow: 'hidden',
                                 }}
+                                role="application"
+                                aria-label="Teatro de operaciones del simulador de incendio"
                             >
                                 <RoadOverlay />
 

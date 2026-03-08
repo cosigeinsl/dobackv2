@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // GET /api/telemetry/sessions - Obtener sesiones de telemetría
 router.get('/sessions', async (req, res) => {

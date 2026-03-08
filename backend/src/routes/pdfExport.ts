@@ -1,13 +1,13 @@
 import { Router } from 'express';
 import { PDFExportController } from '../controllers/PDFExportController';
 import { authenticate } from '../middleware/auth';
-import { organizationMiddleware } from '../middleware/organizationMiddleware';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 
 // Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
-router.use(organizationMiddleware);
+router.use(requireOrg);
 
 /**
  * POST /api/reports/dashboard-pdf
