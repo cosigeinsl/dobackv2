@@ -216,6 +216,22 @@ logger.error('error');
 - Actualizado `docs/00-GENERAL/ARTIFICIAL-WORLD-SSOT.md` para reflejar el estado real.
 - Actualizado `docs/artificial-world/README.md` para mantener la entrada publica alineada con el SSOT.
 
+### Fase siguiente - Modo Astillero Auditable
+
+**Ampliaciones implementadas sobre la base inicial:**
+- Comparacion entre superficies internas del sistema.
+- Comparacion contra perfil de referencia controlado y versionable.
+- Comparacion contra repositorios publicos reales fijados en snapshot.
+- Soporte para multiples referencias seleccionables en la UI.
+- Memoria persistente local inicial en navegador para guardar sesiones comparativas y restaurar contexto.
+
+**Formalizacion del modo de trabajo:**
+- Creado `docs/artificial-world/MODO_ASTILLERO_AUDITABLE.md` como definicion operativa del modo.
+
+**Verificacion:**
+- `apps/artificial-world`: `npm run build` ✅
+- `apps/artificial-world`: `npm run lint` ✅
+
 ---
 
 ## 13. Referencias

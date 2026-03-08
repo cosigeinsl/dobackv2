@@ -567,6 +567,14 @@
   color: #67e8f9;
 }
 
+.memory-actions {
+  margin-top: 12px;
+}
+
+.memory-actions .related-node-btn {
+  width: 100%;
+}
+
 @media (max-width: 980px) {
   .hero,
   .split-panel,
