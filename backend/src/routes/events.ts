@@ -1,11 +1,13 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
 router.use(authenticate);
+router.use(requireOrg);
 
 router.get('/', async (req, res) => {
     try {

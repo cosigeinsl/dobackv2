@@ -76,27 +76,29 @@
 
 ---
 
-## 8. [Baja] Validación tipo sesión en ComparisonService
+## 8. [Baja] Validación tipo sesión en comparadores ✅ COMPLETADO
 
-- **Archivo:** `backend/src/services/ComparisonService.ts`
+- **Archivo:** `StabilityController.ts`, `FormacionReportService.ts` (no existe `ComparisonService.ts`)
 - **Descripción:** Añadir validación de tipo de sesión para comparadores.
+- **Implementado:** Validación en `compareSessions` (StabilityController) y `gatherReportData` (FormacionReportService) — las sesiones a comparar deben ser del mismo tipo (ROUTINE, TRAINING, etc.).
 - **Referencia:** [docs/CALIDAD/fitness-report.md](CALIDAD/fitness-report.md) — DOM-002
 
 ---
 
-## 9. [Media] Migrar rutas legacy a authenticate + requireOrg
+## 9. [Media] Migrar rutas legacy a authenticate + requireOrg ✅ COMPLETADO
 
-- **Área:** Rutas que usan `requireAuth` en lugar de `authenticate` + `requireOrg`
-- **Descripción:** Migrar rutas pendientes (telemetry, mapRoutes, sessionsUpload, etc.) al patrón auth oficial.
+- **Área:** Rutas que usan solo `authenticate` sin `requireOrg`
+- **Descripción:** Migrar rutas pendientes al patrón auth oficial (authenticate + requireOrg).
+- **Implementado:** Añadido `requireOrg` a: telemetry, mapRoutes, radar, events, mantenimientos, pdfExport (reemplazando organizationMiddleware), wordExport.
 - **Referencia:** [docs/00-GENERAL/PROYECTO-REVISION-100.md](00-GENERAL/PROYECTO-REVISION-100.md), [AGENTS.md](../AGENTS.md)
 
 ---
 
-## 10. [Baja] Mejoras Simulador de incendio
+## 10. [Baja] Mejoras Simulador de incendio ✅ COMPLETADO
 
 - **Archivo:** `frontend/src/pages/training/TrainingFireRescueSimulatorPage.tsx`
 - **Descripción:** Mejoras opcionales: responsive en móvil, persistencia de progreso, accesibilidad (controles alternativos).
-- **Nota:** Componente funcional; mejoras de valor añadido.
+- **Implementado:** Persistencia en localStorage (presupuesto, vehículos, mejoras, vehículo activo); controles táctiles (Acelerar, Frenar, Izq, Der) para móvil/accesibilidad; `aria-label` y `role="application"` en el teatro de operaciones; overflow auto para scroll en móvil.
 
 ---
 

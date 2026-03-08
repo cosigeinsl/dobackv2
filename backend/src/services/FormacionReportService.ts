@@ -228,6 +228,7 @@ export class FormacionReportService {
         config: FormacionReportConfig
     ): Promise<FormacionReportData> {
         const sessions: FormacionReportData['sessions'] = [];
+        const sessionTypes: string[] = [];
         const metrics: FormacionReportData['metrics'] = [];
         const events: FormacionReportData['events'] = [];
         const stabilityData: FormacionReportData['stabilityData'] = [];
@@ -264,6 +265,7 @@ export class FormacionReportService {
                 endTime: session.endTime?.toISOString() || null,
                 date: sessionDate
             });
+            sessionTypes.push(session.type);
 
             // ✅ OPTIMIZACIÓN: Intentar obtener métricas del caché primero
             let cachedMetrics = await ReportCache.getSessionMetrics(sessionId);
@@ -518,6 +520,11 @@ export class FormacionReportService {
                     }))
                 });
             }
+        }
+
+        // DOM-002: Validar que las sesiones a comparar tengan el mismo tipo
+        if (config.type === 'comparison' && sessionTypes.length === 2 && sessionTypes[0] !== sessionTypes[1]) {
+            throw new Error('Las sesiones a comparar deben ser del mismo tipo (ROUTINE, TRAINING, etc.)');
         }
 
         // Calcular análisis comparativo si es tipo comparison
