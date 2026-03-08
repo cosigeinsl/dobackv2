@@ -1,0 +1,30 @@
+{
+  "id": "auditable-product-spine-v1",
+  "title": "Auditable Product Spine v1",
+  "thesis": "Perfil de referencia interno para productos traducibles: capa ligera, fuentes reales suficientes, puerta visual reutilizable y contrato estructural claro.",
+  "criteria": {
+    "structureContract": {
+      "target": "El perfil de referencia exige contrato estructural explicito cuando el sistema ya funciona como multi-app.",
+      "alignmentRecommendation": "Usar este contrato para preparar comparaciones entre repositorios.",
+      "gapRecommendation": "Declarar workspaces o un contrato equivalente antes de escalar la comparacion fuera del repo."
+    },
+    "translatorLightness": {
+      "maxDependencies": 5,
+      "target": "El perfil de referencia espera una capa traductora ligera, facil de iterar y separada del producto principal.",
+      "alignmentRecommendation": "Mantener esta ligereza mientras aumentan las capacidades comparativas.",
+      "gapRecommendation": "Reducir complejidad en Artificial World antes de convertirlo en comparador central."
+    },
+    "sourceMass": {
+      "minimumDocsFiles": 500,
+      "target": "El perfil de referencia necesita suficiente masa documental para que World Reveal traduzca sin depender solo del codigo.",
+      "alignmentRecommendation": "Aprovechar esta masa documental para comparaciones semanticas mas finas.",
+      "bridgeRecommendation": "Aumentar o curar mejor las fuentes documentales antes de escalar el relato auditable."
+    },
+    "visualDoor": {
+      "minimumTrainingFiles": 10,
+      "target": "El perfil de referencia busca una entrada publica con identidad, pero subordinada a la comprension del sistema.",
+      "alignmentRecommendation": "Seguir usando training como semilla visual sin convertirlo en el nucleo del producto.",
+      "bridgeRecommendation": "Construir una puerta visual minima antes de ampliar claims publicos."
+    }
+  }
+}

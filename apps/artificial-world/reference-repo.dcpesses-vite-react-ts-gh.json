@@ -1,0 +1,29 @@
+{
+  "id": "dcpesses-vite-react-ts-gh",
+  "title": "dcpesses/vite-react-ts-gh",
+  "repoUrl": "https://github.com/dcpesses/vite-react-ts-gh",
+  "capturedAt": "2026-03-08T00:00:00.000Z",
+  "thesis": "Starter publico de React 19 + Redux + TypeScript + Vite con CI, hooks y cobertura, usado aqui como referencia real de frontend mas opinionado y automatizado.",
+  "provenance": {
+    "repository": "https://github.com/dcpesses/vite-react-ts-gh",
+    "packageJson": "https://raw.githubusercontent.com/dcpesses/vite-react-ts-gh/main/package.json",
+    "readme": "https://raw.githubusercontent.com/dcpesses/vite-react-ts-gh/main/README.md"
+  },
+  "packageSummary": {
+    "name": "vite-react-ts-gh",
+    "scriptCount": 10,
+    "dependencyCount": 5,
+    "devDependencyCount": 27,
+    "type": "module"
+  },
+  "signals": {
+    "hasLint": true,
+    "hasTests": true,
+    "hasCoverage": true,
+    "hasGitHooks": true,
+    "hasCommitlint": true,
+    "hasGithubActions": true,
+    "hasFolderStructureGuide": false,
+    "featureCount": 12
+  }
+}
