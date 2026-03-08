@@ -772,6 +772,21 @@ model Organization {
   TrainingKiosk         TrainingKiosk[]
   TrainingExamConfig    TrainingExamConfig[]
   TrainingAuditLog      TrainingAuditLog[]
+  ObservabilitySettings ObservabilitySettings?
+}
+
+model ObservabilitySettings {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId String   @unique
+  logging        Json     // Configuración de logging (level, format, retention, etc.)
+  metrics        Json     // Configuración de métricas
+  alerts         Json     // Configuración de alertas
+  retention      Json     // Configuración de retención
+  updatedAt      DateTime @updatedAt
+  createdAt      DateTime @default(now())
+  Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@map("observability_settings")
 }
 
 model KnowledgeDocument {

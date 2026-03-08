@@ -4,6 +4,7 @@
 
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { WordExportService, WordReportConfig, WordReportData } from '../services/WordExportService';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
@@ -14,9 +15,10 @@ const router = Router();
  * POST /api/word-export/generate
  * Genera un reporte Word (.docx) con gráficas
  */
-router.post('/generate', authenticate, async (req, res) => {
+router.post('/generate', authenticate, requireOrg, async (req, res) => {
     try {
         const user = (req as any).user;
+        const organizationId = req.orgId;
         const {
             title,
             tabName, // ✅ NUEVO: Para páginas principales
@@ -33,6 +35,10 @@ router.post('/generate', authenticate, async (req, res) => {
             return res.status(400).json({ error: 'Título es requerido' });
         }
 
+        if (!organizationId) {
+            return res.status(400).json({ error: 'Organización no determinada' });
+        }
+
         // Configuración del reporte
         const config: WordReportConfig = {
             title,
@@ -40,7 +46,7 @@ router.post('/generate', authenticate, async (req, res) => {
             vehicle,
             author: author || user.email,
             date: new Date(),
-            organizationId: user.organizationId,
+            organizationId,
             sessionId,
             vehicleIds,
             dateRange: dateRange
@@ -55,10 +61,10 @@ router.post('/generate', authenticate, async (req, res) => {
         let data: WordReportData;
         if (customData && tabName) {
             // Datos desde páginas principales (Panel, Puntos Negros, Velocidad)
-            data = await gatherReportDataFromCustomData(customData, tabName, user.organizationId);
+            data = await gatherReportDataFromCustomData(customData, tabName, organizationId);
         } else {
             // Datos desde sesión (comportamiento original)
-            data = await gatherReportData(config, user.organizationId);
+            data = await gatherReportData(config, organizationId);
         }
 
         // Generar reporte Word

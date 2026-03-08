@@ -133,7 +133,7 @@ const envSchema = z.object({
     ENABLE_CSRF: z
         .string()
         .transform((val) => val === 'true')
-        .default('true'),
+        .default('false'), // true cuando el frontend envíe X-CSRF-Token
     ENABLE_XSS_PROTECTION: z
         .string()
         .transform((val) => val === 'true')

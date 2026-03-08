@@ -4,6 +4,7 @@ import path from 'path';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore node-fetch types
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { PuppeteerMapService } from '../services/puppeteerMapService';
 import { logger } from '../utils/logger';
 import { fetchStaticMap, fetchStaticMapWithMarkers, generateRouteMap } from '../utils/report/staticMap';
@@ -46,7 +47,7 @@ interface StaticRouteRequest {
  * Genera imagen estática de mapa (centro + zoom + opcionalmente marcadores).
  * Usado por PDF de Velocidad y Puntos Críticos cuando html2canvas falla.
  */
-router.get('/static-image', authenticate, async (req, res) => {
+router.get('/static-image', authenticate, requireOrg, async (req, res) => {
     try {
         const lat = parseFloat(req.query.lat as string);
         const lon = parseFloat(req.query.lon as string);
@@ -161,7 +162,7 @@ router.post('/static-route', authenticate, async (req, res) => {
  * POST /api/map/render-route
  * Genera una imagen de mapa con ruta usando Puppeteer (navegador headless)
  */
-router.post('/render-route', authenticate, async (req, res) => {
+router.post('/render-route', authenticate, requireOrg, async (req, res) => {
     try {
         const {
             routePoints,

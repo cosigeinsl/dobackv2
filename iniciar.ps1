@@ -23,36 +23,55 @@ $frontendPort = 5174
 
 Write-Host "[0] Liberando puertos en uso..." -ForegroundColor Yellow
 
-function Stop-ProcessOnPort {
-    param([int]$Port)
-    $conn = Get-NetTCPConnection -LocalPort $Port -ErrorAction SilentlyContinue
-    if ($conn) {
-        $pids = $conn | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -gt 0 }
-        foreach ($procId in $pids) {
-            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
-            Start-Sleep -Milliseconds 500
-            cmd /c "taskkill /F /T /PID $procId 2>nul" | Out-Null
-        }
-        Start-Sleep -Seconds 3
-        return $true
+# netstat con timeout 5s (evita colgados); una sola llamada para ambos puertos
+$netstatOutput = $null
+try {
+    $job = Start-Job -ScriptBlock { netstat -ano 2>$null }
+    $null = Wait-Job $job -Timeout 5
+    if ($job.State -eq 'Completed') {
+        $netstatOutput = Receive-Job $job
     }
-    return $false
-}
-
-if (Stop-ProcessOnPort -Port $backendPort) {
-    Write-Host "   Liberando puerto $backendPort..." -ForegroundColor Gray
-    Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green
-}
-else {
-    Write-Host "   [OK] Puerto $backendPort disponible" -ForegroundColor Green
-}
-
-if (Stop-ProcessOnPort -Port $frontendPort) {
-    Write-Host "   Liberando puerto $frontendPort..." -ForegroundColor Gray
-    Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green
-}
-else {
-    Write-Host "   [OK] Puerto $frontendPort disponible" -ForegroundColor Green
+    Remove-Job $job -Force -ErrorAction SilentlyContinue
+} catch {}
+if (-not $netstatOutput) {
+    Write-Host "   [INFO] netstat timeout/error; omitiendo liberacion de puertos" -ForegroundColor Gray
+    Write-Host "   [OK] Continuando..." -ForegroundColor Green
+} else {
+    function Get-PidsFromNetstat {
+        param([string[]]$Lines, [int]$Port)
+        $pids = @()
+        foreach ($line in $Lines) {
+            if ($line -match ":$Port\s" -and $line -match '\s+(\d+)\s*$') {
+                $procId = [int]$Matches[1]
+                if ($procId -gt 0) { $pids += $procId }
+            }
+        }
+        return $pids | Select-Object -Unique
+    }
+    function Stop-PidsOnPort {
+        param([int]$Port)
+        $pids = Get-PidsFromNetstat -Lines $netstatOutput -Port $Port
+        if ($pids.Count -gt 0) {
+            foreach ($procId in $pids) {
+                try { Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue } catch {}
+                Start-Sleep -Milliseconds 200
+                cmd /c "taskkill /F /T /PID $procId 2>nul" | Out-Null
+            }
+            Start-Sleep -Seconds 1
+            return $true
+        }
+        return $false
+    }
+    if (Stop-PidsOnPort -Port $backendPort) {
+        Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green
+    } else {
+        Write-Host "   [OK] Puerto $backendPort disponible" -ForegroundColor Green
+    }
+    if (Stop-PidsOnPort -Port $frontendPort) {
+        Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green
+    } else {
+        Write-Host "   [OK] Puerto $frontendPort disponible" -ForegroundColor Green
+    }
 }
 
 Write-Host ""
@@ -159,48 +178,42 @@ Write-Host ""
 # Verificar puertos (ya deberían estar libres)
 Write-Host "[4] Verificando puertos..." -ForegroundColor Yellow
 
-$backendProcesses = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue
-if ($backendProcesses) {
-    $uniquePIDs = $backendProcesses | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -ne 0 }
-    if ($uniquePIDs) {
-        Write-Host "   Liberando puerto $backendPort (PIDs: $($uniquePIDs -join ', '))..." -ForegroundColor Gray
-        foreach ($processId in $uniquePIDs) {
-            if ($processId -gt 0) {
-                Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Milliseconds 300
-                cmd /c "taskkill /F /T /PID $processId 2>nul" | Out-Null
+$verifyNetstat = $null
+try {
+    $vJob = Start-Job -ScriptBlock { netstat -ano 2>$null }
+    $null = Wait-Job $vJob -Timeout 5
+    if ($vJob.State -eq 'Completed') { $verifyNetstat = Receive-Job $vJob }
+    Remove-Job $vJob -Force -ErrorAction SilentlyContinue
+} catch {}
+if ($verifyNetstat) {
+    $getPids = { param($lines, $port)
+        $pids = @()
+        foreach ($l in $lines) {
+            if ($l -match ":$port\s" -and $l -match '\s+(\d+)\s*$') {
+                $id = [int]$Matches[1]
+                if ($id -gt 0) { $pids += $id }
             }
         }
-        Start-Sleep -Seconds 3
+        return $pids | Select-Object -Unique
     }
-    $stillInUse = Get-NetTCPConnection -LocalPort $backendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
-    if (-not $stillInUse) { Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green }
-    else { Write-Host "   [WARNING] Puerto $backendPort aún en uso; continuando..." -ForegroundColor Yellow }
-}
-else {
-    Write-Host "   [OK] Puerto $backendPort disponible" -ForegroundColor Green
-}
-
-$frontendProcesses = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue
-if ($frontendProcesses) {
-    $uniquePIDs = $frontendProcesses | Select-Object -ExpandProperty OwningProcess -Unique | Where-Object { $_ -ne 0 }
-    if ($uniquePIDs) {
-        Write-Host "   Liberando puerto $frontendPort (PIDs: $($uniquePIDs -join ', '))..." -ForegroundColor Gray
-        foreach ($processId in $uniquePIDs) {
-            if ($processId -gt 0) {
-                Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
-                Start-Sleep -Milliseconds 300
-                cmd /c "taskkill /F /T /PID $processId 2>nul" | Out-Null
-            }
+    $backendPids = & $getPids $verifyNetstat $backendPort
+    $frontendPids = & $getPids $verifyNetstat $frontendPort
+    if ($backendPids.Count -gt 0) {
+        foreach ($processId in $backendPids) {
+            Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+            cmd /c "taskkill /F /T /PID $processId 2>nul" | Out-Null
         }
-        Start-Sleep -Seconds 3
-    }
-    $stillInUse = Get-NetTCPConnection -LocalPort $frontendPort -ErrorAction SilentlyContinue | Where-Object { $_.OwningProcess -ne 0 }
-    if (-not $stillInUse) { Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green }
-    else { Write-Host "   [WARNING] Puerto $frontendPort aún en uso; continuando..." -ForegroundColor Yellow }
-}
-else {
-    Write-Host "   [OK] Puerto $frontendPort disponible" -ForegroundColor Green
+        Write-Host "   [OK] Puerto $backendPort liberado" -ForegroundColor Green
+    } else { Write-Host "   [OK] Puerto $backendPort disponible" -ForegroundColor Green }
+    if ($frontendPids.Count -gt 0) {
+        foreach ($processId in $frontendPids) {
+            Stop-Process -Id $processId -Force -ErrorAction SilentlyContinue
+            cmd /c "taskkill /F /T /PID $processId 2>nul" | Out-Null
+        }
+        Write-Host "   [OK] Puerto $frontendPort liberado" -ForegroundColor Green
+    } else { Write-Host "   [OK] Puerto $frontendPort disponible" -ForegroundColor Green }
+} else {
+    Write-Host "   [INFO] Verificacion omitida (timeout); continuando" -ForegroundColor Gray
 }
 Write-Host ""
 
@@ -377,11 +390,9 @@ Write-Host ''
 npm run dev 2>&1 | Tee-Object -FilePath '$backendLogFile'
 "@ | Out-File -FilePath $backendScript -Encoding UTF8
 
-Start-Process powershell.exe -ArgumentList @(
-    "-NoExit",
-    "-ExecutionPolicy", "Bypass",
-    "-File", $backendScript
-)
+# cmd /c start abre ventana visible de forma fiable en Windows
+$backendCmd = "start `"Doback Backend`" powershell -NoExit -NoProfile -ExecutionPolicy Bypass -File `"$backendScript`""
+Start-Process cmd.exe -ArgumentList "/c", $backendCmd -WindowStyle Normal
 
 Start-Sleep -Seconds 3
 Write-Host "   [OK] Backend iniciado en nueva ventana" -ForegroundColor Green
@@ -414,11 +425,9 @@ Write-Host ''
 npm run dev 2>&1 | Tee-Object -FilePath '$frontendLogFile'
 "@ | Out-File -FilePath $frontendScript -Encoding UTF8
 
-Start-Process powershell.exe -ArgumentList @(
-    "-NoExit",
-    "-ExecutionPolicy", "Bypass",
-    "-File", $frontendScript
-)
+# cmd /c start abre ventana visible de forma fiable en Windows
+$frontendCmd = "start `"Doback Frontend`" powershell -NoExit -NoProfile -ExecutionPolicy Bypass -File `"$frontendScript`""
+Start-Process cmd.exe -ArgumentList "/c", $frontendCmd -WindowStyle Normal
 
 Start-Sleep -Seconds 3
 Write-Host "   [OK] Frontend iniciado en nueva ventana" -ForegroundColor Green

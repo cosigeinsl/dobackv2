@@ -2,6 +2,7 @@ import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { GestorDeEventoController } from '../controllers/GestorDeEventoController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { GestorDeEventoService } from '../services/GestorDeEventoService';
 import { logger } from '../utils/logger';
 
@@ -20,32 +21,33 @@ router.get('/test', (req, res) => {
 });
 
 // Rutas de ejecuciones (deben ir ANTES de las rutas parametrizadas)
-router.get('/executions', authenticate, controller.obtenerEjecucionesEventos.bind(controller));
-router.get('/executions/:id', authenticate, controller.obtenerEjecucionEvento.bind(controller));
+router.get('/executions', authenticate, requireOrg, controller.obtenerEjecucionesEventos.bind(controller));
+router.get('/executions/:id', authenticate, requireOrg, controller.obtenerEjecucionEvento.bind(controller));
 
-// Rutas principales de eventos
-router.get('/', authenticate, controller.listarEventos.bind(controller));
-router.post('/', authenticate, controller.crearEvento.bind(controller));
-router.get('/:id', authenticate, controller.obtenerEvento.bind(controller));
-router.put('/:id', authenticate, controller.actualizarEvento.bind(controller));
-router.delete('/:id', authenticate, controller.eliminarEvento.bind(controller));
-router.delete('/', authenticate, controller.eliminarTodosLosEventos.bind(controller));
+// Rutas principales de eventos (requireOrg asigna req.orgId para filtro multi-tenant)
+router.get('/', authenticate, requireOrg, controller.listarEventos.bind(controller));
+router.post('/', authenticate, requireOrg, controller.crearEvento.bind(controller));
+router.get('/:id', authenticate, requireOrg, controller.obtenerEvento.bind(controller));
+router.put('/:id', authenticate, requireOrg, controller.actualizarEvento.bind(controller));
+router.delete('/:id', authenticate, requireOrg, controller.eliminarEvento.bind(controller));
+router.delete('/', authenticate, requireOrg, controller.eliminarTodosLosEventos.bind(controller));
 
 // Rutas de evaluación
-router.post('/:id/evaluar', authenticate, controller.evaluarCondicionesEvento.bind(controller));
+router.post('/:id/evaluar', authenticate, requireOrg, controller.evaluarCondicionesEvento.bind(controller));
 
 // Rutas de vehículos
 router.get(
     '/vehicles/:vehicleId/active',
     authenticate,
+    requireOrg,
     controller.obtenerEventosActivosVehiculo.bind(controller)
 );
 
 // Rutas de estado
-router.patch('/:id/status', authenticate, controller.actualizarEstadoEvento.bind(controller));
+router.patch('/:id/status', authenticate, requireOrg, controller.actualizarEstadoEvento.bind(controller));
 
 // Endpoint de prueba para evaluación automática
-router.post('/test-auto-evaluation', authenticate, async (req, res) => {
+router.post('/test-auto-evaluation', authenticate, requireOrg, async (req, res) => {
     try {
         const { sessionId, vehicleId, testData } = req.body;
 

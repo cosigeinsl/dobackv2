@@ -2,6 +2,7 @@ import Joi from 'joi';
 import { Router } from 'express';
 import { MantenimientoController } from '../controllers/MantenimientoController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { validate, validateParams } from '../middleware/validation';
 
 const router = Router();
@@ -36,8 +37,9 @@ const idParamSchema = Joi.object({ id: Joi.string().uuid().required() });
 const vehiculoIdParamSchema = Joi.object({ vehiculoId: Joi.string().uuid().required() });
 const responsableIdParamSchema = Joi.object({ responsableId: Joi.string().uuid().required() });
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Rutas principales
 router.post('/', validate(mantenimientoSchema), controller.crearMantenimiento);

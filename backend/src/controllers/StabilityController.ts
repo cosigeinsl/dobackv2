@@ -680,6 +680,15 @@ export class StabilityController {
                 });
             }
 
+            // DOM-002: Validar que todas las sesiones tengan el mismo tipo para comparación coherente
+            const sessionTypes = [...new Set(sessions.map(s => s.type))];
+            if (sessionTypes.length > 1) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Las sesiones a comparar deben ser del mismo tipo (ROUTINE, TRAINING, etc.)'
+                });
+            }
+
             // Calcular métricas para cada sesión
             const sessionMetrics = await Promise.all(
                 sessions.map(async (session) => {
