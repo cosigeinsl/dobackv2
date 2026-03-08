@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { buildDobacksoftWorldReveal } from './lib/worldReveal'
+import { loadComparisonMemory, saveComparisonMemoryEntry, type ComparisonMemoryEntry } from './lib/persistentMemory'
 
 const NODE_EVIDENCE_PROFILES: Record<string, { sourceTerms: string[]; fragmentTerms: string[] }> = {
   docs: {
@@ -133,6 +134,7 @@ function App() {
   const [selectedNodeId, setSelectedNodeId] = useState(viewModel.worldNodes[0]?.id ?? '')
   const [detailMode, setDetailMode] = useState<'summary' | 'forensic'>('summary')
   const [selectedReferenceRepoId, setSelectedReferenceRepoId] = useState(viewModel.referenceRepos[0]?.id ?? '')
+  const [memoryEntries, setMemoryEntries] = useState<ComparisonMemoryEntry[]>(() => loadComparisonMemory())
 
   const selectedNode = useMemo(
     () => viewModel.worldNodes.find((node) => node.id === selectedNodeId) ?? viewModel.worldNodes[0],
@@ -248,6 +250,49 @@ function App() {
       },
     }
   }, [selectedNode, viewModel.actions, viewModel.contradictions, viewModel.sources, viewModel.subprojects, viewModel.worldNodes])
+
+  useEffect(() => {
+    if (!selectedNode || !selectedReferenceRepo) {
+      return
+    }
+
+    const memoryEntry: ComparisonMemoryEntry = {
+      id: `${viewModel.generatedAt}::${selectedReferenceRepo.id}::${selectedNode.id}`,
+      recordedAt: new Date().toISOString(),
+      projectName: viewModel.projectName,
+      snapshotGeneratedAt: viewModel.generatedAt,
+      selectedReferenceRepoId: selectedReferenceRepo.id,
+      selectedReferenceRepoTitle: selectedReferenceRepo.title,
+      selectedNodeId: selectedNode.id,
+      selectedNodeTitle: selectedNode.title,
+      contradictionCount: selectedNodeContext.stats.contradictionCount,
+      referenceComparisonCount: selectedReferenceRepoComparisons.length,
+      sourceCount: selectedNodeContext.stats.sourceCount,
+    }
+
+    const existingEntry = memoryEntries.find((entry) => entry.id === memoryEntry.id)
+    if (existingEntry) {
+      return
+    }
+
+    const nextEntries = saveComparisonMemoryEntry(memoryEntry)
+    const timeoutId = window.setTimeout(() => {
+      setMemoryEntries(nextEntries)
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [
+    memoryEntries,
+    selectedNode,
+    selectedNodeContext.stats.contradictionCount,
+    selectedNodeContext.stats.sourceCount,
+    selectedReferenceRepo,
+    selectedReferenceRepoComparisons.length,
+    viewModel.generatedAt,
+    viewModel.projectName,
+  ])
 
   return (
     <div className="app-shell">
@@ -710,6 +755,53 @@ function App() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">Persistent Memory</p>
+              <h2>Linea temporal local de sesiones comparativas</h2>
+            </div>
+            <span className="status-chip">browser local memory</span>
+          </div>
+          <p className="section-copy">
+            Esta memoria no depende de backend. Guarda en el navegador las sesiones comparativas
+            recientes para restaurar contexto, referencias y nodos auditados.
+          </p>
+          <div className="trail">
+            {memoryEntries.length > 0 ? (
+              memoryEntries.map((entry) => (
+                <article key={entry.id} className="trail-item">
+                  <span className="trail-step">Memory</span>
+                  <div>
+                    <h3>{entry.selectedReferenceRepoTitle} → {entry.selectedNodeTitle}</h3>
+                    <p>
+                      {entry.projectName} · {entry.sourceCount} fuentes · {entry.contradictionCount} contradicciones · {entry.referenceComparisonCount} comparaciones de referencia
+                    </p>
+                    <small>
+                      snapshot {new Date(entry.snapshotGeneratedAt).toLocaleString()} · guardado {new Date(entry.recordedAt).toLocaleString()}
+                    </small>
+                    <div className="memory-actions">
+                      <button
+                        type="button"
+                        className="related-node-btn"
+                        onClick={() => {
+                          setSelectedReferenceRepoId(entry.selectedReferenceRepoId)
+                          setSelectedNodeId(entry.selectedNodeId)
+                        }}
+                      >
+                        <strong>Restore context</strong>
+                        <span>Recuperar referencia y nodo guardados</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <p className="detail-empty">Todavia no hay sesiones persistidas en este navegador.</p>
+            )}
           </div>
         </section>
 

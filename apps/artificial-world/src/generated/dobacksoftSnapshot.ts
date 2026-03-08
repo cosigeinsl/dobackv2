@@ -3,7 +3,7 @@ export const dobacksoftSnapshot = {
   "name": "DobackSoft",
   "status": "Real system / first emblematic case",
   "thesis": "Sistema complejo, documentado y operativo que sirve como primera prueba real para Artificial World.",
-  "generatedAt": "2026-03-08T15:06:11.476Z",
+  "generatedAt": "2026-03-08T15:26:03.925Z",
   "repoRoot": "C:\\Users\\Cosigein SL\\Desktop\\DobackSoft",
   "sourceCount": 8,
   "packageSummary": {
