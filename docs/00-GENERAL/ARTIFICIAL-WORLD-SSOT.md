@@ -17,11 +17,13 @@
 - Un generador local de snapshot en `apps/artificial-world/scripts/generate-dobacksoft-snapshot.mjs` que lee fuentes reales del repo.
 - Una primera version funcional de `World Reveal` con mapa de nodos, subproyectos, contradicciones derivadas y modo `forensic`.
 - Evidencia conectada desde fuentes reales de `docs`, `frontend`, `backend` y `scripts`.
+- Comparacion entre superficies internas, perfil de referencia y repositorios publicos reales fijados en snapshot.
+- Memoria persistente local inicial en navegador para sesiones comparativas y restauracion de contexto.
 
 ### Lo que NO existe hoy
 - Un conector real con `OpenClaw`.
-- Una plataforma completa de comparacion entre multiples repositorios y repositorios de referencia.
-- Una memoria viva persistente mas alla del snapshot regenerado.
+- Una plataforma completa de comparacion generica entre multiples repositorios externos.
+- Una memoria viva persistente mas alla del navegador y del snapshot regenerado.
 - Una coordinacion real de agentes en tiempo real como sistema operativo del producto.
 - Una URL privada desplegada con acceso controlado para pruebas externas.
 
@@ -46,12 +48,12 @@ Si se usa `DobackSoft` en el discurso, debe hacerse como:
 ## Estado de cada capa
 
 ### Producto
-- **Actual:** existe un MVP funcional inicial de `World Reveal` como app separada y caso emblematico sobre `DobackSoft`
-- **Pendiente:** convertir el MVP en producto con comparacion real, persistencia y acceso privado
+- **Actual:** existe un MVP funcional inicial de `World Reveal` como app separada, con comparacion real inicial y memoria local
+- **Pendiente:** convertir el MVP en producto con ingestion general, persistencia acumulativa y acceso privado
 
 ### Arquitectura
-- **Actual:** orientacion conceptual clara mas implementacion base de snapshot, view model y capa visual auditable
-- **Pendiente:** conectores externos, memoria viva, comparador real y orquestacion de agentes
+- **Actual:** orientacion conceptual clara mas implementacion base de snapshot, view model, comparador inicial y memoria local auditable
+- **Pendiente:** conectores externos generales, memoria viva persistente y orquestacion de agentes
 
 ### Narrativa
 - **Actual:** vision fuerte, manifiesto, roadmap, principios editoriales y README del spin-off ya escritos
@@ -70,6 +72,7 @@ Si se usa `DobackSoft` en el discurso, debe hacerse como:
 - `World Reveal` existe ya como primera experiencia funcional del spin-off.
 - El producto busca traducir proyectos complejos a mundos entendibles.
 - La capa actual ya transforma un repositorio real en nodos, evidencia, contradicciones y acciones sugeridas.
+- La capa actual ya compara DobackSoft contra referencias internas, perfiles controlados y snapshots publicos reales.
 
 ---
 

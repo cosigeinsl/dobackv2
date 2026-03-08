@@ -3,7 +3,7 @@ export const dobacksoftSnapshot = {
   "name": "DobackSoft",
   "status": "Real system / first emblematic case",
   "thesis": "Sistema complejo, documentado y operativo que sirve como primera prueba real para Artificial World.",
-  "generatedAt": "2026-03-08T15:06:11.476Z",
+  "generatedAt": "2026-03-08T15:56:50.385Z",
   "repoRoot": "C:\\Users\\Cosigein SL\\Desktop\\DobackSoft",
   "sourceCount": 8,
   "packageSummary": {
@@ -124,7 +124,7 @@ export const dobacksoftSnapshot = {
       "path": "docs/CALIDAD/CORRECCIONES-AUDITORIA-2026-03-08.md",
       "role": "audit",
       "note": "Evidencia de correcciones recientes y disciplina de verificacion.",
-      "lines": 226,
+      "lines": 242,
       "firstHeading": "# Correcciones aplicadas — Auditoría 2026-03-08",
       "excerpt": "# Correcciones aplicadas — Auditoría 2026-03-08 **Fecha:** 2026-03-08 **Contexto:** Ciclo documentar → verificar → corregir → probar según problemas conocidos en PROMPT_AGENTE_CURSOR.md",
       "forensicExcerpt": "# Correcciones aplicadas — Auditoría 2026-03-08\n**Fecha:** 2026-03-08\n**Contexto:** Ciclo documentar → verificar → corregir → probar según problemas conocidos en PROMPT_AGENTE_CURSOR.md\n---\n## 1. Verificación realizada\nSe verificó el estado de los problemas documentados en auditorías recientes:\n| Problema | Estado verificado | Acción |\n|----------|-------------------|--------|",
@@ -322,9 +322,9 @@ export const dobacksoftSnapshot = {
       "path": "docs",
       "kind": "docs",
       "note": "Vision, SSOT, auditorias y guias operativas.",
-      "fileCount": 1817,
+      "fileCount": 1821,
       "topExtensions": [
-        ".md:1442",
+        ".md:1444",
         ".png:106",
         ".ts:82"
       ]
@@ -360,8 +360,8 @@ export const dobacksoftSnapshot = {
     {
       "title": "Complejidad documental alta",
       "kind": "risk",
-      "detail": "El repositorio contiene 1817 archivos en docs. La capa de traduccion no es opcional si se quiere comprension rapida.",
-      "evidence": "docs · .md:1442, .png:106, .ts:82"
+      "detail": "El repositorio contiene 1821 archivos en docs. La capa de traduccion no es opcional si se quiere comprension rapida.",
+      "evidence": "docs · .md:1444, .png:106, .ts:82"
     },
     {
       "title": "Existe ya una semilla visual reutilizable",
@@ -474,7 +474,7 @@ export const dobacksoftSnapshot = {
       "id": "reference-source-mass",
       "title": "Masa documental suficiente para traduccion",
       "kind": "alignment",
-      "actual": "DobackSoft expone 1817 archivos en docs para alimentar lectura y contraste.",
+      "actual": "DobackSoft expone 1821 archivos en docs para alimentar lectura y contraste.",
       "target": "El perfil de referencia necesita suficiente masa documental para que World Reveal traduzca sin depender solo del codigo.",
       "recommendation": "Aprovechar esta masa documental para comparaciones semanticas mas finas.",
       "evidence": "docs"
@@ -575,7 +575,7 @@ export const dobacksoftSnapshot = {
       "id": "repo-doc-mass-vs-starter",
       "title": "Sistema documentado frente a starter documentado",
       "kind": "bridge",
-      "actual": "DobackSoft expone 1817 archivos documentales, mientras la referencia organiza 12 rasgos publicos clave.",
+      "actual": "DobackSoft expone 1821 archivos documentales, mientras la referencia organiza 12 rasgos publicos clave.",
       "target": "Una referencia ligera sirve para mostrar contraste entre sistema operativo complejo y starter entendible.",
       "recommendation": "Usar el contraste para explicar por que DobackSoft necesita traduccion y no solo documentacion dispersa.",
       "evidence": "docs + https://raw.githubusercontent.com/dcpesses/vite-react-ts-gh/main/README.md"
@@ -615,7 +615,7 @@ export const dobacksoftSnapshot = {
       "id": "repo-doc-mass-vs-starter",
       "title": "Sistema documentado frente a starter documentado",
       "kind": "bridge",
-      "actual": "DobackSoft expone 1817 archivos documentales, mientras la referencia organiza 11 rasgos publicos clave.",
+      "actual": "DobackSoft expone 1821 archivos documentales, mientras la referencia organiza 11 rasgos publicos clave.",
       "target": "Una referencia ligera sirve para mostrar contraste entre sistema operativo complejo y starter entendible.",
       "recommendation": "Usar el contraste para explicar por que DobackSoft necesita traduccion y no solo documentacion dispersa.",
       "evidence": "docs + https://raw.githubusercontent.com/okradze/vite-react/master/README.md"

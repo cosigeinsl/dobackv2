@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import './App.css'
 import { buildDobacksoftWorldReveal } from './lib/worldReveal'
+import { loadComparisonMemory, saveComparisonMemoryEntry, type ComparisonMemoryEntry } from './lib/persistentMemory'
 
 const NODE_EVIDENCE_PROFILES: Record<string, { sourceTerms: string[]; fragmentTerms: string[] }> = {
   docs: {
@@ -128,11 +129,58 @@ function getFocusedForensicFragments(
   }))
 }
 
+function resolveMemoryEntryContext(
+  entry: ComparisonMemoryEntry,
+  viewModel: ReturnType<typeof buildDobacksoftWorldReveal>,
+) {
+  const exactReferenceRepo = viewModel.referenceRepos.find(
+    (repo) => repo.id === entry.selectedReferenceRepoId && repo.title === entry.selectedReferenceRepoTitle,
+  )
+  const titleReferenceRepo = viewModel.referenceRepos.find(
+    (repo) => normalizeEvidenceText(repo.title) === normalizeEvidenceText(entry.selectedReferenceRepoTitle),
+  )
+  const referenceRepo = exactReferenceRepo ?? titleReferenceRepo
+
+  const exactNode = viewModel.worldNodes.find(
+    (node) => node.id === entry.selectedNodeId && node.title === entry.selectedNodeTitle,
+  )
+  const titleNode = viewModel.worldNodes.find(
+    (node) => normalizeEvidenceText(node.title) === normalizeEvidenceText(entry.selectedNodeTitle),
+  )
+  const node = exactNode ?? titleNode
+
+  if (!referenceRepo || !node) {
+    return {
+      isRestorable: false,
+      referenceRepoId: null,
+      nodeId: null,
+      detail: 'El snapshot actual ya no contiene esta referencia o este nodo.',
+    }
+  }
+
+  if (exactReferenceRepo && exactNode) {
+    return {
+      isRestorable: true,
+      referenceRepoId: exactReferenceRepo.id,
+      nodeId: exactNode.id,
+      detail: 'Restauracion exacta disponible en el snapshot actual.',
+    }
+  }
+
+  return {
+    isRestorable: true,
+    referenceRepoId: referenceRepo.id,
+    nodeId: node.id,
+    detail: 'Restauracion segura por titulo tras cambios de IDs entre snapshots.',
+  }
+}
+
 function App() {
   const viewModel = buildDobacksoftWorldReveal()
   const [selectedNodeId, setSelectedNodeId] = useState(viewModel.worldNodes[0]?.id ?? '')
   const [detailMode, setDetailMode] = useState<'summary' | 'forensic'>('summary')
   const [selectedReferenceRepoId, setSelectedReferenceRepoId] = useState(viewModel.referenceRepos[0]?.id ?? '')
+  const [memoryEntries, setMemoryEntries] = useState<ComparisonMemoryEntry[]>(() => loadComparisonMemory())
 
   const selectedNode = useMemo(
     () => viewModel.worldNodes.find((node) => node.id === selectedNodeId) ?? viewModel.worldNodes[0],
@@ -248,6 +296,58 @@ function App() {
       },
     }
   }, [selectedNode, viewModel.actions, viewModel.contradictions, viewModel.sources, viewModel.subprojects, viewModel.worldNodes])
+
+  useEffect(() => {
+    if (!selectedNode || !selectedReferenceRepo) {
+      return
+    }
+
+    const memoryEntry: ComparisonMemoryEntry = {
+      id: `${viewModel.generatedAt}::${selectedReferenceRepo.id}::${selectedNode.id}`,
+      recordedAt: new Date().toISOString(),
+      projectName: viewModel.projectName,
+      snapshotGeneratedAt: viewModel.generatedAt,
+      selectedReferenceRepoId: selectedReferenceRepo.id,
+      selectedReferenceRepoTitle: selectedReferenceRepo.title,
+      selectedNodeId: selectedNode.id,
+      selectedNodeTitle: selectedNode.title,
+      contradictionCount: selectedNodeContext.stats.contradictionCount,
+      referenceComparisonCount: selectedReferenceRepoComparisons.length,
+      sourceCount: selectedNodeContext.stats.sourceCount,
+    }
+
+    const existingEntry = memoryEntries.find((entry) => entry.id === memoryEntry.id)
+    if (existingEntry) {
+      return
+    }
+
+    const nextEntries = saveComparisonMemoryEntry(memoryEntry)
+    const timeoutId = window.setTimeout(() => {
+      setMemoryEntries(nextEntries)
+    }, 0)
+
+    return () => {
+      window.clearTimeout(timeoutId)
+    }
+  }, [
+    memoryEntries,
+    selectedNode,
+    selectedNodeContext.stats.contradictionCount,
+    selectedNodeContext.stats.sourceCount,
+    selectedReferenceRepo,
+    selectedReferenceRepoComparisons.length,
+    viewModel.generatedAt,
+    viewModel.projectName,
+  ])
+
+  const resolvedMemoryEntries = useMemo(
+    () =>
+      memoryEntries.map((entry) => ({
+        entry,
+        resolution: resolveMemoryEntryContext(entry, viewModel),
+      })),
+    [memoryEntries, viewModel],
+  )
 
   return (
     <div className="app-shell">
@@ -710,6 +810,57 @@ function App() {
                 </article>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="panel">
+          <div className="section-head">
+            <div>
+              <p className="eyebrow">Persistent Memory</p>
+              <h2>Linea temporal local de sesiones comparativas</h2>
+            </div>
+            <span className="status-chip">browser local memory</span>
+          </div>
+          <p className="section-copy">
+            Esta memoria no depende de backend. Guarda en el navegador las sesiones comparativas
+            recientes para restaurar contexto, referencias y nodos auditados.
+          </p>
+          <div className="trail">
+            {resolvedMemoryEntries.length > 0 ? (
+              resolvedMemoryEntries.map(({ entry, resolution }) => (
+                <article key={entry.id} className="trail-item">
+                  <span className="trail-step">Memory</span>
+                  <div>
+                    <h3>{entry.selectedReferenceRepoTitle} → {entry.selectedNodeTitle}</h3>
+                    <p>
+                      {entry.projectName} · {entry.sourceCount} fuentes · {entry.contradictionCount} contradicciones · {entry.referenceComparisonCount} comparaciones de referencia
+                    </p>
+                    <small>
+                      snapshot {new Date(entry.snapshotGeneratedAt).toLocaleString()} · guardado {new Date(entry.recordedAt).toLocaleString()}
+                    </small>
+                    <div className="memory-actions">
+                      <button
+                        type="button"
+                        className="related-node-btn"
+                        disabled={!resolution.isRestorable}
+                        onClick={() => {
+                          if (!resolution.isRestorable || !resolution.referenceRepoId || !resolution.nodeId) {
+                            return
+                          }
+                          setSelectedReferenceRepoId(resolution.referenceRepoId)
+                          setSelectedNodeId(resolution.nodeId)
+                        }}
+                      >
+                        <strong>Restore context</strong>
+                        <span>{resolution.detail}</span>
+                      </button>
+                    </div>
+                  </div>
+                </article>
+              ))
+            ) : (
+              <p className="detail-empty">Todavia no hay sesiones persistidas en este navegador.</p>
+            )}
           </div>
         </section>
 
