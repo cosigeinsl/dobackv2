@@ -1,16 +1,17 @@
+const { logger } = require('./scripts/utils/logger');
 const PDFDocument = require('pdfkit');
 const fs = require('fs');
 const path = require('path');
 
 async function testPDFGeneration() {
     try {
-        console.log('Testing PDF generation...');
+        logger.info('Testing PDF generation...');
         
         // Crear directorio si no existe
         const reportsDir = './reports';
         if (!fs.existsSync(reportsDir)) {
             fs.mkdirSync(reportsDir, { recursive: true });
-            console.log('Reports directory created');
+            logger.info('Reports directory created');
         }
 
         const filePath = path.join(reportsDir, 'test-pdf.pdf');
@@ -29,23 +30,23 @@ async function testPDFGeneration() {
 
         stream.on('finish', () => {
             const stats = fs.statSync(filePath);
-            console.log('PDF generated successfully:');
-            console.log('- File path:', filePath);
-            console.log('- File size:', stats.size, 'bytes');
-            console.log('- File exists:', fs.existsSync(filePath));
+            logger.info('PDF generated successfully:');
+            logger.info('- File path:', filePath);
+            logger.info('- File size:', stats.size, 'bytes');
+            logger.info('- File exists:', fs.existsSync(filePath));
             
             // Verificar contenido
             const content = fs.readFileSync(filePath);
-            console.log('- Content type:', typeof content);
-            console.log('- Is PDF (starts with %PDF):', content.toString('ascii', 0, 4) === '%PDF');
+            logger.info('- Content type:', typeof content);
+            logger.info('- Is PDF (starts with %PDF):', content.toString('ascii', 0, 4) === '%PDF');
         });
 
         stream.on('error', (error) => {
-            console.error('Error creating PDF:', error);
+            logger.error('Error creating PDF:', error);
         });
 
     } catch (error) {
-        console.error('Test failed:', error);
+        logger.error('Test failed:', error);
     }
 }
 

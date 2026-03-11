@@ -8,6 +8,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { glob } from 'glob';
 
+const { logger } = require('../../utils/logger');
+
 interface Violation {
   file: string;
   line: number;
@@ -19,7 +21,7 @@ interface Violation {
 async function scanOrganizationId(): Promise<Violation[]> {
   const violations: Violation[] = [];
   
-  console.log('🔍 Scanning for queries without organizationId filter...\n');
+  logger.info('🔍 Scanning for queries without organizationId filter...\n');
   
   const PRISMA_QUERIES = [
     'findMany',
@@ -82,11 +84,11 @@ async function main() {
   const violations = await scanOrganizationId();
   
   if (violations.length === 0) {
-    console.log('✅ All queries have proper organizationId filtering!\n');
+    logger.info('✅ All queries have proper organizationId filtering!\n');
     process.exit(0);
   }
   
-  console.log(`❌ Found ${violations.length} queries without organizationId:\n`);
+  logger.info(`❌ Found ${violations.length} queries without organizationId:\n`);
   
   const byFile = violations.reduce((acc, v) => {
     if (!acc[v.file]) acc[v.file] = [];
@@ -95,9 +97,9 @@ async function main() {
   }, {} as Record<string, Violation[]>);
   
   Object.entries(byFile).forEach(([file, fileViolations]) => {
-    console.log(`\n📄 ${file}:`);
+    logger.info(`\n📄 ${file}:`);
     fileViolations.forEach(v => {
-      console.log(`  Line ${v.line} [${v.method}]: ${v.query}`);
+      logger.info(`  Line ${v.line} [${v.method}]: ${v.query}`);
     });
   });
   
@@ -110,17 +112,17 @@ async function main() {
     violations: byFile
   }, null, 2));
   
-  console.log(`\n📊 Full report saved to: ${reportPath}`);
-  console.log(`\n💡 Fix: Add organizationId to where clause`);
-  console.log(`   Example: await prisma.vehicle.findMany({`);
-  console.log(`              where: { organizationId: user.organizationId }`);
-  console.log(`            });`);
+  logger.info(`\n📊 Full report saved to: ${reportPath}`);
+  logger.info(`\n💡 Fix: Add organizationId to where clause`);
+  logger.info(`   Example: await prisma.vehicle.findMany({`);
+  logger.info(`              where: { organizationId: user.organizationId }`);
+  logger.info(`            });`);
   
   process.exit(1);
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch((err) => logger.error(err));
 }
 
 export { scanOrganizationId };

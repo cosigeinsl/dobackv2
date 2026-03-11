@@ -1,11 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import { geofenceService } from '../src/services/GeofenceService';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function testGeofenceDetection() {
     try {
-        console.log('🧪 Probando detección de geofences...\n');
+        logger.info('🧪 Probando detección de geofences...\n');
 
         // Obtener organización de Bomberos Madrid
         const organization = await prisma.organization.findFirst({
@@ -18,19 +18,19 @@ async function testGeofenceDetection() {
         });
 
         if (!organization) {
-            console.log('❌ No se encontró la organización de Bomberos Madrid');
+            logger.info('❌ No se encontró la organización de Bomberos Madrid');
             return;
         }
 
-        console.log(`✅ Organización: ${organization.name}`);
-        console.log(`   ID: ${organization.id}\n`);
+        logger.info(`✅ Organización: ${organization.name}`);
+        logger.info(`   ID: ${organization.id}\n`);
 
         // Obtener todas las geofences
         const geofences = await prisma.geofence.findMany({
             where: { organizationId: organization.id }
         });
 
-        console.log(`📍 Geofences configuradas: ${geofences.length}\n`);
+        logger.info(`📍 Geofences configuradas: ${geofences.length}\n`);
 
         // Puntos de prueba en Madrid
         const testPoints = [
@@ -68,12 +68,12 @@ async function testGeofenceDetection() {
             }
         ];
 
-        console.log('🚗 Simulando movimientos de vehículos...\n');
+        logger.info('🚗 Simulando movimientos de vehículos...\n');
 
         for (const point of testPoints) {
-            console.log(`📍 Procesando: ${point.name}`);
-            console.log(`   Vehículo: ${point.vehicleId}`);
-            console.log(`   Coordenadas: ${point.latitude}, ${point.longitude}`);
+            logger.info(`📍 Procesando: ${point.name}`);
+            logger.info(`   Vehículo: ${point.vehicleId}`);
+            logger.info(`   Coordenadas: ${point.latitude}, ${point.longitude}`);
 
             await geofenceService.processGPSPoints(
                 point.vehicleId,
@@ -87,7 +87,7 @@ async function testGeofenceDetection() {
                 }]
             );
 
-            console.log('   ✅ Procesado\n');
+            logger.info('   ✅ Procesado\n');
         }
 
         // Verificar eventos generados
@@ -105,24 +105,24 @@ async function testGeofenceDetection() {
             take: 20
         });
 
-        console.log(`\n🎯 Eventos detectados: ${events.length}\n`);
+        logger.info(`\n🎯 Eventos detectados: ${events.length}\n`);
 
         if (events.length > 0) {
-            console.log('📋 Últimos eventos:');
+            logger.info('📋 Últimos eventos:');
             for (const event of events) {
-                console.log(`   ${event.type === 'ENTER' ? '🟢 ENTRADA' : '🔴 SALIDA'} - ${event.geofence.name}`);
-                console.log(`      Vehículo: ${event.vehicleId}`);
-                console.log(`      Timestamp: ${event.timestamp}`);
-                console.log(`      Velocidad: ${event.speed || 'N/A'} km/h\n`);
+                logger.info(`   ${event.type === 'ENTER' ? '🟢 ENTRADA' : '🔴 SALIDA'} - ${event.geofence.name}`);
+                logger.info(`      Vehículo: ${event.vehicleId}`);
+                logger.info(`      Timestamp: ${event.timestamp}`);
+                logger.info(`      Velocidad: ${event.speed || 'N/A'} km/h\n`);
             }
         } else {
-            console.log('⚠️  No se detectaron eventos. Verifica que las coordenadas estén dentro de las geofences.');
+            logger.info('⚠️  No se detectaron eventos. Verifica que las coordenadas estén dentro de las geofences.');
         }
 
-        console.log('\n✨ Prueba completada');
+        logger.info('\n✨ Prueba completada');
 
     } catch (error) {
-        console.error('❌ Error en prueba:', error);
+        logger.error('❌ Error en prueba:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 prisma.geofenceEvent.findMany({ 
     include: { 
@@ -6,13 +7,13 @@ prisma.geofenceEvent.findMany({
         Vehicle: { select: { licensePlate: true } } 
     } 
 }).then(events => {
-    console.log('\n📊 EVENTOS EN BD:', events.length);
+    logger.info(`\n📊 EVENTOS EN BD: ${events.length}`);
     events.forEach(e => {
-        console.log(`  ${e.type} → ${e.Geofence.name} (${e.Vehicle.licensePlate}) @ ${e.timestamp}`);
+        logger.info(`  ${e.type} → ${e.Geofence.name} (${e.Vehicle.licensePlate}) @ ${e.timestamp}`);
     });
     process.exit(0);
-}).catch(e => {
-    console.error('Error:', e);
+}).catch((err) => {
+    logger.error('Error:', err);
     process.exit(1);
 });
 

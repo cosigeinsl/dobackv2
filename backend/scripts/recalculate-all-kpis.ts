@@ -226,4 +226,4 @@ async function verifyFinalResults(orgId?: string) {
 }
 
 // Ejecutar el recálculo
-recalculateAllKPIs().catch(console.error);
+recalculateAllKPIs().catch((e) => logger.error(e));

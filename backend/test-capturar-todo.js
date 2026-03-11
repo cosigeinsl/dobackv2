@@ -3,8 +3,8 @@
  */
 
 const { chromium } = require('playwright');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
-
 const FRONTEND_URL = 'http://localhost:5174';
 const TEST_USER = {
     email: 'antoniohermoso92@gmail.com',
@@ -12,7 +12,7 @@ const TEST_USER = {
 };
 
 async function testCapturarTodo() {
-    console.log('\n🔍 CAPTURANDO TODAS LAS PETICIONES\n');
+    logger.info('\n🔍 CAPTURANDO TODAS LAS PETICIONES\n');
     
     const browser = await chromium.launch({ headless: false, slowMo: 300 });
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -28,7 +28,7 @@ async function testCapturarTodo() {
         logs.push(text);
         if (text.includes('hotspots') || text.includes('speed') || text.includes('operational') || 
             text.includes('Cargando') || text.includes('URL completa')) {
-            console.log(`[CONSOLE]: ${text}`);
+            logger.info(`[CONSOLE]: ${text}`);
         }
     });
     
@@ -36,7 +36,7 @@ async function testCapturarTodo() {
     page.on('request', req => {
         if (req.url().includes('/api/')) {
             requests.push({ url: req.url(), method: req.method() });
-            console.log(`[REQUEST]: ${req.method()} ${req.url()}`);
+            logger.info(`[REQUEST]: ${req.method()} ${req.url()}`);
         }
     });
     
@@ -44,17 +44,17 @@ async function testCapturarTodo() {
     page.on('response', async resp => {
         if (resp.url().includes('/api/hotspots') || resp.url().includes('/api/speed')) {
             responses.push({ url: resp.url(), status: resp.status() });
-            console.log(`[RESPONSE]: ${resp.status()} ${resp.url()}`);
+            logger.info(`[RESPONSE]: ${resp.status()} ${resp.url()}`);
             try {
                 const data = await resp.json();
-                console.log(`[DATA]: Success=${data.success}, Clusters=${data.data?.clusters?.length || data.data?.totalClusters || 0}, Violations=${data.data?.violations?.length || 0}`);
+                logger.info(`[DATA]: Success=${data.success}, Clusters=${data.data?.clusters?.length || data.data?.totalClusters || 0}, Violations=${data.data?.violations?.length || 0}`);
             } catch (e) {}
         }
     });
     
     try {
         // LOGIN
-        console.log('🔐 Haciendo login...\n');
+        logger.info('🔐 Haciendo login...\n');
         await page.goto(FRONTEND_URL);
         await page.waitForTimeout(3000);
         
@@ -75,10 +75,10 @@ async function testCapturarTodo() {
         if (loginButton) await loginButton.click();
         
         await page.waitForTimeout(10000);
-        console.log('✅ Login completado\n');
+        logger.info('✅ Login completado\n');
         
         // PANEL DE CONTROL
-        console.log('📊 Ir a Panel de Control...\n');
+        logger.info('📊 Ir a Panel de Control...\n');
         await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('*'));
             for (const el of elementos) {
@@ -91,13 +91,13 @@ async function testCapturarTodo() {
         await page.waitForTimeout(2000);
         
         // CLICK EN PUNTOS NEGROS
-        console.log('🗺️  Click en Puntos Negros...\n');
+        logger.info('🗺️  Click en Puntos Negros...\n');
         const clickedPN = await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('*'));
             for (const el of elementos) {
                 const text = el.textContent?.trim();
                 if (text === 'Puntos Negros' && el.offsetParent !== null) {
-                    console.log('[DEBUG] Clickeando Puntos Negros');
+                    logger.info('[DEBUG] Clickeando Puntos Negros');
                     el.click();
                     return true;
                 }
@@ -106,10 +106,10 @@ async function testCapturarTodo() {
         });
         
         if (clickedPN) {
-            console.log('✅ Click exitoso, esperando carga...\n');
+            logger.info('✅ Click exitoso, esperando carga...\n');
             await page.waitForTimeout(10000);
         } else {
-            console.log('⚠️  No se pudo hacer click\n');
+            logger.info('⚠️  No se pudo hacer click\n');
         }
         
         // Guardar logs
@@ -117,19 +117,19 @@ async function testCapturarTodo() {
         fs.writeFileSync('./requests-captura.json', JSON.stringify(requests, null, 2));
         fs.writeFileSync('./responses-captura.json', JSON.stringify(responses, null, 2));
         
-        console.log(`\n📋 RESUMEN:`);
-        console.log(`   Logs: ${logs.length}`);
-        console.log(`   Requests: ${requests.length}`);
-        console.log(`   Responses: ${responses.length}`);
-        console.log(`\n📁 Archivos guardados: logs-captura.txt, requests-captura.json, responses-captura.json\n`);
+        logger.info(`\n📋 RESUMEN:`);
+        logger.info(`   Logs: ${logs.length}`);
+        logger.info(`   Requests: ${requests.length}`);
+        logger.info(`   Responses: ${responses.length}`);
+        logger.info(`\n📁 Archivos guardados: logs-captura.txt, requests-captura.json, responses-captura.json\n`);
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await page.waitForTimeout(3000);
         await browser.close();
     }
 }
 
-testCapturarTodo().catch(console.error);
+testCapturarTodo().catch((e) => logger.error(e));
 

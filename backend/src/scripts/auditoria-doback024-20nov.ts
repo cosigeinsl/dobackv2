@@ -289,5 +289,5 @@ async function auditarDoback024() {
 }
 
 // Ejecutar auditoría
-auditarDoback024().catch(console.error);
+auditarDoback024().catch((err) => logger.error(err));
 

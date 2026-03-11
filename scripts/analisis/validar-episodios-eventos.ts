@@ -13,6 +13,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as readline from 'readline';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface ValidationMetrics {
@@ -34,7 +35,7 @@ interface ValidationMetrics {
  * Analiza eventos de una sesión y calcula métricas de validación
  */
 async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetrics> {
-    console.log(`\n🔍 Validando episodios de eventos para sesión: ${sessionId.substring(0, 8)}...\n`);
+    logger.info(`\n🔍 Validando episodios de eventos para sesión: ${sessionId.substring(0, 8)}...\n`);
 
     // 1. Obtener eventos de la sesión
     const events = await prisma.stability_events.findMany({
@@ -49,7 +50,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         }
     });
 
-    console.log(`📊 Total de eventos: ${events.length}`);
+    logger.info(`📊 Total de eventos: ${events.length}`);
 
     // 2. Calcular duplicados en el mismo segundo
     const eventsBySecond = new Map<string, number>();
@@ -66,14 +67,14 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         ? ((sameSecondDuplicates / events.length) * 100).toFixed(2)
         : '0.00';
 
-    console.log(`📊 Eventos duplicados en mismo segundo: ${sameSecondDuplicates} (${duplicatePercentage}%)`);
+    logger.info(`📊 Eventos duplicados en mismo segundo: ${sameSecondDuplicates} (${duplicatePercentage}%)`);
 
     // 3. Contar eventos con múltiples tipos
     const eventsWithMultipleTypes = events.filter(e => 
         e.type.includes(',')
     ).length;
 
-    console.log(`📊 Eventos con múltiples tipos: ${eventsWithMultipleTypes} (${((eventsWithMultipleTypes / events.length) * 100).toFixed(2)}%)`);
+    logger.info(`📊 Eventos con múltiples tipos: ${eventsWithMultipleTypes} (${((eventsWithMultipleTypes / events.length) * 100).toFixed(2)}%)`);
 
     // 4. Contar eventos con información de episodio
     const eventsWithEpisodeInfo = events.filter(e => {
@@ -81,7 +82,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         return details?.episodeStartTs && details?.episodeEndTs;
     }).length;
 
-    console.log(`📊 Eventos con información de episodio: ${eventsWithEpisodeInfo} (${((eventsWithEpisodeInfo / events.length) * 100).toFixed(2)}%)`);
+    logger.info(`📊 Eventos con información de episodio: ${eventsWithEpisodeInfo} (${((eventsWithEpisodeInfo / events.length) * 100).toFixed(2)}%)`);
 
     // 5. Calcular duración promedio de episodios
     const episodeDurations: number[] = [];
@@ -98,7 +99,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         : null;
 
     if (averageEpisodeDuration) {
-        console.log(`📊 Duración promedio de episodios: ${averageEpisodeDuration.toFixed(2)}s`);
+        logger.info(`📊 Duración promedio de episodios: ${averageEpisodeDuration.toFixed(2)}s`);
     }
 
     // 6. Obtener SI mínimo global de la sesión
@@ -112,7 +113,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
     const minSIGlobal = measurements.length > 0 ? measurements[0].si : null;
 
     if (minSIGlobal !== null) {
-        console.log(`📊 SI mínimo global de la sesión: ${minSIGlobal.toFixed(4)}`);
+        logger.info(`📊 SI mínimo global de la sesión: ${minSIGlobal.toFixed(4)}`);
     }
 
     // 7. Verificar cobertura: todos los picos críticos (SI < 0.20) deben tener evento asociado
@@ -128,7 +129,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`📊 Mediciones críticas (SI < 0.20): ${criticalMeasurements.length}`);
+    logger.info(`📊 Mediciones críticas (SI < 0.20): ${criticalMeasurements.length}`);
 
     // Agrupar mediciones críticas por episodio (ventana de 2 segundos)
     const criticalEpisodes: Array<{ start: Date; end: Date; siMin: number }> = [];
@@ -161,7 +162,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         criticalEpisodes.push(currentEpisode);
     }
 
-    console.log(`📊 Episodios críticos detectados: ${criticalEpisodes.length}`);
+    logger.info(`📊 Episodios críticos detectados: ${criticalEpisodes.length}`);
 
     // Verificar que cada episodio crítico tiene un evento asociado
     let coveredEpisodes = 0;
@@ -182,7 +183,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
         ? ((coveredEpisodes / criticalEpisodes.length) * 100).toFixed(2)
         : '100.00';
 
-    console.log(`📊 Cobertura de episodios críticos: ${coveredEpisodes}/${criticalEpisodes.length} (${coveragePercentage}%)`);
+    logger.info(`📊 Cobertura de episodios críticos: ${coveredEpisodes}/${criticalEpisodes.length} (${coveragePercentage}%)`);
 
     return {
         totalEvents: events.length,
@@ -204,7 +205,7 @@ async function validateEpisodeEvents(sessionId: string): Promise<ValidationMetri
  * Valida canonicalización de tipos
  */
 async function validateCanonicalization(): Promise<void> {
-    console.log(`\n🔍 Validando canonicalización de tipos...\n`);
+    logger.info(`\n🔍 Validando canonicalización de tipos...\n`);
 
     const events = await prisma.stability_events.findMany({
         where: {
@@ -219,7 +220,7 @@ async function validateCanonicalization(): Promise<void> {
         take: 100 // Muestra de 100 eventos
     });
 
-    console.log(`📊 Analizando ${events.length} eventos con múltiples tipos...`);
+    logger.info(`📊 Analizando ${events.length} eventos con múltiples tipos...`);
 
     let redundantTypes = 0;
     let contradictoryTypes = 0;
@@ -252,14 +253,14 @@ async function validateCanonicalization(): Promise<void> {
         }
     }
 
-    console.log(`📊 Eventos con tipos redundantes: ${redundantTypes} (${((redundantTypes / events.length) * 100).toFixed(2)}%)`);
-    console.log(`📊 Eventos con tipos contradictorios: ${contradictoryTypes} (${((contradictoryTypes / events.length) * 100).toFixed(2)}%)`);
+    logger.info(`📊 Eventos con tipos redundantes: ${redundantTypes} (${((redundantTypes / events.length) * 100).toFixed(2)}%)`);
+    logger.info(`📊 Eventos con tipos contradictorios: ${contradictoryTypes} (${((contradictoryTypes / events.length) * 100).toFixed(2)}%)`);
 
     if (redundantTypes > 0 || contradictoryTypes > 0) {
-        console.log(`\n⚠️  ADVERTENCIA: Se encontraron tipos redundantes o contradictorios.`);
-        console.log(`   Esto indica que la canonicalización no está funcionando correctamente.`);
+        logger.info(`\n⚠️  ADVERTENCIA: Se encontraron tipos redundantes o contradictorios.`);
+        logger.info(`   Esto indica que la canonicalización no está funcionando correctamente.`);
     } else {
-        console.log(`\n✅ Canonicalización funcionando correctamente.`);
+        logger.info(`\n✅ Canonicalización funcionando correctamente.`);
     }
 }
 
@@ -271,8 +272,8 @@ async function main() {
     const sessionId = args[0];
 
     if (!sessionId) {
-        console.error('❌ Error: Se requiere sessionId como argumento');
-        console.log('Uso: npx ts-node scripts/analisis/validar-episodios-eventos.ts <sessionId>');
+        logger.error('❌ Error: Se requiere sessionId como argumento');
+        logger.info('Uso: npx ts-node scripts/analisis/validar-episodios-eventos.ts <sessionId>');
         process.exit(1);
     }
 
@@ -286,32 +287,32 @@ async function main() {
         await validateCanonicalization();
 
         // Resumen final
-        console.log(`\n📋 RESUMEN DE VALIDACIÓN\n`);
-        console.log(`Total eventos: ${metrics.totalEvents}`);
-        console.log(`Duplicados mismo segundo: ${metrics.sameSecondDuplicates} (${metrics.duplicatePercentage.toFixed(2)}%)`);
-        console.log(`Eventos con múltiples tipos: ${metrics.eventsWithMultipleTypes}`);
-        console.log(`Eventos con info de episodio: ${metrics.eventsWithEpisodeInfo}`);
+        logger.info(`\n📋 RESUMEN DE VALIDACIÓN\n`);
+        logger.info(`Total eventos: ${metrics.totalEvents}`);
+        logger.info(`Duplicados mismo segundo: ${metrics.sameSecondDuplicates} (${metrics.duplicatePercentage.toFixed(2)}%)`);
+        logger.info(`Eventos con múltiples tipos: ${metrics.eventsWithMultipleTypes}`);
+        logger.info(`Eventos con info de episodio: ${metrics.eventsWithEpisodeInfo}`);
         if (metrics.averageEpisodeDuration) {
-            console.log(`Duración promedio episodios: ${metrics.averageEpisodeDuration.toFixed(2)}s`);
+            logger.info(`Duración promedio episodios: ${metrics.averageEpisodeDuration.toFixed(2)}s`);
         }
-        console.log(`Cobertura episodios críticos: ${metrics.coverage.withEvent}/${metrics.coverage.total} (${metrics.coverage.percentage.toFixed(2)}%)`);
+        logger.info(`Cobertura episodios críticos: ${metrics.coverage.withEvent}/${metrics.coverage.total} (${metrics.coverage.percentage.toFixed(2)}%)`);
 
         // Verificar objetivos
-        console.log(`\n🎯 OBJETIVOS\n`);
+        logger.info(`\n🎯 OBJETIVOS\n`);
         const duplicateOk = metrics.duplicatePercentage < 15;
         const coverageOk = metrics.coverage.percentage >= 95;
         
-        console.log(`${duplicateOk ? '✅' : '❌'} Duplicados < 15%: ${metrics.duplicatePercentage.toFixed(2)}%`);
-        console.log(`${coverageOk ? '✅' : '❌'} Cobertura ≥ 95%: ${metrics.coverage.percentage.toFixed(2)}%`);
+        logger.info(`${duplicateOk ? '✅' : '❌'} Duplicados < 15%: ${metrics.duplicatePercentage.toFixed(2)}%`);
+        logger.info(`${coverageOk ? '✅' : '❌'} Cobertura ≥ 95%: ${metrics.coverage.percentage.toFixed(2)}%`);
 
         if (duplicateOk && coverageOk) {
-            console.log(`\n✅ Validación exitosa: Todos los objetivos cumplidos.`);
+            logger.info(`\n✅ Validación exitosa: Todos los objetivos cumplidos.`);
         } else {
-            console.log(`\n⚠️  Validación con advertencias: Algunos objetivos no cumplidos.`);
+            logger.info(`\n⚠️  Validación con advertencias: Algunos objetivos no cumplidos.`);
         }
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

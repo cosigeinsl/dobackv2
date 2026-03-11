@@ -5,14 +5,15 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function regenerateAllEvents(limit?: number) {
-    console.log('🔄 Regenerando eventos con detección frontal...\n');
+    logger.info('🔄 Regenerando eventos con detección frontal...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Obtener primera organización
         const org = await prisma.organization.findFirst({
@@ -20,11 +21,11 @@ async function regenerateAllEvents(limit?: number) {
         });
 
         if (!org) {
-            console.error('❌ No se encontró ninguna organización');
+            logger.error('❌ No se encontró ninguna organización');
             return;
         }
 
-        console.log(`📊 Organización: ${org.name} (${org.id})\n`);
+        logger.info(`📊 Organización: ${org.name} (${org.id})\n`);
 
         // Obtener sesiones con eventos
         let query = `
@@ -44,10 +45,10 @@ async function regenerateAllEvents(limit?: number) {
             startTime: Date;
         }>>(query);
 
-        console.log(`📊 Sesiones encontradas: ${sessions.length}\n`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}\n`);
 
         if (sessions.length === 0) {
-            console.log('ℹ️ No hay sesiones con eventos para regenerar');
+            logger.info('ℹ️ No hay sesiones con eventos para regenerar');
             return;
         }
 
@@ -64,10 +65,10 @@ async function regenerateAllEvents(limit?: number) {
         const { execSync } = require('child_process');
         const scriptPath = path.join(process.cwd(), 'backend', 'src', 'scripts', 'regenerar-datos-sesiones.ts');
         
-        console.log('🔄 Ejecutando script de regeneración del backend...\n');
+        logger.info('🔄 Ejecutando script de regeneración del backend...\n');
         
         const cmd = `npx ts-node "${scriptPath}" "${org.id}" --force --only-events ${limit ? `--limit=${limit}` : ''}`;
-        console.log(`Comando: ${cmd}\n`);
+        logger.info(`Comando: ${cmd}\n`);
         
         execSync(cmd, { 
             stdio: 'inherit',
@@ -75,8 +76,8 @@ async function regenerateAllEvents(limit?: number) {
         });
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
         process.exit(0);
@@ -88,4 +89,4 @@ const args = process.argv.slice(2);
 const limitArg = args.find(arg => arg.startsWith('--limit='));
 const limit = limitArg ? parseInt(limitArg.split('=')[1]) : undefined;
 
-regenerateAllEvents(limit).catch(console.error);
+regenerateAllEvents(limit).catch((err) => logger.error(err));

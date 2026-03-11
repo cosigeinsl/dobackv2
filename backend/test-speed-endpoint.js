@@ -1,8 +1,8 @@
+const { logger } = require('./scripts/utils/logger');
 const axios = require('axios');
-
 async function testSpeedEndpoint() {
   try {
-    console.log('🔍 Testing /api/speed/violations endpoint...');
+    logger.info('🔍 Testing /api/speed/violations endpoint...');
 
     // Test the endpoint with the same parameters the frontend is using
     const response = await axios.get('http://localhost:9998/api/speed/violations', {
@@ -18,14 +18,14 @@ async function testSpeedEndpoint() {
       }
     });
 
-    console.log('✅ Response received:', response.data);
+    logger.info('✅ Response received:', response.data);
 
   } catch (error) {
-    console.log('❌ Error calling endpoint:', error.response?.status, error.response?.data || error.message);
+    logger.info('❌ Error calling endpoint:', error.response?.status, error.response?.data || error.message);
 
     // Try without auth to see if it's an auth issue
     if (error.response?.status === 401) {
-      console.log('🔐 Auth required, this is expected');
+      logger.info('🔐 Auth required, this is expected');
     }
   }
 }

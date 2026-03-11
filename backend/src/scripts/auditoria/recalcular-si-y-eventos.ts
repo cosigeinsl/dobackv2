@@ -17,10 +17,8 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 import { EventDetectorWithGPS } from '../../services/EventDetectorWithGPS';
-
-const logger = createLogger('RecalcularSI');
 
 interface RecalculoStats {
     sesionesAnalizadas: number;
@@ -270,8 +268,8 @@ async function main() {
 }
 
 // Ejecutar
-main().catch(error => {
-    console.error('Error:', error);
+main().catch((err) => {
+    logger.error('Error:', err);
     process.exit(1);
 });
 

@@ -1,16 +1,16 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const path = require('path');
-
 const prisma = new PrismaClient();
 
 async function setupDailyProcessing() {
     try {
-        console.log('🚀 Configurando sistema de procesamiento diario automático...');
+        logger.info('🚀 Configurando sistema de procesamiento diario automático...');
 
         // Verificar conexión a la base de datos
-        console.log('📡 Verificando conexión a la base de datos...');
+        logger.info('📡 Verificando conexión a la base de datos...');
         await prisma.$connect();
-        console.log('✅ Conexión a la base de datos establecida');
+        logger.info('✅ Conexión a la base de datos establecida');
 
         // 1. Verificar que existe la organización CMadrid
         let organization = await prisma.organization.findFirst({
@@ -23,16 +23,16 @@ async function setupDailyProcessing() {
         });
 
         if (!organization) {
-            console.log('📋 Creando organización CMadrid...');
+            logger.info('📋 Creando organización CMadrid...');
             organization = await prisma.organization.create({
                 data: {
                     name: 'CMadrid',
                     apiKey: 'cmadrid-api-key-' + Date.now()
                 }
             });
-            console.log('✅ Organización CMadrid creada:', organization.id);
+            logger.info('✅ Organización CMadrid creada:', organization.id);
         } else {
-            console.log('✅ Organización CMadrid encontrada:', organization.id);
+            logger.info('✅ Organización CMadrid encontrada:', organization.id);
         }
 
         // 2. Verificar que existen los vehículos
@@ -48,7 +48,7 @@ async function setupDailyProcessing() {
             });
 
             if (!vehicle) {
-                console.log(`📋 Creando vehículo ${vehicleId}...`);
+                logger.info(`📋 Creando vehículo ${vehicleId}...`);
                 vehicle = await prisma.vehicle.create({
                     data: {
                         id: vehicleId,
@@ -61,9 +61,9 @@ async function setupDailyProcessing() {
                         year: 2025
                     }
                 });
-                console.log(`✅ Vehículo ${vehicleId} creado`);
+                logger.info(`✅ Vehículo ${vehicleId} creado`);
             } else {
-                console.log(`✅ Vehículo ${vehicleId} encontrado`);
+                logger.info(`✅ Vehículo ${vehicleId} encontrado`);
             }
 
             vehicles.push(vehicle);
@@ -73,13 +73,13 @@ async function setupDailyProcessing() {
         const fs = require('fs');
         const basePath = path.join(process.cwd(), 'backend/data/datosDoback/CMadrid');
         
-        console.log(`📁 Verificando estructura de directorios en: ${basePath}`);
+        logger.info(`📁 Verificando estructura de directorios en: ${basePath}`);
 
         for (const vehicle of vehicles) {
             const vehiclePath = path.join(basePath, vehicle.id);
             
             if (!fs.existsSync(vehiclePath)) {
-                console.log(`📁 Creando directorio para vehículo ${vehicle.id}...`);
+                logger.info(`📁 Creando directorio para vehículo ${vehicle.id}...`);
                 fs.mkdirSync(vehiclePath, { recursive: true });
                 
                 // Crear subdirectorios
@@ -88,11 +88,11 @@ async function setupDailyProcessing() {
                     const subdirPath = path.join(vehiclePath, subdir);
                     if (!fs.existsSync(subdirPath)) {
                         fs.mkdirSync(subdirPath, { recursive: true });
-                        console.log(`  📁 Creado subdirectorio: ${subdir}`);
+                        logger.info(`  📁 Creado subdirectorio: ${subdir}`);
                     }
                 }
             } else {
-                console.log(`✅ Directorio del vehículo ${vehicle.id} existe`);
+                logger.info(`✅ Directorio del vehículo ${vehicle.id} existe`);
             }
         }
 
@@ -103,7 +103,7 @@ async function setupDailyProcessing() {
         });
 
         if (!adminUser) {
-            console.log('👤 Creando usuario administrador...');
+            logger.info('👤 Creando usuario administrador...');
             const bcrypt = require('bcrypt');
             const hashedPassword = await bcrypt.hash('admin123', 10);
 
@@ -117,28 +117,28 @@ async function setupDailyProcessing() {
                     status: 'ACTIVE'
                 }
             });
-            console.log('✅ Usuario administrador creado:', adminEmail);
+            logger.info('✅ Usuario administrador creado:', adminEmail);
         } else {
-            console.log('✅ Usuario administrador existe:', adminEmail);
+            logger.info('✅ Usuario administrador existe:', adminEmail);
         }
 
         // 5. Mostrar resumen de configuración
-        console.log('\n🎉 Configuración completada exitosamente!');
-        console.log('\n📊 Resumen:');
-        console.log(`  - Organización: ${organization.name} (${organization.id})`);
-        console.log(`  - Vehículos configurados: ${vehicles.length}`);
-        console.log(`  - Usuario admin: ${adminEmail} / admin123`);
-        console.log(`  - Ruta de datos: ${basePath}`);
+        logger.info('\n🎉 Configuración completada exitosamente!');
+        logger.info('\n📊 Resumen:');
+        logger.info(`  - Organización: ${organization.name} (${organization.id})`);
+        logger.info(`  - Vehículos configurados: ${vehicles.length}`);
+        logger.info(`  - Usuario admin: ${adminEmail} / admin123`);
+        logger.info(`  - Ruta de datos: ${basePath}`);
         
-        console.log('\n🔧 Próximos pasos:');
-        console.log('  1. Reiniciar el servidor backend');
-        console.log('  2. El servicio de procesamiento diario se iniciará automáticamente');
-        console.log('  3. Procesará datos todos los días a las 2:00 AM');
-        console.log('  4. Usar /api/independent para procesamiento manual');
-        console.log('  5. Usar /api/daily-processing para monitoreo');
+        logger.info('\n🔧 Próximos pasos:');
+        logger.info('  1. Reiniciar el servidor backend');
+        logger.info('  2. El servicio de procesamiento diario se iniciará automáticamente');
+        logger.info('  3. Procesará datos todos los días a las 2:00 AM');
+        logger.info('  4. Usar /api/independent para procesamiento manual');
+        logger.info('  5. Usar /api/daily-processing para monitoreo');
 
     } catch (error) {
-        console.error('❌ Error en la configuración:', error);
+        logger.error('❌ Error en la configuración:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -149,11 +149,11 @@ async function setupDailyProcessing() {
 if (require.main === module) {
     setupDailyProcessing()
         .then(() => {
-            console.log('\n✅ Configuración finalizada');
+            logger.info('\n✅ Configuración finalizada');
             process.exit(0);
         })
         .catch((error) => {
-            console.error('\n💥 Error en la configuración:', error);
+            logger.error('\n💥 Error en la configuración:', error);
             process.exit(1);
         });
 }

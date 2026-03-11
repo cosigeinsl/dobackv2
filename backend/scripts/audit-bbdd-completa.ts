@@ -14,6 +14,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -27,7 +28,7 @@ interface AuditResult {
 const results: AuditResult[] = [];
 
 async function runAudits() {
-    console.log('=== Auditoría BBDD DobackSoft - Pre-producción ===\n');
+    logger.info('=== Auditoría BBDD DobackSoft - Pre-producción ===\n');
 
     // 1. Huérfanos Vehicle
     const vehiclesOrphan = await prisma.$queryRaw<[{ count: string }]>`
@@ -269,29 +270,29 @@ async function main() {
     try {
         const auditResults = await runAudits();
 
-        console.log('--- Resultados ---\n');
+        logger.info('--- Resultados ---\n');
         for (const r of auditResults) {
             const icon = r.status === 'OK' ? '✅' : r.status === 'WARNING' ? '⚠️' : '❌';
-            console.log(`${icon} ${r.check}: ${r.status}`);
-            if (r.count !== undefined) console.log(`   Count: ${r.count}`);
-            if (r.details) console.log(`   ${r.details}`);
-            console.log('');
+            logger.info(`${icon} ${r.check}: ${r.status}`);
+            if (r.count !== undefined) logger.info(`   Count: ${r.count}`);
+            if (r.details) logger.info(`   ${r.details}`);
+            logger.info('');
         }
 
         const errors = auditResults.filter((r) => r.status === 'ERROR').length;
         const warnings = auditResults.filter((r) => r.status === 'WARNING').length;
 
-        console.log('--- Resumen ---');
-        console.log(`OK: ${auditResults.filter((r) => r.status === 'OK').length}`);
-        console.log(`Warnings: ${warnings}`);
-        console.log(`Errors: ${errors}`);
+        logger.info('--- Resumen ---');
+        logger.info(`OK: ${auditResults.filter((r) => r.status === 'OK').length}`);
+        logger.info(`Warnings: ${warnings}`);
+        logger.info(`Errors: ${errors}`);
 
         if (errors > 0) {
-            console.log('\n⚠️ Se detectaron errores. Corregir antes de subida masiva.');
+            logger.warn('\n⚠️ Se detectaron errores. Corregir antes de subida masiva.');
             process.exit(1);
         }
     } catch (e) {
-        console.error('Error en auditoría:', e);
+        logger.error('Error en auditoría:', e);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

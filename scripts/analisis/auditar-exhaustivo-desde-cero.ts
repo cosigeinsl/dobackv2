@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 // ============================================================================
 // TIPOS Y CONSTANTES
 // ============================================================================
@@ -606,26 +608,26 @@ function compareMetrics(
 // ============================================================================
 
 function auditVehicle(vehicleId: string): void {
-    console.log(`\n${'='.repeat(80)}`);
-    console.log(`🔍 AUDITORÍA EXHAUSTIVA: ${vehicleId}`);
-    console.log(`${'='.repeat(80)}\n`);
+    logger.info(`\n${'='.repeat(80)}`);
+    logger.info(`🔍 AUDITORÍA EXHAUSTIVA: ${vehicleId}`);
+    logger.info(`${'='.repeat(80)}\n`);
 
     const vehicleDir = vehicleId.toLowerCase();
     const gpsDir = path.join(CMADRID_ROOT, vehicleDir, 'GPS');
     const rotativoDir = path.join(CMADRID_ROOT, vehicleDir, 'ROTATIVO');
 
     if (!fs.existsSync(gpsDir) || !fs.existsSync(rotativoDir)) {
-        console.log(`❌ No se encontraron directorios para ${vehicleId}`);
+        logger.info(`❌ No se encontraron directorios para ${vehicleId}`);
         return;
     }
 
     // 1. Leer archivos brutos
-    console.log('📂 Leyendo archivos brutos...');
+    logger.info('📂 Leyendo archivos brutos...');
     const gpsFiles = fs.readdirSync(gpsDir).filter(f => f.toLowerCase().endsWith('.txt'));
     const rotativoFiles = fs.readdirSync(rotativoDir).filter(f => f.toLowerCase().endsWith('.txt'));
 
-    console.log(`   GPS: ${gpsFiles.length} archivos`);
-    console.log(`   ROTATIVO: ${rotativoFiles.length} archivos`);
+    logger.info(`   GPS: ${gpsFiles.length} archivos`);
+    logger.info(`   ROTATIVO: ${rotativoFiles.length} archivos`);
 
     let allGpsRecords: GpsRecordRaw[] = [];
     let allRotativoRecords: RotativoRecordRaw[] = [];
@@ -642,53 +644,53 @@ function auditVehicle(vehicleId: string): void {
         allRotativoRecords = allRotativoRecords.concat(parsed.records);
     }
 
-    console.log(`   Total registros GPS: ${allGpsRecords.length.toLocaleString()}`);
-    console.log(`   Total registros ROTATIVO: ${allRotativoRecords.length.toLocaleString()}\n`);
+    logger.info(`   Total registros GPS: ${allGpsRecords.length.toLocaleString()}`);
+    logger.info(`   Total registros ROTATIVO: ${allRotativoRecords.length.toLocaleString()}\n`);
 
     // 2. Reconstruir desde cero
-    console.log('🔨 Reconstruyendo desde cero...');
+    logger.info('🔨 Reconstruyendo desde cero...');
     const reconstructed = reconstructFromRaw(vehicleId, allGpsRecords, allRotativoRecords);
-    console.log(`   Muestras reconstruidas: ${reconstructed.length.toLocaleString()}\n`);
+    logger.info(`   Muestras reconstruidas: ${reconstructed.length.toLocaleString()}\n`);
 
     // 3. Calcular métricas reconstruidas
-    console.log('📊 Calculando métricas reconstruidas...');
+    logger.info('📊 Calculando métricas reconstruidas...');
     const reconstructedMetrics = computeMetricsFromReconstructed(reconstructed);
 
     // 4. Cargar métricas del reporte
-    console.log('📋 Cargando métricas del reporte...');
+    logger.info('📋 Cargando métricas del reporte...');
     const reportMetrics = loadReportMetrics(vehicleId);
     if (!reportMetrics) {
-        console.log(`❌ No se encontró el reporte para ${vehicleId}`);
+        logger.info(`❌ No se encontró el reporte para ${vehicleId}`);
         return;
     }
 
     // 5. Comparar
-    console.log('⚖️  Comparando métricas...\n');
+    logger.info('⚖️  Comparando métricas...\n');
     const comparisons = compareMetrics(vehicleId, reportMetrics, reconstructedMetrics);
 
     // 6. Mostrar resultados
     for (const comp of comparisons) {
         if (comp.discrepancies.length > 0) {
-            console.log(`\n⚠️  ${comp.key.toUpperCase()}:`);
-            console.log(`   Reporte:      ${comp.reportMetrics.samples.toLocaleString()} muestras, ${comp.reportMetrics.distanceKm.toFixed(3)} km, ${comp.reportMetrics.durationSeconds.toFixed(1)} s`);
-            console.log(`   Reconstruido:  ${comp.reconstructedMetrics.samples.toLocaleString()} muestras, ${comp.reconstructedMetrics.distanceKm.toFixed(3)} km, ${comp.reconstructedMetrics.durationSeconds.toFixed(1)} s`);
-            console.log(`   Diferencias:`);
+            logger.info(`\n⚠️  ${comp.key.toUpperCase()}:`);
+            logger.info(`   Reporte:      ${comp.reportMetrics.samples.toLocaleString()} muestras, ${comp.reportMetrics.distanceKm.toFixed(3)} km, ${comp.reportMetrics.durationSeconds.toFixed(1)} s`);
+            logger.info(`   Reconstruido:  ${comp.reconstructedMetrics.samples.toLocaleString()} muestras, ${comp.reconstructedMetrics.distanceKm.toFixed(3)} km, ${comp.reconstructedMetrics.durationSeconds.toFixed(1)} s`);
+            logger.info(`   Diferencias:`);
             for (const disc of comp.discrepancies) {
-                console.log(`      - ${disc}`);
+                logger.info(`      - ${disc}`);
             }
         } else {
-            console.log(`✅ ${comp.key}: Coincide perfectamente`);
+            logger.info(`✅ ${comp.key}: Coincide perfectamente`);
         }
     }
 
     // 7. Resumen
-    console.log(`\n${'='.repeat(80)}`);
-    console.log(`📈 RESUMEN ${vehicleId}:`);
-    console.log(`${'='.repeat(80)}`);
+    logger.info(`\n${'='.repeat(80)}`);
+    logger.info(`📈 RESUMEN ${vehicleId}:`);
+    logger.info(`${'='.repeat(80)}`);
     for (const comp of comparisons) {
         const hasIssues = comp.discrepancies.length > 0;
         const icon = hasIssues ? '⚠️' : '✅';
-        console.log(`${icon} ${comp.key.padEnd(20)} | Reporte: ${comp.reportMetrics.distanceKm.toFixed(3)} km | Reconstruido: ${comp.reconstructedMetrics.distanceKm.toFixed(3)} km | Diff: ${comp.difference.distanceKm.toFixed(3)} km`);
+        logger.info(`${icon} ${comp.key.padEnd(20)} | Reporte: ${comp.reportMetrics.distanceKm.toFixed(3)} km | Reconstruido: ${comp.reconstructedMetrics.distanceKm.toFixed(3)} km | Diff: ${comp.difference.distanceKm.toFixed(3)} km`);
     }
 }
 
@@ -698,20 +700,20 @@ function auditVehicle(vehicleId: string): void {
 
 const VEHICLES = ['DOBACK023', 'DOBACK027', 'DOBACK028'];
 
-console.log('🚀 INICIANDO AUDITORÍA EXHAUSTIVA DESDE CERO');
-console.log('='.repeat(80));
-console.log('Este script reconstruye todas las claves desde los archivos brutos');
-console.log('y compara kilómetro por kilómetro con el reporte generado.\n');
+logger.info('🚀 INICIANDO AUDITORÍA EXHAUSTIVA DESDE CERO');
+logger.info('='.repeat(80));
+logger.info('Este script reconstruye todas las claves desde los archivos brutos');
+logger.info('y compara kilómetro por kilómetro con el reporte generado.\n');
 
 for (const vehicleId of VEHICLES) {
     try {
         auditVehicle(vehicleId);
     } catch (error) {
-        console.error(`❌ Error auditando ${vehicleId}:`, error);
+        logger.error(`❌ Error auditando ${vehicleId}:`, error);
     }
 }
 
-console.log(`\n${'='.repeat(80)}`);
-console.log('✅ AUDITORÍA COMPLETADA');
-console.log(`${'='.repeat(80)}\n`);
+logger.info(`\n${'='.repeat(80)}`);
+logger.info('✅ AUDITORÍA COMPLETADA');
+logger.info(`${'='.repeat(80)}\n`);
 

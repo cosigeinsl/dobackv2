@@ -1,4 +1,5 @@
-﻿const { PrismaClient } = require("../../backend/node_modules/@prisma/client");
+const { PrismaClient } = require("../../backend/node_modules/@prisma/client");
+const { logger } = require('./logger');
 const prisma = new PrismaClient();
 
 function ymd(d){ const dt = new Date(d); const p=n=>String(n).padStart(2,'0'); return `${dt.getUTCFullYear()}-${p(dt.getUTCMonth()+1)}-${p(dt.getUTCDate())}`; }
@@ -24,11 +25,11 @@ async function main(){
   const byDay = {};
   for (const s of sessionsInRange){ const d = ymd(s.startTime); byDay[d] = (byDay[d]||0)+1; }
 
-  console.log(JSON.stringify({
+  logger.info(JSON.stringify({
     minMax: { gps, stability: stab, rotativo: rot, sessions: sess },
     range: { start: start.toISOString(), end: end.toISOString() },
     countsInRange: { sessions: sessionsInRange.length, gps: gpsCountRange, stability: stabCountRange, rotativo: rotCountRange, sessionsByDay: byDay }
   }, null, 2));
 }
 
-main().then(()=>prisma.$disconnect()).catch(async (e)=>{ console.error(e); await prisma.$disconnect(); process.exit(1); });
+main().then(()=>prisma.$disconnect()).catch(async (e)=>{ logger.error(e); await prisma.$disconnect(); process.exit(1); });

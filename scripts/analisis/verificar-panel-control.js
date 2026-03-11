@@ -6,6 +6,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 const FECHA = process.env.DATE || '2025-12-07';
@@ -22,10 +23,10 @@ function formatearTiempoPanel(segundos) {
 
 async function verificar() {
     try {
-        console.log('\n🔍 VERIFICANDO: Panel de Control vs BD Directa');
-        console.log('='.repeat(80));
-        console.log(`📅 Fecha: ${FECHA}`);
-        console.log(`🏢 Organización: ${ORG_ID}\n`);
+        logger.info('\n🔍 VERIFICANDO: Panel de Control vs BD Directa');
+        logger.info('='.repeat(80));
+        logger.info(`📅 Fecha: ${FECHA}`);
+        logger.info(`🏢 Organización: ${ORG_ID}\n`);
 
         // Simular parseDates (como en helpers.ts)
         const dateFrom = new Date(FECHA);
@@ -33,11 +34,11 @@ async function verificar() {
         const dateToExclusive = new Date(FECHA);
         dateToExclusive.setDate(dateToExclusive.getDate() + 1);
 
-        console.log(`   dateFrom: ${dateFrom.toISOString()}`);
-        console.log(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
+        logger.info(`   dateFrom: ${dateFrom.toISOString()}`);
+        logger.info(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
 
         // 1. Obtener sesiones (como fetchSessions)
-        console.log('📋 PASO 1: Obteniendo sesiones (como Panel de Control)...');
+        logger.info('📋 PASO 1: Obteniendo sesiones (como Panel de Control)...');
         const sessions = await prisma.session.findMany({
             where: {
                 organizationId: ORG_ID,
@@ -55,16 +56,16 @@ async function verificar() {
         });
 
         const sessionIds = sessions.map(s => s.id);
-        console.log(`   ✅ Encontradas ${sessions.length} sesiones`);
-        console.log(`   📊 Session IDs: ${sessionIds.slice(0, 3).join(', ')}${sessionIds.length > 3 ? '...' : ''}\n`);
+        logger.info(`   ✅ Encontradas ${sessions.length} sesiones`);
+        logger.info(`   📊 Session IDs: ${sessionIds.slice(0, 3).join(', ')}${sessionIds.length > 3 ? '...' : ''}\n`);
 
         if (sessionIds.length === 0) {
-            console.log('   ⚠️ No hay sesiones - esto explicaría por qué el Panel muestra 0');
+            logger.info('   ⚠️ No hay sesiones - esto explicaría por qué el Panel muestra 0');
             return;
         }
 
         // 2. Obtener segmentos (como fetchOperationalSegments)
-        console.log('📋 PASO 2: Obteniendo segmentos (como kpisRepository.fetchOperationalSegments)...');
+        logger.info('📋 PASO 2: Obteniendo segmentos (como kpisRepository.fetchOperationalSegments)...');
         const segments = await prisma.operational_state_segments.findMany({
             where: {
                 sessionId: { in: sessionIds },
@@ -84,7 +85,7 @@ async function verificar() {
             }
         });
 
-        console.log(`   ✅ Encontrados ${segments.length} segmentos\n`);
+        logger.info(`   ✅ Encontrados ${segments.length} segmentos\n`);
 
         // 3. Calcular tiempos SIN recortes (suma directa)
         const tiemposSinRecorte = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
@@ -116,10 +117,10 @@ async function verificar() {
         });
 
         // 5. Mostrar comparación
-        console.log('📊 RESULTADOS');
-        console.log('='.repeat(80));
-        console.log('Clave | Sin Recorte (Panel Format) | Con Recorte (Panel Format) | Diferencia');
-        console.log('-'.repeat(80));
+        logger.info('📊 RESULTADOS');
+        logger.info('='.repeat(80));
+        logger.info('Clave | Sin Recorte (Panel Format) | Con Recorte (Panel Format) | Diferencia');
+        logger.info('-'.repeat(80));
 
         const nombres = {
             0: 'TALLER',
@@ -139,34 +140,34 @@ async function verificar() {
             totalSinRecorte += sinRecorte;
             totalConRecorte += conRecorte;
 
-            console.log(
+            logger.info(
                 `  ${clave}   | ${formatearTiempoPanel(sinRecorte).padEnd(25)} | ${formatearTiempoPanel(conRecorte).padEnd(26)} | ${formatearTiempoPanel(Math.abs(diferencia))} (${diferencia > 0 ? '+' : ''}${diferencia}s)`
             );
         }
 
-        console.log('-'.repeat(80));
+        logger.info('-'.repeat(80));
         const diferenciaTotal = totalSinRecorte - totalConRecorte;
-        console.log(
+        logger.info(
             `TOTAL | ${formatearTiempoPanel(totalSinRecorte).padEnd(25)} | ${formatearTiempoPanel(totalConRecorte).padEnd(26)} | ${formatearTiempoPanel(Math.abs(diferenciaTotal))} (${diferenciaTotal > 0 ? '+' : ''}${diferenciaTotal}s)`
         );
 
-        console.log('\n💡 CONCLUSIÓN:');
+        logger.info('\n💡 CONCLUSIÓN:');
         if (Math.abs(diferenciaTotal) < 1) {
-            console.log('   ✅ No hay diferencias por recortes - los datos deberían coincidir');
+            logger.info('   ✅ No hay diferencias por recortes - los datos deberían coincidir');
         } else {
-            console.log(`   ⚠️ Hay diferencia de ${diferenciaTotal}s por recortes`);
+            logger.info(`   ⚠️ Hay diferencia de ${diferenciaTotal}s por recortes`);
         }
 
-        console.log('\n📋 Lo que debería mostrar el Panel de Control:');
+        logger.info('\n📋 Lo que debería mostrar el Panel de Control:');
         for (const clave of [0, 1, 2, 3, 5]) {
             const conRecorte = Math.round(tiemposConRecorte[clave]);
-            console.log(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(conRecorte)}`);
+            logger.info(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(conRecorte)}`);
         }
 
-        console.log('\n✅ Verificación completada\n');
+        logger.info('\n✅ Verificación completada\n');
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

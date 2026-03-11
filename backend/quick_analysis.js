@@ -1,3 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function quickAnalysis() {
@@ -9,7 +11,7 @@ async function quickAnalysis() {
             orderBy: { createdAt: 'desc' }
         });
         
-        console.log('Sesión ID:', session.id);
+        logger.info('Sesión ID:', session.id);
         
         // Contar puntos críticos
         const criticalCount = await prisma.stabilityData.count({
@@ -19,7 +21,7 @@ async function quickAnalysis() {
             }
         });
         
-        console.log('Puntos críticos (SI < 50%):', criticalCount);
+        logger.info('Puntos críticos (SI < 50%):', criticalCount);
         
         // Obtener un punto crítico de ejemplo
         const samplePoint = await prisma.stabilityData.findFirst({
@@ -30,9 +32,9 @@ async function quickAnalysis() {
         });
         
         if (samplePoint) {
-            console.log('Punto de ejemplo:');
-            console.log('- Timestamp:', samplePoint.timestamp);
-            console.log('- SI:', (samplePoint.si * 100).toFixed(1) + '%');
+            logger.info('Punto de ejemplo:');
+            logger.info('- Timestamp:', samplePoint.timestamp);
+            logger.info('- SI:', (samplePoint.si * 100).toFixed(1) + '%');
             
             // Buscar GPS cercano
             const targetTime = new Date(samplePoint.timestamp);
@@ -47,9 +49,9 @@ async function quickAnalysis() {
             });
             
             if (gpsNear) {
-                console.log('- GPS encontrado, speed:', gpsNear.speed);
+                logger.info('- GPS encontrado, speed:', gpsNear.speed);
             } else {
-                console.log('- GPS NO encontrado');
+                logger.info('- GPS NO encontrado');
             }
             
             // Buscar CAN cercano
@@ -64,17 +66,17 @@ async function quickAnalysis() {
             });
             
             if (canNear) {
-                console.log('- CAN encontrado:');
-                console.log('  RPM:', canNear.engineRPM);
-                console.log('  Rotativo:', canNear.rotativo);
-                console.log('  Speed:', canNear.vehicleSpeed);
+                logger.info('- CAN encontrado:');
+                logger.info('  RPM:', canNear.engineRPM);
+                logger.info('  Rotativo:', canNear.rotativo);
+                logger.info('  Speed:', canNear.vehicleSpeed);
             } else {
-                console.log('- CAN NO encontrado');
+                logger.info('- CAN NO encontrado');
             }
         }
         
     } catch (error) {
-        console.error('Error:', error);
+        logger.error('Error:', error);
     } finally {
         await prisma.$disconnect();
     }

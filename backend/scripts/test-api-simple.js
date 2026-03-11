@@ -1,7 +1,9 @@
+const { logger } = require('./utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function testAPISimple() {
-    console.log('🧪 PRUEBA SIMPLE DE LA API\n');
+    logger.info('🧪 PRUEBA SIMPLE DE LA API\n');
     
     const prisma = new PrismaClient({
         datasources: {
@@ -13,10 +15,10 @@ async function testAPISimple() {
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida\n');
+        logger.info('✅ Conexión a base de datos establecida\n');
 
         // Probar endpoint de geocercas directamente
-        console.log('1. Probando funcionalidad de geocercas...\n');
+        logger.info('1. Probando funcionalidad de geocercas...\n');
 
         // Simular procesamiento de posición
         const testPosition = {
@@ -27,9 +29,9 @@ async function testAPISimple() {
             organizationId: '6c2bdfc3-01c1-4b2c-b0f0-a136563fa5f0'
         };
 
-        console.log(`📍 Procesando posición del vehículo ${testPosition.vehicleId}`);
-        console.log(`   Coordenadas: ${testPosition.latitude}, ${testPosition.longitude}`);
-        console.log(`   Velocidad: ${testPosition.speed} km/h`);
+        logger.info(`📍 Procesando posición del vehículo ${testPosition.vehicleId}`);
+        logger.info(`   Coordenadas: ${testPosition.latitude}, ${testPosition.longitude}`);
+        logger.info(`   Velocidad: ${testPosition.speed} km/h`);
 
         // Verificar si está en alguna zona
         const inZones = await prisma.$queryRaw`
@@ -58,25 +60,25 @@ async function testAPISimple() {
             AND p.geometry_postgis IS NOT NULL
         `;
 
-        console.log(`   ✅ Vehículo detectado en ${inZones.length} zona(s) y ${inParks.length} parque(s)`);
+        logger.info(`   ✅ Vehículo detectado en ${inZones.length} zona(s) y ${inParks.length} parque(s)`);
 
         if (inZones.length > 0) {
-            console.log('   🗺️  Zonas:');
+            logger.info('   🗺️  Zonas:');
             inZones.forEach(zone => {
-                console.log(`      - ${zone.name} (${zone.type})`);
+                logger.info(`      - ${zone.name} (${zone.type})`);
             });
         }
 
         if (inParks.length > 0) {
-            console.log('   🏢 Parques:');
+            logger.info('   🏢 Parques:');
             inParks.forEach(park => {
-                console.log(`      - ${park.name}`);
+                logger.info(`      - ${park.name}`);
             });
         }
 
         // Simular creación de evento
         if (inZones.length > 0 || inParks.length > 0) {
-            console.log('\n   🚨 CREANDO EVENTO DE GEOCERCA');
+            logger.info('\n   🚨 CREANDO EVENTO DE GEOCERCA');
             
             const eventData = {
                 id: `test-event-${Date.now()}`,
@@ -95,14 +97,14 @@ async function testAPISimple() {
                 }
             };
 
-            console.log(`      - ID: ${eventData.id}`);
-            console.log(`      - Tipo: ${eventData.eventType}`);
-            console.log(`      - Zona: ${eventData.zoneId ? inZones[0].name : 'N/A'}`);
-            console.log(`      - Parque: ${eventData.parkId ? inParks[0].name : 'N/A'}`);
-            console.log(`      - Timestamp: ${eventData.timestamp.toISOString()}`);
+            logger.info(`      - ID: ${eventData.id}`);
+            logger.info(`      - Tipo: ${eventData.eventType}`);
+            logger.info(`      - Zona: ${eventData.zoneId ? inZones[0].name : 'N/A'}`);
+            logger.info(`      - Parque: ${eventData.parkId ? inParks[0].name : 'N/A'}`);
+            logger.info(`      - Timestamp: ${eventData.timestamp.toISOString()}`);
 
             // Verificar reglas activas
-            console.log('\n   📋 VERIFICANDO REGLAS ACTIVAS');
+            logger.info('\n   📋 VERIFICANDO REGLAS ACTIVAS');
             const activeRules = await prisma.geofenceRule.findMany({
                 where: { 
                     isActive: true,
@@ -111,26 +113,26 @@ async function testAPISimple() {
                 select: { id: true, name: true, priority: true }
             });
 
-            console.log(`      - Reglas activas encontradas: ${activeRules.length}`);
+            logger.info(`      - Reglas activas encontradas: ${activeRules.length}`);
             activeRules.forEach(rule => {
-                console.log(`        * ${rule.name} (prioridad: ${rule.priority})`);
+                logger.info(`        * ${rule.name} (prioridad: ${rule.priority})`);
             });
         }
 
-        console.log('\n🎯 RESUMEN DE LA PRUEBA:');
-        console.log('✅ Funcionalidad de geocercas operativa');
-        console.log('✅ Detección espacial funcionando');
-        console.log('✅ Eventos simulados correctamente');
-        console.log('✅ Reglas activas verificadas');
-        console.log('✅ API core funcional (sin servidor HTTP)');
+        logger.info('\n🎯 RESUMEN DE LA PRUEBA:');
+        logger.info('✅ Funcionalidad de geocercas operativa');
+        logger.info('✅ Detección espacial funcionando');
+        logger.info('✅ Eventos simulados correctamente');
+        logger.info('✅ Reglas activas verificadas');
+        logger.info('✅ API core funcional (sin servidor HTTP)');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
     } finally {
         await prisma.$disconnect();
-        console.log('\n🔌 Conexión cerrada');
+        logger.info('\n🔌 Conexión cerrada');
     }
 }
 
 // Ejecutar prueba
-testAPISimple().catch(console.error); 
+testAPISimple().catch((e) => logger.error(e)); 

@@ -5,6 +5,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -23,14 +24,14 @@ function log(message) {
     const timestamp = new Date().toISOString();
     const logMessage = `[${timestamp}] ${message}\n`;
     fs.appendFileSync(LOG_FILE, logMessage);
-    console.log(message);
+    logger.info(message);
 }
 
 function logError(error, context) {
     const timestamp = new Date().toISOString();
     const errorMessage = `[${timestamp}] ❌ ERROR ${context}: ${error.message}\n`;
     fs.appendFileSync(LOG_FILE, errorMessage);
-    console.error(`❌ ERROR ${context}:`, error.message);
+    logger.error(`❌ ERROR ${context}:`, error.message);
 }
 
 // ============================================================================
@@ -724,7 +725,7 @@ async function main() {
 
 // Ejecutar
 if (require.main === module) {
-    main().catch(console.error);
+    main().catch((e) => logger.error(e));
 }
 
 module.exports = {

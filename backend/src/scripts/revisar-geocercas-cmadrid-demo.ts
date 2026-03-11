@@ -4,11 +4,12 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('=== ORGANIZACIONES ===\n');
+    logger.info('=== ORGANIZACIONES ===\n');
 
     const cmadrid = await prisma.organization.findFirst({
         where: {
@@ -28,21 +29,21 @@ async function main() {
     });
 
     if (!cmadrid) {
-        console.log('No se encontró organización CMadrid/Bomberos Madrid.');
+        logger.info('No se encontró organización CMadrid/Bomberos Madrid.');
     } else {
-        console.log('CMadrid:', cmadrid.id, '-', cmadrid.name);
+        logger.info('CMadrid:', cmadrid.id, '-', cmadrid.name);
     }
     if (!demo) {
-        console.log('No se encontró organización demo.');
+        logger.info('No se encontró organización demo.');
     } else {
-        console.log('Demo:   ', demo.id, '-', demo.name);
+        logger.info('Demo:   ', demo.id, '-', demo.name);
     }
 
-    console.log('\n=== GEOCERCAS (con geometry_postgis) ===\n');
+    logger.info('\n=== GEOCERCAS (con geometry_postgis) ===\n');
 
     for (const org of [cmadrid, demo].filter(Boolean)) {
         if (!org) continue;
-        console.log(`--- ${org!.name} (${org!.id}) ---`);
+        logger.info(`--- ${org!.name} (${org!.id}) ---`);
 
         const geofences = await prisma.$queryRaw<
             Array<{
@@ -72,27 +73,27 @@ async function main() {
         `;
 
         if (geofences.length === 0) {
-            console.log('  (ninguna geocerca)\n');
+            logger.info('  (ninguna geocerca)\n');
             continue;
         }
         for (const g of geofences) {
-            console.log(`  ${g.name}`);
-            console.log(`    id: ${g.id}`);
-            console.log(`    externalId: ${g.externalId ?? '—'}`);
-            console.log(`    tag: ${g.tag ?? '—'}`);
-            console.log(`    enabled: ${g.enabled}`);
-            console.log(`    geometry_postgis: ${g.has_postgis ? 'SÍ' : 'NO'}`);
-            if (g.wkt_preview) console.log(`    WKT: ${g.wkt_preview}`);
-            console.log('');
+            logger.info(`  ${g.name}`);
+            logger.info(`    id: ${g.id}`);
+            logger.info(`    externalId: ${g.externalId ?? '—'}`);
+            logger.info(`    tag: ${g.tag ?? '—'}`);
+            logger.info(`    enabled: ${g.enabled}`);
+            logger.info(`    geometry_postgis: ${g.has_postgis ? 'SÍ' : 'NO'}`);
+            if (g.wkt_preview) logger.info(`    WKT: ${g.wkt_preview}`);
+            logger.info('');
         }
     }
 
-    console.log('=== FIN ===');
+    logger.info('=== FIN ===');
 }
 
 main()
-    .catch((e) => {
-        console.error(e);
+    .catch((err) => {
+        logger.error(err);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 const fs = require('fs').promises;
@@ -12,7 +13,7 @@ app.use(express.json());
 
 // Crear directorio de reportes si no existe
 const reportsDir = path.join(__dirname, 'reports');
-fs.mkdir(reportsDir, { recursive: true }).catch(console.error);
+fs.mkdir(reportsDir, { recursive: true }).catch((e) => logger.error(e));
 
 // Ruta de salud
 app.get('/health', (req, res) => {
@@ -22,10 +23,10 @@ app.get('/health', (req, res) => {
 // Ruta de reporte del dashboard
 app.post('/api/simple-reports/dashboard', async (req, res) => {
     try {
-        console.log('📊 Generando reporte del dashboard...');
+        logger.info('📊 Generando reporte del dashboard...');
         const { filters, includeCharts = true, includeMaps = true } = req.body;
 
-        console.log('📋 Filtros recibidos:', filters);
+        logger.info('📋 Filtros recibidos:', filters);
 
         // Datos de ejemplo basados en los filtros
         const timePreset = filters?.timePreset || 'DAY';
@@ -349,7 +350,7 @@ app.post('/api/simple-reports/dashboard', async (req, res) => {
         const filePath = path.join(reportsDir, fileName);
         await fs.writeFile(filePath, html);
 
-        console.log('✅ Reporte HTML generado exitosamente:', filePath);
+        logger.info('✅ Reporte HTML generado exitosamente:', filePath);
 
         res.json({
             success: true,
@@ -363,7 +364,7 @@ app.post('/api/simple-reports/dashboard', async (req, res) => {
         });
 
     } catch (error) {
-        console.error('❌ Error generando reporte del dashboard:', error);
+        logger.error('❌ Error generando reporte del dashboard:', error);
         res.status(500).json({
             success: false,
             error: `Error interno del servidor: ${error.message}`
@@ -391,7 +392,7 @@ app.get('/api/simple-reports/download/:fileName', async (req, res) => {
         // Enviar el archivo
         res.download(filePath, fileName, (err) => {
             if (err) {
-                console.error('❌ Error descargando archivo:', err);
+                logger.error('❌ Error descargando archivo:', err);
                 res.status(500).json({
                     success: false,
                     error: 'Error descargando archivo'
@@ -400,7 +401,7 @@ app.get('/api/simple-reports/download/:fileName', async (req, res) => {
         });
         
     } catch (error) {
-        console.error('❌ Error en descarga de reporte:', error);
+        logger.error('❌ Error en descarga de reporte:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor'
@@ -410,8 +411,8 @@ app.get('/api/simple-reports/download/:fileName', async (req, res) => {
 
 // Iniciar servidor
 app.listen(PORT, () => {
-    console.log(`🚀 Servidor de reportes iniciado en puerto ${PORT}`);
-    console.log(`📊 Endpoint de reportes: http://localhost:${PORT}/api/simple-reports/dashboard`);
-    console.log(`💾 Descarga de reportes: http://localhost:${PORT}/api/simple-reports/download/:fileName`);
-    console.log(`🏥 Health check: http://localhost:${PORT}/health`);
+    logger.info(`🚀 Servidor de reportes iniciado en puerto ${PORT}`);
+    logger.info(`📊 Endpoint de reportes: http://localhost:${PORT}/api/simple-reports/dashboard`);
+    logger.info(`💾 Descarga de reportes: http://localhost:${PORT}/api/simple-reports/download/:fileName`);
+    logger.info(`🏥 Health check: http://localhost:${PORT}/health`);
 });

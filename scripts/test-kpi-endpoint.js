@@ -3,10 +3,11 @@
  */
 
 const fetch = require('node-fetch');
+const { logger } = require('./utils/logger');
 
 async function testKPIEndpoint() {
-    console.log('🧪 PROBANDO ENDPOINT /api/kpis/summary');
-    console.log('=====================================\n');
+    logger.info('🧪 PROBANDO ENDPOINT /api/kpis/summary');
+    logger.info('=====================================\n');
 
     try {
         // URL del endpoint
@@ -21,7 +22,7 @@ async function testKPIEndpoint() {
         });
 
         const url = `${baseUrl}${endpoint}?${params.toString()}`;
-        console.log(`📡 URL: ${url}`);
+        logger.info(`📡 URL: ${url}`);
 
         // Headers necesarios (simulando autenticación)
         const headers = {
@@ -30,51 +31,51 @@ async function testKPIEndpoint() {
             'organizationId': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26' // Bomberos Madrid
         };
 
-        console.log('📤 Enviando petición...');
+        logger.info('📤 Enviando petición...');
         const response = await fetch(url, {
             method: 'GET',
             headers: headers
         });
 
-        console.log(`📥 Status: ${response.status} ${response.statusText}`);
+        logger.info(`📥 Status: ${response.status} ${response.statusText}`);
 
         const responseText = await response.text();
-        console.log('📄 Respuesta:');
-        console.log(responseText);
+        logger.info('📄 Respuesta:');
+        logger.info(responseText);
 
         if (response.ok) {
             try {
                 const data = JSON.parse(responseText);
-                console.log('\n✅ Respuesta parseada exitosamente');
-                console.log('📊 KPIs recibidos:');
+                logger.info('\n✅ Respuesta parseada exitosamente');
+                logger.info('📊 KPIs recibidos:');
                 
                 if (data.success && data.data) {
                     const kpis = data.data;
-                    console.log(`   - Horas de conducción: ${kpis.activity?.driving_hours_formatted || 'N/A'}`);
-                    console.log(`   - Kilómetros: ${kpis.activity?.km_total || 0} km`);
-                    console.log(`   - % Rotativo: ${kpis.activity?.rotativo_on_percentage || 0}%`);
-                    console.log(`   - Total sesiones: ${kpis.availability?.total_sessions || 0}`);
-                    console.log(`   - Total vehículos: ${kpis.availability?.total_vehicles || 0}`);
-                    console.log(`   - Eventos de estabilidad: ${kpis.stability?.total_incidents || 0}`);
+                    logger.info(`   - Horas de conducción: ${kpis.activity?.driving_hours_formatted || 'N/A'}`);
+                    logger.info(`   - Kilómetros: ${kpis.activity?.km_total || 0} km`);
+                    logger.info(`   - % Rotativo: ${kpis.activity?.rotativo_on_percentage || 0}%`);
+                    logger.info(`   - Total sesiones: ${kpis.availability?.total_sessions || 0}`);
+                    logger.info(`   - Total vehículos: ${kpis.availability?.total_vehicles || 0}`);
+                    logger.info(`   - Eventos de estabilidad: ${kpis.stability?.total_incidents || 0}`);
                 } else {
-                    console.log('❌ Respuesta no tiene la estructura esperada');
+                    logger.warn('Respuesta no tiene la estructura esperada');
                 }
             } catch (parseError) {
-                console.log('❌ Error parseando JSON:', parseError.message);
+                logger.error('Error parseando JSON:', parseError.message);
             }
         } else {
-            console.log('❌ Error en la petición');
+            logger.error('Error en la petición');
         }
 
     } catch (error) {
-        console.error('❌ Error durante la prueba:', error.message);
+        logger.error('Error durante la prueba:', error.message);
         
         if (error.code === 'ECONNREFUSED') {
-            console.log('💡 El backend no está ejecutándose en el puerto 9998');
-            console.log('   Ejecuta: iniciar.ps1 para iniciar el sistema');
+            logger.info('💡 El backend no está ejecutándose en el puerto 9998');
+            logger.info('   Ejecuta: iniciar.ps1 para iniciar el sistema');
         }
     }
 }
 
 // Ejecutar prueba
-testKPIEndpoint().catch(console.error);
+testKPIEndpoint().catch((err) => logger.error(err));

@@ -3,16 +3,17 @@
  */
 
 const fetch = require('node-fetch');
+const { logger } = require('./utils/logger');
 
 async function testKPIWithAuth() {
-    console.log('🧪 PROBANDO ENDPOINT /api/kpis/summary CON AUTENTICACIÓN');
-    console.log('======================================================\n');
+    logger.info('🧪 PROBANDO ENDPOINT /api/kpis/summary CON AUTENTICACIÓN');
+    logger.info('======================================================\n');
 
     try {
         const baseUrl = 'http://localhost:9998';
         
         // 1. Intentar login para obtener token
-        console.log('1. Intentando login...');
+        logger.info('1. Intentando login...');
         const loginResponse = await fetch(`${baseUrl}/api/auth/login`, {
             method: 'POST',
             headers: {
@@ -24,23 +25,23 @@ async function testKPIWithAuth() {
             })
         });
 
-        console.log(`   Status: ${loginResponse.status}`);
+        logger.info(`   Status: ${loginResponse.status}`);
         
         if (loginResponse.ok) {
             const loginData = await loginResponse.json();
-            console.log('✅ Login exitoso');
+            logger.info('✅ Login exitoso');
             
             const token = loginData.access_token || loginData.token || loginData.data?.token;
             if (!token) {
-                console.log('❌ No se obtuvo token del login');
-                console.log('Respuesta del login:', loginData);
+                logger.info('❌ No se obtuvo token del login');
+                logger.info('Respuesta del login:', loginData);
                 return;
             }
             
-            console.log(`   Token obtenido: ${token.substring(0, 20)}...`);
+            logger.info(`   Token obtenido: ${token.substring(0, 20)}...`);
             
             // 2. Probar endpoint de KPIs con token
-            console.log('\n2. Probando endpoint de KPIs...');
+            logger.info('\n2. Probando endpoint de KPIs...');
             const params = new URLSearchParams({
                 from: '2025-09-29',
                 to: '2025-10-08',
@@ -48,7 +49,7 @@ async function testKPIWithAuth() {
             });
 
             const kpiUrl = `${baseUrl}/api/kpis/summary?${params.toString()}`;
-            console.log(`   URL: ${kpiUrl}`);
+            logger.info(`   URL: ${kpiUrl}`);
 
             const kpiResponse = await fetch(kpiUrl, {
                 method: 'GET',
@@ -58,26 +59,26 @@ async function testKPIWithAuth() {
                 }
             });
 
-            console.log(`   Status: ${kpiResponse.status} ${kpiResponse.statusText}`);
+            logger.info(`   Status: ${kpiResponse.status} ${kpiResponse.statusText}`);
             
             const kpiData = await kpiResponse.text();
-            console.log('   Respuesta:');
-            console.log(kpiData);
+            logger.info('   Respuesta:');
+            logger.info(kpiData);
 
             if (kpiResponse.ok) {
                 try {
                     const parsed = JSON.parse(kpiData);
-                    console.log('\n✅ KPIs obtenidos exitosamente:');
+                    logger.info('\n✅ KPIs obtenidos exitosamente:');
                     
                     if (parsed.success && parsed.data) {
                         const kpis = parsed.data;
-                        console.log(`   📊 Horas de conducción: ${kpis.activity?.driving_hours_formatted || 'N/A'}`);
-                        console.log(`   🚗 Kilómetros: ${kpis.activity?.km_total || 0} km`);
-                        console.log(`   🔄 % Rotativo: ${kpis.activity?.rotativo_on_percentage || 0}%`);
-                        console.log(`   📈 Total sesiones: ${kpis.availability?.total_sessions || 0}`);
-                        console.log(`   🚛 Total vehículos: ${kpis.availability?.total_vehicles || 0}`);
-                        console.log(`   ⚠️ Eventos de estabilidad: ${kpis.stability?.total_incidents || 0}`);
-                        console.log(`   ⭐ Índice de estabilidad: ${kpis.quality?.indice_promedio || 0} (${kpis.quality?.calificacion || 'N/A'})`);
+                        logger.info(`   📊 Horas de conducción: ${kpis.activity?.driving_hours_formatted || 'N/A'}`);
+                        logger.info(`   🚗 Kilómetros: ${kpis.activity?.km_total || 0} km`);
+                        logger.info(`   🔄 % Rotativo: ${kpis.activity?.rotativo_on_percentage || 0}%`);
+                        logger.info(`   📈 Total sesiones: ${kpis.availability?.total_sessions || 0}`);
+                        logger.info(`   🚛 Total vehículos: ${kpis.availability?.total_vehicles || 0}`);
+                        logger.info(`   ⚠️ Eventos de estabilidad: ${kpis.stability?.total_incidents || 0}`);
+                        logger.info(`   ⭐ Índice de estabilidad: ${kpis.quality?.indice_promedio || 0} (${kpis.quality?.calificacion || 'N/A'})`);
                         
                         // Verificar si los valores son diferentes de 0
                         const hasData = (kpis.activity?.km_total || 0) > 0 || 
@@ -85,26 +86,26 @@ async function testKPIWithAuth() {
                                        (kpis.stability?.total_incidents || 0) > 0;
                         
                         if (hasData) {
-                            console.log('\n🎉 ¡PROBLEMA RESUELTO! Los KPIs ya no están en 0');
+                            logger.info('\n🎉 ¡PROBLEMA RESUELTO! Los KPIs ya no están en 0');
                         } else {
-                            console.log('\n⚠️ Los KPIs siguen en 0, puede haber otro problema');
+                            logger.info('\n⚠️ Los KPIs siguen en 0, puede haber otro problema');
                         }
                     } else {
-                        console.log('❌ Respuesta no tiene la estructura esperada');
+                        logger.info('❌ Respuesta no tiene la estructura esperada');
                     }
                 } catch (parseError) {
-                    console.log('❌ Error parseando JSON:', parseError.message);
+                    logger.info('❌ Error parseando JSON:', parseError.message);
                 }
             } else {
-                console.log('❌ Error en la petición de KPIs');
+                logger.info('❌ Error en la petición de KPIs');
             }
             
         } else {
             const loginError = await loginResponse.text();
-            console.log('❌ Error en login:', loginError);
+            logger.info('❌ Error en login:', loginError);
             
             // Intentar con credenciales alternativas
-            console.log('\n🔄 Intentando con credenciales alternativas...');
+            logger.info('\n🔄 Intentando con credenciales alternativas...');
             const altLoginResponse = await fetch(`${baseUrl}/api/auth/login`, {
                 method: 'POST',
                 headers: {
@@ -117,29 +118,29 @@ async function testKPIWithAuth() {
             });
             
             if (altLoginResponse.ok) {
-                console.log('✅ Login alternativo exitoso');
+                logger.info('✅ Login alternativo exitoso');
                 // Repetir el proceso con el token alternativo
                 const altLoginData = await altLoginResponse.json();
                 const altToken = altLoginData.token || altLoginData.data?.token;
                 
                 if (altToken) {
-                    console.log('🔄 Probando KPIs con token alternativo...');
+                    logger.info('🔄 Probando KPIs con token alternativo...');
                     // Aquí se repetiría la lógica de KPIs
                 }
             } else {
-                console.log('❌ Login alternativo también falló');
+                logger.info('❌ Login alternativo también falló');
             }
         }
 
     } catch (error) {
-        console.error('❌ Error durante la prueba:', error.message);
+        logger.error('❌ Error durante la prueba:', error.message);
         
         if (error.code === 'ECONNREFUSED') {
-            console.log('💡 El backend no está ejecutándose en el puerto 9998');
-            console.log('   Ejecuta: iniciar.ps1 para iniciar el sistema');
+            logger.info('💡 El backend no está ejecutándose en el puerto 9998');
+            logger.info('   Ejecuta: iniciar.ps1 para iniciar el sistema');
         }
     }
 }
 
 // Ejecutar prueba
-testKPIWithAuth().catch(console.error);
+testKPIWithAuth().catch(logger.error);

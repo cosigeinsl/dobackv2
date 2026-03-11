@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
 
 async function main() {
@@ -9,8 +10,8 @@ async function main() {
         AND table_name LIKE '%operational%'
     `;
     
-    console.log('Tablas operacionales encontradas:');
-    console.log(JSON.stringify(tables, null, 2));
+    logger.info('Tablas operacionales encontradas:');
+    logger.info(JSON.stringify(tables, null, 2));
     
     await prisma.$disconnect();
 }

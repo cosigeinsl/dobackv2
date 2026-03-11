@@ -1,23 +1,23 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function debugApiQueries() {
   try {
-    console.log('🔍 DEPURANDO CONSULTAS DE APIs');
-    console.log('=' .repeat(60));
+    logger.info('🔍 DEPURANDO CONSULTAS DE APIs');
+    logger.info('=' .repeat(60));
 
     const vehicleId = '57fb462e-129a-4d4b-b6d2-414deadc5ba6';
     const startDate = '2025-12-07';
     const endDate = '2025-12-07';
     const organizationId = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
-    console.log(`Vehículo: ${vehicleId}`);
-    console.log(`Fecha: ${startDate}`);
-    console.log(`Organización: ${organizationId}`);
+    logger.info(`Vehículo: ${vehicleId}`);
+    logger.info(`Fecha: ${startDate}`);
+    logger.info(`Organización: ${organizationId}`);
 
     // 1. Simular consulta de hotspots API
-    console.log('\n🔥 1. SIMULACIÓN HOTSPOTS API:');
-    console.log('Parámetros:', {
+    logger.info('\n🔥 1. SIMULACIÓN HOTSPOTS API:');
+    logger.info('Parámetros:', {
       organizationId,
       startDate,
       endDate,
@@ -39,9 +39,9 @@ async function debugApiQueries() {
       select: { id: true }
     });
 
-    console.log(`Sesiones encontradas: ${sessions.length}`);
+    logger.info(`Sesiones encontradas: ${sessions.length}`);
     if (sessions.length === 0) {
-      console.log('❌ No hay sesiones para este vehículo en esta fecha');
+      logger.info('❌ No hay sesiones para este vehículo en esta fecha');
       return;
     }
 
@@ -61,7 +61,7 @@ async function debugApiQueries() {
       }
     });
 
-    console.log(`Eventos de estabilidad crudos: ${stabilityEvents.length}`);
+    logger.info(`Eventos de estabilidad crudos: ${stabilityEvents.length}`);
 
     // Filtrar eventos válidos para clustering (con coordenadas)
     const validEvents = stabilityEvents.filter(e =>
@@ -71,7 +71,7 @@ async function debugApiQueries() {
       e.lon >= -10 && e.lon <= 5
     );
 
-    console.log(`Eventos válidos con coordenadas: ${validEvents.length}`);
+    logger.info(`Eventos válidos con coordenadas: ${validEvents.length}`);
 
     // Simular clustering básico
     const clusters = [];
@@ -110,7 +110,7 @@ async function debugApiQueries() {
       }
     }
 
-    console.log(`Clusters generados (minFrequency=2): ${clusters.length}`);
+    logger.info(`Clusters generados (minFrequency=2): ${clusters.length}`);
 
     // Ranking
     const ranking = clusters
@@ -124,11 +124,11 @@ async function debugApiQueries() {
         location: `Cluster ${cluster.id}`
       }));
 
-    console.log(`Ranking generado: ${ranking.length} elementos`);
+    logger.info(`Ranking generado: ${ranking.length} elementos`);
 
     // 2. Simular consulta de speed API
-    console.log('\n🚗 2. SIMULACIÓN SPEED API:');
-    console.log('Parámetros:', {
+    logger.info('\n🚗 2. SIMULACIÓN SPEED API:');
+    logger.info('Parámetros:', {
       organizationId,
       startDate,
       endDate,
@@ -154,7 +154,7 @@ async function debugApiQueries() {
       }
     });
 
-    console.log(`Violaciones de velocidad encontradas: ${speedViolations.length}`);
+    logger.info(`Violaciones de velocidad encontradas: ${speedViolations.length}`);
 
     // Simular critical zones (agrupación por ubicación)
     const criticalZones = [];
@@ -189,33 +189,33 @@ async function debugApiQueries() {
       criticalZones.push(zone);
     }
 
-    console.log(`Zonas críticas generadas: ${criticalZones.length}`);
+    logger.info(`Zonas críticas generadas: ${criticalZones.length}`);
 
     // 3. RESUMEN FINAL
-    console.log('\n🎯 3. RESUMEN FINAL:');
-    console.log('=' .repeat(50));
-    console.log(`Vehículo: ${vehicleId}`);
-    console.log(`Fecha: ${startDate}`);
-    console.log(`Sesiones: ${sessions.length}`);
-    console.log(`Eventos estabilidad: ${stabilityEvents.length}`);
-    console.log(`Eventos válidos (con GPS): ${validEvents.length}`);
-    console.log(`Clusters generados: ${clusters.length}`);
-    console.log(`Ranking: ${ranking.length}`);
-    console.log(`Violaciones velocidad: ${speedViolations.length}`);
-    console.log(`Zonas críticas: ${criticalZones.length}`);
+    logger.info('\n🎯 3. RESUMEN FINAL:');
+    logger.info('=' .repeat(50));
+    logger.info(`Vehículo: ${vehicleId}`);
+    logger.info(`Fecha: ${startDate}`);
+    logger.info(`Sesiones: ${sessions.length}`);
+    logger.info(`Eventos estabilidad: ${stabilityEvents.length}`);
+    logger.info(`Eventos válidos (con GPS): ${validEvents.length}`);
+    logger.info(`Clusters generados: ${clusters.length}`);
+    logger.info(`Ranking: ${ranking.length}`);
+    logger.info(`Violaciones velocidad: ${speedViolations.length}`);
+    logger.info(`Zonas críticas: ${criticalZones.length}`);
 
     if (clusters.length === 0 && speedViolations.length === 0) {
-      console.log('\n❌ APIs devolverán arrays vacíos');
-      console.log('Posibles causas:');
-      console.log('1. No hay eventos con coordenadas GPS válidas');
-      console.log('2. Los eventos no están agrupados correctamente');
-      console.log('3. Filtros de clustering demasiado restrictivos');
+      logger.info('\n❌ APIs devolverán arrays vacíos');
+      logger.info('Posibles causas:');
+      logger.info('1. No hay eventos con coordenadas GPS válidas');
+      logger.info('2. Los eventos no están agrupados correctamente');
+      logger.info('3. Filtros de clustering demasiado restrictivos');
     } else {
-      console.log('\n✅ APIs deberían devolver datos');
+      logger.info('\n✅ APIs deberían devolver datos');
     }
 
   } catch (error) {
-    console.error('❌ Error en depuración:', error.message);
+    logger.error('❌ Error en depuración:', error.message);
   } finally {
     await prisma.$disconnect();
   }

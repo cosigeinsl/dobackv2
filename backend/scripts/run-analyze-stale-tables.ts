@@ -7,6 +7,7 @@
 
 import * as dotenv from 'dotenv';
 import path from 'path';
+const { logger } = require('./utils/logger');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
@@ -17,18 +18,18 @@ const prisma = new PrismaClient();
 
 async function main() {
     const tables = ['GeocodeCache', 'Notification', 'MissingFileAlert'];
-    console.log('=== ANALYZE en tablas con estadísticas antiguas ===\n');
+    logger.info('=== ANALYZE en tablas con estadísticas antiguas ===\n');
 
     for (const table of tables) {
         try {
             await prisma.$executeRawUnsafe(`ANALYZE "${table}"`);
-            console.log(`✅ ANALYZE "${table}"`);
+            logger.info(`✅ ANALYZE "${table}"`);
         } catch (e) {
-            console.error(`❌ Error en ${table}:`, e);
+            logger.error(`❌ Error en ${table}:`, e);
         }
     }
 
-    console.log('\nListo.');
+    logger.info('\nListo.');
 }
 
 main()

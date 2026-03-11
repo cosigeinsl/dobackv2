@@ -16,6 +16,7 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -44,8 +45,8 @@ class CompleteFlowAuditor {
      * FLUJO 1: Subida de Archivos → Parsing → Persistencia
      */
     async auditUploadFlow(sessionId: string): Promise<FlowAuditResult> {
-        console.log('\n📤 FLUJO 1: Subida de Archivos → Parsing → Persistencia');
-        console.log('='.repeat(80));
+        logger.info('\n📤 FLUJO 1: Subida de Archivos → Parsing → Persistencia');
+        logger.info('='.repeat(80));
 
         const result: FlowAuditResult = {
             flowName: 'Subida de Archivos',
@@ -203,8 +204,8 @@ class CompleteFlowAuditor {
      * FLUJO 2: Generación de Segmentos Operacionales
      */
     async auditSegmentsGeneration(sessionId: string): Promise<FlowAuditResult> {
-        console.log('\n🔑 FLUJO 2: Generación de Segmentos Operacionales');
-        console.log('='.repeat(80));
+        logger.info('\n🔑 FLUJO 2: Generación de Segmentos Operacionales');
+        logger.info('='.repeat(80));
 
         const result: FlowAuditResult = {
             flowName: 'Generación de Segmentos',
@@ -265,11 +266,11 @@ class CompleteFlowAuditor {
                 return acc;
             }, {} as Record<number, number>);
 
-            console.log(`  📊 Distribución de claves (tiempo en segundos):`);
+            logger.info(`  📊 Distribución de claves (tiempo en segundos):`);
             Object.entries(claveDistribution).forEach(([clave, tiempo]) => {
                 const horas = Math.floor(tiempo / 3600);
                 const minutos = Math.floor((tiempo % 3600) / 60);
-                console.log(`    - Clave ${clave}: ${horas}:${minutos.toString().padStart(2, '0')} (${tiempo} seg)`);
+                logger.info(`    - Clave ${clave}: ${horas}:${minutos.toString().padStart(2, '0')} (${tiempo} seg)`);
             });
 
             // Paso 4: Validar que no hay solapamientos
@@ -347,8 +348,8 @@ class CompleteFlowAuditor {
      * FLUJO 3: Generación de Eventos de Estabilidad
      */
     async auditEventsGeneration(sessionId: string): Promise<FlowAuditResult> {
-        console.log('\n🚨 FLUJO 3: Generación de Eventos de Estabilidad');
-        console.log('='.repeat(80));
+        logger.info('\n🚨 FLUJO 3: Generación de Eventos de Estabilidad');
+        logger.info('='.repeat(80));
 
         const result: FlowAuditResult = {
             flowName: 'Generación de Eventos',
@@ -435,17 +436,17 @@ class CompleteFlowAuditor {
                 }
             }
 
-            console.log(`  📊 Distribución de severidad:`);
-            console.log(`    - Graves: ${severityDistribution.graves}`);
-            console.log(`    - Moderadas: ${severityDistribution.moderadas}`);
-            console.log(`    - Leves: ${severityDistribution.leves}`);
-            console.log(`    - Sin severity: ${severityDistribution.sinSeverity}`);
+            logger.info(`  📊 Distribución de severidad:`);
+            logger.info(`    - Graves: ${severityDistribution.graves}`);
+            logger.info(`    - Moderadas: ${severityDistribution.moderadas}`);
+            logger.info(`    - Leves: ${severityDistribution.leves}`);
+            logger.info(`    - Sin severity: ${severityDistribution.sinSeverity}`);
 
             if (siValues.length > 0) {
                 const minSI = Math.min(...siValues);
                 const maxSI = Math.max(...siValues);
                 const avgSI = siValues.reduce((a, b) => a + b, 0) / siValues.length;
-                console.log(`  📊 Estadísticas de SI: Min: ${minSI.toFixed(3)}, Max: ${maxSI.toFixed(3)}, Promedio: ${avgSI.toFixed(3)}`);
+                logger.info(`  📊 Estadísticas de SI: Min: ${minSI.toFixed(3)}, Max: ${maxSI.toFixed(3)}, Promedio: ${avgSI.toFixed(3)}`);
             }
 
             result.steps.push({
@@ -498,8 +499,8 @@ class CompleteFlowAuditor {
      * FLUJO 4: Cálculo de KPIs desde Datos
      */
     async auditKPICalculation(vehicleId: string, from: Date, to: Date): Promise<FlowAuditResult> {
-        console.log('\n📊 FLUJO 4: Cálculo de KPIs desde Datos');
-        console.log('='.repeat(80));
+        logger.info('\n📊 FLUJO 4: Cálculo de KPIs desde Datos');
+        logger.info('='.repeat(80));
 
         const result: FlowAuditResult = {
             flowName: 'Cálculo de KPIs',
@@ -656,8 +657,8 @@ class CompleteFlowAuditor {
      * FLUJO 5: Comparación Backend vs Frontend
      */
     async auditBackendFrontendAlignment(vehicleId: string, from: Date, to: Date): Promise<FlowAuditResult> {
-        console.log('\n🔄 FLUJO 5: Comparación Backend vs Frontend');
-        console.log('='.repeat(80));
+        logger.info('\n🔄 FLUJO 5: Comparación Backend vs Frontend');
+        logger.info('='.repeat(80));
 
         const result: FlowAuditResult = {
             flowName: 'Backend vs Frontend',
@@ -822,10 +823,10 @@ class CompleteFlowAuditor {
      * Ejecuta todas las auditorías de flujos
      */
     async runFullFlowAudit(vehicleId: string, from: Date, to: Date) {
-        console.log('🔍 INICIANDO AUDITORÍA COMPLETA DE FLUJOS');
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Período: ${from.toISOString()} - ${to.toISOString()}`);
-        console.log('='.repeat(80));
+        logger.info('🔍 INICIANDO AUDITORÍA COMPLETA DE FLUJOS');
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Período: ${from.toISOString()} - ${to.toISOString()}`);
+        logger.info('='.repeat(80));
 
         // Obtener primera sesión para auditorías de flujo
         const firstSession = await prisma.session.findFirst({
@@ -852,9 +853,9 @@ class CompleteFlowAuditor {
      * Genera reporte
      */
     private generateReport() {
-        console.log('\n' + '='.repeat(80));
-        console.log('📊 REPORTE DE AUDITORÍA DE FLUJOS');
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📊 REPORTE DE AUDITORÍA DE FLUJOS');
+        logger.info('='.repeat(80));
 
         const report = {
             timestamp: new Date().toISOString(),
@@ -876,11 +877,11 @@ class CompleteFlowAuditor {
         fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
         // Mostrar resumen
-        console.log('\n📋 RESUMEN:');
-        console.log(`  Flujos auditados: ${report.summary.totalFlows}`);
-        console.log(`  ✅ OK: ${report.summary.okFlows}`);
-        console.log(`  ⚠️  WARNING: ${report.summary.warningFlows}`);
-        console.log(`  ❌ ERROR: ${report.summary.errorFlows}`);
+        logger.info('\n📋 RESUMEN:');
+        logger.info(`  Flujos auditados: ${report.summary.totalFlows}`);
+        logger.info(`  ✅ OK: ${report.summary.okFlows}`);
+        logger.warn(`  ⚠️  WARNING: ${report.summary.warningFlows}`);
+        logger.info(`  ❌ ERROR: ${report.summary.errorFlows}`);
 
         // Mostrar discrepancias
         const allDiscrepancies = this.results.flatMap(f => 
@@ -888,13 +889,13 @@ class CompleteFlowAuditor {
         );
 
         if (allDiscrepancies.length > 0) {
-            console.log('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
+            logger.warn('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
             allDiscrepancies.forEach((d, i) => {
-                console.log(`  ${i + 1}. ${d}`);
+                logger.warn(`  ${i + 1}. ${d}`);
             });
         }
 
-        console.log(`\n📄 Reporte completo guardado en: ${reportPath}`);
+        logger.info(`\n📄 Reporte completo guardado en: ${reportPath}`);
     }
 }
 
@@ -916,7 +917,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('auditoria-completa-flujos.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { CompleteFlowAuditor };

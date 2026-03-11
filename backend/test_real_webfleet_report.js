@@ -1,7 +1,9 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { webfleetStyleReportService } = require('./src/services/WebfleetStyleReportService.ts');
 
 async function testRealWebfleetReport() {
-    console.log('🚀 Probando reporte Webfleet con DATOS REALES...');
+    logger.info('🚀 Probando reporte Webfleet con DATOS REALES...');
     
     try {
         // Configuración usando los datos reales disponibles
@@ -16,7 +18,7 @@ async function testRealWebfleetReport() {
             fuelReferenceBase: 7.5
         };
         
-        console.log('⚙️ Configuración del reporte:', {
+        logger.info('⚙️ Configuración del reporte:', {
             periodo: `${config.startDate.toISOString().split('T')[0]} - ${config.endDate.toISOString().split('T')[0]}`,
             organizacion: config.organizationId,
             eventos: config.includeCriticalEvents,
@@ -28,24 +30,24 @@ async function testRealWebfleetReport() {
         const result = await webfleetStyleReportService.generateWebfleetStyleReport(config);
         const duration = Date.now() - startTime;
         
-        console.log('\n✅ ¡REPORTE REAL GENERADO EXITOSAMENTE!');
-        console.log(`📁 Archivo: ${result.filePath}`);
-        console.log(`📊 Tamaño: ${(result.size / 1024).toFixed(2)} KB`);
-        console.log(`⏱️ Tiempo de generación: ${duration} ms`);
-        console.log('');
-        console.log('🎉 El reporte ahora incluye:');
-        console.log('   ✓ Datos GPS reales (887 puntos)');
-        console.log('   ✓ Velocidades reales calculadas');
-        console.log('   ✓ Distancias reales con Haversine');
-        console.log('   ✓ Eventos críticos reales (9 eventos)');
-        console.log('   ✓ Ubicaciones geocodificadas');
-        console.log('   ✓ Consumo estimado basado en datos reales');
-        console.log('   ✓ Formato Webfleet profesional');
+        logger.info('\n✅ ¡REPORTE REAL GENERADO EXITOSAMENTE!');
+        logger.info(`📁 Archivo: ${result.filePath}`);
+        logger.info(`📊 Tamaño: ${(result.size / 1024).toFixed(2)} KB`);
+        logger.info(`⏱️ Tiempo de generación: ${duration} ms`);
+        logger.info('');
+        logger.info('🎉 El reporte ahora incluye:');
+        logger.info('   ✓ Datos GPS reales (887 puntos)');
+        logger.info('   ✓ Velocidades reales calculadas');
+        logger.info('   ✓ Distancias reales con Haversine');
+        logger.info('   ✓ Eventos críticos reales (9 eventos)');
+        logger.info('   ✓ Ubicaciones geocodificadas');
+        logger.info('   ✓ Consumo estimado basado en datos reales');
+        logger.info('   ✓ Formato Webfleet profesional');
         
     } catch (error) {
-        console.error('❌ Error generando reporte real:', error.message);
+        logger.error('❌ Error generando reporte real:', error.message);
         if (error.stack) {
-            console.error('📍 Stack trace:', error.stack);
+            logger.error('📍 Stack trace:', error.stack);
         }
     }
 }

@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 // Función de cálculo de SIF (copiada para evitar problemas de importación)
@@ -25,11 +26,11 @@ function calculateSIF(params: { ay: number; az: number; k1?: number; k4?: number
 }
 
 async function verifySIF() {
-    console.log('🔍 Verificando implementación de SIF...\n');
+    logger.info('🔍 Verificando implementación de SIF...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // 1. Verificar que hay mediciones con SIF (usando SQL raw)
         const totalMeasurements = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -42,9 +43,9 @@ async function verifySIF() {
         `;
         const withSIF = Number(measurementsWithSIF[0]?.count || 0);
 
-        console.log('📊 Estadísticas de Mediciones:');
-        console.log(`   Total de mediciones: ${total}`);
-        console.log(`   Mediciones con SIF: ${withSIF} (${total > 0 ? ((withSIF / total) * 100).toFixed(1) : 0}%)`);
+        logger.info('📊 Estadísticas de Mediciones:');
+        logger.info(`   Total de mediciones: ${total}`);
+        logger.info(`   Mediciones con SIF: ${withSIF} (${total > 0 ? ((withSIF / total) * 100).toFixed(1) : 0}%)`);
 
         // 2. Verificar eventos frontales
         const totalEvents = await prisma.stability_events.count();
@@ -66,11 +67,11 @@ async function verifySIF() {
             }
         });
 
-        console.log('\n🚨 Estadísticas de Eventos:');
-        console.log(`   Total de eventos: ${totalEvents}`);
-        console.log(`   Eventos frontales (total): ${frontalEvents}`);
-        console.log(`   - VUELCO_FRONTAL_CRITICO: ${vuelcoFrontalCritico}`);
-        console.log(`   - RIESGO_VUELCO_FRONTAL: ${riesgoVuelcoFrontal}`);
+        logger.info('\n🚨 Estadísticas de Eventos:');
+        logger.info(`   Total de eventos: ${totalEvents}`);
+        logger.info(`   Eventos frontales (total): ${frontalEvents}`);
+        logger.info(`   - VUELCO_FRONTAL_CRITICO: ${vuelcoFrontalCritico}`);
+        logger.info(`   - RIESGO_VUELCO_FRONTAL: ${riesgoVuelcoFrontal}`);
 
         // 3. Mostrar ejemplos de mediciones con SIF (usando SQL raw)
         const examples = await prisma.$queryRaw<Array<{
@@ -89,17 +90,17 @@ async function verifySIF() {
             LIMIT 10;
         `;
 
-        console.log('\n📋 Ejemplos de mediciones con SIF (últimas 10):');
+        logger.info('\n📋 Ejemplos de mediciones con SIF (últimas 10):');
         if (examples.length > 0) {
             examples.forEach((m, i) => {
-                console.log(`   ${i + 1}. SI: ${m.si?.toFixed(3)}, SIF: ${m.sif?.toFixed(3)}, ay: ${m.ay?.toFixed(2)} m/s², az: ${m.az?.toFixed(2)} m/s²`);
+                logger.info(`   ${i + 1}. SI: ${m.si?.toFixed(3)}, SIF: ${m.sif?.toFixed(3)}, ay: ${m.ay?.toFixed(2)} m/s², az: ${m.az?.toFixed(2)} m/s²`);
             });
         } else {
-            console.log('   ⚠️ No hay mediciones con SIF aún');
+            logger.info('   ⚠️ No hay mediciones con SIF aún');
         }
 
         // 4. Verificar cálculo de SIF manualmente
-        console.log('\n🧪 Verificando cálculo de SIF:');
+        logger.info('\n🧪 Verificando cálculo de SIF:');
         const testCases = [
             { ay: -4.5, az: 9.81, desc: 'Frenada fuerte' },
             { ay: 2.0, az: 9.81, desc: 'Aceleración moderada' },
@@ -116,9 +117,9 @@ async function verifySIF() {
                 h: 1.3
             });
             if (result) {
-                console.log(`   ${test.desc}: SIF = ${result.sif.toFixed(3)} (phi1F = ${result.phi1FDegrees.toFixed(1)}°)`);
+                logger.info(`   ${test.desc}: SIF = ${result.sif.toFixed(3)} (phi1F = ${result.phi1FDegrees.toFixed(1)}°)`);
             } else {
-                console.log(`   ${test.desc}: No se pudo calcular (az muy pequeño)`);
+                logger.info(`   ${test.desc}: No se pudo calcular (az muy pequeño)`);
             }
         });
 
@@ -138,16 +139,16 @@ async function verifySIF() {
             }
         });
 
-        console.log('\n🚨 Eventos frontales recientes (últimos 5):');
+        logger.info('\n🚨 Eventos frontales recientes (últimos 5):');
         if (recentFrontalEvents.length > 0) {
             recentFrontalEvents.forEach((e, i) => {
                 const details = e.details as any;
                 const si = details?.si || 'N/A';
-                console.log(`   ${i + 1}. ${e.type} - Severidad: ${e.severity}, SI: ${typeof si === 'number' ? si.toFixed(3) : si}, Fecha: ${e.timestamp.toISOString()}`);
+                logger.info(`   ${i + 1}. ${e.type} - Severidad: ${e.severity}, SI: ${typeof si === 'number' ? si.toFixed(3) : si}, Fecha: ${e.timestamp.toISOString()}`);
             });
         } else {
-            console.log('   ℹ️ No hay eventos frontales detectados aún');
-            console.log('   (Esto es normal si no hay situaciones donde SI > SIF o SIF < 0.17)');
+            logger.info('   ℹ️ No hay eventos frontales detectados aún');
+            logger.info('   (Esto es normal si no hay situaciones donde SI > SIF o SIF < 0.17)');
         }
 
         // 6. Verificar distribución de SIF
@@ -168,11 +169,11 @@ async function verifySIF() {
 
         if (sifStats.length > 0 && sifStats[0].count > 0) {
             const stats = sifStats[0];
-            console.log('\n📈 Estadísticas de SIF:');
-            console.log(`   Mínimo: ${stats.min?.toFixed(3)}`);
-            console.log(`   Máximo: ${stats.max?.toFixed(3)}`);
-            console.log(`   Promedio: ${stats.avg?.toFixed(3)}`);
-            console.log(`   Total con SIF: ${stats.count}`);
+            logger.info('\n📈 Estadísticas de SIF:');
+            logger.info(`   Mínimo: ${stats.min?.toFixed(3)}`);
+            logger.info(`   Máximo: ${stats.max?.toFixed(3)}`);
+            logger.info(`   Promedio: ${stats.avg?.toFixed(3)}`);
+            logger.info(`   Total con SIF: ${stats.count}`);
         }
 
         // 7. Verificar casos donde SI > SIF (riesgo frontal prioritario)
@@ -184,8 +185,8 @@ async function verifySIF() {
                 AND si > sif;
         `;
 
-        console.log('\n🔍 Análisis de Prioridad:');
-        console.log(`   Mediciones donde SI > SIF (riesgo frontal prioritario): ${siGreaterThanSIF[0]?.count || 0}`);
+        logger.info('\n🔍 Análisis de Prioridad:');
+        logger.info(`   Mediciones donde SI > SIF (riesgo frontal prioritario): ${siGreaterThanSIF[0]?.count || 0}`);
 
         // 8. Verificar casos donde SIF < 0.17 (crítico)
         const sifCritical = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -195,18 +196,18 @@ async function verifySIF() {
                 AND sif < 0.17;
         `;
 
-        console.log(`   Mediciones con SIF < 0.17 (crítico): ${sifCritical[0]?.count || 0}`);
+        logger.info(`   Mediciones con SIF < 0.17 (crítico): ${sifCritical[0]?.count || 0}`);
 
-        console.log('\n✅ Verificación completada');
+        logger.info('\n✅ Verificación completada');
 
     } catch (error: any) {
-        console.error('❌ Error durante verificación:', error.message);
-        console.error(error);
+        logger.error('❌ Error durante verificación:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
-verifySIF().catch(console.error);
+verifySIF().catch((err) => logger.error(err));

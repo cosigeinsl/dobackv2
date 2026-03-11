@@ -3,8 +3,8 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 const KEY_TYPE_NAMES = {
     0: 'TALLER',
     1: 'PARQUE',
@@ -14,7 +14,7 @@ const KEY_TYPE_NAMES = {
 };
 
 async function convertSegmentsToOperationalKeys(sessionId) {
-    console.log(`  🔄 Procesando sesión ${sessionId.substring(0, 8)}...`);
+    logger.info(`  🔄 Procesando sesión ${sessionId.substring(0, 8)}...`);
 
     // Verificar si ya existen OperationalKeys para esta sesión
     const existingCount = await prisma.operationalKey.count({
@@ -22,7 +22,7 @@ async function convertSegmentsToOperationalKeys(sessionId) {
     });
 
     if (existingCount > 0) {
-        console.log(`  ⏭️  Ya existen ${existingCount} claves, saltando...`);
+        logger.info(`  ⏭️  Ya existen ${existingCount} claves, saltando...`);
         return existingCount;
     }
 
@@ -121,16 +121,16 @@ async function convertSegmentsToOperationalKeys(sessionId) {
         created++;
     }
 
-    console.log(`  ✅ ${created} claves creadas`);
+    logger.info(`  ✅ ${created} claves creadas`);
     return created;
 }
 
 async function main() {
-    console.log('🔑 Iniciando migración de OperationalKeys (usando Prisma ORM)...\n');
+    logger.info('🔑 Iniciando migración de OperationalKeys (usando Prisma ORM)...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida\n');
+        logger.info('✅ Conexión a base de datos establecida\n');
 
         // Obtener sesiones pendientes
         const sessionsWithSegments = await prisma.$queryRaw`
@@ -144,11 +144,11 @@ async function main() {
         `;
 
         if (sessionsWithSegments.length === 0) {
-            console.log('✅ No hay sesiones pendientes de convertir\n');
+            logger.info('✅ No hay sesiones pendientes de convertir\n');
             return;
         }
 
-        console.log(`📊 Encontradas ${sessionsWithSegments.length} sesiones con segmentos\n`);
+        logger.info(`📊 Encontradas ${sessionsWithSegments.length} sesiones con segmentos\n`);
 
         let totalKeysCreated = 0;
         let sessionsProcessed = 0;
@@ -172,27 +172,27 @@ async function main() {
             }
         }
 
-        console.log('\n╔═══════════════════════════════════════════════════════════════╗');
-        console.log('║           RESUMEN DE MIGRACIÓN DE OPERATIONAL KEYS           ║');
-        console.log('╠═══════════════════════════════════════════════════════════════╣');
-        console.log(`║  Sesiones encontradas:     ${String(sessionsWithSegments.length).padStart(4)} sesiones             ║`);
-        console.log(`║  Sesiones procesadas:      ${String(sessionsProcessed).padStart(4)} sesiones             ║`);
-        console.log(`║  Sesiones fallidas:        ${String(sessionsFailed).padStart(4)} sesiones             ║`);
-        console.log(`║  Total claves creadas:     ${String(totalKeysCreated).padStart(4)} claves              ║`);
-        console.log('╚═══════════════════════════════════════════════════════════════╝\n');
+        logger.info('\n╔═══════════════════════════════════════════════════════════════╗');
+        logger.info('║           RESUMEN DE MIGRACIÓN DE OPERATIONAL KEYS           ║');
+        logger.info('╠═══════════════════════════════════════════════════════════════╣');
+        logger.info(`║  Sesiones encontradas:     ${String(sessionsWithSegments.length).padStart(4)} sesiones             ║`);
+        logger.info(`║  Sesiones procesadas:      ${String(sessionsProcessed).padStart(4)} sesiones             ║`);
+        logger.info(`║  Sesiones fallidas:        ${String(sessionsFailed).padStart(4)} sesiones             ║`);
+        logger.info(`║  Total claves creadas:     ${String(totalKeysCreated).padStart(4)} claves              ║`);
+        logger.info('╚═══════════════════════════════════════════════════════════════╝\n');
 
         if (errors.length > 0) {
-            console.log('\n❌ Primeros errores encontrados:');
+            logger.info('\n❌ Primeros errores encontrados:');
             errors.forEach((e, i) => {
-                console.log(`   ${i + 1}. Sesión ${e.sessionId}: ${e.error}`);
+                logger.info(`   ${i + 1}. Sesión ${e.sessionId}: ${e.error}`);
             });
-            console.log('');
+            logger.info('');
         }
 
-        console.log('✅ Migración completada\n');
+        logger.info('✅ Migración completada\n');
 
     } catch (error) {
-        console.error('\n❌ ERROR FATAL:', error.message);
+        logger.error('\n❌ ERROR FATAL:', error.message);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -201,11 +201,11 @@ async function main() {
 
 main()
     .then(() => {
-        console.log('🎉 Script finalizado');
+        logger.info('🎉 Script finalizado');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('💥 Error fatal');
+        logger.error('💥 Error fatal');
         process.exit(1);
     });
 

@@ -120,6 +120,9 @@ const CONTRADICTION_GROUPS: Array<StabilityEventType[]> = [
     
     // CURVA_RAPIDA_DERECHA y CURVA_RAPIDA_IZQUIERDA son contradictorios
     ['CURVA_RAPIDA_DERECHA', 'CURVA_RAPIDA_IZQUIERDA'],
+    
+    // FRONTAL vs LATERAL: físicamente excluyentes (el vehículo no puede estar en riesgo de ambos simultáneamente)
+    ['VUELCO_FRONTAL_CRITICO', 'VUELCO_FRONTAL', 'VUELCO_LATERAL_DERECHA', 'VUELCO_LATERAL_IZQUIERDA', 'VUELCO_LATERAL'],
 ];
 
 /**

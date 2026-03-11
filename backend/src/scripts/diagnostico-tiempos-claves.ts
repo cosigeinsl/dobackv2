@@ -47,10 +47,10 @@ async function diagnosticoCompleto() {
         const vehicleId = process.env.VEHICLE_ID; // Opcional
         const organizationId = process.env.ORGANIZATION_ID || 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
-        console.log('\n🔍 DIAGNÓSTICO PROFUNDO DE TIEMPOS POR CLAVE');
-        console.log('='.repeat(80));
-        console.log(`📅 Fecha: ${dateStr}`);
-        console.log(`🏢 Organización: ${organizationId}\n`);
+        logger.info('\n🔍 DIAGNÓSTICO PROFUNDO DE TIEMPOS POR CLAVE');
+        logger.info('='.repeat(80));
+        logger.info(`📅 Fecha: ${dateStr}`);
+        logger.info(`🏢 Organización: ${organizationId}\n`);
 
         // 1. Buscar sesiones del día
         const dateFrom = new Date(dateStr);
@@ -74,11 +74,11 @@ async function diagnosticoCompleto() {
             });
             if (vehicle) {
                 realVehicleId = vehicle.id;
-                console.log(`✅ Vehículo encontrado: "${vehicleId}" -> ${vehicle.id} (${vehicle.identifier || vehicle.name})`);
+                logger.info(`✅ Vehículo encontrado: "${vehicleId}" -> ${vehicle.id} (${vehicle.identifier || vehicle.name})`);
             }
         }
 
-        console.log('📋 PASO 1: Buscando sesiones en BD...');
+        logger.info('📋 PASO 1: Buscando sesiones en BD...');
         const sessionsWhere: any = {
             organizationId,
             startTime: {
@@ -108,20 +108,20 @@ async function diagnosticoCompleto() {
             }
         });
 
-        console.log(`   ✅ Encontradas ${sessions.length} sesiones`);
+        logger.info(`   ✅ Encontradas ${sessions.length} sesiones`);
         if (sessions.length === 0) {
-            console.log('   ⚠️ No hay sesiones para esta fecha. Fin del diagnóstico.');
+            logger.info('   ⚠️ No hay sesiones para esta fecha. Fin del diagnóstico.');
             return;
         }
 
         const sessionIds = sessions.map(s => s.id);
         const vehicleIds = realVehicleId ? [realVehicleId] : [...new Set(sessions.map(s => s.vehicleId))];
 
-        console.log(`   📊 Session IDs: ${sessionIds.slice(0, 5).join(', ')}${sessionIds.length > 5 ? '...' : ''}`);
-        console.log(`   🚗 Vehículos: ${vehicleIds.length} único(s) - ${vehicleIds.join(', ')}\n`);
+        logger.info(`   📊 Session IDs: ${sessionIds.slice(0, 5).join(', ')}${sessionIds.length > 5 ? '...' : ''}`);
+        logger.info(`   🚗 Vehículos: ${vehicleIds.length} único(s) - ${vehicleIds.join(', ')}\n`);
 
         // 2. Consultar segmentos directamente desde BD
-        console.log('📋 PASO 2: Consultando segmentos directamente desde BD...');
+        logger.info('📋 PASO 2: Consultando segmentos directamente desde BD...');
         const segmentosBD = await prisma.$queryRaw<Array<{
             clave: number;
             startTime: Date;
@@ -134,7 +134,7 @@ async function diagnosticoCompleto() {
             ORDER BY "startTime" ASC
         `;
 
-        console.log(`   ✅ Encontrados ${segmentosBD.length} segmentos en BD\n`);
+        logger.info(`   ✅ Encontrados ${segmentosBD.length} segmentos en BD\n`);
 
         // Calcular tiempos directos desde BD (sin recortes)
         const tiemposDirectosBD: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
@@ -146,30 +146,30 @@ async function diagnosticoCompleto() {
             }
         });
 
-        console.log('📊 RESULTADO: Cálculo directo desde BD (sin recortes)');
-        console.log('-'.repeat(80));
+        logger.info('📊 RESULTADO: Cálculo directo desde BD (sin recortes)');
+        logger.info('-'.repeat(80));
         Object.entries(tiemposDirectosBD).forEach(([clave, segundos]) => {
-            console.log(`   Clave ${clave}: ${formatearTiempo(segundos)} (${segundos}s) = ${formatearTiempoPanel(segundos)}`);
+            logger.info(`   Clave ${clave}: ${formatearTiempo(segundos)} (${segundos}s) = ${formatearTiempoPanel(segundos)}`);
         });
         const totalDirecto = Object.values(tiemposDirectosBD).reduce((a, b) => a + b, 0);
-        console.log(`   TOTAL: ${formatearTiempo(totalDirecto)} (${totalDirecto}s) = ${formatearTiempoPanel(totalDirecto)}\n`);
+        logger.info(`   TOTAL: ${formatearTiempo(totalDirecto)} (${totalDirecto}s) = ${formatearTiempoPanel(totalDirecto)}\n`);
 
         // 3. Usar calcularTiemposPorClave()
-        console.log('📋 PASO 3: Calculando con calcularTiemposPorClave()...');
+        logger.info('📋 PASO 3: Calculando con calcularTiemposPorClave()...');
         const tiemposKeyCalculator = await calcularTiemposPorClave(sessionIds, dateFrom, dateToExclusive);
 
-        console.log('📊 RESULTADO: calcularTiemposPorClave()');
-        console.log('-'.repeat(80));
-        console.log(`   Clave 0: ${tiemposKeyCalculator.clave0_formateado} (${tiemposKeyCalculator.clave0_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave0_segundos)}`);
-        console.log(`   Clave 1: ${tiemposKeyCalculator.clave1_formateado} (${tiemposKeyCalculator.clave1_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave1_segundos)}`);
-        console.log(`   Clave 2: ${tiemposKeyCalculator.clave2_formateado} (${tiemposKeyCalculator.clave2_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave2_segundos)}`);
-        console.log(`   Clave 3: ${tiemposKeyCalculator.clave3_formateado} (${tiemposKeyCalculator.clave3_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave3_segundos)}`);
-        console.log(`   Clave 5: ${tiemposKeyCalculator.clave5_formateado} (${tiemposKeyCalculator.clave5_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave5_segundos)}`);
-        console.log(`   TOTAL: ${tiemposKeyCalculator.total_formateado} (${tiemposKeyCalculator.total_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.total_segundos)}\n`);
+        logger.info('📊 RESULTADO: calcularTiemposPorClave()');
+        logger.info('-'.repeat(80));
+        logger.info(`   Clave 0: ${tiemposKeyCalculator.clave0_formateado} (${tiemposKeyCalculator.clave0_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave0_segundos)}`);
+        logger.info(`   Clave 1: ${tiemposKeyCalculator.clave1_formateado} (${tiemposKeyCalculator.clave1_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave1_segundos)}`);
+        logger.info(`   Clave 2: ${tiemposKeyCalculator.clave2_formateado} (${tiemposKeyCalculator.clave2_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave2_segundos)}`);
+        logger.info(`   Clave 3: ${tiemposKeyCalculator.clave3_formateado} (${tiemposKeyCalculator.clave3_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave3_segundos)}`);
+        logger.info(`   Clave 5: ${tiemposKeyCalculator.clave5_formateado} (${tiemposKeyCalculator.clave5_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.clave5_segundos)}`);
+        logger.info(`   TOTAL: ${tiemposKeyCalculator.total_formateado} (${tiemposKeyCalculator.total_segundos}s) = ${formatearTiempoPanel(tiemposKeyCalculator.total_segundos)}\n`);
 
         // 4. Usar kpiTimelineService (Panel de Control)
-        console.log('📋 PASO 4: Calculando con kpiTimelineService.getOperationalTimelineAggregation() (Panel de Control)...');
-        console.log(`   Parámetros: organizationId=${organizationId}, sessionIds=${sessionIds.length}, vehicleIds=${vehicleIds.length}, dateFrom=${dateFrom.toISOString()}, dateToExclusive=${dateToExclusive.toISOString()}`);
+        logger.info('📋 PASO 4: Calculando con kpiTimelineService.getOperationalTimelineAggregation() (Panel de Control)...');
+        logger.info(`   Parámetros: organizationId=${organizationId}, sessionIds=${sessionIds.length}, vehicleIds=${vehicleIds.length}, dateFrom=${dateFrom.toISOString()}, dateToExclusive=${dateToExclusive.toISOString()}`);
         const timelineResult = await kpiTimelineService.getOperationalTimelineAggregation({
             organizationId,
             sessionIds,
@@ -178,22 +178,22 @@ async function diagnosticoCompleto() {
             dateToExclusive
         });
 
-        console.log('📊 RESULTADO: kpiTimelineService (Panel de Control)');
-        console.log('-'.repeat(80));
+        logger.info('📊 RESULTADO: kpiTimelineService (Panel de Control)');
+        logger.info('-'.repeat(80));
         const { durations, counts, totalSeconds, totalGapSeconds } = timelineResult;
-        console.log(`   Clave 0: ${formatearTiempo(durations[0])} (${durations[0]}s) = ${formatearTiempoPanel(durations[0])} [${counts[0]} segmentos]`);
-        console.log(`   Clave 1: ${formatearTiempo(durations[1])} (${durations[1]}s) = ${formatearTiempoPanel(durations[1])} [${counts[1]} segmentos]`);
-        console.log(`   Clave 2: ${formatearTiempo(durations[2])} (${durations[2]}s) = ${formatearTiempoPanel(durations[2])} [${counts[2]} segmentos]`);
-        console.log(`   Clave 3: ${formatearTiempo(durations[3])} (${durations[3]}s) = ${formatearTiempoPanel(durations[3])} [${counts[3]} segmentos]`);
-        console.log(`   Clave 5: ${formatearTiempo(durations[5])} (${durations[5]}s) = ${formatearTiempoPanel(durations[5])} [${counts[5]} segmentos]`);
-        console.log(`   TOTAL: ${formatearTiempo(totalSeconds)} (${totalSeconds}s) = ${formatearTiempoPanel(totalSeconds)}`);
-        console.log(`   GAPS: ${formatearTiempo(totalGapSeconds)} (${totalGapSeconds}s) = ${formatearTiempoPanel(totalGapSeconds)}\n`);
+        logger.info(`   Clave 0: ${formatearTiempo(durations[0])} (${durations[0]}s) = ${formatearTiempoPanel(durations[0])} [${counts[0]} segmentos]`);
+        logger.info(`   Clave 1: ${formatearTiempo(durations[1])} (${durations[1]}s) = ${formatearTiempoPanel(durations[1])} [${counts[1]} segmentos]`);
+        logger.info(`   Clave 2: ${formatearTiempo(durations[2])} (${durations[2]}s) = ${formatearTiempoPanel(durations[2])} [${counts[2]} segmentos]`);
+        logger.info(`   Clave 3: ${formatearTiempo(durations[3])} (${durations[3]}s) = ${formatearTiempoPanel(durations[3])} [${counts[3]} segmentos]`);
+        logger.info(`   Clave 5: ${formatearTiempo(durations[5])} (${durations[5]}s) = ${formatearTiempoPanel(durations[5])} [${counts[5]} segmentos]`);
+        logger.info(`   TOTAL: ${formatearTiempo(totalSeconds)} (${totalSeconds}s) = ${formatearTiempoPanel(totalSeconds)}`);
+        logger.info(`   GAPS: ${formatearTiempo(totalGapSeconds)} (${totalGapSeconds}s) = ${formatearTiempoPanel(totalGapSeconds)}\n`);
 
         // 5. Comparación
-        console.log('📊 COMPARACIÓN DE RESULTADOS');
-        console.log('='.repeat(80));
-        console.log('Método                          | Clave 0    | Clave 1    | Clave 2    | Clave 3    | Clave 5    | Total');
-        console.log('-'.repeat(80));
+        logger.info('📊 COMPARACIÓN DE RESULTADOS');
+        logger.info('='.repeat(80));
+        logger.info('Método                          | Clave 0    | Clave 1    | Clave 2    | Clave 3    | Clave 5    | Total');
+        logger.info('-'.repeat(80));
 
         const resultados: DiagnosticoResult[] = [
             {
@@ -226,13 +226,13 @@ async function diagnosticoCompleto() {
         ];
 
         resultados.forEach(r => {
-            console.log(
+            logger.info(
                 `${r.metodo.padEnd(30)} | ${formatearTiempoPanel(r.clave0).padEnd(10)} | ${formatearTiempoPanel(r.clave1).padEnd(10)} | ${formatearTiempoPanel(r.clave2).padEnd(10)} | ${formatearTiempoPanel(r.clave3).padEnd(10)} | ${formatearTiempoPanel(r.clave5).padEnd(10)} | ${formatearTiempoPanel(r.total)}`
             );
         });
 
         // 6. Detalles de segmentos
-        console.log('\n📋 PASO 5: Detalles de segmentos por clave...');
+        logger.info('\n📋 PASO 5: Detalles de segmentos por clave...');
         const segmentosPorClave: Record<number, typeof segmentosBD> = { 0: [], 1: [], 2: [], 3: [], 5: [] };
         segmentosBD.forEach(seg => {
             const clave = seg.clave === 4 ? 5 : seg.clave;
@@ -243,19 +243,19 @@ async function diagnosticoCompleto() {
 
         Object.entries(segmentosPorClave).forEach(([clave, segs]) => {
             if (segs.length > 0) {
-                console.log(`\n   Clave ${clave} (${segs.length} segmentos):`);
+                logger.info(`\n   Clave ${clave} (${segs.length} segmentos):`);
                 segs.slice(0, 10).forEach((seg, idx) => {
                     const duracion = (seg.endTime.getTime() - seg.startTime.getTime()) / 1000;
-                    console.log(`     ${idx + 1}. ${seg.startTime.toISOString()} → ${seg.endTime.toISOString()} = ${formatearTiempo(duracion)} (${duracion}s)`);
+                    logger.info(`     ${idx + 1}. ${seg.startTime.toISOString()} → ${seg.endTime.toISOString()} = ${formatearTiempo(duracion)} (${duracion}s)`);
                 });
                 if (segs.length > 10) {
-                    console.log(`     ... y ${segs.length - 10} más`);
+                    logger.info(`     ... y ${segs.length - 10} más`);
                 }
             }
         });
 
         // 7. Verificar recortes por día
-        console.log('\n📋 PASO 6: Verificando recortes por día...');
+        logger.info('\n📋 PASO 6: Verificando recortes por día...');
         const segmentosRecortados: Array<{
             clave: number;
             original: { start: Date; end: Date; duracion: number };
@@ -287,44 +287,44 @@ async function diagnosticoCompleto() {
         });
 
         if (segmentosRecortados.length > 0) {
-            console.log(`   ⚠️ Encontrados ${segmentosRecortados.length} segmentos que se recortan al día:`);
+            logger.info(`   ⚠️ Encontrados ${segmentosRecortados.length} segmentos que se recortan al día:`);
             segmentosRecortados.slice(0, 5).forEach((seg, idx) => {
-                console.log(`     ${idx + 1}. Clave ${seg.clave}:`);
-                console.log(`        Original: ${formatearTiempo(seg.original.duracion)} (${seg.original.start.toISOString()} → ${seg.original.end.toISOString()})`);
-                console.log(`        Recortado: ${formatearTiempo(seg.recortado.duracion)} (${seg.recortado.start.toISOString()} → ${seg.recortado.end.toISOString()})`);
-                console.log(`        Diferencia: ${formatearTiempo(seg.diferencia)} (${seg.diferencia}s)`);
+                logger.info(`     ${idx + 1}. Clave ${seg.clave}:`);
+                logger.info(`        Original: ${formatearTiempo(seg.original.duracion)} (${seg.original.start.toISOString()} → ${seg.original.end.toISOString()})`);
+                logger.info(`        Recortado: ${formatearTiempo(seg.recortado.duracion)} (${seg.recortado.start.toISOString()} → ${seg.recortado.end.toISOString()})`);
+                logger.info(`        Diferencia: ${formatearTiempo(seg.diferencia)} (${seg.diferencia}s)`);
             });
             if (segmentosRecortados.length > 5) {
-                console.log(`     ... y ${segmentosRecortados.length - 5} más`);
+                logger.info(`     ... y ${segmentosRecortados.length - 5} más`);
             }
         } else {
-            console.log('   ✅ No hay segmentos que se recorten (todos están dentro del día)');
+            logger.info('   ✅ No hay segmentos que se recorten (todos están dentro del día)');
         }
 
         // 8. Resumen final
-        console.log('\n📊 RESUMEN FINAL');
-        console.log('='.repeat(80));
-        console.log('✅ Cálculo directo BD: Suma todos los segmentos completos');
-        console.log('✅ calcularTiemposPorClave(): Suma segmentos con filtro de fecha');
-        console.log('✅ kpiTimelineService: Recorta segmentos a límites del día (Panel de Control)');
-        console.log('\n💡 CONCLUSIÓN:');
+        logger.info('\n📊 RESUMEN FINAL');
+        logger.info('='.repeat(80));
+        logger.info('✅ Cálculo directo BD: Suma todos los segmentos completos');
+        logger.info('✅ calcularTiemposPorClave(): Suma segmentos con filtro de fecha');
+        logger.info('✅ kpiTimelineService: Recorta segmentos a límites del día (Panel de Control)');
+        logger.info('\n💡 CONCLUSIÓN:');
         const diffKeyCalc = Math.abs(tiemposKeyCalculator.total_segundos - totalDirecto);
         const diffTimeline = Math.abs(totalSeconds - totalDirecto);
 
         if (diffKeyCalc < 1 && diffTimeline < 1) {
-            console.log('   ✅ Todos los métodos dan el mismo resultado (diferencia < 1s)');
+            logger.info('   ✅ Todos los métodos dan el mismo resultado (diferencia < 1s)');
         } else {
-            console.log(`   ⚠️ Hay diferencias:`);
-            console.log(`      - Directo BD vs calcularTiemposPorClave(): ${diffKeyCalc}s`);
-            console.log(`      - Directo BD vs kpiTimelineService: ${diffTimeline}s`);
+            logger.info(`   ⚠️ Hay diferencias:`);
+            logger.info(`      - Directo BD vs calcularTiemposPorClave(): ${diffKeyCalc}s`);
+            logger.info(`      - Directo BD vs kpiTimelineService: ${diffTimeline}s`);
 
             if (diffTimeline > diffKeyCalc) {
-                console.log(`   💡 La diferencia viene del recorte por día en kpiTimelineService`);
+                logger.info(`   💡 La diferencia viene del recorte por día en kpiTimelineService`);
             }
         }
 
     } catch (error: any) {
-        console.error('❌ Error en diagnóstico:', error);
+        logger.error('❌ Error en diagnóstico:', error);
         logger.error('Error en diagnóstico de tiempos', error);
     } finally {
         await prisma.$disconnect();
@@ -332,4 +332,4 @@ async function diagnosticoCompleto() {
 }
 
 // Ejecutar
-diagnosticoCompleto().catch(console.error);
+diagnosticoCompleto().catch((err) => logger.error(err));

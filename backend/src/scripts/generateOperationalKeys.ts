@@ -19,14 +19,14 @@ import { createLogger } from '../utils/logger';
 const logger = createLogger('GenerateOperationalKeys');
 
 async function main() {
-    console.log('🔑 Iniciando generación de OperationalKeys para sesiones existentes');
+    logger.info('🔑 Iniciando generación de OperationalKeys para sesiones existentes');
     logger.info('🔑 Iniciando generación de OperationalKeys para sesiones existentes');
 
     try {
         // 0. Conectar Prisma
-        console.log('Intentando conectar a Prisma...');
+        logger.info('Intentando conectar a Prisma...');
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida');
+        logger.info('✅ Conexión a base de datos establecida');
         logger.info('✅ Conexión a base de datos establecida');
 
         // 1. Obtener sesiones que tienen segmentos pero no tienen OperationalKeys

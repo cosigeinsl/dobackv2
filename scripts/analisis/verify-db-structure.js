@@ -4,18 +4,19 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verifyDatabase() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('🗄️  VERIFICACIÓN DE BASE DE DATOS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('🗄️  VERIFICACIÓN DE BASE DE DATOS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         // 1. Contar sesiones
-        console.log('📊 TABLA: Session\n');
+        logger.info('📊 TABLA: Session\n');
         const sessionCount = await prisma.session.count();
-        console.log(`  Total sesiones: ${sessionCount}`);
+        logger.info(`  Total sesiones: ${sessionCount}`);
 
         const sessionSample = await prisma.session.findMany({
             take: 3,
@@ -37,19 +38,19 @@ async function verifyDatabase() {
             orderBy: { startTime: 'desc' }
         });
 
-        console.log('\n  MUESTRA (3 sesiones más recientes):\n');
+        logger.info('\n  MUESTRA (3 sesiones más recientes):\n');
         sessionSample.forEach((s, idx) => {
-            console.log(`  ${idx + 1}. Sesión ${s.sessionNumber}`);
-            console.log(`     ID: ${s.id.substring(0, 13)}...`);
-            console.log(`     Vehículo: ${s.vehicleId.substring(0, 13)}...`);
-            console.log(`     Inicio: ${s.startTime.toISOString()}`);
-            console.log(`     Fin: ${s.endTime?.toISOString() || 'NULL'}`);
-            console.log(`     Datos: GPS=${s._count.GpsMeasurement}, Estabilidad=${s._count.StabilityMeasurement}, Rotativo=${s._count.RotativoMeasurement}`);
-            console.log('');
+            logger.info(`  ${idx + 1}. Sesión ${s.sessionNumber}`);
+            logger.info(`     ID: ${s.id.substring(0, 13)}...`);
+            logger.info(`     Vehículo: ${s.vehicleId.substring(0, 13)}...`);
+            logger.info(`     Inicio: ${s.startTime.toISOString()}`);
+            logger.info(`     Fin: ${s.endTime?.toISOString() || 'NULL'}`);
+            logger.info(`     Datos: GPS=${s._count.GpsMeasurement}, Estabilidad=${s._count.StabilityMeasurement}, Rotativo=${s._count.RotativoMeasurement}`);
+            logger.info('');
         });
 
         // 2. Verificar mediciones GPS
-        console.log('🛰️  TABLA: GpsMeasurement\n');
+        logger.info('🛰️  TABLA: GpsMeasurement\n');
         const gpsCount = await prisma.gpsMeasurement.count();
         const gpsWithCoords = await prisma.gpsMeasurement.count({
             where: {
@@ -62,8 +63,8 @@ async function verifyDatabase() {
             }
         });
 
-        console.log(`  Total registros GPS: ${gpsCount.toLocaleString()}`);
-        console.log(`  Con coordenadas válidas: ${gpsWithCoords.toLocaleString()} (${((gpsWithCoords/gpsCount)*100).toFixed(1)}%)`);
+        logger.info(`  Total registros GPS: ${gpsCount.toLocaleString()}`);
+        logger.info(`  Con coordenadas válidas: ${gpsWithCoords.toLocaleString()} (${((gpsWithCoords/gpsCount)*100).toFixed(1)}%)`);
 
         // Muestra de GPS
         const gpsSample = await prisma.gpsMeasurement.findMany({
@@ -75,17 +76,17 @@ async function verifyDatabase() {
             orderBy: { timestamp: 'desc' }
         });
 
-        console.log('\n  MUESTRA (3 puntos GPS recientes):\n');
+        logger.info('\n  MUESTRA (3 puntos GPS recientes):\n');
         gpsSample.forEach((g, idx) => {
-            console.log(`  ${idx + 1}. ${g.timestamp.toISOString()}`);
-            console.log(`     Coordenadas: [${g.latitude}, ${g.longitude}]`);
-            console.log(`     Velocidad: ${g.speed} km/h`);
-            console.log(`     Satélites: ${g.satellites}`);
-            console.log('');
+            logger.info(`  ${idx + 1}. ${g.timestamp.toISOString()}`);
+            logger.info(`     Coordenadas: [${g.latitude}, ${g.longitude}]`);
+            logger.info(`     Velocidad: ${g.speed} km/h`);
+            logger.info(`     Satélites: ${g.satellites}`);
+            logger.info('');
         });
 
         // 3. Verificar eventos de estabilidad
-        console.log('⚠️  TABLA: stability_events\n');
+        logger.info('⚠️  TABLA: stability_events\n');
         const eventsCount = await prisma.$queryRaw`
             SELECT COUNT(*)::int as total FROM stability_events
         `;
@@ -102,14 +103,14 @@ async function verifyDatabase() {
                 END
         `;
 
-        console.log(`  Total eventos: ${eventsCount[0].total.toLocaleString()}`);
-        console.log('\n  Por severidad:');
+        logger.info(`  Total eventos: ${eventsCount[0].total.toLocaleString()}`);
+        logger.info('\n  Por severidad:');
         eventsBySeverity.forEach(e => {
-            console.log(`    ${e.severity}: ${e.count.toLocaleString()}`);
+            logger.info(`    ${e.severity}: ${e.count.toLocaleString()}`);
         });
 
         // 4. Verificar segmentos operacionales
-        console.log('\n🔑 TABLA: operational_state_segments\n');
+        logger.info('\n🔑 TABLA: operational_state_segments\n');
         const segments = await prisma.$queryRaw`
             SELECT clave, 
                    COUNT(*)::int as count,
@@ -120,16 +121,16 @@ async function verifyDatabase() {
             ORDER BY clave
         `;
 
-        console.log('  SEGMENTOS POR CLAVE:\n');
+        logger.info('  SEGMENTOS POR CLAVE:\n');
         segments.forEach(s => {
             const hours = (s.total_seconds / 3600).toFixed(2);
             const avgMin = (s.avg_seconds / 60).toFixed(1);
             const claveNames = ['Taller', 'En Parque', 'Emergencia', 'Siniestro', 'Retorno', 'Regreso'];
-            console.log(`    Clave ${s.clave} (${claveNames[s.clave]}): ${s.count.toLocaleString()} segmentos, ${hours}h total, ~${avgMin}min promedio`);
+            logger.info(`    Clave ${s.clave} (${claveNames[s.clave]}): ${s.count.toLocaleString()} segmentos, ${hours}h total, ~${avgMin}min promedio`);
         });
 
         // 5. Verificar integridad referencial
-        console.log('\n🔗 VERIFICACIÓN DE INTEGRIDAD REFERENCIAL:\n');
+        logger.info('\n🔗 VERIFICACIÓN DE INTEGRIDAD REFERENCIAL:\n');
 
         const orphanGPS = await prisma.$queryRaw`
             SELECT COUNT(*)::int as count
@@ -163,33 +164,33 @@ async function verifyDatabase() {
             )
         `;
 
-        console.log(`  GPS huérfanos: ${orphanGPS[0].count} ${orphanGPS[0].count > 0 ? '❌' : '✅'}`);
-        console.log(`  Estabilidad huérfanos: ${orphanStability[0].count} ${orphanStability[0].count > 0 ? '❌' : '✅'}`);
-        console.log(`  Rotativo huérfanos: ${orphanRotativo[0].count} ${orphanRotativo[0].count > 0 ? '❌' : '✅'}`);
-        console.log(`  Segmentos huérfanos: ${orphanSegments[0].count} ${orphanSegments[0].count > 0 ? '❌' : '✅'}`);
+        logger.info(`  GPS huérfanos: ${orphanGPS[0].count} ${orphanGPS[0].count > 0 ? '❌' : '✅'}`);
+        logger.info(`  Estabilidad huérfanos: ${orphanStability[0].count} ${orphanStability[0].count > 0 ? '❌' : '✅'}`);
+        logger.info(`  Rotativo huérfanos: ${orphanRotativo[0].count} ${orphanRotativo[0].count > 0 ? '❌' : '✅'}`);
+        logger.info(`  Segmentos huérfanos: ${orphanSegments[0].count} ${orphanSegments[0].count > 0 ? '❌' : '✅'}`);
 
         // 6. Verificar geocercas
-        console.log('\n🗺️  TABLA: park y zone\n');
+        logger.info('\n🗺️  TABLA: park y zone\n');
         
         const parks = await prisma.park.count();
         const zones = await prisma.zone.count();
 
-        console.log(`  Parques: ${parks}`);
-        console.log(`  Zonas: ${zones}`);
+        logger.info(`  Parques: ${parks}`);
+        logger.info(`  Zonas: ${zones}`);
 
         if (parks > 0) {
             const parkSample = await prisma.park.findFirst();
-            console.log('\n  MUESTRA DE PARQUE:');
-            console.log(`    Nombre: ${parkSample.name}`);
-            console.log(`    Geometry: ${JSON.stringify(parkSample.geometry).substring(0, 100)}...`);
+            logger.info('\n  MUESTRA DE PARQUE:');
+            logger.info(`    Nombre: ${parkSample.name}`);
+            logger.info(`    Geometry: ${JSON.stringify(parkSample.geometry).substring(0, 100)}...`);
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════════');
-        console.log('✅ VERIFICACIÓN COMPLETADA');
-        console.log('═══════════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════════');
+        logger.info('✅ VERIFICACIÓN COMPLETADA');
+        logger.info('═══════════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error en verificación:', error.message);
+        logger.error('❌ Error en verificación:', error.message);
     } finally {
         await prisma.$disconnect();
     }

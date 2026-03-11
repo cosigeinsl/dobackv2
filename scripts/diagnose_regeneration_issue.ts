@@ -1,12 +1,13 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 const ORG_ID = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
 async function diagnoseIssue() {
-    console.log('🔍 DIAGNÓSTICO: Por qué se detiene el proceso de regeneración\n');
-    console.log('='.repeat(70));
+    logger.info('🔍 DIAGNÓSTICO: Por qué se detiene el proceso de regeneración\n');
+    logger.info('='.repeat(70));
     
     // 1. Verificar última sesión con eventos
     const lastEvent = await prisma.stability_events.findFirst({
@@ -18,18 +19,18 @@ async function diagnoseIssue() {
         }
     });
     
-    console.log('\n📊 ÚLTIMA SESIÓN PROCESADA:');
+    logger.info('\n📊 ÚLTIMA SESIÓN PROCESADA:');
     if (lastEvent) {
-        console.log(`   Sesión: ${lastEvent.session_id}`);
-        console.log(`   Último evento: ${lastEvent.timestamp.toISOString()}`);
-        console.log(`   Tipo: ${lastEvent.type}`);
+        logger.info(`   Sesión: ${lastEvent.session_id}`);
+        logger.info(`   Último evento: ${lastEvent.timestamp.toISOString()}`);
+        logger.info(`   Tipo: ${lastEvent.type}`);
         
         // Verificar cuánto tiempo hace
         const timeDiff = Date.now() - lastEvent.timestamp.getTime();
         const minutesAgo = Math.floor(timeDiff / 60000);
-        console.log(`   Hace: ${minutesAgo} minutos`);
+        logger.info(`   Hace: ${minutesAgo} minutos`);
     } else {
-        console.log('   ❌ No hay eventos en la base de datos');
+        logger.info('   ❌ No hay eventos en la base de datos');
     }
     
     // 2. Verificar sesiones con eventos vs sin eventos
@@ -47,10 +48,10 @@ async function diagnoseIssue() {
     
     const sessionsWithoutEvents = totalSessions - Number(sessionsWithEvents[0].count);
     
-    console.log('\n📈 ESTADÍSTICAS DE SESIONES:');
-    console.log(`   Total sesiones: ${totalSessions}`);
-    console.log(`   Con eventos: ${Number(sessionsWithEvents[0].count)}`);
-    console.log(`   Sin eventos: ${sessionsWithoutEvents}`);
+    logger.info('\n📈 ESTADÍSTICAS DE SESIONES:');
+    logger.info(`   Total sesiones: ${totalSessions}`);
+    logger.info(`   Con eventos: ${Number(sessionsWithEvents[0].count)}`);
+    logger.info(`   Sin eventos: ${sessionsWithoutEvents}`);
     
     // 3. Identificar sesiones grandes (pueden causar timeout)
     const largeSessions = await prisma.$queryRaw<Array<{ 
@@ -75,14 +76,14 @@ async function diagnoseIssue() {
         LIMIT 10;
     `;
     
-    console.log('\n⚠️  SESIONES GRANDES (>50,000 mediciones):');
+    logger.info('\n⚠️  SESIONES GRANDES (>50,000 mediciones):');
     if (largeSessions.length > 0) {
         largeSessions.forEach((s, i) => {
             const status = s.hasEvents ? '✅' : '❌';
-            console.log(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones ${status}`);
+            logger.info(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones ${status}`);
         });
     } else {
-        console.log('   ✅ No hay sesiones excepcionalmente grandes');
+        logger.info('   ✅ No hay sesiones excepcionalmente grandes');
     }
     
     // 4. Verificar sesiones sin datos de estabilidad
@@ -103,14 +104,14 @@ async function diagnoseIssue() {
         LIMIT 10;
     `;
     
-    console.log('\n📋 SESIONES SIN DATOS DE ESTABILIDAD:');
+    logger.info('\n📋 SESIONES SIN DATOS DE ESTABILIDAD:');
     if (sessionsWithoutStability.length > 0) {
-        console.log(`   Total: ${sessionsWithoutStability.length} sesiones`);
+        logger.info(`   Total: ${sessionsWithoutStability.length} sesiones`);
         sessionsWithoutStability.slice(0, 5).forEach((s, i) => {
-            console.log(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - GPS: ${s.hasGPS ? '✅' : '❌'} Rotativo: ${s.hasRotativo ? '✅' : '❌'}`);
+            logger.info(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - GPS: ${s.hasGPS ? '✅' : '❌'} Rotativo: ${s.hasRotativo ? '✅' : '❌'}`);
         });
     } else {
-        console.log('   ✅ Todas las sesiones tienen datos de estabilidad');
+        logger.info('   ✅ Todas las sesiones tienen datos de estabilidad');
     }
     
     // 5. Verificar sesiones que podrían estar causando problemas
@@ -137,16 +138,16 @@ async function diagnoseIssue() {
         LIMIT 10;
     `;
     
-    console.log('\n🔴 SESIONES POTENCIALMENTE PROBLEMÁTICAS:');
-    console.log('   (Sesiones con datos pero sin eventos recientes)');
+    logger.info('\n🔴 SESIONES POTENCIALMENTE PROBLEMÁTICAS:');
+    logger.info('   (Sesiones con datos pero sin eventos recientes)');
     if (problematicSessions.length > 0) {
         problematicSessions.forEach((s, i) => {
             const status = Number(s.eventCount) === 0 ? '❌ Sin eventos' : '⚠️  Eventos antiguos';
             const lastEventStr = s.lastEventTime ? ` (último: ${new Date(s.lastEventTime).toISOString().substring(0, 10)})` : '';
-            console.log(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.measurementCount).toLocaleString()} mediciones - ${status}${lastEventStr}`);
+            logger.info(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.measurementCount).toLocaleString()} mediciones - ${status}${lastEventStr}`);
         });
     } else {
-        console.log('   ✅ No se encontraron sesiones problemáticas obvias');
+        logger.info('   ✅ No se encontraron sesiones problemáticas obvias');
     }
     
     // 5.1. Listar las próximas 10 sesiones sin eventos para procesar
@@ -169,13 +170,13 @@ async function diagnoseIssue() {
         LIMIT 10;
     `;
     
-    console.log('\n📋 PRÓXIMAS 10 SESIONES A PROCESAR:');
+    logger.info('\n📋 PRÓXIMAS 10 SESIONES A PROCESAR:');
     if (nextSessionsToProcess.length > 0) {
         nextSessionsToProcess.forEach((s, i) => {
-            console.log(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.measurementCount).toLocaleString()} mediciones - ${s.startTime.toISOString().substring(0, 10)}`);
+            logger.info(`   ${i + 1}. ${s.sessionId.substring(0, 8)}... - ${Number(s.measurementCount).toLocaleString()} mediciones - ${s.startTime.toISOString().substring(0, 10)}`);
         });
     } else {
-        console.log('   ✅ Todas las sesiones con datos ya tienen eventos');
+        logger.info('   ✅ Todas las sesiones con datos ya tienen eventos');
     }
     
     // 6. Verificar si hay locks en la base de datos
@@ -196,44 +197,44 @@ async function diagnoseIssue() {
         LIMIT 10;
     `;
     
-    console.log('\n🔒 LOCKS EN BASE DE DATOS:');
+    logger.info('\n🔒 LOCKS EN BASE DE DATOS:');
     if (locks.length > 0) {
-        console.log(`   ⚠️  Hay ${locks.length} locks activos`);
+        logger.info(`   ⚠️  Hay ${locks.length} locks activos`);
         locks.forEach((l, i) => {
-            console.log(`   ${i + 1}. PID ${l.pid} - ${l.relation} - ${l.mode}`);
+            logger.info(`   ${i + 1}. PID ${l.pid} - ${l.relation} - ${l.mode}`);
         });
     } else {
-        console.log('   ✅ No hay locks activos');
+        logger.info('   ✅ No hay locks activos');
     }
     
     // 7. Recomendaciones
-    console.log('\n💡 RECOMENDACIONES:');
+    logger.info('\n💡 RECOMENDACIONES:');
     
     if (largeSessions.length > 0) {
-        console.log('   1. ⚠️  Hay sesiones grandes que pueden causar timeout');
-        console.log('      → Considerar aumentar timeout a 10-15 minutos');
-        console.log('      → O procesar sesiones grandes de forma secuencial');
+        logger.info('   1. ⚠️  Hay sesiones grandes que pueden causar timeout');
+        logger.info('      → Considerar aumentar timeout a 10-15 minutos');
+        logger.info('      → O procesar sesiones grandes de forma secuencial');
     }
     
     if (problematicSessions.length > 0) {
-        console.log('   2. ⚠️  Hay sesiones que no se han procesado');
-        console.log('      → Verificar logs de errores para esas sesiones');
-        console.log('      → Intentar procesarlas individualmente');
+        logger.info('   2. ⚠️  Hay sesiones que no se han procesado');
+        logger.info('      → Verificar logs de errores para esas sesiones');
+        logger.info('      → Intentar procesarlas individualmente');
     }
     
     if (sessionsWithoutEvents > 0) {
-        console.log(`   3. ⚠️  Hay ${sessionsWithoutEvents} sesiones sin eventos`);
-        console.log('      → Algunas pueden no tener datos de estabilidad');
-        console.log('      → Otras pueden estar causando errores silenciosos');
+        logger.info(`   3. ⚠️  Hay ${sessionsWithoutEvents} sesiones sin eventos`);
+        logger.info('      → Algunas pueden no tener datos de estabilidad');
+        logger.info('      → Otras pueden estar causando errores silenciosos');
     }
     
-    console.log('   4. ✅ Verificar logs del proceso para errores específicos');
-    console.log('   5. ✅ Considerar procesar en lotes más pequeños (2 sesiones)');
-    console.log('   6. ✅ Añadir retry logic para errores transitorios');
+    logger.info('   4. ✅ Verificar logs del proceso para errores específicos');
+    logger.info('   5. ✅ Considerar procesar en lotes más pequeños (2 sesiones)');
+    logger.info('   6. ✅ Añadir retry logic para errores transitorios');
     
-    console.log('\n' + '='.repeat(70));
+    logger.info('\n' + '='.repeat(70));
     
     await prisma.$disconnect();
 }
 
-diagnoseIssue().catch(console.error);
+diagnoseIssue().catch(logger.error);

@@ -8,6 +8,7 @@
 
 const https = require('https');
 const readline = require('readline');
+const { logger } = require('../utils/logger');
 
 // Colores para consola
 const colors = {
@@ -23,8 +24,8 @@ const colors = {
 // API Key desde variables de entorno
 const API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || 'AIzaSyCVVP_Qq-05sob_vPGWagkldD_bgVaxHiU';
 
-console.log('\n' + colors.cyan + colors.bright + '🗺️  TESTING GOOGLE MAPS PLATFORM INTEGRATION' + colors.reset);
-console.log(colors.cyan + '='.repeat(70) + colors.reset + '\n');
+logger.info('\n' + colors.cyan + colors.bright + '🗺️  TESTING GOOGLE MAPS PLATFORM INTEGRATION' + colors.reset);
+logger.info(colors.cyan + '='.repeat(70) + colors.reset + '\n');
 
 // Coordenadas de prueba (Madrid - Plaza Mayor)
 const TEST_LAT = 40.4168;
@@ -69,19 +70,19 @@ function makeRequest(url, options = {}) {
 }
 
 function printSuccess(message) {
-    console.log(colors.green + '✅ ' + message + colors.reset);
+    logger.info(colors.green + '✅ ' + message + colors.reset);
 }
 
 function printError(message) {
-    console.log(colors.red + '❌ ' + message + colors.reset);
+    logger.info(colors.red + '❌ ' + message + colors.reset);
 }
 
 function printInfo(message) {
-    console.log(colors.blue + 'ℹ️  ' + message + colors.reset);
+    logger.info(colors.blue + 'ℹ️  ' + message + colors.reset);
 }
 
 function printWarning(message) {
-    console.log(colors.yellow + '⚠️  ' + message + colors.reset);
+    logger.info(colors.yellow + '⚠️  ' + message + colors.reset);
 }
 
 // ===========================
@@ -89,8 +90,8 @@ function printWarning(message) {
 // ===========================
 
 async function testGeocodingAPI() {
-    console.log('\n' + colors.bright + '1️⃣  Testing Geocoding API' + colors.reset);
-    console.log(colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.bright + '1️⃣  Testing Geocoding API' + colors.reset);
+    logger.info(colors.cyan + '-'.repeat(70) + colors.reset);
     
     try {
         const url = `https://maps.googleapis.com/maps/api/geocode/json?latlng=${TEST_LAT},${TEST_LNG}&key=${API_KEY}&language=es`;
@@ -122,8 +123,8 @@ async function testGeocodingAPI() {
 }
 
 async function testRoutesAPI() {
-    console.log('\n' + colors.bright + '2️⃣  Testing Routes API' + colors.reset);
-    console.log(colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.bright + '2️⃣  Testing Routes API' + colors.reset);
+    logger.info(colors.cyan + '-'.repeat(70) + colors.reset);
     
     try {
         const body = JSON.stringify({
@@ -180,8 +181,8 @@ async function testRoutesAPI() {
 }
 
 async function testRoadsAPI() {
-    console.log('\n' + colors.bright + '3️⃣  Testing Roads API' + colors.reset);
-    console.log(colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.bright + '3️⃣  Testing Roads API' + colors.reset);
+    logger.info(colors.cyan + '-'.repeat(70) + colors.reset);
     
     try {
         const path = `${TEST_LAT},${TEST_LNG}|40.4170,-3.7040`;
@@ -204,8 +205,8 @@ async function testRoadsAPI() {
 }
 
 async function testElevationAPI() {
-    console.log('\n' + colors.bright + '4️⃣  Testing Elevation API' + colors.reset);
-    console.log(colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.bright + '4️⃣  Testing Elevation API' + colors.reset);
+    logger.info(colors.cyan + '-'.repeat(70) + colors.reset);
     
     try {
         const url = `https://maps.googleapis.com/maps/api/elevation/json?locations=${TEST_LAT},${TEST_LNG}&key=${API_KEY}`;
@@ -229,8 +230,8 @@ async function testElevationAPI() {
 }
 
 async function testPlacesAPI() {
-    console.log('\n' + colors.bright + '5️⃣  Testing Places API (New)' + colors.reset);
-    console.log(colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.bright + '5️⃣  Testing Places API (New)' + colors.reset);
+    logger.info(colors.cyan + '-'.repeat(70) + colors.reset);
     
     try {
         const body = JSON.stringify({
@@ -284,7 +285,7 @@ async function testPlacesAPI() {
 // ===========================
 
 async function runTests() {
-    console.log(colors.bright + 'API Key:' + colors.reset + ' ' + API_KEY.substring(0, 20) + '...\n');
+    logger.info(colors.bright + 'API Key:' + colors.reset + ' ' + API_KEY.substring(0, 20) + '...\n');
     
     const results = {
         geocoding: false,
@@ -310,52 +311,52 @@ async function runTests() {
     results.places = await testPlacesAPI();
     
     // Resumen final
-    console.log('\n' + colors.cyan + '='.repeat(70) + colors.reset);
-    console.log(colors.bright + '\n📊 RESUMEN DE TESTS\n' + colors.reset);
+    logger.info('\n' + colors.cyan + '='.repeat(70) + colors.reset);
+    logger.info(colors.bright + '\n📊 RESUMEN DE TESTS\n' + colors.reset);
     
     const total = Object.keys(results).length;
     const passed = Object.values(results).filter(r => r).length;
     
-    console.log(`${results.geocoding ? colors.green + '✅' : colors.red + '❌'} Geocoding API${colors.reset}`);
-    console.log(`${results.routes ? colors.green + '✅' : colors.red + '❌'} Routes API${colors.reset}`);
-    console.log(`${results.roads ? colors.green + '✅' : colors.red + '❌'} Roads API${colors.reset}`);
-    console.log(`${results.elevation ? colors.green + '✅' : colors.red + '❌'} Elevation API${colors.reset}`);
-    console.log(`${results.places ? colors.green + '✅' : colors.red + '❌'} Places API${colors.reset}`);
+    logger.info(`${results.geocoding ? colors.green + '✅' : colors.red + '❌'} Geocoding API${colors.reset}`);
+    logger.info(`${results.routes ? colors.green + '✅' : colors.red + '❌'} Routes API${colors.reset}`);
+    logger.info(`${results.roads ? colors.green + '✅' : colors.red + '❌'} Roads API${colors.reset}`);
+    logger.info(`${results.elevation ? colors.green + '✅' : colors.red + '❌'} Elevation API${colors.reset}`);
+    logger.info(`${results.places ? colors.green + '✅' : colors.red + '❌'} Places API${colors.reset}`);
     
-    console.log('\n' + colors.cyan + '-'.repeat(70) + colors.reset);
+    logger.info('\n' + colors.cyan + '-'.repeat(70) + colors.reset);
     
     if (passed === total) {
-        console.log(colors.green + colors.bright + `\n🎉 ¡TODOS LOS TESTS PASARON! (${passed}/${total})` + colors.reset);
-        console.log(colors.green + '\n✅ Google Maps Platform está completamente integrado y funcional\n' + colors.reset);
+        logger.info(colors.green + colors.bright + `\n🎉 ¡TODOS LOS TESTS PASARON! (${passed}/${total})` + colors.reset);
+        logger.info(colors.green + '\n✅ Google Maps Platform está completamente integrado y funcional\n' + colors.reset);
     } else {
-        console.log(colors.yellow + colors.bright + `\n⚠️  ${passed}/${total} tests pasaron` + colors.reset);
-        console.log(colors.yellow + '\nAlgunas APIs pueden no estar habilitadas en Google Cloud Console.' + colors.reset);
-        console.log(colors.yellow + 'Visita: https://console.cloud.google.com/apis/library\n' + colors.reset);
+        logger.info(colors.yellow + colors.bright + `\n⚠️  ${passed}/${total} tests pasaron` + colors.reset);
+        logger.info(colors.yellow + '\nAlgunas APIs pueden no estar habilitadas en Google Cloud Console.' + colors.reset);
+        logger.info(colors.yellow + 'Visita: https://console.cloud.google.com/apis/library\n' + colors.reset);
     }
     
-    console.log(colors.cyan + '='.repeat(70) + colors.reset + '\n');
+    logger.info(colors.cyan + '='.repeat(70) + colors.reset + '\n');
     
     // Instrucciones adicionales
     if (passed < total) {
-        console.log(colors.bright + '📋 PRÓXIMOS PASOS:\n' + colors.reset);
-        console.log('1. Ir a Google Cloud Console: https://console.cloud.google.com/');
-        console.log('2. Seleccionar tu proyecto');
-        console.log('3. Ir a "APIs & Services" > "Library"');
-        console.log('4. Habilitar las siguientes APIs:');
+        logger.info(colors.bright + '📋 PRÓXIMOS PASOS:\n' + colors.reset);
+        logger.info('1. Ir a Google Cloud Console: https://console.cloud.google.com/');
+        logger.info('2. Seleccionar tu proyecto');
+        logger.info('3. Ir a "APIs & Services" > "Library"');
+        logger.info('4. Habilitar las siguientes APIs:');
         
-        if (!results.geocoding) console.log('   - Geocoding API');
-        if (!results.routes) console.log('   - Routes API');
-        if (!results.roads) console.log('   - Roads API');
-        if (!results.elevation) console.log('   - Elevation API');
-        if (!results.places) console.log('   - Places API (New)');
+        if (!results.geocoding) logger.info('   - Geocoding API');
+        if (!results.routes) logger.info('   - Routes API');
+        if (!results.roads) logger.info('   - Roads API');
+        if (!results.elevation) logger.info('   - Elevation API');
+        if (!results.places) logger.info('   - Places API (New)');
         
-        console.log('\n5. Ejecutar de nuevo: node test-google-maps.js\n');
+        logger.info('\n5. Ejecutar de nuevo: node test-google-maps.js\n');
     }
 }
 
 // Ejecutar tests
 runTests().catch(error => {
-    console.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
+    logger.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
     process.exit(1);
 });
 

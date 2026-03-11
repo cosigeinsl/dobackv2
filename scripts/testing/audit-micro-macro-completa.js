@@ -11,6 +11,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // ========================================
 // CONFIGURACIÓN
@@ -59,7 +60,7 @@ function log(message, level = 'INFO') {
         WARNING: '\x1b[33m'
     };
     const reset = '\x1b[0m';
-    console.log(`${colors[level]}[${new Date().toISOString()}] [${level}] ${message}${reset}`);
+    logger.info(`${colors[level]}[${new Date().toISOString()}] [${level}] ${message}${reset}`);
 }
 
 async function takeScreenshot(page, name) {
@@ -656,17 +657,17 @@ function generateReport() {
     log(`Report saved: ${jsonPath}`, 'SUCCESS');
     
     // Mostrar resumen en consola
-    console.log('\n========================================');
-    console.log('  RESUMEN AUDITORÍA MICRO → MACRO');
-    console.log('========================================\n');
-    console.log('📊 RESULTADOS:');
-    console.log(`  🔬 MICRO:  ${microPass}/${results.micro.length} (${summary.summary.micro.successRate})`);
-    console.log(`  🏗️  MEDIO:  ${medioPass}/${results.medio.length} (${summary.summary.medio.successRate})`);
-    console.log(`  🌍 MACRO:  ${macroPass}/${results.macro.length} (${summary.summary.macro.successRate})`);
-    console.log(`  ✅ TOTAL:  ${summary.summary.overall.passed}/${summary.summary.overall.total} (${summary.summary.overall.successRate})\n`);
-    console.log(`📸 Screenshots: ${results.screenshots.length} capturados`);
-    console.log(`📁 Ubicación: ${CONFIG.screenshots.directory}\n`);
-    console.log('========================================\n');
+    logger.info('\n========================================');
+    logger.info('  RESUMEN AUDITORÍA MICRO → MACRO');
+    logger.info('========================================\n');
+    logger.info('📊 RESULTADOS:');
+    logger.info(`  🔬 MICRO:  ${microPass}/${results.micro.length} (${summary.summary.micro.successRate})`);
+    logger.info(`  🏗️  MEDIO:  ${medioPass}/${results.medio.length} (${summary.summary.medio.successRate})`);
+    logger.info(`  🌍 MACRO:  ${macroPass}/${results.macro.length} (${summary.summary.macro.successRate})`);
+    logger.info(`  ✅ TOTAL:  ${summary.summary.overall.passed}/${summary.summary.overall.total} (${summary.summary.overall.successRate})\n`);
+    logger.info(`📸 Screenshots: ${results.screenshots.length} capturados`);
+    logger.info(`📁 Ubicación: ${CONFIG.screenshots.directory}\n`);
+    logger.info('========================================\n');
     
     return summary;
 }
@@ -737,5 +738,5 @@ async function runAudit() {
 }
 
 // Ejecutar
-runAudit().catch(console.error);
+runAudit().catch((err) => logger.error(err));
 

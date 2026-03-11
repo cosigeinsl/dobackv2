@@ -3,10 +3,12 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 (async () => {
-    console.log('\n🔍 TEST POSTGIS CLUSTERING\n');
+    logger.info('\n🔍 TEST POSTGIS CLUSTERING\n');
 
     // Simular los parámetros del endpoint
     const organizationId = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
@@ -25,11 +27,11 @@ const prisma = new PrismaClient();
           AND se.timestamp >= ${startDate}::date
           AND se.timestamp < (${endDate}::date + INTERVAL '1 day')
     `;
-    console.log(`✅ Eventos con geog en rango: ${eventsCheck[0].count}`);
+    logger.info(`✅ Eventos con geog en rango: ${eventsCheck[0].count}`);
 
     if (Number(eventsCheck[0].count) === 0) {
-        console.log('❌ No hay eventos con geog en el rango de fechas especificado.');
-        
+        logger.info('❌ No hay eventos con geog en el rango de fechas especificado.');
+
         // Verificar qué fechas tienen eventos
         const dateRange = await prisma.$queryRaw<Array<{ min_date: Date; max_date: Date }>>`
             SELECT 
@@ -40,16 +42,16 @@ const prisma = new PrismaClient();
             WHERE s."organizationId" = ${organizationId}
               AND se.geog IS NOT NULL
         `;
-        console.log(`\n📅 Rango de fechas de eventos con geog:`);
-        console.log(`   Desde: ${dateRange[0].min_date}`);
-        console.log(`   Hasta: ${dateRange[0].max_date}`);
+        logger.info(`\n📅 Rango de fechas de eventos con geog:`);
+        logger.info(`   Desde: ${dateRange[0].min_date}`);
+        logger.info(`   Hasta: ${dateRange[0].max_date}`);
         
         await prisma.$disconnect();
         return;
     }
 
     // 2. Ejecutar query de clustering
-    console.log(`\n🔄 Ejecutando clustering (radius=${clusterRadius}m, minPoints=${minPoints})...`);
+    logger.info(`\n🔄 Ejecutando clustering (radius=${clusterRadius}m, minPoints=${minPoints})...`);
     
     const clusters = await prisma.$queryRawUnsafe<any[]>(`
         WITH clustered AS (
@@ -87,17 +89,17 @@ const prisma = new PrismaClient();
         LIMIT 15
     `, clusterRadius, minPoints, organizationId, startDate, endDate, minPoints);
 
-    console.log(`\n📊 RESULTADOS:`);
-    console.log(`   Clusters encontrados: ${clusters.length}`);
-    
+    logger.info(`\n📊 RESULTADOS:`);
+    logger.info(`   Clusters encontrados: ${clusters.length}`);
+
     if (clusters.length > 0) {
-        console.log('\n🎯 Top 5 clusters:');
+        logger.info('\n🎯 Top 5 clusters:');
         clusters.slice(0, 5).forEach((c, i) => {
-            console.log(`   ${i+1}. Cluster ${c.cluster_id}: ${c.event_count} eventos @ (${c.center_lat.toFixed(6)}, ${c.center_lon.toFixed(6)})`);
+            logger.info(`   ${i+1}. Cluster ${c.cluster_id}: ${c.event_count} eventos @ (${c.center_lat.toFixed(6)}, ${c.center_lon.toFixed(6)})`);
         });
     } else {
-        console.log('\n⚠️  No se encontraron clusters con los parámetros especificados.');
-        console.log(`   Intenta reducir minPoints (actualmente ${minPoints}) o aumentar clusterRadius (actualmente ${clusterRadius}m)`);
+        logger.info('\n⚠️  No se encontraron clusters con los parámetros especificados.');
+        logger.info(`   Intenta reducir minPoints (actualmente ${minPoints}) o aumentar clusterRadius (actualmente ${clusterRadius}m)`);
     }
 
     await prisma.$disconnect();

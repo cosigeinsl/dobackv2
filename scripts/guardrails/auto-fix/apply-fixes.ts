@@ -7,6 +7,8 @@
 import { fixConsoleLogs } from './fix-console-logs';
 import { fixHardcodedUrls } from './fix-hardcoded-urls';
 
+const { logger } = require('../../utils/logger');
+
 interface FixResult {
   name: string;
   filesModified: number;
@@ -17,12 +19,12 @@ interface FixResult {
 async function applyAllFixes(dryRun: boolean = false): Promise<FixResult[]> {
   const results: FixResult[] = [];
   
-  console.log('🛡️  DOBACKSOFT AUTO-FIX ENGINE\n');
-  console.log(dryRun ? '⚠️  DRY RUN MODE - No changes will be applied\n' : '');
-  console.log('================================================\n');
+  logger.info('🛡️  DOBACKSOFT AUTO-FIX ENGINE\n');
+  logger.info(dryRun ? '⚠️  DRY RUN MODE - No changes will be applied\n' : '');
+  logger.info('================================================\n');
   
-  // 1. Fix console.logs
-  console.log('1️⃣  Fixing console.* calls...\n');
+  // 1. Fix logger.infos
+  logger.info('1️⃣  Fixing console.* calls...\n');
   try {
     const consoleFixes = await fixConsoleLogs(dryRun);
     const totalChanges = consoleFixes.reduce((sum, f) => sum + f.changes, 0);
@@ -34,9 +36,9 @@ async function applyAllFixes(dryRun: boolean = false): Promise<FixResult[]> {
       success: true
     });
     
-    console.log(`   ✅ ${consoleFixes.length} files, ${totalChanges} changes\n`);
+    logger.info(`   ✅ ${consoleFixes.length} files, ${totalChanges} changes\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
     results.push({
       name: 'Console Logs',
       filesModified: 0,
@@ -46,7 +48,7 @@ async function applyAllFixes(dryRun: boolean = false): Promise<FixResult[]> {
   }
   
   // 2. Fix hardcoded URLs
-  console.log('2️⃣  Fixing hardcoded URLs...\n');
+  logger.info('2️⃣  Fixing hardcoded URLs...\n');
   try {
     const urlFixes = await fixHardcodedUrls(dryRun);
     const totalChanges = urlFixes.reduce((sum, f) => sum + f.changes, 0);
@@ -58,9 +60,9 @@ async function applyAllFixes(dryRun: boolean = false): Promise<FixResult[]> {
       success: true
     });
     
-    console.log(`   ✅ ${urlFixes.length} files, ${totalChanges} changes\n`);
+    logger.info(`   ✅ ${urlFixes.length} files, ${totalChanges} changes\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
     results.push({
       name: 'Hardcoded URLs',
       filesModified: 0,
@@ -73,8 +75,8 @@ async function applyAllFixes(dryRun: boolean = false): Promise<FixResult[]> {
 }
 
 function printSummary(results: FixResult[], dryRun: boolean) {
-  console.log('\n================================================');
-  console.log('📊 SUMMARY\n');
+  logger.info('\n================================================');
+  logger.info('📊 SUMMARY\n');
   
   const totalFiles = results.reduce((sum, r) => sum + r.filesModified, 0);
   const totalChanges = results.reduce((sum, r) => sum + r.changesApplied, 0);
@@ -82,21 +84,21 @@ function printSummary(results: FixResult[], dryRun: boolean) {
   
   results.forEach(r => {
     const status = r.success ? '✅' : '❌';
-    console.log(`${status} ${r.name}: ${r.filesModified} files, ${r.changesApplied} changes`);
+    logger.info(`${status} ${r.name}: ${r.filesModified} files, ${r.changesApplied} changes`);
   });
   
-  console.log(`\nTotal: ${totalFiles} files modified, ${totalChanges} changes applied`);
-  console.log(`Success: ${successful}/${results.length} fixers\n`);
+  logger.info(`\nTotal: ${totalFiles} files modified, ${totalChanges} changes applied`);
+  logger.info(`Success: ${successful}/${results.length} fixers\n`);
   
   if (dryRun) {
-    console.log('⚠️  This was a DRY RUN - no changes were applied');
-    console.log('💡 Run without --dry-run to apply fixes\n');
+    logger.info('⚠️  This was a DRY RUN - no changes were applied');
+    logger.info('💡 Run without --dry-run to apply fixes\n');
   } else {
-    console.log('✅ All fixes applied successfully!\n');
-    console.log('💡 Next steps:');
-    console.log('   1. Review changes with git diff');
-    console.log('   2. Run tests to verify');
-    console.log('   3. Commit changes\n');
+    logger.info('✅ All fixes applied successfully!\n');
+    logger.info('💡 Next steps:');
+    logger.info('   1. Review changes with git diff');
+    logger.info('   2. Run tests to verify');
+    logger.info('   3. Commit changes\n');
   }
 }
 
@@ -109,14 +111,14 @@ async function main() {
   
   printSummary(results, dryRun);
   
-  console.log(`⏱️  Completed in ${duration}s\n`);
+  logger.info(`⏱️  Completed in ${duration}s\n`);
   
   const allSuccess = results.every(r => r.success);
   process.exit(allSuccess ? 0 : 1);
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch(logger.error);
 }
 
 export { applyAllFixes };

@@ -3,10 +3,11 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function analizarRotativoReal() {
-    console.log('\n🔍 ANÁLISIS DE DATOS ROTATIVO REALES\n');
+    logger.info('\n🔍 ANÁLISIS DE DATOS ROTATIVO REALES\n');
     
     try {
         // Obtener todas las mediciones ROTATIVO
@@ -33,10 +34,10 @@ async function analizarRotativoReal() {
             take: 1000
         });
 
-        console.log(`📊 Total mediciones ROTATIVO en BD: ${mediciones.length}\n`);
+        logger.info(`📊 Total mediciones ROTATIVO en BD: ${mediciones.length}\n`);
 
         if (mediciones.length === 0) {
-            console.log('❌ NO HAY DATOS ROTATIVO EN LA BASE DE DATOS\n');
+            logger.info('❌ NO HAY DATOS ROTATIVO EN LA BASE DE DATOS\n');
             return;
         }
 
@@ -47,7 +48,7 @@ async function analizarRotativoReal() {
             estadosCount[estado] = (estadosCount[estado] || 0) + 1;
         });
 
-        console.log('📈 DISTRIBUCIÓN DE ESTADOS EN ROTATIVO:\n');
+        logger.info('📈 DISTRIBUCIÓN DE ESTADOS EN ROTATIVO:\n');
         
         const nombresEstados = {
             0: 'Taller',
@@ -61,29 +62,29 @@ async function analizarRotativoReal() {
         for (let i = 0; i <= 5; i++) {
             const count = estadosCount[i] || 0;
             const porcentaje = ((count / mediciones.length) * 100).toFixed(1);
-            console.log(`   Estado ${i} (${nombresEstados[i]}): ${count} mediciones (${porcentaje}%)`);
+            logger.info(`   Estado ${i} (${nombresEstados[i]}): ${count} mediciones (${porcentaje}%)`);
         }
 
         // Verificar si hay estados operativos (2, 3, 4, 5)
         const estadosOperativos = (estadosCount[2] || 0) + (estadosCount[3] || 0) + 
                                    (estadosCount[4] || 0) + (estadosCount[5] || 0);
         
-        console.log(`\n📊 RESUMEN:\n`);
-        console.log(`   Estados No-Operativos (0,1): ${(estadosCount[0]||0) + (estadosCount[1]||0)} (${(((estadosCount[0]||0) + (estadosCount[1]||0))/mediciones.length*100).toFixed(1)}%)`);
-        console.log(`   Estados Operativos (2,3,4,5): ${estadosOperativos} (${(estadosOperativos/mediciones.length*100).toFixed(1)}%)`);
+        logger.info(`\n📊 RESUMEN:\n`);
+        logger.info(`   Estados No-Operativos (0,1): ${(estadosCount[0]||0) + (estadosCount[1]||0)} (${(((estadosCount[0]||0) + (estadosCount[1]||0))/mediciones.length*100).toFixed(1)}%)`);
+        logger.info(`   Estados Operativos (2,3,4,5): ${estadosOperativos} (${(estadosOperativos/mediciones.length*100).toFixed(1)}%)`);
 
         if (estadosOperativos === 0) {
-            console.log(`\n⚠️  PROBLEMA DETECTADO: NO HAY ESTADOS OPERATIVOS EN ROTATIVO`);
-            console.log(`   Los archivos ROTATIVO solo tienen estados 0 y 1`);
-            console.log(`   Por eso se implementó la lógica de inferencia desde GPS\n`);
+            logger.info(`\n⚠️  PROBLEMA DETECTADO: NO HAY ESTADOS OPERATIVOS EN ROTATIVO`);
+            logger.info(`   Los archivos ROTATIVO solo tienen estados 0 y 1`);
+            logger.info(`   Por eso se implementó la lógica de inferencia desde GPS\n`);
         } else {
-            console.log(`\n✅ HAY ESTADOS OPERATIVOS EN ROTATIVO`);
-            console.log(`   El sistema debería usar estos datos reales\n`);
+            logger.info(`\n✅ HAY ESTADOS OPERATIVOS EN ROTATIVO`);
+            logger.info(`   El sistema debería usar estos datos reales\n`);
         }
 
         // Analizar una sesión específica con ROTATIVO
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log('🔍 ANÁLISIS DE SESIÓN ESPECÍFICA:\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info('🔍 ANÁLISIS DE SESIÓN ESPECÍFICA:\n');
 
         const sesionConRotativo = await prisma.session.findFirst({
             where: {
@@ -104,9 +105,9 @@ async function analizarRotativoReal() {
         });
 
         if (sesionConRotativo) {
-            console.log(`   Vehículo: ${sesionConRotativo.Vehicle.name}`);
-            console.log(`   Fecha: ${sesionConRotativo.startTime.toISOString().split('T')[0]}`);
-            console.log(`   Mediciones ROTATIVO: ${sesionConRotativo.RotativoMeasurement.length}\n`);
+            logger.info(`   Vehículo: ${sesionConRotativo.Vehicle.name}`);
+            logger.info(`   Fecha: ${sesionConRotativo.startTime.toISOString().split('T')[0]}`);
+            logger.info(`   Mediciones ROTATIVO: ${sesionConRotativo.RotativoMeasurement.length}\n`);
 
             const estadosSesion = {};
             sesionConRotativo.RotativoMeasurement.forEach(m => {
@@ -114,15 +115,15 @@ async function analizarRotativoReal() {
                 estadosSesion[estado] = (estadosSesion[estado] || 0) + 1;
             });
 
-            console.log('   Estados en esta sesión:\n');
+            logger.info('   Estados en esta sesión:\n');
             for (let i = 0; i <= 5; i++) {
                 if (estadosSesion[i]) {
-                    console.log(`      Estado ${i} (${nombresEstados[i]}): ${estadosSesion[i]} mediciones`);
+                    logger.info(`      Estado ${i} (${nombresEstados[i]}): ${estadosSesion[i]} mediciones`);
                 }
             }
 
             // Calcular duraciones REALES
-            console.log('\n   📊 DURACIONES REALES (desde ROTATIVO):\n');
+            logger.info('\n   📊 DURACIONES REALES (desde ROTATIVO):\n');
             
             const rotativo = sesionConRotativo.RotativoMeasurement.sort((a, b) => 
                 new Date(a.timestamp) - new Date(b.timestamp)
@@ -145,13 +146,13 @@ async function analizarRotativoReal() {
                 if (duraciones[i] > 0) {
                     const minutos = Math.floor(duraciones[i] / 60);
                     const segundos = Math.floor(duraciones[i] % 60);
-                    console.log(`      Estado ${i}: ${minutos}min ${segundos}seg`);
+                    logger.info(`      Estado ${i}: ${minutos}min ${segundos}seg`);
                 }
             }
         }
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

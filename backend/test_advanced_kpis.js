@@ -1,10 +1,10 @@
 const { PrismaClient } = require('@prisma/client');
 
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function testAdvancedKPIs() {
     try {
-        console.log('🧪 Probando sistema avanzado de KPIs...');
+        logger.info('🧪 Probando sistema avanzado de KPIs...');
         
         // Obtener el vehículo de prueba
         const vehicle = await prisma.vehicle.findFirst({
@@ -12,11 +12,11 @@ async function testAdvancedKPIs() {
         });
         
         if (!vehicle) {
-            console.log('❌ No se encontró el vehículo de prueba');
+            logger.info('❌ No se encontró el vehículo de prueba');
             return;
         }
         
-        console.log(`🚗 Vehículo: ${vehicle.name} (${vehicle.id})`);
+        logger.info(`🚗 Vehículo: ${vehicle.name} (${vehicle.id})`);
         
         // Obtener una sesión reciente
         const session = await prisma.session.findFirst({
@@ -25,15 +25,15 @@ async function testAdvancedKPIs() {
         });
         
         if (!session) {
-            console.log('❌ No se encontró ninguna sesión');
+            logger.info('❌ No se encontró ninguna sesión');
             return;
         }
         
         const sessionDate = new Date(session.startTime);
-        console.log(`📅 Fecha de sesión: ${sessionDate.toISOString().slice(0, 10)}`);
+        logger.info(`📅 Fecha de sesión: ${sessionDate.toISOString().slice(0, 10)}`);
         
         // Simular cálculo avanzado de KPIs
-        console.log('\n🔍 Analizando datos de la sesión...');
+        logger.info('\n🔍 Analizando datos de la sesión...');
         
         // Obtener datos
         const [gpsPoints, rotativoEvents, stabilityEvents, canMeasurements] = await Promise.all([
@@ -55,23 +55,23 @@ async function testAdvancedKPIs() {
             })
         ]);
         
-        console.log(`📍 Puntos GPS: ${gpsPoints.length}`);
-        console.log(`🔄 Eventos rotativo: ${rotativoEvents.length}`);
-        console.log(`⚠️ Eventos estabilidad: ${stabilityEvents.length}`);
-        console.log(`📊 Mediciones CAN: ${canMeasurements.length}`);
+        logger.info(`📍 Puntos GPS: ${gpsPoints.length}`);
+        logger.info(`🔄 Eventos rotativo: ${rotativoEvents.length}`);
+        logger.info(`⚠️ Eventos estabilidad: ${stabilityEvents.length}`);
+        logger.info(`📊 Mediciones CAN: ${canMeasurements.length}`);
         
         // Obtener zonas
         const zones = await prisma.zone.findMany({
             where: { organizationId: vehicle.organizationId }
         });
         
-        console.log(`🏢 Zonas disponibles: ${zones.length}`);
+        logger.info(`🏢 Zonas disponibles: ${zones.length}`);
         zones.forEach(zone => {
-            console.log(`  - ${zone.name} (${zone.type})`);
+            logger.info(`  - ${zone.name} (${zone.type})`);
         });
         
         // Simular análisis de estados
-        console.log('\n📊 Análisis de estados del vehículo:');
+        logger.info('\n📊 Análisis de estados del vehículo:');
         
         let tiempoEnParque = 0, tiempoEnTaller = 0, tiempoFueraParque = 0;
         let tiempoConRotativo = 0, tiempoSinRotativo = 0;
@@ -142,7 +142,7 @@ async function testAdvancedKPIs() {
                 maxVelocidad = Math.max(maxVelocidad, speed);
                 velocidadPromedio += speed;
                 
-                console.log(`Punto ${i}: zona=${zona}, rotativo=${rotativo}, velocidad=${speed.toFixed(1)}km/h, intervalo=${intervalo.toFixed(2)}min`);
+                logger.info(`Punto ${i}: zona=${zona}, rotativo=${rotativo}, velocidad=${speed.toFixed(1)}km/h, intervalo=${intervalo.toFixed(2)}min`);
             }
         }
         
@@ -160,33 +160,33 @@ async function testAdvancedKPIs() {
         
         velocidadPromedio = gpsPoints.length > 0 ? velocidadPromedio / gpsPoints.length : 0;
         
-        console.log('\n📈 RESUMEN DE KPIs AVANZADOS:');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('\n📈 RESUMEN DE KPIs AVANZADOS:');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
         
-        console.log('\n🏢 TIEMPOS POR UBICACIÓN:');
-        console.log(`  • Tiempo en parque: ${tiempoEnParque.toFixed(2)} minutos`);
-        console.log(`  • Tiempo en taller: ${tiempoEnTaller.toFixed(2)} minutos`);
-        console.log(`  • Tiempo fuera de parque: ${tiempoFueraParque.toFixed(2)} minutos`);
+        logger.info('\n🏢 TIEMPOS POR UBICACIÓN:');
+        logger.info(`  • Tiempo en parque: ${tiempoEnParque.toFixed(2)} minutos`);
+        logger.info(`  • Tiempo en taller: ${tiempoEnTaller.toFixed(2)} minutos`);
+        logger.info(`  • Tiempo fuera de parque: ${tiempoFueraParque.toFixed(2)} minutos`);
         
-        console.log('\n🔄 TIEMPOS CON ROTATIVO:');
-        console.log(`  • Con rotativo: ${tiempoConRotativo.toFixed(2)} minutos`);
-        console.log(`  • Sin rotativo: ${tiempoSinRotativo.toFixed(2)} minutos`);
+        logger.info('\n🔄 TIEMPOS CON ROTATIVO:');
+        logger.info(`  • Con rotativo: ${tiempoConRotativo.toFixed(2)} minutos`);
+        logger.info(`  • Sin rotativo: ${tiempoSinRotativo.toFixed(2)} minutos`);
         
-        console.log('\n🚗 VELOCIDAD:');
-        console.log(`  • Velocidad máxima: ${maxVelocidad.toFixed(1)} km/h`);
-        console.log(`  • Velocidad promedio: ${velocidadPromedio.toFixed(1)} km/h`);
+        logger.info('\n🚗 VELOCIDAD:');
+        logger.info(`  • Velocidad máxima: ${maxVelocidad.toFixed(1)} km/h`);
+        logger.info(`  • Velocidad promedio: ${velocidadPromedio.toFixed(1)} km/h`);
         
-        console.log('\n⚠️ EVENTOS:');
-        console.log(`  • Eventos críticos: ${eventosCriticos}`);
-        console.log(`  • Eventos peligrosos: ${eventosPeligrosos}`);
-        console.log(`  • Eventos moderados: ${eventosModerados}`);
+        logger.info('\n⚠️ EVENTOS:');
+        logger.info(`  • Eventos críticos: ${eventosCriticos}`);
+        logger.info(`  • Eventos peligrosos: ${eventosPeligrosos}`);
+        logger.info(`  • Eventos moderados: ${eventosModerados}`);
         
-        console.log('\n🔑 CLAVES OPERATIVAS:');
-        console.log(`  • Clave 2 (rotativo ON fuera parque): ${tiempoFueraParque.toFixed(2)} min`);
-        console.log(`  • Clave 5 (rotativo OFF fuera parque): ${tiempoFueraParque.toFixed(2)} min`);
+        logger.info('\n🔑 CLAVES OPERATIVAS:');
+        logger.info(`  • Clave 2 (rotativo ON fuera parque): ${tiempoFueraParque.toFixed(2)} min`);
+        logger.info(`  • Clave 5 (rotativo OFF fuera parque): ${tiempoFueraParque.toFixed(2)} min`);
         
-        console.log('\n📊 POSIBILIDADES DETECTADAS:');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('\n📊 POSIBILIDADES DETECTADAS:');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
         
         const possibilities = [
             { name: 'En parque con rotativo encendido', time: tiempoEnParque > 0 && tiempoConRotativo > 0 ? 'SÍ' : 'NO' },
@@ -202,13 +202,13 @@ async function testAdvancedKPIs() {
         ];
         
         possibilities.forEach(possibility => {
-            console.log(`  • ${possibility.name}: ${possibility.time}`);
+            logger.info(`  • ${possibility.name}: ${possibility.time}`);
         });
         
-        console.log('\n✅ Sistema avanzado de KPIs funcionando correctamente');
+        logger.info('\n✅ Sistema avanzado de KPIs funcionando correctamente');
         
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -5,12 +5,10 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 import { parseStabilityFile } from '../../utils/sessionParsers';
 import * as fs from 'fs';
 import * as path from 'path';
-
-const logger = createLogger('DebugEventosPerdidos');
 
 interface EventAnalysis {
     totalFromFiles: number;
@@ -210,60 +208,60 @@ async function analyzeEvents(vehicleIdentifier: string, from: string, to: string
         const from = process.argv[3] || '2025-10-01';
         const to = process.argv[4] || '2025-10-31';
         
-        console.log(`\n🔍 DEBUG: Análisis de Eventos Perdidos`);
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Rango: ${from} a ${to}\n`);
+        logger.info(`\n🔍 DEBUG: Análisis de Eventos Perdidos`);
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Rango: ${from} a ${to}\n`);
         
         const analysis = await analyzeEvents(vehicleId, from, to);
         
-        console.log('\n📊 RESULTADO DEL ANÁLISIS');
-        console.log('========================');
-        console.log(`\n📁 Eventos desde archivos: ${analysis.totalFromFiles}`);
-        console.log(`💾 Eventos en BD: ${analysis.totalInDB}`);
-        console.log(`❌ Eventos perdidos: ${analysis.lostEvents}`);
+        logger.info('\n📊 RESULTADO DEL ANÁLISIS');
+        logger.info('========================');
+        logger.info(`\n📁 Eventos desde archivos: ${analysis.totalFromFiles}`);
+        logger.info(`💾 Eventos en BD: ${analysis.totalInDB}`);
+        logger.info(`❌ Eventos perdidos: ${analysis.lostEvents}`);
         
-        console.log(`\n🔍 DISTRIBUCIÓN DE SI (desde archivos):`);
-        console.log(`   Graves (SI < 0.20): ${analysis.siDistribution.grave.length}`);
-        console.log(`   Moderadas (0.20 ≤ SI < 0.35): ${analysis.siDistribution.moderada.length}`);
-        console.log(`   Leves (0.35 ≤ SI < 0.50): ${analysis.siDistribution.leve.length}`);
-        console.log(`   No eventos (SI ≥ 0.50): ${analysis.siDistribution.noEvento.length}`);
+        logger.info(`\n🔍 DISTRIBUCIÓN DE SI (desde archivos):`);
+        logger.info(`   Graves (SI < 0.20): ${analysis.siDistribution.grave.length}`);
+        logger.info(`   Moderadas (0.20 ≤ SI < 0.35): ${analysis.siDistribution.moderada.length}`);
+        logger.info(`   Leves (0.35 ≤ SI < 0.50): ${analysis.siDistribution.leve.length}`);
+        logger.info(`   No eventos (SI ≥ 0.50): ${analysis.siDistribution.noEvento.length}`);
         
         if (analysis.siDistribution.grave.length > 0) {
             const minGrave = Math.min(...analysis.siDistribution.grave);
             const maxGrave = Math.max(...analysis.siDistribution.grave);
             const avgGrave = analysis.siDistribution.grave.reduce((a, b) => a + b, 0) / analysis.siDistribution.grave.length;
-            console.log(`\n   📊 Estadísticas GRAVES:`);
-            console.log(`      Mínimo: ${minGrave.toFixed(3)}`);
-            console.log(`      Máximo: ${maxGrave.toFixed(3)}`);
-            console.log(`      Promedio: ${avgGrave.toFixed(3)}`);
+            logger.info(`\n   📊 Estadísticas GRAVES:`);
+            logger.info(`      Mínimo: ${minGrave.toFixed(3)}`);
+            logger.info(`      Máximo: ${maxGrave.toFixed(3)}`);
+            logger.info(`      Promedio: ${avgGrave.toFixed(3)}`);
         }
         
         if (analysis.siDistribution.moderada.length > 0) {
             const minMod = Math.min(...analysis.siDistribution.moderada);
             const maxMod = Math.max(...analysis.siDistribution.moderada);
             const avgMod = analysis.siDistribution.moderada.reduce((a, b) => a + b, 0) / analysis.siDistribution.moderada.length;
-            console.log(`\n   📊 Estadísticas MODERADAS:`);
-            console.log(`      Mínimo: ${minMod.toFixed(3)}`);
-            console.log(`      Máximo: ${maxMod.toFixed(3)}`);
-            console.log(`      Promedio: ${avgMod.toFixed(3)}`);
+            logger.info(`\n   📊 Estadísticas MODERADAS:`);
+            logger.info(`      Mínimo: ${minMod.toFixed(3)}`);
+            logger.info(`      Máximo: ${maxMod.toFixed(3)}`);
+            logger.info(`      Promedio: ${avgMod.toFixed(3)}`);
         }
         
-        console.log(`\n⚠️ RAZONES DE PÉRDIDA:`);
-        console.log(`   Sin GPS válido: ${analysis.noGPS}`);
-        console.log(`   Sin SI: ${analysis.noSI}`);
-        console.log(`   SI demasiado alto: ${analysis.siTooHigh}`);
-        console.log(`   No detectados: ${analysis.notDetected}`);
+        logger.info(`\n⚠️ RAZONES DE PÉRDIDA:`);
+        logger.info(`   Sin GPS válido: ${analysis.noGPS}`);
+        logger.info(`   Sin SI: ${analysis.noSI}`);
+        logger.info(`   SI demasiado alto: ${analysis.siTooHigh}`);
+        logger.info(`   No detectados: ${analysis.notDetected}`);
         
         // Guardar resultado
         const fs = require('fs');
         const outputPath = path.join(__dirname, '../../../../docs/AUDITORIA/reportes/debug-eventos-perdidos.json');
         fs.writeFileSync(outputPath, JSON.stringify(analysis, null, 2));
-        console.log(`\n💾 Resultado guardado en: ${outputPath}`);
+        logger.info(`\n💾 Resultado guardado en: ${outputPath}`);
         
         process.exit(0);
     } catch (error: any) {
-        console.error('❌ Error en análisis:', error);
-        console.error(error.stack);
+        logger.error('❌ Error en análisis:', error);
+        logger.error(error.stack);
         process.exit(1);
     }
 })();

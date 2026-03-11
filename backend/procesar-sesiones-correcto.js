@@ -1,10 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
 
-console.log('🚀 PROCESANDO SESIONES CORRECTAMENTE');
-console.log('====================================');
+logger.info('🚀 PROCESANDO SESIONES CORRECTAMENTE');
+logger.info('====================================');
 
 const prisma = new PrismaClient();
 
@@ -34,7 +35,7 @@ function leerCabeceraArchivo(filePath) {
         }
         return null;
     } catch (error) {
-        console.log(`   ❌ Error leyendo cabecera de ${filePath}: ${error.message}`);
+        logger.info(`   ❌ Error leyendo cabecera de ${filePath}: ${error.message}`);
         return null;
     }
 }
@@ -45,7 +46,7 @@ async function decodificarArchivoCAN(filePath) {
         const pythonScript = path.join(__dirname, 'data/DECODIFICADOR CAN/decodificador_can_unificado.py');
         
         if (!fs.existsSync(pythonScript)) {
-            console.log(`   ⚠️ Decodificador CAN no encontrado: ${pythonScript}`);
+            logger.info(`   ⚠️ Decodificador CAN no encontrado: ${pythonScript}`);
             resolve(false);
             return;
         }
@@ -65,10 +66,10 @@ async function decodificarArchivoCAN(filePath) {
         
         pythonProcess.on('close', (code) => {
             if (code === 0) {
-                console.log(`   ✅ CAN decodificado: ${path.basename(filePath)}`);
+                logger.info(`   ✅ CAN decodificado: ${path.basename(filePath)}`);
                 resolve(true);
             } else {
-                console.log(`   ❌ Error decodificando CAN: ${errorOutput}`);
+                logger.info(`   ❌ Error decodificando CAN: ${errorOutput}`);
                 resolve(false);
             }
         });
@@ -88,12 +89,12 @@ function obtenerTamanoArchivoMB(filePath) {
 async function procesarSesionesCorrecto() {
     try {
         // PASO 1: Verificar conexión a base de datos
-        console.log('\n1️⃣ VERIFICANDO CONEXIÓN A BASE DE DATOS...');
+        logger.info('\n1️⃣ VERIFICANDO CONEXIÓN A BASE DE DATOS...');
         await prisma.$connect();
-        console.log('✅ Conexión exitosa a PostgreSQL');
+        logger.info('✅ Conexión exitosa a PostgreSQL');
         
         // PASO 2: Obtener organización y usuario admin
-        console.log('\n2️⃣ OBTENIENDO DATOS DE CONFIGURACIÓN...');
+        logger.info('\n2️⃣ OBTENIENDO DATOS DE CONFIGURACIÓN...');
         const organization = await prisma.organization.findFirst({
             where: { name: 'CMadrid' }
         });
@@ -103,19 +104,19 @@ async function procesarSesionesCorrecto() {
         });
         
         if (!organization || !adminUser) {
-            console.log('❌ ERROR: Organización o usuario admin no encontrados');
+            logger.info('❌ ERROR: Organización o usuario admin no encontrados');
             return;
         }
         
-        console.log(`✅ Organización: ${organization.name}`);
-        console.log(`✅ Usuario admin: ${adminUser.name}`);
+        logger.info(`✅ Organización: ${organization.name}`);
+        logger.info(`✅ Usuario admin: ${adminUser.name}`);
         
         // PASO 3: Escanear directorio de datos
-        console.log('\n3️⃣ ESCANEANDO DIRECTORIO DE DATOS...');
+        logger.info('\n3️⃣ ESCANEANDO DIRECTORIO DE DATOS...');
         const dataPath = path.join(__dirname, 'data/datosDoback/CMadrid');
         
         if (!fs.existsSync(dataPath)) {
-            console.log('❌ ERROR: Directorio de datos no encontrado');
+            logger.info('❌ ERROR: Directorio de datos no encontrado');
             return;
         }
         
@@ -123,10 +124,10 @@ async function procesarSesionesCorrecto() {
             .filter(dirent => dirent.isDirectory())
             .map(dirent => dirent.name);
         
-        console.log(`✅ Vehículos encontrados: ${vehicleDirs.length}`);
+        logger.info(`✅ Vehículos encontrados: ${vehicleDirs.length}`);
         
         // PASO 4: Crear mapeo de vehículos
-        console.log('\n4️⃣ CREANDO MAPEO DE VEHÍCULOS...');
+        logger.info('\n4️⃣ CREANDO MAPEO DE VEHÍCULOS...');
         const vehicleMapping = new Map();
         for (const vehicleDir of vehicleDirs) {
             const vehicle = await prisma.vehicle.findFirst({
@@ -137,20 +138,20 @@ async function procesarSesionesCorrecto() {
             }
         }
         
-        console.log(`✅ Mapeo creado para ${vehicleMapping.size} vehículos`);
+        logger.info(`✅ Mapeo creado para ${vehicleMapping.size} vehículos`);
         
         // PASO 5: Analizar archivos de estabilidad > 1MB
-        console.log('\n5️⃣ ANALIZANDO ARCHIVOS DE ESTABILIDAD > 1MB...');
+        logger.info('\n5️⃣ ANALIZANDO ARCHIVOS DE ESTABILIDAD > 1MB...');
         const sesionesReales = new Map();
         
         for (const vehicleDir of vehicleDirs) {
             const vehiclePath = path.join(dataPath, vehicleDir);
-            console.log(`\n🔍 Analizando vehículo: ${vehicleDir}`);
+            logger.info(`\n🔍 Analizando vehículo: ${vehicleDir}`);
             
             // Buscar archivos de estabilidad > 1MB
             const estabilidadPath = path.join(vehiclePath, 'estabilidad');
             if (!fs.existsSync(estabilidadPath)) {
-                console.log(`   ⚠️ No hay carpeta estabilidad para ${vehicleDir}`);
+                logger.info(`   ⚠️ No hay carpeta estabilidad para ${vehicleDir}`);
                 continue;
             }
             
@@ -163,20 +164,20 @@ async function procesarSesionesCorrecto() {
                 }))
                 .filter(archivo => archivo.tamano > 1); // Solo > 1MB
             
-            console.log(`   📁 Estabilidad > 1MB: ${archivosEstabilidad.length} archivos`);
+            logger.info(`   📁 Estabilidad > 1MB: ${archivosEstabilidad.length} archivos`);
             
             // Para cada archivo de estabilidad > 1MB, buscar coincidencias
             for (const archivoEstabilidad of archivosEstabilidad) {
-                console.log(`   🔍 Analizando: ${archivoEstabilidad.nombre} (${archivoEstabilidad.tamano.toFixed(2)}MB)`);
+                logger.info(`   🔍 Analizando: ${archivoEstabilidad.nombre} (${archivoEstabilidad.tamano.toFixed(2)}MB)`);
                 
                 // Leer cabecera del archivo de estabilidad
                 const cabeceraEstabilidad = leerCabeceraArchivo(archivoEstabilidad.ruta);
                 if (!cabeceraEstabilidad) {
-                    console.log(`   ❌ No se pudo leer cabecera de estabilidad`);
+                    logger.info(`   ❌ No se pudo leer cabecera de estabilidad`);
                     continue;
                 }
                 
-                console.log(`   📅 Fecha estabilidad: ${cabeceraEstabilidad.fecha}`);
+                logger.info(`   📅 Fecha estabilidad: ${cabeceraEstabilidad.fecha}`);
                 
                 // Buscar archivos coincidentes en GPS, CAN y rotativo
                 const archivosCoincidentes = {
@@ -200,7 +201,7 @@ async function procesarSesionesCorrecto() {
                                 ruta: path.join(gpsPath, archivoGPS),
                                 cabecera: cabeceraGPS
                             };
-                            console.log(`   ✅ GPS coincidente: ${archivoGPS}`);
+                            logger.info(`   ✅ GPS coincidente: ${archivoGPS}`);
                             break;
                         }
                     }
@@ -215,7 +216,7 @@ async function procesarSesionesCorrecto() {
                     for (const archivoCAN of archivosCAN) {
                         const cabeceraCAN = leerCabeceraArchivo(path.join(canPath, archivoCAN));
                         if (cabeceraCAN && cabeceraCAN.fecha === cabeceraEstabilidad.fecha) {
-                            console.log(`   🔧 Decodificando CAN: ${archivoCAN}`);
+                            logger.info(`   🔧 Decodificando CAN: ${archivoCAN}`);
                             const decodificado = await decodificarArchivoCAN(path.join(canPath, archivoCAN));
                             
                             archivosCoincidentes.can = {
@@ -243,7 +244,7 @@ async function procesarSesionesCorrecto() {
                                 ruta: path.join(rotativoPath, archivoRotativo),
                                 cabecera: cabeceraRotativo
                             };
-                            console.log(`   ✅ Rotativo coincidente: ${archivoRotativo}`);
+                            logger.info(`   ✅ Rotativo coincidente: ${archivoRotativo}`);
                             break;
                         }
                     }
@@ -262,31 +263,31 @@ async function procesarSesionesCorrecto() {
                         archivosValidos: archivosValidos
                     });
                     
-                    console.log(`   ✅ Sesión válida creada: ${sessionKey} (${archivosValidos} archivos)`);
+                    logger.info(`   ✅ Sesión válida creada: ${sessionKey} (${archivosValidos} archivos)`);
                 } else {
-                    console.log(`   ⚠️ Sesión descartada: solo ${archivosValidos} archivos válidos`);
+                    logger.info(`   ⚠️ Sesión descartada: solo ${archivosValidos} archivos válidos`);
                 }
             }
         }
         
-        console.log(`\n📊 RESUMEN DE SESIONES REALES:`);
-        console.log(`   - Sesiones válidas detectadas: ${sesionesReales.size}`);
+        logger.info(`\n📊 RESUMEN DE SESIONES REALES:`);
+        logger.info(`   - Sesiones válidas detectadas: ${sesionesReales.size}`);
         
         if (sesionesReales.size === 0) {
-            console.log('❌ ERROR: No se detectaron sesiones válidas');
+            logger.info('❌ ERROR: No se detectaron sesiones válidas');
             return;
         }
         
         // PASO 6: Procesar sesiones reales
-        console.log('\n6️⃣ PROCESANDO SESIONES REALES...');
+        logger.info('\n6️⃣ PROCESANDO SESIONES REALES...');
         let processed = 0;
         let skipped = 0;
         let errors = 0;
         
         for (const [key, session] of sesionesReales) {
             try {
-                console.log(`\n🔍 Procesando sesión: ${key}`);
-                console.log(`   📁 Archivos: ${session.archivosValidos} válidos`);
+                logger.info(`\n🔍 Procesando sesión: ${key}`);
+                logger.info(`   📁 Archivos: ${session.archivosValidos} válidos`);
                 
                 // Convertir fecha de YYYYMMDD a DateTime
                 const sessionDate = new Date(session.fecha.replace(/(\d{4})(\d{2})(\d{2})/, '$1-$2-$3'));
@@ -301,7 +302,7 @@ async function procesarSesionesCorrecto() {
                 });
                 
                 if (existingSession) {
-                    console.log(`   ⏭️ Sesión ya existe: ${existingSession.id}`);
+                    logger.info(`   ⏭️ Sesión ya existe: ${existingSession.id}`);
                     skipped++;
                     continue;
                 }
@@ -322,42 +323,42 @@ async function procesarSesionesCorrecto() {
                     }
                 });
                 
-                console.log(`   ✅ Sesión creada: ${newSession.id}`);
+                logger.info(`   ✅ Sesión creada: ${newSession.id}`);
                 processed++;
                 
             } catch (error) {
-                console.log(`   ❌ Error procesando sesión ${key}: ${error.message}`);
+                logger.info(`   ❌ Error procesando sesión ${key}: ${error.message}`);
                 errors++;
             }
         }
         
         // PASO 7: Resumen final
-        console.log('\n====================================');
-        console.log('✅ PROCESAMIENTO CORRECTO COMPLETADO');
-        console.log('====================================');
-        console.log(`📊 RESUMEN FINAL:`);
-        console.log(`   - Organización: ${organization.name}`);
-        console.log(`   - Vehículos: ${vehicleDirs.length}`);
-        console.log(`   - Sesiones válidas detectadas: ${sesionesReales.size}`);
-        console.log(`   - Sesiones procesadas: ${processed}`);
-        console.log(`   - Sesiones omitidas: ${skipped}`);
-        console.log(`   - Errores: ${errors}`);
+        logger.info('\n====================================');
+        logger.info('✅ PROCESAMIENTO CORRECTO COMPLETADO');
+        logger.info('====================================');
+        logger.info(`📊 RESUMEN FINAL:`);
+        logger.info(`   - Organización: ${organization.name}`);
+        logger.info(`   - Vehículos: ${vehicleDirs.length}`);
+        logger.info(`   - Sesiones válidas detectadas: ${sesionesReales.size}`);
+        logger.info(`   - Sesiones procesadas: ${processed}`);
+        logger.info(`   - Sesiones omitidas: ${skipped}`);
+        logger.info(`   - Errores: ${errors}`);
         
         if (errors > 0) {
-            console.log('\n⚠️ Algunas sesiones tuvieron errores. Revisa los logs anteriores.');
+            logger.info('\n⚠️ Algunas sesiones tuvieron errores. Revisa los logs anteriores.');
         } else {
-            console.log('\n🎉 ¡Todas las sesiones procesadas exitosamente!');
+            logger.info('\n🎉 ¡Todas las sesiones procesadas exitosamente!');
         }
         
-        console.log('\n🎯 Sistema de procesamiento correcto completado');
-        console.log('💡 Ahora puedes usar el dashboard para ver los datos procesados');
+        logger.info('\n🎯 Sistema de procesamiento correcto completado');
+        logger.info('💡 Ahora puedes usar el dashboard para ver los datos procesados');
         
     } catch (error) {
-        console.error('\n❌ ERROR CRÍTICO:');
-        console.error(error);
+        logger.error('\n❌ ERROR CRÍTICO:');
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n🔌 Conexión a base de datos cerrada');
+        logger.info('\n🔌 Conexión a base de datos cerrada');
     }
 }
 

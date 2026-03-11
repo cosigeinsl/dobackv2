@@ -21,6 +21,8 @@ module.exports = {
     },
     plugins: ['@typescript-eslint', 'react', 'react-hooks'],
     rules: {
+        // Regla ROTA en AGENTS.md: migrar console.log a logger. Ver docs/BACKLOG-CONSOLE-LOG.md
+        'no-console': ['warn', { allow: ['warn', 'error'] }],
         'react/prop-types': 'off',
         'react/react-in-jsx-scope': 'off',
         '@typescript-eslint/explicit-module-boundary-types': 'off',

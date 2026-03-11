@@ -15,6 +15,8 @@
 
 import axios from 'axios';
 
+const { logger } = require('../utils/logger');
+
 // ===========================
 // CONFIGURACIÓN
 // ===========================
@@ -39,41 +41,41 @@ const colors = {
 // ===========================
 
 function printHeader(text: string) {
-    console.log('\n' + colors.cyan + colors.bright + '═'.repeat(80) + colors.reset);
-    console.log(colors.cyan + colors.bright + text + colors.reset);
-    console.log(colors.cyan + colors.bright + '═'.repeat(80) + colors.reset + '\n');
+    logger.info('\n' + colors.cyan + colors.bright + '═'.repeat(80) + colors.reset);
+    logger.info(colors.cyan + colors.bright + text + colors.reset);
+    logger.info(colors.cyan + colors.bright + '═'.repeat(80) + colors.reset + '\n');
 }
 
 function printSection(text: string) {
-    console.log('\n' + colors.blue + colors.bright + '▶ ' + text + colors.reset);
-    console.log(colors.blue + '─'.repeat(80) + colors.reset);
+    logger.info('\n' + colors.blue + colors.bright + '▶ ' + text + colors.reset);
+    logger.info(colors.blue + '─'.repeat(80) + colors.reset);
 }
 
 function printSuccess(message: string, details?: string) {
-    console.log(colors.green + '✅ ' + message + colors.reset);
+    logger.info(colors.green + '✅ ' + message + colors.reset);
     if (details) {
-        console.log(colors.green + '   ' + details + colors.reset);
+        logger.info(colors.green + '   ' + details + colors.reset);
     }
 }
 
 function printError(message: string, details?: string) {
-    console.log(colors.red + '❌ ' + message + colors.reset);
+    logger.info(colors.red + '❌ ' + message + colors.reset);
     if (details) {
-        console.log(colors.red + '   ' + details + colors.reset);
+        logger.info(colors.red + '   ' + details + colors.reset);
     }
 }
 
 function printWarning(message: string, details?: string) {
-    console.log(colors.yellow + '⚠️  ' + message + colors.reset);
+    logger.info(colors.yellow + '⚠️  ' + message + colors.reset);
     if (details) {
-        console.log(colors.yellow + '   ' + details + colors.reset);
+        logger.info(colors.yellow + '   ' + details + colors.reset);
     }
 }
 
 function printInfo(message: string, details?: string) {
-    console.log(colors.blue + 'ℹ️  ' + message + colors.reset);
+    logger.info(colors.blue + 'ℹ️  ' + message + colors.reset);
     if (details) {
-        console.log(colors.blue + '   ' + details + colors.reset);
+        logger.info(colors.blue + '   ' + details + colors.reset);
     }
 }
 
@@ -553,20 +555,20 @@ async function testRoutesAndGPS(token: string, organizationId: string, sessionId
 function printFinalSummary(results: any) {
     printHeader('📊 RESUMEN FINAL DE VERIFICACIÓN');
 
-    console.log(colors.bright + '\n🗺️  Google Maps Platform:' + colors.reset);
-    console.log(`   ${results.googleMaps.geocoding ? '✅' : '❌'} Geocoding API`);
-    console.log(`   ${results.googleMaps.routes ? '✅' : '❌'} Routes API`);
-    console.log(`   ${results.googleMaps.roads ? '✅' : '⚠️ '} Roads API ${!results.googleMaps.roads ? '(opcional)' : ''}`);
-    console.log(`   ${results.googleMaps.elevation ? '✅' : '❌'} Elevation API`);
-    console.log(`   ${results.googleMaps.places ? '✅' : '❌'} Places API`);
+    logger.info(colors.bright + '\n🗺️  Google Maps Platform:' + colors.reset);
+    logger.info(`   ${results.googleMaps.geocoding ? '✅' : '❌'} Geocoding API`);
+    logger.info(`   ${results.googleMaps.routes ? '✅' : '❌'} Routes API`);
+    logger.info(`   ${results.googleMaps.roads ? '✅' : '⚠️ '} Roads API ${!results.googleMaps.roads ? '(opcional)' : ''}`);
+    logger.info(`   ${results.googleMaps.elevation ? '✅' : '❌'} Elevation API`);
+    logger.info(`   ${results.googleMaps.places ? '✅' : '❌'} Places API`);
 
-    console.log(colors.bright + '\n🔧 Sistema DobackSoft:' + colors.reset);
-    console.log(`   ${results.backend ? '✅' : '❌'} Backend Connection`);
-    console.log(`   ${results.auth ? '✅' : '❌'} Authentication`);
-    console.log(`   ${results.dashboard ? '✅' : '❌'} Dashboard & KPIs`);
-    console.log(`   ${results.stability ? '✅' : '❌'} Stability Module`);
-    console.log(`   ${results.events ? '✅' : '❌'} Events & Geocoding`);
-    console.log(`   ${results.routes ? '✅' : '❌'} Routes & GPS`);
+    logger.info(colors.bright + '\n🔧 Sistema DobackSoft:' + colors.reset);
+    logger.info(`   ${results.backend ? '✅' : '❌'} Backend Connection`);
+    logger.info(`   ${results.auth ? '✅' : '❌'} Authentication`);
+    logger.info(`   ${results.dashboard ? '✅' : '❌'} Dashboard & KPIs`);
+    logger.info(`   ${results.stability ? '✅' : '❌'} Stability Module`);
+    logger.info(`   ${results.events ? '✅' : '❌'} Events & Geocoding`);
+    logger.info(`   ${results.routes ? '✅' : '❌'} Routes & GPS`);
 
     const googleMapsScore = Object.values(results.googleMaps).filter(v => v === true).length;
     const systemScore = [
@@ -578,23 +580,23 @@ function printFinalSummary(results: any) {
         results.routes
     ].filter(v => v === true).length;
 
-    console.log('\n' + colors.cyan + '─'.repeat(80) + colors.reset);
+    logger.info('\n' + colors.cyan + '─'.repeat(80) + colors.reset);
 
     if (googleMapsScore >= 4 && systemScore >= 5) {
-        console.log(colors.green + colors.bright + '\n🎉 ¡SISTEMA COMPLETAMENTE FUNCIONAL!' + colors.reset);
-        console.log(colors.green + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
-        console.log(colors.green + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
+        logger.info(colors.green + colors.bright + '\n🎉 ¡SISTEMA COMPLETAMENTE FUNCIONAL!' + colors.reset);
+        logger.info(colors.green + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
+        logger.info(colors.green + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
     } else if (googleMapsScore >= 3 || systemScore >= 4) {
-        console.log(colors.yellow + colors.bright + '\n⚠️  SISTEMA PARCIALMENTE FUNCIONAL' + colors.reset);
-        console.log(colors.yellow + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
-        console.log(colors.yellow + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
+        logger.info(colors.yellow + colors.bright + '\n⚠️  SISTEMA PARCIALMENTE FUNCIONAL' + colors.reset);
+        logger.info(colors.yellow + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
+        logger.info(colors.yellow + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
     } else {
-        console.log(colors.red + colors.bright + '\n❌ SISTEMA CON PROBLEMAS' + colors.reset);
-        console.log(colors.red + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
-        console.log(colors.red + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
+        logger.info(colors.red + colors.bright + '\n❌ SISTEMA CON PROBLEMAS' + colors.reset);
+        logger.info(colors.red + `\nGoogle Maps: ${googleMapsScore}/5 APIs funcionando` + colors.reset);
+        logger.info(colors.red + `DobackSoft: ${systemScore}/6 módulos funcionando` + colors.reset);
     }
 
-    console.log('\n' + colors.cyan + '═'.repeat(80) + colors.reset + '\n');
+    logger.info('\n' + colors.cyan + '═'.repeat(80) + colors.reset + '\n');
 }
 
 // ===========================
@@ -604,9 +606,9 @@ function printFinalSummary(results: any) {
 async function main() {
     printHeader('🧪 TEST SISTEMA COMPLETO - DobackSoft + Google Maps Platform');
 
-    console.log(colors.bright + 'Fecha:' + colors.reset + ' ' + new Date().toLocaleString('es-ES'));
-    console.log(colors.bright + 'Backend:' + colors.reset + ' ' + API_BASE_URL);
-    console.log(colors.bright + 'Google Maps API Key:' + colors.reset + ' ' + GOOGLE_MAPS_API_KEY.substring(0, 20) + '...\n');
+    logger.info(colors.bright + 'Fecha:' + colors.reset + ' ' + new Date().toLocaleString('es-ES'));
+    logger.info(colors.bright + 'Backend:' + colors.reset + ' ' + API_BASE_URL);
+    logger.info(colors.bright + 'Google Maps API Key:' + colors.reset + ' ' + GOOGLE_MAPS_API_KEY.substring(0, 20) + '...\n');
 
     const results = {
         googleMaps: {
@@ -675,6 +677,6 @@ async function main() {
 
 // Ejecutar
 main().catch(error => {
-    console.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
+    logger.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
     process.exit(1);
 });

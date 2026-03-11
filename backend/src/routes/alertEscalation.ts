@@ -5,13 +5,14 @@
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { alertEscalationService } from '../services/alertEscalationService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Aplicar middleware de autenticación a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * POST /api/alert-escalation/process

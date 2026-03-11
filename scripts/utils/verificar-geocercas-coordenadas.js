@@ -3,10 +3,11 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./logger');
 const prisma = new PrismaClient();
 
 async function verificarCoordenadasParques() {
-    console.log('\n🗺️  VERIFICACIÓN DE GEOCERCAS DE PARQUES\n');
+    logger.info('\n🗺️  VERIFICACIÓN DE GEOCERCAS DE PARQUES\n');
     
     try {
         const parques = await prisma.zone.findMany({
@@ -20,74 +21,74 @@ async function verificarCoordenadasParques() {
             }
         });
 
-        console.log(`📊 Parques encontrados: ${parques.length}\n`);
+        logger.info(`📊 Parques encontrados: ${parques.length}\n`);
 
         if (parques.length === 0) {
-            console.log('❌ NO HAY PARQUES DE BOMBEROS DEFINIDOS');
-            console.log('\n⚠️  SIN GEOCERCAS NO SE PUEDEN CALCULAR:');
-            console.log('   - Tiempo en parque');
-            console.log('   - Tiempo fuera de parque');
-            console.log('   - Detección de salidas/regresos');
-            console.log('   - Clave 2 y Clave 5\n');
+            logger.info('❌ NO HAY PARQUES DE BOMBEROS DEFINIDOS');
+            logger.info('\n⚠️  SIN GEOCERCAS NO SE PUEDEN CALCULAR:');
+            logger.info('   - Tiempo en parque');
+            logger.info('   - Tiempo fuera de parque');
+            logger.info('   - Detección de salidas/regresos');
+            logger.info('   - Clave 2 y Clave 5\n');
             return;
         }
 
         for (const parque of parques) {
-            console.log(`📍 ${parque.name}`);
-            console.log(`   ID: ${parque.id}`);
+            logger.info(`📍 ${parque.name}`);
+            logger.info(`   ID: ${parque.id}`);
             
             try {
                 const geom = typeof parque.geometry === 'string' 
                     ? JSON.parse(parque.geometry) 
                     : parque.geometry;
                 
-                console.log(`   Tipo: ${geom.type || 'NO DEFINIDO'}`);
+                logger.info(`   Tipo: ${geom.type || 'NO DEFINIDO'}`);
                 
                 if (geom.type === 'circle') {
-                    console.log(`   Centro: ${geom.center?.lat}, ${geom.center?.lng || geom.center?.lon}`);
-                    console.log(`   Radio: ${geom.radius}m`);
+                    logger.info(`   Centro: ${geom.center?.lat}, ${geom.center?.lng || geom.center?.lon}`);
+                    logger.info(`   Radio: ${geom.radius}m`);
                     
                     if (!geom.center || !geom.center.lat || (!geom.center.lng && !geom.center.lon) || !geom.radius) {
-                        console.log(`   ❌ GEOCERCA INCOMPLETA - Faltan coordenadas`);
+                        logger.info(`   ❌ GEOCERCA INCOMPLETA - Faltan coordenadas`);
                     } else {
-                        console.log(`   ✅ Geocerca válida y utilizable`);
+                        logger.info(`   ✅ Geocerca válida y utilizable`);
                         
                         // Enlace a Google Maps
                         const lat = geom.center.lat;
                         const lng = geom.center.lng || geom.center.lon;
-                        console.log(`   🗺️  Google Maps: https://www.google.com/maps?q=${lat},${lng}`);
+                        logger.info(`   🗺️  Google Maps: https://www.google.com/maps?q=${lat},${lng}`);
                     }
                 } else if (geom.type === 'polygon') {
-                    console.log(`   Vértices: ${geom.coordinates?.length || 0}`);
+                    logger.info(`   Vértices: ${geom.coordinates?.length || 0}`);
                     
                     if (!geom.coordinates || geom.coordinates.length < 3) {
-                        console.log(`   ❌ POLÍGONO INVÁLIDO - Mínimo 3 vértices`);
+                        logger.info(`   ❌ POLÍGONO INVÁLIDO - Mínimo 3 vértices`);
                     } else {
-                        console.log(`   ✅ Polígono válido`);
+                        logger.info(`   ✅ Polígono válido`);
                         
                         // Mostrar primeros 3 vértices
-                        console.log(`   Vértices:`);
+                        logger.info(`   Vértices:`);
                         geom.coordinates.slice(0, 3).forEach((v, i) => {
-                            console.log(`      ${i + 1}: ${v.lat}, ${v.lng || v.lon}`);
+                            logger.info(`      ${i + 1}: ${v.lat}, ${v.lng || v.lon}`);
                         });
                         if (geom.coordinates.length > 3) {
-                            console.log(`      ... y ${geom.coordinates.length - 3} más`);
+                            logger.info(`      ... y ${geom.coordinates.length - 3} más`);
                         }
                     }
                 } else {
-                    console.log(`   ❌ TIPO DESCONOCIDO: ${geom.type}`);
+                    logger.info(`   ❌ TIPO DESCONOCIDO: ${geom.type}`);
                 }
                 
             } catch (error) {
-                console.log(`   ❌ ERROR parseando geometry: ${error.message}`);
+                logger.info(`   ❌ ERROR parseando geometry: ${error.message}`);
             }
             
-            console.log();
+            logger.info();
         }
 
         // Resumen
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log('📋 RESUMEN:\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info('📋 RESUMEN:\n');
         
         const validas = parques.filter(p => {
             try {
@@ -103,20 +104,20 @@ async function verificarCoordenadasParques() {
             }
         });
 
-        console.log(`   Total parques: ${parques.length}`);
-        console.log(`   Geocercas válidas: ${validas.length}`);
-        console.log(`   Geocercas inválidas: ${parques.length - validas.length}`);
+        logger.info(`   Total parques: ${parques.length}`);
+        logger.info(`   Geocercas válidas: ${validas.length}`);
+        logger.info(`   Geocercas inválidas: ${parques.length - validas.length}`);
         
         if (validas.length > 0) {
-            console.log(`\n   ✅ Sistema puede detectar salidas/regresos de parques`);
-            console.log(`   ✅ Se pueden calcular Clave 2 y Clave 5 correctamente\n`);
+            logger.info(`\n   ✅ Sistema puede detectar salidas/regresos de parques`);
+            logger.info(`   ✅ Se pueden calcular Clave 2 y Clave 5 correctamente\n`);
         } else {
-            console.log(`\n   ❌ NO SE PUEDE USAR LÓGICA DE BOMBEROS SIN GEOCERCAS VÁLIDAS`);
-            console.log(`   ⚠️  Necesitas configurar las geocercas de los parques\n`);
+            logger.info(`\n   ❌ NO SE PUEDE USAR LÓGICA DE BOMBEROS SIN GEOCERCAS VÁLIDAS`);
+            logger.info(`   ⚠️  Necesitas configurar las geocercas de los parques\n`);
         }
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

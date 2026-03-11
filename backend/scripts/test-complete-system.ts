@@ -6,8 +6,8 @@ import { GeofenceRuleEngine } from '../src/services/GeofenceRuleEngine';
 import { RealTimeGeofenceService } from '../src/services/RealTimeGeofenceService';
 import { WebSocketGeofenceService } from '../src/services/WebSocketGeofenceService';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 interface TestVehicle {
     id: string;
     name: string;
@@ -20,12 +20,12 @@ interface TestVehicle {
 }
 
 async function testCompleteSystem() {
-    console.log('🧪 Iniciando prueba completa del sistema de geocercas...\n');
+    logger.info('🧪 Iniciando prueba completa del sistema de geocercas...\n');
 
     try {
         // Conectar a la base de datos
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida');
+        logger.info('✅ Conexión a base de datos establecida');
 
         // Obtener organización y reglas existentes
         const organization = await prisma.organization.findFirst();
@@ -35,12 +35,12 @@ async function testCompleteSystem() {
         });
 
         if (!organization) {
-            console.log('❌ No hay organizaciones en la base de datos');
+            logger.info('❌ No hay organizaciones en la base de datos');
             return;
         }
 
-        console.log(`📋 Organización: ${organization.name}`);
-        console.log(`📋 Reglas activas: ${rules.length}`);
+        logger.info(`📋 Organización: ${organization.name}`);
+        logger.info(`📋 Reglas activas: ${rules.length}`);
 
         // Crear servidor HTTP para WebSocket
         const server = createServer();
@@ -50,7 +50,7 @@ async function testCompleteSystem() {
 
         // Iniciar servidor en puerto 3001
         server.listen(3001, () => {
-            console.log('🌐 Servidor WebSocket iniciado en puerto 3001');
+            logger.info('🌐 Servidor WebSocket iniciado en puerto 3001');
         });
 
         // Esperar a que los servicios se inicialicen
@@ -81,18 +81,18 @@ async function testCompleteSystem() {
             }
         ];
 
-        console.log('\n🚗 Iniciando simulación de vehículos...\n');
+        logger.info('\n🚗 Iniciando simulación de vehículos...\n');
 
         // Simular movimiento de vehículos
         for (const vehicle of testVehicles) {
-            console.log(`\n🚙 Simulando ${vehicle.name} (${vehicle.id})`);
+            logger.info(`\n🚙 Simulando ${vehicle.name} (${vehicle.id})`);
 
             for (let i = 0; i < vehicle.positions.length; i++) {
                 const position = vehicle.positions[i];
 
-                console.log(`   📍 Posición ${i + 1}: ${position.description}`);
-                console.log(`      Coordenadas: ${position.lat}, ${position.lon}`);
-                console.log(`      Velocidad: ${position.speed} km/h`);
+                logger.info(`   📍 Posición ${i + 1}: ${position.description}`);
+                logger.info(`      Coordenadas: ${position.lat}, ${position.lon}`);
+                logger.info(`      Velocidad: ${position.speed} km/h`);
 
                 try {
                     // Procesar posición del vehículo
@@ -105,16 +105,16 @@ async function testCompleteSystem() {
                     );
 
                     if (events.length > 0) {
-                        console.log(`      🚨 ${events.length} evento(s) generado(s):`);
+                        logger.info(`      🚨 ${events.length} evento(s) generado(s):`);
                         events.forEach((event, index) => {
-                            console.log(`         ${index + 1}. ${event.eventType} - ${event.zoneId || event.parkId || 'N/A'}`);
+                            logger.info(`         ${index + 1}. ${event.eventType} - ${event.zoneId || event.parkId || 'N/A'}`);
                         });
                     } else {
-                        console.log(`      ✅ Sin eventos`);
+                        logger.info(`      ✅ Sin eventos`);
                     }
 
                 } catch (error) {
-                    console.log(`      ❌ Error procesando posición: ${error}`);
+                    logger.info(`      ❌ Error procesando posición: ${error}`);
                 }
 
                 // Pausa entre posiciones
@@ -123,25 +123,25 @@ async function testCompleteSystem() {
         }
 
         // Mostrar estadísticas finales
-        console.log('\n📊 Estadísticas finales del sistema:');
+        logger.info('\n📊 Estadísticas finales del sistema:');
 
         const ruleStats = ruleEngine.getStats();
-        console.log(`   📋 Motor de reglas:`);
-        console.log(`      - Reglas totales: ${ruleStats.totalRules}`);
-        console.log(`      - Reglas activas: ${ruleStats.activeRules}`);
-        console.log(`      - Vehículos monitoreados: ${ruleStats.totalVehicles}`);
-        console.log(`      - Evaluaciones realizadas: ${ruleStats.totalEvaluations}`);
+        logger.info(`   📋 Motor de reglas:`);
+        logger.info(`      - Reglas totales: ${ruleStats.totalRules}`);
+        logger.info(`      - Reglas activas: ${ruleStats.activeRules}`);
+        logger.info(`      - Vehículos monitoreados: ${ruleStats.totalVehicles}`);
+        logger.info(`      - Evaluaciones realizadas: ${ruleStats.totalEvaluations}`);
 
         const wsStats = webSocketService.getStats();
-        console.log(`   🔌 WebSocket:`);
-        console.log(`      - Clientes conectados: ${wsStats.totalClients}`);
-        console.log(`      - Suscripciones activas: ${wsStats.totalSubscriptions}`);
+        logger.info(`   🔌 WebSocket:`);
+        logger.info(`      - Clientes conectados: ${wsStats.totalClients}`);
+        logger.info(`      - Suscripciones activas: ${wsStats.totalSubscriptions}`);
 
         const geofenceStats = geofenceService.getStats();
-        console.log(`   🗺️  Geocercas:`);
-        console.log(`      - Vehículos totales: ${geofenceStats.totalVehicles}`);
-        console.log(`      - Vehículos en zonas: ${geofenceStats.vehiclesInZones}`);
-        console.log(`      - Vehículos en parques: ${geofenceStats.vehiclesInParks}`);
+        logger.info(`   🗺️  Geocercas:`);
+        logger.info(`      - Vehículos totales: ${geofenceStats.totalVehicles}`);
+        logger.info(`      - Vehículos en zonas: ${geofenceStats.vehiclesInZones}`);
+        logger.info(`      - Vehículos en parques: ${geofenceStats.vehiclesInParks}`);
 
         // Verificar eventos generados en la base de datos
         const events = await prisma.geofenceEvent.findMany({
@@ -149,18 +149,18 @@ async function testCompleteSystem() {
             take: 10
         });
 
-        console.log(`\n📋 Últimos eventos generados (${events.length}):`);
+        logger.info(`\n📋 Últimos eventos generados (${events.length}):`);
         events.forEach((event, index) => {
-            console.log(`   ${index + 1}. ${event.eventType} - Vehículo: ${event.vehicleId} - ${event.timestamp.toISOString()}`);
+            logger.info(`   ${index + 1}. ${event.eventType} - Vehículo: ${event.vehicleId} - ${event.timestamp.toISOString()}`);
         });
 
-        console.log('\n🎉 ¡Prueba completa del sistema finalizada exitosamente!');
-        console.log('\n📋 Resumen:');
-        console.log('   ✅ Sistema de geocercas operativo');
-        console.log('   ✅ WebSocket funcionando');
-        console.log('   ✅ Motor de reglas activo');
-        console.log('   ✅ Eventos generados y almacenados');
-        console.log('   ✅ Base de datos actualizada');
+        logger.info('\n🎉 ¡Prueba completa del sistema finalizada exitosamente!');
+        logger.info('\n📋 Resumen:');
+        logger.info('   ✅ Sistema de geocercas operativo');
+        logger.info('   ✅ WebSocket funcionando');
+        logger.info('   ✅ Motor de reglas activo');
+        logger.info('   ✅ Eventos generados y almacenados');
+        logger.info('   ✅ Base de datos actualizada');
 
         // Limpiar recursos
         ruleEngine.cleanup();
@@ -168,7 +168,7 @@ async function testCompleteSystem() {
         server.close();
 
     } catch (error) {
-        console.error('❌ Error en prueba del sistema:', error);
+        logger.error('❌ Error en prueba del sistema:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -176,7 +176,7 @@ async function testCompleteSystem() {
 
 // Ejecutar si se llama directamente
 if (require.main === module) {
-    testCompleteSystem().catch(console.error);
+    testCompleteSystem().catch((e) => logger.error(e));
 }
 
 export { testCompleteSystem };

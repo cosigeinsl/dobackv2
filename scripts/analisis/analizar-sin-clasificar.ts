@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface CombinedRecord {
     timestamp: string;
     sessionId: number | null;
@@ -33,7 +35,7 @@ function analyzeUnclassified(vehicleId: string): void {
     );
 
     if (!fs.existsSync(reportPath)) {
-        console.log(`❌ No se encontró el reporte para ${vehicleId}`);
+        logger.info(`❌ No se encontró el reporte para ${vehicleId}`);
         return;
     }
 
@@ -42,9 +44,9 @@ function analyzeUnclassified(vehicleId: string): void {
 
     const unclassified = samples.filter((s) => s.recommendedKey === 'sin_clasificar');
 
-    console.log(`\n📊 ${vehicleId}:`);
-    console.log(`   Total muestras: ${samples.length.toLocaleString()}`);
-    console.log(`   Sin clasificar: ${unclassified.length.toLocaleString()} (${((unclassified.length / samples.length) * 100).toFixed(2)}%)`);
+    logger.info(`\n📊 ${vehicleId}:`);
+    logger.info(`   Total muestras: ${samples.length.toLocaleString()}`);
+    logger.info(`   Sin clasificar: ${unclassified.length.toLocaleString()} (${((unclassified.length / samples.length) * 100).toFixed(2)}%)`);
 
     // Análisis por causa
     const byCause = {
@@ -113,16 +115,16 @@ function analyzeUnclassified(vehicleId: string): void {
         }
     }
 
-    console.log(`\n   📋 Desglose por causa:`);
-    console.log(`      Sin rotativo: ${byCause.sinRotativo.toLocaleString()}`);
-    console.log(`      Sin GPS: ${byCause.sinGPS.toLocaleString()}`);
-    console.log(`      Sin ambos: ${byCause.sinAmbos.toLocaleString()}`);
-    console.log(`      Con ambos pero sin geocerca: ${byCause.conAmbosPeroSinGeocerca.toLocaleString()}`);
+    logger.info(`\n   📋 Desglose por causa:`);
+    logger.info(`      Sin rotativo: ${byCause.sinRotativo.toLocaleString()}`);
+    logger.info(`      Sin GPS: ${byCause.sinGPS.toLocaleString()}`);
+    logger.info(`      Sin ambos: ${byCause.sinAmbos.toLocaleString()}`);
+    logger.info(`      Con ambos pero sin geocerca: ${byCause.conAmbosPeroSinGeocerca.toLocaleString()}`);
 
     if (examples.length > 0) {
-        console.log(`\n   🔍 Ejemplos (primeros ${examples.length}):`);
+        logger.info(`\n   🔍 Ejemplos (primeros ${examples.length}):`);
         for (const ex of examples.slice(0, 10)) {
-            console.log(`      ${ex.timestamp} | ${ex.cause} | rotativo: ${ex.rotativoState ?? 'null'} (${ex.rotativoConfidence}) | GPS: ${ex.hasCoords ? 'Sí' : 'No'}`);
+            logger.info(`      ${ex.timestamp} | ${ex.cause} | rotativo: ${ex.rotativoState ?? 'null'} (${ex.rotativoConfidence}) | GPS: ${ex.hasCoords ? 'Sí' : 'No'}`);
         }
     }
 
@@ -138,20 +140,20 @@ function analyzeUnclassified(vehicleId: string): void {
         .slice(0, 5);
 
     if (topSessions.length > 0) {
-        console.log(`\n   📈 Top 5 sesiones con más sin clasificar:`);
+        logger.info(`\n   📈 Top 5 sesiones con más sin clasificar:`);
         for (const [sessionId, count] of topSessions) {
-            console.log(`      Sesión ${sessionId}: ${count.toLocaleString()} muestras`);
+            logger.info(`      Sesión ${sessionId}: ${count.toLocaleString()} muestras`);
         }
     }
 }
 
-console.log('🔍 Análisis de muestras "sin clasificar" por vehículo\n');
-console.log('='.repeat(80));
+logger.info('🔍 Análisis de muestras "sin clasificar" por vehículo\n');
+logger.info('='.repeat(80));
 
 for (const vehicleId of VEHICLES) {
     analyzeUnclassified(vehicleId);
 }
 
-console.log('\n' + '='.repeat(80));
-console.log('✅ Análisis completado');
+logger.info('\n' + '='.repeat(80));
+logger.info('✅ Análisis completado');
 

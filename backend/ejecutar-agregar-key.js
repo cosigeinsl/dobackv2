@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 const fs = require('fs');
+const { logger } = require('./scripts/utils/logger');
 
 const pool = new Pool({
     host: 'localhost',
@@ -11,10 +12,10 @@ const pool = new Pool({
 
 async function agregarColumnaKey() {
     try {
-        console.log('🔧 Agregando columna "key" a RotativoMeasurement...');
+        logger.info('🔧 Agregando columna "key" a RotativoMeasurement...');
         const sql = fs.readFileSync('./agregar-columna-key-rotativo.sql', 'utf8');
         await pool.query(sql);
-        console.log('✅ Columna "key" agregada correctamente\n');
+        logger.info('✅ Columna "key" agregada correctamente\n');
         
         // Verificar
         const result = await pool.query(`
@@ -25,12 +26,12 @@ async function agregarColumnaKey() {
         `);
         
         if (result.rows.length > 0) {
-            console.log('✅ Verificación exitosa:');
-            console.log(`   Columna: ${result.rows[0].column_name}`);
-            console.log(`   Tipo: ${result.rows[0].data_type}\n`);
+            logger.info('✅ Verificación exitosa:');
+            logger.info(`   Columna: ${result.rows[0].column_name}`);
+            logger.info(`   Tipo: ${result.rows[0].data_type}\n`);
         }
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await pool.end();
     }

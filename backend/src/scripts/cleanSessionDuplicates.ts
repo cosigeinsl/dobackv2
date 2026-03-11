@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 
 
@@ -36,21 +37,21 @@ async function cleanDuplicates() {
                 }
             });
             totalEliminados += deleted.count;
-            console.log(
+            logger.info(
                 `Eliminados ${deleted.count} duplicados para vehicleId: ${row.vehicleId}, startTime: ${row.startTime}`
             );
         }
     }
     if (totalEliminados === 0) {
-        console.log('No se eliminaron duplicados.');
+        logger.info('No se eliminaron duplicados.');
     } else {
-        console.log(`Total de duplicados eliminados: ${totalEliminados}`);
+        logger.info(`Total de duplicados eliminados: ${totalEliminados}`);
     }
 }
 
 cleanDuplicates()
-    .catch((e) => {
-        console.error(e);
+    .catch((err) => {
+        logger.error(err);
     })
     .finally(async () => {
         await prisma.$disconnect();

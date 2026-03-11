@@ -6,17 +6,17 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function checkUserRole(email) {
     if (!email) {
-        console.error('❌ Error: Debes proporcionar un email como parámetro');
-        console.log('Uso: node scripts/check-user-role.js usuario@email.com');
+        logger.error('❌ Error: Debes proporcionar un email como parámetro');
+        logger.info('Uso: node scripts/check-user-role.js usuario@email.com');
         process.exit(1);
     }
 
     try {
-        console.log(`🔍 Buscando usuario: ${email}`);
+        logger.info(`🔍 Buscando usuario: ${email}`);
 
         const user = await prisma.user.findUnique({
             where: { email: email },
@@ -31,28 +31,28 @@ async function checkUserRole(email) {
         });
 
         if (!user) {
-            console.error('❌ Usuario no encontrado');
+            logger.error('❌ Usuario no encontrado');
             process.exit(1);
         }
 
-        console.log('✅ Usuario encontrado:');
-        console.log(`   ID: ${user.id}`);
-        console.log(`   Email: ${user.email}`);
-        console.log(`   Nombre: ${user.name}`);
-        console.log(`   Rol: ${user.role}`);
-        console.log(`   Estado: ${user.status}`);
-        console.log(`   Organización: ${user.organizationId || 'N/A'}`);
+        logger.info('✅ Usuario encontrado:');
+        logger.info(`   ID: ${user.id}`);
+        logger.info(`   Email: ${user.email}`);
+        logger.info(`   Nombre: ${user.name}`);
+        logger.info(`   Rol: ${user.role}`);
+        logger.info(`   Estado: ${user.status}`);
+        logger.info(`   Organización: ${user.organizationId || 'N/A'}`);
 
         if (user.role === 'ADMIN') {
-            console.log('\n🎉 El usuario tiene rol ADMIN - debería ver la opción de Reportes Automatizados');
+            logger.info('\n🎉 El usuario tiene rol ADMIN - debería ver la opción de Reportes Automatizados');
         } else {
-            console.log(`\n⚠️ El usuario tiene rol ${user.role} - no verá la opción de Reportes Automatizados`);
-            console.log('   Para dar acceso, ejecuta:');
-            console.log(`   UPDATE users SET role = 'ADMIN' WHERE email = '${email}';`);
+            logger.info(`\n⚠️ El usuario tiene rol ${user.role} - no verá la opción de Reportes Automatizados`);
+            logger.info('   Para dar acceso, ejecuta:');
+            logger.info(`   UPDATE users SET role = 'ADMIN' WHERE email = '${email}';`);
         }
 
     } catch (error) {
-        console.error('❌ Error consultando la base de datos:', error.message);
+        logger.error('❌ Error consultando la base de datos:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

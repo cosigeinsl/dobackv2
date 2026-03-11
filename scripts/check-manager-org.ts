@@ -4,10 +4,11 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('\n🔍 VERIFICANDO USUARIOS Y ORGANIZACIONES\n');
+    logger.info('\n🔍 VERIFICANDO USUARIOS Y ORGANIZACIONES\n');
 
     // 1. Buscar usuario ADMIN (ahermoso@rugexport.de)
     const admin = await prisma.user.findUnique({
@@ -20,10 +21,10 @@ async function main() {
         }
     });
 
-    console.log('👤 Usuario ADMIN:');
-    console.log(`   Email: ${admin?.email}`);
-    console.log(`   Role: ${admin?.role}`);
-    console.log(`   OrganizationId: ${admin?.organizationId}`);
+    logger.info('👤 Usuario ADMIN:');
+    logger.info(`   Email: ${admin?.email}`);
+    logger.info(`   Role: ${admin?.role}`);
+    logger.info(`   OrganizationId: ${admin?.organizationId}`);
 
     // 2. Buscar todos los usuarios con role
     const allUsers = await prisma.$queryRaw<Array<{
@@ -37,9 +38,9 @@ async function main() {
         ORDER BY role, email
     `;
 
-    console.log(`\n👥 TODOS LOS USUARIOS ADMIN/MANAGER:\n`);
+    logger.info(`\n👥 TODOS LOS USUARIOS ADMIN/MANAGER:\n`);
     allUsers.forEach((u) => {
-        console.log(`   ${u.role.padEnd(8)} | ${u.email.padEnd(30)} | ${u.organization_id}`);
+        logger.info(`   ${u.role.padEnd(8)} | ${u.email.padEnd(30)} | ${u.organization_id}`);
     });
 
     // 3. Verificar sesiones con eventos
@@ -60,43 +61,43 @@ async function main() {
         ORDER BY total_events DESC
     `;
 
-    console.log('\n📊 SESIONES CON EVENTOS POR ORGANIZACIÓN:\n');
+    logger.info('\n📊 SESIONES CON EVENTOS POR ORGANIZACIÓN:\n');
     sessionsWithEvents.forEach((row) => {
-        console.log(`   OrganizationId: ${row.org_id}`);
-        console.log(`   Total sesiones: ${row.total_sessions}`);
-        console.log(`   Sesiones con eventos: ${row.sessions_with_events}`);
-        console.log(`   Total eventos: ${row.total_events}`);
-        console.log(`   ---`);
+        logger.info(`   OrganizationId: ${row.org_id}`);
+        logger.info(`   Total sesiones: ${row.total_sessions}`);
+        logger.info(`   Sesiones con eventos: ${row.sessions_with_events}`);
+        logger.info(`   Total eventos: ${row.total_events}`);
+        logger.info(`   ---`);
     });
 
     // 4. Diagnóstico
-    console.log('\n🔍 DIAGNÓSTICO:\n');
+    logger.info('\n🔍 DIAGNÓSTICO:\n');
     
     const adminOrgId = admin?.organizationId;
     const eventOrgId = sessionsWithEvents[0]?.org_id;
 
-    console.log(`   ADMIN tiene organizationId: ${adminOrgId}`);
-    console.log(`   Los eventos están en organizationId: ${eventOrgId}`);
+    logger.info(`   ADMIN tiene organizationId: ${adminOrgId}`);
+    logger.info(`   Los eventos están en organizationId: ${eventOrgId}`);
     
     if (adminOrgId === eventOrgId) {
-        console.log(`   ✅ MATCH - ADMIN puede ver los eventos`);
+        logger.info(`   ✅ MATCH - ADMIN puede ver los eventos`);
     } else {
-        console.log(`   ❌ NO MATCH - ADMIN NO debería ver eventos`);
+        logger.info(`   ❌ NO MATCH - ADMIN NO debería ver eventos`);
     }
 
     // Verificar MANAGERS
     const managers = allUsers.filter(u => u.role === 'MANAGER');
-    console.log(`\n   Usuarios MANAGER encontrados: ${managers.length}`);
+    logger.info(`\n   Usuarios MANAGER encontrados: ${managers.length}`);
     
     managers.forEach(m => {
         if (m.organization_id === eventOrgId) {
-            console.log(`   ✅ ${m.email} PUEDE ver eventos (org match)`);
+            logger.info(`   ✅ ${m.email} PUEDE ver eventos (org match)`);
         } else {
-            console.log(`   ❌ ${m.email} NO puede ver eventos (org: ${m.organization_id} vs ${eventOrgId})`);
+            logger.info(`   ❌ ${m.email} NO puede ver eventos (org: ${m.organization_id} vs ${eventOrgId})`);
         }
     });
 
     await prisma.$disconnect();
 }
 
-main().catch(console.error);
+main().catch((err) => logger.error(err));

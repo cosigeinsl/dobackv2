@@ -10,6 +10,7 @@
 
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Convertir "1 h 4 m 48 s" a segundos
@@ -28,8 +29,8 @@ function parseDuration(duracionStr) {
 }
 
 async function compararConMismoFiltro() {
-    console.log('📊 COMPARACIÓN CON MISMO FILTRO (GPS + >= 5 MIN)\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 COMPARACIÓN CON MISMO FILTRO (GPS + >= 5 MIN)\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Leer análisis real
@@ -103,7 +104,7 @@ async function compararConMismoFiltro() {
             }
         }
 
-        console.log(`✅ Sesiones del análisis real (GPS + >= 5 min): ${sesionesValidasReal.length}\n`);
+        logger.info(`✅ Sesiones del análisis real (GPS + >= 5 min): ${sesionesValidasReal.length}\n`);
 
         // Obtener sesiones del sistema
         const sessions = await prisma.session.findMany({
@@ -115,8 +116,8 @@ async function compararConMismoFiltro() {
             }
         });
 
-        console.log(`💾 Sesiones detectadas por el sistema: ${sessions.length}\n`);
-        console.log(`📉 Diferencia: ${sesionesValidasReal.length - sessions.length} sesiones\n`);
+        logger.info(`💾 Sesiones detectadas por el sistema: ${sessions.length}\n`);
+        logger.info(`📉 Diferencia: ${sesionesValidasReal.length - sessions.length} sesiones\n`);
 
         // Agrupar por vehículo
         const porVehiculo = {
@@ -148,43 +149,43 @@ async function compararConMismoFiltro() {
             }
         });
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 COMPARACIÓN POR VEHÍCULO (GPS + >= 5 MIN)');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 COMPARACIÓN POR VEHÍCULO (GPS + >= 5 MIN)');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         for (const [vehiculo, datos] of Object.entries(porVehiculo)) {
-            console.log(`🚗 ${vehiculo.toUpperCase()}:\n`);
-            console.log(`   Análisis Real (✅ >= 5min):  ${datos.real.length} sesiones`);
-            console.log(`   Sistema detectó:             ${datos.sistema.length} sesiones`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()}:\n`);
+            logger.info(`   Análisis Real (✅ >= 5min):  ${datos.real.length} sesiones`);
+            logger.info(`   Sistema detectó:             ${datos.sistema.length} sesiones`);
             
             const diff = datos.real.length - datos.sistema.length;
             if (diff === 0) {
-                console.log(`   ✅ COINCIDEN PERFECTAMENTE\n`);
+                logger.info(`   ✅ COINCIDEN PERFECTAMENTE\n`);
             } else {
-                console.log(`   ❌ Diferencia: ${diff} sesiones\n`);
+                logger.info(`   ❌ Diferencia: ${diff} sesiones\n`);
             }
         }
 
         // Comparación detallada de las primeras 10 sesiones de cada vehículo
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('🔍 DETALLE: PRIMERAS SESIONES DE CADA VEHÍCULO');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('🔍 DETALLE: PRIMERAS SESIONES DE CADA VEHÍCULO');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         for (const [vehiculo, datos] of Object.entries(porVehiculo)) {
             if (datos.real.length === 0) continue;
 
-            console.log(`🚗 ${vehiculo.toUpperCase()}\n`);
-            console.log(`   📋 ANÁLISIS REAL (primeras 5):\n`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()}\n`);
+            logger.info(`   📋 ANÁLISIS REAL (primeras 5):\n`);
             
             datos.real.slice(0, 5).forEach((s, i) => {
                 const [y, m, d] = s.fecha.split('-');
-                console.log(`      ${i + 1}. ${d}/${m}/${y} - Sesión ${s.sesion}: ${s.inicio} → ${s.fin} (${s.duracion})`);
+                logger.info(`      ${i + 1}. ${d}/${m}/${y} - Sesión ${s.sesion}: ${s.inicio} → ${s.fin} (${s.duracion})`);
             });
             
-            console.log(`\n   💾 SISTEMA DETECTÓ (primeras 5):\n`);
+            logger.info(`\n   💾 SISTEMA DETECTÓ (primeras 5):\n`);
             
             if (datos.sistema.length === 0) {
-                console.log(`      ⚠️  Ninguna sesión detectada\n`);
+                logger.info(`      ⚠️  Ninguna sesión detectada\n`);
             } else {
                 datos.sistema.slice(0, 5).forEach((s, i) => {
                     const fecha = s.startTime.toISOString().split('T')[0];
@@ -192,9 +193,9 @@ async function compararConMismoFiltro() {
                     const inicio = s.startTime.toTimeString().split(' ')[0];
                     const fin = s.endTime ? s.endTime.toTimeString().split(' ')[0] : 'N/A';
                     const durMin = s.endTime ? Math.round((s.endTime - s.startTime) / 1000 / 60) : 0;
-                    console.log(`      ${i + 1}. ${d}/${m}/${y}: ${inicio} → ${fin} (${durMin} min)`);
+                    logger.info(`      ${i + 1}. ${d}/${m}/${y}: ${inicio} → ${fin} (${durMin} min)`);
                 });
-                console.log();
+                logger.info();
             }
         }
 
@@ -202,36 +203,36 @@ async function compararConMismoFiltro() {
         const totalReal = sesionesValidasReal.length;
         const totalSistema = sessions.length;
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 RESUMEN FINAL');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 RESUMEN FINAL');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-        console.log(`   Análisis Real (GPS + >= 5min):  ${totalReal} sesiones`);
-        console.log(`   Sistema actual:                  ${totalSistema} sesiones`);
-        console.log(`   Diferencia:                      ${totalReal - totalSistema} sesiones\n`);
+        logger.info(`   Análisis Real (GPS + >= 5min):  ${totalReal} sesiones`);
+        logger.info(`   Sistema actual:                  ${totalSistema} sesiones`);
+        logger.info(`   Diferencia:                      ${totalReal - totalSistema} sesiones\n`);
 
         if (totalReal === totalSistema) {
-            console.log('   ✅ ¡COINCIDENCIA PERFECTA!\n');
-            console.log('   El sistema detecta exactamente las mismas sesiones\n');
-            console.log('   que el análisis real con los mismos filtros.\n');
+            logger.info('   ✅ ¡COINCIDENCIA PERFECTA!\n');
+            logger.info('   El sistema detecta exactamente las mismas sesiones\n');
+            logger.info('   que el análisis real con los mismos filtros.\n');
         } else {
             const porcentaje = ((totalSistema / totalReal) * 100).toFixed(1);
-            console.log(`   📉 Cobertura: ${porcentaje}%\n`);
+            logger.info(`   📉 Cobertura: ${porcentaje}%\n`);
             
             if (totalSistema < totalReal) {
-                console.log('   ❌ El sistema detecta MENOS sesiones\n');
-                console.log('   Posibles causas:\n');
-                console.log('   • Umbral de correlación muy estricto (120s vs 300s necesario)');
-                console.log('   • Sesiones muy cortas cerca de 5 min rechazadas por redondeo');
-                console.log('   • Problemas de parsing en fechas/timestamps\n');
+                logger.info('   ❌ El sistema detecta MENOS sesiones\n');
+                logger.info('   Posibles causas:\n');
+                logger.info('   • Umbral de correlación muy estricto (120s vs 300s necesario)');
+                logger.info('   • Sesiones muy cortas cerca de 5 min rechazadas por redondeo');
+                logger.info('   • Problemas de parsing en fechas/timestamps\n');
             } else {
-                console.log('   ⚠️  El sistema detecta MÁS sesiones (posible sobre-detección)\n');
+                logger.info('   ⚠️  El sistema detecta MÁS sesiones (posible sobre-detección)\n');
             }
         }
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
-        console.error(error.stack);
+        logger.error('❌ ERROR:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

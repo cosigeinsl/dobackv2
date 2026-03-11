@@ -1,71 +1,73 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { webfleetStyleReportService } = require('./src/services/WebfleetStyleReportService');
 const { getStabilityEvents } = require('./src/services/StabilityEventService');
 
 async function testCompleteEventDetails() {
-    console.log('🔍 Verificando detalles completos de eventos...\n');
+    logger.info('🔍 Verificando detalles completos de eventos...\n');
 
     // 1. Obtener eventos directamente para ver la estructura de datos
-    console.log('📊 Obteniendo eventos de estabilidad reales...');
+    logger.info('📊 Obteniendo eventos de estabilidad reales...');
     const events = await getStabilityEvents('9cf0abd0-fe51-4831-8fdf-1f3bb84d7bc7', {});
     
-    console.log(`✅ ${events.length} eventos encontrados\n`);
+    logger.info(`✅ ${events.length} eventos encontrados\n`);
 
     // 2. Mostrar detalles del primer evento para verificar datos disponibles
     if (events.length > 0) {
-        console.log('🎯 DETALLES DEL PRIMER EVENTO:');
-        console.log('============================');
+        logger.info('🎯 DETALLES DEL PRIMER EVENTO:');
+        logger.info('============================');
         const firstEvent = events[0];
         
-        console.log('🕐 Tiempo:', firstEvent.timestamp || firstEvent.created_at || firstEvent.datetime || 'No disponible');
-        console.log('📍 GPS:', firstEvent.lat && firstEvent.lon ? `${firstEvent.lat}, ${firstEvent.lon}` : 'No disponible');
-        console.log('⚡ Severidad:', firstEvent.level || 'No especificada');
-        console.log('🔧 Tipo:', firstEvent.eventType || firstEvent.eventname || 'No especificado');
+        logger.info('🕐 Tiempo:', firstEvent.timestamp || firstEvent.created_at || firstEvent.datetime || 'No disponible');
+        logger.info('📍 GPS:', firstEvent.lat && firstEvent.lon ? `${firstEvent.lat}, ${firstEvent.lon}` : 'No disponible');
+        logger.info('⚡ Severidad:', firstEvent.level || 'No especificada');
+        logger.info('🔧 Tipo:', firstEvent.eventType || firstEvent.eventname || 'No especificado');
         
         // Datos de aceleración
         if (firstEvent.accel_x !== undefined) {
-            console.log('🎢 Aceleración X:', firstEvent.accel_x + 'g');
+            logger.info('🎢 Aceleración X:', firstEvent.accel_x + 'g');
         }
         if (firstEvent.accel_y !== undefined) {
-            console.log('🎢 Aceleración Y:', firstEvent.accel_y + 'g');
+            logger.info('🎢 Aceleración Y:', firstEvent.accel_y + 'g');
         }
         if (firstEvent.accel_z !== undefined) {
-            console.log('🎢 Aceleración Z:', firstEvent.accel_z + 'g');
+            logger.info('🎢 Aceleración Z:', firstEvent.accel_z + 'g');
         }
         
         // Datos de giroscopio
         if (firstEvent.gyro_x !== undefined) {
-            console.log('🌪️ Giroscopio X:', firstEvent.gyro_x + '°/s');
+            logger.info('🌪️ Giroscopio X:', firstEvent.gyro_x + '°/s');
         }
         if (firstEvent.gyro_y !== undefined) {
-            console.log('🌪️ Giroscopio Y:', firstEvent.gyro_y + '°/s');
+            logger.info('🌪️ Giroscopio Y:', firstEvent.gyro_y + '°/s');
         }
         if (firstEvent.gyro_z !== undefined) {
-            console.log('🌪️ Giroscopio Z:', firstEvent.gyro_z + '°/s');
+            logger.info('🌪️ Giroscopio Z:', firstEvent.gyro_z + '°/s');
         }
         
         // Velocidad
         if (firstEvent.speed || firstEvent.velocity) {
-            console.log('🚗 Velocidad:', (firstEvent.speed || firstEvent.velocity) + ' km/h');
+            logger.info('🚗 Velocidad:', (firstEvent.speed || firstEvent.velocity) + ' km/h');
         }
         
         // Datos CAN si están disponibles
         if (firstEvent.engine_rpm !== undefined) {
-            console.log('🔧 RPM Motor:', firstEvent.engine_rpm);
+            logger.info('🔧 RPM Motor:', firstEvent.engine_rpm);
         }
         if (firstEvent.fuel_level !== undefined) {
-            console.log('⛽ Combustible:', firstEvent.fuel_level + '%');
+            logger.info('⛽ Combustible:', firstEvent.fuel_level + '%');
         }
         if (firstEvent.engine_temp !== undefined) {
-            console.log('🌡️ Temp. Motor:', firstEvent.engine_temp + '°C');
+            logger.info('🌡️ Temp. Motor:', firstEvent.engine_temp + '°C');
         }
         
-        console.log('\n🗃️ ESTRUCTURA COMPLETA DEL EVENTO:');
-        console.log('==================================');
-        console.log(JSON.stringify(firstEvent, null, 2));
+        logger.info('\n🗃️ ESTRUCTURA COMPLETA DEL EVENTO:');
+        logger.info('==================================');
+        logger.info(JSON.stringify(firstEvent, null, 2));
     }
 
     // 3. Generar reporte y verificar que incluya estos detalles
-    console.log('\n📄 Generando reporte completo...');
+    logger.info('\n📄 Generando reporte completo...');
     
     const config = {
         startDate: new Date('2025-07-10T00:00:00.000Z'),
@@ -81,25 +83,25 @@ async function testCompleteEventDetails() {
     try {
         const result = await webfleetStyleReportService.generateWebfleetStyleReport(config);
         
-        console.log('✅ REPORTE GENERADO EXITOSAMENTE');
-        console.log('================================');
-        console.log('📁 Archivo:', result.filePath);
-        console.log('📊 Tamaño:', (result.size / 1024).toFixed(2), 'KB');
+        logger.info('✅ REPORTE GENERADO EXITOSAMENTE');
+        logger.info('================================');
+        logger.info('📁 Archivo:', result.filePath);
+        logger.info('📊 Tamaño:', (result.size / 1024).toFixed(2), 'KB');
         
-        console.log('\n🎉 El reporte debe incluir ahora:');
-        console.log('   ✓ Tabla resumen de sesiones');
-        console.log('   ✓ Detalles expandidos por cada evento crítico');
-        console.log('   ✓ Todos los datos GPS, aceleración y giroscopio');
-        console.log('   ✓ Ubicación exacta del evento');
-        console.log('   ✓ Tiempo preciso del evento');
-        console.log('   ✓ Velocidad en el momento del evento');
-        console.log('   ✓ Datos CAN adicionales si están disponibles');
+        logger.info('\n🎉 El reporte debe incluir ahora:');
+        logger.info('   ✓ Tabla resumen de sesiones');
+        logger.info('   ✓ Detalles expandidos por cada evento crítico');
+        logger.info('   ✓ Todos los datos GPS, aceleración y giroscopio');
+        logger.info('   ✓ Ubicación exacta del evento');
+        logger.info('   ✓ Tiempo preciso del evento');
+        logger.info('   ✓ Velocidad en el momento del evento');
+        logger.info('   ✓ Datos CAN adicionales si están disponibles');
         
     } catch (error) {
-        console.error('❌ Error generando reporte:', error.message);
-        console.error(error);
+        logger.error('❌ Error generando reporte:', error.message);
+        logger.error(error);
     }
 }
 
 // Ejecutar el test
-testCompleteEventDetails().catch(console.error); 
+testCompleteEventDetails().catch((e) => logger.error(e)); 

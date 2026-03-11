@@ -1,3 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
+
 /**
  * Verificar estructura de tabla OperationalKey en PostgreSQL
  */
@@ -22,8 +24,8 @@ async function checkTable() {
             );
         `);
         
-        console.log('\n📊 Verificando tabla OperationalKey\n');
-        console.log(`Tabla existe: ${tableExists.rows[0].exists}`);
+        logger.info('\n📊 Verificando tabla OperationalKey\n');
+        logger.info(`Tabla existe: ${tableExists.rows[0].exists}`);
         
         if (tableExists.rows[0].exists) {
             // Obtener columnas
@@ -34,18 +36,18 @@ async function checkTable() {
                 ORDER BY ordinal_position;
             `);
             
-            console.log('\n📋 Columnas de la tabla:\n');
+            logger.info('\n📋 Columnas de la tabla:\n');
             columns.rows.forEach(col => {
-                console.log(`  ${col.column_name}: ${col.data_type}`);
+                logger.info(`  ${col.column_name}: ${col.data_type}`);
             });
             
             // Buscar si existe columna "existe"
             const existeCol = columns.rows.find(c => c.column_name === 'existe');
-            console.log(`\n🔍 Columna "existe": ${existeCol ? '✅ SÍ existe' : '❌ NO existe'}`);
+            logger.info(`\n🔍 Columna "existe": ${existeCol ? '✅ SÍ existe' : '❌ NO existe'}`);
         }
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await pool.end();
     }

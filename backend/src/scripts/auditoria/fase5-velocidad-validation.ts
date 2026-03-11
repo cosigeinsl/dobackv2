@@ -20,22 +20,15 @@
  */
 
 import { PrismaClient } from '@prisma/client';
-import { mkdirSync, writeFileSync } from 'fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
-import { readFileSync } from 'fs';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface VelocityReport {
     summary: {
@@ -589,25 +582,25 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 5 - VELOCIDAD:');
-            console.log(`⚠️ NOTA: Esta auditoría NO usa cálculos previos, solo distancia de FASE 4`);
-            console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-            console.log(`Distancia total: ${report.summary.totalDistanceKm.toFixed(2)} km`);
-            console.log(`Tiempo conducción total: ${(report.summary.totalDrivingTimeSeconds / 3600).toFixed(2)} horas`);
-            console.log(`Velocidad promedio global: ${report.summary.averageVelocityKmh?.toFixed(2) || 'null'} km/h`);
+            logger.info('\n📊 RESUMEN FASE 5 - VELOCIDAD:');
+            logger.info(`⚠️ NOTA: Esta auditoría NO usa cálculos previos, solo distancia de FASE 4`);
+            logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+            logger.info(`Distancia total: ${report.summary.totalDistanceKm.toFixed(2)} km`);
+            logger.info(`Tiempo conducción total: ${(report.summary.totalDrivingTimeSeconds / 3600).toFixed(2)} horas`);
+            logger.info(`Velocidad promedio global: ${report.summary.averageVelocityKmh?.toFixed(2) || 'null'} km/h`);
 
             // Sesiones sospechosas
             if (report.patterns.suspiciousSessions.length > 0) {
-                console.log(`\n⚠️ Sesiones sospechosas: ${report.patterns.suspiciousSessions.length}`);
+                logger.warn(`\n⚠️ Sesiones sospechosas: ${report.patterns.suspiciousSessions.length}`);
                 report.patterns.suspiciousSessions.slice(0, 10).forEach((s, i) => {
-                    console.log(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason} - ${s.value.toFixed(2)}`);
+                    logger.warn(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason} - ${s.value.toFixed(2)}`);
                 });
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 5:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 5:', err);
             process.exit(1);
         })
         .finally(() => {

@@ -1,8 +1,9 @@
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('./scripts/utils/logger');
 
-console.log('🔧 FIX AND TEST UPLOAD - DOBACK SOFT');
-console.log('='.repeat(60));
+logger.info('🔧 FIX AND TEST UPLOAD - DOBACK SOFT');
+logger.info('='.repeat(60));
 
 // Parsers corregidos basados en el fixed processor
 class DobackParsers {
@@ -41,7 +42,7 @@ class DobackParsers {
     }
 
     fixGPSData(filePath) {
-        console.log('\n📍 CORRIGIENDO DATOS GPS...');
+        logger.info('\n📍 CORRIGIENDO DATOS GPS...');
         
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content.split('\n').map(line => line.trim()).filter(line => line);
@@ -54,8 +55,8 @@ class DobackParsers {
             velocidadesAnómalas: 0
         };
         
-        console.log(`📄 Procesando ${lines.length} líneas...`);
-        console.log(`📋 Cabecera: ${lines[0]}`);
+        logger.info(`📄 Procesando ${lines.length} líneas...`);
+        logger.info(`📋 Cabecera: ${lines[0]}`);
         
         // Extraer hora de cabecera para detectar desfase
         const cabeceraMatch = lines[0].match(/(\d{8})\s+(\d{2}):(\d{2}):(\d{2})/);
@@ -86,7 +87,7 @@ class DobackParsers {
                 correcciones.timestamps++;
                 const horaOriginal = hora;
                 hora = hora.replace(/(\d{2}:\d{2}:\d)\.$/, '$10'); // 06:20:2. -> 06:20:20
-                console.log(`🔧 Línea ${i+1}: timestamp "${horaOriginal}" -> "${hora}"`);
+                logger.info(`🔧 Línea ${i+1}: timestamp "${horaOriginal}" -> "${hora}"`);
             }
             
             // CORRECCIÓN 2: Desfase de 2 horas (como en fixed processor)
@@ -96,7 +97,7 @@ class DobackParsers {
                 const newHour = (parseInt(h) + 2) % 24;
                 hora = `${newHour.toString().padStart(2, '0')}:${m}:${s}`;
                 if (correcciones.desfaseTiempo <= 3) {
-                    console.log(`⏰ Línea ${i+1}: desfase corregido +2h -> "${hora}"`);
+                    logger.info(`⏰ Línea ${i+1}: desfase corregido +2h -> "${hora}"`);
                 }
             }
             
@@ -107,7 +108,7 @@ class DobackParsers {
                 const latOriginal = latitude;
                 // Asumir que debería ser 40.xxxx
                 latitude = latitude.replace(/^(\d{2})(\d+)\.(\d+)$/, '40.$3');
-                console.log(`🔧 Línea ${i+1}: latitud corrupta "${latOriginal}" -> "${latitude}"`);
+                logger.info(`🔧 Línea ${i+1}: latitud corrupta "${latOriginal}" -> "${latitude}"`);
             }
             
             // Longitud corrupta (valores como -35774.5500000)
@@ -120,7 +121,7 @@ class DobackParsers {
                 } else {
                     longitude = `-3.${longitude.split('.')[1] || '0'}`;
                 }
-                console.log(`🔧 Línea ${i+1}: longitud corrupta "${lonOriginal}" -> "${longitude}"`);
+                logger.info(`🔧 Línea ${i+1}: longitud corrupta "${lonOriginal}" -> "${longitude}"`);
             }
             
             // Corrección simple para coordenadas que empiezan con -0.
@@ -128,7 +129,7 @@ class DobackParsers {
                 correcciones.coordenadas++;
                 const lonOriginal = longitude;
                 longitude = longitude.replace('-0.', '-3.');
-                console.log(`🔧 Línea ${i+1}: longitud -0.x -> "${longitude}"`);
+                logger.info(`🔧 Línea ${i+1}: longitud -0.x -> "${longitude}"`);
             }
             
             // CORRECCIÓN 4: Velocidades anómalas
@@ -136,7 +137,7 @@ class DobackParsers {
             if (speedNum > 200) {
                 correcciones.velocidadesAnómalas++;
                 if (correcciones.velocidadesAnómalas <= 3) {
-                    console.log(`⚠️ Línea ${i+1}: velocidad anómala ${speedNum} km/h (mantenida)`);
+                    logger.warn(`⚠️ Línea ${i+1}: velocidad anómala ${speedNum} km/h (mantenida)`);
                 }
             }
             
@@ -176,27 +177,27 @@ class DobackParsers {
             });
         }
         
-        console.log('\n📊 RESUMEN CORRECCIONES GPS:');
-        console.log(`  🔧 Timestamps corregidos: ${correcciones.timestamps}`);
-        console.log(`  ⏰ Desfases de tiempo corregidos: ${correcciones.desfaseTiempo}`);
-        console.log(`  📍 Coordenadas corregidas: ${correcciones.coordenadas}`);
-        console.log(`  🚗 Velocidades anómalas detectadas: ${correcciones.velocidadesAnómalas}`);
-        console.log(`  ✅ Puntos válidos: ${data.length}`);
-        console.log(`  ❌ Puntos descartados: ${this.descartes.GPS.length}`);
+        logger.info('\n📊 RESUMEN CORRECCIONES GPS:');
+        logger.info(`  🔧 Timestamps corregidos: ${correcciones.timestamps}`);
+        logger.info(`  ⏰ Desfases de tiempo corregidos: ${correcciones.desfaseTiempo}`);
+        logger.info(`  📍 Coordenadas corregidas: ${correcciones.coordenadas}`);
+        logger.info(`  🚗 Velocidades anómalas detectadas: ${correcciones.velocidadesAnómalas}`);
+        logger.info(`  ✅ Puntos válidos: ${data.length}`);
+        logger.info(`  ❌ Puntos descartados: ${this.descartes.GPS.length}`);
         
         if (data.length > 0) {
             const first = data[0];
             const last = data[data.length - 1];
-            console.log(`  📅 Rango temporal: ${first.timestamp} - ${last.timestamp}`);
-            console.log(`  📍 Primera coordenada: ${first.latitude}, ${first.longitude}`);
-            console.log(`  📍 Última coordenada: ${last.latitude}, ${last.longitude}`);
+            logger.info(`  📅 Rango temporal: ${first.timestamp} - ${last.timestamp}`);
+            logger.info(`  📍 Primera coordenada: ${first.latitude}, ${first.longitude}`);
+            logger.info(`  📍 Última coordenada: ${last.latitude}, ${last.longitude}`);
         }
         
         return data;
     }
 
     fixCANData(filePath) {
-        console.log('\n🚗 PROCESANDO DATOS CAN...');
+        logger.info('\n🚗 PROCESANDO DATOS CAN...');
         
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content.split('\n').map(line => line.trim()).filter(line => line);
@@ -212,11 +213,11 @@ class DobackParsers {
         }
         
         if (headerIndex === -1) {
-            console.log('❌ No se encontró header CAN válido');
+            logger.info('❌ No se encontró header CAN válido');
             return [];
         }
         
-        console.log(`📋 Header CAN en línea ${headerIndex + 1}: ${lines[headerIndex]}`);
+        logger.info(`📋 Header CAN en línea ${headerIndex + 1}: ${lines[headerIndex]}`);
         
         const delimiter = lines[headerIndex].includes(',') ? ',' : ';';
         const headers = lines[headerIndex].split(delimiter).map(h => h.trim().toLowerCase());
@@ -272,9 +273,9 @@ class DobackParsers {
             }
         }
         
-        console.log(`  ✅ CAN procesado: ${data.length} puntos válidos`);
-        console.log(`  📄 Líneas procesadas: ${processed}`);
-        console.log(`  ❌ Descartados: ${this.descartes.CAN.length}`);
+        logger.info(`  ✅ CAN procesado: ${data.length} puntos válidos`);
+        logger.info(`  📄 Líneas procesadas: ${processed}`);
+        logger.info(`  ❌ Descartados: ${this.descartes.CAN.length}`);
         
         return data;
     }
@@ -292,15 +293,15 @@ class DobackParsers {
 
     // Test de inserción simulado (sin DB real)
     simulateUpload(sessionData) {
-        console.log('\n🗄️ SIMULANDO SUBIDA A BASE DE DATOS...');
+        logger.info('\n🗄️ SIMULANDO SUBIDA A BASE DE DATOS...');
         
         const { gps, can, estabilidad, rotativo } = sessionData;
         
-        console.log('\n📊 DATOS PARA SUBIDA:');
-        console.log(`  GPS: ${gps.length} puntos`);
-        console.log(`  CAN: ${can.length} puntos`);
-        console.log(`  ESTABILIDAD: ${estabilidad.length} puntos`);
-        console.log(`  ROTATIVO: ${rotativo.length} puntos`);
+        logger.info('\n📊 DATOS PARA SUBIDA:');
+        logger.info(`  GPS: ${gps.length} puntos`);
+        logger.info(`  CAN: ${can.length} puntos`);
+        logger.info(`  ESTABILIDAD: ${estabilidad.length} puntos`);
+        logger.info(`  ROTATIVO: ${rotativo.length} puntos`);
         
         // Validaciones finales
         let errors = [];
@@ -332,26 +333,26 @@ class DobackParsers {
         }
         
         if (errors.length > 0) {
-            console.log('\n❌ ERRORES DE VALIDACIÓN:');
-            errors.forEach(error => console.log(`  - ${error}`));
+            logger.info('\n❌ ERRORES DE VALIDACIÓN:');
+            errors.forEach(error => logger.info(`  - ${error}`));
             return false;
         }
         
-        console.log('\n✅ VALIDACIÓN EXITOSA');
-        console.log('📤 Los datos están listos para subir a la base de datos');
+        logger.info('\n✅ VALIDACIÓN EXITOSA');
+        logger.info('📤 Los datos están listos para subir a la base de datos');
         
         // Mostrar muestras de datos
         if (gps.length > 0) {
-            console.log('\n📍 MUESTRA GPS (primeros 3 puntos):');
+            logger.info('\n📍 MUESTRA GPS (primeros 3 puntos):');
             gps.slice(0, 3).forEach((point, idx) => {
-                console.log(`  ${idx + 1}. ${point.timestamp} - (${point.latitude}, ${point.longitude}) - ${point.speed} km/h`);
+                logger.info(`  ${idx + 1}. ${point.timestamp} - (${point.latitude}, ${point.longitude}) - ${point.speed} km/h`);
             });
         }
         
         if (can.length > 0) {
-            console.log('\n🚗 MUESTRA CAN (primeros 3 puntos):');
+            logger.info('\n🚗 MUESTRA CAN (primeros 3 puntos):');
             can.slice(0, 3).forEach((point, idx) => {
-                console.log(`  ${idx + 1}. ${point.timestamp} - RPM: ${point.engineRpm} - Speed: ${point.vehicleSpeed}`);
+                logger.info(`  ${idx + 1}. ${point.timestamp} - RPM: ${point.engineRpm} - Speed: ${point.vehicleSpeed}`);
             });
         }
         
@@ -372,20 +373,20 @@ async function runCompleteTest() {
     };
     
     // Verificar archivos
-    console.log('📁 Verificando archivos...');
+    logger.info('📁 Verificando archivos...');
     for (const [type, filePath] of Object.entries(files)) {
         const exists = fs.existsSync(filePath);
-        console.log(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
+        logger.info(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
         if (!exists) {
-            console.log('❌ Algunos archivos no existen. Abortando test.');
+            logger.info('❌ Algunos archivos no existen. Abortando test.');
             return;
         }
     }
     
     // Procesar archivos con correcciones
-    console.log('\n' + '='.repeat(60));
-    console.log('🔧 APLICANDO CORRECCIONES Y PARSEANDO...');
-    console.log('='.repeat(60));
+    logger.info('\n' + '='.repeat(60));
+    logger.info('🔧 APLICANDO CORRECCIONES Y PARSEANDO...');
+    logger.info('='.repeat(60));
     
     const gpsData = parser.fixGPSData(files.GPS);
     const canData = parser.fixCANData(files.CAN);
@@ -402,31 +403,31 @@ async function runCompleteTest() {
     };
     
     // Simular subida
-    console.log('\n' + '='.repeat(60));
+    logger.info('\n' + '='.repeat(60));
     const uploadSuccess = parser.simulateUpload(sessionData);
     
-    console.log('\n' + '='.repeat(60));
-    console.log('🎯 RESULTADO FINAL:');
-    console.log('='.repeat(60));
+    logger.info('\n' + '='.repeat(60));
+    logger.info('🎯 RESULTADO FINAL:');
+    logger.info('='.repeat(60));
     
     if (uploadSuccess) {
-        console.log('✅ TEST EXITOSO');
-        console.log('🚀 Los parsers están funcionando correctamente');
-        console.log('📤 Los datos están listos para subida real a la base de datos');
-        console.log('\n🔧 CORRECCIONES APLICADAS:');
-        console.log('   • Timestamps GPS malformados corregidos');
-        console.log('   • Desfase de tiempo GPS (+2 horas) corregido');
-        console.log('   • Coordenadas GPS corruptas reparadas');
-        console.log('   • Velocidades anómalas detectadas y reportadas');
-        console.log('\n📋 SIGUIENTE PASO:');
-        console.log('   Implementar estas correcciones en el SessionsUploadController.ts');
+        logger.info('✅ TEST EXITOSO');
+        logger.info('🚀 Los parsers están funcionando correctamente');
+        logger.info('📤 Los datos están listos para subida real a la base de datos');
+        logger.info('\n🔧 CORRECCIONES APLICADAS:');
+        logger.info('   • Timestamps GPS malformados corregidos');
+        logger.info('   • Desfase de tiempo GPS (+2 horas) corregido');
+        logger.info('   • Coordenadas GPS corruptas reparadas');
+        logger.info('   • Velocidades anómalas detectadas y reportadas');
+        logger.info('\n📋 SIGUIENTE PASO:');
+        logger.info('   Implementar estas correcciones en el SessionsUploadController.ts');
     } else {
-        console.log('❌ TEST FALLIDO');
-        console.log('🐛 Revisar los errores reportados arriba');
+        logger.info('❌ TEST FALLIDO');
+        logger.info('🐛 Revisar los errores reportados arriba');
     }
     
     return uploadSuccess;
 }
 
 // Ejecutar
-runCompleteTest().catch(console.error); 
+runCompleteTest().catch((err) => logger.error(err)); 

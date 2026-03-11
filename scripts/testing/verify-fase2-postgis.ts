@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface VerificationResult {
@@ -25,7 +26,7 @@ const results: VerificationResult[] = [];
  * Test 1: Verificar que columna geog existe en GpsMeasurement
  */
 async function test1_ColumnGeogExists() {
-    console.log('\n🔍 Test 1: Verificar columna geog en GpsMeasurement...');
+    logger.info('\n🔍 Test 1: Verificar columna geog en GpsMeasurement...');
 
     try {
         const result = await prisma.$queryRaw<any[]>`
@@ -43,14 +44,14 @@ async function test1_ColumnGeogExists() {
             details: result[0] || 'Columna no encontrada'
         });
 
-        console.log(passed ? '✅ PASS' : '❌ FAIL', result[0] || 'No encontrado');
+        logger.info(passed ? '✅ PASS' : '❌ FAIL', result[0] || 'No encontrado');
     } catch (error: any) {
         results.push({
             test: 'Columna geog existe en GpsMeasurement',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -58,7 +59,7 @@ async function test1_ColumnGeogExists() {
  * Test 2: Verificar que columna geog existe en stability_events
  */
 async function test2_ColumnGeogStabilityEvents() {
-    console.log('\n🔍 Test 2: Verificar columna geog en stability_events...');
+    logger.info('\n🔍 Test 2: Verificar columna geog en stability_events...');
 
     try {
         const result = await prisma.$queryRaw<any[]>`
@@ -76,14 +77,14 @@ async function test2_ColumnGeogStabilityEvents() {
             details: result[0] || 'Columna no encontrada'
         });
 
-        console.log(passed ? '✅ PASS' : '❌ FAIL', result[0] || 'No encontrado');
+        logger.info(passed ? '✅ PASS' : '❌ FAIL', result[0] || 'No encontrado');
     } catch (error: any) {
         results.push({
             test: 'Columna geog existe en stability_events',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -91,7 +92,7 @@ async function test2_ColumnGeogStabilityEvents() {
  * Test 3: Verificar índices GIST espaciales
  */
 async function test3_GistIndexes() {
-    console.log('\n🔍 Test 3: Verificar índices GIST espaciales...');
+    logger.info('\n🔍 Test 3: Verificar índices GIST espaciales...');
 
     try {
         const result = await prisma.$queryRaw<any[]>`
@@ -119,15 +120,15 @@ async function test3_GistIndexes() {
             }
         });
 
-        console.log(passed ? '✅ PASS' : '❌ FAIL');
-        console.log('Índices encontrados:', foundIndexes);
+        logger.info(passed ? '✅ PASS' : '❌ FAIL');
+        logger.info('Índices encontrados:', foundIndexes);
     } catch (error: any) {
         results.push({
             test: 'Índices GIST espaciales creados',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -135,7 +136,7 @@ async function test3_GistIndexes() {
  * Test 4: Cobertura GPS en eventos de estabilidad
  */
 async function test4_GpsCoverage() {
-    console.log('\n🔍 Test 4: Cobertura GPS en stability_events...');
+    logger.info('\n🔍 Test 4: Cobertura GPS en stability_events...');
 
     try {
         const [stats] = await prisma.$queryRaw<any[]>`
@@ -154,15 +155,15 @@ async function test4_GpsCoverage() {
             details: stats
         });
 
-        console.log(passed ? '✅ PASS' : '⚠️ WARN');
-        console.log(`Cobertura: ${stats.porcentaje_cobertura}% (${stats.eventos_con_geog}/${stats.total_eventos})`);
+        logger.info(passed ? '✅ PASS' : '⚠️ WARN');
+        logger.info(`Cobertura: ${stats.porcentaje_cobertura}% (${stats.eventos_con_geog}/${stats.total_eventos})`);
     } catch (error: any) {
         results.push({
             test: 'Cobertura GPS >95% en eventos',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -170,7 +171,7 @@ async function test4_GpsCoverage() {
  * Test 5: Test funcional de clustering PostGIS (ST_ClusterDBSCAN)
  */
 async function test5_ClusteringFunctional() {
-    console.log('\n🔍 Test 5: Clustering PostGIS funcional...');
+    logger.info('\n🔍 Test 5: Clustering PostGIS funcional...');
 
     try {
         const result = await prisma.$queryRawUnsafe(`
@@ -204,10 +205,10 @@ async function test5_ClusteringFunctional() {
             }
         });
 
-        console.log(passed ? '✅ PASS' : '❌ FAIL');
-        console.log(`Clusters generados: ${result.length}`);
+        logger.info(passed ? '✅ PASS' : '❌ FAIL');
+        logger.info(`Clusters generados: ${result.length}`);
         if (result[0]) {
-            console.log(`Mayor cluster: ${result[0].event_count} eventos`);
+            logger.info(`Mayor cluster: ${result[0].event_count} eventos`);
         }
     } catch (error: any) {
         results.push({
@@ -215,7 +216,7 @@ async function test5_ClusteringFunctional() {
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -223,7 +224,7 @@ async function test5_ClusteringFunctional() {
  * Test 6: Performance clustering (debe ser <500ms con 1000 eventos)
  */
 async function test6_ClusteringPerformance() {
-    console.log('\n🔍 Test 6: Performance clustering PostGIS...');
+    logger.info('\n🔍 Test 6: Performance clustering PostGIS...');
 
     try {
         const start = Date.now();
@@ -259,15 +260,15 @@ async function test6_ClusteringPerformance() {
             }
         });
 
-        console.log(passed ? '✅ PASS' : '⚠️ SLOW');
-        console.log(`Tiempo: ${duration}ms`);
+        logger.info(passed ? '✅ PASS' : '⚠️ SLOW');
+        logger.info(`Tiempo: ${duration}ms`);
     } catch (error: any) {
         results.push({
             test: 'Performance clustering <500ms',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -275,7 +276,7 @@ async function test6_ClusteringPerformance() {
  * Test 7: Validar distancias ST_Distance vs Haversine
  */
 async function test7_DistanceAccuracy() {
-    console.log('\n🔍 Test 7: Precisión ST_Distance vs Haversine...');
+    logger.info('\n🔍 Test 7: Precisión ST_Distance vs Haversine...');
 
     try {
         // Comparar distancia entre Madrid y Alcorcón
@@ -303,15 +304,15 @@ async function test7_DistanceAccuracy() {
             }
         });
 
-        console.log(passed ? '✅ PASS' : '❌ FAIL');
-        console.log(`Distancia calculada: ${(distancia / 1000).toFixed(2)} km`);
+        logger.info(passed ? '✅ PASS' : '❌ FAIL');
+        logger.info(`Distancia calculada: ${(distancia / 1000).toFixed(2)} km`);
     } catch (error: any) {
         results.push({
             test: 'Precisión ST_Distance geográfica',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -319,7 +320,7 @@ async function test7_DistanceAccuracy() {
  * Test 8: Verificar interpolación GPS en eventos
  */
 async function test8_GpsInterpolation() {
-    console.log('\n🔍 Test 8: Verificar interpolación GPS en eventos...');
+    logger.info('\n🔍 Test 8: Verificar interpolación GPS en eventos...');
 
     try {
         const [stats] = await prisma.$queryRaw<any[]>`
@@ -342,15 +343,15 @@ async function test8_GpsInterpolation() {
             details: stats
         });
 
-        console.log('ℹ️ INFO');
-        console.log(`Eventos interpolados: ${stats.porcentaje_interpolados}% (${stats.eventos_interpolados}/${stats.total_eventos})`);
+        logger.info('ℹ️ INFO');
+        logger.info(`Eventos interpolados: ${stats.porcentaje_interpolados}% (${stats.eventos_interpolados}/${stats.total_eventos})`);
     } catch (error: any) {
         results.push({
             test: 'Interpolación GPS documentada',
             passed: false,
             error: error.message
         });
-        console.log('❌ ERROR:', error.message);
+        logger.info('❌ ERROR:', error.message);
     }
 }
 
@@ -358,9 +359,9 @@ async function test8_GpsInterpolation() {
  * Ejecutar todos los tests
  */
 async function runAllTests() {
-    console.log('═══════════════════════════════════════════════════════════');
-    console.log('   VERIFICACIÓN FASE 2: Geography + Clustering PostGIS   ');
-    console.log('═══════════════════════════════════════════════════════════');
+    logger.info('═══════════════════════════════════════════════════════════');
+    logger.info('   VERIFICACIÓN FASE 2: Geography + Clustering PostGIS   ');
+    logger.info('═══════════════════════════════════════════════════════════');
 
     await test1_ColumnGeogExists();
     await test2_ColumnGeogStabilityEvents();
@@ -372,9 +373,9 @@ async function runAllTests() {
     await test8_GpsInterpolation();
 
     // Resumen final
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('                      RESUMEN                            ');
-    console.log('═══════════════════════════════════════════════════════════');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('                      RESUMEN                            ');
+    logger.info('═══════════════════════════════════════════════════════════');
 
     const totalTests = results.length;
     const passedTests = results.filter(r => r.passed).length;
@@ -382,30 +383,30 @@ async function runAllTests() {
 
     results.forEach((result, idx) => {
         const icon = result.passed ? '✅' : '❌';
-        console.log(`${icon} Test ${idx + 1}: ${result.test}`);
+        logger.info(`${icon} Test ${idx + 1}: ${result.test}`);
         if (result.error) {
-            console.log(`   Error: ${result.error}`);
+            logger.info(`   Error: ${result.error}`);
         }
     });
 
-    console.log('\n───────────────────────────────────────────────────────────');
-    console.log(`Total: ${totalTests} tests`);
-    console.log(`Pasados: ${passedTests} ✅`);
-    console.log(`Fallidos: ${failedTests} ❌`);
-    console.log(`Tasa de éxito: ${((passedTests / totalTests) * 100).toFixed(1)}%`);
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n───────────────────────────────────────────────────────────');
+    logger.info(`Total: ${totalTests} tests`);
+    logger.info(`Pasados: ${passedTests} ✅`);
+    logger.info(`Fallidos: ${failedTests} ❌`);
+    logger.info(`Tasa de éxito: ${((passedTests / totalTests) * 100).toFixed(1)}%`);
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // Estado final
     if (failedTests === 0) {
-        console.log('🎉 FASE 2 VERIFICADA EXITOSAMENTE 🎉');
-        console.log('\nSistema listo para:');
-        console.log('  - Clustering PostGIS nativo');
-        console.log('  - Distancias geográficas precisas');
-        console.log('  - Queries espaciales optimizadas');
+        logger.info('🎉 FASE 2 VERIFICADA EXITOSAMENTE 🎉');
+        logger.info('\nSistema listo para:');
+        logger.info('  - Clustering PostGIS nativo');
+        logger.info('  - Distancias geográficas precisas');
+        logger.info('  - Queries espaciales optimizadas');
     } else {
-        console.log('⚠️ FASE 2 INCOMPLETA ⚠️');
-        console.log('\nRevisa los tests fallidos arriba.');
-        console.log('Ejecuta la migración: database/migrations/003-chatgpt-geography-migration.sql');
+        logger.info('⚠️ FASE 2 INCOMPLETA ⚠️');
+        logger.info('\nRevisa los tests fallidos arriba.');
+        logger.info('Ejecuta la migración: database/migrations/003-chatgpt-geography-migration.sql');
     }
 
     await prisma.$disconnect();
@@ -414,7 +415,7 @@ async function runAllTests() {
 
 // Ejecutar
 runAllTests().catch((error) => {
-    console.error('💥 Error fatal:', error);
+    logger.error('💥 Error fatal:', error);
     prisma.$disconnect();
     process.exit(1);
 });

@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -118,11 +119,11 @@ const organizationsData: OrganizationData[] = [
 ];
 
 async function createMultiOrgData() {
-    console.log('🚀 Iniciando creación de datos multi-organización...');
+    logger.info('🚀 Iniciando creación de datos multi-organización...');
 
     try {
         for (const orgData of organizationsData) {
-            console.log(`📊 Creando organización: ${orgData.name}`);
+            logger.info(`📊 Creando organización: ${orgData.name}`);
 
             // Crear organización
             const organization = await prisma.organization.create({
@@ -132,7 +133,7 @@ async function createMultiOrgData() {
                 }
             });
 
-            console.log(`✅ Organización creada: ${organization.name}`);
+            logger.info(`✅ Organización creada: ${organization.name}`);
 
             // Crear usuarios
             for (const userData of orgData.users) {
@@ -149,7 +150,7 @@ async function createMultiOrgData() {
                     }
                 });
 
-                console.log(`👤 Usuario creado: ${user.name} (${user.role})`);
+                logger.info(`👤 Usuario creado: ${user.name} (${user.role})`);
             }
 
             // Crear vehículos
@@ -167,12 +168,12 @@ async function createMultiOrgData() {
                     }
                 });
 
-                console.log(`🚗 Vehículo creado: ${vehicle.name}`);
+                logger.info(`🚗 Vehículo creado: ${vehicle.name}`);
             }
         }
 
         // Crear usuario super admin del sistema
-        console.log('👑 Creando usuario Super Admin del sistema...');
+        logger.info('👑 Creando usuario Super Admin del sistema...');
         const superAdminPassword = await bcrypt.hash('superadmin123', 10);
 
         const superAdmin = await prisma.user.create({
@@ -186,21 +187,21 @@ async function createMultiOrgData() {
             }
         });
 
-        console.log(`👑 Super Admin creado: ${superAdmin.name}`);
+        logger.info(`👑 Super Admin creado: ${superAdmin.name}`);
 
-        console.log('\n🔑 CREDENCIALES DE ACCESO:');
-        console.log('Super Admin: superadmin@dobacksoft.com / superadmin123');
-        console.log('\nPor organización:');
+        logger.info('\n🔑 CREDENCIALES DE ACCESO:');
+        logger.info('Super Admin: superadmin@dobacksoft.com / superadmin123');
+        logger.info('\nPor organización:');
         for (const orgData of organizationsData) {
-            console.log(`\n${orgData.name}:`);
+            logger.info(`\n${orgData.name}:`);
             for (const user of orgData.users) {
-                console.log(`  ${user.role}: ${user.email} / ${user.password}`);
+                logger.info(`  ${user.role}: ${user.email} / ${user.password}`);
             }
         }
 
-        console.log('\n✅ Datos multi-organización creados exitosamente!');
+        logger.info('\n✅ Datos multi-organización creados exitosamente!');
     } catch (error) {
-        console.error('❌ Error creando datos:', error);
+        logger.error('❌ Error creando datos:', error);
     } finally {
         await prisma.$disconnect();
     }

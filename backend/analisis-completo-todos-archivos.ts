@@ -5,7 +5,8 @@
  * para entender patrones globales, variaciones entre días y vehículos
  */
 
-import fs from 'fs';
+import fs
+const { logger } = require('./scripts/utils/logger'); from 'fs';
 import path from 'path';
 
 const BASE_PATH = path.join(__dirname, 'data', 'datosDoback', 'CMadrid');
@@ -100,7 +101,7 @@ function analizarArchivoCompleto(rutaArchivo: string): ResumenArchivo | null {
         };
 
     } catch (error: any) {
-        console.error(`Error analizando ${rutaArchivo}: ${error.message}`);
+        logger.error(`Error analizando ${rutaArchivo}: ${error.message}`);
         return null;
     }
 }
@@ -125,13 +126,13 @@ function explorarDirectorio(dir: string, archivos: ResumenArchivo[] = []): Resum
     return archivos;
 }
 
-console.log('🔬 ANÁLISIS COMPLETO DE TODOS LOS ARCHIVOS DOBACK\n');
-console.log('Escaneando directorio:', BASE_PATH);
-console.log('\n' + '='.repeat(100) + '\n');
+logger.info('🔬 ANÁLISIS COMPLETO DE TODOS LOS ARCHIVOS DOBACK\n');
+logger.info('Escaneando directorio:', BASE_PATH);
+logger.info('\n' + '='.repeat(100) + '\n');
 
 const todosLosArchivos = explorarDirectorio(BASE_PATH);
 
-console.log(`✅ Total de archivos encontrados: ${todosLosArchivos.length}\n`);
+logger.info(`✅ Total de archivos encontrados: ${todosLosArchivos.length}\n`);
 
 // Agrupar por vehículo
 const porVehiculo = new Map<string, ResumenArchivo[]>();
@@ -142,28 +143,28 @@ todosLosArchivos.forEach(a => {
     porVehiculo.get(a.vehiculo)!.push(a);
 });
 
-console.log('📊 VEHÍCULOS ENCONTRADOS:\n');
+logger.info('📊 VEHÍCULOS ENCONTRADOS:\n');
 porVehiculo.forEach((archivos, vehiculo) => {
-    console.log(`  ${vehiculo}: ${archivos.length} archivos`);
+    logger.info(`  ${vehiculo}: ${archivos.length} archivos`);
 
     // Contar por tipo
     const estabilidad = archivos.filter(a => a.tipo === 'ESTABILIDAD').length;
     const gps = archivos.filter(a => a.tipo === 'GPS').length;
     const rotativo = archivos.filter(a => a.tipo === 'ROTATIVO').length;
 
-    console.log(`    ESTABILIDAD: ${estabilidad}, GPS: ${gps}, ROTATIVO: ${rotativo}`);
+    logger.info(`    ESTABILIDAD: ${estabilidad}, GPS: ${gps}, ROTATIVO: ${rotativo}`);
 
     // Fechas
     const fechas = [...new Set(archivos.map(a => a.fecha))].sort();
-    console.log(`    Fechas: ${fechas.join(', ')}\n`);
+    logger.info(`    Fechas: ${fechas.join(', ')}\n`);
 });
 
 // Tabla completa de archivos
-console.log('\n' + '='.repeat(100));
-console.log('📋 TABLA COMPLETA DE ARCHIVOS\n');
+logger.info('\n' + '='.repeat(100));
+logger.info('📋 TABLA COMPLETA DE ARCHIVOS\n');
 
-console.log('VEHÍCULO'.padEnd(12) + 'FECHA'.padEnd(12) + 'TIPO'.padEnd(15) + 'TAMAÑO'.padEnd(12) + 'LÍNEAS'.padEnd(10) + 'SESIONES'.padEnd(10) + 'CALIDAD'.padEnd(10) + 'PROBLEMAS');
-console.log('-'.repeat(100));
+logger.info('VEHÍCULO'.padEnd(12) + 'FECHA'.padEnd(12) + 'TIPO'.padEnd(15) + 'TAMAÑO'.padEnd(12) + 'LÍNEAS'.padEnd(10) + 'SESIONES'.padEnd(10) + 'CALIDAD'.padEnd(10) + 'PROBLEMAS');
+logger.info('-'.repeat(100));
 
 todosLosArchivos
     .sort((a, b) => {
@@ -176,7 +177,7 @@ todosLosArchivos
         const calidad = `${a.calidadDatos}%`;
         const problemas = a.problemas.length > 0 ? a.problemas.join(', ') : '-';
 
-        console.log(
+        logger.info(
             a.vehiculo.padEnd(12) +
             a.fecha.padEnd(12) +
             a.tipo.padEnd(15) +
@@ -189,39 +190,39 @@ todosLosArchivos
     });
 
 // Estadísticas agregadas
-console.log('\n' + '='.repeat(100));
-console.log('📊 ESTADÍSTICAS AGREGADAS\n');
+logger.info('\n' + '='.repeat(100));
+logger.info('📊 ESTADÍSTICAS AGREGADAS\n');
 
 const totalEstabilidad = todosLosArchivos.filter(a => a.tipo === 'ESTABILIDAD');
 const totalGPS = todosLosArchivos.filter(a => a.tipo === 'GPS');
 const totalRotativo = todosLosArchivos.filter(a => a.tipo === 'ROTATIVO');
 
-console.log(`ARCHIVOS POR TIPO:`);
-console.log(`  ESTABILIDAD: ${totalEstabilidad.length} archivos`);
-console.log(`  GPS: ${totalGPS.length} archivos`);
-console.log(`  ROTATIVO: ${totalRotativo.length} archivos\n`);
+logger.info(`ARCHIVOS POR TIPO:`);
+logger.info(`  ESTABILIDAD: ${totalEstabilidad.length} archivos`);
+logger.info(`  GPS: ${totalGPS.length} archivos`);
+logger.info(`  ROTATIVO: ${totalRotativo.length} archivos\n`);
 
-console.log(`TAMAÑO PROMEDIO:`);
-console.log(`  ESTABILIDAD: ${(totalEstabilidad.reduce((sum, a) => sum + a.tamañoKB, 0) / totalEstabilidad.length).toFixed(2)} KB`);
-console.log(`  GPS: ${(totalGPS.reduce((sum, a) => sum + a.tamañoKB, 0) / totalGPS.length).toFixed(2)} KB`);
-console.log(`  ROTATIVO: ${(totalRotativo.reduce((sum, a) => sum + a.tamañoKB, 0) / totalRotativo.length).toFixed(2)} KB\n`);
+logger.info(`TAMAÑO PROMEDIO:`);
+logger.info(`  ESTABILIDAD: ${(totalEstabilidad.reduce((sum, a) => sum + a.tamañoKB, 0) / totalEstabilidad.length).toFixed(2)} KB`);
+logger.info(`  GPS: ${(totalGPS.reduce((sum, a) => sum + a.tamañoKB, 0) / totalGPS.length).toFixed(2)} KB`);
+logger.info(`  ROTATIVO: ${(totalRotativo.reduce((sum, a) => sum + a.tamañoKB, 0) / totalRotativo.length).toFixed(2)} KB\n`);
 
-console.log(`SESIONES PROMEDIO POR ARCHIVO:`);
-console.log(`  ESTABILIDAD: ${(totalEstabilidad.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalEstabilidad.length).toFixed(1)}`);
-console.log(`  GPS: ${(totalGPS.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalGPS.length).toFixed(1)}`);
-console.log(`  ROTATIVO: ${(totalRotativo.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalRotativo.length).toFixed(1)}\n`);
+logger.info(`SESIONES PROMEDIO POR ARCHIVO:`);
+logger.info(`  ESTABILIDAD: ${(totalEstabilidad.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalEstabilidad.length).toFixed(1)}`);
+logger.info(`  GPS: ${(totalGPS.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalGPS.length).toFixed(1)}`);
+logger.info(`  ROTATIVO: ${(totalRotativo.reduce((sum, a) => sum + a.sesionesDetectadas, 0) / totalRotativo.length).toFixed(1)}\n`);
 
-console.log(`CALIDAD PROMEDIO GPS:`);
+logger.info(`CALIDAD PROMEDIO GPS:`);
 const calidadPromedioGPS = totalGPS.reduce((sum, a) => sum + a.calidadDatos, 0) / totalGPS.length;
-console.log(`  ${calidadPromedioGPS.toFixed(2)}%\n`);
+logger.info(`  ${calidadPromedioGPS.toFixed(2)}%\n`);
 
 // Archivos con problemas
 const archivosConProblemas = todosLosArchivos.filter(a => a.problemas.length > 0);
 if (archivosConProblemas.length > 0) {
-    console.log('⚠️  ARCHIVOS CON PROBLEMAS:\n');
+    logger.info('⚠️  ARCHIVOS CON PROBLEMAS:\n');
     archivosConProblemas.forEach(a => {
-        console.log(`  ${a.vehiculo} ${a.fecha} ${a.tipo}:`);
-        a.problemas.forEach(p => console.log(`    - ${p}`));
+        logger.info(`  ${a.vehiculo} ${a.fecha} ${a.tipo}:`);
+        a.problemas.forEach(p => logger.info(`    - ${p}`));
     });
 }
 
@@ -248,6 +249,6 @@ fs.writeFileSync(
     JSON.stringify(resumenCompleto, null, 2)
 );
 
-console.log('\n' + '='.repeat(100));
-console.log('✅ ANÁLISIS COMPLETO GUARDADO EN: RESUMEN_COMPLETO_TODOS_ARCHIVOS.json\n');
+logger.info('\n' + '='.repeat(100));
+logger.info('✅ ANÁLISIS COMPLETO GUARDADO EN: RESUMEN_COMPLETO_TODOS_ARCHIVOS.json\n');
 

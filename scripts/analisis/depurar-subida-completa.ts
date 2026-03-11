@@ -13,6 +13,7 @@ import { PrismaClient } from '@prisma/client';
 import * as path from 'path';
 import * as fs from 'fs';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface SIStats {
@@ -67,7 +68,7 @@ interface ScaleErrorStats {
 }
 
 async function analizarSIEnMediciones(sessionIds: string[]): Promise<SIStats> {
-    console.log('\n📊 Analizando valores de SI en mediciones de estabilidad...');
+    logger.info('\n📊 Analizando valores de SI en mediciones de estabilidad...');
     
     const stats: SIStats = {
         total: 0,
@@ -146,7 +147,7 @@ async function analizarSIEnMediciones(sessionIds: string[]): Promise<SIStats> {
 }
 
 async function analizarEventos(sessionIds: string[]): Promise<EventStats> {
-    console.log('\n📊 Analizando eventos de estabilidad generados...');
+    logger.info('\n📊 Analizando eventos de estabilidad generados...');
     
     const eventos = await prisma.stability_events.findMany({
         where: { session_id: { in: sessionIds } },
@@ -214,7 +215,7 @@ async function analizarEventos(sessionIds: string[]): Promise<EventStats> {
 }
 
 async function analizarErroresEscala(sessionIds: string[]): Promise<ScaleErrorStats> {
-    console.log('\n📊 Analizando posibles errores de escala...');
+    logger.info('\n📊 Analizando posibles errores de escala...');
     
     const stats: ScaleErrorStats = {
         total: 0,
@@ -251,7 +252,7 @@ async function analizarErroresEscala(sessionIds: string[]): Promise<ScaleErrorSt
 }
 
 async function analizarSesionesRechazadas() {
-    console.log('\n📊 Analizando sesiones rechazadas...');
+    logger.info('\n📊 Analizando sesiones rechazadas...');
     
     // Buscar en logs recientes
     const logPath = path.join(process.cwd(), 'logs');
@@ -283,9 +284,9 @@ async function analizarSesionesRechazadas() {
 }
 
 async function main() {
-    console.log('='.repeat(80));
-    console.log('🔍 DEPURACIÓN COMPLETA DE SUBIDA');
-    console.log('='.repeat(80));
+    logger.info('='.repeat(80));
+    logger.info('🔍 DEPURACIÓN COMPLETA DE SUBIDA');
+    logger.info('='.repeat(80));
 
     try {
         // 1. Obtener sesiones recientes
@@ -301,111 +302,111 @@ async function main() {
         });
 
         const sessionIds = sesiones.map(s => s.id);
-        console.log(`\n📋 Analizando ${sessionIds.length} sesiones recientes...`);
+        logger.info(`\n📋 Analizando ${sessionIds.length} sesiones recientes...`);
 
         // 2. Analizar SI en mediciones
         const siStats = await analizarSIEnMediciones(sessionIds);
         
-        console.log('\n📊 ESTADÍSTICAS DE SI:');
-        console.log('─'.repeat(80));
-        console.log(`Total de mediciones: ${siStats.total.toLocaleString()}`);
-        console.log(`\nDistribución por rango:`);
-        console.log(`  🔴 GRAVE (SI < 0.20): ${siStats.porRango.grave.toLocaleString()} (${((siStats.porRango.grave / siStats.total) * 100).toFixed(2)}%)`);
-        console.log(`  🟠 MODERADA (0.20 ≤ SI < 0.35): ${siStats.porRango.moderada.toLocaleString()} (${((siStats.porRango.moderada / siStats.total) * 100).toFixed(2)}%)`);
-        console.log(`  🟡 LEVE (0.35 ≤ SI < 0.50): ${siStats.porRango.leve.toLocaleString()} (${((siStats.porRango.leve / siStats.total) * 100).toFixed(2)}%)`);
-        console.log(`  🟢 NORMAL (SI ≥ 0.50): ${siStats.porRango.normal.toLocaleString()} (${((siStats.porRango.normal / siStats.total) * 100).toFixed(2)}%)`);
-        console.log(`\nValores:`);
-        console.log(`  Mínimo: ${siStats.valores.min.toFixed(4)}`);
-        console.log(`  Máximo: ${siStats.valores.max.toFixed(4)}`);
-        console.log(`  Promedio: ${siStats.valores.promedio.toFixed(4)}`);
-        console.log(`  Mediana: ${siStats.valores.mediana.toFixed(4)}`);
-        console.log(`\nProblemas detectados:`);
-        console.log(`  SI negativos: ${siStats.problemas.negativos}`);
-        console.log(`  SI > 1 (posible porcentaje): ${siStats.problemas.mayoresUno}`);
-        console.log(`  SI > 100 (error grave): ${siStats.problemas.mayoresCien}`);
-        console.log(`  SI nulos: ${siStats.problemas.nulos}`);
+        logger.info('\n📊 ESTADÍSTICAS DE SI:');
+        logger.info('─'.repeat(80));
+        logger.info(`Total de mediciones: ${siStats.total.toLocaleString()}`);
+        logger.info(`\nDistribución por rango:`);
+        logger.info(`  🔴 GRAVE (SI < 0.20): ${siStats.porRango.grave.toLocaleString()} (${((siStats.porRango.grave / siStats.total) * 100).toFixed(2)}%)`);
+        logger.info(`  🟠 MODERADA (0.20 ≤ SI < 0.35): ${siStats.porRango.moderada.toLocaleString()} (${((siStats.porRango.moderada / siStats.total) * 100).toFixed(2)}%)`);
+        logger.info(`  🟡 LEVE (0.35 ≤ SI < 0.50): ${siStats.porRango.leve.toLocaleString()} (${((siStats.porRango.leve / siStats.total) * 100).toFixed(2)}%)`);
+        logger.info(`  🟢 NORMAL (SI ≥ 0.50): ${siStats.porRango.normal.toLocaleString()} (${((siStats.porRango.normal / siStats.total) * 100).toFixed(2)}%)`);
+        logger.info(`\nValores:`);
+        logger.info(`  Mínimo: ${siStats.valores.min.toFixed(4)}`);
+        logger.info(`  Máximo: ${siStats.valores.max.toFixed(4)}`);
+        logger.info(`  Promedio: ${siStats.valores.promedio.toFixed(4)}`);
+        logger.info(`  Mediana: ${siStats.valores.mediana.toFixed(4)}`);
+        logger.info(`\nProblemas detectados:`);
+        logger.info(`  SI negativos: ${siStats.problemas.negativos}`);
+        logger.info(`  SI > 1 (posible porcentaje): ${siStats.problemas.mayoresUno}`);
+        logger.info(`  SI > 100 (error grave): ${siStats.problemas.mayoresCien}`);
+        logger.info(`  SI nulos: ${siStats.problemas.nulos}`);
 
         // 3. Analizar eventos generados
         const eventStats = await analizarEventos(sessionIds);
         
-        console.log('\n📊 ESTADÍSTICAS DE EVENTOS:');
-        console.log('─'.repeat(80));
-        console.log(`Total de eventos: ${eventStats.total.toLocaleString()}`);
-        console.log(`\nPor severidad:`);
-        console.log(`  🔴 GRAVE: ${eventStats.porSeveridad.grave.toLocaleString()}`);
-        console.log(`  🟠 MODERADA: ${eventStats.porSeveridad.moderada.toLocaleString()}`);
-        console.log(`  🟡 LEVE: ${eventStats.porSeveridad.leve.toLocaleString()}`);
-        console.log(`\nPor sesión:`);
+        logger.info('\n📊 ESTADÍSTICAS DE EVENTOS:');
+        logger.info('─'.repeat(80));
+        logger.info(`Total de eventos: ${eventStats.total.toLocaleString()}`);
+        logger.info(`\nPor severidad:`);
+        logger.info(`  🔴 GRAVE: ${eventStats.porSeveridad.grave.toLocaleString()}`);
+        logger.info(`  🟠 MODERADA: ${eventStats.porSeveridad.moderada.toLocaleString()}`);
+        logger.info(`  🟡 LEVE: ${eventStats.porSeveridad.leve.toLocaleString()}`);
+        logger.info(`\nPor sesión:`);
         for (const sesion of eventStats.porSesion) {
-            console.log(`  Sesión ${sesion.sessionId.substring(0, 8)}...:`);
-            console.log(`    Total: ${sesion.total} eventos`);
-            console.log(`    GRAVE: ${sesion.grave}, MODERADA: ${sesion.moderada}, LEVE: ${sesion.leve}`);
-            console.log(`    Mediciones: ${sesion.mediciones.toLocaleString()}`);
-            console.log(`    Ratio: ${sesion.ratio.toFixed(2)}% (eventos/mediciones)`);
+            logger.info(`  Sesión ${sesion.sessionId.substring(0, 8)}...:`);
+            logger.info(`    Total: ${sesion.total} eventos`);
+            logger.info(`    GRAVE: ${sesion.grave}, MODERADA: ${sesion.moderada}, LEVE: ${sesion.leve}`);
+            logger.info(`    Mediciones: ${sesion.mediciones.toLocaleString()}`);
+            logger.info(`    Ratio: ${sesion.ratio.toFixed(2)}% (eventos/mediciones)`);
         }
 
         // 4. Analizar errores de escala
         const scaleStats = await analizarErroresEscala(sessionIds);
         
-        console.log('\n📊 ERRORES DE ESCALA:');
-        console.log('─'.repeat(80));
-        console.log(`Total de sesiones con posible error: ${scaleStats.sesionesAfectadas}`);
+        logger.info('\n📊 ERRORES DE ESCALA:');
+        logger.info('─'.repeat(80));
+        logger.info(`Total de sesiones con posible error: ${scaleStats.sesionesAfectadas}`);
         if (scaleStats.detalles.length > 0) {
-            console.log(`\nDetalles:`);
+            logger.info(`\nDetalles:`);
             for (const detalle of scaleStats.detalles) {
-                console.log(`  Sesión ${detalle.sessionId.substring(0, 8)}...:`);
-                console.log(`    az promedio: ${detalle.avgAz.toFixed(3)} m/s² (esperado: 9.81 m/s²)`);
-                console.log(`    Diferencia: ${detalle.diferencia.toFixed(3)} m/s²`);
-                console.log(`    Mediciones: ${detalle.mediciones.toLocaleString()}`);
+                logger.info(`  Sesión ${detalle.sessionId.substring(0, 8)}...:`);
+                logger.info(`    az promedio: ${detalle.avgAz.toFixed(3)} m/s² (esperado: 9.81 m/s²)`);
+                logger.info(`    Diferencia: ${detalle.diferencia.toFixed(3)} m/s²`);
+                logger.info(`    Mediciones: ${detalle.mediciones.toLocaleString()}`);
             }
         }
 
         // 5. Analizar sesiones rechazadas
         const rechazadas = await analizarSesionesRechazadas();
         
-        console.log('\n📊 SESIONES RECHAZADAS:');
-        console.log('─'.repeat(80));
-        console.log(`Total encontradas en logs: ${rechazadas.length}`);
+        logger.info('\n📊 SESIONES RECHAZADAS:');
+        logger.info('─'.repeat(80));
+        logger.info(`Total encontradas en logs: ${rechazadas.length}`);
         if (rechazadas.length > 0) {
-            console.log(`\nÚltimas 10 razones:`);
+            logger.info(`\nÚltimas 10 razones:`);
             rechazadas.slice(0, 10).forEach((r, idx) => {
-                console.log(`  ${idx + 1}. ${r.razon}`);
+                logger.info(`  ${idx + 1}. ${r.razon}`);
             });
         }
 
         // 6. Resumen y recomendaciones
-        console.log('\n' + '='.repeat(80));
-        console.log('💡 RECOMENDACIONES:');
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('💡 RECOMENDACIONES:');
+        logger.info('='.repeat(80));
         
         if (siStats.problemas.mayoresUno > 0 || siStats.problemas.mayoresCien > 0) {
-            console.log('⚠️ PROBLEMA: Valores de SI > 1 detectados');
-            console.log('   → Revisar normalización de SI en el parser');
-            console.log('   → Verificar que validateAndNormalizeSI() esté funcionando correctamente');
+            logger.info('⚠️ PROBLEMA: Valores de SI > 1 detectados');
+            logger.info('   → Revisar normalización de SI en el parser');
+            logger.info('   → Verificar que validateAndNormalizeSI() esté funcionando correctamente');
         }
 
         if (eventStats.porSesion.some(s => s.ratio > 5)) {
-            console.log('⚠️ PROBLEMA: Ratio de eventos muy alto (>5%)');
-            console.log('   → Revisar umbrales de detección (actualmente SI < 0.50)');
-            console.log('   → Considerar aumentar umbral o agregar filtros adicionales');
+            logger.info('⚠️ PROBLEMA: Ratio de eventos muy alto (>5%)');
+            logger.info('   → Revisar umbrales de detección (actualmente SI < 0.50)');
+            logger.info('   → Considerar aumentar umbral o agregar filtros adicionales');
         }
 
         if (scaleStats.sesionesAfectadas > 0) {
-            console.log('⚠️ PROBLEMA: Errores de escala detectados');
-            console.log('   → Revisar conversión de mg a m/s² en RobustStabilityParser');
-            console.log('   → Verificar que SCALE_FACTOR = 100 esté correcto');
+            logger.info('⚠️ PROBLEMA: Errores de escala detectados');
+            logger.info('   → Revisar conversión de mg a m/s² en RobustStabilityParser');
+            logger.info('   → Verificar que SCALE_FACTOR = 100 esté correcto');
         }
 
         if (siStats.porRango.normal < siStats.total * 0.5) {
-            console.log('⚠️ PROBLEMA: Menos del 50% de mediciones tienen SI normal (≥0.50)');
-            console.log('   → Esto explicaría por qué hay tantos eventos');
-            console.log('   → Revisar si los valores de SI están correctamente normalizados');
+            logger.info('⚠️ PROBLEMA: Menos del 50% de mediciones tienen SI normal (≥0.50)');
+            logger.info('   → Esto explicaría por qué hay tantos eventos');
+            logger.info('   → Revisar si los valores de SI están correctamente normalizados');
         }
 
-        console.log('\n' + '='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
 
     } catch (error: any) {
-        console.error('❌ Error en análisis:', error);
+        logger.error('❌ Error en análisis:', error);
     } finally {
         await prisma.$disconnect();
     }

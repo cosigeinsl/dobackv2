@@ -1,4 +1,4 @@
-﻿/**
+/**
  * audit-ui-playwright.js
  * AutomatizaciÃ³n de validaciÃ³n UI del Dashboard StabilSafe V3 usando Playwright
  * 
@@ -13,6 +13,7 @@
 const { chromium } = require('playwright');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // =============================================================================
 // CONFIGURACIÃ“N
@@ -54,7 +55,7 @@ function log(message, level = 'INFO') {
         'ERROR': '\x1b[31m',
         'RESET': '\x1b[0m'
     };
-    console.log(`${colors[level]}[${timestamp}] [${level}] ${message}${colors.RESET}`);
+    logger.info(`${colors[level]}[${timestamp}] [${level}] ${message}${colors.RESET}`);
 }
 
 function ensureDirectoryExists(dirPath) {
@@ -439,25 +440,25 @@ function generateReport(results) {
     log(`Report saved: ${reportPath}`, 'SUCCESS');
     
     // Mostrar resumen en consola
-    console.log('\n========================================');
-    console.log('  UI AUDIT SUMMARY');
-    console.log('========================================\n');
-    console.log(`Total Tests: ${report.summary.totalTests}`);
-    console.log(`Passed:      ${report.summary.passed} âœ…`);
-    console.log(`Failed:      ${report.summary.failed} âŒ`);
-    console.log(`Success Rate: ${report.summary.successRate}%\n`);
+    logger.info('\n========================================');
+    logger.info('  UI AUDIT SUMMARY');
+    logger.info('========================================\n');
+    logger.info(`Total Tests: ${report.summary.totalTests}`);
+    logger.info(`Passed:      ${report.summary.passed} âœ…`);
+    logger.info(`Failed:      ${report.summary.failed} âŒ`);
+    logger.info(`Success Rate: ${report.summary.successRate}%\n`);
     
     if (results.consoleErrors.length > 0) {
-        console.log(`âš ï¸  Console Errors Found: ${results.consoleErrors.length}`);
+        logger.info(`âš ï¸  Console Errors Found: ${results.consoleErrors.length}`);
         results.consoleErrors.slice(0, 5).forEach(err => {
-            console.log(`   - ${err}`);
+            logger.info(`   - ${err}`);
         });
         if (results.consoleErrors.length > 5) {
-            console.log(`   ... and ${results.consoleErrors.length - 5} more`);
+            logger.info(`   ... and ${results.consoleErrors.length - 5} more`);
         }
     }
     
-    console.log('\n========================================\n');
+    logger.info('\n========================================\n');
 }
 
 // =============================================================================
@@ -514,7 +515,7 @@ async function main() {
         log('UI audit completed', 'SUCCESS');
     } catch (error) {
         log(`Audit failed with error: ${error.message}`, 'ERROR');
-        console.error(error);
+        logger.error(error);
     } finally {
         await browser.close();
     }
@@ -523,7 +524,7 @@ async function main() {
 // Ejecutar si es llamado directamente
 if (require.main === module) {
     main().catch(error => {
-        console.error('Fatal error:', error);
+        logger.error('Fatal error:', error);
         process.exit(1);
     });
 }

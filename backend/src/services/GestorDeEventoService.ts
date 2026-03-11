@@ -392,8 +392,9 @@ export class GestorDeEventoService {
                 isPredefined: eventoData.isPredefined,
                 autoEvaluate: eventoData.autoEvaluate,
                 logicOperator: eventoData.logicOperator,
-                createdBy: { connect: { id: cleanData.createdById } },
-                organization: { connect: { id: cleanData.organizationId } }
+                createdById: cleanData.createdById,
+                organizationId: cleanData.organizationId,
+                updatedAt: new Date()
             };
 
             const evento = await prisma.gestorDeEvento.create({
@@ -536,33 +537,36 @@ export class GestorDeEventoService {
         try {
             const where: { id: string; organizationId?: string } = { id };
             if (organizationId) where.organizationId = organizationId;
-            if (data.vehicles) {
+            if (data.vehicles || data.vehiculos) {
                 await prisma.gestorDeEventoVehicle.deleteMany({
                     where: { gestorDeEventoId: id }
                 });
             }
 
+            const name = data.name ?? data.nombre;
+            const description = data.description ?? data.descripcion;
+            const updatePayload: any = { updatedAt: new Date() };
+            if (name !== undefined) updatePayload.name = name;
+            if (description !== undefined) updatePayload.description = description;
+            if (data.type !== undefined) updatePayload.type = data.type;
+            if (data.status !== undefined) updatePayload.status = data.status;
+            if (data.isPredefined !== undefined) updatePayload.isPredefined = data.isPredefined;
+            if (data.autoEvaluate !== undefined) updatePayload.autoEvaluate = data.autoEvaluate;
+            if (data.logicOperator !== undefined) updatePayload.logicOperator = data.logicOperator;
+
+            const vehicles = data.vehicles ?? data.vehiculos;
+            if (Array.isArray(vehicles) && vehicles.length > 0) {
+                updatePayload.GestorDeEventoVehicle = {
+                    create: vehicles.map((vehicleId: string) => ({
+                        Vehicle: { connect: { id: vehicleId } },
+                        updatedAt: new Date()
+                    }))
+                };
+            }
+
             const evento = await prisma.gestorDeEvento.update({
                 where,
-                data: {
-                    name: data.name,
-                    description: data.description,
-                    type: data.type,
-                    status: data.status,
-                    isPredefined: data.isPredefined,
-                    autoEvaluate: data.autoEvaluate,
-                    logicOperator: data.logicOperator,
-                    ...(data.vehicles?.length
-                        ? {
-                              GestorDeEventoVehicle: {
-                                  create: data.vehicles.map((vehicleId: string) => ({
-                                      Vehicle: { connect: { id: vehicleId } },
-                                      updatedAt: new Date()
-                                  }))
-                              }
-                          }
-                        : {})
-                },
+                data: updatePayload,
                 include: {
                     EventCondition: true,
                     GestorDeEventoVehicle: true,

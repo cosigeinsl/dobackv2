@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('./utils/logger');
 
 // Directorio del backend
 const backendDir = path.join(__dirname, '..', 'backend', 'src');
@@ -21,13 +22,13 @@ function processFile(filePath) {
         // Solo escribir si hubo cambios
         if (newContent !== originalContent) {
             fs.writeFileSync(filePath, newContent, 'utf8');
-            console.log(`✅ Corregido: ${filePath}`);
+            logger.info(`✅ Corregido: ${filePath}`);
             return true;
         }
         
         return false;
     } catch (error) {
-        console.error(`❌ Error procesando ${filePath}:`, error.message);
+        logger.error(`❌ Error procesando ${filePath}:`, error.message);
         return false;
     }
 }
@@ -56,27 +57,27 @@ function processDirectory(dir) {
             }
         }
     } catch (error) {
-        console.error(`❌ Error accediendo al directorio ${dir}:`, error.message);
+        logger.error(`❌ Error accediendo al directorio ${dir}:`, error.message);
     }
     
     return { totalFiles, modifiedFiles };
 }
 
 // Ejecutar el script
-console.log('🔧 CORRIGIENDO REFERENCIAS A TABLA DE EVENTOS DE ESTABILIDAD');
-console.log('============================================================\n');
+logger.info('🔧 CORRIGIENDO REFERENCIAS A TABLA DE EVENTOS DE ESTABILIDAD');
+logger.info('============================================================\n');
 
-console.log(`📁 Procesando directorio: ${backendDir}`);
+logger.info(`📁 Procesando directorio: ${backendDir}`);
 
 const result = processDirectory(backendDir);
 
-console.log('\n📊 RESUMEN:');
-console.log(`   Total de archivos .ts procesados: ${result.totalFiles}`);
-console.log(`   Archivos modificados: ${result.modifiedFiles}`);
+logger.info('\n📊 RESUMEN:');
+logger.info(`   Total de archivos .ts procesados: ${result.totalFiles}`);
+logger.info(`   Archivos modificados: ${result.modifiedFiles}`);
 
 if (result.modifiedFiles > 0) {
-    console.log('\n✅ Corrección completada exitosamente');
-    console.log('💡 Reinicia el backend para aplicar los cambios');
+    logger.info('\n✅ Corrección completada exitosamente');
+    logger.info('💡 Reinicia el backend para aplicar los cambios');
 } else {
-    console.log('\n⚠️ No se encontraron archivos que necesiten corrección');
+    logger.info('\n⚠️ No se encontraron archivos que necesiten corrección');
 }

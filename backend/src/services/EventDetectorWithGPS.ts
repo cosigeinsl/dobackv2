@@ -287,8 +287,10 @@ function detectarTiposEvento(
         tipos.push('RIESGO_VUELCO');
     }
 
-    // ✅ ZONA INESTABLE (alta variación en gz)
-    if (Math.abs(muestra.gz) > 1000) {
+    // ✅ ZONA INESTABLE (alta variación/velocidad angular en gz)
+    // Umbral corregido: gz en °/s (parser divide por 100). Legacy eventDetector usa maxVariacionGz > 50 °/s.
+    // |gz| > 50 °/s indica rotación rápida en yaw (terreno irregular, vibraciones).
+    if (Math.abs(muestra.gz) > 50) {
         tipos.push('ZONA_INESTABLE');
     }
 

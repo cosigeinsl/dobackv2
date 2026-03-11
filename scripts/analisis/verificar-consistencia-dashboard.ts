@@ -7,6 +7,7 @@
 
 import { PrismaClient, Prisma } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // ============================================================================
@@ -580,19 +581,19 @@ function compareMetrics(
 // ============================================================================
 
 async function runConsistencyCheck() {
-    console.log('═'.repeat(80));
-    console.log('VERIFICACIÓN DE CONSISTENCIA: KPIs vs Daily Summary');
-    console.log('═'.repeat(80));
-    console.log('');
+    logger.info('═'.repeat(80));
+    logger.info('VERIFICACIÓN DE CONSISTENCIA: KPIs vs Daily Summary');
+    logger.info('═'.repeat(80));
+    logger.info('');
 
     try {
         // 1. Obtener organización
         const org = await getOrganization();
         if (!org) {
-            console.error('❌ No se encontró ninguna organización');
+            logger.error('❌ No se encontró ninguna organización');
             return;
         }
-        console.log(`📍 Organización: ${org.name} (${org.id})`);
+        logger.info(`📍 Organización: ${org.name} (${org.id})`);
 
         // 2. Definir rango de fechas (últimos 90 días para encontrar datos)
         const dateTo = new Date();
@@ -601,8 +602,8 @@ async function runConsistencyCheck() {
         dateFrom.setDate(dateFrom.getDate() - 90);
         dateFrom.setHours(0, 0, 0, 0);
 
-        console.log(`📅 Rango: ${dateFrom.toISOString().split('T')[0]} a ${dateTo.toISOString().split('T')[0]}`);
-        console.log('');
+        logger.info(`📅 Rango: ${dateFrom.toISOString().split('T')[0]} a ${dateTo.toISOString().split('T')[0]}`);
+        logger.info('');
 
         // 3. Obtener sesiones usando query raw para evitar problemas de schema
         const sessionsRaw = await prisma.$queryRaw<Array<{
@@ -625,15 +626,15 @@ async function runConsistencyCheck() {
         `;
 
         if (sessionsRaw.length === 0) {
-            console.log('⚠️ No hay sesiones en el rango de fechas especificado');
+            logger.info('⚠️ No hay sesiones en el rango de fechas especificado');
             return;
         }
 
-        console.log(`📊 Sesiones encontradas: ${sessionsRaw.length}`);
+        logger.info(`📊 Sesiones encontradas: ${sessionsRaw.length}`);
         const sessionIds = sessionsRaw.map(s => s.id);
 
         // 4. Calcular métricas estilo KPIs
-        console.log('\n🔄 Calculando métricas estilo KPIs...');
+        logger.info('\n🔄 Calculando métricas estilo KPIs...');
         const kpiMetrics = await calculateKPIStyleMetrics({
             organizationId: org.id,
             sessionIds,
@@ -642,7 +643,7 @@ async function runConsistencyCheck() {
         });
 
         // 5. Calcular métricas estilo Daily-Summary
-        console.log('🔄 Calculando métricas estilo Daily-Summary...');
+        logger.info('🔄 Calculando métricas estilo Daily-Summary...');
         const dailyMetrics = await calculateDailySummaryStyleMetrics({
             organizationId: org.id,
             sessionIds,
@@ -650,9 +651,9 @@ async function runConsistencyCheck() {
         });
 
         // 6. Comparar métricas
-        console.log('\n' + '─'.repeat(80));
-        console.log('RESULTADOS DE COMPARACIÓN');
-        console.log('─'.repeat(80));
+        logger.info('\n' + '─'.repeat(80));
+        logger.info('RESULTADOS DE COMPARACIÓN');
+        logger.info('─'.repeat(80));
 
         const results = compareMetrics(kpiMetrics, dailyMetrics);
 
@@ -664,104 +665,104 @@ async function runConsistencyCheck() {
         };
 
         for (const result of results) {
-            console.log(`\n${statusIcons[result.status]} ${result.metric}`);
-            console.log(`   KPIs:          ${result.kpisValue}`);
-            console.log(`   Daily-Summary: ${result.dailySummaryValue}`);
-            console.log(`   Diferencia:    ${result.difference} (${result.percentDiff}%)`);
+            logger.info(`\n${statusIcons[result.status]} ${result.metric}`);
+            logger.info(`   KPIs:          ${result.kpisValue}`);
+            logger.info(`   Daily-Summary: ${result.dailySummaryValue}`);
+            logger.info(`   Diferencia:    ${result.difference} (${result.percentDiff}%)`);
             if (result.notes) {
-                console.log(`   📝 ${result.notes}`);
+                logger.info(`   📝 ${result.notes}`);
             }
         }
 
         // 7. Resumen
-        console.log('\n' + '═'.repeat(80));
-        console.log('RESUMEN');
-        console.log('═'.repeat(80));
+        logger.info('\n' + '═'.repeat(80));
+        logger.info('RESUMEN');
+        logger.info('═'.repeat(80));
 
         const okCount = results.filter(r => r.status === 'OK').length;
         const warningCount = results.filter(r => r.status === 'WARNING').length;
         const errorCount = results.filter(r => r.status === 'ERROR').length;
 
-        console.log(`✅ OK:       ${okCount}`);
-        console.log(`⚠️ WARNING:  ${warningCount}`);
-        console.log(`❌ ERROR:    ${errorCount}`);
+        logger.info(`✅ OK:       ${okCount}`);
+        logger.info(`⚠️ WARNING:  ${warningCount}`);
+        logger.info(`❌ ERROR:    ${errorCount}`);
 
         // 8. Mostrar detalles de métricas KPI
-        console.log('\n' + '─'.repeat(80));
-        console.log('DETALLE MÉTRICAS KPIs');
-        console.log('─'.repeat(80));
-        console.log(`  km_total:                    ${kpiMetrics.km_total} km`);
-        console.log(`  driving_hours:               ${kpiMetrics.driving_hours} h (${formatDuration(kpiMetrics.driving_hours_seconds)})`);
-        console.log(`  average_speed:               ${kpiMetrics.average_speed} km/h`);
-        console.log(`  rotativo_on_seconds:         ${kpiMetrics.rotativo_on_seconds} s (${formatDuration(kpiMetrics.rotativo_on_seconds)})`);
-        console.log(`  rotativo_on_percentage:      ${kpiMetrics.rotativo_on_percentage}%`);
-        console.log(`  emergency_departures:        ${kpiMetrics.emergency_departures}`);
-        console.log(`  stability_total:             ${kpiMetrics.stability_total} (C:${kpiMetrics.stability_critical}, M:${kpiMetrics.stability_moderate}, L:${kpiMetrics.stability_light})`);
-        console.log(`  states_clave0 (Taller):      ${formatDuration(kpiMetrics.states_clave0_seconds)}`);
-        console.log(`  states_clave1 (Parque):      ${formatDuration(kpiMetrics.states_clave1_seconds)}`);
-        console.log(`  states_clave2 (Emergencia):  ${formatDuration(kpiMetrics.states_clave2_seconds)}`);
-        console.log(`  states_clave3 (Siniestro):   ${formatDuration(kpiMetrics.states_clave3_seconds)}`);
-        console.log(`  states_clave5 (Sin Rotat.):  ${formatDuration(kpiMetrics.states_clave5_seconds)}`);
-        console.log(`  time_outside_station:        ${formatDuration(kpiMetrics.time_outside_station_seconds)}`);
+        logger.info('\n' + '─'.repeat(80));
+        logger.info('DETALLE MÉTRICAS KPIs');
+        logger.info('─'.repeat(80));
+        logger.info(`  km_total:                    ${kpiMetrics.km_total} km`);
+        logger.info(`  driving_hours:               ${kpiMetrics.driving_hours} h (${formatDuration(kpiMetrics.driving_hours_seconds)})`);
+        logger.info(`  average_speed:               ${kpiMetrics.average_speed} km/h`);
+        logger.info(`  rotativo_on_seconds:         ${kpiMetrics.rotativo_on_seconds} s (${formatDuration(kpiMetrics.rotativo_on_seconds)})`);
+        logger.info(`  rotativo_on_percentage:      ${kpiMetrics.rotativo_on_percentage}%`);
+        logger.info(`  emergency_departures:        ${kpiMetrics.emergency_departures}`);
+        logger.info(`  stability_total:             ${kpiMetrics.stability_total} (C:${kpiMetrics.stability_critical}, M:${kpiMetrics.stability_moderate}, L:${kpiMetrics.stability_light})`);
+        logger.info(`  states_clave0 (Taller):      ${formatDuration(kpiMetrics.states_clave0_seconds)}`);
+        logger.info(`  states_clave1 (Parque):      ${formatDuration(kpiMetrics.states_clave1_seconds)}`);
+        logger.info(`  states_clave2 (Emergencia):  ${formatDuration(kpiMetrics.states_clave2_seconds)}`);
+        logger.info(`  states_clave3 (Siniestro):   ${formatDuration(kpiMetrics.states_clave3_seconds)}`);
+        logger.info(`  states_clave5 (Sin Rotat.):  ${formatDuration(kpiMetrics.states_clave5_seconds)}`);
+        logger.info(`  time_outside_station:        ${formatDuration(kpiMetrics.time_outside_station_seconds)}`);
 
         // 9. Mostrar detalles de métricas Daily-Summary
-        console.log('\n' + '─'.repeat(80));
-        console.log('DETALLE MÉTRICAS DAILY-SUMMARY');
-        console.log('─'.repeat(80));
-        console.log(`  totalDistanceKm:             ${dailyMetrics.totalDistanceKm} km`);
-        console.log(`  totalDurationSeconds:        ${dailyMetrics.totalDurationSeconds} s (${formatDuration(dailyMetrics.totalDurationSeconds)})`);
-        console.log(`  avgSpeed:                    ${dailyMetrics.avgSpeed} km/h`);
-        console.log(`  maxSpeed:                    ${dailyMetrics.maxSpeed} km/h`);
-        console.log(`  totalEvents:                 ${dailyMetrics.totalEvents}`);
-        console.log(`  severity:                    G:${dailyMetrics.severity_grave}, M:${dailyMetrics.severity_moderada}, L:${dailyMetrics.severity_leve}`);
+        logger.info('\n' + '─'.repeat(80));
+        logger.info('DETALLE MÉTRICAS DAILY-SUMMARY');
+        logger.info('─'.repeat(80));
+        logger.info(`  totalDistanceKm:             ${dailyMetrics.totalDistanceKm} km`);
+        logger.info(`  totalDurationSeconds:        ${dailyMetrics.totalDurationSeconds} s (${formatDuration(dailyMetrics.totalDurationSeconds)})`);
+        logger.info(`  avgSpeed:                    ${dailyMetrics.avgSpeed} km/h`);
+        logger.info(`  maxSpeed:                    ${dailyMetrics.maxSpeed} km/h`);
+        logger.info(`  totalEvents:                 ${dailyMetrics.totalEvents}`);
+        logger.info(`  severity:                    G:${dailyMetrics.severity_grave}, M:${dailyMetrics.severity_moderada}, L:${dailyMetrics.severity_leve}`);
 
         // 10. Identificar problemas principales
         if (errorCount > 0 || warningCount > 0) {
-            console.log('\n' + '═'.repeat(80));
-            console.log('🔧 PROBLEMAS IDENTIFICADOS Y SOLUCIONES');
-            console.log('═'.repeat(80));
+            logger.info('\n' + '═'.repeat(80));
+            logger.info('🔧 PROBLEMAS IDENTIFICADOS Y SOLUCIONES');
+            logger.info('═'.repeat(80));
 
             const distanceResult = results.find(r => r.metric === 'Distancia (km)');
             if (distanceResult && distanceResult.status !== 'OK') {
-                console.log('\n❌ INCONSISTENCIA EN DISTANCIA:');
-                console.log('   Causa: KPIs usa GPS con smoothing, Daily-Summary prioriza matchedDistance');
-                console.log('   Solución: Unificar cálculo de distancia usando la misma fuente');
+                logger.info('\n❌ INCONSISTENCIA EN DISTANCIA:');
+                logger.info('   Causa: KPIs usa GPS con smoothing, Daily-Summary prioriza matchedDistance');
+                logger.info('   Solución: Unificar cálculo de distancia usando la misma fuente');
             }
 
             const durationResult = results.find(r => r.metric === 'Duración (segundos)');
             if (durationResult && durationResult.status !== 'OK') {
-                console.log('\n❌ INCONSISTENCIA EN DURACIÓN:');
-                console.log('   Causa: KPIs usa tiempo fuera de parque (claves 2+3+5), Daily-Summary usa endTime - startTime');
-                console.log('   Solución: Definir qué significa "tiempo de operación" y usar la misma definición');
+                logger.info('\n❌ INCONSISTENCIA EN DURACIÓN:');
+                logger.info('   Causa: KPIs usa tiempo fuera de parque (claves 2+3+5), Daily-Summary usa endTime - startTime');
+                logger.info('   Solución: Definir qué significa "tiempo de operación" y usar la misma definición');
             }
 
             const speedResult = results.find(r => r.metric === 'Velocidad Promedio (km/h)');
             if (speedResult && speedResult.status !== 'OK') {
-                console.log('\n❌ INCONSISTENCIA EN VELOCIDAD PROMEDIO:');
-                console.log('   Causa: Derivada de diferencias en distancia y duración');
-                console.log('   Solución: Unificar cálculos de distancia y duración');
+                logger.info('\n❌ INCONSISTENCIA EN VELOCIDAD PROMEDIO:');
+                logger.info('   Causa: Derivada de diferencias en distancia y duración');
+                logger.info('   Solución: Unificar cálculos de distancia y duración');
             }
 
             const eventsResult = results.find(r => r.metric === 'Total Eventos Estabilidad');
             if (eventsResult && eventsResult.status !== 'OK') {
-                console.log('\n❌ INCONSISTENCIA EN EVENTOS:');
-                console.log('   Causa: Diferente lógica de clasificación por severidad');
-                console.log('   Solución: Centralizar clasificación de severidad en un servicio único');
+                logger.info('\n❌ INCONSISTENCIA EN EVENTOS:');
+                logger.info('   Causa: Diferente lógica de clasificación por severidad');
+                logger.info('   Solución: Centralizar clasificación de severidad en un servicio único');
             }
         }
 
-        console.log('\n' + '═'.repeat(80));
-        console.log('FIN DE VERIFICACIÓN');
-        console.log('═'.repeat(80));
+        logger.info('\n' + '═'.repeat(80));
+        logger.info('FIN DE VERIFICACIÓN');
+        logger.info('═'.repeat(80));
 
     } catch (error: any) {
-        console.error('❌ Error en verificación:', error.message);
-        console.error(error.stack);
+        logger.error('❌ Error en verificación:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }
 }
 
 // Ejecutar
-runConsistencyCheck().catch(console.error);
+runConsistencyCheck().catch(logger.error);
 

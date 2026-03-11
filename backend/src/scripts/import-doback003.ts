@@ -1,18 +1,5 @@
 import { prisma } from '../lib/prisma';
-
-
-
-
-
-// Función simple de logger para consola
-const logger = {
-    info: (message: string, meta?: any) => {
-        console.log(`INFO: ${message}`, meta ? JSON.stringify(meta) : '');
-    },
-    error: (message: string, meta?: any) => {
-        console.error(`ERROR: ${message}`, meta ? JSON.stringify(meta) : '');
-    }
-};
+import { logger } from '../utils/logger';
 
 // Función para generar datos sintéticos de sensores
 function generateSensorData(index: number) {
@@ -202,7 +189,6 @@ async function importDoback003Data() {
         logger.info('Proceso de generación de datos completado con éxito.');
     } catch (error) {
         logger.error('Error durante la generación de datos:', error);
-        console.error(error);
     } finally {
         await prisma.$disconnect();
     }
@@ -217,7 +203,6 @@ if (require.main === module) {
         })
         .catch((error) => {
             logger.error('Error en script principal:', error);
-            console.error(error);
             process.exit(1);
         });
 }

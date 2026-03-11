@@ -10,6 +10,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -20,8 +21,8 @@ const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
 async function debugPorcentajeRotativo() {
-    console.log('\n🔬 DEBUG: PORCENTAJE ROTATIVO');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔬 DEBUG: PORCENTAJE ROTATIVO');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // 1. Obtener sesiones del vehículo en el período
     const sessions = await prisma.session.findMany({
@@ -36,10 +37,10 @@ async function debugPorcentajeRotativo() {
     });
 
     const sessionIds = sessions.map(s => s.id);
-    console.log(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
+    logger.info(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
 
     if (sessionIds.length === 0) {
-        console.log('❌ No se encontraron sesiones');
+        logger.info('❌ No se encontraron sesiones');
         return;
     }
 
@@ -55,7 +56,7 @@ async function debugPorcentajeRotativo() {
         }
     });
 
-    console.log(`📊 Segmentos operacionales: ${segmentos.length}\n`);
+    logger.info(`📊 Segmentos operacionales: ${segmentos.length}\n`);
 
     // 3. Calcular duraciones por clave
     const durations: Record<number, number> = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
@@ -70,33 +71,33 @@ async function debugPorcentajeRotativo() {
         }
     });
 
-    console.log('📊 DURACIONES POR CLAVE:');
-    console.log(`   Clave 0 (Taller): ${formatearTiempo(durations[0])}`);
-    console.log(`   Clave 1 (Parque): ${formatearTiempo(durations[1])}`);
-    console.log(`   Clave 2 (Emergencia): ${formatearTiempo(durations[2])}`);
-    console.log(`   Clave 3 (Incendio): ${formatearTiempo(durations[3])}`);
-    console.log(`   Clave 5 (Regreso): ${formatearTiempo(durations[5])}`);
-    console.log('');
+    logger.info('📊 DURACIONES POR CLAVE:');
+    logger.info(`   Clave 0 (Taller): ${formatearTiempo(durations[0])}`);
+    logger.info(`   Clave 1 (Parque): ${formatearTiempo(durations[1])}`);
+    logger.info(`   Clave 2 (Emergencia): ${formatearTiempo(durations[2])}`);
+    logger.info(`   Clave 3 (Incendio): ${formatearTiempo(durations[3])}`);
+    logger.info(`   Clave 5 (Regreso): ${formatearTiempo(durations[5])}`);
+    logger.info('');
 
     // 4. Calcular tiempo fuera de parque y rotativo
     const tiempoFueraParque = durations[2] + durations[3] + durations[5];
     const rotativoSeconds = durations[2] + durations[3];
     const rotativoPercentage = tiempoFueraParque > 0 ? (rotativoSeconds / tiempoFueraParque) * 100 : 0;
 
-    console.log('📊 CÁLCULO DE PORCENTAJE ROTATIVO:');
-    console.log(`   Tiempo fuera de parque (claves 2+3+5): ${formatearTiempo(tiempoFueraParque)}`);
-    console.log(`   Rotativo ON (claves 2+3): ${formatearTiempo(rotativoSeconds)}`);
-    console.log(`   Rotativo OFF (clave 5): ${formatearTiempo(durations[5])}`);
-    console.log(`   Porcentaje rotativo: ${rotativoPercentage.toFixed(2)}%`);
-    console.log('');
+    logger.info('📊 CÁLCULO DE PORCENTAJE ROTATIVO:');
+    logger.info(`   Tiempo fuera de parque (claves 2+3+5): ${formatearTiempo(tiempoFueraParque)}`);
+    logger.info(`   Rotativo ON (claves 2+3): ${formatearTiempo(rotativoSeconds)}`);
+    logger.info(`   Rotativo OFF (clave 5): ${formatearTiempo(durations[5])}`);
+    logger.info(`   Porcentaje rotativo: ${rotativoPercentage.toFixed(2)}%`);
+    logger.info('');
 
     // 5. Verificar si hay problema con clave 5
     const porcentajeClave5 = tiempoFueraParque > 0 ? (durations[5] / tiempoFueraParque) * 100 : 0;
-    console.log('📊 ANÁLISIS:');
-    console.log(`   Clave 2: ${(durations[2] / tiempoFueraParque * 100).toFixed(2)}% del tiempo fuera de parque`);
-    console.log(`   Clave 3: ${(durations[3] / tiempoFueraParque * 100).toFixed(2)}% del tiempo fuera de parque`);
-    console.log(`   Clave 5: ${porcentajeClave5.toFixed(2)}% del tiempo fuera de parque`);
-    console.log('');
+    logger.info('📊 ANÁLISIS:');
+    logger.info(`   Clave 2: ${(durations[2] / tiempoFueraParque * 100).toFixed(2)}% del tiempo fuera de parque`);
+    logger.info(`   Clave 3: ${(durations[3] / tiempoFueraParque * 100).toFixed(2)}% del tiempo fuera de parque`);
+    logger.info(`   Clave 5: ${porcentajeClave5.toFixed(2)}% del tiempo fuera de parque`);
+    logger.info('');
 
     // 6. Verificar datos de rotativo directamente
     const rotativoData = await prisma.rotativoMeasurement.findMany({
@@ -108,22 +109,22 @@ async function debugPorcentajeRotativo() {
     const totalMuestras = muestrasON + muestrasOFF;
     const porcentajeRotativoMuestras = totalMuestras > 0 ? (muestrasON / totalMuestras) * 100 : 0;
 
-    console.log('📊 DATOS ROTATIVO DIRECTOS:');
-    console.log(`   Total muestras: ${totalMuestras.toLocaleString()}`);
-    console.log(`   Muestras ON: ${muestrasON.toLocaleString()} (${porcentajeRotativoMuestras.toFixed(2)}%)`);
-    console.log(`   Muestras OFF: ${muestrasOFF.toLocaleString()} (${(100 - porcentajeRotativoMuestras).toFixed(2)}%)`);
-    console.log('');
+    logger.info('📊 DATOS ROTATIVO DIRECTOS:');
+    logger.info(`   Total muestras: ${totalMuestras.toLocaleString()}`);
+    logger.info(`   Muestras ON: ${muestrasON.toLocaleString()} (${porcentajeRotativoMuestras.toFixed(2)}%)`);
+    logger.info(`   Muestras OFF: ${muestrasOFF.toLocaleString()} (${(100 - porcentajeRotativoMuestras).toFixed(2)}%)`);
+    logger.info('');
 
     // 7. Comparar
-    console.log('📊 COMPARACIÓN:');
-    console.log(`   Porcentaje desde segmentos: ${rotativoPercentage.toFixed(2)}%`);
-    console.log(`   Porcentaje desde muestras: ${porcentajeRotativoMuestras.toFixed(2)}%`);
-    console.log(`   Diferencia: ${Math.abs(rotativoPercentage - porcentajeRotativoMuestras).toFixed(2)} puntos porcentuales`);
-    console.log('');
+    logger.info('📊 COMPARACIÓN:');
+    logger.info(`   Porcentaje desde segmentos: ${rotativoPercentage.toFixed(2)}%`);
+    logger.info(`   Porcentaje desde muestras: ${porcentajeRotativoMuestras.toFixed(2)}%`);
+    logger.info(`   Diferencia: ${Math.abs(rotativoPercentage - porcentajeRotativoMuestras).toFixed(2)} puntos porcentuales`);
+    logger.info('');
 
     if (Math.abs(rotativoPercentage - porcentajeRotativoMuestras) > 5) {
-        console.log('⚠️ HAY DISCREPANCIA ENTRE SEGMENTOS Y MUESTRAS ROTATIVO');
-        console.log('   Esto puede indicar que los segmentos no reflejan correctamente el estado del rotativo');
+        logger.info('⚠️ HAY DISCREPANCIA ENTRE SEGMENTOS Y MUESTRAS ROTATIVO');
+        logger.info('   Esto puede indicar que los segmentos no reflejan correctamente el estado del rotativo');
     }
 }
 
@@ -149,9 +150,9 @@ async function main() {
     try {
         await debugPorcentajeRotativo();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

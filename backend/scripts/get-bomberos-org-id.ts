@@ -1,4 +1,5 @@
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -14,16 +15,16 @@ async function getBomberosOrgId() {
         });
 
         if (organization) {
-            console.log('✅ Organización encontrada:');
-            console.log(`   ID: ${organization.id}`);
-            console.log(`   Nombre: ${organization.name}`);
-            console.log(`\n📋 Para usar en el código:`);
-            console.log(`   const BOMBEROS_MADRID_ORG_ID = '${organization.id}';`);
+            logger.info('✅ Organización encontrada:');
+            logger.info(`   ID: ${organization.id}`);
+            logger.info(`   Nombre: ${organization.name}`);
+            logger.info(`\n📋 Para usar en el código:`);
+            logger.info(`   const BOMBEROS_MADRID_ORG_ID = '${organization.id}';`);
         } else {
-            console.log('❌ No se encontró la organización de Bomberos Madrid');
+            logger.info('❌ No se encontró la organización de Bomberos Madrid');
         }
     } catch (error) {
-        console.error('Error:', error);
+        logger.error('Error:', error);
     } finally {
         await prisma.$disconnect();
     }

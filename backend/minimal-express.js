@@ -1,6 +1,6 @@
 // Servidor Express mínimo
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
-
 // Crear aplicación Express
 const app = express();
 
@@ -24,5 +24,5 @@ const PORT = 9998;
 
 // Iniciar servidor
 app.listen(PORT, () => {
-  console.log(`Express minimal server running at http://localhost:${PORT}/`);
+  logger.info(`Express minimal server running at http://localhost:${PORT}/`);
 }); 

@@ -5,6 +5,7 @@
  */
 
 const https = require('https');
+const { logger } = require('../utils/logger');
 
 const GOOGLE_MAPS_API_KEY = 'AIzaSyCVVP_Qq-05sob_vPGWagkldD_bgVaxHiU';
 
@@ -19,7 +20,7 @@ const colors = {
 };
 
 function print(message, color = colors.reset) {
-    console.log(color + message + colors.reset);
+    logger.info(color + message + colors.reset);
 }
 
 function makeRequest(url) {
@@ -161,7 +162,7 @@ async function testRoadsAPI() {
 }
 
 testRoadsAPI().catch(error => {
-    console.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
+    logger.error(colors.red + '\n❌ Error fatal: ' + error.message + colors.reset + '\n');
     process.exit(1);
 });
 

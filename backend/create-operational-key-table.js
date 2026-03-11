@@ -1,8 +1,8 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function main() {
-    console.log('Creando tabla OperationalKey...\n');
+    logger.info('Creando tabla OperationalKey...\n');
     
     try {
         await prisma.$connect();
@@ -34,7 +34,7 @@ async function main() {
             )
         `;
         
-        console.log('✅ Tabla OperationalKey creada exitosamente\n');
+        logger.info('✅ Tabla OperationalKey creada exitosamente\n');
         
         // Crear índices
         await prisma.$executeRaw`
@@ -62,11 +62,11 @@ async function main() {
             ON "OperationalKey"("keyTypeName")
         `;
         
-        console.log('✅ Índices creados exitosamente\n');
-        console.log('🎉 Tabla OperationalKey lista para usar\n');
+        logger.info('✅ Índices creados exitosamente\n');
+        logger.info('🎉 Tabla OperationalKey lista para usar\n');
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -76,7 +76,7 @@ async function main() {
 main()
     .then(() => process.exit(0))
     .catch((error) => {
-        console.error(error);
+        logger.error(error);
         process.exit(1);
     });
 

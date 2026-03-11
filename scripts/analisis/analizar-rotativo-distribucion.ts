@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface RotativoEntry {
     timestamp: Date;
     state: number;
@@ -115,34 +117,34 @@ function formatCounts(counts: Record<string | number, number>): string {
 }
 
 function analyzeVehicle(vehicleId: string): void {
-    console.log('\n' + '='.repeat(100));
-    console.log(`📊 Distribución rotativo – ${vehicleId}`);
-    console.log('='.repeat(100));
+    logger.info('\n' + '='.repeat(100));
+    logger.info(`📊 Distribución rotativo – ${vehicleId}`);
+    logger.info('='.repeat(100));
 
     const rotativoRaw = loadRotativoRaw(vehicleId);
     const combined = loadCombined(vehicleId);
 
-    console.log(`Total lecturas rotativo brutas: ${rotativoRaw.length.toLocaleString()}`);
-    console.log('Por estado en rotativoRaw:');
-    console.log(formatCounts(summarizeRotativoRaw(rotativoRaw)));
+    logger.info(`Total lecturas rotativo brutas: ${rotativoRaw.length.toLocaleString()}`);
+    logger.info('Por estado en rotativoRaw:');
+    logger.info(formatCounts(summarizeRotativoRaw(rotativoRaw)));
 
-    console.log('\nTotal muestras combinadas: ' + combined.length.toLocaleString());
+    logger.info('\nTotal muestras combinadas: ' + combined.length.toLocaleString());
     const combinedSummary = summarizeCombined(combined);
-    console.log('Rotativo en muestras combinadas, por estado:');
-    console.log(formatCounts(combinedSummary.byState));
+    logger.info('Rotativo en muestras combinadas, por estado:');
+    logger.info(formatCounts(combinedSummary.byState));
 
-    console.log('\nConfianza rotativo en combinadas:');
-    console.log(formatCounts(combinedSummary.byConfidence));
+    logger.info('\nConfianza rotativo en combinadas:');
+    logger.info(formatCounts(combinedSummary.byConfidence));
 
     if (Object.keys(combinedSummary.missingWithKey).length > 0) {
-        console.log('\nSin rotativo (state=null) repartido por clave recomendada:');
-        console.log(formatCounts(combinedSummary.missingWithKey));
+        logger.info('\nSin rotativo (state=null) repartido por clave recomendada:');
+        logger.info(formatCounts(combinedSummary.missingWithKey));
     }
 }
 
 const vehicles = process.argv.slice(2);
 if (vehicles.length === 0) {
-    console.error(
+    logger.error(
         'Uso: npx ts-node scripts/analisis/analizar-rotativo-distribucion.ts <vehiculo1> [vehiculo2 ...]'
     );
     process.exit(1);

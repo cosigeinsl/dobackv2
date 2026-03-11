@@ -1,11 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
-
 const prisma = new PrismaClient();
 
 async function generateQuickReport() {
     try {
-        console.log('📊 GENERANDO REPORTE RÁPIDO DEL SISTEMA...');
+        logger.info('📊 GENERANDO REPORTE RÁPIDO DEL SISTEMA...');
 
         // Estadísticas básicas
         const totalSessions = await prisma.session.count();
@@ -100,14 +100,14 @@ ${recentSessions.map(session => {
 =============================================
         `;
 
-        console.log(report);
+        logger.info(report);
 
         // Guardar reporte
         fs.writeFileSync('quick-report.txt', report);
-        console.log('\n✅ Reporte guardado en: quick-report.txt');
+        logger.info('\n✅ Reporte guardado en: quick-report.txt');
 
     } catch (error) {
-        console.error('❌ Error generando reporte:', error.message);
+        logger.error('❌ Error generando reporte:', error.message);
     } finally {
         await prisma.$disconnect();
     }

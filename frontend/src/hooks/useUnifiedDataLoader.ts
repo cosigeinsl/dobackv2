@@ -1086,14 +1086,20 @@ const mergeTimelinePayloads = (payloads: SessionsTimelinePayload[]): SessionsTim
  * Hook opcional para timeline operativo de sesiones
  * Usado en SessionsAndRoutesView para mostrar timeline con eventos
  */
+/** Severidad mínima para filtrar eventos: grave (solo graves), moderada (grave+moderada), leve (todos), all (sin filtrar) */
+export type MinSeverityFilter = 'grave' | 'moderada' | 'leve' | 'all';
+
 export function useSessionsTimeline(options?: {
     sessionIds?: string[];
     enabled?: boolean;
     staleTime?: number;
+    /** Filtrar eventos por severidad mínima. moderada = solo GRAVE+MODERADA (recomendado para reducir ruido) */
+    minSeverity?: MinSeverityFilter;
 }) {
     const { user } = useAuth();
     const { filterVersion, updateTrigger } = useGlobalFilters();
     const sessionIds = options?.sessionIds || [];
+    const minSeverity = options?.minSeverity ?? 'leve'; // Por defecto: todos (grave, moderada, leve)
 
     // ✅ CORRECCIÓN: Calcular isEnabled basándose en sessionIds, ignorando options?.enabled si hay sessionIds
     // Si hay sessionIds, siempre habilitar la query (a menos que options?.enabled sea explícitamente false)
@@ -1102,7 +1108,7 @@ export function useSessionsTimeline(options?: {
     // ✅ Incluir hasSessionIds en queryKey para que React Query detecte cambios cuando sessionIds pasa de vacío a tener valores
     const normalizedSessionIds = Array.from(new Set(sessionIds.map(id => id.trim()).filter(Boolean)));
     const sortedSessionIds = [...normalizedSessionIds].sort();
-    const queryKey = ['sessionsTimeline', 'unified', sortedSessionIds.join(','), isEnabled, hasSessionIds, filterVersion, updateTrigger];
+    const queryKey = ['sessionsTimeline', 'unified', sortedSessionIds.join(','), minSeverity, isEnabled, hasSessionIds, filterVersion, updateTrigger];
 
     const query = useQuery({
         queryKey,
@@ -1139,9 +1145,10 @@ export function useSessionsTimeline(options?: {
                 const chunk = timelineBatches.slice(i, i + TIMELINE_MAX_PARALLEL_REQUESTS);
                 const chunkResponses = await Promise.all(chunk.map(async (batchSessionIds) => {
                     const sessionIdsParam = batchSessionIds.join(',');
-                    const raw = await apiService.get<SessionsTimelinePayload>(`/api/sessions/timeline?sessionIds=${sessionIdsParam}`, {
-                        timeout: 120000 // 2 minutos para timeline (puede tener muchos puntos GPS)
-                    });
+                    const raw = await apiService.get<SessionsTimelinePayload>(
+                        `/api/sessions/timeline?sessionIds=${sessionIdsParam}&minSeverity=${encodeURIComponent(minSeverity)}`,
+                        { timeout: 120000 } // 2 minutos para timeline (puede tener muchos puntos GPS)
+                    );
                     const batchResponse = raw as unknown as SessionsTimelinePayload;
 
                     if (!batchResponse.success) {

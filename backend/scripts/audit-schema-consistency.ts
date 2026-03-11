@@ -9,6 +9,7 @@
 
 import * as dotenv from 'dotenv';
 import path from 'path';
+const { logger } = require('./utils/logger');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
@@ -27,7 +28,7 @@ interface Violation {
 const violations: Violation[] = [];
 
 async function runConsistencyChecks() {
-    console.log('=== Auditoría de consistencia de schema ===\n');
+    logger.info('=== Auditoría de consistencia de schema ===\n');
 
     // 1. Tablas multi-tenant deben tener columna organizationId/organization_id
     const tenantTables = [
@@ -96,15 +97,15 @@ async function main() {
     try {
         await runConsistencyChecks();
 
-        console.log('--- Violaciones ---\n');
+        logger.info('--- Violaciones ---\n');
         if (violations.length === 0) {
-            console.log('✅ No se detectaron violaciones de consistencia.');
+            logger.info('✅ No se detectaron violaciones de consistencia.');
             return;
         }
 
         for (const v of violations) {
             const icon = v.severity === 'error' ? '❌' : v.severity === 'warning' ? '⚠️' : 'ℹ️';
-            console.log(`${icon} [${v.severity}] ${v.table}${v.column ? '.' + v.column : ''}: ${v.message}`);
+            logger.info(`${icon} [${v.severity}] ${v.table}${v.column ? '.' + v.column : ''}: ${v.message}`);
         }
 
         const errors = violations.filter((v) => v.severity === 'error').length;
@@ -112,7 +113,7 @@ async function main() {
             process.exit(1);
         }
     } catch (e) {
-        console.error('Error:', e);
+        logger.error('Error:', e);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

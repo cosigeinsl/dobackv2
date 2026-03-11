@@ -1,9 +1,10 @@
 const fs = require('fs');
 const PDFDocument = require('pdfkit');
 const path = require('path');
+const { logger } = require('./scripts/utils/logger');
 
 async function createSampleProfessionalReport() {
-    console.log('🚀 Generando reporte profesional de muestra...');
+    logger.info('🚀 Generando reporte profesional de muestra...');
     
     // Datos de muestra realistas
     const sampleData = {
@@ -134,13 +135,13 @@ async function createSampleProfessionalReport() {
             
             stream.on('finish', () => {
                 const stats = fs.statSync(filePath);
-                console.log('✅ Reporte profesional generado exitosamente:');
-                console.log(`📁 Archivo: ${filePath}`);
-                console.log(`📊 Tamaño: ${(stats.size / 1024).toFixed(2)} KB`);
-                console.log(`🚗 Vehículos: ${sampleData.globalSummary.vehiclesCount}`);
-                console.log(`🛣️ Sesiones: ${sampleData.globalSummary.totalSessions}`);
-                console.log(`📏 Distancia total: ${sampleData.globalSummary.totalDistance} km`);
-                console.log(`⚠️ Eventos críticos: ${sampleData.globalSummary.totalCriticalEvents}`);
+                logger.info('✅ Reporte profesional generado exitosamente:');
+                logger.info(`📁 Archivo: ${filePath}`);
+                logger.info(`📊 Tamaño: ${(stats.size / 1024).toFixed(2)} KB`);
+                logger.info(`🚗 Vehículos: ${sampleData.globalSummary.vehiclesCount}`);
+                logger.info(`🛣️ Sesiones: ${sampleData.globalSummary.totalSessions}`);
+                logger.info(`📏 Distancia total: ${sampleData.globalSummary.totalDistance} km`);
+                logger.info(`⚠️ Eventos críticos: ${sampleData.globalSummary.totalCriticalEvents}`);
                 resolve({ filePath, size: stats.size });
             });
             
@@ -361,16 +362,16 @@ function buildSessionsTableSample(doc, sessions, config) {
 // Ejecutar
 createSampleProfessionalReport()
     .then(result => {
-        console.log('\n🎉 ¡Reporte profesional de muestra creado exitosamente!');
-        console.log('Este reporte muestra todas las mejoras implementadas:');
-        console.log('✓ Diseño profesional estilo Webfleet');
-        console.log('✓ Métricas detalladas de consumo y distancia');
-        console.log('✓ Geocodificación de ubicaciones');
-        console.log('✓ Eventos críticos clasificados por severidad');
-        console.log('✓ Resaltado condicional de anomalías');
-        console.log('✓ Tablas profesionales con alternancia de colores');
-        console.log('✓ Header con branding corporativo');
+        logger.info('\n🎉 ¡Reporte profesional de muestra creado exitosamente!');
+        logger.info('Este reporte muestra todas las mejoras implementadas:');
+        logger.info('✓ Diseño profesional estilo Webfleet');
+        logger.info('✓ Métricas detalladas de consumo y distancia');
+        logger.info('✓ Geocodificación de ubicaciones');
+        logger.info('✓ Eventos críticos clasificados por severidad');
+        logger.info('✓ Resaltado condicional de anomalías');
+        logger.info('✓ Tablas profesionales con alternancia de colores');
+        logger.info('✓ Header con branding corporativo');
     })
     .catch(error => {
-        console.error('❌ Error creando reporte:', error.message);
+        logger.error('❌ Error creando reporte:', error.message);
     }); 

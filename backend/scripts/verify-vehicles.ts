@@ -115,4 +115,4 @@ async function verifyVehicles() {
 }
 
 // Ejecutar la verificación
-verifyVehicles().catch(console.error);
+verifyVehicles().catch((err) => logger.error(err));

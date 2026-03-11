@@ -7,17 +7,17 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 const TARGET_LAT = 40.478301;
 const TARGET_LON = -3.879957;
 const RADIUS = 0.005; // ~500m para capturar el punto
 
 async function main() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('  DIAGNÓSTICO FORENSE: speedLimit=20 en AUTOPISTA_AUTOVIA');
-    console.log(`  Coordenada: lat=${TARGET_LAT}, lon=${TARGET_LON}`);
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('  DIAGNÓSTICO FORENSE: speedLimit=20 en AUTOPISTA_AUTOVIA');
+    logger.info(`  Coordenada: lat=${TARGET_LAT}, lon=${TARGET_LON}`);
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     // 1) Registro exacto en DB
     const violations = await prisma.$queryRaw<
@@ -56,29 +56,29 @@ async function main() {
 
     const target = violations.find((v) => v.speedLimit === 20) ?? violations[0];
     if (!target) {
-        console.log('❌ No se encontraron registros en la zona.');
+        logger.info('❌ No se encontraron registros en la zona.');
         return;
     }
 
-    console.log('1️⃣ REGISTRO EN DB');
-    console.log('───────────────────────────────────────────────────────────────');
-    console.log(`  id: ${target.id}`);
-    console.log(`  sessionId: ${target.sessionId}`);
-    console.log(`  timestamp: ${target.timestamp}`);
-    console.log(`  startTime: ${target.startTime}`);
-    console.log(`  lat/lon: ${target.lat}, ${target.lon}`);
-    console.log(`  speed: ${target.speed} km/h | speedLimit: ${target.speedLimit}`);
-    console.log(`  roadType: ${target.roadType} | source: ${target.source ?? target.limitSource}`);
-    console.log(`  reviewStatus: ${target.reviewStatus}`);
-    console.log(`  osmWayId (guardado): ${target.osmWayId ?? 'null'}`);
+    logger.info('1️⃣ REGISTRO EN DB');
+    logger.info('───────────────────────────────────────────────────────────────');
+    logger.info(`  id: ${target.id}`);
+    logger.info(`  sessionId: ${target.sessionId}`);
+    logger.info(`  timestamp: ${target.timestamp}`);
+    logger.info(`  startTime: ${target.startTime}`);
+    logger.info(`  lat/lon: ${target.lat}, ${target.lon}`);
+    logger.info(`  speed: ${target.speed} km/h | speedLimit: ${target.speedLimit}`);
+    logger.info(`  roadType: ${target.roadType} | source: ${target.source ?? target.limitSource}`);
+    logger.info(`  reviewStatus: ${target.reviewStatus}`);
+    logger.info(`  osmWayId (guardado): ${target.osmWayId ?? 'null'}`);
     if (target.valhallaSnippet && typeof target.valhallaSnippet === 'object') {
         const vs = target.valhallaSnippet as Record<string, unknown>;
-        console.log(`  valhallaSnippet: wayId=${vs.wayId} speed_limit=${vs.speed_limit} road_class=${vs.road_class} matchDistance=${vs.matchDistance}`);
+        logger.info(`  valhallaSnippet: wayId=${vs.wayId} speed_limit=${vs.speed_limit} road_class=${vs.road_class} matchDistance=${vs.matchDistance}`);
     }
     if (violations.length > 1) {
-        console.log(`  (${violations.length} registros en zona; mostrando el de speedLimit=20 o el primero)`);
+        logger.info(`  (${violations.length} registros en zona; mostrando el de speedLimit=20 o el primero)`);
     }
-    console.log('');
+    logger.info('');
 
     // 2) Puntos GPS de la sesión alrededor del timestamp
     const startWindow = target.startTime ?? target.timestamp;
@@ -94,14 +94,14 @@ async function main() {
         select: { latitude: true, longitude: true, timestamp: true }
     });
 
-    console.log('2️⃣ PUNTOS GPS DE LA SESIÓN (ventana ±60s)');
-    console.log('───────────────────────────────────────────────────────────────');
-    console.log(`  Puntos encontrados: ${gpsPoints.length}`);
+    logger.info('2️⃣ PUNTOS GPS DE LA SESIÓN (ventana ±60s)');
+    logger.info('───────────────────────────────────────────────────────────────');
+    logger.info(`  Puntos encontrados: ${gpsPoints.length}`);
     if (gpsPoints.length > 0) {
-        console.log(`  Rango: ${gpsPoints[0].timestamp} → ${gpsPoints[gpsPoints.length - 1].timestamp}`);
-        console.log('  Primeros 5:', gpsPoints.slice(0, 5).map((p) => `(${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)})`).join(' | '));
+        logger.info(`  Rango: ${gpsPoints[0].timestamp} → ${gpsPoints[gpsPoints.length - 1].timestamp}`);
+        logger.info('  Primeros 5:', gpsPoints.slice(0, 5).map((p) => `(${p.latitude.toFixed(6)}, ${p.longitude.toFixed(6)})`).join(' | '));
     }
-    console.log('');
+    logger.info('');
 
     // 3) Llamada a Valhalla trace_attributes
     const shape =
@@ -140,10 +140,10 @@ async function main() {
         }
     };
 
-    console.log('3️⃣ VALHALLA trace_attributes');
-    console.log('───────────────────────────────────────────────────────────────');
-    console.log(`  URL: ${valhallaUrl}/trace_attributes`);
-    console.log(`  Puntos en shape: ${shape.length}`);
+    logger.info('3️⃣ VALHALLA trace_attributes');
+    logger.info('───────────────────────────────────────────────────────────────');
+    logger.info(`  URL: ${valhallaUrl}/trace_attributes`);
+    logger.info(`  Puntos en shape: ${shape.length}`);
 
     try {
         const res = await fetch(`${valhallaUrl}/trace_attributes`, {
@@ -153,8 +153,8 @@ async function main() {
         });
 
         if (!res.ok) {
-            console.log(`  ❌ Valhalla error ${res.status}: ${await res.text()}`);
-            console.log('  (¿Valhalla corriendo? docker compose --profile valhalla up -d)');
+            logger.info(`  ❌ Valhalla error ${res.status}: ${await res.text()}`);
+            logger.info('  (¿Valhalla corriendo? docker compose --profile valhalla up -d)');
             return;
         }
 
@@ -178,16 +178,16 @@ async function main() {
         const edges = data.edges ?? [];
         const matched = data.matched_points ?? [];
 
-        console.log(`  Edges: ${edges.length} | Matched points: ${matched.length}`);
-        console.log('');
-        console.log('  EDGES (way_id, speed_limit, road_class, use, name):');
+        logger.info(`  Edges: ${edges.length} | Matched points: ${matched.length}`);
+        logger.info('');
+        logger.info('  EDGES (way_id, speed_limit, road_class, use, name):');
         edges.forEach((e, i) => {
-            console.log(`    [${i}] way_id=${e.way_id} speed_limit=${e.speed_limit} road_class=${e.road_class} use=${e.use ?? '-'} name=${e.name ?? '-'}`);
+            logger.info(`    [${i}] way_id=${e.way_id} speed_limit=${e.speed_limit} road_class=${e.road_class} use=${e.use ?? '-'} name=${e.name ?? '-'}`);
         });
-        console.log('');
-        console.log('  MATCHED POINTS (edge_index, distance_from_trace_point, type):');
+        logger.info('');
+        logger.info('  MATCHED POINTS (edge_index, distance_from_trace_point, type):');
         matched.forEach((m, i) => {
-            console.log(`    [${i}] edge_index=${m.edge_index} distance=${m.distance_from_trace_point}m type=${m.type ?? '-'}`);
+            logger.info(`    [${i}] edge_index=${m.edge_index} distance=${m.distance_from_trace_point}m type=${m.type ?? '-'}`);
         });
 
         // Punto central (índice medio)
@@ -195,14 +195,14 @@ async function main() {
         const midMatch = matched[midIdx];
         const midEdge = midMatch ? edges[midMatch.edge_index ?? 0] : null;
         if (midEdge) {
-            console.log('');
-            console.log('  PUNTO CENTRAL (índice ~medio):');
-            console.log(`    way_id: ${midEdge.way_id}`);
-            console.log(`    speed_limit: ${midEdge.speed_limit}`);
-            console.log(`    road_class: ${midEdge.road_class}`);
-            console.log(`    use: ${midEdge.use ?? 'null'}`);
-            console.log(`    name: ${midEdge.name ?? 'null'}`);
-            console.log(`    distance_from_trace: ${midMatch?.distance_from_trace_point ?? '?'} m`);
+            logger.info('');
+            logger.info('  PUNTO CENTRAL (índice ~medio):');
+            logger.info(`    way_id: ${midEdge.way_id}`);
+            logger.info(`    speed_limit: ${midEdge.speed_limit}`);
+            logger.info(`    road_class: ${midEdge.road_class}`);
+            logger.info(`    use: ${midEdge.use ?? 'null'}`);
+            logger.info(`    name: ${midEdge.name ?? 'null'}`);
+            logger.info(`    distance_from_trace: ${midMatch?.distance_from_trace_point ?? '?'} m`);
         }
 
         // 4) Consultar road_speed_limits por way_id si tenemos
@@ -217,15 +217,15 @@ async function main() {
                 LIMIT 1
             `.catch(() => [] as Array<{ osm_way_id: bigint; maxspeed: number; road_type: string | null; highway: string | null }>);
             if (osmRow.length > 0) {
-                console.log('');
-                console.log('4️⃣ OSM road_speed_limits (way_id=' + wayId + ')');
-                console.log('───────────────────────────────────────────────────────────────');
-                console.log(`  maxspeed: ${osmRow[0].maxspeed} | road_type: ${osmRow[0].road_type} | highway: ${osmRow[0].highway}`);
+                logger.info('');
+                logger.info('4️⃣ OSM road_speed_limits (way_id=' + wayId + ')');
+                logger.info('───────────────────────────────────────────────────────────────');
+                logger.info(`  maxspeed: ${osmRow[0].maxspeed} | road_type: ${osmRow[0].road_type} | highway: ${osmRow[0].highway}`);
             } else {
-                console.log('');
-                console.log('4️⃣ OSM road_speed_limits');
-                console.log('───────────────────────────────────────────────────────────────');
-                console.log(`  way_id ${wayId} no encontrado en road_speed_limits (tabla no existe o way fuera de Madrid)`);
+                logger.info('');
+                logger.info('4️⃣ OSM road_speed_limits');
+                logger.info('───────────────────────────────────────────────────────────────');
+                logger.info(`  way_id ${wayId} no encontrado en road_speed_limits (tabla no existe o way fuera de Madrid)`);
             }
         }
 
@@ -249,20 +249,20 @@ async function main() {
             ),
             'utf-8'
         );
-        console.log('');
-        console.log(`  Evidencia guardada: ${outPath}`);
+        logger.info('');
+        logger.info(`  Evidencia guardada: ${outPath}`);
     } catch (err: unknown) {
-        console.log(`  ❌ Error: ${err instanceof Error ? err.message : String(err)}`);
-        console.log('  (¿Valhalla corriendo en localhost:8002?)');
+        logger.info(`  ❌ Error: ${err instanceof Error ? err.message : String(err)}`);
+        logger.info('  (¿Valhalla corriendo en localhost:8002?)');
     }
 
-    console.log('');
-    console.log('═══════════════════════════════════════════════════════════════');
+    logger.info('');
+    logger.info('═══════════════════════════════════════════════════════════════');
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

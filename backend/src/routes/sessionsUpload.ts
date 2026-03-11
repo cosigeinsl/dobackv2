@@ -71,14 +71,14 @@ router.use((req, res, next) => {
     next();
 });
 
-// Rutas sin autenticación (deben ir antes del middleware de autenticación)
+// Todas las rutas requieren autenticación y organización (PR-1.3 2026-03)
+router.use(authenticate);
+router.use(requireOrg);
+
 router.get('/test', testEndpoint);
 router.post('/search-related-files', searchRelatedFiles);
 router.get('/read-file-header', readFileHeader);
 router.get('/download-file', downloadFile);
-
-router.use(authenticate);
-router.use(requireOrg);
 
 router.post(
     '/upload',

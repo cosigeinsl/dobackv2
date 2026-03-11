@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 function parseDuration(duracionStr) {
@@ -25,8 +26,8 @@ function timeToMinutes(timeStr) {
 }
 
 async function analizarFaltantes() {
-    console.log('📊 ANÁLISIS DETALLADO DE SESIONES FALTANTES\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 ANÁLISIS DETALLADO DE SESIONES FALTANTES\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Leer análisis real
@@ -99,9 +100,9 @@ async function analizarFaltantes() {
             }
         });
 
-        console.log(`✅ Esperadas (GPS + >= 280s): ${sesionesEsperadas.length}`);
-        console.log(`💾 Detectadas por el sistema: ${sessions.length}`);
-        console.log(`📉 Faltan: ${sesionesEsperadas.length - sessions.length}\n`);
+        logger.info(`✅ Esperadas (GPS + >= 280s): ${sesionesEsperadas.length}`);
+        logger.info(`💾 Detectadas por el sistema: ${sessions.length}`);
+        logger.info(`📉 Faltan: ${sesionesEsperadas.length - sessions.length}\n`);
 
         // Comparar una por una
         const faltantes = [];
@@ -131,59 +132,59 @@ async function analizarFaltantes() {
             }
         }
 
-        console.log(`✅ Sesiones detectadas correctamente: ${detectadas.length}`);
-        console.log(`❌ Sesiones faltantes: ${faltantes.length}\n`);
+        logger.info(`✅ Sesiones detectadas correctamente: ${detectadas.length}`);
+        logger.info(`❌ Sesiones faltantes: ${faltantes.length}\n`);
 
         if (faltantes.length > 0) {
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-            console.log('❌ SESIONES FALTANTES (primeras 20)');
-            console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+            logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            logger.info('❌ SESIONES FALTANTES (primeras 20)');
+            logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
             faltantes.slice(0, 20).forEach((s, i) => {
                 const [y, m, d] = s.fecha.split('-');
-                console.log(`${i + 1}. ${s.vehiculo.toUpperCase()} - ${d}/${m}/${y} - Sesión ${s.sesion}`);
-                console.log(`   ${s.inicio} → ${s.fin} (${s.duracionMin} min, ${s.duracionSegundos}s)\n`);
+                logger.info(`${i + 1}. ${s.vehiculo.toUpperCase()} - ${d}/${m}/${y} - Sesión ${s.sesion}`);
+                logger.info(`   ${s.inicio} → ${s.fin} (${s.duracionMin} min, ${s.duracionSegundos}s)\n`);
             });
         }
 
         // Análisis por vehículo
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 ANÁLISIS POR VEHÍCULO');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 ANÁLISIS POR VEHÍCULO');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         for (const vehiculo of ['doback024', 'doback027', 'doback028']) {
             const esperadasVeh = sesionesEsperadas.filter(s => s.vehiculo === vehiculo);
             const detectadasVeh = detectadas.filter(d => d.esperada.vehiculo === vehiculo);
             const faltantesVeh = faltantes.filter(s => s.vehiculo === vehiculo);
 
-            console.log(`🚗 ${vehiculo.toUpperCase()}:`);
-            console.log(`   Esperadas:  ${esperadasVeh.length}`);
-            console.log(`   Detectadas: ${detectadasVeh.length}`);
-            console.log(`   Faltantes:  ${faltantesVeh.length}`);
-            console.log(`   Cobertura:  ${((detectadasVeh.length / esperadasVeh.length) * 100).toFixed(1)}%\n`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()}:`);
+            logger.info(`   Esperadas:  ${esperadasVeh.length}`);
+            logger.info(`   Detectadas: ${detectadasVeh.length}`);
+            logger.info(`   Faltantes:  ${faltantesVeh.length}`);
+            logger.info(`   Cobertura:  ${((detectadasVeh.length / esperadasVeh.length) * 100).toFixed(1)}%\n`);
         }
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('💡 CONCLUSIÓN');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('💡 CONCLUSIÓN');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         const cobertura = (detectadas.length / sesionesEsperadas.length) * 100;
 
         if (cobertura >= 95) {
-            console.log(`✅ Excelente cobertura (${cobertura.toFixed(1)}%)`);
-            console.log(`   El sistema detecta casi todas las sesiones del análisis real.\n`);
+            logger.info(`✅ Excelente cobertura (${cobertura.toFixed(1)}%)`);
+            logger.info(`   El sistema detecta casi todas las sesiones del análisis real.\n`);
         } else if (cobertura >= 80) {
-            console.log(`⚠️  Buena cobertura pero mejorable (${cobertura.toFixed(1)}%)`);
-            console.log(`   ${faltantes.length} sesiones no se detectan.\n`);
+            logger.info(`⚠️  Buena cobertura pero mejorable (${cobertura.toFixed(1)}%)`);
+            logger.info(`   ${faltantes.length} sesiones no se detectan.\n`);
         } else {
-            console.log(`❌ Cobertura insuficiente (${cobertura.toFixed(1)}%)`);
-            console.log(`   ${faltantes.length} sesiones no se detectan.\n`);
-            console.log(`   Causa principal: GPS fragmentado que no se correlaciona correctamente.\n`);
+            logger.info(`❌ Cobertura insuficiente (${cobertura.toFixed(1)}%)`);
+            logger.info(`   ${faltantes.length} sesiones no se detectan.\n`);
+            logger.info(`   Causa principal: GPS fragmentado que no se correlaciona correctamente.\n`);
         }
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
-        console.error(error.stack);
+        logger.error('❌ ERROR:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

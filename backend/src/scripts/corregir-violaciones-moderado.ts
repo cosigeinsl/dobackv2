@@ -78,7 +78,7 @@ if (organizationId && organizationId !== '--help' && organizationId !== '-h') {
             process.exit(1);
         });
 } else if (organizationId === '--help' || organizationId === '-h') {
-    console.log(`
+    logger.info(`
 🔧 SCRIPT DE CORRECCIÓN DE VIOLACIONES
 
 Uso:

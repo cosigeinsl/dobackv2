@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 import * as fs from 'fs';
 import * as path from 'path';
@@ -26,12 +27,12 @@ interface EventAnalysis {
 }
 
 async function analyzeTurnDirection() {
-    console.log('🔍 Analizando dirección de giro (ax vs roll)...\n');
+    logger.info('🔍 Analizando dirección de giro (ax vs roll)...\n');
 
     try {
         // Conectar a BD
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Query para obtener eventos con ax y roll
         const events = await prisma.$queryRaw<EventAnalysis[]>`
@@ -55,11 +56,11 @@ async function analyzeTurnDirection() {
         `;
 
         if (events.length === 0) {
-            console.log('⚠️ No se encontraron eventos con ambos ax y roll en details');
+            logger.info('⚠️ No se encontraron eventos con ambos ax y roll en details');
             return;
         }
 
-        console.log(`📊 Analizando ${events.length} eventos con ax y roll disponibles\n`);
+        logger.info(`📊 Analizando ${events.length} eventos con ax y roll disponibles\n`);
 
         // Análisis de coherencia
         let coherentes = 0;
@@ -108,10 +109,10 @@ async function analyzeTurnDirection() {
             });
         });
 
-        console.log('📈 Análisis de Coherencia:');
-        console.log(`   Coherentes (ax y roll mismo signo): ${coherentes} (${((coherentes / events.length) * 100).toFixed(1)}%)`);
-        console.log(`   Incoherentes (ax y roll signo opuesto): ${incoherentes} (${((incoherentes / events.length) * 100).toFixed(1)}%)`);
-        console.log(`   Sin dirección asignada: ${sinDireccion} (${((sinDireccion / events.length) * 100).toFixed(1)}%)\n`);
+        logger.info('📈 Análisis de Coherencia:');
+        logger.info(`   Coherentes (ax y roll mismo signo): ${coherentes} (${((coherentes / events.length) * 100).toFixed(1)}%)`);
+        logger.info(`   Incoherentes (ax y roll signo opuesto): ${incoherentes} (${((incoherentes / events.length) * 100).toFixed(1)}%)`);
+        logger.info(`   Sin dirección asignada: ${sinDireccion} (${((sinDireccion / events.length) * 100).toFixed(1)}%)\n`);
 
         // Análisis por turn_direction
         const byDirection = {
@@ -139,25 +140,25 @@ async function analyzeTurnDirection() {
             }
         });
 
-        console.log('📊 Análisis por Dirección:');
+        logger.info('📊 Análisis por Dirección:');
         Object.entries(byDirection).forEach(([dir, stats]) => {
             if (stats.total > 0) {
-                console.log(`   ${dir}:`);
-                console.log(`      Total: ${stats.total}`);
+                logger.info(`   ${dir}:`);
+                logger.info(`      Total: ${stats.total}`);
                 if ('coherentes' in stats) {
-                    console.log(`      Coherentes: ${stats.coherentes} (${((stats.coherentes / stats.total) * 100).toFixed(1)}%)`);
+                    logger.info(`      Coherentes: ${stats.coherentes} (${((stats.coherentes / stats.total) * 100).toFixed(1)}%)`);
                 }
                 if ('ax_positivos' in stats) {
-                    console.log(`      ax > 0: ${stats.ax_positivos} (${((stats.ax_positivos / stats.total) * 100).toFixed(1)}%)`);
-                    console.log(`      roll > 0: ${stats.roll_positivos} (${((stats.roll_positivos / stats.total) * 100).toFixed(1)}%)`);
+                    logger.info(`      ax > 0: ${stats.ax_positivos} (${((stats.ax_positivos / stats.total) * 100).toFixed(1)}%)`);
+                    logger.info(`      roll > 0: ${stats.roll_positivos} (${((stats.roll_positivos / stats.total) * 100).toFixed(1)}%)`);
                 }
                 if ('ax_negativos' in stats) {
-                    console.log(`      ax < 0: ${stats.ax_negativos} (${((stats.ax_negativos / stats.total) * 100).toFixed(1)}%)`);
-                    console.log(`      roll < 0: ${stats.roll_negativos} (${((stats.roll_negativos / stats.total) * 100).toFixed(1)}%)`);
+                    logger.info(`      ax < 0: ${stats.ax_negativos} (${((stats.ax_negativos / stats.total) * 100).toFixed(1)}%)`);
+                    logger.info(`      roll < 0: ${stats.roll_negativos} (${((stats.roll_negativos / stats.total) * 100).toFixed(1)}%)`);
                 }
             }
         });
-        console.log('');
+        logger.info('');
 
         // Correlación entre ax y roll
         const axValues = analysisResults.map(r => r.ax);
@@ -176,14 +177,14 @@ async function analyzeTurnDirection() {
 
         const correlation = covariance / (stdAx * stdRoll);
 
-        console.log('🔗 Correlación ax vs roll:');
-        console.log(`   Correlación de Pearson: ${correlation.toFixed(3)}`);
+        logger.info('🔗 Correlación ax vs roll:');
+        logger.info(`   Correlación de Pearson: ${correlation.toFixed(3)}`);
         if (correlation > 0.7) {
-            console.log('   → Alta correlación positiva: ax y roll están relacionados\n');
+            logger.info('   → Alta correlación positiva: ax y roll están relacionados\n');
         } else if (correlation > 0.3) {
-            console.log('   → Correlación moderada: ax y roll tienen relación parcial\n');
+            logger.info('   → Correlación moderada: ax y roll tienen relación parcial\n');
         } else {
-            console.log('   → Baja correlación: ax y roll no están fuertemente relacionados\n');
+            logger.info('   → Baja correlación: ax y roll no están fuertemente relacionados\n');
         }
 
         // Generar reporte CSV
@@ -194,33 +195,33 @@ async function analyzeTurnDirection() {
         ).join('\n');
 
         fs.writeFileSync(csvPath, csvHeader + csvRows);
-        console.log(`💾 Reporte CSV guardado en: ${csvPath}\n`);
+        logger.info(`💾 Reporte CSV guardado en: ${csvPath}\n`);
 
         // Recomendaciones
-        console.log('💡 Recomendaciones:');
+        logger.info('💡 Recomendaciones:');
         if (coherentes / events.length > 0.8) {
-            console.log('   ✅ Alta coherencia (>80%): ax y roll están alineados');
-            console.log('   → Se puede usar roll como fuente principal (más preciso)');
-            console.log('   → Usar ax como fallback si roll no está disponible\n');
+            logger.info('   ✅ Alta coherencia (>80%): ax y roll están alineados');
+            logger.info('   → Se puede usar roll como fuente principal (más preciso)');
+            logger.info('   → Usar ax como fallback si roll no está disponible\n');
         } else if (coherentes / events.length > 0.5) {
-            console.log('   ⚠️ Coherencia moderada (50-80%): ax y roll tienen relación parcial');
-            console.log('   → Considerar usar roll con validación de coherencia');
-            console.log('   → Si no hay coherencia, usar ax como fallback\n');
+            logger.info('   ⚠️ Coherencia moderada (50-80%): ax y roll tienen relación parcial');
+            logger.info('   → Considerar usar roll con validación de coherencia');
+            logger.info('   → Si no hay coherencia, usar ax como fallback\n');
         } else {
-            console.log('   ❌ Baja coherencia (<50%): ax y roll no están alineados');
-            console.log('   → Necesita investigación adicional');
-            console.log('   → Verificar si hay problemas en los datos o en la interpretación\n');
+            logger.info('   ❌ Baja coherencia (<50%): ax y roll no están alineados');
+            logger.info('   → Necesita investigación adicional');
+            logger.info('   → Verificar si hay problemas en los datos o en la interpretación\n');
         }
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('✅ Desconectado de base de datos');
+        logger.info('✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
 // Ejecutar
-analyzeTurnDirection().catch(console.error);
+analyzeTurnDirection().catch(logger.error);

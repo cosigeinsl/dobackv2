@@ -7,6 +7,7 @@
 const fs = require('fs');
 const path = require('path');
 const { glob } = require('glob');
+const { logger } = require('../../utils/logger');
 
 interface Violation {
   file: string;
@@ -127,7 +128,7 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch((err) => logger.error(err));
 }
 
 module.exports = { scanConsoleLogs };

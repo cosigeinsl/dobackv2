@@ -1,4 +1,3 @@
-console.log('INICIO SCRIPT');
 import * as chokidar from 'chokidar';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -10,7 +9,7 @@ const { PrismaClient } = require('@prisma/client');
 // Crear una instancia única de PrismaClient
 let prisma: any;
 try {
-    console.log('INICIALIZANDO PRISMA...');
+    logger.info('INICIALIZANDO PRISMA...');
     prisma = new PrismaClient({
         datasources: {
             db: {
@@ -18,9 +17,9 @@ try {
             }
         }
     });
-    console.log('PRISMA OK');
+    logger.info('PRISMA OK');
 } catch (error) {
-    console.error('ERROR INICIALIZANDO PRISMA:', error);
+    logger.error('ERROR INICIALIZANDO PRISMA:', error);
     process.exit(1);
 }
 
@@ -51,13 +50,13 @@ class AutoImporter {
     private config: ImportConfig;
 
     constructor() {
-        console.log('CONSTRUCTOR: INICIO');
+        logger.debug('CONSTRUCTOR: INICIO');
         this.config = config;
-        console.log('CONSTRUCTOR: ANTES DE ensureDirectories');
+        logger.debug('CONSTRUCTOR: ANTES DE ensureDirectories');
         this.ensureDirectories();
-        console.log('CONSTRUCTOR: ANTES DE initializeWatcher');
+        logger.debug('CONSTRUCTOR: ANTES DE initializeWatcher');
         this.watcher = this.initializeWatcher();
-        console.log('CONSTRUCTOR: FIN');
+        logger.debug('CONSTRUCTOR: FIN');
     }
 
     private ensureDirectories() {
@@ -363,7 +362,7 @@ class AutoImporter {
 
             // Crear o actualizar sesión
             const sessionDate = header.timestamp;
-            console.log('START: SESSION DATE:', sessionDate, 'TYPE:', typeof sessionDate);
+            logger.debug('START: SESSION DATE:', { sessionDate, type: typeof sessionDate });
             if (!(sessionDate instanceof Date) || isNaN(sessionDate.getTime())) {
                 throw new Error(
                     `El campo header.timestamp no es una fecha válida: ${JSON.stringify(header)}`
@@ -462,12 +461,12 @@ class AutoImporter {
     }
 
     public async start() {
-        console.log('START: INICIO DEL MÉTODO START');
+        logger.debug('START: INICIO DEL MÉTODO START');
         logger.info('[DEBUG] Iniciando servicio de importación automática');
 
         // Verificar si ya hay una instancia en ejecución
         if (fs.existsSync(lockFile)) {
-            console.log('START: ARCHIVO DE LOCK EXISTE');
+            logger.debug('START: ARCHIVO DE LOCK EXISTE');
             try {
                 const pid = parseInt(fs.readFileSync(lockFile, 'utf-8'));
                 // Verificar si el proceso existe
@@ -477,35 +476,32 @@ class AutoImporter {
                     process.exit(1);
                 } catch (e) {
                     // El proceso no existe, eliminar el archivo de bloqueo
-                    console.log('START: ELIMINANDO ARCHIVO DE LOCK');
+                    logger.debug('START: ELIMINANDO ARCHIVO DE LOCK');
                     fs.unlinkSync(lockFile);
                 }
             } catch (e) {
                 // Error al leer el archivo de bloqueo, eliminarlo
-                console.log('START: ERROR AL LEER ARCHIVO DE LOCK, ELIMINÁNDOLO');
+                logger.debug('START: ERROR AL LEER ARCHIVO DE LOCK, ELIMINÁNDOLO');
                 fs.unlinkSync(lockFile);
             }
         }
 
         // Crear archivo de lock
-        console.log('START: CREANDO ARCHIVO DE LOCK');
+        logger.debug('START: CREANDO ARCHIVO DE LOCK');
         fs.writeFileSync(lockFile, process.pid.toString());
 
         // Procesar archivos existentes al inicio SOLO UNA VEZ
-        console.log('START: ANTES DE LEER ARCHIVOS EXISTENTES');
-        console.log('START: PROCESANDO ARCHIVOS EXISTENTES');
+        logger.debug('START: ANTES DE LEER ARCHIVOS EXISTENTES');
         logger.info('Procesando archivos existentes...');
         const existingFiles = fs.readdirSync(this.config.watchDirectory);
         logger.info(`Archivos encontrados en ${this.config.watchDirectory}:`, existingFiles);
-        console.log('START: ARCHIVOS ENCONTRADOS:', existingFiles);
         if (existingFiles.length === 0) {
-            console.log('START: NO HAY ARCHIVOS PARA PROCESAR');
+            logger.debug('START: NO HAY ARCHIVOS PARA PROCESAR');
         }
 
         // Procesar archivos secuencialmente
         for (const file of existingFiles) {
             try {
-                console.log('START: PROCESANDO ARCHIVO:', file);
                 logger.info(`[STARTUP] Intentando procesar archivo: ${file}`);
                 const filePath = path.join(this.config.watchDirectory, file);
                 if (fs.lstatSync(filePath).isFile()) {
@@ -520,27 +516,25 @@ class AutoImporter {
                         );
                     }
                 } else {
-                    console.log('START: NO ES ARCHIVO:', filePath);
                     logger.warn(`[STARTUP] No es un archivo regular: ${filePath}`);
                 }
             } catch (err) {
-                console.error('ERROR EN BUCLE DE ARCHIVOS:', file, err);
+                logger.error(`ERROR EN BUCLE DE ARCHIVOS: ${file}`, err);
                 logger.error(`[STARTUP] Error procesando archivo: ${file}`);
                 logger.error(
                     `[STARTUP] Stacktrace: ${err && (err as any).stack ? (err as any).stack : err}`
                 );
             }
         }
-        console.log('START: FIN BUCLE ARCHIVOS');
         logger.info('Procesamiento inicial completado');
 
         // Eliminar archivo de lock al terminar
-        console.log('START: ELIMINANDO ARCHIVO DE LOCK AL TERMINAR');
+        logger.debug('START: ELIMINANDO ARCHIVO DE LOCK AL TERMINAR');
         if (fs.existsSync(lockFile)) {
             fs.unlinkSync(lockFile);
         }
 
-        console.log('START: FIN');
+        logger.debug('START: FIN');
     }
 
     public async stop() {
@@ -557,19 +551,14 @@ class AutoImporter {
 // Ejecutar si se llama directamente
 if (require.main === module) {
     try {
-        console.log('ENTRANDO AL BLOQUE PRINCIPAL');
-        console.log('ANTES DE CREAR IMPORTER');
+        logger.info('Iniciando servicio de importación automática');
         const importer = new AutoImporter();
-        console.log('DESPUÉS DE CREAR IMPORTER');
-        console.log('ANTES DE LLAMAR A IMPORTER.START()');
         importer.start().catch((error) => {
-            console.error('ERROR EN START:', error);
             logger.error('Error iniciando el servicio:', error);
             process.exit(1);
         });
-        console.log('DESPUÉS DE LLAMAR A IMPORTER.START()');
     } catch (error) {
-        console.error('ERROR EN BLOQUE PRINCIPAL:', error);
+        logger.error('Error en bloque principal:', error);
         process.exit(1);
     }
 }

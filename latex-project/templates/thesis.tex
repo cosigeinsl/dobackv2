@@ -1,0 +1,275 @@
+% ============================================================
+% PLANTILLA: TESIS / MEMORIA
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[12pt, a4paper, oneside]{book}
+
+\geometry{
+  top=3cm, bottom=3cm,
+  left=3.5cm, right=2.5cm,
+  bindingoffset=0.5cm,
+}
+
+\input{config/packages.tex}
+\input{config/commands.tex}
+
+% --- Interlineado 1.5 ---
+\usepackage{setspace}
+\onehalfspacing
+
+% --- Cabeceras ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{dbGray}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{dbGray}\nouppercase{\rightmark}}
+\fancyfoot[C]{\small\color{dbGray}--- \thepage\ ---}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\hypersetup{
+  pdftitle={Diseño e Implementación de una Plataforma de Análisis de
+            Estabilidad Vehicular — DobackSoft StabilSafe V3},
+  pdfauthor={Autor de la Tesis},
+  pdfsubject={Tesis Fin de Máster},
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- Portada ---
+\begin{titlepage}
+\centering
+\vspace*{1cm}
+{\Large\bfseries Universidad Politécnica de Madrid}\\[0.3cm]
+{\large Escuela Técnica Superior de Ingeniería Informática}\\[0.3cm]
+{\color{dbLightGray}\rule{12cm}{1pt}}\\[1.5cm]
+
+\includegraphics[width=3cm]{assets/logo.pdf}\\[1.5cm]
+
+{\Huge\bfseries\color{dbBlue}
+  Diseño e Implementación de una\\[0.3cm]
+  Plataforma de Análisis de\\[0.3cm]
+  Estabilidad Vehicular}\\[0.5cm]
+{\Large\color{dbGray} DobackSoft — StabilSafe V3}\\[2cm]
+
+{\color{dbLightGray}\rule{12cm}{1pt}}\\[1cm]
+
+\begin{tabular}{rl}
+  \textbf{Autor:}     & Nombre del Autor \\[4pt]
+  \textbf{Director:}  & Dr. Director Académico \\[4pt]
+  \textbf{Titulación:}& Máster en Ingeniería del Software \\[4pt]
+  \textbf{Convocatoria:}& Junio 2026 \\
+\end{tabular}
+
+\vfill
+{\small Madrid, España — \today}
+\end{titlepage}
+
+\cleardoublepage
+
+% --- Declaración de autoría ---
+\chapter*{Declaración de Autoría}
+\addcontentsline{toc}{chapter}{Declaración de Autoría}
+Yo, \textbf{Nombre del Autor}, declaro que el presente trabajo fin de máster
+ha sido elaborado de manera original e independiente, bajo la supervisión del
+director indicado, y que no ha sido presentado previamente en ninguna otra
+institución académica.
+
+\vspace{2cm}
+\noindent Madrid, \today \hfill \underline{\hspace{5cm}}\\
+\hfill Firma del autor
+
+\cleardoublepage
+
+% --- Dedicatoria ---
+\chapter*{}
+\addcontentsline{toc}{chapter}{Dedicatoria}
+\vspace*{5cm}
+\begin{flushright}
+\textit{A todos los conductores cuya seguridad\\
+impulsa cada línea de código de este proyecto.}
+\end{flushright}
+\cleardoublepage
+
+% --- Agradecimientos ---
+\chapter*{Agradecimientos}
+\addcontentsline{toc}{chapter}{Agradecimientos}
+Agradezco al equipo DobackSoft por su apoyo y a mi director de tesis
+por la orientación recibida durante el desarrollo de este proyecto.
+\lipsum[1]
+\cleardoublepage
+
+% --- Resumen (español) ---
+\chapter*{Resumen}
+\addcontentsline{toc}{chapter}{Resumen}
+\input{content/sections/introduccion.tex}
+\cleardoublepage
+
+% --- Abstract (inglés) ---
+\chapter*{Abstract}
+\addcontentsline{toc}{chapter}{Abstract}
+This thesis presents the design and implementation of DobackSoft StabilSafe V3,
+a multi-tenant platform for vehicular stability analysis using CAN/GPS telemetry.
+The system processes real-time data from vehicle fleets, calculates operational KPIs,
+detects stability events by severity, manages geofences, and generates automated PDF reports.
+\lipsum[2]
+\cleardoublepage
+
+% --- Acrónimos ---
+\chapter*{Acrónimos}
+\addcontentsline{toc}{chapter}{Acrónimos}
+\begin{acronym}[DOBACK]
+  \acro{API}{Application Programming Interface}
+  \acro{CAN}{Controller Area Network}
+  \acro{GPS}{Global Positioning System}
+  \acro{KPI}{Key Performance Indicator}
+  \acro{ORM}{Object-Relational Mapping}
+  \acro{PDF}{Portable Document Format}
+  \acro{REST}{Representational State Transfer}
+  \acro{SPA}{Single Page Application}
+  \acro{JWT}{JSON Web Token}
+  \acro{RBAC}{Role-Based Access Control}
+  \acro{DobackSoft}{Doback Software Platform}
+\end{acronym}
+\cleardoublepage
+
+% --- Índices ---
+\tableofcontents
+\cleardoublepage
+\listoffigures
+\listoftables
+\cleardoublepage
+
+% ============================================================
+\mainmatter
+
+\part{Introducción y Estado del Arte}
+
+\chapter{Introducción}
+
+\section{Motivación}
+La monitorización continua de flotas de vehículos de emergencias es un
+problema de alta relevancia operativa y de seguridad. La falta de herramientas
+integradas que cubran desde la ingesta de datos hasta la exportación de reportes
+motivó el desarrollo de DobackSoft StabilSafe V3.
+
+\section{Objetivos}
+\begin{enumerate}[leftmargin=*]
+  \item Diseñar una arquitectura multi-tenant escalable para análisis de telemetría
+  \item Implementar un flujo completo de procesamiento de sesiones CAN/GPS
+  \item Calcular KPIs operativos con alta precisión sobre datos reales
+  \item Proveer una interfaz web modular con exportación PDF integrada
+  \item Validar el sistema sobre datos reales de flotas de emergencias
+\end{enumerate}
+
+\section{Estructura del documento}
+Este documento se organiza en \textbf{cinco partes}:
+\begin{itemize}
+  \item \textbf{Parte I}: Introducción y estado del arte
+  \item \textbf{Parte II}: Diseño del sistema
+  \item \textbf{Parte III}: Implementación
+  \item \textbf{Parte IV}: Validación y resultados
+  \item \textbf{Parte V}: Conclusiones
+\end{itemize}
+
+\chapter{Estado del Arte}
+
+\section{Plataformas de telemetría vehicular}
+\lipsum[3]
+
+\section{Análisis de estabilidad en flotas de emergencias}
+\lipsum[4]
+
+\section{Arquitecturas multi-tenant}
+\lipsum[5]
+
+% ============================================================
+\part{Diseño del Sistema}
+
+\chapter{Arquitectura General}
+
+\section{Visión de alto nivel}
+
+\begin{infobox}[Principios arquitectónicos]
+\begin{itemize}
+  \item \textbf{Modularidad}: cada módulo del menú es independiente
+  \item \textbf{Multi-tenancy}: aislamiento total de datos por organización
+  \item \textbf{Flujo unidireccional}: Subida → Procesamiento → Visualización → Exportación
+  \item \textbf{Seguridad}: JWT + cookies httpOnly + RBAC (ADMIN/MANAGER)
+\end{itemize}
+\end{infobox}
+
+\section{Backend}
+Puerto fijo \texttt{9998}. Stack: Node.js, TypeScript, Express, Prisma, PostgreSQL,
+BullMQ (colas), Redis.
+
+\section{Frontend}
+Puerto fijo \texttt{5174}. Stack: React, Vite, TypeScript, Tailwind CSS,
+Leaflet + TomTom para mapas.
+
+\chapter{Modelo de Datos}
+\lipsum[6]
+
+\chapter{API REST}
+\lipsum[7]
+
+% ============================================================
+\part{Implementación}
+
+\chapter{Backend: Ingesta y Procesamiento}
+
+\section{Parser de archivos CAN/GPS}
+\lipsum[8]
+
+\section{Motor de KPIs}
+\lipsum[9]
+
+\chapter{Frontend: Interfaz de Usuario}
+
+\section{Panel de Control (TV Wall)}
+\lipsum[10]
+
+\section{Módulo de Estabilidad}
+\lipsum[11]
+
+% ============================================================
+\part{Validación y Resultados}
+
+\chapter{Casos de Uso Reales}
+\lipsum[12]
+
+\chapter{Evaluación de Rendimiento}
+\lipsum[13]
+
+% ============================================================
+\part{Conclusiones}
+
+\chapter{Conclusiones}
+
+\section{Contribuciones}
+\lipsum[14]
+
+\section{Trabajo futuro}
+\begin{itemize}
+  \item Integración de modelos de IA predictivos v2
+  \item Aplicación móvil nativa (iOS/Android)
+  \item Soporte para protocolo J1939 (CAN pesado)
+  \item Exportación a formatos adicionales (Excel, Power BI)
+\end{itemize}
+
+% ============================================================
+\backmatter
+
+\printbibliography[heading=bibintoc, title=Bibliografía]
+
+\appendix
+
+\chapter{Manual de instalación}
+\lipsum[15]
+
+\chapter{Esquema de base de datos}
+\lipsum[16]
+
+\printindex
+
+\end{document}

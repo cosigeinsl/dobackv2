@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../../utils/logger');
 const { scanConsoleLogs } = require('./scan-console-logs');
 const { scanHardcodedUrls } = require('./scan-hardcoded-urls');
 const { scanOrganizationId } = require('./scan-organization-id');
@@ -21,11 +22,11 @@ interface ScanResult {
 async function runAllScans(): Promise<ScanResult[]> {
   const results: ScanResult[] = [];
 
-  console.log('🛡️  DOBACKSOFT GUARDRAILS - FULL SCAN\n');
-  console.log('================================================\n');
+  logger.info('🛡️  DOBACKSOFT GUARDRAILS - FULL SCAN\n');
+  logger.info('================================================\n');
 
   // 1. Console.log detector
-  console.log('1️⃣  Scanning console.* calls...');
+  logger.info('1️⃣  Scanning console.* calls...');
   try {
     const consoleViolations = await scanConsoleLogs();
     results.push({
@@ -34,13 +35,13 @@ async function runAllScans(): Promise<ScanResult[]> {
       severity: 'critical',
       passed: consoleViolations.length === 0
     });
-    console.log(`   ${consoleViolations.length === 0 ? '✅' : '❌'} Found ${consoleViolations.length} violations\n`);
+    logger.info(`   ${consoleViolations.length === 0 ? '✅' : '❌'} Found ${consoleViolations.length} violations\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
   }
 
   // 2. Hardcoded URLs detector
-  console.log('2️⃣  Scanning hardcoded URLs...');
+  logger.info('2️⃣  Scanning hardcoded URLs...');
   try {
     const urlViolations = await scanHardcodedUrls();
     results.push({
@@ -49,13 +50,13 @@ async function runAllScans(): Promise<ScanResult[]> {
       severity: 'high',
       passed: urlViolations.length === 0
     });
-    console.log(`   ${urlViolations.length === 0 ? '✅' : '❌'} Found ${urlViolations.length} violations\n`);
+    logger.info(`   ${urlViolations.length === 0 ? '✅' : '❌'} Found ${urlViolations.length} violations\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
   }
 
   // 3. OrganizationId filter detector
-  console.log('3️⃣  Scanning organizationId filters...');
+  logger.info('3️⃣  Scanning organizationId filters...');
   try {
     const orgIdViolations = await scanOrganizationId();
     results.push({
@@ -64,13 +65,13 @@ async function runAllScans(): Promise<ScanResult[]> {
       severity: 'critical',
       passed: orgIdViolations.length === 0
     });
-    console.log(`   ${orgIdViolations.length === 0 ? '✅' : '❌'} Found ${orgIdViolations.length} violations\n`);
+    logger.info(`   ${orgIdViolations.length === 0 ? '✅' : '❌'} Found ${orgIdViolations.length} violations\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
   }
 
   // 4. Component size detector
-  console.log('4️⃣  Scanning component sizes...');
+  logger.info('4️⃣  Scanning component sizes...');
   try {
     const sizeViolations = await scanComponentSize();
     results.push({
@@ -79,41 +80,41 @@ async function runAllScans(): Promise<ScanResult[]> {
       severity: 'medium',
       passed: sizeViolations.length === 0
     });
-    console.log(`   ${sizeViolations.length === 0 ? '✅' : '⚠️'} Found ${sizeViolations.length} oversized components\n`);
+    logger.info(`   ${sizeViolations.length === 0 ? '✅' : '⚠️'} Found ${sizeViolations.length} oversized components\n`);
   } catch (error: any) {
-    console.error(`   ❌ Error: ${error.message}\n`);
+    logger.error(`   ❌ Error: ${error.message}\n`);
   }
 
   return results;
 }
 
 function generateSummary(results: ScanResult[]) {
-  console.log('\n================================================');
-  console.log('📊 SUMMARY\n');
+  logger.info('\n================================================');
+  logger.info('📊 SUMMARY\n');
 
   const critical = results.filter(r => r.severity === 'critical' && !r.passed);
   const high = results.filter(r => r.severity === 'high' && !r.passed);
   const medium = results.filter(r => r.severity === 'medium' && !r.passed);
   const low = results.filter(r => r.severity === 'low' && !r.passed);
 
-  console.log(`🔴 CRITICAL: ${critical.length} scanner(s) with violations`);
-  critical.forEach(r => console.log(`   - ${r.scanner}: ${r.violations} violations`));
+  logger.info(`🔴 CRITICAL: ${critical.length} scanner(s) with violations`);
+  critical.forEach(r => logger.info(`   - ${r.scanner}: ${r.violations} violations`));
 
-  console.log(`\n🟠 HIGH: ${high.length} scanner(s) with violations`);
-  high.forEach(r => console.log(`   - ${r.scanner}: ${r.violations} violations`));
+  logger.info(`\n🟠 HIGH: ${high.length} scanner(s) with violations`);
+  high.forEach(r => logger.info(`   - ${r.scanner}: ${r.violations} violations`));
 
-  console.log(`\n🟡 MEDIUM: ${medium.length} scanner(s) with violations`);
-  medium.forEach(r => console.log(`   - ${r.scanner}: ${r.violations} violations`));
+  logger.info(`\n🟡 MEDIUM: ${medium.length} scanner(s) with violations`);
+  medium.forEach(r => logger.info(`   - ${r.scanner}: ${r.violations} violations`));
 
-  console.log(`\n🟢 LOW: ${low.length} scanner(s) with violations`);
-  low.forEach(r => console.log(`   - ${r.scanner}: ${r.violations} violations`));
+  logger.info(`\n🟢 LOW: ${low.length} scanner(s) with violations`);
+  low.forEach(r => logger.info(`   - ${r.scanner}: ${r.violations} violations`));
 
   const totalViolations = results.reduce((sum, r) => sum + r.violations, 0);
   const allPassed = results.every(r => r.passed);
 
-  console.log('\n================================================');
-  console.log(`\nTotal violations: ${totalViolations}`);
-  console.log(`Status: ${allPassed ? '✅ PASSED' : '❌ FAILED'}\n`);
+  logger.info('\n================================================');
+  logger.info(`\nTotal violations: ${totalViolations}`);
+  logger.info(`Status: ${allPassed ? '✅ PASSED' : '❌ FAILED'}\n`);
 
   // Guardar resumen
   const reportPath = path.join(__dirname, '../reports/summary.json');
@@ -125,7 +126,7 @@ function generateSummary(results: ScanResult[]) {
     results
   }, null, 2));
 
-  console.log(`📄 Full summary saved to: ${reportPath}\n`);
+  logger.info(`📄 Full summary saved to: ${reportPath}\n`);
 
   return allPassed;
 }
@@ -137,7 +138,7 @@ async function runScanMain() {
   const passed = generateSummary(results);
 
   const duration = ((Date.now() - startTime) / 1000).toFixed(2);
-  console.log(`⏱️  Scan completed in ${duration}s\n`);
+  logger.info(`⏱️  Scan completed in ${duration}s\n`);
 
   // Exit code basado en violaciones críticas
   const hasCriticalViolations = results.some(
@@ -148,7 +149,7 @@ async function runScanMain() {
 }
 
 if (require.main === module) {
-  runScanMain().catch(console.error);
+  runScanMain().catch(logger.error);
 }
 
 module.exports = { runAllScans, generateSummary };

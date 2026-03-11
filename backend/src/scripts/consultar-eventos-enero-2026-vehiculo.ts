@@ -3,6 +3,7 @@
  * Uso: npx ts-node --transpile-only src/scripts/consultar-eventos-enero-2026-vehiculo.ts
  */
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 // Buscar por identifier (ej. DOBACK028) o por name (ej. 41.11)
 const VEHICLE_IDENTIFIER_OR_NAME = '41.11';
@@ -10,7 +11,7 @@ const START = new Date('2026-01-01T00:00:00.000Z');
 const END = new Date('2026-02-01T00:00:00.000Z');
 
 async function main() {
-    console.log('\n=== Eventos estabilidad enero 2026 - Vehículo', VEHICLE_IDENTIFIER_OR_NAME, '===\n');
+    logger.info('\n=== Eventos estabilidad enero 2026 - Vehículo', VEHICLE_IDENTIFIER_OR_NAME, '===\n');
 
     const vehicle = await prisma.vehicle.findFirst({
         where: {
@@ -22,10 +23,10 @@ async function main() {
         select: { id: true, name: true, identifier: true, licensePlate: true }
     });
     if (!vehicle) {
-        console.log('No se encontró vehículo con identifier o name:', VEHICLE_IDENTIFIER_OR_NAME);
+        logger.info('No se encontró vehículo con identifier o name:', VEHICLE_IDENTIFIER_OR_NAME);
         process.exit(1);
     }
-    console.log('Vehículo:', vehicle.name, '| identifier:', vehicle.identifier, '| id:', vehicle.id);
+    logger.info('Vehículo:', vehicle.name, '| identifier:', vehicle.identifier, '| id:', vehicle.id);
 
     const sessions = await prisma.session.findMany({
         where: {
@@ -35,10 +36,10 @@ async function main() {
         select: { id: true, startTime: true, endTime: true },
         orderBy: { startTime: 'asc' }
     });
-    console.log('Sesiones en enero 2026:', sessions.length);
+    logger.info('Sesiones en enero 2026:', sessions.length);
     if (sessions.length > 0) {
-        console.log('  Primera:', sessions[0].startTime);
-        console.log('  Última:', sessions[sessions.length - 1].startTime);
+        logger.info('  Primera:', sessions[0].startTime);
+        logger.info('  Última:', sessions[sessions.length - 1].startTime);
     }
 
     const sessionIds = sessions.map(s => s.id);
@@ -49,7 +50,7 @@ async function main() {
             timestamp: { gte: START, lt: END }
         }
     });
-    console.log('\nTotal eventos estabilidad (enero 2026):', totalEvents);
+    logger.info('\nTotal eventos estabilidad (enero 2026):', totalEvents);
 
     const bySeverity = await prisma.stability_events.groupBy({
         by: ['severity'],
@@ -59,9 +60,9 @@ async function main() {
         },
         _count: { id: true }
     });
-    console.log('\nPor severidad:');
+    logger.info('\nPor severidad:');
     bySeverity.forEach(({ severity, _count }) => {
-        console.log('  ', (severity ?? 'NULL') + ':', _count.id);
+        logger.info('  ', (severity ?? 'NULL') + ':', _count.id);
     });
 
     const byType = await prisma.stability_events.groupBy({
@@ -72,12 +73,12 @@ async function main() {
         },
         _count: { id: true }
     });
-    console.log('\nPor type (primeros 15):');
+    logger.info('\nPor type (primeros 15):');
     byType
         .sort((a, b) => b._count.id - a._count.id)
         .slice(0, 15)
         .forEach(({ type, _count }) => {
-            console.log('  ', type + ':', _count.id);
+            logger.info('  ', type + ':', _count.id);
         });
 
     const sampleLeves = await prisma.stability_events.findMany({
@@ -90,10 +91,10 @@ async function main() {
         orderBy: { timestamp: 'asc' },
         take: 20
     });
-    console.log('\nMuestra de eventos LEVES (hasta 20):');
+    logger.info('\nMuestra de eventos LEVES (hasta 20):');
     sampleLeves.forEach((e, i) => {
         const si = (e.details as any)?.valores?.si ?? (e.details as any)?.si ?? '?';
-        console.log('  ', i + 1, e.timestamp.toISOString(), e.type, 'severity:', e.severity, 'si:', si);
+        logger.info('  ', i + 1, e.timestamp.toISOString(), e.type, 'severity:', e.severity, 'si:', si);
     });
 
     const rawSeverityValues = await prisma.stability_events.findMany({
@@ -105,13 +106,13 @@ async function main() {
         take: 5000
     });
     const severitySet = new Set(rawSeverityValues.map(e => e.severity));
-    console.log('\nValores distintos de severity en BD:', Array.from(severitySet));
+    logger.info('\nValores distintos de severity en BD:', Array.from(severitySet));
 
-    console.log('\n--- Fin ---\n');
+    logger.info('\n--- Fin ---\n');
     process.exit(0);
 }
 
 main().catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
 });

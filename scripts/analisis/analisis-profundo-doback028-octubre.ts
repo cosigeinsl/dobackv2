@@ -30,6 +30,7 @@ const kpiCalculator = require('../../backend/src/services/kpiCalculator');
 const { calcularTiemposPorClave } = keyCalculator;
 const { calcularKilometrosRecorridos, calcularTiempoRotativo } = kpiCalculator;
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // ============================================================================
@@ -102,10 +103,10 @@ function compararValores(nombre: string, calculado: number, reporte: number | st
     const porcentaje = reporteNum > 0 ? (diferencia / reporteNum) * 100 : 0;
     const ok = diferencia <= tolerancia || porcentaje <= 1; // 1% de tolerancia
 
-    console.log(`  ${ok ? '✅' : '❌'} ${nombre}:`);
-    console.log(`     Calculado: ${calculado} (${typeof reporte === 'string' ? formatearTiempo(calculado) : calculado.toFixed(2)})`);
-    console.log(`     Reporte:   ${reporteNum} (${typeof reporte === 'string' ? reporte : reporteNum.toFixed(2)})`);
-    console.log(`     Diferencia: ${diferencia.toFixed(2)} (${porcentaje.toFixed(2)}%)`);
+    logger.info(`  ${ok ? '✅' : '❌'} ${nombre}:`);
+    logger.info(`     Calculado: ${calculado} (${typeof reporte === 'string' ? formatearTiempo(calculado) : calculado.toFixed(2)})`);
+    logger.info(`     Reporte:   ${reporteNum} (${typeof reporte === 'string' ? reporte : reporteNum.toFixed(2)})`);
+    logger.info(`     Diferencia: ${diferencia.toFixed(2)} (${porcentaje.toFixed(2)}%)`);
 
     return ok;
 }
@@ -115,9 +116,9 @@ function compararValores(nombre: string, calculado: number, reporte: number | st
 // ============================================================================
 
 async function analizarBaseDatos() {
-    console.log('\n📊 ========================================');
-    console.log('📊 ANÁLISIS DE BASE DE DATOS');
-    console.log('📊 ========================================\n');
+    logger.info('\n📊 ========================================');
+    logger.info('📊 ANÁLISIS DE BASE DE DATOS');
+    logger.info('📊 ========================================\n');
 
     // 1. Verificar vehículo
     const vehiculo = await prisma.vehicle.findUnique({
@@ -125,12 +126,12 @@ async function analizarBaseDatos() {
     });
 
     if (!vehiculo) {
-        console.error(`❌ Vehículo ${VEHICLE_NAME} (${VEHICLE_ID}) no encontrado`);
+        logger.error(`❌ Vehículo ${VEHICLE_NAME} (${VEHICLE_ID}) no encontrado`);
         return null;
     }
 
-    console.log(`✅ Vehículo encontrado: ${vehiculo.name} (${vehiculo.identifier})`);
-    console.log(`   Organización: ${vehiculo.organizationId}\n`);
+    logger.info(`✅ Vehículo encontrado: ${vehiculo.name} (${vehiculo.identifier})`);
+    logger.info(`   Organización: ${vehiculo.organizationId}\n`);
 
     // 2. Obtener sesiones del período
     const sesiones = await prisma.session.findMany({
@@ -154,8 +155,8 @@ async function analizarBaseDatos() {
         }
     });
 
-    console.log(`📋 Sesiones encontradas: ${sesiones.length}`);
-    console.log(`   Período: ${PERIOD_START.toISOString().split('T')[0]} - ${PERIOD_END.toISOString().split('T')[0]}\n`);
+    logger.info(`📋 Sesiones encontradas: ${sesiones.length}`);
+    logger.info(`   Período: ${PERIOD_START.toISOString().split('T')[0]} - ${PERIOD_END.toISOString().split('T')[0]}\n`);
 
     // Resumen de mediciones
     const totalEstabilidad = sesiones.reduce((sum, s) => sum + s._count.StabilityMeasurement, 0);
@@ -163,11 +164,11 @@ async function analizarBaseDatos() {
     const totalRotativo = sesiones.reduce((sum, s) => sum + s._count.RotativoMeasurement, 0);
     const totalEventos = sesiones.reduce((sum, s) => sum + s._count.stability_events, 0);
 
-    console.log(`📊 Resumen de mediciones:`);
-    console.log(`   Estabilidad: ${totalEstabilidad.toLocaleString()}`);
-    console.log(`   GPS: ${totalGPS.toLocaleString()}`);
-    console.log(`   Rotativo: ${totalRotativo.toLocaleString()}`);
-    console.log(`   Eventos: ${totalEventos}\n`);
+    logger.info(`📊 Resumen de mediciones:`);
+    logger.info(`   Estabilidad: ${totalEstabilidad.toLocaleString()}`);
+    logger.info(`   GPS: ${totalGPS.toLocaleString()}`);
+    logger.info(`   Rotativo: ${totalRotativo.toLocaleString()}`);
+    logger.info(`   Eventos: ${totalEventos}\n`);
 
     // 3. Obtener eventos de estabilidad
     const eventos = await prisma.stability_events.findMany({
@@ -177,7 +178,7 @@ async function analizarBaseDatos() {
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`🔔 Eventos de estabilidad: ${eventos.length}`);
+    logger.info(`🔔 Eventos de estabilidad: ${eventos.length}`);
 
     // Agrupar por tipo
     const eventosPorTipo: Record<string, number> = {};
@@ -186,11 +187,11 @@ async function analizarBaseDatos() {
         eventosPorTipo[tipo] = (eventosPorTipo[tipo] || 0) + 1;
     });
 
-    console.log(`   Por tipo:`);
+    logger.info(`   Por tipo:`);
     Object.entries(eventosPorTipo).forEach(([tipo, count]) => {
-        console.log(`     ${tipo}: ${count}`);
+        logger.info(`     ${tipo}: ${count}`);
     });
-    console.log('');
+    logger.info('');
 
     // 4. Obtener segmentos operacionales
     const sessionIds = sesiones.map(s => s.id);
@@ -205,14 +206,14 @@ async function analizarBaseDatos() {
         ORDER BY clave
     `;
 
-    console.log(`🔑 Segmentos operacionales:`);
+    logger.info(`🔑 Segmentos operacionales:`);
     segmentos.forEach((seg: any) => {
         const clave = seg.clave;
         const ocurrencias = parseInt(seg.ocurrencias);
         const segundos = parseFloat(seg.total_segundos);
-        console.log(`   Clave ${clave}: ${ocurrencias} ocurrencias, ${formatearTiempo(segundos)}`);
+        logger.info(`   Clave ${clave}: ${ocurrencias} ocurrencias, ${formatearTiempo(segundos)}`);
     });
-    console.log('');
+    logger.info('');
 
     return {
         vehiculo,
@@ -228,9 +229,9 @@ async function analizarBaseDatos() {
 // ============================================================================
 
 async function analizarArchivosFisicos(organizationId: string) {
-    console.log('\n📁 ========================================');
-    console.log('📁 ANÁLISIS DE ARCHIVOS FÍSICOS');
-    console.log('📁 ========================================\n');
+    logger.info('\n📁 ========================================');
+    logger.info('📁 ANÁLISIS DE ARCHIVOS FÍSICOS');
+    logger.info('📁 ========================================\n');
 
     // Buscar archivos en diferentes ubicaciones posibles
     const posiblesRutas = [
@@ -243,13 +244,13 @@ async function analizarArchivosFisicos(organizationId: string) {
 
     for (const ruta of posiblesRutas) {
         if (fs.existsSync(ruta)) {
-            console.log(`📂 Buscando en: ${ruta}`);
+            logger.info(`📂 Buscando en: ${ruta}`);
             const archivos = buscarArchivosOctubre(ruta);
             archivosEncontrados = archivosEncontrados.concat(archivos);
         }
     }
 
-    console.log(`\n📄 Archivos encontrados: ${archivosEncontrados.length}`);
+    logger.info(`\n📄 Archivos encontrados: ${archivosEncontrados.length}`);
 
     const archivosPorTipo: Record<string, string[]> = {};
     archivosEncontrados.forEach(archivo => {
@@ -265,9 +266,9 @@ async function analizarArchivosFisicos(organizationId: string) {
     });
 
     Object.entries(archivosPorTipo).forEach(([tipo, archivos]) => {
-        console.log(`   ${tipo}: ${archivos.length} archivos`);
-        archivos.slice(0, 5).forEach(a => console.log(`     - ${a}`));
-        if (archivos.length > 5) console.log(`     ... y ${archivos.length - 5} más`);
+        logger.info(`   ${tipo}: ${archivos.length} archivos`);
+        archivos.slice(0, 5).forEach(a => logger.info(`     - ${a}`));
+        if (archivos.length > 5) logger.info(`     ... y ${archivos.length - 5} más`);
     });
 
     return archivosEncontrados;
@@ -304,13 +305,13 @@ function buscarArchivosOctubre(ruta: string): string[] {
 // ============================================================================
 
 async function verificarCalculos(sessionIds: string[]) {
-    console.log('\n🔍 ========================================');
-    console.log('🔍 VERIFICACIÓN DE CÁLCULOS');
-    console.log('🔍 ========================================\n');
+    logger.info('\n🔍 ========================================');
+    logger.info('🔍 VERIFICACIÓN DE CÁLCULOS');
+    logger.info('🔍 ========================================\n');
 
     // 1. Claves operacionales
-    console.log('🔑 1. CLAVES OPERACIONALES');
-    console.log('   ----------------------------------------');
+    logger.info('🔑 1. CLAVES OPERACIONALES');
+    logger.info('   ----------------------------------------');
     const tiemposClaves = await calcularTiemposPorClave(sessionIds, PERIOD_START, PERIOD_END);
 
     const resultadosClaves = {
@@ -337,28 +338,28 @@ async function verificarCalculos(sessionIds: string[]) {
         GROUP BY clave
     `;
 
-    console.log('\n   Ocurrencias:');
+    logger.info('\n   Ocurrencias:');
     segmentos.forEach((seg: any) => {
         const clave = seg.clave;
         const ocurrencias = parseInt(seg.ocurrencias);
         const reporteOcurrencias = REPORTE_VALORES.claves[`clave${clave}` as keyof typeof REPORTE_VALORES.claves]?.ocurrencias || 0;
         const ok = Math.abs(ocurrencias - reporteOcurrencias) <= 5; // 5 ocurrencias de tolerancia
-        console.log(`     ${ok ? '✅' : '❌'} Clave ${clave}: ${ocurrencias} (reporte: ${reporteOcurrencias})`);
+        logger.info(`     ${ok ? '✅' : '❌'} Clave ${clave}: ${ocurrencias} (reporte: ${reporteOcurrencias})`);
         if (!ok) clavesOk = false;
     });
 
     // 2. Kilómetros recorridos
-    console.log('\n📏 2. KILÓMETROS RECORRIDOS');
-    console.log('   ----------------------------------------');
+    logger.info('\n📏 2. KILÓMETROS RECORRIDOS');
+    logger.info('   ----------------------------------------');
     const kmResult = await calcularKilometrosRecorridos(sessionIds);
     const kmOk = compararValores('Kilómetros totales', kmResult.km_total, REPORTE_VALORES.km_recorridos, 10); // 10 km de tolerancia
-    console.log(`   GPS válidos: ${kmResult.puntos_gps_validos.toLocaleString()}`);
-    console.log(`   GPS inválidos: ${kmResult.puntos_gps_invalidos.toLocaleString()}`);
-    console.log(`   Cobertura GPS: ${kmResult.porcentaje_cobertura.toFixed(2)}%`);
+    logger.info(`   GPS válidos: ${kmResult.puntos_gps_validos.toLocaleString()}`);
+    logger.info(`   GPS inválidos: ${kmResult.puntos_gps_invalidos.toLocaleString()}`);
+    logger.info(`   Cobertura GPS: ${kmResult.porcentaje_cobertura.toFixed(2)}%`);
 
     // 3. Tiempo rotativo
-    console.log('\n🔄 3. TIEMPO ROTATIVO');
-    console.log('   ----------------------------------------');
+    logger.info('\n🔄 3. TIEMPO ROTATIVO');
+    logger.info('   ----------------------------------------');
     const rotativoResult = await calcularTiempoRotativo(sessionIds);
     const tiempoConduccionSegundos = rotativoResult.tiempo_minutos * 60;
     const tiempoConduccionReporte = parsearTiempoReporte(REPORTE_VALORES.horas_conduccion);
@@ -366,19 +367,19 @@ async function verificarCalculos(sessionIds: string[]) {
 
     const porcentajeRotativo = rotativoResult.porcentaje_on;
     const porcentajeRotativoOk = Math.abs(porcentajeRotativo - REPORTE_VALORES.rotativo_activo_porcentaje) <= 1; // 1% de tolerancia
-    console.log(`   ${porcentajeRotativoOk ? '✅' : '❌'} Porcentaje rotativo activo: ${porcentajeRotativo.toFixed(2)}% (reporte: ${REPORTE_VALORES.rotativo_activo_porcentaje}%)`);
-    console.log(`   Muestras ON: ${rotativoResult.muestras_on.toLocaleString()}`);
-    console.log(`   Muestras OFF: ${rotativoResult.muestras_off.toLocaleString()}`);
+    logger.info(`   ${porcentajeRotativoOk ? '✅' : '❌'} Porcentaje rotativo activo: ${porcentajeRotativo.toFixed(2)}% (reporte: ${REPORTE_VALORES.rotativo_activo_porcentaje}%)`);
+    logger.info(`   Muestras ON: ${rotativoResult.muestras_on.toLocaleString()}`);
+    logger.info(`   Muestras OFF: ${rotativoResult.muestras_off.toLocaleString()}`);
 
     // 4. Tiempo fuera de parque (claves 2 + 5)
-    console.log('\n🏢 4. TIEMPO FUERA DE PARQUE');
-    console.log('   ----------------------------------------');
+    logger.info('\n🏢 4. TIEMPO FUERA DE PARQUE');
+    logger.info('   ----------------------------------------');
     const tiempoFueraParque = tiemposClaves.clave2_segundos + tiemposClaves.clave5_segundos;
     const tiempoFueraParqueOk = compararValores('Tiempo fuera de parque', tiempoFueraParque, REPORTE_VALORES.tiempo_fuera_parque, 60);
 
     // 5. Eventos de estabilidad
-    console.log('\n🔔 5. EVENTOS DE ESTABILIDAD');
-    console.log('   ----------------------------------------');
+    logger.info('\n🔔 5. EVENTOS DE ESTABILIDAD');
+    logger.info('   ----------------------------------------');
     const eventos = await prisma.stability_events.findMany({
         where: {
             session_id: { in: sessionIds }
@@ -395,28 +396,28 @@ async function verificarCalculos(sessionIds: string[]) {
     Object.entries(REPORTE_VALORES.eventos).forEach(([tipo, countReporte]) => {
         const countCalculado = eventosPorTipo[tipo] || 0;
         const ok = Math.abs(countCalculado - countReporte) <= 1; // 1 evento de tolerancia
-        console.log(`   ${ok ? '✅' : '❌'} ${tipo}: ${countCalculado} (reporte: ${countReporte})`);
+        logger.info(`   ${ok ? '✅' : '❌'} ${tipo}: ${countCalculado} (reporte: ${countReporte})`);
         if (!ok) eventosOk = false;
     });
 
     const totalEventos = eventos.length;
     const totalEventosOk = Math.abs(totalEventos - REPORTE_VALORES.incidencias_total) <= 2;
-    console.log(`   ${totalEventosOk ? '✅' : '❌'} Total eventos: ${totalEventos} (reporte: ${REPORTE_VALORES.incidencias_total})`);
+    logger.info(`   ${totalEventosOk ? '✅' : '❌'} Total eventos: ${totalEventos} (reporte: ${REPORTE_VALORES.incidencias_total})`);
 
     // Resumen final
-    console.log('\n📊 ========================================');
-    console.log('📊 RESUMEN DE VERIFICACIÓN');
-    console.log('📊 ========================================\n');
+    logger.info('\n📊 ========================================');
+    logger.info('📊 RESUMEN DE VERIFICACIÓN');
+    logger.info('📊 ========================================\n');
 
     const todosOk = clavesOk && kmOk && tiempoConduccionOk && porcentajeRotativoOk && tiempoFueraParqueOk && eventosOk && totalEventosOk;
 
-    console.log(`${todosOk ? '✅' : '❌'} Verificación general: ${todosOk ? 'TODOS LOS CÁLCULOS CUADRAN' : 'HAY DISCREPANCIAS'}\n`);
-    console.log(`   Claves operacionales: ${clavesOk ? '✅' : '❌'}`);
-    console.log(`   Kilómetros: ${kmOk ? '✅' : '❌'}`);
-    console.log(`   Tiempo conducción: ${tiempoConduccionOk ? '✅' : '❌'}`);
-    console.log(`   Porcentaje rotativo: ${porcentajeRotativoOk ? '✅' : '❌'}`);
-    console.log(`   Tiempo fuera parque: ${tiempoFueraParqueOk ? '✅' : '❌'}`);
-    console.log(`   Eventos: ${eventosOk && totalEventosOk ? '✅' : '❌'}\n`);
+    logger.info(`${todosOk ? '✅' : '❌'} Verificación general: ${todosOk ? 'TODOS LOS CÁLCULOS CUADRAN' : 'HAY DISCREPANCIAS'}\n`);
+    logger.info(`   Claves operacionales: ${clavesOk ? '✅' : '❌'}`);
+    logger.info(`   Kilómetros: ${kmOk ? '✅' : '❌'}`);
+    logger.info(`   Tiempo conducción: ${tiempoConduccionOk ? '✅' : '❌'}`);
+    logger.info(`   Porcentaje rotativo: ${porcentajeRotativoOk ? '✅' : '❌'}`);
+    logger.info(`   Tiempo fuera parque: ${tiempoFueraParqueOk ? '✅' : '❌'}`);
+    logger.info(`   Eventos: ${eventosOk && totalEventosOk ? '✅' : '❌'}\n`);
 
     return {
         clavesOk,
@@ -435,17 +436,17 @@ async function verificarCalculos(sessionIds: string[]) {
 // ============================================================================
 
 async function main() {
-    console.log('🔍 ========================================');
-    console.log('🔍 ANÁLISIS PROFUNDO DOBACK028 - OCTUBRE 2025');
-    console.log('🔍 ========================================\n');
-    console.log(`Vehículo: ${VEHICLE_NAME} (${VEHICLE_ID})`);
-    console.log(`Período: ${PERIOD_START.toISOString().split('T')[0]} - ${PERIOD_END.toISOString().split('T')[0]}\n`);
+    logger.info('🔍 ========================================');
+    logger.info('🔍 ANÁLISIS PROFUNDO DOBACK028 - OCTUBRE 2025');
+    logger.info('🔍 ========================================\n');
+    logger.info(`Vehículo: ${VEHICLE_NAME} (${VEHICLE_ID})`);
+    logger.info(`Período: ${PERIOD_START.toISOString().split('T')[0]} - ${PERIOD_END.toISOString().split('T')[0]}\n`);
 
     try {
         // 1. Análisis de base de datos
         const datosBD = await analizarBaseDatos();
         if (!datosBD) {
-            console.error('❌ No se pudieron obtener datos de la base de datos');
+            logger.error('❌ No se pudieron obtener datos de la base de datos');
             return;
         }
 
@@ -455,12 +456,12 @@ async function main() {
         // 3. Verificación de cálculos
         await verificarCalculos(datosBD.sessionIds);
 
-        console.log('\n✅ Análisis completado\n');
+        logger.info('\n✅ Análisis completado\n');
 
     } catch (error) {
-        console.error('\n❌ Error durante el análisis:', error);
+        logger.error('\n❌ Error durante el análisis:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();
@@ -468,5 +469,5 @@ async function main() {
 }
 
 // Ejecutar
-main().catch(console.error);
+main().catch(logger.error);
 

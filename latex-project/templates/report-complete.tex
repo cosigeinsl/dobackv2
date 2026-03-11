@@ -1,0 +1,565 @@
+% ============================================================
+% INFORME COMPLETO — DobackSoft StabilSafe V3
+% Memoria técnica ejecutiva con screenshots reales
+% ============================================================
+\documentclass[11pt, a4paper]{report}
+
+\geometry{top=2.5cm, bottom=2.5cm, left=3cm, right=2.5cm}
+\input{config/packages.tex}
+\input{config/commands.tex}
+
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\color{dbGray}\proyectoNombre\ — \proyectoVersion}
+\fancyhead[R]{\small\color{dbGray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\color{dbGray}Pág.\ \thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\hypersetup{pdftitle={Memoria Técnica Completa — DobackSoft StabilSafe V3}}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- PORTADA ---
+\begin{titlepage}
+\pagecolor{dbBlue}\color{white}
+\vspace*{1.5cm}
+\begin{center}
+  {\fontsize{52}{60}\selectfont\bfseries\color{white} DobackSoft}\\[4pt]
+  {\Large\color{dbLightGray} StabilSafe V3}\\[2.5cm]
+  {\color{dbAccent}\rule{12cm}{2pt}}\\[1.2cm]
+  {\Huge\bfseries Memoria Técnica Completa}\\[0.5cm]
+  {\large\color{dbLightGray}
+    Plataforma multi-tenant de análisis de estabilidad vehicular\\
+    y telemetría CAN/GPS para flotas de emergencias}\\[2cm]
+  {\color{dbAccent}\rule{12cm}{2pt}}\\[1.2cm]
+  \begin{tabular}{rl}
+    \textbf{Versión:}        & \version{3.2} \\[4pt]
+    \textbf{Fecha:}          & \today \\[4pt]
+    \textbf{Clasificación:}  & Documento técnico interno \\[4pt]
+    \textbf{Organización:}   & Bomberos de Madrid (demo) \\[4pt]
+    \textbf{Contacto:}       & \texttt{soporte@dobacksoft.com} \\
+  \end{tabular}
+\end{center}
+\vfill
+\begin{center}
+  {\small\color{dbLightGray}
+    \faGlobe\ \proyectoURL \quad
+    \faEnvelope\ soporte@dobacksoft.com
+  }
+\end{center}
+\end{titlepage}
+\nopagecolor
+\clearpage
+
+% --- ÍNDICE ---
+\tableofcontents
+\clearpage
+
+% ============================================================
+\chapter{Resumen Ejecutivo}
+
+DobackSoft StabilSafe V3 es una plataforma \textbf{multi-tenant} de análisis
+de estabilidad y telemetría vehicular (CAN/GPS) diseñada para organizaciones
+con flotas de vehículos de emergencias. Permite la monitorización continua,
+detección de incidencias, gestión de geocercas y generación de reportes PDF
+automatizados.
+
+\vspace{0.5cm}
+\noindent\textbf{KPIs reales capturados del sistema (02/03/2026 — 08/03/2026):}
+
+\vspace{0.3cm}
+\noindent
+\kpicell{Horas conducción}{0h 22m}{kpiNeutral}~
+\kpicell{Km recorridos}{13,8 km}{kpiGood}~
+\kpicell{Vel. promedio}{6,6 km/h}{kpiGood}~
+\kpicell{Rotativo enc.}{51,5\%}{kpiWarn}
+
+\vspace{0.3cm}
+\noindent
+\kpicell{Incid. graves}{3}{kpiCrit}~
+\kpicell{Incid. moderadas}{6}{kpiWarn}~
+\kpicell{Incid. leves}{40}{kpiGood}~
+\kpicell{Vehículos}{7}{kpiNeutral}
+
+\vspace{0.5cm}
+\begin{infobox}[Características principales]
+\begin{itemize}[leftmargin=*, topsep=2pt, itemsep=3pt]
+  \item \textbf{Multi-tenant:} aislamiento total de datos entre organizaciones
+  \item \textbf{Telemetría CAN/GPS:} ingesta y procesamiento de sesiones en tiempo real
+  \item \textbf{KPIs operativos:} disponibilidad, tiempos por clave, incidencias por severidad
+  \item \textbf{Geocercas:} detección de entrada/salida con PostGIS
+  \item \textbf{Exportación PDF:} reportes completos en 1 clic
+  \item \textbf{Inteligencia Artificial:} detección de patrones y recomendaciones
+\end{itemize}
+\end{infobox}
+
+% ============================================================
+\chapter{Capturas del Sistema}
+
+Las siguientes imágenes son capturas reales de la aplicación DobackSoft
+StabilSafe V3 en funcionamiento, con datos reales de la organización
+\textit{Bomberos de Madrid} durante el período 02/03/2026 -- 08/03/2026.
+
+% ============================================================
+\section{Pantalla de Acceso}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-login.png}
+\caption{Pantalla de inicio de sesión — DobackSoft StabilSafe V3.
+  El sistema utiliza autenticación JWT con cookies \texttt{httpOnly}.
+  Roles disponibles: ADMIN (acceso total) y MANAGER (solo su organización).}
+\label{fig:login}
+\end{figure}
+
+La pantalla de acceso presenta el nombre del producto, las características
+principales del sistema en el panel izquierdo y el formulario de autenticación
+a la derecha. El diseño es limpio y profesional, orientado a usuarios técnicos
+de flotas de emergencias.
+
+% ============================================================
+\section{Panel de Control (Dashboard)}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-dashboard.png}
+\caption{Panel de Control — Módulo principal de DobackSoft.
+  Muestra en tiempo real: métricas generales (horas de conducción, km recorridos,
+  velocidad promedio), estados operacionales por clave (Clave 0--5)
+  e incidencias de estabilidad clasificadas por severidad.}
+\label{fig:dashboard}
+\end{figure}
+
+El Panel de Control es el punto de entrada principal del sistema y muestra
+los KPIs estratégicos de la flota en tiempo real:
+
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Métricas generales:} horas de conducción, km recorridos, velocidad promedio
+  \item \textbf{Estados operacionales:} tiempos por cada clave operativa
+    (Clave 0: taller, Clave 1: parque, Clave 2--3: emergencia, Clave 5: rotativo)
+  \item \textbf{Incidencias de estabilidad:} graves ($SI < 0,20$), moderadas
+    ($0,20$--$0,35$), leves ($0,35$--$0,50$)
+\end{itemize}
+
+El filtro superior permite seleccionar parque, vehículos y rango de fechas.
+El botón \textbf{PDF} genera un reporte exportable en 1 clic.
+
+\begin{table}[H]
+\centering
+\caption{KPIs del período 02/03/2026 -- 08/03/2026 (7 vehículos)}
+\begin{tabularx}{\textwidth}{Xrr}
+\toprule
+\textbf{Métrica} & \textbf{Valor} & \textbf{Estado} \\
+\midrule
+Horas de conducción total & 0h 22m & \sevbadge{NORMAL}{sevLow} \\
+Kilómetros recorridos & 13,8 km & \sevbadge{NORMAL}{sevLow} \\
+Velocidad promedio & 6,6 km/h & \sevbadge{NORMAL}{sevLow} \\
+\midrule
+Clave 0 (Taller) & 0h 00m & — \\
+Clave 1 (Parque) & 0h 47m & — \\
+Clave 2 (Emergencia mov.) & 0h 00m & — \\
+Clave 3 (Emergencia parado) & 0h 21m & — \\
+Clave 5 (Rotativo) & 0h 21m (51,5\%) & \sevbadge{AVISO}{sevMed} \\
+\midrule
+Incidencias graves ($SI<0,20$) & 3 & \sevbadge{GRAVE}{sevHigh} \\
+Incidencias moderadas ($0,20$--$0,35$) & 6 & \sevbadge{MODERADA}{sevMed} \\
+Incidencias leves ($0,35$--$0,50$) & 40 & \sevbadge{LEVE}{sevLow} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+% ============================================================
+\section{Módulo de Estabilidad}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-estabilidad.png}
+\caption{Módulo de Estabilidad — Análisis de incidencias por severidad.
+  Incluye visualización de métricas generales, estados operacionales
+  y clasificación de incidencias en tiempo real.}
+\label{fig:estabilidad}
+\end{figure}
+
+El módulo de Estabilidad permite analizar en detalle las incidencias de
+conducción detectadas por el sistema. Los datos provienen del procesamiento
+de archivos CAN/GPS subidos por los vehículos de la flota.
+
+\begin{warnbox}[Índice de Estabilidad (SI)]
+El Índice de Estabilidad se calcula a partir de la aceleración lateral y
+longitudinal registrada por el bus CAN. Un valor $SI < 0,20$ indica una
+maniobra de alto riesgo (incidencia grave). El umbral es configurable
+por organización.
+\end{warnbox}
+
+% ============================================================
+\section{Módulo de Telemetría CAN/GPS}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-telemetria.png}
+\caption{Módulo de Telemetría — Datos CAN/GPS en tiempo real.
+  Integra señales del bus CAN (velocidad, RPM, temperatura, presión de frenos)
+  con trazas GPS y visualización en mapa.}
+\label{fig:telemetria}
+\end{figure}
+
+La telemetría CAN/GPS es el núcleo técnico de DobackSoft. El sistema procesa:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Señales CAN:} velocidad, RPM, temperatura de motor, presión de frenos,
+    ángulo de dirección, estado del rotativo
+  \item \textbf{Trazas GPS:} posición cada segundo, velocidad GPS, altitud
+  \item \textbf{Fusión de datos:} sincronización CAN+GPS por timestamp para
+    análisis de eventos geolocalizados
+\end{itemize}
+
+% ============================================================
+\section{Módulo de Geofences}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-geofences.png}
+\caption{Módulo de Geocercas — Gestión de perímetros virtuales.
+  Permite crear y editar zonas poligonales sobre el mapa,
+  configurar alertas de entrada/salida y revisar el historial de violaciones.}
+\label{fig:geofences}
+\end{figure}
+
+El módulo de Geocercas implementa perímetros virtuales geolocalizados con
+detección automática de eventos:
+
+\begin{table}[H]
+\centering
+\caption{Tipos de geocercas soportadas}
+\begin{tabular}{lll}
+\toprule
+\textbf{Tipo} & \textbf{Definición} & \textbf{Algoritmo} \\
+\midrule
+Polígono & Coordenadas GPS & Ray casting (PostGIS) \\
+Círculo  & Centro + radio   & ST\_DWithin (PostGIS) \\
+Ruta     & Línea + ancho    & ST\_Buffer (PostGIS)  \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{Módulo de Operaciones}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-operaciones.png}
+\caption{Módulo de Operaciones — Gestión de eventos, alertas y mantenimiento.
+  Centraliza todas las incidencias operativas con filtros por severidad,
+  vehículo y período.}
+\label{fig:operaciones}
+\end{figure}
+
+El módulo de Operaciones unifica tres áreas:
+\begin{enumerate}[leftmargin=*]
+  \item \textbf{Eventos:} historial completo de incidencias detectadas
+    con severidad, vehículo, fecha y geolocalización
+  \item \textbf{Alertas:} notificaciones automáticas configurables
+    (push, email) ligadas a umbrales y geocercas
+  \item \textbf{Mantenimiento:} preventivo, correctivo y predictivo
+    con calendario y historial de tareas
+\end{enumerate}
+
+% ============================================================
+\section{Módulo de Reportes}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{assets/screenshot-reportes.png}
+\caption{Módulo de Reportes — Generación y programación de informes.
+  Permite crear reportes personalizados con selección de métricas,
+  programarlos periódicamente y exportarlos a PDF.}
+\label{fig:reportes}
+\end{figure}
+
+El módulo de Reportes cierra el flujo completo de DobackSoft:
+\textbf{Subida → Procesamiento → Visualización → Comparación → Exportación PDF}.
+
+\begin{successbox}[Exportación PDF en 1 clic]
+Cualquier vista del sistema puede exportarse a PDF directamente desde
+el botón \faFilePdf\ \textbf{PDF} visible en la barra superior de cada módulo.
+Los PDFs incluyen métricas, gráficas y análisis IA.
+\end{successbox}
+
+% ============================================================
+\chapter{Arquitectura del Sistema}
+
+\section{Visión de alto nivel}
+
+DobackSoft StabilSafe V3 sigue una arquitectura de tres capas:
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=1.5cm,
+  box/.style={rectangle, rounded corners=6pt, draw=dbLightBlue,
+              fill=dbSky, text width=3.5cm, align=center,
+              minimum height=1cm, font=\small\bfseries},
+  arrow/.style={->, thick, color=dbLightBlue},
+]
+  \node[box, fill=dbLightGray] (client) {Navegador\\(React + Vite\\puerto 5174)};
+  \node[box, right=2cm of client] (api) {API REST\\(Express + Node.js\\puerto 9998)};
+  \node[box, right=2cm of api] (db) {Base de datos\\(PostgreSQL\\+ PostGIS)};
+  \node[box, below=1.2cm of api] (queue) {Cola de trabajos\\(BullMQ + Redis)};
+
+  \draw[arrow] (client) -- node[above,font=\tiny]{HTTP/JSON} (api);
+  \draw[arrow] (api) -- node[above,font=\tiny]{Prisma ORM} (db);
+  \draw[arrow] (api) -- node[right,font=\tiny]{jobs} (queue);
+  \draw[arrow] (queue) -- node[below,font=\tiny]{procesa} (db);
+\end{tikzpicture}
+\end{center}
+
+\section{Stack tecnológico}
+
+\begin{table}[H]
+\centering
+\caption{Stack tecnológico de DobackSoft StabilSafe V3}
+\begin{tabularx}{\textwidth}{llX}
+\toprule
+\textbf{Capa} & \textbf{Tecnología} & \textbf{Función} \\
+\midrule
+Frontend  & React 18 + Vite      & SPA modular, menú V3, TV Wall \\
+          & TypeScript           & Tipado estricto \\
+          & Tailwind CSS         & Estilos utilitarios \\
+          & Leaflet + TomTom     & Mapas interactivos \\
+\midrule
+Backend   & Node.js + Express    & API REST (puerto 9998) \\
+          & TypeScript           & Tipado estricto \\
+          & Prisma ORM           & Acceso a base de datos \\
+          & BullMQ + Redis       & Cola de procesamiento asíncrono \\
+\midrule
+BBDD      & PostgreSQL 16        & Base de datos principal \\
+          & PostGIS              & Operaciones geoespaciales \\
+\midrule
+Seguridad & JWT + httpOnly       & Autenticación stateless \\
+          & RBAC (ADMIN/MANAGER) & Control de acceso por rol \\
+          & requireOrg middleware& Aislamiento multi-tenant \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Puertos y arranque}
+
+\begin{codebox}[Inicio del sistema — Windows]
+\begin{lstlisting}[language=bash]
+# Método único y oficial:
+.\iniciar.ps1
+
+# El script:
+# 1. Libera puertos 9998 (backend) y 5174 (frontend)
+# 2. Inicia backend: http://localhost:9998
+# 3. Inicia frontend: http://localhost:5174
+# 4. Abre navegador automáticamente
+# 5. Muestra credenciales de acceso
+\end{lstlisting}
+\end{codebox}
+
+\section{Flujo de datos}
+
+El flujo obligatorio del sistema es:
+
+\begin{enumerate}[leftmargin=*, itemsep=4pt]
+  \item \textbf{Subida} — archivo CAN/GPS vía formulario web o FTP
+  \item \textbf{Parsing} — extracción de segmentos GPS y señales CAN
+  \item \textbf{Procesamiento} — cálculo de eventos de estabilidad (BullMQ)
+  \item \textbf{KPIs} — cálculo de índices por sesión y vehículo
+  \item \textbf{Geocercas} — detección de entrada/salida (PostGIS)
+  \item \textbf{Visualización} — dashboard en tiempo real
+  \item \textbf{Comparación} — entre sesiones, vehículos o períodos
+  \item \textbf{Exportación} — PDF en 1 clic con métricas + IA
+\end{enumerate}
+
+% ============================================================
+\chapter{Seguridad y Multi-tenant}
+
+\section{Modelo de roles}
+
+\begin{table}[H]
+\centering
+\caption{Roles y permisos del sistema}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Rol} & \textbf{Permisos} \\
+\midrule
+\textbf{ADMIN} & Acceso total. Gestiona todas las organizaciones, usuarios,
+  vehículos y configuración del sistema. Puede ver datos de cualquier org. \\
+\textbf{MANAGER} & Acceso solo a su organización. Gestiona vehículos,
+  geocercas, usuarios de su org y visualiza sus propios datos. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Aislamiento multi-tenant}
+
+\begin{errorbox}[Regla crítica de seguridad]
+Los handlers usan \textbf{solo} \texttt{req.orgId} (asignado por middleware
+\texttt{requireOrg}). Está prohibido leer \texttt{req.query.organizationId}
+en lógica de negocio. El único lugar donde se permite es en el propio
+middleware \texttt{requireOrg}, que para ADMIN puede fijar \texttt{req.orgId}
+desde query/body.
+\end{errorbox}
+
+\begin{codebox}[Flujo de autenticación — backend]
+\begin{lstlisting}[language=Java]
+// Orden obligatorio en todas las rutas protegidas:
+router.use(authenticate);  // verifica JWT/cookie
+router.use(requireOrg);    // asigna req.orgId
+
+// En el handler:
+const data = await prisma.session.findMany({
+  where: { organizationId: req.orgId }  // siempre filtrado
+});
+\end{lstlisting}
+\end{codebox}
+
+% ============================================================
+\chapter{API REST — Referencia}
+
+\section{Endpoints principales}
+
+\begin{longtable}{lll}
+\toprule
+\textbf{Método} & \textbf{Ruta} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+GET  & \texttt{/health}               & Health check (público) \\
+POST & \texttt{/api/auth/login}        & Login (público) \\
+POST & \texttt{/api/auth/refresh-token}& Renovar token (público) \\
+\midrule
+GET  & \texttt{/api/users}            & Listar usuarios \\
+POST & \texttt{/api/users}            & Crear usuario \\
+PUT  & \texttt{/api/users/:id}        & Actualizar usuario \\
+\midrule
+GET  & \texttt{/api/organizations}    & Listar organizaciones \\
+POST & \texttt{/api/organizations}    & Crear organización \\
+\midrule
+GET  & \texttt{/api/sessions}         & Sesiones de la org \\
+POST & \texttt{/api/upload}           & Subir archivo \\
+GET  & \texttt{/api/kpis}             & KPIs de la org \\
+GET  & \texttt{/api/events}           & Eventos de estabilidad \\
+GET  & \texttt{/api/geofences}        & Geocercas de la org \\
+POST & \texttt{/api/geofences}        & Crear geocerca \\
+GET  & \texttt{/api/reports}          & Reportes programados \\
+\end{longtable}
+
+\section{Configuración en frontend}
+
+\begin{codebox}[frontend/src/config/api.ts]
+\begin{lstlisting}[language=Java]
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? 'http://localhost:9998';
+
+// Nunca hardcodear URLs — siempre usar este archivo
+export const ENDPOINTS = {
+  login:     '/api/auth/login',
+  sessions:  '/api/sessions',
+  kpis:      '/api/kpis',
+  events:    '/api/events',
+  geofences: '/api/geofences',
+  reports:   '/api/reports',
+};
+\end{lstlisting}
+\end{codebox}
+
+% ============================================================
+\chapter{Instalación y Despliegue}
+
+\section{Requisitos}
+
+\begin{table}[H]
+\centering
+\caption{Requisitos del sistema}
+\begin{tabular}{lll}
+\toprule
+\textbf{Componente} & \textbf{Mínimo} & \textbf{Recomendado} \\
+\midrule
+Node.js  & v18 LTS  & v20 LTS \\
+PostgreSQL & v14    & v16 + PostGIS \\
+Redis    & v6       & v7 \\
+RAM      & 4 GB     & 8 GB \\
+SO       & Win 10 / Ubuntu 20 & Win 11 / Ubuntu 22 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Inicio del sistema}
+
+\begin{codebox}[Inicio completo — Windows PowerShell]
+\begin{lstlisting}[language=bash]
+# Desde la raiz del proyecto:
+.\iniciar.ps1
+
+# Verifica health:
+curl http://localhost:9998/health
+# Respuesta esperada: { "status": "ok" }
+\end{lstlisting}
+\end{codebox}
+
+\begin{infobox}[Credenciales de acceso por defecto]
+\begin{tabular}{ll}
+  \textbf{Admin (Bomberos Madrid):} &
+    \texttt{admin@cmadrid.com} / \texttt{admin123} \\
+  \textbf{Manager (Bomberos Madrid):} &
+    \texttt{manager@cmadrid.com} / \texttt{admin123} \\
+  \textbf{Admin (Demo):} &
+    \texttt{admin@demo.com} / \texttt{admin123} \\
+\end{tabular}
+\end{infobox}
+
+% ============================================================
+\chapter{Conclusiones}
+
+DobackSoft StabilSafe V3 es una plataforma completa y production-ready para
+la gestión de flotas de emergencias. Sus puntos fuertes son:
+
+\begin{itemize}[leftmargin=*, itemsep=4pt]
+  \item \textbf{Arquitectura sólida:} multi-tenant con aislamiento garantizado,
+    RBAC (ADMIN/MANAGER), JWT + cookies httpOnly
+  \item \textbf{Telemetría completa:} procesamiento de datos CAN/GPS con
+    detección de eventos de estabilidad por severidad
+  \item \textbf{Geocercas inteligentes:} algoritmos PostGIS para detección
+    geoespacial en tiempo real
+  \item \textbf{UX profesional:} dashboard con TV Wall, comparadores,
+    exportación PDF en 1 clic
+  \item \textbf{Observabilidad:} health checks, logging estructurado,
+    métricas por organización
+\end{itemize}
+
+\begin{successbox}[Estado actual del sistema]
+El sistema está operativo con datos reales de la organización Bomberos de Madrid.
+7 vehículos activos, sesiones procesadas automáticamente, reportes disponibles.
+Versión \version{3.2} — Marzo 2026.
+\end{successbox}
+
+\section{Próximos pasos}
+\begin{enumerate}[leftmargin=*]
+  \item \version{3.3.0} (abril 2026): modelos IA predictivos v2
+  \item Integración con protocolo J1939 (CAN pesado)
+  \item Aplicación móvil nativa (Q3 2026)
+  \item Dashboard público para conductores (Q4 2026)
+\end{enumerate}
+
+% ============================================================
+\printbibliography[heading=bibintoc, title=Referencias]
+
+\appendix
+\chapter{Menú oficial V3 (módulos fijos)}
+\begin{enumerate}[leftmargin=*]
+  \item \moduloPanel\ — KPIs + TV Wall
+  \item \moduloEstabilidad\ — análisis de incidencias
+  \item \moduloTelemetria\ — CAN/GPS
+  \item \textbf{\faRobot\ Inteligencia Artificial} — patrones + recomendaciones
+  \item \textbf{\faMap\ Geofences} — perímetros y alertas
+  \item \moduloOps\ — eventos + alertas + mantenimiento
+  \item \moduloReportes\ — informes programados + PDF
+  \item \moduloAdmin\ — gestión del sistema (solo ADMIN)
+  \item \textbf{\faBook\ Base de Conocimiento} (solo ADMIN)
+  \item \textbf{\faUser\ Mi Cuenta}
+\end{enumerate}
+
+\end{document}

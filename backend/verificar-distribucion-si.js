@@ -3,14 +3,14 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function verificarDistribucionSI() {
-    console.log('\n🔍 VERIFICANDO DISTRIBUCIÓN DEL ÍNDICE SI\n');
+    logger.info('\n🔍 VERIFICANDO DISTRIBUCIÓN DEL ÍNDICE SI\n');
     
     // Obtener todas las mediciones de estabilidad
     const total = await prisma.stabilityMeasurement.count();
-    console.log(`📊 Total muestras: ${total.toLocaleString()}\n`);
+    logger.info(`📊 Total muestras: ${total.toLocaleString()}\n`);
     
     // Contar por rangos de SI
     const rangos = [
@@ -26,7 +26,7 @@ async function verificarDistribucionSI() {
         { min: 0.90, max: 1.00, label: 'SI 90-100% (PERFECTO)' }
     ];
     
-    console.log('📊 DISTRIBUCIÓN POR RANGOS:\n');
+    logger.info('📊 DISTRIBUCIÓN POR RANGOS:\n');
     
     for (const rango of rangos) {
         const count = await prisma.stabilityMeasurement.count({
@@ -41,7 +41,7 @@ async function verificarDistribucionSI() {
         const porcentaje = (count / total * 100).toFixed(2);
         const barra = '█'.repeat(Math.floor(porcentaje / 2));
         
-        console.log(`${rango.label.padEnd(25)} ${count.toLocaleString().padStart(10)} (${porcentaje.padStart(6)}%) ${barra}`);
+        logger.info(`${rango.label.padEnd(25)} ${count.toLocaleString().padStart(10)} (${porcentaje.padStart(6)}%) ${barra}`);
     }
     
     // Contar específicamente SI < 50%
@@ -49,9 +49,9 @@ async function verificarDistribucionSI() {
         where: { si: { lt: 0.50 } }
     });
     
-    console.log('\n' + '='.repeat(80));
-    console.log(`🎯 TOTAL CON SI < 50%: ${menoresCincuenta.toLocaleString()} (${(menoresCincuenta / total * 100).toFixed(2)}%)`);
-    console.log('='.repeat(80));
+    logger.info('\n' + '='.repeat(80));
+    logger.info(`🎯 TOTAL CON SI < 50%: ${menoresCincuenta.toLocaleString()} (${(menoresCincuenta / total * 100).toFixed(2)}%)`);
+    logger.info('='.repeat(80));
     
     // Calcular promedio real
     const resultado = await prisma.$queryRaw`
@@ -63,31 +63,31 @@ async function verificarDistribucionSI() {
         FROM "StabilityMeasurement"
     `;
     
-    console.log('\n📊 ESTADÍSTICAS SI:');
-    console.log(`   Promedio: ${(resultado[0].promedio * 100).toFixed(2)}%`);
-    console.log(`   Mínimo: ${(resultado[0].minimo * 100).toFixed(2)}%`);
-    console.log(`   Máximo: ${(resultado[0].maximo * 100).toFixed(2)}%`);
-    console.log(`   Desv. Est: ${(resultado[0].desviacion * 100).toFixed(2)}%`);
+    logger.info('\n📊 ESTADÍSTICAS SI:');
+    logger.info(`   Promedio: ${(resultado[0].promedio * 100).toFixed(2)}%`);
+    logger.info(`   Mínimo: ${(resultado[0].minimo * 100).toFixed(2)}%`);
+    logger.info(`   Máximo: ${(resultado[0].maximo * 100).toFixed(2)}%`);
+    logger.info(`   Desv. Est: ${(resultado[0].desviacion * 100).toFixed(2)}%`);
     
-    console.log('\n💡 INTERPRETACIÓN:');
-    console.log(`   - ${menoresCincuenta.toLocaleString()} muestras con SI < 50%`);
-    console.log(`   - 1,853 eventos detectados`);
+    logger.info('\n💡 INTERPRETACIÓN:');
+    logger.info(`   - ${menoresCincuenta.toLocaleString()} muestras con SI < 50%`);
+    logger.info(`   - 1,853 eventos detectados`);
     
     if (menoresCincuenta > 0) {
         const razon = menoresCincuenta / 1853;
-        console.log(`   - Ratio: ${razon.toFixed(1)} muestras por evento`);
+        logger.info(`   - Ratio: ${razon.toFixed(1)} muestras por evento`);
         
         if (razon < 1) {
-            console.log('\n⚠️ PROBLEMA: Más eventos que muestras con SI < 50%');
+            logger.info('\n⚠️ PROBLEMA: Más eventos que muestras con SI < 50%');
         } else if (razon > 100) {
-            console.log('\n⚠️ PROBLEMA: Muy pocos eventos detectados (umbrales muy estrictos)');
+            logger.info('\n⚠️ PROBLEMA: Muy pocos eventos detectados (umbrales muy estrictos)');
         } else {
-            console.log('\n✅ RATIO REALISTA: Eventos correctos');
+            logger.info('\n✅ RATIO REALISTA: Eventos correctos');
         }
     }
     
     await prisma.$disconnect();
 }
 
-verificarDistribucionSI().catch(console.error);
+verificarDistribucionSI().catch((e) => logger.error(e));
 

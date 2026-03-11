@@ -1,0 +1,298 @@
+% ============================================================
+% PLANTILLA: PRESENTACIÓN BEAMER
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[aspectratio=169, 11pt]{beamer}
+
+% --- Tema base ---
+\usetheme{Madrid}
+\usecolortheme{default}
+
+% --- Paquetes de colores y fuentes ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{fontawesome5}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{listings}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning}
+
+% --- Cargar colores del proyecto ---
+\input{config/colors.tex}
+\input{config/commands.tex}
+
+% --- Personalizar colores de Beamer ---
+\setbeamercolor{palette primary}{bg=dbBlue, fg=white}
+\setbeamercolor{palette secondary}{bg=dbLightBlue, fg=white}
+\setbeamercolor{palette tertiary}{bg=dbAccent, fg=white}
+\setbeamercolor{palette quaternary}{bg=dbDark, fg=white}
+\setbeamercolor{structure}{fg=dbBlue}
+\setbeamercolor{section in toc}{fg=dbDark}
+\setbeamercolor{alerted text}{fg=dbRed}
+\setbeamercolor{block title}{bg=dbBlue, fg=white}
+\setbeamercolor{block body}{bg=dbSky}
+\setbeamercolor{block title alerted}{bg=dbRed, fg=white}
+\setbeamercolor{block body alerted}{bg=dbLightRed}
+\setbeamercolor{block title example}{bg=dbGreen, fg=white}
+\setbeamercolor{block body example}{bg=dbLightGreen}
+
+% --- Tipografía ---
+\setbeamerfont{title}{size=\Large, series=\bfseries}
+\setbeamerfont{subtitle}{size=\large}
+\setbeamerfont{frametitle}{size=\large, series=\bfseries}
+
+% --- Navegación ---
+\setbeamertemplate{navigation symbols}{}
+\setbeamertemplate{footline}{%
+  \leavevmode\hbox{%
+    \begin{beamercolorbox}[wd=.35\paperwidth,ht=2.5ex,dp=1.5ex,center]{palette primary}%
+      \usebeamerfont{author in head/foot}\insertshortauthor
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.40\paperwidth,ht=2.5ex,dp=1.5ex,center]{palette secondary}%
+      \usebeamerfont{title in head/foot}\insertshorttitle
+    \end{beamercolorbox}%
+    \begin{beamercolorbox}[wd=.25\paperwidth,ht=2.5ex,dp=1.5ex,center]{palette tertiary}%
+      \usebeamerfont{date in head/foot}
+      \insertframenumber{} / \inserttotalframenumber
+    \end{beamercolorbox}%
+  }%
+}
+
+% --- Metadatos ---
+\title[DobackSoft StabilSafe V3]%
+      {DobackSoft — StabilSafe V3}
+\subtitle{Plataforma de Análisis de Estabilidad Vehicular}
+\author[Equipo DobackSoft]{Equipo DobackSoft}
+\institute[DobackSoft]{\texttt{contacto@dobacksoft.com}}
+\date{\today}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- Portada ---
+\begin{frame}[plain]
+  \begin{tikzpicture}[remember picture, overlay]
+    \fill[dbBlue] (current page.south west) rectangle (current page.north east);
+    \fill[dbLightBlue, opacity=0.3]
+      (current page.south west) .. controls
+      (current page.center) .. (current page.north east);
+  \end{tikzpicture}
+  \color{white}
+  \vspace{0.5cm}
+  \titlepage
+\end{frame}
+
+% --- Índice ---
+\begin{frame}{Índice}
+  \tableofcontents[hideallsubsections]
+\end{frame}
+
+% ============================================================
+\section{Introducción}
+
+\begin{frame}{¿Qué es DobackSoft?}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \begin{block}{Plataforma multi-tenant}
+        Análisis de telemetría vehicular CAN/GPS con:
+        \begin{itemize}
+          \item KPIs operativos en tiempo real
+          \item Detección de eventos de estabilidad
+          \item Geocercas y alertas automáticas
+          \item Exportación PDF en 1 clic
+        \end{itemize}
+      \end{block}
+
+    \column{0.5\textwidth}
+      \begin{exampleblock}{Arquitectura}
+        \begin{tabular}{ll}
+          \faServer & Backend: Node.js + TypeScript \\
+          \faDatabase & ORM: Prisma + PostgreSQL \\
+          \faReact & Frontend: React + Tailwind \\
+          \faNetworkWired & Puerto backend: \texttt{9998} \\
+          \faChromecast & Puerto frontend: \texttt{5174} \\
+        \end{tabular}
+      \end{exampleblock}
+  \end{columns}
+\end{frame}
+
+% ============================================================
+\section{Módulos del Sistema}
+
+\begin{frame}{Menú V3 — Módulos Fijos}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \begin{enumerate}
+        \item \moduloPanel
+        \item \moduloEstabilidad
+        \item \moduloTelemetria
+        \item \moduloIA
+        \item \moduloGeo
+      \end{enumerate}
+    \column{0.5\textwidth}
+      \begin{enumerate}
+        \setcounter{enumi}{5}
+        \item \moduloOps
+        \item \moduloReportes
+        \item \moduloAdmin
+        \item \textbf{\faBook\ Base de Conocimiento}
+        \item \textbf{\faUser\ Mi Cuenta}
+      \end{enumerate}
+  \end{columns}
+  \vspace{0.5cm}
+  \begin{alertblock}{Regla crítica}
+    Los módulos del menú son \textbf{INMUTABLES}. No añadir módulos fuera
+    de este listado sin aprobación explícita del equipo de producto.
+  \end{alertblock}
+\end{frame}
+
+% ============================================================
+\section{Flujo de Datos}
+
+\begin{frame}{Flujo Obligatorio: Subida → Exportación}
+  \begin{tikzpicture}[
+    node distance=1.2cm,
+    box/.style={rectangle, rounded corners=4pt, fill=dbSky,
+                draw=dbLightBlue, text width=1.8cm, align=center,
+                minimum height=0.8cm, font=\small},
+    arrow/.style={->, thick, color=dbLightBlue},
+  ]
+    \node[box] (A) {Subida \faUpload};
+    \node[box, right=of A] (B) {Parsing \faFileCode};
+    \node[box, right=of B] (C) {Procesado \faCog};
+    \node[box, right=of C] (D) {KPIs \faChartBar};
+    \node[box, right=of D] (E) {Visual. \faEye};
+    \node[box, right=of E] (F) {Comparar \faBalanceScale};
+    \node[box, right=of F] (G) {PDF \faFilePdf};
+
+    \draw[arrow] (A) -- (B);
+    \draw[arrow] (B) -- (C);
+    \draw[arrow] (C) -- (D);
+    \draw[arrow] (D) -- (E);
+    \draw[arrow] (E) -- (F);
+    \draw[arrow] (F) -- (G);
+  \end{tikzpicture}
+  \vspace{0.3cm}
+  \begin{itemize}
+    \item Archivos vía formulario web o FTP
+    \item Procesamiento asíncrono con BullMQ
+    \item Exportación PDF con métricas + gráficas + análisis IA
+  \end{itemize}
+\end{frame}
+
+% ============================================================
+\section{KPIs y Estabilidad}
+
+\begin{frame}{KPIs Operativos}
+  \begin{columns}[T]
+    \column{0.5\textwidth}
+      \begin{block}{Categorías de KPIs}
+        \begin{tabular}{ll}
+          \textcolor{kpiGood}{\faCheckCircle} & Disponibilidad \\
+          \textcolor{kpiGood}{\faRoute} & Km recorridos \\
+          \textcolor{kpiWarn}{\faBell} & Tiempo rotativo \\
+          \textcolor{kpiCrit}{\faExclamationTriangle} & Incidencias \\
+        \end{tabular}
+      \end{block}
+    \column{0.5\textwidth}
+      \begin{exampleblock}{Datos reales — Q4 2025}
+        \begin{tabular}{lr}
+          Sesiones & 12.847 \\
+          Km & 487.320 \\
+          Eventos & 3.421 \\
+          Disponibilidad & 94,7\% \\
+        \end{tabular}
+      \end{exampleblock}
+  \end{columns}
+\end{frame}
+
+\begin{frame}{Severidad de Eventos}
+  \centering
+  \begin{tikzpicture}
+    \foreach \sev/\col/\pct/\n in {
+      Leve/sevLow/61.5/2104,
+      Moderada/sevMed/26.2/897,
+      Grave/sevHigh/9.1/312,
+      Crítica/sevCrit/3.2/108%
+    }{
+      \node[rectangle, fill=\col, minimum width=\pct*0.1cm,
+            minimum height=0.7cm, label=right:{\small\sev\ (\n)}]
+            at (\pct*0.05cm-3cm, -\n/600) {};
+    }
+  \end{tikzpicture}
+
+  \vspace{0.2cm}
+  \begin{itemize}
+    \item \sevbadge{LEVE}{sevLow} $|a| < 0.3\,g$ \hfill
+      \sevbadge{MODERADA}{sevMed} $0.3 \leq |a| < 0.6\,g$
+    \item \sevbadge{GRAVE}{sevHigh} $0.6 \leq |a| < 0.9\,g$ \hfill
+      \sevbadge{CRÍTICA}{sevCrit} $|a| \geq 0.9\,g$
+  \end{itemize}
+\end{frame}
+
+% ============================================================
+\section{Seguridad y Multi-tenant}
+
+\begin{frame}{Arquitectura Multi-tenant}
+  \begin{alertblock}{Regla de seguridad}
+    Los handlers usan \textbf{solo} \texttt{req.orgId} (asignado por
+    middleware \texttt{requireOrg}). Prohibido leer
+    \texttt{req.query.organizationId} en lógica de negocio.
+  \end{alertblock}
+
+  \begin{exampleblock}{Flujo de autenticación}
+    \texttt{authenticate} (JWT/cookie)
+    $\rightarrow$ \texttt{requireOrg} (asigna \texttt{req.orgId})
+    $\rightarrow$ Handler
+  \end{exampleblock}
+
+  \begin{block}{Roles}
+    \begin{tabular}{ll}
+      \textbf{ADMIN} & Acceso total a todas las organizaciones \\
+      \textbf{MANAGER} & Solo su organización y flota \\
+    \end{tabular}
+  \end{block}
+\end{frame}
+
+% ============================================================
+\section{Conclusiones}
+
+\begin{frame}{Conclusiones}
+  \begin{columns}[T]
+    \column{0.6\textwidth}
+      \begin{itemize}
+        \item[$\checkmark$] Arquitectura modular y escalable
+        \item[$\checkmark$] Multi-tenant con aislamiento de datos
+        \item[$\checkmark$] Flujo completo desde subida hasta exportación
+        \item[$\checkmark$] KPIs en tiempo real con TV Wall
+        \item[$\checkmark$] IA predictiva integrada
+      \end{itemize}
+
+    \column{0.4\textwidth}
+      \begin{exampleblock}{Próximos hitos}
+        \begin{itemize}
+          \item \version{3.3.0} — abril 2026
+          \item Modelos IA v2
+          \item App móvil (Q3 2026)
+        \end{itemize}
+      \end{exampleblock}
+  \end{columns}
+
+  \vspace{0.5cm}
+  \centering
+  {\Large\bfseries\color{dbBlue} ¿Preguntas?}\\[0.3cm]
+  {\small \faEnvelope\ contacto@dobacksoft.com \quad
+          \faGlobe\ dobacksoft.com}
+\end{frame}
+
+% ============================================================
+\end{document}

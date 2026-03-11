@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 // Import dinámico para evitar problemas de módulos
@@ -24,14 +25,14 @@ interface Options {
 }
 
 async function regenerateEvents(options: Options = { dryRun: false, force: false }) {
-    console.log('🔄 Regenerando eventos con detección frontal...\n');
+    logger.info('🔄 Regenerando eventos con detección frontal...\n');
     if (options.dryRun) {
-        console.log('⚠️ MODO DRY-RUN: No se realizarán cambios\n');
+        logger.info('⚠️ MODO DRY-RUN: No se realizarán cambios\n');
     }
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Obtener sesiones con eventos existentes
         const sessionsQuery = `
@@ -48,10 +49,10 @@ async function regenerateEvents(options: Options = { dryRun: false, force: false
             vehicleId: string;
         }>>(sessionsQuery);
 
-        console.log(`📊 Sesiones encontradas: ${sessions.length}\n`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}\n`);
 
         if (sessions.length === 0) {
-            console.log('ℹ️ No hay sesiones con eventos para regenerar');
+            logger.info('ℹ️ No hay sesiones con eventos para regenerar');
             return;
         }
 
@@ -67,7 +68,7 @@ async function regenerateEvents(options: Options = { dryRun: false, force: false
 
             try {
                 if (options.dryRun) {
-                    console.log(`${progress} [DRY-RUN] Se regenerarían eventos para sesión ${session.id}`);
+                    logger.info(`${progress} [DRY-RUN] Se regenerarían eventos para sesión ${session.id}`);
                     processed++;
                     continue;
                 }
@@ -94,25 +95,25 @@ async function regenerateEvents(options: Options = { dryRun: false, force: false
                 frontalEvents += frontalCount;
 
                 if (resultado.guardados > 0 || frontalCount > 0) {
-                    console.log(`${progress} ✅ Sesión ${session.id.substring(0, 8)}...: ${resultado.guardados} eventos (${frontalCount} frontales)`);
+                    logger.info(`${progress} ✅ Sesión ${session.id.substring(0, 8)}...: ${resultado.guardados} eventos (${frontalCount} frontales)`);
                 }
 
                 processed++;
 
                 // Mostrar progreso cada 10 sesiones
                 if (processed % 10 === 0) {
-                    console.log(`   Progreso: ${processed}/${sessions.length} sesiones procesadas`);
+                    logger.info(`   Progreso: ${processed}/${sessions.length} sesiones procesadas`);
                 }
 
             } catch (error: any) {
-                console.error(`${progress} ❌ Error en sesión ${session.id}: ${error.message}`);
+                logger.error(`${progress} ❌ Error en sesión ${session.id}: ${error.message}`);
             }
         }
 
-        console.log('\n📊 Resumen:');
-        console.log(`   Sesiones procesadas: ${processed}`);
-        console.log(`   Total eventos generados: ${totalEvents}`);
-        console.log(`   Eventos frontales detectados: ${frontalEvents}`);
+        logger.info('\n📊 Resumen:');
+        logger.info(`   Sesiones procesadas: ${processed}`);
+        logger.info(`   Total eventos generados: ${totalEvents}`);
+        logger.info(`   Eventos frontales detectados: ${frontalEvents}`);
 
         // Estadísticas finales
         const finalStats = await prisma.$queryRaw<Array<{
@@ -131,21 +132,21 @@ async function regenerateEvents(options: Options = { dryRun: false, force: false
 
         if (finalStats.length > 0) {
             const stats = finalStats[0];
-            console.log('\n📈 Estadísticas globales de eventos:');
-            console.log(`   Total eventos: ${Number(stats.total).toLocaleString()}`);
-            console.log(`   Eventos frontales: ${Number(stats.frontales).toLocaleString()}`);
-            console.log(`   - VUELCO_FRONTAL_CRITICO: ${Number(stats.vuelco_frontal_critico).toLocaleString()}`);
-            console.log(`   - RIESGO_VUELCO_FRONTAL: ${Number(stats.riesgo_vuelco_frontal).toLocaleString()}`);
+            logger.info('\n📈 Estadísticas globales de eventos:');
+            logger.info(`   Total eventos: ${Number(stats.total).toLocaleString()}`);
+            logger.info(`   Eventos frontales: ${Number(stats.frontales).toLocaleString()}`);
+            logger.info(`   - VUELCO_FRONTAL_CRITICO: ${Number(stats.vuelco_frontal_critico).toLocaleString()}`);
+            logger.info(`   - RIESGO_VUELCO_FRONTAL: ${Number(stats.riesgo_vuelco_frontal).toLocaleString()}`);
         }
 
-        console.log('\n✅ Regeneración completada');
+        logger.info('\n✅ Regeneración completada');
 
     } catch (error: any) {
-        console.error('❌ Error durante regeneración:', error.message);
-        console.error(error);
+        logger.error('❌ Error durante regeneración:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
@@ -159,4 +160,4 @@ const options: Options = {
         parseInt(args.find(arg => arg.startsWith('--limit='))!.split('=')[1]) : undefined
 };
 
-regenerateEvents(options).catch(console.error);
+regenerateEvents(options).catch(logger.error);

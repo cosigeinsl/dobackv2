@@ -6,6 +6,7 @@
  */
 
 const axios = require('axios');
+const { logger } = require('../utils/logger');
 
 const CONFIG = {
     BACKEND_URL: 'http://localhost:9998',
@@ -19,7 +20,7 @@ const resultados = [];
 function log(mensaje, tipo = 'INFO') {
     const timestamp = new Date().toLocaleTimeString();
     const icon = tipo === 'OK' ? '✅' : tipo === 'FAIL' ? '❌' : tipo === 'WARN' ? '⚠️' : 'ℹ️';
-    console.log(`[${timestamp}] ${icon} ${mensaje}`);
+    logger.info(`[${timestamp}] ${icon} ${mensaje}`);
 }
 
 function addResultado(pestaña, kpi, valor, ok) {
@@ -32,9 +33,9 @@ function addResultado(pestaña, kpi, valor, ok) {
 // ============================================================================
 
 async function autenticar() {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  1. AUTENTICACIÓN');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  1. AUTENTICACIÓN');
+    logger.info('═══════════════════════════════════════════════\n');
     
     try {
         const response = await axios.post(`${CONFIG.BACKEND_URL}/api/auth/login`, {
@@ -44,7 +45,7 @@ async function autenticar() {
         
         if (!response.data || !response.data.token) {
             log(`Login falló: Respuesta sin token`, 'FAIL');
-            console.log('Respuesta:', JSON.stringify(response.data, null, 2));
+            logger.info('Respuesta:', JSON.stringify(response.data, null, 2));
             return false;
         }
         
@@ -57,7 +58,7 @@ async function autenticar() {
     } catch (error) {
         log(`Error login: ${error.response?.data?.message || error.message}`, 'FAIL');
         if (error.response?.data) {
-            console.log('Error detallado:', JSON.stringify(error.response.data, null, 2));
+            logger.info('Error detallado:', JSON.stringify(error.response.data, null, 2));
         }
         return false;
     }
@@ -68,9 +69,9 @@ async function autenticar() {
 // ============================================================================
 
 async function testPanelControl() {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  2. PANEL DE CONTROL - KPIs');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  2. PANEL DE CONTROL - KPIs');
+    logger.info('═══════════════════════════════════════════════\n');
     
     try {
         const response = await axios.get(`${CONFIG.BACKEND_URL}/api/kpis/summary`, {
@@ -168,9 +169,9 @@ async function testPanelControl() {
 // ============================================================================
 
 async function testVehiculos() {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  3. VEHÍCULOS');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  3. VEHÍCULOS');
+    logger.info('═══════════════════════════════════════════════\n');
     
     try {
         const response = await axios.get(`${CONFIG.BACKEND_URL}/api/vehicles`, {
@@ -209,9 +210,9 @@ async function testVehiculos() {
 // ============================================================================
 
 async function testSesiones() {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  4. SESIONES');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  4. SESIONES');
+    logger.info('═══════════════════════════════════════════════\n');
     
     try {
         const response = await axios.get(`${CONFIG.BACKEND_URL}/api/sessions`, {
@@ -253,9 +254,9 @@ async function testSesiones() {
 // ============================================================================
 
 async function testEstabilidad(sessionId) {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  5. ESTABILIDAD');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  5. ESTABILIDAD');
+    logger.info('═══════════════════════════════════════════════\n');
     
     if (!sessionId) {
         log('Sin sesiones para testear', 'WARN');
@@ -297,9 +298,9 @@ async function testEstabilidad(sessionId) {
 // ============================================================================
 
 async function testAlertas() {
-    console.log('\n═══════════════════════════════════════════════');
-    console.log('  6. ALERTAS');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════');
+    logger.info('  6. ALERTAS');
+    logger.info('═══════════════════════════════════════════════\n');
     
     try {
         const response = await axios.get(`${CONFIG.BACKEND_URL}/api/alerts`, {
@@ -325,20 +326,20 @@ async function testAlertas() {
 // ============================================================================
 
 function generarReporte() {
-    console.log('\n\n═══════════════════════════════════════════════');
-    console.log('  REPORTE FINAL');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('\n\n═══════════════════════════════════════════════');
+    logger.info('  REPORTE FINAL');
+    logger.info('═══════════════════════════════════════════════\n');
     
     const total = resultados.length;
     const ok = resultados.filter(r => r.ok).length;
     const fail = resultados.filter(r => r.ok === false).length;
     
-    console.log(`Total KPIs verificados: ${total}`);
-    console.log(`✅ OK: ${ok} (${((ok/total)*100).toFixed(1)}%)`);
-    console.log(`❌ FAIL: ${fail} (${((fail/total)*100).toFixed(1)}%)`);
+    logger.info(`Total KPIs verificados: ${total}`);
+    logger.info(`✅ OK: ${ok} (${((ok/total)*100).toFixed(1)}%)`);
+    logger.info(`❌ FAIL: ${fail} (${((fail/total)*100).toFixed(1)}%)`);
     
     // Agrupar por pestaña
-    console.log('\n📊 Por pestaña:\n');
+    logger.info('\n📊 Por pestaña:\n');
     const porPestaña = {};
     resultados.forEach(r => {
         if (!porPestaña[r.pestaña]) porPestaña[r.pestaña] = { ok: 0, total: 0 };
@@ -349,19 +350,19 @@ function generarReporte() {
     Object.entries(porPestaña).forEach(([pestaña, stats]) => {
         const percent = ((stats.ok / stats.total) * 100).toFixed(0);
         const icon = stats.ok === stats.total ? '✅' : stats.ok > 0 ? '⚠️' : '❌';
-        console.log(`${icon} ${pestaña}: ${stats.ok}/${stats.total} (${percent}%)`);
+        logger.info(`${icon} ${pestaña}: ${stats.ok}/${stats.total} (${percent}%)`);
     });
     
     // KPIs fallidos
     const fallidos = resultados.filter(r => !r.ok);
     if (fallidos.length > 0) {
-        console.log('\n❌ KPIs fallidos:\n');
+        logger.info('\n❌ KPIs fallidos:\n');
         fallidos.forEach(r => {
-            console.log(`   [${r.pestaña}] ${r.kpi}`);
+            logger.info(`   [${r.pestaña}] ${r.kpi}`);
         });
     }
     
-    console.log('\n═══════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════\n');
     
     return { total, ok, fail, porcentaje: ((ok/total)*100).toFixed(1) };
 }
@@ -372,14 +373,14 @@ function generarReporte() {
 
 async function main() {
     console.clear();
-    console.log('═══════════════════════════════════════════════');
-    console.log('  TESTING KPIs COMPLETO - DOBACKSOFT');
-    console.log('═══════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════');
+    logger.info('  TESTING KPIs COMPLETO - DOBACKSOFT');
+    logger.info('═══════════════════════════════════════════════\n');
     
     // 1. Autenticar
     const loginOK = await autenticar();
     if (!loginOK) {
-        console.log('\n❌ No se pudo autenticar. Verifica que el backend esté corriendo.\n');
+        logger.info('\n❌ No se pudo autenticar. Verifica que el backend esté corriendo.\n');
         process.exit(1);
     }
     
@@ -407,7 +408,7 @@ async function main() {
 
 // Ejecutar
 main().catch(error => {
-    console.error('\n❌ Error fatal:', error.message);
+    logger.error('\n❌ Error fatal:', error.message);
     process.exit(1);
 });
 

@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
 
 async function main() {
@@ -9,8 +10,8 @@ async function main() {
         WHERE table_name LIKE '%operational%' OR table_name LIKE '%Operational%'
     `;
     
-    console.log('Tablas encontradas:');
-    console.log(JSON.stringify(tables, null, 2));
+    logger.info('Tablas encontradas:');
+    logger.info(JSON.stringify(tables, null, 2));
     
     // Verificar tipos enum
     const types = await prisma.$queryRaw`
@@ -19,8 +20,8 @@ async function main() {
         WHERE typname LIKE '%operational%'
     `;
     
-    console.log('\nTipos encontrados:');
-    console.log(JSON.stringify(types, null, 2));
+    logger.info('\nTipos encontrados:');
+    logger.info(JSON.stringify(types, null, 2));
     
     // Verificar estructura de la tabla OperationalKey
     const columns = await prisma.$queryRaw`
@@ -29,13 +30,13 @@ async function main() {
         WHERE table_name = 'OperationalKey'
     `;
     
-    console.log('\nColumnas de OperationalKey:');
-    console.log(JSON.stringify(columns, null, 2));
+    logger.info('\nColumnas de OperationalKey:');
+    logger.info(JSON.stringify(columns, null, 2));
 }
 
 main()
     .then(() => process.exit(0))
     .catch(e => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     });

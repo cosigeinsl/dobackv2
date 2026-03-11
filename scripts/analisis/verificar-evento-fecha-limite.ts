@@ -6,10 +6,11 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarEventoFechaLimite() {
-    console.log('\n🔍 Verificando evento con fecha límite...\n');
+    logger.info('\n🔍 Verificando evento con fecha límite...\n');
 
     try {
         await prisma.$connect();
@@ -37,13 +38,13 @@ async function verificarEventoFechaLimite() {
 
         if (eventoMin.length > 0) {
             const evento = eventoMin[0];
-            console.log('   Evento con fecha mínima:');
-            console.log(`   - ID: ${evento.id}`);
-            console.log(`   - Timestamp (UTC): ${new Date(evento.timestamp).toISOString()}`);
-            console.log(`   - Date UTC: ${evento.date_utc}`);
-            console.log(`   - Date Local (Madrid): ${evento.date_local}`);
-            console.log(`   - Tipo: ${evento.type}`);
-            console.log(`   - Sesión: ${evento.session_id.substring(0, 8)}...`);
+            logger.info('   Evento con fecha mínima:');
+            logger.info(`   - ID: ${evento.id}`);
+            logger.info(`   - Timestamp (UTC): ${new Date(evento.timestamp).toISOString()}`);
+            logger.info(`   - Date UTC: ${evento.date_utc}`);
+            logger.info(`   - Date Local (Madrid): ${evento.date_local}`);
+            logger.info(`   - Tipo: ${evento.type}`);
+            logger.info(`   - Sesión: ${evento.session_id.substring(0, 8)}...`);
         }
 
         // Verificar todos los eventos cerca de la medianoche
@@ -64,9 +65,9 @@ async function verificarEventoFechaLimite() {
             LIMIT 10
         `;
 
-        console.log(`\n   Eventos antes de las 01:00 UTC (primeros 10):`);
+        logger.info(`\n   Eventos antes de las 01:00 UTC (primeros 10):`);
         eventosMedianoche.forEach((evento, idx) => {
-            console.log(`   ${idx + 1}. ${new Date(evento.timestamp).toISOString()} | UTC: ${evento.date_utc} | Local: ${evento.date_local}`);
+            logger.info(`   ${idx + 1}. ${new Date(evento.timestamp).toISOString()} | UTC: ${evento.date_utc} | Local: ${evento.date_local}`);
         });
 
         // Verificar distribución por DATE (lo que usa PostgreSQL por defecto)
@@ -79,13 +80,13 @@ async function verificarEventoFechaLimite() {
             ORDER BY fecha
         `;
 
-        console.log(`\n   Distribución por DATE(timestamp):`);
+        logger.info(`\n   Distribución por DATE(timestamp):`);
         distribucion.forEach(item => {
-            console.log(`   - ${item.fecha}: ${item.count} eventos`);
+            logger.info(`   - ${item.fecha}: ${item.count} eventos`);
         });
 
     } catch (error: any) {
-        console.error('\n❌ Error:', error.message);
+        logger.error('\n❌ Error:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

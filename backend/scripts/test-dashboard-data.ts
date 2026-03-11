@@ -126,4 +126,4 @@ async function testDashboardEndpoint() {
 }
 
 // Ejecutar la prueba
-testDashboardData().catch(console.error);
+testDashboardData().catch((e) => logger.error(e));

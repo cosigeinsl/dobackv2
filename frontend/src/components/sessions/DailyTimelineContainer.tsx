@@ -15,11 +15,16 @@
  */
 
 import { MapIcon } from '@heroicons/react/24/outline';
+import FilterList from '@mui/icons-material/FilterList';
 import Box from '@mui/material/Box';
 import CircularProgress from '@mui/material/CircularProgress';
+import FormControl from '@mui/material/FormControl';
+import InputLabel from '@mui/material/InputLabel';
+import MenuItem from '@mui/material/MenuItem';
+import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
-import React, { useMemo, useRef } from 'react';
-import { useSessionsTimeline } from '../../hooks/useUnifiedDataLoader';
+import React, { useMemo, useRef, useState } from 'react';
+import { useSessionsTimeline, type MinSeverityFilter } from '../../hooks/useUnifiedDataLoader';
 import { logger } from '../../utils/logger';
 import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { DailySummaryPanel } from './DailySummaryPanel';
@@ -62,6 +67,7 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
     selectedSessionId: _selectedSessionId
 }) => {
     const timelinePlayerRef = useRef<OperationalTimelinePlayerRef>(null);
+    const [minSeverity, setMinSeverity] = useState<MinSeverityFilter>('leve');
 
     // ✅ Calcular sessionIds para el timeline
     const timelineSessionIds = useMemo(() => {
@@ -78,7 +84,8 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
         error: timelineError
     } = useSessionsTimeline({
         sessionIds: timelineSessionIds,
-        enabled: timelineSessionIds.length > 0
+        enabled: timelineSessionIds.length > 0,
+        minSeverity
     });
     const timelineData = timelineDataRaw as TimelinePayload | null | undefined;
 
@@ -229,11 +236,34 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
     // ✅ Renderizar timeline operativo
     return (
         <>
-            <div className="flex items-center gap-1" style={{ backgroundColor: '#1e3a8a', padding: '2px 6px', borderRadius: '2px', marginBottom: '2px' }}>
-                <MapIcon className="h-3 w-3 text-white" />
-                <h3 className="text-xs font-semibold text-white" style={{ margin: 0, fontSize: '0.65rem' }}>
-                    {currentDailySummary?.vehicleName || ''} · {currentDailySummary?.displayDate || selectedDay || 'Selecciona un día'}
-                </h3>
+            <div className="flex items-center justify-between gap-2" style={{ backgroundColor: '#1e3a8a', padding: '4px 8px', borderRadius: '2px', marginBottom: '2px' }}>
+                <div className="flex items-center gap-1">
+                    <MapIcon className="h-3 w-3 text-white" />
+                    <h3 className="text-xs font-semibold text-white" style={{ margin: 0, fontSize: '0.65rem' }}>
+                        {currentDailySummary?.vehicleName || ''} · {currentDailySummary?.displayDate || selectedDay || 'Selecciona un día'}
+                    </h3>
+                </div>
+                <FormControl size="small" sx={{ minWidth: 140 }}>
+                    <InputLabel id="min-severity-label" sx={{ color: 'rgba(255,255,255,0.9)', '&.Mui-focused': { color: 'white' } }}>
+                        <FilterList sx={{ fontSize: 14, mr: 0.5, verticalAlign: 'middle' }} /> Eventos
+                    </InputLabel>
+                    <Select
+                        labelId="min-severity-label"
+                        value={minSeverity}
+                        label="Eventos"
+                        onChange={(e) => setMinSeverity(e.target.value as MinSeverityFilter)}
+                        sx={{
+                            color: 'white',
+                            '.MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.5)' },
+                            '&:hover .MuiOutlinedInput-notchedOutline': { borderColor: 'rgba(255,255,255,0.8)' }
+                        }}
+                    >
+                        <MenuItem value="moderada">Solo importantes</MenuItem>
+                        <MenuItem value="grave">Solo graves</MenuItem>
+                        <MenuItem value="leve">Incl. leves</MenuItem>
+                        <MenuItem value="all">Todos</MenuItem>
+                    </Select>
+                </FormControl>
             </div>
 
             <Box data-timeline-player>

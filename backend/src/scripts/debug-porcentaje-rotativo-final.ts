@@ -10,6 +10,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -20,8 +21,8 @@ const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
 async function debugPorcentajeRotativoFinal() {
-    console.log('\n🔬 DEBUG: PORCENTAJE ROTATIVO FINAL');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔬 DEBUG: PORCENTAJE ROTATIVO FINAL');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // 1. Obtener sesiones
     const sessions = await prisma.session.findMany({
@@ -36,10 +37,10 @@ async function debugPorcentajeRotativoFinal() {
     });
 
     const sessionIds = sessions.map(s => s.id);
-    console.log(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
+    logger.info(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
 
     if (sessionIds.length === 0) {
-        console.log('❌ No se encontraron sesiones');
+        logger.info('❌ No se encontraron sesiones');
         return;
     }
 
@@ -57,7 +58,7 @@ async function debugPorcentajeRotativoFinal() {
         }
     });
 
-    console.log(`📊 Segmentos fuera de parque: ${segmentosFueraParque.length}\n`);
+    logger.info(`📊 Segmentos fuera de parque: ${segmentosFueraParque.length}\n`);
 
     // 3. Calcular tiempo fuera de parque desde segmentos
     let tiempoFueraParqueSegundos = 0;
@@ -71,12 +72,12 @@ async function debugPorcentajeRotativoFinal() {
         duracionesPorClave[seg.clave] += duracionSegundos;
     });
 
-    console.log('📊 TIEMPO FUERA DE PARQUE (desde segmentos):');
-    console.log(`   Clave 2: ${formatearTiempo(duracionesPorClave[2])}`);
-    console.log(`   Clave 3: ${formatearTiempo(duracionesPorClave[3])}`);
-    console.log(`   Clave 5: ${formatearTiempo(duracionesPorClave[5])}`);
-    console.log(`   Total: ${formatearTiempo(tiempoFueraParqueSegundos)}`);
-    console.log('');
+    logger.info('📊 TIEMPO FUERA DE PARQUE (desde segmentos):');
+    logger.info(`   Clave 2: ${formatearTiempo(duracionesPorClave[2])}`);
+    logger.info(`   Clave 3: ${formatearTiempo(duracionesPorClave[3])}`);
+    logger.info(`   Clave 5: ${formatearTiempo(duracionesPorClave[5])}`);
+    logger.info(`   Total: ${formatearTiempo(tiempoFueraParqueSegundos)}`);
+    logger.info('');
 
     // 4. Obtener todas las muestras rotativo
     const rotativoData = await prisma.rotativoMeasurement.findMany({
@@ -84,7 +85,7 @@ async function debugPorcentajeRotativoFinal() {
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
+    logger.info(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
 
     // 5. Filtrar muestras ON fuera de parque
     let muestrasONFueraParque = 0;
@@ -122,12 +123,12 @@ async function debugPorcentajeRotativoFinal() {
         }
     }
 
-    console.log('📊 MUESTRAS ROTATIVO:');
-    console.log(`   ON fuera de parque: ${muestrasONFueraParque.toLocaleString()}`);
-    console.log(`   OFF fuera de parque: ${muestrasOFFFueraParque.toLocaleString()}`);
-    console.log(`   ON en parque: ${muestrasONEnParque.toLocaleString()}`);
-    console.log(`   OFF en parque: ${muestrasOFFEnParque.toLocaleString()}`);
-    console.log('');
+    logger.info('📊 MUESTRAS ROTATIVO:');
+    logger.info(`   ON fuera de parque: ${muestrasONFueraParque.toLocaleString()}`);
+    logger.info(`   OFF fuera de parque: ${muestrasOFFFueraParque.toLocaleString()}`);
+    logger.info(`   ON en parque: ${muestrasONEnParque.toLocaleString()}`);
+    logger.info(`   OFF en parque: ${muestrasOFFEnParque.toLocaleString()}`);
+    logger.info('');
 
     // 6. Calcular tiempo rotativo
     const rotativoSeconds = muestrasONFueraParque * ROTATIVO_SAMPLE_INTERVAL;
@@ -135,30 +136,30 @@ async function debugPorcentajeRotativoFinal() {
         ? (rotativoSeconds / tiempoFueraParqueSegundos) * 100 
         : 0;
 
-    console.log('📊 CÁLCULO DE PORCENTAJE ROTATIVO:');
-    console.log(`   Tiempo rotativo ON: ${formatearTiempo(rotativoSeconds)}`);
-    console.log(`   Tiempo fuera de parque: ${formatearTiempo(tiempoFueraParqueSegundos)}`);
-    console.log(`   Porcentaje: ${rotativoPercentage.toFixed(2)}%`);
-    console.log('');
+    logger.info('📊 CÁLCULO DE PORCENTAJE ROTATIVO:');
+    logger.info(`   Tiempo rotativo ON: ${formatearTiempo(rotativoSeconds)}`);
+    logger.info(`   Tiempo fuera de parque: ${formatearTiempo(tiempoFueraParqueSegundos)}`);
+    logger.info(`   Porcentaje: ${rotativoPercentage.toFixed(2)}%`);
+    logger.info('');
 
     // 7. Comparar con cálculo desde todas las muestras
     const totalMuestrasON = rotativoData.filter(r => r.state === '1' || r.state === '2').length;
     const totalMuestras = rotativoData.length;
     const porcentajeMuestrasON = totalMuestras > 0 ? (totalMuestrasON / totalMuestras) * 100 : 0;
 
-    console.log('📊 COMPARACIÓN:');
-    console.log(`   Porcentaje desde muestras fuera de parque: ${rotativoPercentage.toFixed(2)}%`);
-    console.log(`   Porcentaje desde todas las muestras: ${porcentajeMuestrasON.toFixed(2)}%`);
-    console.log(`   Diferencia: ${Math.abs(rotativoPercentage - porcentajeMuestrasON).toFixed(2)} puntos porcentuales`);
-    console.log('');
+    logger.info('📊 COMPARACIÓN:');
+    logger.info(`   Porcentaje desde muestras fuera de parque: ${rotativoPercentage.toFixed(2)}%`);
+    logger.info(`   Porcentaje desde todas las muestras: ${porcentajeMuestrasON.toFixed(2)}%`);
+    logger.info(`   Diferencia: ${Math.abs(rotativoPercentage - porcentajeMuestrasON).toFixed(2)} puntos porcentuales`);
+    logger.info('');
 
     // 8. Verificar si hay problema con el cálculo
     if (rotativoPercentage > 100) {
-        console.log('⚠️ PROBLEMA: Porcentaje > 100%');
-        console.log(`   Esto indica que rotativoSeconds (${rotativoSeconds}s) > tiempoFueraParque (${tiempoFueraParqueSegundos}s)`);
+        logger.info('⚠️ PROBLEMA: Porcentaje > 100%');
+        logger.info(`   Esto indica que rotativoSeconds (${rotativoSeconds}s) > tiempoFueraParque (${tiempoFueraParqueSegundos}s)`);
     } else if (rotativoPercentage > 60) {
-        console.log('⚠️ Porcentaje alto (>60%)');
-        console.log(`   Esto puede indicar que se están contando muestras incorrectamente`);
+        logger.info('⚠️ Porcentaje alto (>60%)');
+        logger.info(`   Esto puede indicar que se están contando muestras incorrectamente`);
     }
 }
 
@@ -184,9 +185,9 @@ async function main() {
     try {
         await debugPorcentajeRotativoFinal();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

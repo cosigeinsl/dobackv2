@@ -16,6 +16,7 @@
 const puppeteer = require('puppeteer');
 const fs = require('fs').promises;
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // Configuración
 const CONFIG = {
@@ -47,15 +48,10 @@ const EXPLANATIONS = {
 const delay = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 const log = (message, type = 'info') => {
     const timestamp = new Date().toLocaleTimeString();
-    const colors = {
-        info: '\x1b[36m',
-        success: '\x1b[32m',
-        warning: '\x1b[33m',
-        error: '\x1b[31m',
-        explanation: '\x1b[35m', // Magenta para explicaciones
-        reset: '\x1b[0m'
-    };
-    console.log(`${colors[type]}[${timestamp}] ${message}${colors.reset}`);
+    const msg = `[${timestamp}] ${message}`;
+    if (type === 'error') logger.error(msg);
+    else if (type === 'warning') logger.warn(msg);
+    else logger.info(msg);
 };
 
 const explain = (message) => {
@@ -1746,7 +1742,7 @@ async function runAutomatedDemoWithAnalysis() {
 
 // Ejecutar
 if (require.main === module) {
-    runAutomatedDemoWithAnalysis().catch(console.error);
+    runAutomatedDemoWithAnalysis().catch((err) => logger.error(err));
 }
 
 module.exports = { runAutomatedDemoWithAnalysis };

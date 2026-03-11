@@ -9,6 +9,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as readline from 'readline';
 
+const { logger } = require('../utils/logger');
+
 interface LogAnalysis {
     totalLines: number;
     errors: Array<{ line: number; message: string; type: string }>;
@@ -117,7 +119,7 @@ async function analyzeLogStreaming(logPath: string): Promise<LogAnalysis> {
         // Mostrar progreso cada 100k líneas
         if (lineNum % 100000 === 0) {
             const progress = ((lineNum / 2995657) * 100).toFixed(1);
-            console.error(`\r📊 Procesando... ${progress}% (${lineNum.toLocaleString()} líneas)`, { end: '' });
+            logger.error(`\r📊 Procesando... ${progress}% (${lineNum.toLocaleString()} líneas)`, { end: '' });
             lastProgress = lineNum;
         }
 
@@ -300,7 +302,7 @@ async function analyzeLogStreaming(logPath: string): Promise<LogAnalysis> {
         }
     }
 
-    console.error('\r✅ Análisis completado' + ' '.repeat(50));
+    logger.error('\r✅ Análisis completado' + ' '.repeat(50));
 
     // Convertir Maps a Arrays
     analysis.rejectedSessions = Array.from(rejectedReasons.entries()).map(([reason, count]) => ({
@@ -317,74 +319,74 @@ async function analyzeLogStreaming(logPath: string): Promise<LogAnalysis> {
 }
 
 function printAnalysis(analysis: LogAnalysis, logPath: string) {
-    console.log('\n' + '='.repeat(80));
-    console.log('📊 ANÁLISIS COMPLETO DEL LOG V2');
-    console.log('='.repeat(80));
-    console.log(`\n📁 Archivo: ${path.basename(logPath)}`);
-    console.log(`📏 Total de líneas: ${analysis.totalLines.toLocaleString()}\n`);
+    logger.info('\n' + '='.repeat(80));
+    logger.info('📊 ANÁLISIS COMPLETO DEL LOG V2');
+    logger.info('='.repeat(80));
+    logger.info(`\n📁 Archivo: ${path.basename(logPath)}`);
+    logger.info(`📏 Total de líneas: ${analysis.totalLines.toLocaleString()}\n`);
 
     // Resumen general
-    console.log('📋 RESUMEN GENERAL:');
-    console.log('─'.repeat(80));
-    console.log(`   Archivos procesados: ${analysis.summary.filesProcessed}`);
-    console.log(`   Sesiones creadas: ${analysis.info.sessionsCreated}`);
-    console.log(`   Sesiones rechazadas: ${analysis.info.sessionsRejected}`);
-    console.log(`   Sesiones omitidas (duplicados): ${analysis.info.sessionsOmitted}`);
-    console.log(`   Grupos completados: ${analysis.summary.gruposCompletados}`);
-    console.log(`   Grupos fallidos: ${analysis.summary.gruposFallidos}`);
-    console.log(`   Eventos generados: ${analysis.info.eventosGenerados.toLocaleString()}`);
-    console.log(`   Violaciones de velocidad: ${analysis.info.violations}`);
-    console.log(`   Eventos de geocerca: ${analysis.info.geofenceEvents}`);
+    logger.info('📋 RESUMEN GENERAL:');
+    logger.info('─'.repeat(80));
+    logger.info(`   Archivos procesados: ${analysis.summary.filesProcessed}`);
+    logger.info(`   Sesiones creadas: ${analysis.info.sessionsCreated}`);
+    logger.info(`   Sesiones rechazadas: ${analysis.info.sessionsRejected}`);
+    logger.info(`   Sesiones omitidas (duplicados): ${analysis.info.sessionsOmitted}`);
+    logger.info(`   Grupos completados: ${analysis.summary.gruposCompletados}`);
+    logger.info(`   Grupos fallidos: ${analysis.summary.gruposFallidos}`);
+    logger.info(`   Eventos generados: ${analysis.info.eventosGenerados.toLocaleString()}`);
+    logger.info(`   Violaciones de velocidad: ${analysis.info.violations}`);
+    logger.info(`   Eventos de geocerca: ${analysis.info.geofenceEvents}`);
     
     if (analysis.info.processingTimes.length > 0) {
         const avgTime = analysis.info.processingTimes.reduce((a, b) => a + b, 0) / analysis.info.processingTimes.length;
         const maxTime = Math.max(...analysis.info.processingTimes);
         const minTime = Math.min(...analysis.info.processingTimes);
-        console.log(`   Tiempo promedio de procesamiento: ${avgTime.toFixed(0)}ms`);
-        console.log(`   Tiempo máximo: ${maxTime.toLocaleString()}ms`);
-        console.log(`   Tiempo mínimo: ${minTime}ms`);
+        logger.info(`   Tiempo promedio de procesamiento: ${avgTime.toFixed(0)}ms`);
+        logger.info(`   Tiempo máximo: ${maxTime.toLocaleString()}ms`);
+        logger.info(`   Tiempo mínimo: ${minTime}ms`);
     }
 
     // Patrones detectados
-    console.log('\n🔍 PATRONES DETECTADOS:');
-    console.log('─'.repeat(80));
-    console.log(`   Saltos GPS totales: ${analysis.patterns.gpsJumps.toLocaleString()}`);
-    console.log(`     - Pequeños (<100m): ${analysis.patterns.gpsJumpsBySize.small.toLocaleString()}`);
-    console.log(`     - Medianos (100-1000m): ${analysis.patterns.gpsJumpsBySize.medium.toLocaleString()}`);
-    console.log(`     - Grandes (>1000m): ${analysis.patterns.gpsJumpsBySize.large.toLocaleString()}`);
-    console.log(`   Errores de Prisma: ${analysis.patterns.prismaErrors}`);
-    console.log(`   Errores de Stack Overflow: ${analysis.patterns.stackOverflow}`);
-    console.log(`   Errores de SessionStatus: ${analysis.patterns.sessionStatusErrors}`);
-    console.log(`   Errores de Timeout: ${analysis.patterns.timeoutErrors}`);
-    console.log(`   Errores de parsing: ${analysis.patterns.parseErrors}`);
-    console.log(`   Errores de base de datos: ${analysis.patterns.databaseErrors}`);
+    logger.info('\n🔍 PATRONES DETECTADOS:');
+    logger.info('─'.repeat(80));
+    logger.info(`   Saltos GPS totales: ${analysis.patterns.gpsJumps.toLocaleString()}`);
+    logger.info(`     - Pequeños (<100m): ${analysis.patterns.gpsJumpsBySize.small.toLocaleString()}`);
+    logger.info(`     - Medianos (100-1000m): ${analysis.patterns.gpsJumpsBySize.medium.toLocaleString()}`);
+    logger.info(`     - Grandes (>1000m): ${analysis.patterns.gpsJumpsBySize.large.toLocaleString()}`);
+    logger.info(`   Errores de Prisma: ${analysis.patterns.prismaErrors}`);
+    logger.info(`   Errores de Stack Overflow: ${analysis.patterns.stackOverflow}`);
+    logger.info(`   Errores de SessionStatus: ${analysis.patterns.sessionStatusErrors}`);
+    logger.info(`   Errores de Timeout: ${analysis.patterns.timeoutErrors}`);
+    logger.info(`   Errores de parsing: ${analysis.patterns.parseErrors}`);
+    logger.info(`   Errores de base de datos: ${analysis.patterns.databaseErrors}`);
 
     // Sesiones rechazadas por razón
     if (analysis.rejectedSessions.length > 0) {
-        console.log('\n🚫 SESIONES RECHAZADAS POR RAZÓN:');
-        console.log('─'.repeat(80));
+        logger.info('\n🚫 SESIONES RECHAZADAS POR RAZÓN:');
+        logger.info('─'.repeat(80));
         analysis.rejectedSessions
             .sort((a, b) => b.count - a.count)
             .forEach(({ reason, count }) => {
-                console.log(`   ${reason}: ${count}`);
+                logger.info(`   ${reason}: ${count}`);
             });
     }
 
     // Sesiones omitidas por razón
     if (analysis.omittedSessions.length > 0) {
-        console.log('\n⏭️  SESIONES OMITIDAS POR RAZÓN:');
-        console.log('─'.repeat(80));
+        logger.info('\n⏭️  SESIONES OMITIDAS POR RAZÓN:');
+        logger.info('─'.repeat(80));
         analysis.omittedSessions
             .sort((a, b) => b.count - a.count)
             .forEach(({ reason, count }) => {
-                console.log(`   ${reason}: ${count}`);
+                logger.info(`   ${reason}: ${count}`);
             });
     }
 
     // Errores críticos
     if (analysis.errors.length > 0) {
-        console.log(`\n❌ ERRORES ENCONTRADOS (${analysis.errors.length}):`);
-        console.log('─'.repeat(80));
+        logger.info(`\n❌ ERRORES ENCONTRADOS (${analysis.errors.length}):`);
+        logger.info('─'.repeat(80));
         
         // Agrupar por tipo
         const errorsByType = new Map<string, number>();
@@ -392,28 +394,28 @@ function printAnalysis(analysis: LogAnalysis, logPath: string) {
             errorsByType.set(e.type, (errorsByType.get(e.type) || 0) + 1);
         });
 
-        console.log('   Por tipo:');
+        logger.info('   Por tipo:');
         Array.from(errorsByType.entries())
             .sort((a, b) => b[1] - a[1])
             .forEach(([type, count]) => {
-                console.log(`     ${type}: ${count}`);
+                logger.info(`     ${type}: ${count}`);
             });
 
-        console.log('\n   Primeros 10 errores:');
+        logger.info('\n   Primeros 10 errores:');
         analysis.errors.slice(0, 10).forEach((error, idx) => {
-            console.log(`   ${idx + 1}. Línea ${error.line} [${error.type}]: ${error.message.substring(0, 100)}...`);
+            logger.info(`   ${idx + 1}. Línea ${error.line} [${error.type}]: ${error.message.substring(0, 100)}...`);
         });
         if (analysis.errors.length > 10) {
-            console.log(`   ... y ${analysis.errors.length - 10} errores más`);
+            logger.info(`   ... y ${analysis.errors.length - 10} errores más`);
         }
     } else {
-        console.log('\n✅ No se encontraron errores críticos');
+        logger.info('\n✅ No se encontraron errores críticos');
     }
 
     // Warnings más importantes
     if (analysis.warnings.length > 0) {
-        console.log(`\n⚠️  WARNINGS ENCONTRADOS (${analysis.warnings.length.toLocaleString()}):`);
-        console.log('─'.repeat(80));
+        logger.info(`\n⚠️  WARNINGS ENCONTRADOS (${analysis.warnings.length.toLocaleString()}):`);
+        logger.info('─'.repeat(80));
         
         // Agrupar por categoría
         const warningsByCategory = new Map<string, number>();
@@ -424,11 +426,11 @@ function printAnalysis(analysis: LogAnalysis, logPath: string) {
         Array.from(warningsByCategory.entries())
             .sort((a, b) => b[1] - a[1])
             .forEach(([category, count]) => {
-                console.log(`   ${category}: ${count.toLocaleString()}`);
+                logger.info(`   ${category}: ${count.toLocaleString()}`);
             });
     }
 
-    console.log('\n' + '='.repeat(80) + '\n');
+    logger.info('\n' + '='.repeat(80) + '\n');
 }
 
 // Ejecutar análisis
@@ -437,15 +439,15 @@ async function main() {
     const logPath = path.join(process.cwd(), `logs/${logFileName}`);
 
     if (!fs.existsSync(logPath)) {
-        console.error(`❌ Archivo de log no encontrado: ${logPath}`);
+        logger.error(`❌ Archivo de log no encontrado: ${logPath}`);
         process.exit(1);
     }
 
-    console.log(`📊 Analizando log: ${logFileName}`);
-    console.log(`📁 Ruta: ${logPath}\n`);
+    logger.info(`📊 Analizando log: ${logFileName}`);
+    logger.info(`📁 Ruta: ${logPath}\n`);
 
     const analysis = await analyzeLogStreaming(logPath);
     printAnalysis(analysis, logPath);
 }
 
-main().catch(console.error);
+main().catch(logger.error);

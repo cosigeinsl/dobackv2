@@ -19,6 +19,8 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { Client } from 'pg';
 
+const { logger } = require('./utils/logger');
+
 // Cargar .env
 function loadEnv(): void {
   const paths = [
@@ -429,7 +431,7 @@ function mainReport(
 async function main(): Promise<void> {
   const urlA = process.env.DATABASE_URL;
   if (!urlA) {
-    console.error('DATABASE_URL no configurado. Añádela a .env o backend/.env');
+    logger.error('DATABASE_URL no configurado. Añádela a .env o backend/.env');
     process.exit(1);
   }
 
@@ -458,7 +460,7 @@ async function main(): Promise<void> {
     await Promise.all([clientA.connect(), clientB.connect()]);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error('Error conectando a las BBDD:', msg);
+    logger.error('Error conectando a las BBDD:', msg);
     process.exit(1);
   }
 
@@ -472,7 +474,7 @@ async function main(): Promise<void> {
     ]);
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    console.error('Error extrayendo esquema:', msg);
+    logger.error('Error extrayendo esquema:', msg);
     process.exit(1);
   } finally {
     await Promise.all([clientA.end(), clientB.end()]);
@@ -480,7 +482,7 @@ async function main(): Promise<void> {
 
   const lines: string[] = [];
   mainReport(nameA, nameB, schemaA, schemaB, lines);
-  console.log(lines.join('\n'));
+  logger.info(lines.join('\n'));
 }
 
 main();

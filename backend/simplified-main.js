@@ -1,4 +1,5 @@
 // Servidor principal simplificado
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 const { PrismaClient } = require('@prisma/client');
@@ -19,10 +20,10 @@ app.use(cors({
 
 // Middleware de diagnóstico
 app.use((req, res, next) => {
-  console.log(`[${new Date().toISOString()}] Solicitud: ${req.method} ${req.url}`);
+  logger.info(`[${new Date().toISOString()}] Solicitud: ${req.method} ${req.url}`);
   next();
   res.on('finish', () => {
-    console.log(`[${new Date().toISOString()}] Respuesta: ${res.statusCode}`);
+    logger.info(`[${new Date().toISOString()}] Respuesta: ${res.statusCode}`);
   });
 });
 
@@ -75,7 +76,7 @@ app.get('/api/health', async (req, res) => {
       version: '1.0.0'
     });
   } catch (error) {
-    console.error('Error en health check:', error);
+    logger.error('Error en health check:', error);
     res.status(500).json({
       status: 'error',
       message: 'Error en la verificación de salud',
@@ -113,7 +114,7 @@ app.get('/auth/test', (req, res) => {
 
 // Manejador de errores global
 app.use((err, req, res, next) => {
-  console.error('Error no manejado:', err);
+  logger.error('Error no manejado:', err);
   res.status(500).json({
     error: 'Error interno del servidor',
     message: process.env.NODE_ENV === 'development' ? err.message : 'Ocurrió un error'
@@ -128,16 +129,16 @@ async function startServer() {
   try {
     // Conectar a la base de datos
     await prisma.$connect();
-    console.log('Conexión a la base de datos establecida');
+    logger.info('Conexión a la base de datos establecida');
     
     // Iniciar servidor
     app.listen(PORT, '0.0.0.0', () => {
-      console.log(`============================================`);
-      console.log(`Servidor simplificado iniciado en http://localhost:${PORT}`);
-      console.log(`============================================`);
+      logger.info(`============================================`);
+      logger.info(`Servidor simplificado iniciado en http://localhost:${PORT}`);
+      logger.info(`============================================`);
     });
   } catch (error) {
-    console.error('Error al iniciar el servidor:', error);
+    logger.error('Error al iniciar el servidor:', error);
     await prisma.$disconnect();
     process.exit(1);
   }
@@ -145,13 +146,13 @@ async function startServer() {
 
 // Manejo de señales de terminación
 process.on('SIGTERM', async () => {
-  console.log('SIGTERM recibido. Cerrando conexiones...');
+  logger.info('SIGTERM recibido. Cerrando conexiones...');
   await prisma.$disconnect();
   process.exit(0);
 });
 
 process.on('SIGINT', async () => {
-  console.log('SIGINT recibido. Cerrando conexiones...');
+  logger.info('SIGINT recibido. Cerrando conexiones...');
   await prisma.$disconnect();
   process.exit(0);
 });

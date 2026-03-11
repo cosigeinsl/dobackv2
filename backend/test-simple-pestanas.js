@@ -3,6 +3,7 @@
  */
 
 const { chromium } = require('playwright');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -19,7 +20,7 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 }
 
 async function testSimple() {
-    console.log('\n🔍 TEST SIMPLE DE PESTAÑAS\n');
+    logger.info('\n🔍 TEST SIMPLE DE PESTAÑAS\n');
     
     const browser = await chromium.launch({ headless: false, slowMo: 1000 });
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -28,25 +29,25 @@ async function testSimple() {
     // Capturar requests
     page.on('request', req => {
         if (req.url().includes('hotspots') || req.url().includes('speed') || req.url().includes('operational-keys')) {
-            console.log(`📡 REQUEST: ${req.method()} ${req.url()}`);
+            logger.info(`📡 REQUEST: ${req.method()} ${req.url()}`);
         }
     });
     
     page.on('response', async resp => {
         if (resp.url().includes('hotspots') || resp.url().includes('speed') || resp.url().includes('operational-keys')) {
-            console.log(`📥 RESPONSE: ${resp.status()} ${resp.url()}`);
+            logger.info(`📥 RESPONSE: ${resp.status()} ${resp.url()}`);
             try {
                 const json = await resp.json();
-                console.log(`   Success: ${json.success}, Data keys: ${Object.keys(json.data || {}).join(', ')}`);
-                if (json.data?.clusters) console.log(`   Clusters: ${json.data.clusters.length}`);
-                if (json.data?.violations) console.log(`   Violations: ${json.data.violations.length}`);
+                logger.info(`   Success: ${json.success}, Data keys: ${Object.keys(json.data || {}).join(', ')}`);
+                if (json.data?.clusters) logger.info(`   Clusters: ${json.data.clusters.length}`);
+                if (json.data?.violations) logger.info(`   Violations: ${json.data.violations.length}`);
             } catch(e) {}
         }
     });
     
     try {
         // LOGIN
-        console.log('🔐 Login...\n');
+        logger.info('🔐 Login...\n');
         await page.goto(FRONTEND_URL);
         await page.waitForTimeout(5000);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '01-login.png') });
@@ -58,12 +59,12 @@ async function testSimple() {
         
         // Click login
         await page.click('button');
-        console.log('Click en botón login...\n');
+        logger.info('Click en botón login...\n');
         await page.waitForTimeout(12000);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '03-despues-login.png') });
         
         // Buscar pestañas internas
-        console.log('📋 Buscando pestañas internas (sub-tabs)...\n');
+        logger.info('📋 Buscando pestañas internas (sub-tabs)...\n');
         const pestanasInternas = await page.evaluate(() => {
             const tabs = [];
             
@@ -89,19 +90,19 @@ async function testSimple() {
             return tabs;
         });
         
-        console.log(`Pestañas internas encontradas: ${pestanasInternas.length}`);
+        logger.info(`Pestañas internas encontradas: ${pestanasInternas.length}`);
         pestanasInternas.forEach((tab, i) => {
-            console.log(`   ${i+1}. "${tab.texto}"`);
+            logger.info(`   ${i+1}. "${tab.texto}"`);
         });
         
         if (pestanasInternas.length === 0) {
-            console.log('\n⚠️  NO SE ENCONTRARON PESTAÑAS INTERNAS\n');
+            logger.info('\n⚠️  NO SE ENCONTRARON PESTAÑAS INTERNAS\n');
         }
         
-        console.log('\n📸 Screenshots guardados en:', SCREENSHOTS_DIR, '\n');
+        logger.info('\n📸 Screenshots guardados en:', SCREENSHOTS_DIR, '\n');
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'ERROR.png') });
     } finally {
         await page.waitForTimeout(5000);
@@ -109,5 +110,5 @@ async function testSimple() {
     }
 }
 
-testSimple().catch(console.error);
+testSimple().catch((e) => logger.error(e));
 

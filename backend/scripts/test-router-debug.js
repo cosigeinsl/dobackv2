@@ -1,6 +1,7 @@
 const express = require('express');
+const { logger } = require('./utils/logger');
 
-console.log('🔍 DIAGNÓSTICO DEL ROUTER\n');
+logger.info('🔍 DIAGNÓSTICO DEL ROUTER\n');
 
 // Simular el problema
 const app = express();
@@ -13,34 +14,34 @@ const router = express.Router();
 
 // Intentar usar middleware en el router
 try {
-    console.log('1. Probando router.use() con middleware válido...');
+    logger.info('1. Probando router.use() con middleware válido...');
     router.use((req, res, next) => {
-        console.log('Middleware ejecutado');
+        logger.info('Middleware ejecutado');
         next();
     });
-    console.log('✅ router.use() con middleware válido funciona\n');
+    logger.info('✅ router.use() con middleware válido funciona\n');
 } catch (error) {
-    console.log('❌ Error con middleware válido:', error.message);
+    logger.info('❌ Error con middleware válido:', error.message);
 }
 
 // Intentar usar middleware inválido
 try {
-    console.log('2. Probando router.use() con middleware inválido...');
+    logger.info('2. Probando router.use() con middleware inválido...');
     router.use(null);
-    console.log('❌ No debería llegar aquí');
+    logger.info('❌ No debería llegar aquí');
 } catch (error) {
-    console.log('✅ Error capturado correctamente:', error.message);
+    logger.info('✅ Error capturado correctamente:', error.message);
 }
 
 // Intentar usar middleware undefined
 try {
-    console.log('3. Probando router.use() con middleware undefined...');
+    logger.info('3. Probando router.use() con middleware undefined...');
     router.use(undefined);
-    console.log('❌ No debería llegar aquí');
+    logger.info('❌ No debería llegar aquí');
 } catch (error) {
-    console.log('✅ Error capturado correctamente:', error.message);
+    logger.info('✅ Error capturado correctamente:', error.message);
 }
 
-console.log('\n🎯 CONCLUSIÓN:');
-console.log('El problema está en que se está pasando un middleware inválido a router.use()');
-console.log('Posiblemente el controlador no está inicializado correctamente'); 
+logger.info('\n🎯 CONCLUSIÓN:');
+logger.info('El problema está en que se está pasando un middleware inválido a router.use()');
+logger.info('Posiblemente el controlador no está inicializado correctamente'); 

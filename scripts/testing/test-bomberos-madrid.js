@@ -12,6 +12,7 @@
 
 const https = require('https');
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 // Configuración
 const API_BASE_URL = 'http://localhost:9998';
@@ -30,7 +31,7 @@ const colors = {
 };
 
 function print(message, color = colors.reset) {
-    console.log(color + message + colors.reset);
+    logger.info(color + message + colors.reset);
 }
 
 function makeRequest(url, options = {}) {
@@ -393,7 +394,7 @@ async function main() {
 }
 
 main().catch(error => {
-    console.error(colors.red + '\n❌ Error: ' + error.message + colors.reset + '\n');
+    logger.error(colors.red + '\n❌ Error: ' + error.message + colors.reset + '\n');
     process.exit(1);
 });
 
