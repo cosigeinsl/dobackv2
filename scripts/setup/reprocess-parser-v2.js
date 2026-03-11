@@ -20,6 +20,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // ============================================================================
@@ -47,7 +48,10 @@ function log(level, message, data = {}) {
         'progress': '📊'
     }[level] || '•';
     
-    console.log(`[${timestamp}] ${emoji} ${message}`, data ? JSON.stringify(data, null, 2) : '');
+    const msg = `[${timestamp}] ${emoji} ${message}${data ? ' ' + JSON.stringify(data, null, 2) : ''}`;
+    if (level === 'error') logger.error(msg);
+    else if (level === 'warn') logger.warn(msg);
+    else logger.info(msg);
 }
 
 async function sleep(ms) {
@@ -470,9 +474,9 @@ async function getSessionsToReprocess(filters = {}) {
 // ============================================================================
 
 async function main() {
-    console.log('\n╔════════════════════════════════════════════════════════════════╗');
-    console.log('║  🔄 REPROCESADO PARSER V2 - MIGRACIÓN v1 → v2                ║');
-    console.log('╚════════════════════════════════════════════════════════════════╝\n');
+    logger.info('\n╔════════════════════════════════════════════════════════════════╗');
+    logger.info('║  🔄 REPROCESADO PARSER V2 - MIGRACIÓN v1 → v2                ║');
+    logger.info('╚════════════════════════════════════════════════════════════════╝\n');
     
     // Parsear argumentos
     const args = process.argv.slice(2);
@@ -572,9 +576,9 @@ async function main() {
         }
         
         // 3. Resumen final
-        console.log('\n╔════════════════════════════════════════════════════════════════╗');
-        console.log('║  📊 RESUMEN FINAL                                             ║');
-        console.log('╚════════════════════════════════════════════════════════════════╝\n');
+        logger.info('\n╔════════════════════════════════════════════════════════════════╗');
+        logger.info('║  📊 RESUMEN FINAL                                             ║');
+        logger.info('╚════════════════════════════════════════════════════════════════╝\n');
         
         log('info', 'Estadísticas', results);
         

@@ -70,4 +70,4 @@ async function testAutomaticUpload() {
 }
 
 // Ejecutar la prueba
-testAutomaticUpload().catch(console.error);
+testAutomaticUpload().catch((e) => logger.error(e));

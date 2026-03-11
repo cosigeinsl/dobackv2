@@ -22,14 +22,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-// Logger simple para el script
-const logger = {
-    info: (msg: string, ...args: any[]) => console.log(`[INFO] ${msg}`, ...args),
-    warn: (msg: string, ...args: any[]) => console.warn(`[WARN] ${msg}`, ...args),
-    error: (msg: string, ...args: any[]) => console.error(`[ERROR] ${msg}`, ...args),
-    debug: (msg: string, ...args: any[]) => console.debug(`[DEBUG] ${msg}`, ...args)
-};
-
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 export interface AuditResult {
@@ -766,7 +759,7 @@ async function main() {
 
 // Ejecutar siempre
 main().catch((error) => {
-    console.error('Error ejecutando auditoría:', error);
+    logger.error('Error ejecutando auditoría:', error);
     process.exit(1);
 });
 

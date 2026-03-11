@@ -1,7 +1,8 @@
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
-console.log('=== TEST COMPLETO SUBIDA SESIÓN ===\n');
+logger.info('=== TEST COMPLETO SUBIDA SESIÓN ===\n');
 
 // Rutas de archivos
 const basePath = 'backend/data/datosDoback/CMadrid - copia';
@@ -24,11 +25,11 @@ function readFirstLines(filePath, lines = 10) {
 
 // Función para analizar GPS
 function analyzeGPS(filePath) {
-    console.log('📍 ANÁLISIS GPS:');
+    logger.info('📍 ANÁLISIS GPS:');
     const lines = readFirstLines(filePath, 300);
     
     const header = lines[1];
-    console.log(`Header: ${header}`);
+    logger.info(`Header: ${header}`);
     
     let validDataFound = false;
     let firstValidLine = null;
@@ -64,21 +65,21 @@ function analyzeGPS(filePath) {
         }
     }
     
-    console.log(`✅ Primera línea con datos válidos: línea ${firstValidLine?.line}`);
-    console.log(`❌ Problemas de tiempo encontrados: ${timeIssues.length}`);
-    console.log(`❌ Problemas de coordenadas encontrados: ${coordinateIssues.length}`);
+    logger.info(`✅ Primera línea con datos válidos: línea ${firstValidLine?.line}`);
+    logger.info(`❌ Problemas de tiempo encontrados: ${timeIssues.length}`);
+    logger.info(`❌ Problemas de coordenadas encontrados: ${coordinateIssues.length}`);
     
     if (timeIssues.length > 0) {
-        console.log('   Ejemplos de problemas de tiempo:');
+        logger.info('   Ejemplos de problemas de tiempo:');
         timeIssues.slice(0, 3).forEach(issue => {
-            console.log(`   Línea ${issue.line}: "${issue.hora}" - ${issue.issue}`);
+            logger.info(`   Línea ${issue.line}: "${issue.hora}" - ${issue.issue}`);
         });
     }
     
     if (coordinateIssues.length > 0) {
-        console.log('   Ejemplos de problemas de coordenadas:');
+        logger.info('   Ejemplos de problemas de coordenadas:');
         coordinateIssues.slice(0, 3).forEach(issue => {
-            console.log(`   Línea ${issue.line}: lat=${issue.lat}, lon=${issue.lon} - ${issue.issue}`);
+            logger.info(`   Línea ${issue.line}: lat=${issue.lat}, lon=${issue.lon} - ${issue.issue}`);
         });
     }
     
@@ -87,22 +88,22 @@ function analyzeGPS(filePath) {
         const parts = firstValidLine.data.split(',');
         const fecha = parts[0];
         const hora = parts[1];
-        console.log(`📅 Primer timestamp válido: ${fecha} ${hora}`);
+        logger.info(`📅 Primer timestamp válido: ${fecha} ${hora}`);
         
         // El header dice que debería empezar a las 08:15:26
         // pero los datos empiezan a las 06:20:XX - desfase de 2 horas
         if (hora.startsWith('06:')) {
-            console.log('⚠️  DESFASE DETECTADO: Los datos están 2 horas atrasados');
-            console.log('   Corrección necesaria: sumar 2 horas a todos los timestamps');
+            logger.info('⚠️  DESFASE DETECTADO: Los datos están 2 horas atrasados');
+            logger.info('   Corrección necesaria: sumar 2 horas a todos los timestamps');
         }
     }
     
-    console.log('');
+    logger.info('');
 }
 
 // Función para analizar CAN
 function analyzeCAN(filePath) {
-    console.log('🚗 ANÁLISIS CAN:');
+    logger.info('🚗 ANÁLISIS CAN:');
     const lines = readFirstLines(filePath, 20);
     
     let headerFound = false;
@@ -118,41 +119,41 @@ function analyzeCAN(filePath) {
     }
     
     if (headerFound) {
-        console.log(`✅ Header encontrado en línea ${headerLine.line}: ${headerLine.content}`);
+        logger.info(`✅ Header encontrado en línea ${headerLine.line}: ${headerLine.content}`);
     } else {
-        console.log('❌ No se encontró header válido en las primeras 20 líneas');
-        console.log('   Contenido de las primeras líneas:');
+        logger.info('❌ No se encontró header válido en las primeras 20 líneas');
+        logger.info('   Contenido de las primeras líneas:');
         lines.slice(0, 5).forEach((line, i) => {
-            console.log(`   ${i + 1}: ${line}`);
+            logger.info(`   ${i + 1}: ${line}`);
         });
     }
-    console.log('');
+    logger.info('');
 }
 
 // Función para analizar ESTABILIDAD
 function analyzeStability(filePath) {
-    console.log('⚖️ ANÁLISIS ESTABILIDAD:');
+    logger.info('⚖️ ANÁLISIS ESTABILIDAD:');
     const lines = readFirstLines(filePath, 10);
     
     if (lines.length >= 3) {
-        console.log(`✅ Cabecera: ${lines[0]}`);
-        console.log(`✅ Header: ${lines[1]}`);
-        console.log(`✅ Primera línea de datos: ${lines[2]}`);
+        logger.info(`✅ Cabecera: ${lines[0]}`);
+        logger.info(`✅ Header: ${lines[1]}`);
+        logger.info(`✅ Primera línea de datos: ${lines[2]}`);
     } else {
-        console.log('❌ Archivo demasiado corto');
+        logger.info('❌ Archivo demasiado corto');
     }
-    console.log('');
+    logger.info('');
 }
 
 // Función para analizar ROTATIVO
 function analyzeRotativo(filePath) {
-    console.log('🔄 ANÁLISIS ROTATIVO:');
+    logger.info('🔄 ANÁLISIS ROTATIVO:');
     const lines = readFirstLines(filePath, 10);
     
     if (lines.length >= 3) {
-        console.log(`✅ Cabecera: ${lines[0]}`);
-        console.log(`✅ Header: ${lines[1]}`);
-        console.log(`✅ Primera línea de datos: ${lines[2]}`);
+        logger.info(`✅ Cabecera: ${lines[0]}`);
+        logger.info(`✅ Header: ${lines[1]}`);
+        logger.info(`✅ Primera línea de datos: ${lines[2]}`);
         
         // Contar estados
         let states = { '0': 0, '1': 0 };
@@ -163,26 +164,26 @@ function analyzeRotativo(filePath) {
                 if (state in states) states[state]++;
             }
         }
-        console.log(`📊 Estados en primeras líneas: Estado 0: ${states['0']}, Estado 1: ${states['1']}`);
+        logger.info(`📊 Estados en primeras líneas: Estado 0: ${states['0']}, Estado 1: ${states['1']}`);
     } else {
-        console.log('❌ Archivo demasiado corto');
+        logger.info('❌ Archivo demasiado corto');
     }
-    console.log('');
+    logger.info('');
 }
 
 // Función principal
 function runTest() {
-    console.log('📁 Verificando existencia de archivos...\n');
+    logger.info('📁 Verificando existencia de archivos...\n');
     
     for (const [type, filePath] of Object.entries(files)) {
         if (fs.existsSync(filePath)) {
-            console.log(`✅ ${type}: ${filePath}`);
+            logger.info(`✅ ${type}: ${filePath}`);
         } else {
-            console.log(`❌ ${type}: NO ENCONTRADO - ${filePath}`);
+            logger.info(`❌ ${type}: NO ENCONTRADO - ${filePath}`);
         }
     }
     
-    console.log('\n' + '='.repeat(60) + '\n');
+    logger.info('\n' + '='.repeat(60) + '\n');
     
     // Analizar cada archivo
     if (fs.existsSync(files.GPS)) {
@@ -201,18 +202,18 @@ function runTest() {
         analyzeRotativo(files.ROTATIVO);
     }
     
-    console.log('='.repeat(60));
-    console.log('📋 RESUMEN DE PROBLEMAS DETECTADOS:');
-    console.log('1. GPS: Timestamps malformados (06:15:4., 06:15:8.)');
-    console.log('2. GPS: Coordenadas corruptas (-0.5630963 debería ser -3.5630963)');
-    console.log('3. GPS: Desfase de 2 horas (datos a las 06:XX vs cabecera 08:XX)');
-    console.log('4. GPS: Velocidades anómalas (>150 km/h)');
-    console.log('');
-    console.log('🔧 CORRECCIONES NECESARIAS:');
-    console.log('1. Validar y limpiar timestamps GPS');
-    console.log('2. Detectar y corregir coordenadas corruptas');
-    console.log('3. Implementar corrección de +2 horas en GPS');
-    console.log('4. Validar rangos de velocidad razonables');
+    logger.info('='.repeat(60));
+    logger.info('📋 RESUMEN DE PROBLEMAS DETECTADOS:');
+    logger.info('1. GPS: Timestamps malformados (06:15:4., 06:15:8.)');
+    logger.info('2. GPS: Coordenadas corruptas (-0.5630963 debería ser -3.5630963)');
+    logger.info('3. GPS: Desfase de 2 horas (datos a las 06:XX vs cabecera 08:XX)');
+    logger.info('4. GPS: Velocidades anómalas (>150 km/h)');
+    logger.info('');
+    logger.info('🔧 CORRECCIONES NECESARIAS:');
+    logger.info('1. Validar y limpiar timestamps GPS');
+    logger.info('2. Detectar y corregir coordenadas corruptas');
+    logger.info('3. Implementar corrección de +2 horas en GPS');
+    logger.info('4. Validar rangos de velocidad razonables');
 }
 
 // Ejecutar test

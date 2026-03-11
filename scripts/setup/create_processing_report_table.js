@@ -5,12 +5,13 @@
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 const prisma = new PrismaClient();
 
 async function createProcessingReportTable() {
     try {
-        console.log('📊 Creando tabla ProcessingReport...');
+        logger.info('📊 Creando tabla ProcessingReport...');
 
         // Crear tabla
         await prisma.$executeRawUnsafe(`
@@ -35,7 +36,7 @@ async function createProcessingReportTable() {
             )
         `);
 
-        console.log('✅ Tabla creada');
+        logger.info('✅ Tabla creada');
 
         // Crear índices
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ProcessingReport_organizationId_idx" ON "ProcessingReport"("organizationId")`);
@@ -43,7 +44,7 @@ async function createProcessingReportTable() {
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ProcessingReport_status_idx" ON "ProcessingReport"(status)`);
         await prisma.$executeRawUnsafe(`CREATE INDEX IF NOT EXISTS "ProcessingReport_createdAt_idx" ON "ProcessingReport"("createdAt")`);
 
-        console.log('✅ Índices creados');
+        logger.info('✅ Índices creados');
 
         // Verificar que la tabla existe
         const result = await prisma.$queryRaw`
@@ -52,11 +53,11 @@ async function createProcessingReportTable() {
             WHERE table_name = 'ProcessingReport'
         `;
 
-        console.log('📋 Verificación:', result);
+        logger.info('📋 Verificación:', result);
 
     } catch (error) {
-        console.error('❌ Error creando tabla:', error.message);
-        console.error(error);
+        logger.error('❌ Error creando tabla:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
     }

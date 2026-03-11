@@ -1,3 +1,5 @@
+const { logger } = require('./utils/logger');
+
 /**
  * Añade columnas faltantes a road_speed_limits (highway, zone_maxspeed, osm_way_id).
  * Útil cuando la tabla fue creada por SpeedLimitCorrectionService o un import antiguo.
@@ -21,9 +23,9 @@ async function main() {
     for (const sql of alters) {
         try {
             await prisma.$executeRawUnsafe(sql);
-            console.log(`✅ ${sql}`);
+            logger.info(`✅ ${sql}`);
         } catch (e) {
-            console.error(`❌ ${sql}:`, e instanceof Error ? e.message : e);
+            logger.error(`❌ ${sql}:`, e instanceof Error ? e.message : e);
         }
     }
     // Índice GIST sobre geography para consultas ST_DWithin(geom::geography, ...) - evita bloqueos
@@ -32,16 +34,16 @@ async function main() {
             CREATE INDEX IF NOT EXISTS idx_road_speed_limits_geog
             ON road_speed_limits USING GIST ((geom::geography))
         `);
-        console.log('✅ Índice idx_road_speed_limits_geog creado (geography)');
+        logger.info('✅ Índice idx_road_speed_limits_geog creado (geography)');
     } catch (e) {
-        console.error('❌ Índice geography:', e instanceof Error ? e.message : e);
+        logger.error('❌ Índice geography:', e instanceof Error ? e.message : e);
     }
-    console.log('Listo. Ejecuta "npm run import:osm-madrid" para rellenar osm_way_id si usas Valhalla.');
+    logger.info('Listo. Ejecuta "npm run import:osm-madrid" para rellenar osm_way_id si usas Valhalla.');
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

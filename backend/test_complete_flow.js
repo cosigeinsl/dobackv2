@@ -1,5 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
 const http = require('http');
-
 // Función para hacer petición HTTP
 function makeRequest(options, postData = null) {
   return new Promise((resolve, reject) => {
@@ -30,10 +30,10 @@ function makeRequest(options, postData = null) {
 
 async function testCompleteFlow() {
   try {
-    console.log('🧪 === PRUEBA FLUJO COMPLETO ===');
+    logger.info('🧪 === PRUEBA FLUJO COMPLETO ===');
 
     // 1. Generar reporte
-    console.log('\n1️⃣ Generando reporte...');
+    logger.info('\n1️⃣ Generando reporte...');
     
     const generateOptions = {
       hostname: 'localhost',
@@ -59,11 +59,11 @@ async function testCompleteFlow() {
 
     const generateResponse = await makeRequest(generateOptions, payload);
     
-    console.log('Status:', generateResponse.statusCode);
-    console.log('Response:', generateResponse.body.substring(0, 500));
+    logger.info('Status:', generateResponse.statusCode);
+    logger.info('Response:', generateResponse.body.substring(0, 500));
 
     if (generateResponse.statusCode !== 200) {
-      console.log('❌ Error generando reporte');
+      logger.info('❌ Error generando reporte');
       return;
     }
 
@@ -72,20 +72,20 @@ async function testCompleteFlow() {
     try {
       reportData = JSON.parse(generateResponse.body);
     } catch (e) {
-      console.log('❌ Error parseando respuesta JSON');
+      logger.info('❌ Error parseando respuesta JSON');
       return;
     }
 
     if (!reportData.success || !reportData.data?.reportId) {
-      console.log('❌ Respuesta sin reportId válido');
+      logger.info('❌ Respuesta sin reportId válido');
       return;
     }
 
     const reportId = reportData.data.reportId;
-    console.log('✅ Reporte generado. ID:', reportId);
+    logger.info('✅ Reporte generado. ID:', reportId);
 
     // 3. Descargar reporte
-    console.log('\n2️⃣ Descargando reporte...');
+    logger.info('\n2️⃣ Descargando reporte...');
     
     const downloadOptions = {
       hostname: 'localhost',
@@ -99,32 +99,32 @@ async function testCompleteFlow() {
 
     const downloadResponse = await makeRequest(downloadOptions);
     
-    console.log('Status descarga:', downloadResponse.statusCode);
-    console.log('Headers:', JSON.stringify(downloadResponse.headers, null, 2));
+    logger.info('Status descarga:', downloadResponse.statusCode);
+    logger.info('Headers:', JSON.stringify(downloadResponse.headers, null, 2));
     
     if (downloadResponse.statusCode === 200) {
       const pdfData = Buffer.from(downloadResponse.body, 'binary');
-      console.log('📊 Tamaño PDF:', pdfData.length, 'bytes');
+      logger.info('📊 Tamaño PDF:', pdfData.length, 'bytes');
       
       // Verificar cabecera PDF
       const header = pdfData.slice(0, 10).toString();
       if (header.startsWith('%PDF')) {
-        console.log('✅ PDF válido descargado');
+        logger.info('✅ PDF válido descargado');
         
         // Guardar para verificar
         const fs = require('fs');
         fs.writeFileSync('test_flow_complete.pdf', pdfData);
-        console.log('💾 PDF guardado como test_flow_complete.pdf');
+        logger.info('💾 PDF guardado como test_flow_complete.pdf');
       } else {
-        console.log('❌ No es un PDF válido');
-        console.log('Cabecera:', header);
+        logger.info('❌ No es un PDF válido');
+        logger.info('Cabecera:', header);
       }
     } else {
-      console.log('❌ Error en descarga:', downloadResponse.body);
+      logger.info('❌ Error en descarga:', downloadResponse.body);
     }
 
   } catch (error) {
-    console.error('🚨 Error en flujo:', error.message);
+    logger.error('🚨 Error en flujo:', error.message);
   }
 }
 

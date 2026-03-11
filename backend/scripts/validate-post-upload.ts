@@ -7,6 +7,7 @@
 
 import * as dotenv from 'dotenv';
 import path from 'path';
+const { logger } = require('./utils/logger');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
@@ -16,7 +17,7 @@ import { PrismaClient } from '@prisma/client';
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('=== Validación post-subida ===\n');
+    logger.info('=== Validación post-subida ===\n');
 
     const issues: string[] = [];
     let ok = true;
@@ -37,11 +38,11 @@ async function main() {
         GROUP BY "organizationId"
         ORDER BY count DESC
     `;
-    console.log('--- Sesiones por organización ---');
+    logger.info('--- Sesiones por organización ---');
     for (const row of byOrg) {
-        console.log(`  ${row.organizationId}: ${row.count} sesiones`);
+        logger.info(`  ${row.organizationId}: ${row.count} sesiones`);
     }
-    console.log('');
+    logger.info('');
 
     // 3. Sesiones sin Vehicle o User
     const orphanSessions = await prisma.$queryRaw<[{ count: string }]>`
@@ -59,24 +60,24 @@ async function main() {
     const totalSessions = await prisma.session.count();
     const totalVehicles = await prisma.vehicle.count();
     const totalOrgs = await prisma.organization.count();
-    console.log('--- Resumen ---');
-    console.log(`Organizaciones: ${totalOrgs}`);
-    console.log(`Vehículos: ${totalVehicles}`);
-    console.log(`Sesiones: ${totalSessions}`);
-    console.log('');
+    logger.info('--- Resumen ---');
+    logger.info(`Organizaciones: ${totalOrgs}`);
+    logger.info(`Vehículos: ${totalVehicles}`);
+    logger.info(`Sesiones: ${totalSessions}`);
+    logger.info('');
 
     if (issues.length > 0) {
-        console.log('--- Problemas detectados ---');
-        issues.forEach((i) => console.log(`  ❌ ${i}`));
+        logger.info('--- Problemas detectados ---');
+        issues.forEach((i) => logger.info(`  ❌ ${i}`));
         process.exit(1);
     }
 
-    console.log('✅ Validación OK. Datos coherentes.');
+    logger.info('✅ Validación OK. Datos coherentes.');
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

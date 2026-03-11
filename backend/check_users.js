@@ -1,3 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function checkUsers() {
@@ -14,21 +16,21 @@ async function checkUsers() {
             }
         });
         
-        console.log('👥 Usuarios en la base de datos:');
+        logger.info('👥 Usuarios en la base de datos:');
         users.forEach(user => {
-            console.log(`- Email: ${user.email}`);
-            console.log(`  Nombre: ${user.name || 'N/A'}`);
-            console.log(`  Rol: ${user.role}`);
-            console.log(`  Org ID: ${user.organizationId}`);
-            console.log('');
+            logger.info(`- Email: ${user.email}`);
+            logger.info(`  Nombre: ${user.name || 'N/A'}`);
+            logger.info(`  Rol: ${user.role}`);
+            logger.info(`  Org ID: ${user.organizationId}`);
+            logger.info('');
         });
         
         if (users.length === 0) {
-            console.log('❌ No hay usuarios en la base de datos');
+            logger.info('❌ No hay usuarios en la base de datos');
         }
         
     } catch (error) {
-        console.error('Error:', error.message);
+        logger.error('Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

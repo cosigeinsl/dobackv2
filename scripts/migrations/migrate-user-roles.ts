@@ -19,6 +19,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { promisify } from 'util';
 
+const { logger } = require('../utils/logger');
 const execAsync = promisify(exec);
 const prisma = new PrismaClient();
 
@@ -35,11 +36,11 @@ const colors = {
 };
 
 const log = {
-    info: (msg: string) => console.log(`${colors.blue}ℹ${colors.reset} ${msg}`),
-    success: (msg: string) => console.log(`${colors.green}✓${colors.reset} ${msg}`),
-    warning: (msg: string) => console.log(`${colors.yellow}⚠${colors.reset} ${msg}`),
-    error: (msg: string) => console.log(`${colors.red}✗${colors.reset} ${msg}`),
-    title: (msg: string) => console.log(`\n${colors.bright}${colors.cyan}${msg}${colors.reset}\n`),
+    info: (msg: string) => logger.info(`${colors.blue}${msg}${colors.reset}`),
+    success: (msg: string) => logger.info(`${colors.green}${msg}${colors.reset}`),
+    warning: (msg: string) => logger.warn(`${colors.yellow}${msg}${colors.reset}`),
+    error: (msg: string) => logger.error(`${colors.red}${msg}${colors.reset}`),
+    title: (msg: string) => logger.info(`\n${colors.bright}${colors.cyan}${msg}${colors.reset}\n`),
 };
 
 interface MigrationStats {
@@ -283,7 +284,7 @@ async function postValidation(): Promise<boolean> {
  * Función principal
  */
 async function main() {
-    console.log(`
+    logger.info(`
 ${colors.bright}${colors.cyan}╔════════════════════════════════════════════════════════╗
 ║                                                        ║
 ║   🔄  MIGRACIÓN DE ROLES: USER → MANAGER              ║

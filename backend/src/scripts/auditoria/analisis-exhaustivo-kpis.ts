@@ -10,9 +10,7 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
-
-const logger = createLogger('AnalisisExhaustivoKPIs');
+import { logger } from '../../utils/logger';
 
 interface KPIAnalysis {
     name: string;
@@ -1101,5 +1099,5 @@ async function generateReport(analyses: KPIAnalysis[], vehicleIdentifier: string
     logger.info(`\n✅ Reporte guardado en: ${reportPath}`);
 }
 
-main().catch(console.error);
+main().catch((err) => logger.error(err));
 

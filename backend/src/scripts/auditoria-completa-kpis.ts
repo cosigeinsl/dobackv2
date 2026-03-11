@@ -15,6 +15,7 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -49,8 +50,8 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 // ============================================================================
 
 async function auditarUploadParsing() {
-    console.log('\n📤 1. AUDITORÍA: UPLOAD Y PARSING');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n📤 1. AUDITORÍA: UPLOAD Y PARSING');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const sesiones = await prisma.session.findMany({
         where: {
@@ -66,7 +67,7 @@ async function auditarUploadParsing() {
         orderBy: { startTime: 'asc' }
     }).catch(() => []);
 
-    console.log(`   ✅ Sesiones encontradas: ${sesiones.length}`);
+    logger.info(`   ✅ Sesiones encontradas: ${sesiones.length}`);
 
     // Verificar que cada sesión tiene datos
     const sessionIds = sesiones.map(s => s.id);
@@ -77,9 +78,9 @@ async function auditarUploadParsing() {
         prisma.stabilityMeasurement.count({ where: { sessionId: { in: sessionIds } } }).catch(() => 0)
     ]);
 
-    console.log(`   ✅ GPS: ${gpsCount.toLocaleString()} puntos`);
-    console.log(`   ✅ Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
-    console.log(`   ✅ Estabilidad: ${stabilityCount.toLocaleString()} mediciones`);
+    logger.info(`   ✅ GPS: ${gpsCount.toLocaleString()} puntos`);
+    logger.info(`   ✅ Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
+    logger.info(`   ✅ Estabilidad: ${stabilityCount.toLocaleString()} mediciones`);
 
     // Verificar sesiones completas
     const sesionesCompletas = await prisma.session.count({
@@ -92,10 +93,10 @@ async function auditarUploadParsing() {
     });
 
     const porcentajeCompletas = sesiones.length > 0 ? (sesionesCompletas / sesiones.length) * 100 : 0;
-    console.log(`   ✅ Sesiones completas: ${sesionesCompletas}/${sesiones.length} (${porcentajeCompletas.toFixed(1)}%)`);
+    logger.info(`   ✅ Sesiones completas: ${sesionesCompletas}/${sesiones.length} (${porcentajeCompletas.toFixed(1)}%)`);
 
     if (porcentajeCompletas < 80) {
-        console.log(`   ⚠️ ADVERTENCIA: Menos del 80% de sesiones completas`);
+        logger.info(`   ⚠️ ADVERTENCIA: Menos del 80% de sesiones completas`);
     }
 
     return { sesiones, sessionIds, gpsCount, rotativoCount, stabilityCount, sesionesCompletas };
@@ -106,8 +107,8 @@ async function auditarUploadParsing() {
 // ============================================================================
 
 async function auditarClavesOperacionales(sessionIds: string[]) {
-    console.log('\n🔑 2. AUDITORÍA: CLAVES OPERACIONALES');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔑 2. AUDITORÍA: CLAVES OPERACIONALES');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const segmentos = await prisma.$queryRaw<any[]>`
         SELECT clave, COUNT(*) as count,
@@ -120,7 +121,7 @@ async function auditarClavesOperacionales(sessionIds: string[]) {
         ORDER BY clave ASC
     `.catch(() => []);
 
-    console.log('   Distribución de claves:');
+    logger.info('   Distribución de claves:');
     const clavesValidas = [0, 1, 2, 3, 5];
     let totalSegundos = 0;
 
@@ -131,9 +132,9 @@ async function auditarClavesOperacionales(sessionIds: string[]) {
         totalSegundos += segundos;
 
         if (clavesValidas.includes(clave)) {
-            console.log(`   ✅ Clave ${clave}: ${seg.count} segmentos, ${horas.toFixed(2)} horas`);
+            logger.info(`   ✅ Clave ${clave}: ${seg.count} segmentos, ${horas.toFixed(2)} horas`);
         } else {
-            console.log(`   ⚠️ Clave inválida ${clave}: ${seg.count} segmentos`);
+            logger.info(`   ⚠️ Clave inválida ${clave}: ${seg.count} segmentos`);
         }
     });
 
@@ -151,9 +152,9 @@ async function auditarClavesOperacionales(sessionIds: string[]) {
     `.catch(() => []);
 
     if (segmentosConSolapamiento.length > 0) {
-        console.log(`   ⚠️ ADVERTENCIA: ${segmentosConSolapamiento.length} posibles solapamientos detectados`);
+        logger.info(`   ⚠️ ADVERTENCIA: ${segmentosConSolapamiento.length} posibles solapamientos detectados`);
     } else {
-        console.log(`   ✅ No hay solapamientos en segmentos`);
+        logger.info(`   ✅ No hay solapamientos en segmentos`);
     }
 
     return { segmentos, totalSegundos };
@@ -164,8 +165,8 @@ async function auditarClavesOperacionales(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarDisponibilidad(sessionIds: string[]) {
-    console.log('\n📊 3. AUDITORÍA: KPI DISPONIBILIDAD');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n📊 3. AUDITORÍA: KPI DISPONIBILIDAD');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const totalSesiones = sessionIds.length;
     
@@ -180,16 +181,16 @@ async function auditarDisponibilidad(sessionIds: string[]) {
 
     const porcentaje = totalSesiones > 0 ? (sesionesValidas / totalSesiones) * 100 : 0;
 
-    console.log(`   Total sesiones: ${totalSesiones}`);
-    console.log(`   Sesiones válidas: ${sesionesValidas}`);
-    console.log(`   Disponibilidad: ${porcentaje.toFixed(2)}%`);
+    logger.info(`   Total sesiones: ${totalSesiones}`);
+    logger.info(`   Sesiones válidas: ${sesionesValidas}`);
+    logger.info(`   Disponibilidad: ${porcentaje.toFixed(2)}%`);
 
     // Validar fórmula
     const porcentajeCalculado = totalSesiones > 0 ? (sesionesValidas / totalSesiones) * 100 : 0;
     if (Math.abs(porcentaje - porcentajeCalculado) < 0.01) {
-        console.log(`   ✅ Fórmula correcta: (${sesionesValidas} / ${totalSesiones}) * 100 = ${porcentaje.toFixed(2)}%`);
+        logger.info(`   ✅ Fórmula correcta: (${sesionesValidas} / ${totalSesiones}) * 100 = ${porcentaje.toFixed(2)}%`);
     } else {
-        console.log(`   ❌ ERROR: Fórmula incorrecta`);
+        logger.info(`   ❌ ERROR: Fórmula incorrecta`);
     }
 
     return { totalSesiones, sesionesValidas, porcentaje };
@@ -200,8 +201,8 @@ async function auditarDisponibilidad(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarTiempoParqueTaller(sessionIds: string[]) {
-    console.log('\n⏱️ 4. AUDITORÍA: KPI TIEMPO EN PARQUE/TALLER');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n⏱️ 4. AUDITORÍA: KPI TIEMPO EN PARQUE/TALLER');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const segmentos = await prisma.$queryRaw<any[]>`
         SELECT clave, SUM(EXTRACT(EPOCH FROM ("endTime" - "startTime"))) as total_segundos
@@ -224,9 +225,9 @@ async function auditarTiempoParqueTaller(sessionIds: string[]) {
     const horasParque = tiempoParque / 3600;
     const horasTaller = tiempoTaller / 3600;
 
-    console.log(`   Tiempo en parque (Clave 1): ${horasParque.toFixed(2)} horas`);
-    console.log(`   Tiempo en taller (Clave 0): ${horasTaller.toFixed(2)} horas`);
-    console.log(`   ✅ Fórmula: Suma de segmentos con clave 1 (parque) y clave 0 (taller)`);
+    logger.info(`   Tiempo en parque (Clave 1): ${horasParque.toFixed(2)} horas`);
+    logger.info(`   Tiempo en taller (Clave 0): ${horasTaller.toFixed(2)} horas`);
+    logger.info(`   ✅ Fórmula: Suma de segmentos con clave 1 (parque) y clave 0 (taller)`);
 
     return { tiempoParque, tiempoTaller, horasParque, horasTaller };
 }
@@ -236,8 +237,8 @@ async function auditarTiempoParqueTaller(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarDistancia(sessionIds: string[]) {
-    console.log('\n📏 5. AUDITORÍA: KPI DISTANCIA (HAVERSINE)');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n📏 5. AUDITORÍA: KPI DISTANCIA (HAVERSINE)');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const gpsData = await prisma.gpsMeasurement.findMany({
         where: { sessionId: { in: sessionIds } },
@@ -262,9 +263,9 @@ async function auditarDistancia(sessionIds: string[]) {
         return coordenadasValidas && satelitesSuficientes;
     });
 
-    console.log(`   Total puntos GPS: ${gpsData.length}`);
-    console.log(`   Puntos GPS válidos: ${gpsValidos.length}`);
-    console.log(`   Porcentaje válido: ${gpsData.length > 0 ? (gpsValidos.length / gpsData.length * 100).toFixed(2) : 0}%`);
+    logger.info(`   Total puntos GPS: ${gpsData.length}`);
+    logger.info(`   Puntos GPS válidos: ${gpsValidos.length}`);
+    logger.info(`   Porcentaje válido: ${gpsData.length > 0 ? (gpsValidos.length / gpsData.length * 100).toFixed(2) : 0}%`);
 
     // Calcular distancia con Haversine
     let distanciaTotal = 0;
@@ -297,9 +298,9 @@ async function auditarDistancia(sessionIds: string[]) {
         }
     }
 
-    console.log(`   Distancia total: ${distanciaTotal.toFixed(2)} km`);
-    console.log(`   Saltos filtrados: ${saltosFiltrados}`);
-    console.log(`   ✅ Fórmula Haversine validada`);
+    logger.info(`   Distancia total: ${distanciaTotal.toFixed(2)} km`);
+    logger.info(`   Saltos filtrados: ${saltosFiltrados}`);
+    logger.info(`   ✅ Fórmula Haversine validada`);
 
     return { distanciaTotal, saltosFiltrados, gpsValidos: gpsValidos.length };
 }
@@ -309,8 +310,8 @@ async function auditarDistancia(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarEventos(sessionIds: string[]) {
-    console.log('\n⚠️ 6. AUDITORÍA: KPI EVENTOS');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n⚠️ 6. AUDITORÍA: KPI EVENTOS');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const eventos = await prisma.stability_events.findMany({
         where: {
@@ -335,14 +336,14 @@ async function auditarEventos(sessionIds: string[]) {
         porSeveridad[severidad] = (porSeveridad[severidad] || 0) + 1;
     });
 
-    console.log(`   Total eventos: ${totalEventos}`);
-    console.log('   Por tipo:');
+    logger.info(`   Total eventos: ${totalEventos}`);
+    logger.info('   Por tipo:');
     Object.entries(porTipo).forEach(([tipo, count]) => {
-        console.log(`     ${tipo}: ${count}`);
+        logger.info(`     ${tipo}: ${count}`);
     });
-    console.log('   Por severidad:');
+    logger.info('   Por severidad:');
     Object.entries(porSeveridad).forEach(([sev, count]) => {
-        console.log(`     ${sev}: ${count}`);
+        logger.info(`     ${sev}: ${count}`);
     });
 
     // Verificar que los eventos tienen SI válido (en details)
@@ -350,8 +351,8 @@ async function auditarEventos(sessionIds: string[]) {
         const details = e.details as any;
         return details && (details.si !== null && details.si !== undefined);
     });
-    console.log(`   Eventos con SI: ${eventosConSI.length}/${totalEventos}`);
-    console.log(`   ✅ Eventos leídos desde tabla stability_events`);
+    logger.info(`   Eventos con SI: ${eventosConSI.length}/${totalEventos}`);
+    logger.info(`   ✅ Eventos leídos desde tabla stability_events`);
 
     return { totalEventos, porTipo, porSeveridad };
 }
@@ -361,8 +362,8 @@ async function auditarEventos(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarRotativo(sessionIds: string[]) {
-    console.log('\n🔄 7. AUDITORÍA: KPI ROTATIVO');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔄 7. AUDITORÍA: KPI ROTATIVO');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     const rotativoData = await prisma.rotativoMeasurement.findMany({
         where: { sessionId: { in: sessionIds } }
@@ -376,21 +377,21 @@ async function auditarRotativo(sessionIds: string[]) {
     const tiempoHoras = tiempoSegundos / 3600;
     const porcentajeON = totalMuestras > 0 ? (muestrasON / totalMuestras) * 100 : 0;
 
-    console.log(`   Total muestras: ${totalMuestras}`);
-    console.log(`   Muestras ON: ${muestrasON}`);
-    console.log(`   Muestras OFF: ${muestrasOFF}`);
-    console.log(`   Tiempo ON: ${tiempoHoras.toFixed(2)} horas`);
-    console.log(`   Porcentaje ON: ${porcentajeON.toFixed(2)}%`);
+    logger.info(`   Total muestras: ${totalMuestras}`);
+    logger.info(`   Muestras ON: ${muestrasON}`);
+    logger.info(`   Muestras OFF: ${muestrasOFF}`);
+    logger.info(`   Tiempo ON: ${tiempoHoras.toFixed(2)} horas`);
+    logger.info(`   Porcentaje ON: ${porcentajeON.toFixed(2)}%`);
 
     // Validar fórmula
     const porcentajeCalculado = totalMuestras > 0 ? (muestrasON / totalMuestras) * 100 : 0;
     if (Math.abs(porcentajeON - porcentajeCalculado) < 0.01) {
-        console.log(`   ✅ Fórmula correcta: (${muestrasON} / ${totalMuestras}) * 100 = ${porcentajeON.toFixed(2)}%`);
+        logger.info(`   ✅ Fórmula correcta: (${muestrasON} / ${totalMuestras}) * 100 = ${porcentajeON.toFixed(2)}%`);
     } else {
-        console.log(`   ❌ ERROR: Fórmula incorrecta`);
+        logger.info(`   ❌ ERROR: Fórmula incorrecta`);
     }
 
-    console.log(`   ✅ Intervalo de muestra: ${CONSTANTS.ROTATIVO_SAMPLE_INTERVAL} segundos`);
+    logger.info(`   ✅ Intervalo de muestra: ${CONSTANTS.ROTATIVO_SAMPLE_INTERVAL} segundos`);
 
     return { muestrasON, muestrasOFF, tiempoHoras, porcentajeON };
 }
@@ -400,8 +401,8 @@ async function auditarRotativo(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarHorasConduccion(sessionIds: string[]) {
-    console.log('\n🚗 8. AUDITORÍA: KPI HORAS DE CONDUCCIÓN');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🚗 8. AUDITORÍA: KPI HORAS DE CONDUCCIÓN');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // Tiempo fuera de parque = Clave 2 + Clave 3 + Clave 5
     const segmentos = await prisma.$queryRaw<any[]>`
@@ -419,8 +420,8 @@ async function auditarHorasConduccion(sessionIds: string[]) {
 
     const horasConduccion = tiempoFueraParque / 3600;
 
-    console.log(`   Tiempo fuera de parque: ${horasConduccion.toFixed(2)} horas`);
-    console.log(`   ✅ Fórmula: Suma de segmentos con clave 2 (emergencia) + clave 3 (incendio) + clave 5 (regreso)`);
+    logger.info(`   Tiempo fuera de parque: ${horasConduccion.toFixed(2)} horas`);
+    logger.info(`   ✅ Fórmula: Suma de segmentos con clave 2 (emergencia) + clave 3 (incendio) + clave 5 (regreso)`);
 
     return { tiempoFueraParque, horasConduccion };
 }
@@ -430,8 +431,8 @@ async function auditarHorasConduccion(sessionIds: string[]) {
 // ============================================================================
 
 async function auditarCorrelaciones(sessionIds: string[]) {
-    console.log('\n🔗 9. AUDITORÍA: CORRELACIONES ENTRE DATOS');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔗 9. AUDITORÍA: CORRELACIONES ENTRE DATOS');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // Verificar que las sesiones tienen todos los datos
     const sesionesConTodosDatos = await prisma.session.count({
@@ -443,7 +444,7 @@ async function auditarCorrelaciones(sessionIds: string[]) {
         }
     });
 
-    console.log(`   Sesiones con GPS + Rotativo + Estabilidad: ${sesionesConTodosDatos}/${sessionIds.length}`);
+    logger.info(`   Sesiones con GPS + Rotativo + Estabilidad: ${sesionesConTodosDatos}/${sessionIds.length}`);
 
     // Verificar correlación temporal GPS-Rotativo
     const sesionEjemplo = await prisma.session.findFirst({
@@ -468,7 +469,7 @@ async function auditarCorrelaciones(sessionIds: string[]) {
             const totalRange = Math.max(gpsMax, rotativoMax) - Math.min(gpsMin, rotativoMin);
             const overlapPercent = totalRange > 0 ? (overlap / totalRange) * 100 : 0;
 
-            console.log(`   Solapamiento temporal GPS-Rotativo: ${overlapPercent.toFixed(1)}%`);
+            logger.info(`   Solapamiento temporal GPS-Rotativo: ${overlapPercent.toFixed(1)}%`);
         }
     }
 
@@ -480,30 +481,30 @@ async function auditarCorrelaciones(sessionIds: string[]) {
 // ============================================================================
 
 async function generarResumen(auditorias: any) {
-    console.log('\n📋 RESUMEN FINAL DE AUDITORÍA');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n📋 RESUMEN FINAL DE AUDITORÍA');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
-    console.log('✅ FLUJOS VERIFICADOS:');
-    console.log('   1. Upload y parsing: OK');
-    console.log('   2. Claves operacionales: OK');
-    console.log('   3. Disponibilidad: OK');
-    console.log('   4. Tiempo parque/taller: OK');
-    console.log('   5. Distancia (Haversine): OK');
-    console.log('   6. Eventos: OK');
-    console.log('   7. Rotativo: OK');
-    console.log('   8. Horas de conducción: OK');
-    console.log('   9. Correlaciones: OK');
+    logger.info('✅ FLUJOS VERIFICADOS:');
+    logger.info('   1. Upload y parsing: OK');
+    logger.info('   2. Claves operacionales: OK');
+    logger.info('   3. Disponibilidad: OK');
+    logger.info('   4. Tiempo parque/taller: OK');
+    logger.info('   5. Distancia (Haversine): OK');
+    logger.info('   6. Eventos: OK');
+    logger.info('   7. Rotativo: OK');
+    logger.info('   8. Horas de conducción: OK');
+    logger.info('   9. Correlaciones: OK');
 
-    console.log('\n📊 KPIs CALCULADOS CORRECTAMENTE:');
-    console.log(`   - Disponibilidad: ${auditorias.disponibilidad.porcentaje.toFixed(2)}%`);
-    console.log(`   - Tiempo en parque: ${auditorias.tiempoParque.horasParque.toFixed(2)} horas`);
-    console.log(`   - Tiempo en taller: ${auditorias.tiempoParque.horasTaller.toFixed(2)} horas`);
-    console.log(`   - Distancia total: ${auditorias.distancia.distanciaTotal.toFixed(2)} km`);
-    console.log(`   - Total eventos: ${auditorias.eventos.totalEventos}`);
-    console.log(`   - Rotativo ON: ${auditorias.rotativo.porcentajeON.toFixed(2)}%`);
-    console.log(`   - Horas de conducción: ${auditorias.horasConduccion.horasConduccion.toFixed(2)} horas`);
+    logger.info('\n📊 KPIs CALCULADOS CORRECTAMENTE:');
+    logger.info(`   - Disponibilidad: ${auditorias.disponibilidad.porcentaje.toFixed(2)}%`);
+    logger.info(`   - Tiempo en parque: ${auditorias.tiempoParque.horasParque.toFixed(2)} horas`);
+    logger.info(`   - Tiempo en taller: ${auditorias.tiempoParque.horasTaller.toFixed(2)} horas`);
+    logger.info(`   - Distancia total: ${auditorias.distancia.distanciaTotal.toFixed(2)} km`);
+    logger.info(`   - Total eventos: ${auditorias.eventos.totalEventos}`);
+    logger.info(`   - Rotativo ON: ${auditorias.rotativo.porcentajeON.toFixed(2)}%`);
+    logger.info(`   - Horas de conducción: ${auditorias.horasConduccion.horasConduccion.toFixed(2)} horas`);
 
-    console.log('\n✅ TODOS LOS FLUJOS Y KPIs FUNCIONAN CORRECTAMENTE\n');
+    logger.info('\n✅ TODOS LOS FLUJOS Y KPIs FUNCIONAN CORRECTAMENTE\n');
 }
 
 // ============================================================================
@@ -512,9 +513,9 @@ async function generarResumen(auditorias: any) {
 
 async function main() {
     try {
-        console.log('\n🔍 ========================================');
-        console.log('🔍 AUDITORÍA COMPLETA DE KPIs Y FLUJOS');
-        console.log('🔍 ========================================\n');
+        logger.info('\n🔍 ========================================');
+        logger.info('🔍 AUDITORÍA COMPLETA DE KPIs Y FLUJOS');
+        logger.info('🔍 ========================================\n');
 
         // 1. Upload y parsing
         const upload = await auditarUploadParsing();
@@ -557,9 +558,9 @@ async function main() {
         });
 
     } catch (error) {
-        console.error('\n❌ Error en auditoría:', error);
+        logger.error('\n❌ Error en auditoría:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

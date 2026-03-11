@@ -1,14 +1,14 @@
+const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
+const prisma = new PrismaClient();
 
-        const { PrismaClient } = require('@prisma/client');
-        const prisma = new PrismaClient();
-        
-        async function testEvents() {
-          try {
-            console.log('Testing events in database...');
+async function testEvents() {
+  try {
+    logger.info('Testing events in database...');
             
             // Count total events
             const totalEvents = await prisma.stabilityEvent.count();
-            console.log('Total events in DB:', totalEvents);
+            logger.info('Total events in DB:', totalEvents);
             
             if (totalEvents > 0) {
               // Get sample events
@@ -24,9 +24,9 @@
                 }
               });
               
-              console.log('\nSample events:');
+              logger.info('\nSample events:');
               sampleEvents.forEach((event, i) => {
-                console.log(`  ${i + 1}. ${event.type} (${event.severity}) - ${event.timestamp} - Session: ${event.session_id}`);
+                logger.info(`  ${i + 1}. ${event.type} (${event.severity}) - ${event.timestamp} - Session: ${event.session_id}`);
               });
               
               // Count events by type
@@ -35,9 +35,9 @@
                 _count: { type: true }
               });
               
-              console.log('\nEvents by type:');
+              logger.info('\nEvents by type:');
               eventsByType.forEach(group => {
-                console.log(`  ${group.type}: ${group._count.type}`);
+                logger.info(`  ${group.type}: ${group._count.type}`);
               });
               
               // Count events by severity
@@ -46,17 +46,17 @@
                 _count: { severity: true }
               });
               
-              console.log('\nEvents by severity:');
+              logger.info('\nEvents by severity:');
               eventsBySeverity.forEach(group => {
-                console.log(`  ${group.severity}: ${group._count.severity}`);
+                logger.info(`  ${group.severity}: ${group._count.severity}`);
               });
             }
             
-            await prisma.$disconnect();
-          } catch (error) {
-            console.error('Error:', error.message);
-          }
-        }
-        
-        testEvents();
+    await prisma.$disconnect();
+  } catch (error) {
+    logger.error('Error:', error.message);
+  }
+}
+
+testEvents();
       

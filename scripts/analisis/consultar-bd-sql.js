@@ -3,6 +3,7 @@
  */
 
 const { Client } = require('pg');
+const { logger } = require('../utils/logger');
 
 const client = new Client({
     connectionString: process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft'
@@ -11,13 +12,13 @@ const client = new Client({
 async function main() {
     try {
         await client.connect();
-        console.log('\n✅ Conectado a PostgreSQL\n');
-        console.log('========================================');
-        console.log('ANÁLISIS COMPLETO DE BASE DE DATOS');
-        console.log('========================================\n');
+        logger.info('\n✅ Conectado a PostgreSQL\n');
+        logger.info('========================================');
+        logger.info('ANÁLISIS COMPLETO DE BASE DE DATOS');
+        logger.info('========================================\n');
 
         // 1. Conteos de tablas
-        console.log('📊 CONTEO DE REGISTROS:\n');
+        logger.info('📊 CONTEO DE REGISTROS:\n');
         
         const tables = [
             '"Session"',
@@ -31,25 +32,25 @@ async function main() {
 
         for (const table of tables) {
             const result = await client.query(`SELECT COUNT(*) as count FROM ${table}`);
-            console.log(`${table.replace(/"/g, '').padEnd(25)} ${result.rows[0].count}`);
+            logger.info(`${table.replace(/"/g, '').padEnd(25)} ${result.rows[0].count}`);
         }
-        console.log();
+        logger.info();
 
         // 2. Listar vehículos
-        console.log('🚒 VEHÍCULOS:\n');
+        logger.info('🚒 VEHÍCULOS:\n');
         const vehicles = await client.query(`
             SELECT id, name, "licensePlate", "organizationId"
             FROM "Vehicle"
             LIMIT 10
         `);
         vehicles.rows.forEach(v => {
-            console.log(`   • ${v.name} (${v.licensePlate})`);
-            console.log(`     ID: ${v.id}`);
+            logger.info(`   • ${v.name} (${v.licensePlate})`);
+            logger.info(`     ID: ${v.id}`);
         });
-        console.log();
+        logger.info();
 
         // 3. Listar sesiones recientes con conteos
-        console.log('📋 ÚLTIMAS 5 SESIONES CON DATOS:\n');
+        logger.info('📋 ÚLTIMAS 5 SESIONES CON DATOS:\n');
         const sessions = await client.query(`
             SELECT 
                 s.id,
@@ -67,19 +68,19 @@ async function main() {
         `);
 
         if (sessions.rows.length === 0) {
-            console.log('   ⚠️  NO HAY SESIONES\n');
+            logger.info('   ⚠️  NO HAY SESIONES\n');
         } else {
             sessions.rows.forEach((s, idx) => {
-                console.log(`   ${idx + 1}. Sesión: ${s.id.substring(0, 8)}...`);
-                console.log(`      Vehículo: ${s.vehicle_name}`);
-                console.log(`      Inicio: ${s.startTime ? new Date(s.startTime).toISOString() : 'null'}`);
-                console.log(`      Fin: ${s.endTime ? new Date(s.endTime).toISOString() : 'null'}`);
-                console.log(`      Rotativo: ${s.rotativo_count} | GPS: ${s.gps_count} | Eventos: ${s.events_count}\n`);
+                logger.info(`   ${idx + 1}. Sesión: ${s.id.substring(0, 8)}...`);
+                logger.info(`      Vehículo: ${s.vehicle_name}`);
+                logger.info(`      Inicio: ${s.startTime ? new Date(s.startTime).toISOString() : 'null'}`);
+                logger.info(`      Fin: ${s.endTime ? new Date(s.endTime).toISOString() : 'null'}`);
+                logger.info(`      Rotativo: ${s.rotativo_count} | GPS: ${s.gps_count} | Eventos: ${s.events_count}\n`);
             });
         }
 
         // 4. Analizar una sesión específica con datos
-        console.log('🔬 ANÁLISIS DETALLADO DE UNA SESIÓN CON DATOS:\n');
+        logger.info('🔬 ANÁLISIS DETALLADO DE UNA SESIÓN CON DATOS:\n');
         const sessionWithData = await client.query(`
             SELECT 
                 s.id,
@@ -96,16 +97,16 @@ async function main() {
         `);
 
         if (sessionWithData.rows.length === 0) {
-            console.log('   ⚠️  NO HAY SESIONES CON DATOS COMPLETOS (Rotativo + GPS)\n');
+            logger.info('   ⚠️  NO HAY SESIONES CON DATOS COMPLETOS (Rotativo + GPS)\n');
         } else {
             const session = sessionWithData.rows[0];
-            console.log(`   Sesión ID: ${session.id}`);
-            console.log(`   Vehículo: ${session.vehicle_name} (${session.licensePlate})`);
-            console.log(`   Inicio: ${session.startTime ? new Date(session.startTime).toISOString() : 'null'}`);
-            console.log(`   Fin: ${session.endTime ? new Date(session.endTime).toISOString() : 'null'}\n`);
+            logger.info(`   Sesión ID: ${session.id}`);
+            logger.info(`   Vehículo: ${session.vehicle_name} (${session.licensePlate})`);
+            logger.info(`   Inicio: ${session.startTime ? new Date(session.startTime).toISOString() : 'null'}`);
+            logger.info(`   Fin: ${session.endTime ? new Date(session.endTime).toISOString() : 'null'}\n`);
 
             // Analizar claves (rotativo)
-            console.log('   🔑 DISTRIBUCIÓN DE CLAVES (ROTATIVO):\n');
+            logger.info('   🔑 DISTRIBUCIÓN DE CLAVES (ROTATIVO):\n');
             const statesDistribution = await client.query(`
                 SELECT 
                     state,
@@ -119,17 +120,17 @@ async function main() {
             `, [session.id]);
 
             if (statesDistribution.rows.length === 0) {
-                console.log('      ⚠️  Sin mediciones de rotativo\n');
+                logger.info('      ⚠️  Sin mediciones de rotativo\n');
             } else {
                 statesDistribution.rows.forEach(s => {
-                    console.log(`      Clave ${s.state}: ${s.measurements} mediciones`);
-                    console.log(`         Primera: ${new Date(s.first_measurement).toISOString()}`);
-                    console.log(`         Última: ${new Date(s.last_measurement).toISOString()}\n`);
+                    logger.info(`      Clave ${s.state}: ${s.measurements} mediciones`);
+                    logger.info(`         Primera: ${new Date(s.first_measurement).toISOString()}`);
+                    logger.info(`         Última: ${new Date(s.last_measurement).toISOString()}\n`);
                 });
             }
 
             // Calcular duración por clave
-            console.log('   ⏱️  DURACIÓN POR CLAVE:\n');
+            logger.info('   ⏱️  DURACIÓN POR CLAVE:\n');
             const durations = await client.query(`
                 WITH ordered_measurements AS (
                     SELECT 
@@ -162,14 +163,14 @@ async function main() {
                 const secs = Math.floor(seconds % 60);
                 const formatted = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
                 
-                console.log(`      Clave ${d.state}: ${formatted} (${d.intervals} intervalos)`);
+                logger.info(`      Clave ${d.state}: ${formatted} (${d.intervals} intervalos)`);
             });
 
             const hours = Math.floor(totalSeconds / 3600);
             const mins = Math.floor((totalSeconds % 3600) / 60);
             const secs = Math.floor(totalSeconds % 60);
             const totalFormatted = `${String(hours).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-            console.log(`\n      TOTAL: ${totalFormatted}\n`);
+            logger.info(`\n      TOTAL: ${totalFormatted}\n`);
 
             // Calcular tiempo fuera de parque (2+3+4+5)
             const timeOutside = (statesDuration['2'] || 0) + (statesDuration['3'] || 0) + 
@@ -178,10 +179,10 @@ async function main() {
             const outMins = Math.floor((timeOutside % 3600) / 60);
             const outSecs = Math.floor(timeOutside % 60);
             const outFormatted = `${String(outHours).padStart(2, '0')}:${String(outMins).padStart(2, '0')}:${String(outSecs).padStart(2, '0')}`;
-            console.log(`      Tiempo Fuera de Parque (2+3+4+5): ${outFormatted}\n`);
+            logger.info(`      Tiempo Fuera de Parque (2+3+4+5): ${outFormatted}\n`);
 
             // Analizar GPS
-            console.log('   🛰️  ANÁLISIS GPS:\n');
+            logger.info('   🛰️  ANÁLISIS GPS:\n');
             const gpsStats = await client.query(`
                 SELECT 
                     COUNT(*) as total_points,
@@ -195,14 +196,14 @@ async function main() {
             `, [session.id]);
 
             const gps = gpsStats.rows[0];
-            console.log(`      Puntos GPS: ${gps.total_points}`);
-            console.log(`      Puntos inválidos (0,0): ${gps.invalid_coords}`);
-            console.log(`      Puntos válidos: ${parseInt(gps.total_points) - parseInt(gps.invalid_coords)}`);
-            console.log(`      Velocidad promedio: ${gps.avg_speed ? parseFloat(gps.avg_speed).toFixed(2) : 'N/A'} km/h`);
-            console.log(`      Velocidad máxima: ${gps.max_speed ? parseFloat(gps.max_speed).toFixed(2) : 'N/A'} km/h\n`);
+            logger.info(`      Puntos GPS: ${gps.total_points}`);
+            logger.info(`      Puntos inválidos (0,0): ${gps.invalid_coords}`);
+            logger.info(`      Puntos válidos: ${parseInt(gps.total_points) - parseInt(gps.invalid_coords)}`);
+            logger.info(`      Velocidad promedio: ${gps.avg_speed ? parseFloat(gps.avg_speed).toFixed(2) : 'N/A'} km/h`);
+            logger.info(`      Velocidad máxima: ${gps.max_speed ? parseFloat(gps.max_speed).toFixed(2) : 'N/A'} km/h\n`);
 
             // Analizar eventos
-            console.log('   ⚠️  EVENTOS DE ESTABILIDAD:\n');
+            logger.info('   ⚠️  EVENTOS DE ESTABILIDAD:\n');
             const eventsStats = await client.query(`
                 SELECT 
                     type,
@@ -214,41 +215,41 @@ async function main() {
             `, [session.id]);
 
             if (eventsStats.rows.length === 0) {
-                console.log('      ℹ️  No hay eventos de estabilidad\n');
+                logger.info('      ℹ️  No hay eventos de estabilidad\n');
             } else {
                 eventsStats.rows.forEach(e => {
-                    console.log(`      ${e.type}: ${e.count}`);
+                    logger.info(`      ${e.type}: ${e.count}`);
                 });
-                console.log();
+                logger.info();
             }
         }
 
         // 5. Análisis de geocercas
-        console.log('🗺️  GEOCERCAS:\n');
+        logger.info('🗺️  GEOCERCAS:\n');
         const geofences = await client.query(`
             SELECT id, name, type FROM "Geofence"
             LIMIT 10
         `);
 
         if (geofences.rows.length === 0) {
-            console.log('   ⚠️  NO HAY GEOCERCAS CONFIGURADAS');
-            console.log('   → Sin geocercas, NO se puede determinar "Tiempo en Parque" basado en ubicación');
-            console.log('   → El "Tiempo en Parque" se calcula solo por Clave 1 del rotativo\n');
+            logger.info('   ⚠️  NO HAY GEOCERCAS CONFIGURADAS');
+            logger.info('   → Sin geocercas, NO se puede determinar "Tiempo en Parque" basado en ubicación');
+            logger.info('   → El "Tiempo en Parque" se calcula solo por Clave 1 del rotativo\n');
         } else {
-            console.log(`   ✅ Geocercas configuradas: ${geofences.rows.length}\n`);
+            logger.info(`   ✅ Geocercas configuradas: ${geofences.rows.length}\n`);
             geofences.rows.forEach(g => {
-                console.log(`      • ${g.name} (${g.type})`);
+                logger.info(`      • ${g.name} (${g.type})`);
             });
-            console.log();
+            logger.info();
         }
 
-        console.log('========================================');
-        console.log('ANÁLISIS COMPLETADO');
-        console.log('========================================\n');
+        logger.info('========================================');
+        logger.info('ANÁLISIS COMPLETADO');
+        logger.info('========================================\n');
 
     } catch (error) {
-        console.error('\n❌ ERROR:', error.message);
-        console.error(error);
+        logger.error('\n❌ ERROR:', error.message);
+        logger.error(error);
     } finally {
         await client.end();
     }

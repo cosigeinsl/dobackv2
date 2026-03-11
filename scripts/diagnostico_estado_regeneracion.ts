@@ -1,13 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function diagnosticarEstado() {
   try {
     const orgId = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
-    console.log('\n🔍 DIAGNÓSTICO COMPLETO DE REGENERACIÓN\n');
-    console.log('='.repeat(60));
+    logger.info('\n🔍 DIAGNÓSTICO COMPLETO DE REGENERACIÓN\n');
+    logger.info('='.repeat(60));
 
     // 1. Estado general de sesiones
     const totalSesiones = await prisma.session.count({
@@ -24,11 +25,11 @@ async function diagnosticarEstado() {
 
     const numSesionesConEventos = Number(sesionesConEventos[0].count);
 
-    console.log(`\n📊 ESTADÍSTICAS GENERALES:`);
-    console.log(`   Total sesiones: ${totalSesiones}`);
-    console.log(`   Sesiones con eventos: ${numSesionesConEventos}`);
-    console.log(`   Sesiones pendientes: ${totalSesiones - numSesionesConEventos}`);
-    console.log(`   Progreso: ${((numSesionesConEventos / totalSesiones) * 100).toFixed(1)}%`);
+    logger.info(`\n📊 ESTADÍSTICAS GENERALES:`);
+    logger.info(`   Total sesiones: ${totalSesiones}`);
+    logger.info(`   Sesiones con eventos: ${numSesionesConEventos}`);
+    logger.info(`   Sesiones pendientes: ${totalSesiones - numSesionesConEventos}`);
+    logger.info(`   Progreso: ${((numSesionesConEventos / totalSesiones) * 100).toFixed(1)}%`);
 
     // 2. Último evento procesado
     const ultimoEvento = await prisma.stability_events.findFirst({
@@ -46,12 +47,12 @@ async function diagnosticarEstado() {
       const minutosAtras = Math.floor(tiempoTranscurrido / 60000);
       const horasAtras = Math.floor(minutosAtras / 60);
 
-      console.log(`\n⏰ ÚLTIMO EVENTO PROCESADO:`);
-      console.log(`   Tipo: ${ultimoEvento.type}`);
-      console.log(`   Severidad: ${ultimoEvento.severity}`);
-      console.log(`   Sesión: ${ultimoEvento.session_id.substring(0, 8)}...`);
-      console.log(`   Timestamp: ${ultimoEvento.timestamp.toISOString()}`);
-      console.log(`   Hace: ${horasAtras > 0 ? `${horasAtras}h ${minutosAtras % 60}m` : `${minutosAtras}m`}`);
+      logger.info(`\n⏰ ÚLTIMO EVENTO PROCESADO:`);
+      logger.info(`   Tipo: ${ultimoEvento.type}`);
+      logger.info(`   Severidad: ${ultimoEvento.severity}`);
+      logger.info(`   Sesión: ${ultimoEvento.session_id.substring(0, 8)}...`);
+      logger.info(`   Timestamp: ${ultimoEvento.timestamp.toISOString()}`);
+      logger.info(`   Hace: ${horasAtras > 0 ? `${horasAtras}h ${minutosAtras % 60}m` : `${minutosAtras}m`}`);
     }
 
     // 3. Eventos frontales
@@ -70,12 +71,12 @@ async function diagnosticarEstado() {
       WHERE s."organizationId" = ${orgId}
     `;
 
-    console.log(`\n🎯 EVENTOS FRONTALES:`);
+    logger.info(`\n🎯 EVENTOS FRONTALES:`);
     const numTotalEventos = Number(totalEventos[0].count);
     const numEventosFrontales = Number(eventosFrontales[0].count);
-    console.log(`   Total eventos: ${numTotalEventos.toLocaleString()}`);
-    console.log(`   Eventos frontales: ${numEventosFrontales.toLocaleString()}`);
-    console.log(`   Porcentaje: ${((numEventosFrontales / numTotalEventos) * 100).toFixed(1)}%`);
+    logger.info(`   Total eventos: ${numTotalEventos.toLocaleString()}`);
+    logger.info(`   Eventos frontales: ${numEventosFrontales.toLocaleString()}`);
+    logger.info(`   Porcentaje: ${((numEventosFrontales / numTotalEventos) * 100).toFixed(1)}%`);
 
     // 4. Sesiones grandes sin eventos
     const sesionesGrandes = await prisma.$queryRaw<Array<{
@@ -99,18 +100,18 @@ async function diagnosticarEstado() {
       LIMIT 20
     `;
 
-    console.log(`\n📦 SESIONES GRANDES (>=50K mediciones):`);
+    logger.info(`\n📦 SESIONES GRANDES (>=50K mediciones):`);
     const grandesSinEventos = sesionesGrandes.filter(s => !s.tiene_eventos);
     const grandesConEventos = sesionesGrandes.filter(s => s.tiene_eventos);
 
-    console.log(`   Total grandes: ${sesionesGrandes.length}`);
-    console.log(`   ✅ Con eventos: ${grandesConEventos.length}`);
-    console.log(`   ❌ Sin eventos: ${grandesSinEventos.length}`);
+    logger.info(`   Total grandes: ${sesionesGrandes.length}`);
+    logger.info(`   ✅ Con eventos: ${grandesConEventos.length}`);
+    logger.info(`   ❌ Sin eventos: ${grandesSinEventos.length}`);
 
     if (grandesSinEventos.length > 0) {
-      console.log(`\n   ⚠️  Sesiones grandes pendientes:`);
+      logger.info(`\n   ⚠️  Sesiones grandes pendientes:`);
       grandesSinEventos.slice(0, 5).forEach((s, i) => {
-        console.log(`      ${i + 1}. ${s.session_id.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones`);
+        logger.info(`      ${i + 1}. ${s.session_id.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones`);
       });
     }
 
@@ -133,13 +134,13 @@ async function diagnosticarEstado() {
       LIMIT 10
     `;
 
-    console.log(`\n📋 SESIONES NORMALES PENDIENTES (muestra):`);
+    logger.info(`\n📋 SESIONES NORMALES PENDIENTES (muestra):`);
     if (sesionesNormales.length > 0) {
       sesionesNormales.forEach((s, i) => {
-        console.log(`   ${i + 1}. ${s.session_id.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones`);
+        logger.info(`   ${i + 1}. ${s.session_id.substring(0, 8)}... - ${Number(s.count).toLocaleString()} mediciones`);
       });
     } else {
-      console.log(`   ✅ Todas las sesiones normales tienen eventos`);
+      logger.info(`   ✅ Todas las sesiones normales tienen eventos`);
     }
 
     // 6. Eventos recientes (últimos 5 minutos)
@@ -153,39 +154,39 @@ async function diagnosticarEstado() {
     `;
     const eventosRecientes = Number(eventosRecientesRaw[0].count);
 
-    console.log(`\n⚡ ACTIVIDAD RECIENTE:`);
+    logger.info(`\n⚡ ACTIVIDAD RECIENTE:`);
     if (eventosRecientes > 0) {
-      console.log(`   ✅ ${eventosRecientes} eventos en los últimos 5 minutos`);
-      console.log(`   → Proceso activo`);
+      logger.info(`   ✅ ${eventosRecientes} eventos en los últimos 5 minutos`);
+      logger.info(`   → Proceso activo`);
     } else {
-      console.log(`   ⚠️  Sin eventos en los últimos 5 minutos`);
-      console.log(`   → Proceso puede estar detenido o procesando sesión grande`);
+      logger.info(`   ⚠️  Sin eventos en los últimos 5 minutos`);
+      logger.info(`   → Proceso puede estar detenido o procesando sesión grande`);
     }
 
     // 7. Resumen y recomendación
-    console.log(`\n${'='.repeat(60)}`);
-    console.log(`\n💡 RECOMENDACIÓN:`);
+    logger.info(`\n${'='.repeat(60)}`);
+    logger.info(`\n💡 RECOMENDACIÓN:`);
 
     if (eventosRecientes > 0) {
-      console.log(`   ✅ El proceso está activo. Esperar a que complete.`);
+      logger.info(`   ✅ El proceso está activo. Esperar a que complete.`);
     } else if (grandesSinEventos.length > 0) {
-      console.log(`   ⚠️  Hay ${grandesSinEventos.length} sesiones grandes pendientes.`);
-      console.log(`   💡 Ejecutar script mejorado para procesarlas secuencialmente:`);
-      console.log(`      cd backend`);
-      console.log(`      npx ts-node src/scripts/regenerar-datos-sesiones-mejorado.ts ${orgId} --force --only-events`);
+      logger.info(`   ⚠️  Hay ${grandesSinEventos.length} sesiones grandes pendientes.`);
+      logger.info(`   💡 Ejecutar script mejorado para procesarlas secuencialmente:`);
+      logger.info(`      cd backend`);
+      logger.info(`      npx ts-node src/scripts/regenerar-datos-sesiones-mejorado.ts ${orgId} --force --only-events`);
     } else if (sesionesNormales.length > 0) {
-      console.log(`   ⚠️  Hay sesiones normales pendientes.`);
-      console.log(`   💡 Ejecutar script mejorado para procesarlas en paralelo:`);
-      console.log(`      cd backend`);
-      console.log(`      npx ts-node src/scripts/regenerar-datos-sesiones-mejorado.ts ${orgId} --force --only-events`);
+      logger.info(`   ⚠️  Hay sesiones normales pendientes.`);
+      logger.info(`   💡 Ejecutar script mejorado para procesarlas en paralelo:`);
+      logger.info(`      cd backend`);
+      logger.info(`      npx ts-node src/scripts/regenerar-datos-sesiones-mejorado.ts ${orgId} --force --only-events`);
     } else {
-      console.log(`   ✅ Todas las sesiones han sido procesadas.`);
+      logger.info(`   ✅ Todas las sesiones han sido procesadas.`);
     }
 
-    console.log(`\n`);
+    logger.info(`\n`);
 
   } catch (error) {
-    console.error('❌ Error en diagnóstico:', error);
+    logger.error('❌ Error en diagnóstico:', error);
   } finally {
     await prisma.$disconnect();
   }

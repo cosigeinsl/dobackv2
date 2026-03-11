@@ -4,6 +4,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // ============================================================================
@@ -261,7 +262,7 @@ async function calcularYGuardarSegmentos(sessionId) {
         return segmentos.length;
 
     } catch (error) {
-        console.error(`Error calculando segmentos: ${error.message}`);
+        logger.error(`Error calculando segmentos: ${error.message}`);
         return 0;
     }
 }
@@ -271,7 +272,7 @@ async function calcularYGuardarSegmentos(sessionId) {
 // ============================================================================
 
 async function reprocesarSegmentos() {
-    console.log('🔄 Iniciando reprocesamiento de segmentos operacionales...\n');
+    logger.info('🔄 Iniciando reprocesamiento de segmentos operacionales...\n');
 
     try {
         // 1. Obtener todas las sesiones de la organización
@@ -283,19 +284,19 @@ async function reprocesarSegmentos() {
             orderBy: { startTime: 'asc' }
         });
 
-        console.log(`📊 Encontradas ${sessions.length} sesiones\n`);
+        logger.info(`📊 Encontradas ${sessions.length} sesiones\n`);
 
         // 2. Eliminar segmentos existentes usando query raw
-        console.log('🗑️  Eliminando segmentos antiguos...');
+        logger.info('🗑️  Eliminando segmentos antiguos...');
         const sessionIds = sessions.map(s => s.id);
         const deleted = await prisma.$executeRaw`
             DELETE FROM operational_state_segments
             WHERE "sessionId"::text = ANY(${sessionIds}::text[])
         `;
-        console.log(`✅ ${deleted} segmentos eliminados\n`);
+        logger.info(`✅ ${deleted} segmentos eliminados\n`);
 
         // 3. Regenerar segmentos usando la función corregida
-        console.log('⚙️ Regenerando segmentos con lógica corregida...\n');
+        logger.info('⚙️ Regenerando segmentos con lógica corregida...\n');
 
         let procesados = 0;
         let conSegmentos = 0;
@@ -308,29 +309,29 @@ async function reprocesarSegmentos() {
                 
                 if (numSegmentos > 0) {
                     conSegmentos++;
-                    console.log(`  ✓ Sesión ${session.id.substring(0, 8)}... → ${numSegmentos} segmentos`);
+                    logger.info(`  ✓ Sesión ${session.id.substring(0, 8)}... → ${numSegmentos} segmentos`);
                 } else {
-                    console.log(`  ⚠️  Sesión ${session.id.substring(0, 8)}... → 0 segmentos`);
+                    logger.info(`  ⚠️  Sesión ${session.id.substring(0, 8)}... → 0 segmentos`);
                 }
 
                 // Cada 10 sesiones, mostrar progreso
                 if (procesados % 10 === 0) {
-                    console.log(`\n📊 Progreso: ${procesados}/${sessions.length} (${((procesados/sessions.length)*100).toFixed(1)}%)\n`);
+                    logger.info(`\n📊 Progreso: ${procesados}/${sessions.length} (${((procesados/sessions.length)*100).toFixed(1)}%)\n`);
                 }
 
             } catch (error) {
                 errors++;
-                console.log(`  ✗ Error en ${session.id.substring(0, 8)}...: ${error.message}`);
+                logger.info(`  ✗ Error en ${session.id.substring(0, 8)}...: ${error.message}`);
             }
         }
 
-        console.log('\n========================================');
-        console.log('  REPROCESAMIENTO COMPLETADO');
-        console.log('========================================\n');
-        console.log(`Total sesiones: ${sessions.length}`);
-        console.log(`Procesadas: ${procesados}`);
-        console.log(`Con segmentos: ${conSegmentos}`);
-        console.log(`Errores: ${errors}\n`);
+        logger.info('\n========================================');
+        logger.info('  REPROCESAMIENTO COMPLETADO');
+        logger.info('========================================\n');
+        logger.info(`Total sesiones: ${sessions.length}`);
+        logger.info(`Procesadas: ${procesados}`);
+        logger.info(`Con segmentos: ${conSegmentos}`);
+        logger.info(`Errores: ${errors}\n`);
 
         // 4. Verificar nuevos segmentos usando query raw
         const nuevosTotales = await prisma.$queryRaw`
@@ -342,14 +343,14 @@ async function reprocesarSegmentos() {
             ORDER BY clave
         `;
 
-        console.log('📊 NUEVOS SEGMENTOS POR CLAVE:\n');
+        logger.info('📊 NUEVOS SEGMENTOS POR CLAVE:\n');
         nuevosTotales.forEach(s => {
             const horas = ((s.total_duration || 0) / 3600).toFixed(2);
-            console.log(`  Clave ${s.clave}: ${s.count} segmentos, ${horas}h`);
+            logger.info(`  Clave ${s.clave}: ${s.count} segmentos, ${horas}h`);
         });
 
     } catch (error) {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
     } finally {
         await prisma.$disconnect();
     }

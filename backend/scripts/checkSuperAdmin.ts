@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function checkAndCreateSuperAdmin() {
-    console.log('🔍 Verificando usuario Super Admin...');
+    logger.info('🔍 Verificando usuario Super Admin...');
 
     try {
         // Verificar si el usuario superadmin ya existe
@@ -13,17 +14,17 @@ async function checkAndCreateSuperAdmin() {
         });
 
         if (existingSuperAdmin) {
-            console.log('✅ Usuario Super Admin ya existe');
-            console.log(`👤 Nombre: ${existingSuperAdmin.name}`);
-            console.log(`📧 Email: ${existingSuperAdmin.email}`);
-            console.log(`🔑 Rol: ${existingSuperAdmin.role}`);
-            console.log(`🏢 Organización: ${existingSuperAdmin.organizationId || 'Sistema'}`);
-            console.log(`📊 Estado: ${existingSuperAdmin.status}`);
+            logger.info('✅ Usuario Super Admin ya existe');
+            logger.info(`👤 Nombre: ${existingSuperAdmin.name}`);
+            logger.info(`📧 Email: ${existingSuperAdmin.email}`);
+            logger.info(`🔑 Rol: ${existingSuperAdmin.role}`);
+            logger.info(`🏢 Organización: ${existingSuperAdmin.organizationId || 'Sistema'}`);
+            logger.info(`📊 Estado: ${existingSuperAdmin.status}`);
             return;
         }
 
         // Crear usuario super admin si no existe
-        console.log('🚀 Creando usuario Super Admin...');
+        logger.info('🚀 Creando usuario Super Admin...');
         const superAdminPassword = await bcrypt.hash('superadmin123', 10);
 
         const superAdmin = await prisma.user.create({
@@ -37,12 +38,12 @@ async function checkAndCreateSuperAdmin() {
             }
         });
 
-        console.log('✅ Usuario Super Admin creado exitosamente');
-        console.log(`👤 Nombre: ${superAdmin.name}`);
-        console.log(`📧 Email: ${superAdmin.email}`);
-        console.log(`🔑 Credenciales: superadmin@dobacksoft.com / superadmin123`);
+        logger.info('✅ Usuario Super Admin creado exitosamente');
+        logger.info(`👤 Nombre: ${superAdmin.name}`);
+        logger.info(`📧 Email: ${superAdmin.email}`);
+        logger.info(`🔑 Credenciales: superadmin@dobacksoft.com / superadmin123`);
     } catch (error) {
-        console.error('❌ Error al verificar/crear Super Admin:', error);
+        logger.error('❌ Error al verificar/crear Super Admin:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -4,14 +4,15 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function addSIFColumn() {
-    console.log('🔄 Añadiendo columna SIF a StabilityMeasurement...\n');
+    logger.info('🔄 Añadiendo columna SIF a StabilityMeasurement...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Verificar si la columna ya existe
         const checkColumn = await prisma.$queryRaw<Array<{ exists: boolean }>>`
@@ -24,7 +25,7 @@ async function addSIFColumn() {
         `;
 
         if (checkColumn[0]?.exists) {
-            console.log('ℹ️ La columna sif ya existe en StabilityMeasurement');
+            logger.info('ℹ️ La columna sif ya existe en StabilityMeasurement');
         } else {
             // Añadir la columna
             await prisma.$executeRaw`
@@ -36,7 +37,7 @@ async function addSIFColumn() {
                 COMMENT ON COLUMN "StabilityMeasurement".sif IS 'Índice de Estabilidad Frontal (SIF) - calculado: 1 - k1 * (phi1F / phi1critF). Rango: 0-1, donde 1 = estable, 0 = vuelco frontal inminente';
             `;
 
-            console.log('✅ Columna sif añadida exitosamente');
+            logger.info('✅ Columna sif añadida exitosamente');
         }
 
         // Verificar que se añadió correctamente
@@ -48,17 +49,17 @@ async function addSIFColumn() {
         `;
 
         if (verify.length > 0) {
-            console.log(`\n✅ Verificación: Columna ${verify[0].column_name} existe (tipo: ${verify[0].data_type})`);
+            logger.info(`\n✅ Verificación: Columna ${verify[0].column_name} existe (tipo: ${verify[0].data_type})`);
         }
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
-addSIFColumn().catch(console.error);
+addSIFColumn().catch((err) => logger.error(err));

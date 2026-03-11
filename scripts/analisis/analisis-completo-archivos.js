@@ -3,17 +3,18 @@
  */
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 const vehiculos = ['doback024', 'doback027', 'doback028'];
 const fecha = '20251006';
 
-console.log('\n═══════════════════════════════════════════════════════════');
-console.log('ANÁLISIS COMPLETO DE ARCHIVOS DOBACK - ' + fecha);
-console.log('═══════════════════════════════════════════════════════════\n');
+logger.info('\n═══════════════════════════════════════════════════════════');
+logger.info('ANÁLISIS COMPLETO DE ARCHIVOS DOBACK - ' + fecha);
+logger.info('═══════════════════════════════════════════════════════════\n');
 
 vehiculos.forEach(vehiculo => {
-    console.log(`\n🚒 ${vehiculo.toUpperCase()}`);
-    console.log('─'.repeat(60));
+    logger.info(`\n🚒 ${vehiculo.toUpperCase()}`);
+    logger.info('─'.repeat(60));
     
     const basePath = `backend/data/CMadrid/${vehiculo}`;
     
@@ -44,14 +45,14 @@ vehiculos.forEach(vehiculo => {
             }
         });
         
-        console.log(`   📍 GPS:`);
-        console.log(`      Sesiones: ${sesiones}`);
-        console.log(`      Puntos con GPS: ${puntosConGPS}`);
-        console.log(`      Puntos sin GPS: ${puntosSinGPS}`);
+        logger.info(`   📍 GPS:`);
+        logger.info(`      Sesiones: ${sesiones}`);
+        logger.info(`      Puntos con GPS: ${puntosConGPS}`);
+        logger.info(`      Puntos sin GPS: ${puntosSinGPS}`);
         
         if (coordenadas.length > 0) {
-            console.log(`      Primera coord: ${coordenadas[0].lat.toFixed(6)}, ${coordenadas[0].lon.toFixed(6)} (${coordenadas[0].time})`);
-            console.log(`      Última coord: ${coordenadas[coordenadas.length-1].lat.toFixed(6)}, ${coordenadas[coordenadas.length-1].lon.toFixed(6)} (${coordenadas[coordenadas.length-1].time})`);
+            logger.info(`      Primera coord: ${coordenadas[0].lat.toFixed(6)}, ${coordenadas[0].lon.toFixed(6)} (${coordenadas[0].time})`);
+            logger.info(`      Última coord: ${coordenadas[coordenadas.length-1].lat.toFixed(6)}, ${coordenadas[coordenadas.length-1].lon.toFixed(6)} (${coordenadas[coordenadas.length-1].time})`);
         }
     }
     
@@ -75,10 +76,10 @@ vehiculos.forEach(vehiculo => {
             }
         });
         
-        console.log(`   🔑 ROTATIVO:`);
-        console.log(`      Sesiones: ${sesiones}`);
-        console.log(`      Mediciones: ${mediciones}`);
-        console.log(`      Estados presentes: ${Array.from(estados).sort().join(', ')}`);
+        logger.info(`   🔑 ROTATIVO:`);
+        logger.info(`      Sesiones: ${sesiones}`);
+        logger.info(`      Mediciones: ${mediciones}`);
+        logger.info(`      Estados presentes: ${Array.from(estados).sort().join(', ')}`);
     }
     
     // Analizar ESTABILIDAD
@@ -94,13 +95,13 @@ vehiculos.forEach(vehiculo => {
             if (line.startsWith('ESTABILIDAD;')) sesiones++;
         });
         
-        console.log(`   📊 ESTABILIDAD:`);
-        console.log(`      Sesiones: ${sesiones}`);
-        console.log(`      Mediciones: ${mediciones}`);
+        logger.info(`   📊 ESTABILIDAD:`);
+        logger.info(`      Sesiones: ${sesiones}`);
+        logger.info(`      Mediciones: ${mediciones}`);
     }
 });
 
-console.log('\n═══════════════════════════════════════════════════════════');
-console.log('ANÁLISIS COMPLETADO');
-console.log('═══════════════════════════════════════════════════════════\n');
+logger.info('\n═══════════════════════════════════════════════════════════');
+logger.info('ANÁLISIS COMPLETADO');
+logger.info('═══════════════════════════════════════════════════════════\n');
 

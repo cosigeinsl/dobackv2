@@ -1,12 +1,14 @@
 /**
  * 🔧 AUTO-FIX: Console.log → Logger
  * 
- * Reemplaza automáticamente console.log/error/warn por logger
+ * Reemplaza automáticamente logger.info/error/warn por logger
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
 import { glob } from 'glob';
+
+const { logger } = require('../../utils/logger');
 
 interface Fix {
   file: string;
@@ -17,7 +19,7 @@ interface Fix {
 async function fixConsoleLogs(dryRun: boolean = false): Promise<Fix[]> {
   const fixes: Fix[] = [];
   
-  console.log(`🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing console.* calls...\n`);
+  logger.info(`🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing console.* calls...\n`);
   
   const files = await glob('{backend,frontend}/src/**/*.{ts,tsx}', {
     ignore: [
@@ -106,7 +108,7 @@ async function fixConsoleLogs(dryRun: boolean = false): Promise<Fix[]> {
         linesFixed
       });
       
-      console.log(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${linesFixed.length} changes`);
+      logger.info(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${linesFixed.length} changes`);
     }
   }
   
@@ -119,18 +121,18 @@ async function main() {
   const fixes = await fixConsoleLogs(dryRun);
   
   if (fixes.length === 0) {
-    console.log('\n✅ No console.* calls to fix!\n');
+    logger.info('\n✅ No console.* calls to fix!\n');
     process.exit(0);
   }
   
   const totalChanges = fixes.reduce((sum, f) => sum + f.changes, 0);
   
-  console.log(`\n📊 Summary:`);
-  console.log(`   Files modified: ${fixes.length}`);
-  console.log(`   Total changes: ${totalChanges}`);
+  logger.info(`\n📊 Summary:`);
+  logger.info(`   Files modified: ${fixes.length}`);
+  logger.info(`   Total changes: ${totalChanges}`);
   
   if (dryRun) {
-    console.log(`\n💡 Run without --dry-run to apply fixes\n`);
+    logger.info(`\n💡 Run without --dry-run to apply fixes\n`);
   } else {
     // Save report
     const reportPath = path.join(__dirname, '../reports/console-logs-fixes.json');
@@ -142,13 +144,13 @@ async function main() {
       fixes
     }, null, 2));
     
-    console.log(`\n📄 Report saved to: ${reportPath}`);
-    console.log(`\n✅ Fixes applied successfully!\n`);
+    logger.info(`\n📄 Report saved to: ${reportPath}`);
+    logger.info(`\n✅ Fixes applied successfully!\n`);
   }
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch((err) => logger.error(err));
 }
 
 export { fixConsoleLogs };

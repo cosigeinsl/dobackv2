@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface GeofenceCheck {
@@ -26,8 +27,8 @@ interface GeofenceCheck {
 }
 
 async function revisarGeocercas() {
-    console.log('\n🔍 REVISIÓN DE GEOCERCAS EN BASE DE DATOS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n🔍 REVISIÓN DE GEOCERCAS EN BASE DE DATOS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         // Obtener todas las geocercas
@@ -44,7 +45,7 @@ async function revisarGeocercas() {
             }
         });
 
-        console.log(`📊 Total de geocercas encontradas: ${geofences.length}\n`);
+        logger.info(`📊 Total de geocercas encontradas: ${geofences.length}\n`);
 
         const resultados: GeofenceCheck[] = [];
         const problemas: GeofenceCheck[] = [];
@@ -221,20 +222,20 @@ async function revisarGeocercas() {
         }
 
         // Mostrar resumen
-        console.log('📋 RESUMEN:\n');
-        console.log(`   Total geocercas: ${resultados.length}`);
-        console.log(`   Geocercas válidas: ${resultados.length - problemas.length}`);
-        console.log(`   Geocercas con problemas: ${problemas.length}\n`);
+        logger.info('📋 RESUMEN:\n');
+        logger.info(`   Total geocercas: ${resultados.length}`);
+        logger.info(`   Geocercas válidas: ${resultados.length - problemas.length}`);
+        logger.info(`   Geocercas con problemas: ${problemas.length}\n`);
 
         // Mostrar TODAS las geocercas con detalles
-        console.log('📋 DETALLES DE TODAS LAS GEOCERCAS:\n');
+        logger.info('📋 DETALLES DE TODAS LAS GEOCERCAS:\n');
         resultados.forEach((check, idx) => {
-            console.log(`${idx + 1}. ${check.name} (ID: ${check.id})`);
-            console.log(`   Tipo: ${check.type}`);
-            console.log(`   Habilitada: ${check.enabled ? 'Sí' : 'No'}`);
-            console.log(`   Organización: ${check.organizationId}`);
-            console.log(`   geometry_postgis: ${check.hasGeometryPostgis ? 'Sí' : 'No'} ${check.geometryPostgisValid ? '(válida)' : '(inválida o ausente)'}`);
-            console.log(`   geometry JSON: ${check.hasGeometryJson ? 'Sí' : 'No'} ${check.geometryJsonValid ? '(válido)' : '(inválido o ausente)'}`);
+            logger.info(`${idx + 1}. ${check.name} (ID: ${check.id})`);
+            logger.info(`   Tipo: ${check.type}`);
+            logger.info(`   Habilitada: ${check.enabled ? 'Sí' : 'No'}`);
+            logger.info(`   Organización: ${check.organizationId}`);
+            logger.info(`   geometry_postgis: ${check.hasGeometryPostgis ? 'Sí' : 'No'} ${check.geometryPostgisValid ? '(válida)' : '(inválida o ausente)'}`);
+            logger.info(`   geometry JSON: ${check.hasGeometryJson ? 'Sí' : 'No'} ${check.geometryJsonValid ? '(válido)' : '(inválido o ausente)'}`);
             
             // Mostrar muestra de geometry JSON
             const geofence = geofences.find(g => g.id === check.id);
@@ -244,57 +245,57 @@ async function revisarGeocercas() {
                         ? JSON.parse(geofence.geometry) 
                         : geofence.geometry;
                     if (geom.type) {
-                        console.log(`   Geometry tipo: ${geom.type}`);
+                        logger.info(`   Geometry tipo: ${geom.type}`);
                         if (geom.coordinates && Array.isArray(geom.coordinates)) {
-                            console.log(`   Coordinates: ${geom.coordinates.length} anillo(s)`);
+                            logger.info(`   Coordinates: ${geom.coordinates.length} anillo(s)`);
                             if (geom.coordinates[0] && Array.isArray(geom.coordinates[0])) {
-                                console.log(`   Primer anillo: ${geom.coordinates[0].length} puntos`);
+                                logger.info(`   Primer anillo: ${geom.coordinates[0].length} puntos`);
                             }
                         }
                     }
                 } catch (e) {
-                    console.log(`   ⚠️ No se pudo parsear geometry JSON`);
+                    logger.info(`   ⚠️ No se pudo parsear geometry JSON`);
                 }
             }
             
             if (check.errors.length > 0) {
-                console.log(`   Errores:`);
+                logger.info(`   Errores:`);
                 check.errors.forEach(error => {
-                    console.log(`     - ${error}`);
+                    logger.info(`     - ${error}`);
                 });
             } else {
-                console.log(`   ✅ Sin errores detectados`);
+                logger.info(`   ✅ Sin errores detectados`);
             }
-            console.log('');
+            logger.info('');
         });
 
         // Mostrar geocercas con problemas
         if (problemas.length > 0) {
-            console.log('❌ GEOCERCAS CON PROBLEMAS:\n');
+            logger.info('❌ GEOCERCAS CON PROBLEMAS:\n');
             problemas.forEach((check, idx) => {
-                console.log(`${idx + 1}. ${check.name} (ID: ${check.id.substring(0, 8)}...)`);
-                console.log(`   Tipo: ${check.type}`);
-                console.log(`   Habilitada: ${check.enabled ? 'Sí' : 'No'}`);
-                console.log(`   geometry_postgis: ${check.hasGeometryPostgis ? 'Sí' : 'No'} ${check.geometryPostgisValid ? '(válida)' : '(inválida o ausente)'}`);
-                console.log(`   geometry JSON: ${check.hasGeometryJson ? 'Sí' : 'No'} ${check.geometryJsonValid ? '(válido)' : '(inválido o ausente)'}`);
-                console.log(`   Errores:`);
+                logger.info(`${idx + 1}. ${check.name} (ID: ${check.id.substring(0, 8)}...)`);
+                logger.info(`   Tipo: ${check.type}`);
+                logger.info(`   Habilitada: ${check.enabled ? 'Sí' : 'No'}`);
+                logger.info(`   geometry_postgis: ${check.hasGeometryPostgis ? 'Sí' : 'No'} ${check.geometryPostgisValid ? '(válida)' : '(inválida o ausente)'}`);
+                logger.info(`   geometry JSON: ${check.hasGeometryJson ? 'Sí' : 'No'} ${check.geometryJsonValid ? '(válido)' : '(inválido o ausente)'}`);
+                logger.info(`   Errores:`);
                 check.errors.forEach(error => {
-                    console.log(`     - ${error}`);
+                    logger.info(`     - ${error}`);
                 });
-                console.log('');
+                logger.info('');
             });
 
-            console.log('\n🔧 RECOMENDACIONES:\n');
-            console.log('   1. Revisar y corregir las geocercas con errores');
-            console.log('   2. Asegurar que todas las geocercas POLYGON tengan geometry_postgis válida');
-            console.log('   3. Eliminar o deshabilitar geocercas con geometrías irrecuperables');
-            console.log('   4. Regenerar geometry_postgis para geocercas que solo tienen geometry JSON\n');
+            logger.info('\n🔧 RECOMENDACIONES:\n');
+            logger.info('   1. Revisar y corregir las geocercas con errores');
+            logger.info('   2. Asegurar que todas las geocercas POLYGON tengan geometry_postgis válida');
+            logger.info('   3. Eliminar o deshabilitar geocercas con geometrías irrecuperables');
+            logger.info('   4. Regenerar geometry_postgis para geocercas que solo tienen geometry JSON\n');
         } else {
-            console.log('✅ Todas las geocercas están correctas\n');
+            logger.info('✅ Todas las geocercas están correctas\n');
         }
 
         // Mostrar estadísticas por tipo
-        console.log('📊 ESTADÍSTICAS POR TIPO:\n');
+        logger.info('📊 ESTADÍSTICAS POR TIPO:\n');
         const porTipo = resultados.reduce((acc, check) => {
             if (!acc[check.type]) {
                 acc[check.type] = { total: 0, problemas: 0 };
@@ -307,13 +308,13 @@ async function revisarGeocercas() {
         }, {} as Record<string, { total: number; problemas: number }>);
 
         Object.entries(porTipo).forEach(([tipo, stats]) => {
-            console.log(`   ${tipo}: ${stats.total} total, ${stats.problemas} con problemas`);
+            logger.info(`   ${tipo}: ${stats.total} total, ${stats.problemas} con problemas`);
         });
 
-        console.log('\n═══════════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════════\n');
 
     } catch (error: any) {
-        console.error('❌ Error revisando geocercas:', error);
+        logger.error('❌ Error revisando geocercas:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -322,10 +323,10 @@ async function revisarGeocercas() {
 // Ejecutar
 revisarGeocercas()
     .then(() => {
-        console.log('✅ Revisión completada');
+        logger.info('✅ Revisión completada');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
         process.exit(1);
     });

@@ -1,10 +1,12 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function analyzeEventFilters() {
     const prisma = new PrismaClient();
     
     try {
-        console.log('🔍 Análisis detallado de filtros de eventos\n');
+        logger.info('🔍 Análisis detallado de filtros de eventos\n');
         
         // Obtener la última sesión
         const session = await prisma.session.findFirst({
@@ -12,11 +14,11 @@ async function analyzeEventFilters() {
         });
         
         if (!session) {
-            console.log('❌ No hay sesiones');
+            logger.info('❌ No hay sesiones');
             return;
         }
         
-        console.log('📊 Sesión:', session.id, 'Vehículo:', session.vehicleId);
+        logger.info('📊 Sesión:', session.id, 'Vehículo:', session.vehicleId);
         
         // Contar datos por tipo
         const [stabilityCount, gpsCount, canCount] = await Promise.all([
@@ -25,10 +27,10 @@ async function analyzeEventFilters() {
             prisma.cANData.count({ where: { sessionId: session.id } })
         ]);
         
-        console.log('📈 Datos disponibles:');
-        console.log('   - Stability:', stabilityCount);
-        console.log('   - GPS:', gpsCount);
-        console.log('   - CAN:', canCount);
+        logger.info('📈 Datos disponibles:');
+        logger.info('   - Stability:', stabilityCount);
+        logger.info('   - GPS:', gpsCount);
+        logger.info('   - CAN:', canCount);
         
         // Analizar puntos críticos de estabilidad
         const criticalStability = await prisma.stabilityData.findMany({
@@ -40,10 +42,10 @@ async function analyzeEventFilters() {
             orderBy: { timestamp: 'asc' }
         });
         
-        console.log('\n🎯 Puntos con SI < 50%:', criticalStability.length);
+        logger.info('\n🎯 Puntos con SI < 50%:', criticalStability.length);
         
         if (criticalStability.length === 0) {
-            console.log('❌ No hay puntos críticos para procesar');
+            logger.info('❌ No hay puntos críticos para procesar');
             return;
         }
         
@@ -55,15 +57,15 @@ async function analyzeEventFilters() {
         let filteredBySpeed = 0;
         
         // Analizar cada punto crítico
-        console.log('\n🔬 Análisis detallado de puntos críticos:');
+        logger.info('\n🔬 Análisis detallado de puntos críticos:');
         
         for (let i = 0; i < Math.min(5, criticalStability.length); i++) {
             const point = criticalStability[i];
-            console.log(`\n--- Punto ${i + 1} ---`);
-            console.log('Timestamp:', point.timestamp);
-            console.log('SI:', (point.si * 100).toFixed(1) + '%');
-            console.log('Roll:', point.roll.toFixed(2) + '°');
-            console.log('AY:', point.ay.toFixed(2) + ' m/s²');
+            logger.info(`\n--- Punto ${i + 1} ---`);
+            logger.info('Timestamp:', point.timestamp);
+            logger.info('SI:', (point.si * 100).toFixed(1) + '%');
+            logger.info('Roll:', point.roll.toFixed(2) + '°');
+            logger.info('AY:', point.ay.toFixed(2) + ' m/s²');
             
             // Buscar GPS cercano
             const targetTime = new Date(point.timestamp);
@@ -80,13 +82,13 @@ async function analyzeEventFilters() {
             });
             
             if (gpsNear.length === 0) {
-                console.log('❌ No se encontró GPS cercano');
+                logger.info('❌ No se encontró GPS cercano');
                 filteredByGPS++;
                 continue;
             }
             
             const gps = gpsNear[0];
-            console.log('GPS encontrado:', gps.latitude.toFixed(6), gps.longitude.toFixed(6), 'Speed:', gps.speed || 'N/A');
+            logger.info('GPS encontrado:', gps.latitude.toFixed(6), gps.longitude.toFixed(6), 'Speed:', gps.speed || 'N/A');
             
             // Buscar CAN cercano
             const canNear = await prisma.cANData.findMany({
@@ -102,44 +104,44 @@ async function analyzeEventFilters() {
             });
             
             if (canNear.length === 0) {
-                console.log('❌ No se encontró CAN cercano');
+                logger.info('❌ No se encontró CAN cercano');
                 filteredByCAN++;
                 continue;
             }
             
             const can = canNear[0];
-            console.log('CAN encontrado:', 'RPM:', can.engineRPM, 'Speed:', can.vehicleSpeed, 'Rotativo:', can.rotativo);
+            logger.info('CAN encontrado:', 'RPM:', can.engineRPM, 'Speed:', can.vehicleSpeed, 'Rotativo:', can.rotativo);
             
             // Verificar filtros uno por uno
             const motorOn = can.engineRPM > 0;
             const rotativoActive = can.rotativo;
             const minSpeed = (gps.speed || 0) >= 5;
             
-            console.log('🔍 Verificación de filtros:');
-            console.log('   - Motor encendido (RPM > 0):', motorOn ? '✅' : '❌', `(${can.engineRPM})`);
-            console.log('   - Rotativo activo:', rotativoActive ? '✅' : '❌');
-            console.log('   - Velocidad mínima (≥5):', minSpeed ? '✅' : '❌', `(${gps.speed || 0})`);
+            logger.info('🔍 Verificación de filtros:');
+            logger.info('   - Motor encendido (RPM > 0):', motorOn ? '✅' : '❌', `(${can.engineRPM})`);
+            logger.info('   - Rotativo activo:', rotativoActive ? '✅' : '❌');
+            logger.info('   - Velocidad mínima (≥5):', minSpeed ? '✅' : '❌', `(${gps.speed || 0})`);
             
             if (!motorOn) {
                 filteredByRPM++;
-                console.log('🚫 Filtrado por RPM = 0');
+                logger.info('🚫 Filtrado por RPM = 0');
                 continue;
             }
             
             if (!rotativoActive) {
                 filteredByRotativo++;
-                console.log('🚫 Filtrado por rotativo = false');
+                logger.info('🚫 Filtrado por rotativo = false');
                 continue;
             }
             
             if (!minSpeed) {
                 filteredBySpeed++;
-                console.log('🚫 Filtrado por velocidad < 5');
+                logger.info('🚫 Filtrado por velocidad < 5');
                 continue;
             }
             
             validEvents++;
-            console.log('🎉 Este punto DEBERÍA generar evento');
+            logger.info('🎉 Este punto DEBERÍA generar evento');
             
             // Detectar causa
             const roll = Math.abs(point.roll);
@@ -155,20 +157,20 @@ async function analyzeEventFilters() {
                 cause = 'terreno_irregular';
             }
             
-            console.log('📋 Causa detectada:', cause);
+            logger.info('📋 Causa detectada:', cause);
         }
         
-        console.log('\n📊 RESUMEN DE FILTRADO:');
-        console.log('   - Puntos analizados:', Math.min(5, criticalStability.length));
-        console.log('   - Filtrados por GPS:', filteredByGPS);
-        console.log('   - Filtrados por CAN:', filteredByCAN);
-        console.log('   - Filtrados por RPM = 0:', filteredByRPM);
-        console.log('   - Filtrados por rotativo = false:', filteredByRotativo);
-        console.log('   - Filtrados por velocidad < 5:', filteredBySpeed);
-        console.log('   - Eventos válidos:', validEvents);
+        logger.info('\n📊 RESUMEN DE FILTRADO:');
+        logger.info('   - Puntos analizados:', Math.min(5, criticalStability.length));
+        logger.info('   - Filtrados por GPS:', filteredByGPS);
+        logger.info('   - Filtrados por CAN:', filteredByCAN);
+        logger.info('   - Filtrados por RPM = 0:', filteredByRPM);
+        logger.info('   - Filtrados por rotativo = false:', filteredByRotativo);
+        logger.info('   - Filtrados por velocidad < 5:', filteredBySpeed);
+        logger.info('   - Eventos válidos:', validEvents);
         
     } catch (error) {
-        console.error('Error:', error);
+        logger.error('Error:', error);
     } finally {
         await prisma.$disconnect();
     }

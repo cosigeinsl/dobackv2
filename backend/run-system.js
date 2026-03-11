@@ -2,58 +2,59 @@ const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 const path = require('path');
 const { spawn } = require('child_process');
+const { logger } = require('./scripts/utils/logger');
 
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('🚀 Iniciando sistema óptimo de procesamiento...');
+    logger.info('🚀 Iniciando sistema óptimo de procesamiento...');
     
     try {
         // 1. Verificar conexión a base de datos
-        console.log('\n1️⃣ Verificando conexión a base de datos...');
+        logger.info('\n1️⃣ Verificando conexión a base de datos...');
         await prisma.$connect();
-        console.log('✅ Conexión exitosa');
+        logger.info('✅ Conexión exitosa');
         
         // 2. Verificar organización CMadrid
-        console.log('\n2️⃣ Verificando organización CMadrid...');
+        logger.info('\n2️⃣ Verificando organización CMadrid...');
         let organization = await prisma.organization.findFirst({
             where: { name: 'CMadrid' }
         });
         
         if (!organization) {
-            console.log('📝 Creando organización CMadrid...');
+            logger.info('📝 Creando organización CMadrid...');
             organization = await prisma.organization.create({
                 data: {
                     name: 'CMadrid',
                     apiKey: 'cmadrid-api-key-2025'
                 }
             });
-            console.log('✅ Organización creada:', organization.id);
+            logger.info('✅ Organización creada:', organization.id);
         } else {
-            console.log('✅ Organización encontrada:', organization.id);
+            logger.info('✅ Organización encontrada:', organization.id);
         }
         
         // 3. Verificar directorio de datos
-        console.log('\n3️⃣ Verificando directorio de datos...');
+        logger.info('\n3️⃣ Verificando directorio de datos...');
         const dataPath = path.join(__dirname, 'data/datosDoback/CMadrid');
         
         if (!fs.existsSync(dataPath)) {
-            console.log('❌ Directorio de datos no encontrado:', dataPath);
+            logger.info('❌ Directorio de datos no encontrado:', dataPath);
             return;
         }
         
-        console.log('✅ Directorio encontrado');
+        logger.info('✅ Directorio encontrado');
         
         // 4. Escanear vehículos
-        console.log('\n4️⃣ Escaneando vehículos...');
+        logger.info('\n4️⃣ Escaneando vehículos...');
         const vehicleDirs = fs.readdirSync(dataPath, { withFileTypes: true })
             .filter(dirent => dirent.isDirectory())
             .map(dirent => dirent.name);
         
-        console.log('📁 Vehículos encontrados:', vehicleDirs);
+        logger.info('📁 Vehículos encontrados:', vehicleDirs);
         
         // 5. Verificar/crear vehículos en BD
-        console.log('\n5️⃣ Verificando vehículos en base de datos...');
+        logger.info('\n5️⃣ Verificando vehículos en base de datos...');
         for (const vehicleDir of vehicleDirs) {
             const vehicleId = vehicleDir;
             
@@ -62,7 +63,7 @@ async function main() {
             });
             
             if (!vehicle) {
-                console.log(`📝 Creando vehículo: ${vehicleId}`);
+                logger.info(`📝 Creando vehículo: ${vehicleId}`);
                 vehicle = await prisma.vehicle.create({
                     data: {
                         name: vehicleId,
@@ -74,14 +75,14 @@ async function main() {
                         status: 'ACTIVE'
                     }
                 });
-                console.log(`✅ Vehículo creado: ${vehicle.id}`);
+                logger.info(`✅ Vehículo creado: ${vehicle.id}`);
             } else {
-                console.log(`✅ Vehículo existente: ${vehicle.id}`);
+                logger.info(`✅ Vehículo existente: ${vehicle.id}`);
             }
         }
         
         // 6. Analizar sesiones
-        console.log('\n6️⃣ Analizando sesiones de datos...');
+        logger.info('\n6️⃣ Analizando sesiones de datos...');
         const sessions = new Map();
         
         for (const vehicleDir of vehicleDirs) {
@@ -115,16 +116,16 @@ async function main() {
             }
         }
         
-        console.log(`📊 Total de sesiones detectadas: ${sessions.size}`);
+        logger.info(`📊 Total de sesiones detectadas: ${sessions.size}`);
         
         // 7. Procesar primeras 3 sesiones como prueba
-        console.log('\n7️⃣ Procesando primeras 3 sesiones...');
+        logger.info('\n7️⃣ Procesando primeras 3 sesiones...');
         let processed = 0;
         
         for (const [key, session] of sessions) {
             if (processed >= 3) break;
             
-            console.log(`\n🔍 Procesando sesión: ${key}`);
+            logger.info(`\n🔍 Procesando sesión: ${key}`);
             
             // Verificar si la sesión ya existe
             const existingSession = await prisma.session.findFirst({
@@ -136,7 +137,7 @@ async function main() {
             });
             
             if (existingSession) {
-                console.log(`  ⏭️ Sesión ya existe: ${existingSession.id}`);
+                logger.info(`  ⏭️ Sesión ya existe: ${existingSession.id}`);
                 processed++;
                 continue;
             }
@@ -151,19 +152,19 @@ async function main() {
                 }
             });
             
-            console.log(`  ✅ Sesión creada: ${newSession.id}`);
+            logger.info(`  ✅ Sesión creada: ${newSession.id}`);
             processed++;
         }
         
-        console.log('\n✅ Sistema óptimo ejecutado correctamente');
-        console.log(`📊 Resumen:`);
-        console.log(`  - Organización: ${organization.name}`);
-        console.log(`  - Vehículos: ${vehicleDirs.length}`);
-        console.log(`  - Sesiones detectadas: ${sessions.size}`);
-        console.log(`  - Sesiones procesadas: ${processed}`);
+        logger.info('\n✅ Sistema óptimo ejecutado correctamente');
+        logger.info(`📊 Resumen:`);
+        logger.info(`  - Organización: ${organization.name}`);
+        logger.info(`  - Vehículos: ${vehicleDirs.length}`);
+        logger.info(`  - Sesiones detectadas: ${sessions.size}`);
+        logger.info(`  - Sesiones procesadas: ${processed}`);
         
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

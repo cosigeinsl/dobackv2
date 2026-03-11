@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 // Script de seed adaptado: solo inserta datos en modelos válidos de Prisma
 // Secciones que usan modelos/campos inexistentes han sido deshabilitadas
@@ -22,7 +23,7 @@ async function main() {
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(async () => {

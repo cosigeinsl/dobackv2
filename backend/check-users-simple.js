@@ -1,6 +1,6 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function checkUsers() {
     const users = await prisma.user.findMany({
         select: {
@@ -10,9 +10,9 @@ async function checkUsers() {
         }
     });
     
-    console.log('\nUsuarios disponibles:');
+    logger.info('\nUsuarios disponibles:');
     users.forEach(u => {
-        console.log(`- ${u.email} (${u.role}) - ${u.name}`);
+        logger.info(`- ${u.email} (${u.role}) - ${u.name}`);
     });
     
     await prisma.$disconnect();

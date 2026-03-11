@@ -3,12 +3,13 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function checkGeocercas() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('🗺️  VERIFICACIÓN DE GEOCERCAS - SOLO ROZAS Y ALCOBENDAS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('🗺️  VERIFICACIÓN DE GEOCERCAS - SOLO ROZAS Y ALCOBENDAS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         const parks = await prisma.park.findMany({
@@ -20,7 +21,7 @@ async function checkGeocercas() {
             }
         });
 
-        console.log(`Total parques en BD: ${parks.length}\n`);
+        logger.info(`Total parques en BD: ${parks.length}\n`);
 
         const validParks = [];
         const invalidParks = [];
@@ -36,11 +37,11 @@ async function checkGeocercas() {
             }
         });
 
-        console.log(`✅ PARQUES VÁLIDOS: ${validParks.length}\n`);
+        logger.info(`✅ PARQUES VÁLIDOS: ${validParks.length}\n`);
         validParks.forEach(p => {
-            console.log(`   ${p.name}`);
+            logger.info(`   ${p.name}`);
             const geom = typeof p.geometry === 'string' ? JSON.parse(p.geometry) : p.geometry;
-            console.log(`     Tipo: ${geom.type}`);
+            logger.info(`     Tipo: ${geom.type}`);
             
             if (geom.type === 'Polygon') {
                 const coords = geom.coordinates[0];
@@ -48,24 +49,24 @@ async function checkGeocercas() {
                 const lons = coords.map(c => c[0]);
                 const centerLat = lats.reduce((a,b) => a+b, 0) / lats.length;
                 const centerLon = lons.reduce((a,b) => a+b, 0) / lons.length;
-                console.log(`     Centro: [${centerLat.toFixed(6)}, ${centerLon.toFixed(6)}]`);
+                logger.info(`     Centro: [${centerLat.toFixed(6)}, ${centerLon.toFixed(6)}]`);
             }
-            console.log('');
+            logger.info('');
         });
 
         if (invalidParks.length > 0) {
-            console.log(`❌ PARQUES INVÁLIDOS (DEBEN ELIMINARSE): ${invalidParks.length}\n`);
+            logger.info(`❌ PARQUES INVÁLIDOS (DEBEN ELIMINARSE): ${invalidParks.length}\n`);
             invalidParks.forEach(p => {
-                console.log(`   ${p.name} (ID: ${p.id.substring(0, 13)}...)`);
+                logger.info(`   ${p.name} (ID: ${p.id.substring(0, 13)}...)`);
             });
-            console.log('');
-            console.log('ACCIÓN REQUERIDA: Eliminar estos parques de la BD\n');
+            logger.info('');
+            logger.info('ACCIÓN REQUERIDA: Eliminar estos parques de la BD\n');
         }
 
-        console.log('═══════════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

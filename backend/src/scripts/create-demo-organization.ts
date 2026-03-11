@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -73,7 +74,7 @@ async function ensureDemoGeofence(organizationId: string): Promise<void> {
         WHERE id = ${geofence.id}::uuid
     `;
     // eslint-disable-next-line no-console -- script CLI
-    console.log('Geocerca demo creada (Zona demo) para detección en subida de archivos');
+    logger.info('Geocerca demo creada (Zona demo) para detección en subida de archivos');
 }
 
 async function main() {
@@ -83,7 +84,7 @@ async function main() {
 
     if (existingOrg) {
         // eslint-disable-next-line no-console -- script CLI
-        console.log('La organización "demo" ya existe:', existingOrg.id);
+        logger.info('La organización "demo" ya existe:', existingOrg.id);
         const parkId = `ingestion-default-${existingOrg.id}`;
         const park = await prisma.park.findFirst({
             where: { organizationId: existingOrg.id, identifier: parkId }
@@ -91,14 +92,14 @@ async function main() {
         if (!park) {
             await createParkWithPostgis(existingOrg.id, parkId);
             // eslint-disable-next-line no-console -- script CLI
-            console.log('Parque 1 creado para org demo existente');
+            logger.info('Parque 1 creado para org demo existente');
         }
         const existingUser = await prisma.user.findFirst({
             where: { organizationId: existingOrg.id, email: DEMO_USER_EMAIL }
         });
         if (existingUser) {
             // eslint-disable-next-line no-console -- script CLI
-            console.log('Usuario demo ya existe. Credenciales: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+            logger.info('Usuario demo ya existe. Credenciales: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
         }
         return;
     }
@@ -111,7 +112,7 @@ async function main() {
         }
     });
     // eslint-disable-next-line no-console -- script CLI
-    console.log('Organización "demo" creada:', organization.id);
+    logger.info('Organización "demo" creada:', organization.id);
 
     // Parque por defecto para demo (mismo identifier que usará la ingesta)
     const parkIdentifier = `ingestion-default-${organization.id}`;
@@ -123,7 +124,7 @@ async function main() {
         const parkId = await createParkWithPostgis(organization.id, parkIdentifier);
         demoPark = { id: parkId };
         // eslint-disable-next-line no-console -- script CLI
-        console.log('Parque 1 creado para org demo');
+        logger.info('Parque 1 creado para org demo');
     }
 
     const existingUser = await prisma.user.findUnique({
@@ -135,7 +136,7 @@ async function main() {
             data: { organizationId: organization.id, updatedAt: new Date() }
         });
         // eslint-disable-next-line no-console -- script CLI
-        console.log('Usuario existente asociado a la org demo:', existingUser.id);
+        logger.info('Usuario existente asociado a la org demo:', existingUser.id);
     } else {
         const hashedPassword = await bcrypt.hash(DEMO_USER_PASSWORD, 10);
         const user = await prisma.user.create({
@@ -150,7 +151,7 @@ async function main() {
             }
         });
         // eslint-disable-next-line no-console -- script CLI
-        console.log('Usuario demo creado:', user.id, user.email);
+        logger.info('Usuario demo creado:', user.id, user.email);
     }
 
     const vehicles = [
@@ -173,22 +174,22 @@ async function main() {
                 }
             });
             // eslint-disable-next-line no-console -- script CLI
-            console.log('Vehículo creado:', v.name);
+            logger.info('Vehículo creado:', v.name);
         }
     }
 
     // eslint-disable-next-line no-console -- script CLI
-    console.log('\n--- Organización "demo" lista ---');
+    logger.info('\n--- Organización "demo" lista ---');
     // eslint-disable-next-line no-console -- script CLI
-    console.log('Iniciar sesión con: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+    logger.info('Iniciar sesión con: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
     // eslint-disable-next-line no-console -- script CLI
-    console.log('Tras el login solo verás vehículos y datos de la organización demo.');
+    logger.info('Tras el login solo verás vehículos y datos de la organización demo.');
 }
 
 main()
     .catch((e) => {
         // eslint-disable-next-line no-console -- script CLI
-        console.error('Error creando organización demo:', e);
+        logger.error('Error creando organización demo:', e);
         process.exit(1);
     })
     .finally(async () => {

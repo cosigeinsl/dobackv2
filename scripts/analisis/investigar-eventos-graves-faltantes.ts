@@ -9,6 +9,7 @@
 import { PrismaClient } from '@prisma/client';
 import { normalizeSI, classifySeverityFromSI } from '../../backend/src/utils/severity';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface EventAnalysis {
@@ -26,8 +27,8 @@ interface EventAnalysis {
 }
 
 async function investigateGraveEvents(sessionId?: string) {
-    console.log('🔍 INVESTIGANDO EVENTOS GRAVES FALTANTES\n');
-    console.log('='.repeat(80));
+    logger.info('🔍 INVESTIGANDO EVENTOS GRAVES FALTANTES\n');
+    logger.info('='.repeat(80));
     
     try {
         // 1. Buscar sesiones del 2025-12-07 o la sesión especificada
@@ -54,15 +55,15 @@ async function investigateGraveEvents(sessionId?: string) {
         }
         
         if (sessions.length === 0) {
-            console.error('❌ No se encontraron sesiones');
+            logger.error('❌ No se encontraron sesiones');
             return;
         }
         
-        console.log(`📊 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}`);
         sessions.forEach((s, i) => {
-            console.log(`   ${i + 1}. ${s.id.substring(0, 8)}... - ${s.Vehicle?.identifier || 'N/A'} - ${s.startTime.toISOString()}`);
+            logger.info(`   ${i + 1}. ${s.id.substring(0, 8)}... - ${s.Vehicle?.identifier || 'N/A'} - ${s.startTime.toISOString()}`);
         });
-        console.log();
+        logger.info();
         
         const sessionIds = sessions.map(s => s.id);
         
@@ -76,7 +77,7 @@ async function investigateGraveEvents(sessionId?: string) {
             }
         });
         
-        console.log(`📦 Total de eventos en BD: ${allEvents.length}\n`);
+        logger.info(`📦 Total de eventos en BD: ${allEvents.length}\n`);
         
         // 3. Analizar eventos por severidad
         const analysis: EventAnalysis[] = [];
@@ -176,37 +177,37 @@ async function investigateGraveEvents(sessionId?: string) {
         }
         
         // 4. Mostrar resumen
-        console.log('='.repeat(80));
-        console.log('📊 RESUMEN DE EVENTOS\n');
+        logger.info('='.repeat(80));
+        logger.info('📊 RESUMEN DE EVENTOS\n');
         
-        console.log('Por SEVERITY guardada en BD:');
-        console.log(`   GRAVE: ${countsBySeverity.GRAVE}`);
-        console.log(`   MODERADA: ${countsBySeverity.MODERADA}`);
-        console.log(`   LEVE: ${countsBySeverity.LEVE}`);
-        console.log(`   NULL: ${countsBySeverity.null}`);
-        console.log();
+        logger.info('Por SEVERITY guardada en BD:');
+        logger.info(`   GRAVE: ${countsBySeverity.GRAVE}`);
+        logger.info(`   MODERADA: ${countsBySeverity.MODERADA}`);
+        logger.info(`   LEVE: ${countsBySeverity.LEVE}`);
+        logger.info(`   NULL: ${countsBySeverity.null}`);
+        logger.info();
         
-        console.log('Por SI (clasificación correcta):');
-        console.log(`   GRAVE: ${countsBySiClassification.GRAVE}`);
-        console.log(`   MODERADA: ${countsBySiClassification.MODERADA}`);
-        console.log(`   LEVE: ${countsBySiClassification.LEVE}`);
-        console.log(`   NULL (SI > 0.50): ${countsBySiClassification.null}`);
-        console.log();
+        logger.info('Por SI (clasificación correcta):');
+        logger.info(`   GRAVE: ${countsBySiClassification.GRAVE}`);
+        logger.info(`   MODERADA: ${countsBySiClassification.MODERADA}`);
+        logger.info(`   LEVE: ${countsBySiClassification.LEVE}`);
+        logger.info(`   NULL (SI > 0.50): ${countsBySiClassification.null}`);
+        logger.info();
         
         // 5. Análisis de eventos graves
         const graveEvents = analysis.filter(e => e.classifiedSeverity === 'GRAVE');
-        console.log('='.repeat(80));
-        console.log('🔴 ANÁLISIS DE EVENTOS GRAVES\n');
+        logger.info('='.repeat(80));
+        logger.info('🔴 ANÁLISIS DE EVENTOS GRAVES\n');
         
-        console.log(`Total de eventos graves (SI <= 0.20): ${graveEvents.length}`);
-        console.log(`   Con GPS: ${graveEvents.filter(e => e.hasGPS).length}`);
-        console.log(`   Sin GPS: ${graveEvents.filter(e => !e.hasGPS).length}`);
-        console.log();
+        logger.info(`Total de eventos graves (SI <= 0.20): ${graveEvents.length}`);
+        logger.info(`   Con GPS: ${graveEvents.filter(e => e.hasGPS).length}`);
+        logger.info(`   Sin GPS: ${graveEvents.filter(e => !e.hasGPS).length}`);
+        logger.info();
         
         if (graveEvents.length > 0) {
-            console.log('Muestra de eventos graves (primeros 10):');
-            console.log('ID (corto) | SI | Severity BD | Tiene GPS | Timestamp');
-            console.log('-'.repeat(80));
+            logger.info('Muestra de eventos graves (primeros 10):');
+            logger.info('ID (corto) | SI | Severity BD | Tiene GPS | Timestamp');
+            logger.info('-'.repeat(80));
             
             graveEvents.slice(0, 10).forEach(e => {
                 const idShort = e.id.substring(0, 8);
@@ -214,18 +215,18 @@ async function investigateGraveEvents(sessionId?: string) {
                 const severityBd = e.severity || 'NULL';
                 const gps = e.hasGPS ? 'SÍ' : 'NO';
                 
-                console.log(
+                logger.info(
                     `${idShort}... | ${si.padEnd(6)} | ${severityBd.padEnd(12)} | ${gps.padEnd(8)} | ${e.timestamp.toISOString()}`
                 );
             });
-            console.log();
+            logger.info();
         }
         
         // 6. Eventos sin GPS
-        console.log('='.repeat(80));
-        console.log('📍 EVENTOS SIN GPS\n');
+        logger.info('='.repeat(80));
+        logger.info('📍 EVENTOS SIN GPS\n');
         
-        console.log(`Total de eventos sin GPS: ${eventsWithoutGPS.length}`);
+        logger.info(`Total de eventos sin GPS: ${eventsWithoutGPS.length}`);
         if (eventsWithoutGPS.length > 0) {
             const severityBreakdown = eventsWithoutGPS.reduce((acc, e) => {
                 const sev = e.classifiedSeverity || 'null';
@@ -233,63 +234,63 @@ async function investigateGraveEvents(sessionId?: string) {
                 return acc;
             }, {} as Record<string, number>);
             
-            console.log('   Desglose por severidad:');
+            logger.info('   Desglose por severidad:');
             Object.entries(severityBreakdown).forEach(([sev, count]) => {
-                console.log(`     ${sev}: ${count}`);
+                logger.info(`     ${sev}: ${count}`);
             });
         }
-        console.log();
+        logger.info();
         
         // 7. Eventos con SI bajo pero clasificados incorrectamente
-        console.log('='.repeat(80));
-        console.log('⚠️ EVENTOS CON SI <= 0.20 PERO NO CLASIFICADOS COMO GRAVE\n');
+        logger.info('='.repeat(80));
+        logger.info('⚠️ EVENTOS CON SI <= 0.20 PERO NO CLASIFICADOS COMO GRAVE\n');
         
-        console.log(`Total: ${eventsWithHighSI.length}`);
+        logger.info(`Total: ${eventsWithHighSI.length}`);
         if (eventsWithHighSI.length > 0) {
-            console.log('   Estos eventos tienen SI <= 0.20 pero no están clasificados como GRAVE');
-            console.log('   Muestra (primeros 5):');
+            logger.info('   Estos eventos tienen SI <= 0.20 pero no están clasificados como GRAVE');
+            logger.info('   Muestra (primeros 5):');
             eventsWithHighSI.slice(0, 5).forEach(e => {
-                console.log(`     ${e.id.substring(0, 8)}... - SI: ${e.normalizedSi?.toFixed(4)} - Severity BD: ${e.severity || 'NULL'} - Clasificado: ${e.classifiedSeverity || 'NULL'}`);
+                logger.info(`     ${e.id.substring(0, 8)}... - SI: ${e.normalizedSi?.toFixed(4)} - Severity BD: ${e.severity || 'NULL'} - Clasificado: ${e.classifiedSeverity || 'NULL'}`);
             });
         }
-        console.log();
+        logger.info();
         
         // 8. Comparación con log
-        console.log('='.repeat(80));
-        console.log('📋 COMPARACIÓN CON LOG DE SUBIDA\n');
+        logger.info('='.repeat(80));
+        logger.info('📋 COMPARACIÓN CON LOG DE SUBIDA\n');
         
-        console.log('Log reportó:');
-        console.log('   GRAVE: 35');
-        console.log('   MODERADA: 163');
-        console.log('   LEVE: 29691');
-        console.log('   Total: 29889');
-        console.log();
+        logger.info('Log reportó:');
+        logger.info('   GRAVE: 35');
+        logger.info('   MODERADA: 163');
+        logger.info('   LEVE: 29691');
+        logger.info('   Total: 29889');
+        logger.info();
         
-        console.log('BD contiene:');
-        console.log(`   GRAVE (por SI): ${countsBySiClassification.GRAVE}`);
-        console.log(`   MODERADA (por SI): ${countsBySiClassification.MODERADA}`);
-        console.log(`   LEVE (por SI): ${countsBySiClassification.LEVE}`);
-        console.log(`   Total: ${allEvents.length}`);
-        console.log();
+        logger.info('BD contiene:');
+        logger.info(`   GRAVE (por SI): ${countsBySiClassification.GRAVE}`);
+        logger.info(`   MODERADA (por SI): ${countsBySiClassification.MODERADA}`);
+        logger.info(`   LEVE (por SI): ${countsBySiClassification.LEVE}`);
+        logger.info(`   Total: ${allEvents.length}`);
+        logger.info();
         
         const diferenciaGraves = 35 - countsBySiClassification.GRAVE;
-        console.log(`⚠️ Diferencia en eventos graves: ${diferenciaGraves} eventos faltantes`);
-        console.log();
+        logger.info(`⚠️ Diferencia en eventos graves: ${diferenciaGraves} eventos faltantes`);
+        logger.info();
         
         if (diferenciaGraves > 0) {
-            console.log('Posibles causas:');
-            console.log('   1. Eventos graves fueron descartados por falta de GPS');
-            console.log('   2. Eventos graves fueron descartados por estar en geocercas');
-            console.log('   3. Eventos graves fueron reclasificados como moderadas/leves');
-            console.log('   4. Error en el proceso de guardado');
-            console.log('   5. La tercera sesión omitida contenía eventos graves');
+            logger.info('Posibles causas:');
+            logger.info('   1. Eventos graves fueron descartados por falta de GPS');
+            logger.info('   2. Eventos graves fueron descartados por estar en geocercas');
+            logger.info('   3. Eventos graves fueron reclasificados como moderadas/leves');
+            logger.info('   4. Error en el proceso de guardado');
+            logger.info('   5. La tercera sesión omitida contenía eventos graves');
         }
         
-        console.log('='.repeat(80));
-        console.log('✅ INVESTIGACIÓN COMPLETADA\n');
+        logger.info('='.repeat(80));
+        logger.info('✅ INVESTIGACIÓN COMPLETADA\n');
         
     } catch (error) {
-        console.error('❌ Error en investigación:', error);
+        logger.error('❌ Error en investigación:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -298,4 +299,4 @@ async function investigateGraveEvents(sessionId?: string) {
 
 // Ejecutar
 const sessionId = process.argv[2];
-investigateGraveEvents(sessionId).catch(console.error);
+investigateGraveEvents(sessionId).catch(logger.error);

@@ -5,11 +5,12 @@
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('./scripts/utils/logger');
 
 const prisma = new PrismaClient();
 
 async function aplicarIndices() {
-    console.log('\n🔧 APLICANDO ÍNDICES OPTIMIZADOS A LA BD\n');
+    logger.info('\n🔧 APLICANDO ÍNDICES OPTIMIZADOS A LA BD\n');
     
     try {
         // Leer script SQL
@@ -22,7 +23,7 @@ async function aplicarIndices() {
             .map(cmd => cmd.trim())
             .filter(cmd => cmd.startsWith('CREATE INDEX'));
         
-        console.log(`📊 Total índices a crear: ${comandos.length}\n`);
+        logger.info(`📊 Total índices a crear: ${comandos.length}\n`);
         
         let creados = 0;
         let existentes = 0;
@@ -33,29 +34,29 @@ async function aplicarIndices() {
                 const nombreIndice = nombreMatch ? nombreMatch[0] : '?';
                 
                 await prisma.$executeRawUnsafe(comando);
-                console.log(`✅ Creado: ${nombreIndice}`);
+                logger.info(`✅ Creado: ${nombreIndice}`);
                 creados++;
             } catch (error) {
                 if (error.message.includes('already exists')) {
                     const nombreMatch = comando.match(/idx_\w+/);
                     const nombreIndice = nombreMatch ? nombreMatch[0] : '?';
-                    console.log(`⚠️  Ya existe: ${nombreIndice}`);
+                    logger.info(`⚠️  Ya existe: ${nombreIndice}`);
                     existentes++;
                 } else {
-                    console.log(`❌ Error: ${error.message.substring(0, 100)}`);
+                    logger.info(`❌ Error: ${error.message.substring(0, 100)}`);
                 }
             }
         }
         
-        console.log('\n' + '='.repeat(80));
-        console.log(`📊 RESUMEN:`);
-        console.log(`   Índices creados: ${creados}`);
-        console.log(`   Índices ya existentes: ${existentes}`);
-        console.log(`   Total: ${creados + existentes}/${comandos.length}`);
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info(`📊 RESUMEN:`);
+        logger.info(`   Índices creados: ${creados}`);
+        logger.info(`   Índices ya existentes: ${existentes}`);
+        logger.info(`   Total: ${creados + existentes}/${comandos.length}`);
+        logger.info('='.repeat(80));
         
         // Verificar índices creados
-        console.log('\n📊 VERIFICANDO ÍNDICES CREADOS:\n');
+        logger.info('\n📊 VERIFICANDO ÍNDICES CREADOS:\n');
         
         const indices = await prisma.$queryRaw`
             SELECT 
@@ -72,16 +73,16 @@ async function aplicarIndices() {
         let tablaActual = '';
         indices.forEach(idx => {
             if (idx.tablename !== tablaActual) {
-                console.log(`\n📦 ${idx.tablename}:`);
+                logger.info(`\n📦 ${idx.tablename}:`);
                 tablaActual = idx.tablename;
             }
-            console.log(`   - ${idx.indexname.padEnd(40)} (${idx.size})`);
+            logger.info(`   - ${idx.indexname.padEnd(40)} (${idx.size})`);
         });
         
-        console.log('\n✅ ÍNDICES OPTIMIZADOS APLICADOS CORRECTAMENTE\n');
+        logger.info('\n✅ ÍNDICES OPTIMIZADOS APLICADOS CORRECTAMENTE\n');
         
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
     } finally {
         await prisma.$disconnect();
     }

@@ -1,11 +1,12 @@
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
+const { logger } = require('./scripts/utils/logger');
 
 const prisma = new PrismaClient();
 
 async function generateSimpleReport() {
     try {
-        console.log('📊 GENERANDO REPORTE SIMPLE DEL SISTEMA...');
+        logger.info('📊 GENERANDO REPORTE SIMPLE DEL SISTEMA...');
 
         // Estadísticas básicas
         const totalSessions = await prisma.session.count();
@@ -92,25 +93,25 @@ Según los logs, el sistema procesó exitosamente:
 ==============================================
         `;
 
-        console.log(report);
+        logger.info(report);
 
         // Guardar reporte
         fs.writeFileSync('simple-report.txt', report);
-        console.log('\n✅ Reporte guardado en: simple-report.txt');
+        logger.info('\n✅ Reporte guardado en: simple-report.txt');
 
         // Mostrar resumen de logs
         if (fs.existsSync('processing-log.txt')) {
             const logContent = fs.readFileSync('processing-log.txt', 'utf-8');
             const lines = logContent.split('\n');
             const lastLines = lines.slice(-10);
-            console.log('\n📋 ÚLTIMAS LÍNEAS DEL LOG:');
+            logger.info('\n📋 ÚLTIMAS LÍNEAS DEL LOG:');
             lastLines.forEach(line => {
-                if (line.trim()) console.log(line);
+                if (line.trim()) logger.info(line);
             });
         }
 
     } catch (error) {
-        console.error('❌ Error generando reporte:', error.message);
+        logger.error('❌ Error generando reporte:', error.message);
     } finally {
         await prisma.$disconnect();
     }

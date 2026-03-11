@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../../utils/logger');
 const prisma = new PrismaClient();
 
 async function checkLowestSI() {
@@ -28,13 +29,13 @@ async function checkLowestSI() {
             LIMIT 25
         `;
 
-        console.log('\n📊 Eventos con SI más bajo (primeros 25):\n');
+        logger.info('\n📊 Eventos con SI más bajo (primeros 25):\n');
         events.forEach((e, i) => {
-            console.log(`${i + 1}. SI: ${e.raw_si}`);
-            console.log(`   Direct: ${e.si_direct}, Valores: ${e.si_valores}`);
-            console.log(`   Type: ${e.type}, Severity: ${e.severity}`);
-            console.log(`   Timestamp: ${e.timestamp}`);
-            console.log('');
+            logger.info(`${i + 1}. SI: ${e.raw_si}`);
+            logger.info(`   Direct: ${e.si_direct}, Valores: ${e.si_valores}`);
+            logger.info(`   Type: ${e.type}, Severity: ${e.severity}`);
+            logger.info(`   Timestamp: ${e.timestamp}`);
+            logger.info('');
         });
 
         // Estadísticas
@@ -61,14 +62,14 @@ async function checkLowestSI() {
                 AND se."timestamp" < '2025-12-08'
         `;
 
-        console.log('📈 Estadísticas:');
-        console.log(`   Total eventos: ${stats[0].total}`);
-        console.log(`   SI mínimo: ${stats[0].min_si}`);
-        console.log(`   SI máximo: ${stats[0].max_si}`);
-        console.log(`   SI promedio: ${Number(stats[0].avg_si).toFixed(4)}\n`);
+        logger.info('📈 Estadísticas:');
+        logger.info(`   Total eventos: ${stats[0].total}`);
+        logger.info(`   SI mínimo: ${stats[0].min_si}`);
+        logger.info(`   SI máximo: ${stats[0].max_si}`);
+        logger.info(`   SI promedio: ${Number(stats[0].avg_si).toFixed(4)}\n`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

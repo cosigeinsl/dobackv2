@@ -8,43 +8,43 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 async function testGeofences() {
-    console.log('\n🧪 TESTING COMPLETO - SISTEMA DE GEOCERCAS');
-    console.log('='.repeat(60));
+    logger.info('\n🧪 TESTING COMPLETO - SISTEMA DE GEOCERCAS');
+    logger.info('='.repeat(60));
 
     try {
         // 1. Geocercas existentes
-        console.log('\n📍 1. GEOCERCAS EXISTENTES:');
-        console.log('-'.repeat(60));
+        logger.info('\n📍 1. GEOCERCAS EXISTENTES:');
+        logger.info('-'.repeat(60));
 
         const geofences = await prisma.geofence.findMany({
             orderBy: { createdAt: 'desc' }
         });
 
         if (geofences.length === 0) {
-            console.log('⚠️  No hay geocercas configuradas');
+            logger.info('⚠️  No hay geocercas configuradas');
         } else {
             for (const g of geofences) {
                 const eventCount = await prisma.geofenceEvent.count({
                     where: { geofenceId: g.id }
                 });
 
-                console.log(`\n${geofences.indexOf(g) + 1}. ${g.name}`);
-                console.log(`   Tipo: ${g.type} | Activa: ${g.enabled ? '✅' : '❌'} | Eventos: ${eventCount}`);
-                console.log(`   ID: ${g.id}`);
+                logger.info(`\n${geofences.indexOf(g) + 1}. ${g.name}`);
+                logger.info(`   Tipo: ${g.type} | Activa: ${g.enabled ? '✅' : '❌'} | Eventos: ${eventCount}`);
+                logger.info(`   ID: ${g.id}`);
                 if (g.geometryCenter) {
                     const center = g.geometryCenter as any;
-                    console.log(`   Centro: [${center.coordinates[1]}, ${center.coordinates[0]}]`);
+                    logger.info(`   Centro: [${center.coordinates[1]}, ${center.coordinates[0]}]`);
                 }
                 if (g.geometryRadius) {
-                    console.log(`   Radio: ${g.geometryRadius}m`);
+                    logger.info(`   Radio: ${g.geometryRadius}m`);
                 }
             }
-            console.log(`\n✅ Total: ${geofences.length} geocercas (${geofences.filter(g => g.enabled).length} activas)`);
+            logger.info(`\n✅ Total: ${geofences.length} geocercas (${geofences.filter(g => g.enabled).length} activas)`);
         }
 
         // 2. Eventos de geocercas
-        console.log('\n\n📊 2. EVENTOS DE GEOCERCAS:');
-        console.log('-'.repeat(60));
+        logger.info('\n\n📊 2. EVENTOS DE GEOCERCAS:');
+        logger.info('-'.repeat(60));
 
         const events = await prisma.geofenceEvent.findMany({
             orderBy: { timestamp: 'desc' },
@@ -52,7 +52,7 @@ async function testGeofences() {
         });
 
         if (events.length === 0) {
-            console.log('⚠️  No hay eventos de geocercas registrados');
+            logger.info('⚠️  No hay eventos de geocercas registrados');
         } else {
             for (const e of events) {
                 const geofence = await prisma.geofence.findUnique({
@@ -64,18 +64,18 @@ async function testGeofences() {
                     select: { licensePlate: true }
                 });
 
-                console.log(`\n${events.indexOf(e) + 1}. ${e.type} - ${geofence?.name || 'N/A'}`);
-                console.log(`   Vehículo: ${vehicle?.licensePlate || 'N/A'}`);
-                console.log(`   Timestamp: ${e.timestamp.toISOString()}`);
-                console.log(`   Coords: [${e.latitude}, ${e.longitude}]`);
-                if (e.speed) console.log(`   Velocidad: ${e.speed} km/h`);
+                logger.info(`\n${events.indexOf(e) + 1}. ${e.type} - ${geofence?.name || 'N/A'}`);
+                logger.info(`   Vehículo: ${vehicle?.licensePlate || 'N/A'}`);
+                logger.info(`   Timestamp: ${e.timestamp.toISOString()}`);
+                logger.info(`   Coords: [${e.latitude}, ${e.longitude}]`);
+                if (e.speed) logger.info(`   Velocidad: ${e.speed} km/h`);
             }
-            console.log(`\n✅ Mostrando últimos ${events.length} eventos`);
+            logger.info(`\n✅ Mostrando últimos ${events.length} eventos`);
         }
 
         // 3. Estadísticas por geocerca
-        console.log('\n\n📈 3. ESTADÍSTICAS POR GEOCERCA:');
-        console.log('-'.repeat(60));
+        logger.info('\n\n📈 3. ESTADÍSTICAS POR GEOCERCA:');
+        logger.info('-'.repeat(60));
 
         const stats = await prisma.geofence.findMany();
 
@@ -91,17 +91,17 @@ async function testGeofences() {
                 ? new Date(Math.max(...allEvents.map(e => e.timestamp.getTime())))
                 : null;
 
-            console.log(`\n${g.enabled ? '✅' : '❌'} ${g.name}`);
-            console.log(`   Total eventos: ${allEvents.length}`);
-            console.log(`   Entradas: ${enters} | Salidas: ${exits}`);
+            logger.info(`\n${g.enabled ? '✅' : '❌'} ${g.name}`);
+            logger.info(`   Total eventos: ${allEvents.length}`);
+            logger.info(`   Entradas: ${enters} | Salidas: ${exits}`);
             if (lastEvent) {
-                console.log(`   Último evento: ${lastEvent.toISOString()}`);
+                logger.info(`   Último evento: ${lastEvent.toISOString()}`);
             }
         }
 
         // 4. Sesiones recientes con GPS
-        console.log('\n\n🚗 4. SESIONES RECIENTES CON GPS:');
-        console.log('-'.repeat(60));
+        logger.info('\n\n🚗 4. SESIONES RECIENTES CON GPS:');
+        logger.info('-'.repeat(60));
 
         const sessions = await prisma.session.findMany({
             where: {
@@ -114,7 +114,7 @@ async function testGeofences() {
         });
 
         if (sessions.length === 0) {
-            console.log('⚠️  No hay sesiones con GPS desde sept 2025');
+            logger.info('⚠️  No hay sesiones con GPS desde sept 2025');
         } else {
             for (const s of sessions) {
                 const vehicle = await prisma.vehicle.findUnique({
@@ -125,16 +125,16 @@ async function testGeofences() {
                     where: { sessionId: s.id }
                 });
 
-                console.log(`\n${sessions.indexOf(s) + 1}. ${vehicle?.licensePlate || 'N/A'} - Sesión ${s.sessionNumber}`);
-                console.log(`   ID: ${s.id}`);
-                console.log(`   Inicio: ${s.startTime.toISOString()}`);
-                console.log(`   Puntos GPS: ${gpsCount}`);
+                logger.info(`\n${sessions.indexOf(s) + 1}. ${vehicle?.licensePlate || 'N/A'} - Sesión ${s.sessionNumber}`);
+                logger.info(`   ID: ${s.id}`);
+                logger.info(`   Inicio: ${s.startTime.toISOString()}`);
+                logger.info(`   Puntos GPS: ${gpsCount}`);
             }
         }
 
         // 5. Resumen general
-        console.log('\n\n📊 5. RESUMEN GENERAL:');
-        console.log('-'.repeat(60));
+        logger.info('\n\n📊 5. RESUMEN GENERAL:');
+        logger.info('-'.repeat(60));
 
         const totalGeofences = await prisma.geofence.count();
         const activeGeofences = await prisma.geofence.count({ where: { enabled: true } });
@@ -163,15 +163,15 @@ async function testGeofences() {
             if (gpsCount > 0) sessionsWithGPS++;
         }
 
-        console.log(`\n✅ Geocercas totales: ${totalGeofences}`);
-        console.log(`✅ Geocercas activas: ${activeGeofences}`);
-        console.log(`✅ Eventos totales: ${totalEvents}`);
-        console.log(`✅ Eventos últimas 24h: ${eventsLast24h}`);
-        console.log(`✅ Sesiones con GPS (desde sept): ${sessionsWithGPS}`);
+        logger.info(`\n✅ Geocercas totales: ${totalGeofences}`);
+        logger.info(`✅ Geocercas activas: ${activeGeofences}`);
+        logger.info(`✅ Eventos totales: ${totalEvents}`);
+        logger.info(`✅ Eventos últimas 24h: ${eventsLast24h}`);
+        logger.info(`✅ Sesiones con GPS (desde sept): ${sessionsWithGPS}`);
 
         // 6. Verificar geometrías PostGIS
-        console.log('\n\n🗺️  6. VERIFICACIÓN GEOMETRÍAS POSTGIS:');
-        console.log('-'.repeat(60));
+        logger.info('\n\n🗺️  6. VERIFICACIÓN GEOMETRÍAS POSTGIS:');
+        logger.info('-'.repeat(60));
 
         const geofencesWithPostGIS = await prisma.$queryRaw<Array<{
             name: string;
@@ -187,11 +187,11 @@ async function testGeofences() {
         `;
 
         geofencesWithPostGIS.forEach(g => {
-            console.log(`${g.has_postgis ? '✅' : '❌'} ${g.name} (${g.type})`);
+            logger.info(`${g.has_postgis ? '✅' : '❌'} ${g.name} (${g.type})`);
         });
 
-        console.log('\n\n✅ TESTING COMPLETADO');
-        console.log('='.repeat(60));
+        logger.info('\n\n✅ TESTING COMPLETADO');
+        logger.info('='.repeat(60));
 
     } catch (error) {
         logger.error('Error en testing:', error);
@@ -205,7 +205,7 @@ async function testGeofences() {
 testGeofences()
     .then(() => process.exit(0))
     .catch((error) => {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     });
 

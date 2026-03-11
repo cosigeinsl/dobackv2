@@ -3,10 +3,12 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 (async () => {
-    console.log('\n🔄 Poblando columna geog en stability_events...\n');
+    logger.info('\n🔄 Poblando columna geog en stability_events...\n');
 
     // Poblar la columna geog desde lat/lon existentes
     const result = await prisma.$executeRaw`
@@ -19,7 +21,7 @@ const prisma = new PrismaClient();
           AND geog IS NULL
     `;
 
-    console.log(`✅ ${result} eventos actualizados con geog`);
+    logger.info(`✅ ${result} eventos actualizados con geog`);
 
     // Verificar resultado
     const check = await prisma.$queryRaw<Array<{
@@ -38,11 +40,11 @@ const prisma = new PrismaClient();
         )
     `;
 
-    console.log(`\n📊 VERIFICACIÓN:`);
-    console.log(`   Total eventos: ${check[0].total}`);
-    console.log(`   Con geog: ${check[0].con_geog}`);
-    console.log(`   Sin geog: ${check[0].sin_geog}`);
-    console.log();
+    logger.info(`\n📊 VERIFICACIÓN:`);
+    logger.info(`   Total eventos: ${check[0].total}`);
+    logger.info(`   Con geog: ${check[0].con_geog}`);
+    logger.info(`   Sin geog: ${check[0].sin_geog}`);
+    logger.info('');
 
     await prisma.$disconnect();
 })();

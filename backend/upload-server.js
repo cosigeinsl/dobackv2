@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const multer = require('multer');
 const fs = require('fs');
@@ -84,7 +85,7 @@ function parseCanFile(content) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea CAN: ${line}`);
+          logger.warn(`Error parseando línea CAN: ${line}`);
         }
       }
     }
@@ -153,7 +154,7 @@ function parseStabilityFile(content) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea de estabilidad: ${line}`);
+          logger.warn(`Error parseando línea de estabilidad: ${line}`);
         }
       }
     }
@@ -228,7 +229,7 @@ function parseGpsFile(content) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea GPS: ${line}`);
+          logger.warn(`Error parseando línea GPS: ${line}`);
         }
       }
     }
@@ -275,7 +276,7 @@ function parseRotativoFile(content) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea rotativo: ${line}`);
+          logger.warn(`Error parseando línea rotativo: ${line}`);
         }
       }
     }
@@ -320,8 +321,8 @@ app.post('/api/upload/multiple', upload.array('files', 10), (req, res) => {
       return res.status(400).json({ error: 'No se proporcionaron archivos' });
     }
     
-    console.log(`📁 Procesando ${req.files.length} archivos:`);
-    req.files.forEach(file => console.log(`  - ${file.originalname}`));
+    logger.info(`📁 Procesando ${req.files.length} archivos:`);
+    req.files.forEach(file => logger.info(`  - ${file.originalname}`));
     
     // Validar archivos relacionados
     const vehicleGroups = validateRelatedFiles(req.files);
@@ -378,14 +379,14 @@ app.post('/api/upload/multiple', upload.array('files', 10), (req, res) => {
             groupResult.totalSessions += sessions.length;
             groupResult.totalMeasurements += sessions.reduce((sum, s) => sum + s.measurements.length, 0);
             
-            console.log(`✅ ${type.toUpperCase()}: ${sessions.length} sesiones, ${sessions.reduce((sum, s) => sum + s.measurements.length, 0)} mediciones`);
+            logger.info(`✅ ${type.toUpperCase()}: ${sessions.length} sesiones, ${sessions.reduce((sum, s) => sum + s.measurements.length, 0)} mediciones`);
             
           } catch (error) {
             errors.push({
               file: file.originalname,
               error: error.message
             });
-            console.error(`❌ Error procesando ${file.originalname}:`, error.message);
+            logger.error(`❌ Error procesando ${file.originalname}:`, error.message);
           }
         }
         
@@ -412,7 +413,7 @@ app.post('/api/upload/multiple', upload.array('files', 10), (req, res) => {
     });
     
   } catch (error) {
-    console.error('Error procesando archivos múltiples:', error);
+    logger.error('Error procesando archivos múltiples:', error);
     
     // Limpiar archivos temporales
     if (req.files) {
@@ -437,7 +438,7 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
       return res.status(400).json({ error: 'No se proporcionó archivo' });
     }
     
-    console.log('📄 Procesando archivo individual:', req.file.originalname);
+    logger.info('📄 Procesando archivo individual:', req.file.originalname);
     
     // Parsear información del archivo
     const fileNamePattern = /^(ESTABILIDAD|GPS|ROTATIVO|CAN)_DOBACK(\d+)_(\d{8})\.txt$/;
@@ -496,7 +497,7 @@ app.post('/api/upload', upload.single('file'), (req, res) => {
     });
     
   } catch (error) {
-    console.error('Error procesando archivo:', error);
+    logger.error('Error procesando archivo:', error);
     
     if (req.file && fs.existsSync(req.file.path)) {
       fs.unlinkSync(req.file.path);
@@ -591,17 +592,17 @@ app.get('/health', (req, res) => {
 });
 
 app.listen(PORT, () => {
-  console.log(`🚀 Servidor de subida múltiple ejecutándose en puerto ${PORT}`);
-  console.log(`📡 Endpoints disponibles:`);
-  console.log(`   GET  /health - Health check`);
-  console.log(`   GET  /api/upload/test - Prueba de endpoint`);
-  console.log(`   POST /api/upload - Subir archivo individual`);
-  console.log(`   POST /api/upload/multiple - Subir múltiples archivos`);
-  console.log(`   GET  /api/upload/files - Listar archivos`);
-  console.log(`   GET  /api/upload/analyze-cmadrid - Análisis CMadrid`);
-  console.log(`\n📋 Tipos de archivo soportados:`);
-  console.log(`   - ESTABILIDAD_DOBACK###_YYYYMMDD.txt`);
-  console.log(`   - GPS_DOBACK###_YYYYMMDD.txt`);
-  console.log(`   - ROTATIVO_DOBACK###_YYYYMMDD.txt`);
-  console.log(`   - CAN_DOBACK###_YYYYMMDD.txt`);
+  logger.info(`🚀 Servidor de subida múltiple ejecutándose en puerto ${PORT}`);
+  logger.info(`📡 Endpoints disponibles:`);
+  logger.info(`   GET  /health - Health check`);
+  logger.info(`   GET  /api/upload/test - Prueba de endpoint`);
+  logger.info(`   POST /api/upload - Subir archivo individual`);
+  logger.info(`   POST /api/upload/multiple - Subir múltiples archivos`);
+  logger.info(`   GET  /api/upload/files - Listar archivos`);
+  logger.info(`   GET  /api/upload/analyze-cmadrid - Análisis CMadrid`);
+  logger.info(`\n📋 Tipos de archivo soportados:`);
+  logger.info(`   - ESTABILIDAD_DOBACK###_YYYYMMDD.txt`);
+  logger.info(`   - GPS_DOBACK###_YYYYMMDD.txt`);
+  logger.info(`   - ROTATIVO_DOBACK###_YYYYMMDD.txt`);
+  logger.info(`   - CAN_DOBACK###_YYYYMMDD.txt`);
 });

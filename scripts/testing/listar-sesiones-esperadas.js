@@ -7,6 +7,7 @@
  */
 
 const fs = require('fs');
+const { logger } = require('../utils/logger');
 
 function parseDuration(duracionStr) {
     let totalSeconds = 0;
@@ -23,8 +24,8 @@ function parseDuration(duracionStr) {
 }
 
 function listarSesionesEsperadas() {
-    console.log('📋 SESIONES ESPERADAS (GPS + >= 5 MIN)\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📋 SESIONES ESPERADAS (GPS + >= 5 MIN)\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     const analisisReal = fs.readFileSync('resumendoback/Analisis_Sesiones_CMadrid_real.md', 'utf8');
     
@@ -107,8 +108,8 @@ function listarSesionesEsperadas() {
     for (const [vehiculo, sesiones] of Object.entries(porVehiculo)) {
         if (sesiones.length === 0) continue;
 
-        console.log(`🚗 ${vehiculo} (${sesiones.length} sesiones esperadas)\n`);
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info(`🚗 ${vehiculo} (${sesiones.length} sesiones esperadas)\n`);
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         // Agrupar por fecha
         const porFecha = {};
@@ -120,26 +121,26 @@ function listarSesionesEsperadas() {
         });
 
         for (const [fecha, sesionesFecha] of Object.entries(porFecha).sort()) {
-            console.log(`   📅 ${fecha} (${sesionesFecha.length} sesiones):\n`);
+            logger.info(`   📅 ${fecha} (${sesionesFecha.length} sesiones):\n`);
             
             sesionesFecha.forEach(s => {
-                console.log(`      • Sesión ${s.sesion}: ${s.inicio} → ${s.fin}`);
-                console.log(`        Duración: ${s.duracion} (${s.duracionMinutos} min)\n`);
+                logger.info(`      • Sesión ${s.sesion}: ${s.inicio} → ${s.fin}`);
+                logger.info(`        Duración: ${s.duracion} (${s.duracionMinutos} min)\n`);
             });
         }
-        console.log();
+        logger.info();
     }
 
     // Resumen total
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('📊 RESUMEN TOTAL');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('📊 RESUMEN TOTAL');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-    console.log(`   Total sesiones esperadas: ${sesionesEsperadas.length}\n`);
-    console.log(`   Por vehículo:`);
-    console.log(`   • DOBACK024: ${porVehiculo.DOBACK024.length}`);
-    console.log(`   • DOBACK027: ${porVehiculo.DOBACK027.length}`);
-    console.log(`   • DOBACK028: ${porVehiculo.DOBACK028.length}\n`);
+    logger.info(`   Total sesiones esperadas: ${sesionesEsperadas.length}\n`);
+    logger.info(`   Por vehículo:`);
+    logger.info(`   • DOBACK024: ${porVehiculo.DOBACK024.length}`);
+    logger.info(`   • DOBACK027: ${porVehiculo.DOBACK027.length}`);
+    logger.info(`   • DOBACK028: ${porVehiculo.DOBACK028.length}\n`);
 
     // Guardar en archivo JSON para fácil comparación
     fs.writeFileSync(
@@ -147,15 +148,15 @@ function listarSesionesEsperadas() {
         JSON.stringify(sesionesEsperadas, null, 2)
     );
 
-    console.log('💾 Lista guardada en: sesiones-esperadas-gps-5min.json\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('💾 Lista guardada en: sesiones-esperadas-gps-5min.json\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-    console.log('🎯 PRÓXIMO PASO:\n');
-    console.log('   1. Ve al frontend: http://localhost:5174/upload');
-    console.log('   2. Configura: GPS obligatorio + Duración >= 300s');
-    console.log('   3. Procesa archivos');
-    console.log('   4. Ejecuta: node comparar-con-mismo-filtro.js');
-    console.log('   5. Verifica si coinciden con esta lista\n');
+    logger.info('🎯 PRÓXIMO PASO:\n');
+    logger.info('   1. Ve al frontend: http://localhost:5174/upload');
+    logger.info('   2. Configura: GPS obligatorio + Duración >= 300s');
+    logger.info('   3. Procesa archivos');
+    logger.info('   4. Ejecuta: node comparar-con-mismo-filtro.js');
+    logger.info('   5. Verifica si coinciden con esta lista\n');
 }
 
 listarSesionesEsperadas();

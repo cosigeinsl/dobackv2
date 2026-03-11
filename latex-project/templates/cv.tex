@@ -1,0 +1,269 @@
+% ============================================================
+% PLANTILLA: CURRÍCULUM VITAE
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[10pt, a4paper]{article}
+
+\geometry{
+  top=1.5cm, bottom=1.5cm,
+  left=1.5cm, right=1.5cm,
+}
+
+% --- Paquetes mínimos para CV ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
+\usepackage{fontawesome5}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{hyperref}
+\usepackage{tikz}
+\usepackage{tcolorbox}
+\tcbuselibrary{skins}
+\usepackage{calc}
+\usepackage{setspace}
+
+\input{config/colors.tex}
+
+% --- Sin cabeceras ni pies ---
+\pagestyle{empty}
+
+% --- Espaciado entre párrafos ---
+\setlength{\parskip}{0pt}
+\setlength{\parindent}{0pt}
+
+% --- Columnas del layout ---
+\newlength{\sidebarW}
+\setlength{\sidebarW}{0.32\textwidth}
+\newlength{\mainW}
+\setlength{\mainW}{0.63\textwidth}
+
+% --- Comandos del CV ---
+
+% Sección coloreada de la barra lateral
+\newcommand{\cvsection}[1]{%
+  \vspace{8pt}
+  {\bfseries\color{dbSky}\large #1}\\[-2pt]
+  {\color{dbAccent}\rule{\sidebarW}{1pt}}\\[4pt]
+}
+
+% Sección principal (columna derecha)
+\newcommand{\mainsection}[1]{%
+  \vspace{10pt}
+  {\bfseries\color{dbBlue}\large #1}\\[-2pt]
+  {\color{dbLightBlue}\rule{\mainW}{1.5pt}}\\[6pt]
+}
+
+% Entrada de experiencia
+% \cventry{Cargo}{Empresa}{Período}{Descripción}
+\newcommand{\cventry}[4]{%
+  \noindent
+  \begin{tabular}{@{}p{0.65\mainW}p{0.32\mainW}@{}}
+    {\bfseries\color{dbDark}#1} & {\small\color{dbGray}\flushright#3} \\
+    {\small\itshape\color{dbLightBlue}#2} & \\
+  \end{tabular}\\[2pt]
+  {\small #4}\\[6pt]
+}
+
+% Barra de habilidad
+% \skillbar{Nombre}{Nivel 0-100}{Color}
+\newcommand{\skillbar}[3]{%
+  \noindent{\small\color{dbSky}#1}\\[1pt]
+  \begin{tikzpicture}
+    \fill[dbGray!30] (0,0) rectangle (\sidebarW, 5pt);
+    \fill[#3] (0,0) rectangle (#2*\sidebarW/100, 5pt);
+  \end{tikzpicture}\\[4pt]
+}
+
+% Ítem de idioma
+\newcommand{\langitem}[2]{%
+  {\small\color{dbSky}\textbf{#1}} \hfill {\small\color{dbLightGray}#2}\\[2pt]
+}
+
+% Tag de tecnología
+\newcommand{\techtag}[1]{%
+  \colorbox{dbAccent!20}{{\tiny\color{dbBlue}\ #1\ }}%
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% ============================================================
+% LAYOUT: Barra lateral izquierda (azul) + Contenido derecho
+% ============================================================
+\noindent
+\begin{tikzpicture}[remember picture, overlay]
+  \fill[dbBlue] (current page.north west)
+    rectangle ($(current page.south west)+(\sidebarW+1.5cm,0)$);
+\end{tikzpicture}
+
+\noindent
+\begin{minipage}[t]{\sidebarW}
+\color{white}
+
+% --- Foto de perfil ---
+\begin{center}
+  \begin{tikzpicture}
+    \clip (0,0) circle (1.8cm);
+    \fill[dbLightBlue!40] (-1.8,-1.8) rectangle (1.8,1.8);
+    \node at (0,0) {\LARGE\faUser};
+  \end{tikzpicture}\\[8pt]
+  {\Large\bfseries Nombre Apellidos}\\[4pt]
+  {\small\color{dbSky} Ingeniero de Software Senior}\\[2pt]
+  {\footnotesize\color{dbLightGray} DobackSoft Team}
+\end{center}
+
+\vspace{8pt}
+
+% --- Contacto ---
+\cvsection{Contacto}
+{\small
+  \faEnvelope\ \href{mailto:nombre@dobacksoft.com}{nombre@dobacksoft.com}\\[3pt]
+  \faPhone\ +34 600 000 000\\[3pt]
+  \faMapMarker\ Madrid, España\\[3pt]
+  \faLinkedin\ \href{https://linkedin.com/in/perfil}{linkedin.com/in/perfil}\\[3pt]
+  \faGithub\ \href{https://github.com/usuario}{github.com/usuario}\\[3pt]
+  \faGlobe\ \href{https://dobacksoft.com}{dobacksoft.com}\\
+}
+
+\vspace{4pt}
+
+% --- Habilidades técnicas ---
+\cvsection{Tecnologías}
+
+\skillbar{TypeScript / JavaScript}{92}{dbAccent}
+\skillbar{Node.js / Express}{88}{dbAccent}
+\skillbar{React + Vite}{85}{dbAccent}
+\skillbar{PostgreSQL / Prisma}{82}{dbLightBlue}
+\skillbar{Docker / CI/CD}{75}{dbLightBlue}
+\skillbar{Telemetría CAN/GPS}{90}{kpiGood}
+\skillbar{\LaTeX\ / Documentación}{70}{kpiGood}
+
+\vspace{4pt}
+
+% --- Idiomas ---
+\cvsection{Idiomas}
+\langitem{Español}{Nativo}
+\langitem{Inglés}{C1 — Avanzado}
+\langitem{Francés}{B2 — Intermedio}
+
+\vspace{4pt}
+
+% --- Intereses ---
+\cvsection{Intereses}
+{\small\color{dbSky}
+  \faCarCrash\ Seguridad vial\\[3pt]
+  \faRobot\ Inteligencia Artificial\\[3pt]
+  \faSatelliteDish\ Telemetría IoT\\[3pt]
+  \faMapMarked\ Geolocalización\\[3pt]
+  \faBook\ Documentación técnica\\
+}
+
+\vspace{4pt}
+
+% --- Redes sociales / contribuciones ---
+\cvsection{Código abierto}
+{\small\color{dbSky}
+  \faCodeBranch\ 42 PRs fusionados\\[2pt]
+  \faStar\ 3 repos destacados\\[2pt]
+  \faUsers\ Contribuidor DobackSoft\\
+}
+
+\end{minipage}%
+\hfill
+% ============================================================
+% COLUMNA PRINCIPAL (derecha)
+% ============================================================
+\begin{minipage}[t]{\mainW}
+
+% --- Resumen ---
+\mainsection{Perfil Profesional}
+{\small
+Ingeniero de software especializado en arquitecturas multi-tenant para análisis
+de telemetría vehicular. Más de 5 años de experiencia diseñando e implementando
+plataformas de gestión de flotas con tecnologías modernas (Node.js, TypeScript,
+React, PostgreSQL). Contribuidor principal de DobackSoft StabilSafe V3.
+}
+
+% --- Experiencia ---
+\mainsection{Experiencia Profesional}
+
+\cventry{Ingeniero de Software Senior}{DobackSoft — Madrid}{2022 — Presente}{%
+  Desarrollo y mantenimiento de la plataforma StabilSafe V3. Responsable del
+  backend (API REST, procesamiento de sesiones CAN/GPS, KPIs, geocercas),
+  frontend (React + Tailwind) y pipeline de CI/CD.\\[2pt]
+  \techtag{TypeScript} \techtag{Node.js} \techtag{React}
+  \techtag{PostgreSQL} \techtag{Prisma} \techtag{BullMQ} \techtag{Docker}
+}
+
+\cventry{Desarrollador Full-Stack}{TechFleet Solutions — Barcelona}{2020 — 2022}{%
+  Implementación de módulos de telemetría GPS para flotas de transporte urbano.
+  Integración de APIs CAN Bus y visualización en tiempo real.\\[2pt]
+  \techtag{JavaScript} \techtag{Vue.js} \techtag{Python} \techtag{MongoDB}
+}
+
+\cventry{Desarrollador Junior}{StartApp Labs — Madrid}{2018 — 2020}{%
+  Desarrollo de aplicaciones web SaaS con Node.js y React.
+  Primeras integraciones con APIs de geolocalización y mapas.\\[2pt]
+  \techtag{JavaScript} \techtag{React} \techtag{Express} \techtag{MySQL}
+}
+
+% --- Educación ---
+\mainsection{Formación Académica}
+
+\cventry{Máster en Ingeniería del Software}%
+  {Universidad Politécnica de Madrid}{2017 — 2018}{%
+  TFM: \textit{Arquitectura de sistemas IoT para telemetría vehicular}.
+  Calificación: Sobresaliente (9,2/10).
+}
+
+\cventry{Grado en Ingeniería Informática}%
+  {Universidad Autónoma de Madrid}{2013 — 2017}{%
+  Especialización en Sistemas Distribuidos. TFG sobre análisis de datos CAN Bus.
+}
+
+% --- Proyectos destacados ---
+\mainsection{Proyectos Destacados}
+
+\cventry{DobackSoft StabilSafe V3}%
+  {\faGithub\ github.com/dobacksoft/stabilsafe}{2022 — Presente}{%
+  Plataforma multi-tenant de análisis de estabilidad vehicular. 100+ vehículos
+  en producción, 12.000+ sesiones procesadas, exportación PDF automática.
+}
+
+\cventry{GPS Event Analyzer}%
+  {\faGithub\ github.com/usuario/gps-analyzer}{2021}{%
+  Librería open-source de análisis de eventos GPS con detección de anomalías
+  basada en acelerómetros y posicionamiento.
+}
+
+% --- Certificaciones ---
+\mainsection{Certificaciones}
+
+\begin{tabular}{@{}p{0.7\mainW}p{0.25\mainW}@{}}
+  \small AWS Certified Developer — Associate & \small\color{dbGray} 2024 \\
+  \small PostgreSQL Professional (2ndQuadrant) & \small\color{dbGray} 2023 \\
+  \small Scrum Master Certified (SCRUMstudy) & \small\color{dbGray} 2021 \\
+\end{tabular}
+
+% --- Referencias ---
+\vspace{8pt}
+\begin{tcolorbox}[
+  colback=dbVeryLight, colframe=dbLightGray,
+  arc=4pt, left=6pt, right=6pt, top=4pt, bottom=4pt,
+]
+{\small\color{dbGray}
+  \faInfoCircle\ Referencias disponibles a petición.
+  Última actualización: \today.
+}
+\end{tcolorbox}
+
+\end{minipage}
+
+\end{document}

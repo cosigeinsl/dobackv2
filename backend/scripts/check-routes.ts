@@ -9,8 +9,8 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function main() {
   const result = await prisma.$queryRaw<
     { name: string; rutas: bigint }[]
@@ -21,10 +21,10 @@ async function main() {
     WHERE EXISTS (SELECT 1 FROM "TrainingUser" tu WHERE tu."organizationId" = o.id AND tu.role = 'ALUMNO')
     GROUP BY o.id, o.name
   `;
-  console.log('Rutas por organización (con alumnos):');
+  logger.info('Rutas por organización (con alumnos):');
   console.table(result);
 }
 
 main()
-  .catch(console.error)
+  .catch((e) => logger.error(e))
   .finally(() => prisma.$disconnect());

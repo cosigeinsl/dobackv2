@@ -14,11 +14,9 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 import * as fs from 'fs';
 import * as path from 'path';
-
-const logger = createLogger('ValidacionKPIsAgosto2025');
 
 interface KPIValidationResult {
     kpi: string;
@@ -984,8 +982,8 @@ function generateMarkdownReport(report: FullValidationReport): string {
 }
 
 // Ejecutar
-main().catch(error => {
-    console.error('Error:', error);
+main().catch((err) => {
+    logger.error('Error:', err);
     process.exit(1);
 });
 

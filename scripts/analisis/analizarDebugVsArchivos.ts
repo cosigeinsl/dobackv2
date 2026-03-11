@@ -11,6 +11,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 // Rutas relativas desde el directorio backend
 const BACKEND_DIR = path.join(__dirname, '../../backend');
 const ARCHIVOS_DIR = path.join(BACKEND_DIR, 'data/datosDoback/CMadrid/doback028');
@@ -56,7 +58,7 @@ interface AnalisisResultado {
 }
 
 async function analizarArchivos(): Promise<AnalisisResultado> {
-    console.log('🔍 Iniciando análisis de archivos reales...\n');
+    logger.info('🔍 Iniciando análisis de archivos reales...\n');
     
     const resultado: AnalisisResultado = {
         gps: {
@@ -78,7 +80,7 @@ async function analizarArchivos(): Promise<AnalisisResultado> {
     };
     
     // ========== ANALIZAR GPS ==========
-    console.log('📍 Analizando GPS...');
+    logger.info('📍 Analizando GPS...');
     const gpsPath = path.join(ARCHIVOS_DIR, 'GPS', 'GPS_DOBACK028_20251204.txt');
     const gpsBuffer = fs.readFileSync(gpsPath);
     const gpsResult = parseGPSRobust(gpsBuffer, FECHA_BASE);
@@ -115,11 +117,11 @@ async function analizarArchivos(): Promise<AnalisisResultado> {
         }
     }
     
-    console.log(`  ✅ ${resultado.gps.lineasValidas} líneas válidas de ${resultado.gps.totalLineas}`);
-    console.log(`  ⚠️  ${resultado.gps.outliersVelocidad.length} outliers de velocidad detectados\n`);
+    logger.info(`  ✅ ${resultado.gps.lineasValidas} líneas válidas de ${resultado.gps.totalLineas}`);
+    logger.info(`  ⚠️  ${resultado.gps.outliersVelocidad.length} outliers de velocidad detectados\n`);
     
     // ========== ANALIZAR ESTABILIDAD ==========
-    console.log('📊 Analizando Estabilidad...');
+    logger.info('📊 Analizando Estabilidad...');
     const estPath = path.join(ARCHIVOS_DIR, 'ESTABILIDAD', 'ESTABILIDAD_DOBACK028_20251204.txt');
     const estBuffer = fs.readFileSync(estPath);
     const estResult = parseEstabilidadRobust(estBuffer, FECHA_BASE);
@@ -185,11 +187,11 @@ async function analizarArchivos(): Promise<AnalisisResultado> {
         }
     }
     
-    console.log(`  ✅ ${resultado.estabilidad.lineasValidas} líneas válidas de ${resultado.estabilidad.totalLineas}`);
-    console.log(`  ⚠️  ${resultado.estabilidad.outliers.length} outliers detectados\n`);
+    logger.info(`  ✅ ${resultado.estabilidad.lineasValidas} líneas válidas de ${resultado.estabilidad.totalLineas}`);
+    logger.info(`  ⚠️  ${resultado.estabilidad.outliers.length} outliers detectados\n`);
     
     // ========== ANALIZAR ROTATIVO ==========
-    console.log('🔄 Analizando Rotativo...');
+    logger.info('🔄 Analizando Rotativo...');
     const rotPath = path.join(ARCHIVOS_DIR, 'ROTATIVO', 'ROTATIVO_DOBACK028_20251204.txt');
     const rotBuffer = fs.readFileSync(rotPath);
     const rotResult = parseRotativoRobust(rotBuffer, FECHA_BASE);
@@ -197,46 +199,46 @@ async function analizarArchivos(): Promise<AnalisisResultado> {
     resultado.rotativo.totalLineas = rotResult.estadisticas?.total || 0;
     resultado.rotativo.lineasValidas = rotResult.mediciones?.length || 0;
     
-    console.log(`  ✅ ${resultado.rotativo.lineasValidas} líneas válidas de ${resultado.rotativo.totalLineas}\n`);
+    logger.info(`  ✅ ${resultado.rotativo.lineasValidas} líneas válidas de ${resultado.rotativo.totalLineas}\n`);
     
     return resultado;
 }
 
 function generarReporte(resultado: AnalisisResultado): void {
-    console.log('📋 GENERANDO REPORTE DE ANÁLISIS\n');
-    console.log('='.repeat(80));
-    console.log('RESUMEN GENERAL');
-    console.log('='.repeat(80));
-    console.log(`GPS: ${resultado.gps.lineasValidas}/${resultado.gps.totalLineas} válidas (${resultado.gps.lineasInvalidas} inválidas)`);
-    console.log(`Estabilidad: ${resultado.estabilidad.lineasValidas}/${resultado.estabilidad.totalLineas} válidas (${resultado.estabilidad.lineasInvalidas} inválidas)`);
-    console.log(`Rotativo: ${resultado.rotativo.lineasValidas}/${resultado.rotativo.totalLineas} válidas\n`);
+    logger.info('📋 GENERANDO REPORTE DE ANÁLISIS\n');
+    logger.info('='.repeat(80));
+    logger.info('RESUMEN GENERAL');
+    logger.info('='.repeat(80));
+    logger.info(`GPS: ${resultado.gps.lineasValidas}/${resultado.gps.totalLineas} válidas (${resultado.gps.lineasInvalidas} inválidas)`);
+    logger.info(`Estabilidad: ${resultado.estabilidad.lineasValidas}/${resultado.estabilidad.totalLineas} válidas (${resultado.estabilidad.lineasInvalidas} inválidas)`);
+    logger.info(`Rotativo: ${resultado.rotativo.lineasValidas}/${resultado.rotativo.totalLineas} válidas\n`);
     
     if (resultado.gps.outliersVelocidad.length > 0) {
-        console.log('='.repeat(80));
-        console.log(`OUTLIERS DE VELOCIDAD (${resultado.gps.outliersVelocidad.length})`);
-        console.log('='.repeat(80));
+        logger.info('='.repeat(80));
+        logger.info(`OUTLIERS DE VELOCIDAD (${resultado.gps.outliersVelocidad.length})`);
+        logger.info('='.repeat(80));
         for (const outlier of resultado.gps.outliersVelocidad.slice(0, 10)) {
-            console.log(`Línea ${outlier.linea}: ${outlier.timestamp}`);
-            console.log(`  Velocidad: ${outlier.velocidad.toFixed(1)} km/h`);
-            console.log(`  Anterior: ${outlier.velocidadAnterior.toFixed(1)} km/h, Posterior: ${outlier.velocidadPosterior.toFixed(1)} km/h`);
-            console.log(`  Razón: ${outlier.razon}\n`);
+            logger.info(`Línea ${outlier.linea}: ${outlier.timestamp}`);
+            logger.info(`  Velocidad: ${outlier.velocidad.toFixed(1)} km/h`);
+            logger.info(`  Anterior: ${outlier.velocidadAnterior.toFixed(1)} km/h, Posterior: ${outlier.velocidadPosterior.toFixed(1)} km/h`);
+            logger.info(`  Razón: ${outlier.razon}\n`);
         }
         if (resultado.gps.outliersVelocidad.length > 10) {
-            console.log(`... y ${resultado.gps.outliersVelocidad.length - 10} más\n`);
+            logger.info(`... y ${resultado.gps.outliersVelocidad.length - 10} más\n`);
         }
     }
     
     if (resultado.estabilidad.outliers.length > 0) {
-        console.log('='.repeat(80));
-        console.log(`OUTLIERS DE ESTABILIDAD (${resultado.estabilidad.outliers.length})`);
-        console.log('='.repeat(80));
+        logger.info('='.repeat(80));
+        logger.info(`OUTLIERS DE ESTABILIDAD (${resultado.estabilidad.outliers.length})`);
+        logger.info('='.repeat(80));
         for (const outlier of resultado.estabilidad.outliers.slice(0, 10)) {
-            console.log(`Línea ${outlier.linea}: ${outlier.timestamp}`);
-            console.log(`  ax=${outlier.ax.toFixed(2)}, ay=${outlier.ay.toFixed(2)}, gx=${outlier.gx.toFixed(2)}, roll=${outlier.roll.toFixed(2)}`);
-            console.log(`  Razón: ${outlier.razon}\n`);
+            logger.info(`Línea ${outlier.linea}: ${outlier.timestamp}`);
+            logger.info(`  ax=${outlier.ax.toFixed(2)}, ay=${outlier.ay.toFixed(2)}, gx=${outlier.gx.toFixed(2)}, roll=${outlier.roll.toFixed(2)}`);
+            logger.info(`  Razón: ${outlier.razon}\n`);
         }
         if (resultado.estabilidad.outliers.length > 10) {
-            console.log(`... y ${resultado.estabilidad.outliers.length - 10} más\n`);
+            logger.info(`... y ${resultado.estabilidad.outliers.length - 10} más\n`);
         }
     }
     
@@ -244,7 +246,7 @@ function generarReporte(resultado: AnalisisResultado): void {
     const reportePath = path.join(__dirname, '../../temp/reporte_analisis_debug.json');
     fs.mkdirSync(path.dirname(reportePath), { recursive: true });
     fs.writeFileSync(reportePath, JSON.stringify(resultado, null, 2));
-    console.log(`\n💾 Reporte completo guardado en: ${reportePath}`);
+    logger.info(`\n💾 Reporte completo guardado en: ${reportePath}`);
 }
 
 // Ejecutar análisis

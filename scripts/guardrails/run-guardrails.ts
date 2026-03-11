@@ -7,17 +7,18 @@
 
 const { runAllScans } = require('./scanners/scan-all');
 const { applyAllFixes } = require('./auto-fix/apply-fixes');
+const { logger } = require('../utils/logger');
 
 async function main() {
   const args = process.argv.slice(2);
   const command = args[0] || 'scan';
 
-  console.log('🛡️  DOBACKSOFT GUARDRAILS SYSTEM\n');
-  console.log('================================================\n');
+  logger.info('🛡️  DOBACKSOFT GUARDRAILS SYSTEM\n');
+  logger.info('================================================\n');
 
   switch (command) {
     case 'scan':
-      console.log('📊 Running full scan...\n');
+      logger.info('📊 Running full scan...\n');
       const { generateSummary } = require('./scanners/scan-all');
       const scanResults = await runAllScans();
       const passed = generateSummary(scanResults);
@@ -31,18 +32,18 @@ async function main() {
 
     case 'fix':
       const dryRun = args.includes('--dry-run');
-      console.log(`🔧 Running auto-fix${dryRun ? ' (dry run)' : ''}...\n`);
+      logger.info(`🔧 Running auto-fix${dryRun ? ' (dry run)' : ''}...\n`);
       await applyAllFixes(dryRun);
       break;
 
     case 'scan-and-fix':
-      console.log('🔍 Step 1: Scanning for violations...\n');
+      logger.info('🔍 Step 1: Scanning for violations...\n');
       await runAllScans();
 
-      console.log('\n🔧 Step 2: Applying auto-fixes...\n');
+      logger.info('\n🔧 Step 2: Applying auto-fixes...\n');
       await applyAllFixes(false);
 
-      console.log('\n🔍 Step 3: Re-scanning to verify...\n');
+      logger.info('\n🔍 Step 3: Re-scanning to verify...\n');
       await runAllScans();
       break;
 
@@ -54,7 +55,7 @@ async function main() {
 }
 
 function printHelp() {
-  console.log(`
+  logger.info(`
 USAGE:
   npm run guardrails [command] [options]
 
@@ -94,7 +95,7 @@ For more info, see: scripts/guardrails/README.md
 
 if (require.main === module) {
   main().catch((error) => {
-    console.error('\n❌ Fatal error:', error.message);
+    logger.error('\n❌ Fatal error:', error.message);
     process.exit(1);
   });
 }

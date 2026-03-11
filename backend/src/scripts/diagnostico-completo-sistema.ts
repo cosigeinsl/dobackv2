@@ -14,9 +14,7 @@
  */
 
 import { prisma } from '../lib/prisma';
-import { createLogger } from '../utils/logger';
-
-const logger = createLogger('DiagnosticoCompleto');
+import { logger } from '../utils/logger';
 
 interface DiagnosticResult {
     organizationId: string;
@@ -51,8 +49,8 @@ interface DiagnosticResult {
 }
 
 async function diagnosticarSistema(organizationId?: string): Promise<void> {
-    console.log('\n🔍 DIAGNÓSTICO COMPLETO DEL SISTEMA');
-    console.log('='.repeat(80));
+    logger.info('\n🔍 DIAGNÓSTICO COMPLETO DEL SISTEMA');
+    logger.info('='.repeat(80));
 
     try {
         // 1. Obtener organizaciones
@@ -69,20 +67,20 @@ async function diagnosticarSistema(organizationId?: string): Promise<void> {
         }
 
         if (organizations.length === 0) {
-            console.log('❌ No se encontraron organizaciones');
+            logger.info('❌ No se encontraron organizaciones');
             return;
         }
 
         for (const org of organizations) {
-            console.log(`\n📊 ORGANIZACIÓN: ${org.name} (${org.id})`);
-            console.log('-'.repeat(80));
+            logger.info(`\n📊 ORGANIZACIÓN: ${org.name} (${org.id})`);
+            logger.info('-'.repeat(80));
 
             const result = await diagnosticarOrganizacion(org.id);
             mostrarResultados(result);
         }
 
     } catch (error: any) {
-        console.error('❌ Error en diagnóstico:', error);
+        logger.error('❌ Error en diagnóstico:', error);
         logger.error('Error en diagnóstico completo', { error });
     }
 }
@@ -302,34 +300,34 @@ async function diagnosticarOrganizacion(organizationId: string): Promise<Diagnos
 }
 
 function mostrarResultados(result: DiagnosticResult): void {
-    console.log('\n📊 RESULTADOS:');
-    console.log(`   Sesiones totales: ${result.sessions.total}`);
-    console.log(`   - Con GPS: ${result.sessions.withGPS}`);
-    console.log(`   - Con Estabilidad: ${result.sessions.withStability}`);
-    console.log(`   - Con Rotativo: ${result.sessions.withRotativo}`);
+    logger.info('\n📊 RESULTADOS:');
+    logger.info(`   Sesiones totales: ${result.sessions.total}`);
+    logger.info(`   - Con GPS: ${result.sessions.withGPS}`);
+    logger.info(`   - Con Estabilidad: ${result.sessions.withStability}`);
+    logger.info(`   - Con Rotativo: ${result.sessions.withRotativo}`);
     
     if (result.sessions.dateRange.min && result.sessions.dateRange.max) {
-        console.log(`   Rango de fechas: ${result.sessions.dateRange.min.toISOString().split('T')[0]} a ${result.sessions.dateRange.max.toISOString().split('T')[0]}`);
+        logger.info(`   Rango de fechas: ${result.sessions.dateRange.min.toISOString().split('T')[0]} a ${result.sessions.dateRange.max.toISOString().split('T')[0]}`);
     }
 
-    console.log(`\n📏 MEDICIONES:`);
-    console.log(`   GPS: ${result.measurements.gps.toLocaleString()}`);
-    console.log(`   Estabilidad: ${result.measurements.stability.toLocaleString()}`);
-    console.log(`   Rotativo: ${result.measurements.rotativo.toLocaleString()}`);
+    logger.info(`\n📏 MEDICIONES:`);
+    logger.info(`   GPS: ${result.measurements.gps.toLocaleString()}`);
+    logger.info(`   Estabilidad: ${result.measurements.stability.toLocaleString()}`);
+    logger.info(`   Rotativo: ${result.measurements.rotativo.toLocaleString()}`);
 
-    console.log(`\n🚨 EVENTOS:`);
-    console.log(`   Total: ${result.events.total.toLocaleString()}`);
-    console.log(`   - Grave: ${result.events.bySeverity.grave.toLocaleString()}`);
-    console.log(`   - Moderada: ${result.events.bySeverity.moderada.toLocaleString()}`);
-    console.log(`   - Leve: ${result.events.bySeverity.leve.toLocaleString()}`);
-    console.log(`   Con GPS: ${result.events.withGPS.toLocaleString()}`);
-    console.log(`   Sin GPS: ${result.events.withoutGPS.toLocaleString()}`);
+    logger.info(`\n🚨 EVENTOS:`);
+    logger.info(`   Total: ${result.events.total.toLocaleString()}`);
+    logger.info(`   - Grave: ${result.events.bySeverity.grave.toLocaleString()}`);
+    logger.info(`   - Moderada: ${result.events.bySeverity.moderada.toLocaleString()}`);
+    logger.info(`   - Leve: ${result.events.bySeverity.leve.toLocaleString()}`);
+    logger.info(`   Con GPS: ${result.events.withGPS.toLocaleString()}`);
+    logger.info(`   Sin GPS: ${result.events.withoutGPS.toLocaleString()}`);
     if (result.events.inGeofences > 0) {
-        console.log(`   ⚠️  Aprox. en geocercas: ${result.events.inGeofences.toLocaleString()} (deberían estar filtrados)`);
+        logger.info(`   ⚠️  Aprox. en geocercas: ${result.events.inGeofences.toLocaleString()} (deberían estar filtrados)`);
     }
 
-    console.log(`\n🔑 SEGMENTOS OPERACIONALES:`);
-    console.log(`   Total: ${result.segments.total.toLocaleString()}`);
+    logger.info(`\n🔑 SEGMENTOS OPERACIONALES:`);
+    logger.info(`   Total: ${result.segments.total.toLocaleString()}`);
     Object.entries(result.segments.byClave).forEach(([clave, count]) => {
         const nombres: Record<number, string> = {
             0: 'Taller',
@@ -338,20 +336,20 @@ function mostrarResultados(result: DiagnosticResult): void {
             3: 'Emergencia detenida',
             5: 'Fuera de parque sin rotativo'
         };
-        console.log(`   - Clave ${clave} (${nombres[Number(clave)] || 'Desconocido'}): ${count.toLocaleString()}`);
+        logger.info(`   - Clave ${clave} (${nombres[Number(clave)] || 'Desconocido'}): ${count.toLocaleString()}`);
     });
 
-    console.log(`\n🚗 VIOLACIONES DE VELOCIDAD:`);
-    console.log(`   Total: ${result.speedViolations.total.toLocaleString()}`);
-    console.log(`   - Grave: ${result.speedViolations.byType.grave.toLocaleString()}`);
-    console.log(`   - Moderada: ${result.speedViolations.byType.moderada.toLocaleString()}`);
-    console.log(`   - Leve: ${result.speedViolations.byType.leve.toLocaleString()}`);
+    logger.info(`\n🚗 VIOLACIONES DE VELOCIDAD:`);
+    logger.info(`   Total: ${result.speedViolations.total.toLocaleString()}`);
+    logger.info(`   - Grave: ${result.speedViolations.byType.grave.toLocaleString()}`);
+    logger.info(`   - Moderada: ${result.speedViolations.byType.moderada.toLocaleString()}`);
+    logger.info(`   - Leve: ${result.speedViolations.byType.leve.toLocaleString()}`);
 
     if (result.issues.length > 0) {
-        console.log(`\n⚠️  PROBLEMAS DETECTADOS:`);
-        result.issues.forEach(issue => console.log(`   ${issue}`));
+        logger.info(`\n⚠️  PROBLEMAS DETECTADOS:`);
+        result.issues.forEach(issue => logger.info(`   ${issue}`));
     } else {
-        console.log(`\n✅ No se detectaron problemas críticos`);
+        logger.info(`\n✅ No se detectaron problemas críticos`);
     }
 }
 
@@ -359,11 +357,11 @@ function mostrarResultados(result: DiagnosticResult): void {
 const organizationId = process.argv[2];
 diagnosticarSistema(organizationId)
     .then(() => {
-        console.log('\n✅ Diagnóstico completado');
+        logger.info('\n✅ Diagnóstico completado');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     });
 

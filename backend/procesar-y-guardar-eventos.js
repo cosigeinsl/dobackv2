@@ -5,11 +5,11 @@
 const { PrismaClient } = require('@prisma/client');
 const { eventDetector } = require('./dist/src/services/eventDetector');
 
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function procesarTodasLasSesiones() {
-    console.log('\n🔥 PROCESANDO Y GUARDANDO EVENTOS PARA TODAS LAS SESIONES\n');
-    console.log('='.repeat(80) + '\n');
+    logger.info('\n🔥 PROCESANDO Y GUARDANDO EVENTOS PARA TODAS LAS SESIONES\n');
+    logger.info('='.repeat(80) + '\n');
     
     try {
         // Obtener todas las sesiones
@@ -20,7 +20,7 @@ async function procesarTodasLasSesiones() {
             orderBy: { startTime: 'desc' }
         });
         
-        console.log(`📊 Total sesiones encontradas: ${sessions.length}\n`);
+        logger.info(`📊 Total sesiones encontradas: ${sessions.length}\n`);
         
         let procesadas = 0;
         let errorCount = 0;
@@ -28,7 +28,7 @@ async function procesarTodasLasSesiones() {
         
         for (const session of sessions) {
             try {
-                console.log(`⏳ Procesando sesión ${procesadas + 1}/${sessions.length}: ${session.id.substring(0, 8)}...`);
+                logger.info(`⏳ Procesando sesión ${procesadas + 1}/${sessions.length}: ${session.id.substring(0, 8)}...`);
                 
                 // Verificar si ya tiene eventos
                 const eventosExistentes = await prisma.stabilityEvent.count({
@@ -36,7 +36,7 @@ async function procesarTodasLasSesiones() {
                 });
                 
                 if (eventosExistentes > 0) {
-                    console.log(`   ⚠️ Ya tiene ${eventosExistentes} eventos, saltando...`);
+                    logger.info(`   ⚠️ Ya tiene ${eventosExistentes} eventos, saltando...`);
                     procesadas++;
                     continue;
                 }
@@ -44,35 +44,35 @@ async function procesarTodasLasSesiones() {
                 // Detectar y guardar eventos
                 const result = await eventDetector.detectarYGuardarEventos(session.id);
                 
-                console.log(`   ✅ Guardados ${result.guardados} eventos`);
+                logger.info(`   ✅ Guardados ${result.guardados} eventos`);
                 eventosGuardadosTotal += result.guardados;
                 procesadas++;
                 
                 // Pausa cada 10 sesiones
                 if (procesadas % 10 === 0) {
-                    console.log(`\n   📊 Progreso: ${procesadas}/${sessions.length} sesiones procesadas`);
-                    console.log(`   📊 Total eventos guardados: ${eventosGuardadosTotal}\n`);
+                    logger.info(`\n   📊 Progreso: ${procesadas}/${sessions.length} sesiones procesadas`);
+                    logger.info(`   📊 Total eventos guardados: ${eventosGuardadosTotal}\n`);
                     await new Promise(resolve => setTimeout(resolve, 1000));
                 }
                 
             } catch (error) {
-                console.error(`   ❌ Error procesando sesión ${session.id}: ${error.message}`);
+                logger.error(`   ❌ Error procesando sesión ${session.id}: ${error.message}`);
                 errorCount++;
             }
         }
         
-        console.log('\n' + '='.repeat(80));
-        console.log('\n✅ PROCESAMIENTO COMPLETADO\n');
-        console.log(`   Sesiones procesadas: ${procesadas}/${sessions.length}`);
-        console.log(`   Eventos guardados: ${eventosGuardadosTotal}`);
-        console.log(`   Errores: ${errorCount}\n`);
+        logger.info('\n' + '='.repeat(80));
+        logger.info('\n✅ PROCESAMIENTO COMPLETADO\n');
+        logger.info(`   Sesiones procesadas: ${procesadas}/${sessions.length}`);
+        logger.info(`   Eventos guardados: ${eventosGuardadosTotal}`);
+        logger.info(`   Errores: ${errorCount}\n`);
         
         // Verificar
         const totalEventosBD = await prisma.stabilityEvent.count();
-        console.log(`📊 Total eventos en BD: ${totalEventosBD}\n`);
+        logger.info(`📊 Total eventos en BD: ${totalEventosBD}\n`);
         
     } catch (error) {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
     } finally {
         await prisma.$disconnect();
     }

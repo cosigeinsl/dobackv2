@@ -4,10 +4,8 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 import { calculateDistanceFromGPS } from '../../utils/distanceCalculator';
-
-const logger = createLogger('ValidarMejoras');
 
 async function main() {
     const vehicleIdentifier = 'DOBACK028';
@@ -263,5 +261,5 @@ async function main() {
     }
 }
 
-main().catch(console.error);
+main().catch((err) => logger.error(err));
 

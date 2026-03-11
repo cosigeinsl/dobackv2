@@ -8,7 +8,8 @@
  * - Casos especiales
  */
 
-import fs from 'fs';
+import fs
+const { logger } = require('./scripts/utils/logger'); from 'fs';
 import path from 'path';
 
 // Configuración
@@ -29,23 +30,23 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
     const nombreArchivo = `${tipo}_DOBACK024_${FECHA}.txt`;
     const rutaArchivo = path.join(BASE_PATH, tipo === 'ESTABILIDAD' ? 'estabilidad' : tipo, nombreArchivo);
 
-    console.log(`\n${'='.repeat(80)}`);
-    console.log(`📄 ANALIZANDO: ${nombreArchivo}`);
-    console.log(`${'='.repeat(80)}\n`);
+    logger.info(`\n${'='.repeat(80)}`);
+    logger.info(`📄 ANALIZANDO: ${nombreArchivo}`);
+    logger.info(`${'='.repeat(80)}\n`);
 
     if (!fs.existsSync(rutaArchivo)) {
-        console.error(`❌ Archivo no encontrado: ${rutaArchivo}`);
+        logger.error(`❌ Archivo no encontrado: ${rutaArchivo}`);
         return;
     }
 
     const stats = fs.statSync(rutaArchivo);
-    console.log(`📊 Tamaño: ${(stats.size / 1024).toFixed(2)} KB`);
+    logger.info(`📊 Tamaño: ${(stats.size / 1024).toFixed(2)} KB`);
 
     const contenido = fs.readFileSync(rutaArchivo, 'utf-8');
     const lineas = contenido.split('\n');
 
-    console.log(`📊 Total líneas: ${lineas.length.toLocaleString()}`);
-    console.log(`📊 Analizando primeras ${maxLineas} líneas...\n`);
+    logger.info(`📊 Total líneas: ${lineas.length.toLocaleString()}`);
+    logger.info(`📊 Analizando primeras ${maxLineas} líneas...\n`);
 
     const analisis: AnalisisLinea[] = [];
     const estadisticas = {
@@ -153,32 +154,32 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
     }
 
     // REPORTE DETALLADO
-    console.log(`\n${'='.repeat(80)}`);
-    console.log(`📊 ESTADÍSTICAS GENERALES`);
-    console.log(`${'='.repeat(80)}\n`);
+    logger.info(`\n${'='.repeat(80)}`);
+    logger.info(`📊 ESTADÍSTICAS GENERALES`);
+    logger.info(`${'='.repeat(80)}\n`);
 
-    console.log(`Total líneas analizadas: ${analisis.length.toLocaleString()}`);
-    console.log(`\nTIPOS DE LÍNEAS:`);
-    console.log(`  Cabeceras de sesión: ${estadisticas.cabecerasSesion}`);
-    console.log(`  Cabeceras de columnas: ${estadisticas.cabecerasColumnas}`);
-    console.log(`  Marcadores temporales: ${estadisticas.marcadoresTemporales}`);
-    console.log(`  Líneas de datos: ${estadisticas.lineasDatos.toLocaleString()}`);
-    console.log(`  Líneas vacías: ${estadisticas.lineasVacias}`);
-    console.log(`  Líneas desconocidas: ${estadisticas.lineasDesconocidas}`);
-    console.log(`  Problemas detectados: ${estadisticas.problemasDetectados}\n`);
+    logger.info(`Total líneas analizadas: ${analisis.length.toLocaleString()}`);
+    logger.info(`\nTIPOS DE LÍNEAS:`);
+    logger.info(`  Cabeceras de sesión: ${estadisticas.cabecerasSesion}`);
+    logger.info(`  Cabeceras de columnas: ${estadisticas.cabecerasColumnas}`);
+    logger.info(`  Marcadores temporales: ${estadisticas.marcadoresTemporales}`);
+    logger.info(`  Líneas de datos: ${estadisticas.lineasDatos.toLocaleString()}`);
+    logger.info(`  Líneas vacías: ${estadisticas.lineasVacias}`);
+    logger.info(`  Líneas desconocidas: ${estadisticas.lineasDesconocidas}`);
+    logger.info(`  Problemas detectados: ${estadisticas.problemasDetectados}\n`);
 
-    console.log(`DISTRIBUCIÓN DE CAMPOS:`);
+    logger.info(`DISTRIBUCIÓN DE CAMPOS:`);
     Array.from(estadisticas.camposPorLinea.entries())
         .sort((a, b) => b[1] - a[1])
         .forEach(([campos, cantidad]) => {
             const porcentaje = (cantidad / estadisticas.lineasDatos * 100).toFixed(2);
-            console.log(`  ${campos} campos: ${cantidad.toLocaleString()} líneas (${porcentaje}%)`);
+            logger.info(`  ${campos} campos: ${cantidad.toLocaleString()} líneas (${porcentaje}%)`);
         });
 
     // PRIMERAS 50 LÍNEAS DETALLADAS
-    console.log(`\n${'='.repeat(80)}`);
-    console.log(`🔍 PRIMERAS 50 LÍNEAS DETALLADAS`);
-    console.log(`${'='.repeat(80)}\n`);
+    logger.info(`\n${'='.repeat(80)}`);
+    logger.info(`🔍 PRIMERAS 50 LÍNEAS DETALLADAS`);
+    logger.info(`${'='.repeat(80)}\n`);
 
     for (let i = 0; i < Math.min(50, analisis.length); i++) {
         const a = analisis[i];
@@ -193,18 +194,18 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
             default: emoji = '❓';
         }
 
-        console.log(`${emoji} Línea ${a.numero.toString().padStart(4, ' ')}: [${a.tipo.padEnd(20, ' ')}] ${a.campos ? `(${a.campos} campos)` : ''}`);
-        console.log(`   ${a.contenido}`);
+        logger.info(`${emoji} Línea ${a.numero.toString().padStart(4, ' ')}: [${a.tipo.padEnd(20, ' ')}] ${a.campos ? `(${a.campos} campos)` : ''}`);
+        logger.info(`   ${a.contenido}`);
 
         if (a.notas && a.notas.length > 0) {
-            a.notas.forEach(nota => console.log(`   💡 ${nota}`));
+            a.notas.forEach(nota => logger.info(`   💡 ${nota}`));
         }
 
         if (a.problemas && a.problemas.length > 0) {
-            a.problemas.forEach(problema => console.log(`   ⚠️  ${problema}`));
+            a.problemas.forEach(problema => logger.info(`   ⚠️  ${problema}`));
         }
 
-        console.log();
+        logger.info();
     }
 
     // PROBLEMAS DETECTADOS
@@ -212,9 +213,9 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
     const problemasAgrupados = new Map<string, number>();
 
     if (lineasConProblemas.length > 0) {
-        console.log(`${'='.repeat(80)}`);
-        console.log(`⚠️  RESUMEN DE PROBLEMAS (${lineasConProblemas.length} líneas)`);
-        console.log(`${'='.repeat(80)}\n`);
+        logger.info(`${'='.repeat(80)}`);
+        logger.info(`⚠️  RESUMEN DE PROBLEMAS (${lineasConProblemas.length} líneas)`);
+        logger.info(`${'='.repeat(80)}\n`);
 
         lineasConProblemas.forEach(l => {
             l.problemas?.forEach(p => {
@@ -226,7 +227,7 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
         Array.from(problemasAgrupados.entries())
             .sort((a, b) => b[1] - a[1])
             .forEach(([problema, cantidad]) => {
-                console.log(`  ${problema}: ${cantidad} ocurrencias`);
+                logger.info(`  ${problema}: ${cantidad} ocurrencias`);
             });
     }
 
@@ -244,15 +245,15 @@ function analizarArchivo(tipo: 'ESTABILIDAD' | 'GPS' | 'ROTATIVO', maxLineas: nu
         }, null, 2)
     );
 
-    console.log(`\n✅ Análisis guardado en: ${nombreSalida}\n`);
+    logger.info(`\n✅ Análisis guardado en: ${nombreSalida}\n`);
 }
 
 // ANALIZAR LOS 3 ARCHIVOS UNO POR UNO
-console.log('\n🔬 ANÁLISIS EXHAUSTIVO DE ARCHIVOS DOBACK');
-console.log('Vehículo: DOBACK024');
-console.log('Fecha: 2025-10-08\n');
+logger.info('\n🔬 ANÁLISIS EXHAUSTIVO DE ARCHIVOS DOBACK');
+logger.info('Vehículo: DOBACK024');
+logger.info('Fecha: 2025-10-08\n');
 
-console.log('Este análisis examinará cada archivo línea por línea para entender perfectamente su estructura.\n');
+logger.info('Este análisis examinará cada archivo línea por línea para entender perfectamente su estructura.\n');
 
 // 1. ROTATIVO (el más simple, empezar por aquí)
 analizarArchivo('ROTATIVO', 1000);
@@ -263,9 +264,9 @@ analizarArchivo('GPS', 1000);
 // 3. ESTABILIDAD (el más complejo)
 analizarArchivo('ESTABILIDAD', 1000);
 
-console.log('\n' + '='.repeat(80));
-console.log('✅ ANÁLISIS EXHAUSTIVO COMPLETADO');
-console.log('='.repeat(80));
-console.log('\nArchivos JSON generados con análisis completo.');
-console.log('Revisar para entender cada patrón y anomalía.\n');
+logger.info('\n' + '='.repeat(80));
+logger.info('✅ ANÁLISIS EXHAUSTIVO COMPLETADO');
+logger.info('='.repeat(80));
+logger.info('\nArchivos JSON generados con análisis completo.');
+logger.info('Revisar para entender cada patrón y anomalía.\n');
 

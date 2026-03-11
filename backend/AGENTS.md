@@ -10,7 +10,8 @@ Instrucciones para agentes que trabajan en el backend de DobackSoft (StabilSafe 
 - **Framework:** Express
 - **ORM/DB:** Prisma, PostgreSQL
 - **Auth:** JWT (cookie httpOnly + Bearer), Passport (Google OAuth opcional)
-- **Logging:** Winston (`utils/logger`); no `console.log` en código de producto
+- **Logging:** Winston (`utils/logger`); no `console.log` en código de producto.
+- **Excepciones:** Scripts CLI que requieren salida directa a stdout (ej. `_fix-broken-migration.js`, herramientas de corrección puntual) pueden usar `console.log`; el propio `utils/logger` usa `console` como fallback cuando no hay transport configurado.
 
 ---
 

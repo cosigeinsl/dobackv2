@@ -128,4 +128,4 @@ function toRadians(degrees: number): number {
 }
 
 // Ejecutar el análisis
-analyzeDistanceCalculation().catch(console.error);
+analyzeDistanceCalculation().catch((e) => logger.error(e));

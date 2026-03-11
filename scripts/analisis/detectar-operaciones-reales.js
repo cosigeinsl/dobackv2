@@ -4,6 +4,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Haversine para calcular distancia
@@ -19,9 +20,9 @@ function haversine(lat1, lon1, lat2, lon2) {
 }
 
 async function detectarOperaciones() {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('DETECTOR DE OPERACIONES REALES DE BOMBEROS');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('DETECTOR DE OPERACIONES REALES DE BOMBEROS');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     try {
         // Obtener todas las sesiones con GPS
@@ -44,7 +45,7 @@ async function detectarOperaciones() {
             take: 100
         });
 
-        console.log(`📊 Analizando ${sessions.length} sesiones con GPS\n`);
+        logger.info(`📊 Analizando ${sessions.length} sesiones con GPS\n`);
 
         let operacionesReales = 0;
         let pruebasOEncendidos = 0;
@@ -115,29 +116,29 @@ async function detectarOperaciones() {
         // Ordenar por km descendente
         operaciones.sort((a, b) => parseFloat(b.km) - parseFloat(a.km));
 
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('RESUMEN DE CLASIFICACIÓN');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('RESUMEN DE CLASIFICACIÓN');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
-        console.log(`✅ Operaciones reales (>0.5 km): ${operacionesReales}`);
-        console.log(`⚠️  Movimientos cortos (0.5-2 km): ${sesionesEnParque}`);
-        console.log(`❌ Pruebas/Encendidos (<0.5 km): ${pruebasOEncendidos}\n`);
+        logger.info(`✅ Operaciones reales (>0.5 km): ${operacionesReales}`);
+        logger.info(`⚠️  Movimientos cortos (0.5-2 km): ${sesionesEnParque}`);
+        logger.info(`❌ Pruebas/Encendidos (<0.5 km): ${pruebasOEncendidos}\n`);
 
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('TOP 20 OPERACIONES REALES');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('TOP 20 OPERACIONES REALES');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         const topOperaciones = operaciones.filter(o => o.tipo.includes('OPERACIÓN')).slice(0, 20);
 
         if (topOperaciones.length === 0) {
-            console.log('❌ NO SE ENCONTRARON OPERACIONES REALES\n');
+            logger.info('❌ NO SE ENCONTRARON OPERACIONES REALES\n');
         } else {
             topOperaciones.forEach((op, idx) => {
-                console.log(`${idx + 1}. ${op.vehiculo}`);
-                console.log(`   ${op.tipo}`);
-                console.log(`   📅 ${new Date(op.inicio).toLocaleString()}`);
-                console.log(`   📏 ${op.km} km | ⏱️  ${op.duracion} min | 🚗 ${op.maxSpeed} km/h`);
-                console.log(`   ⚠️  ${op.eventos} eventos de estabilidad\n`);
+                logger.info(`${idx + 1}. ${op.vehiculo}`);
+                logger.info(`   ${op.tipo}`);
+                logger.info(`   📅 ${new Date(op.inicio).toLocaleString()}`);
+                logger.info(`   📏 ${op.km} km | ⏱️  ${op.duracion} min | 🚗 ${op.maxSpeed} km/h`);
+                logger.info(`   ⚠️  ${op.eventos} eventos de estabilidad\n`);
             });
         }
 
@@ -145,31 +146,31 @@ async function detectarOperaciones() {
         const kmReales = topOperaciones.reduce((sum, op) => sum + parseFloat(op.km), 0);
         const tiempoReal = topOperaciones.reduce((sum, op) => sum + op.duracion, 0);
 
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('TOTALES DE OPERACIONES REALES');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('TOTALES DE OPERACIONES REALES');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
-        console.log(`📏 Total kilómetros en operaciones: ${kmReales.toFixed(2)} km`);
-        console.log(`⏱️  Total tiempo en operaciones: ${tiempoReal} minutos (${(tiempoReal/60).toFixed(1)} horas)`);
-        console.log(`🚒 Promedio por operación: ${(kmReales/topOperaciones.length).toFixed(2)} km\n`);
+        logger.info(`📏 Total kilómetros en operaciones: ${kmReales.toFixed(2)} km`);
+        logger.info(`⏱️  Total tiempo en operaciones: ${tiempoReal} minutos (${(tiempoReal/60).toFixed(1)} horas)`);
+        logger.info(`🚒 Promedio por operación: ${(kmReales/topOperaciones.length).toFixed(2)} km\n`);
 
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('CONCLUSIÓN');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('CONCLUSIÓN');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         if (operacionesReales > 0) {
-            console.log(`✅ SE DETECTARON ${operacionesReales} OPERACIONES REALES`);
-            console.log(`   → El sistema DEBE calcular estados desde GPS`);
-            console.log(`   → Ignorar estados ROTATIVO (incompletos)`);
-            console.log(`   → Usar GPS + distancia + eventos para inferir operaciones\n`);
+            logger.info(`✅ SE DETECTARON ${operacionesReales} OPERACIONES REALES`);
+            logger.info(`   → El sistema DEBE calcular estados desde GPS`);
+            logger.info(`   → Ignorar estados ROTATIVO (incompletos)`);
+            logger.info(`   → Usar GPS + distancia + eventos para inferir operaciones\n`);
         } else {
-            console.log(`❌ NO se detectaron operaciones reales (todas <0.5 km)`);
-            console.log(`   → Los datos pueden ser solo pruebas`);
-            console.log(`   → O hay problema con GPS\n`);
+            logger.info(`❌ NO se detectaron operaciones reales (todas <0.5 km)`);
+            logger.info(`   → Los datos pueden ser solo pruebas`);
+            logger.info(`   → O hay problema con GPS\n`);
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

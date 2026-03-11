@@ -15,6 +15,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -36,13 +37,13 @@ function formatearTiempo(segundos: number): string {
 }
 
 async function investigacionCompleta() {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 INVESTIGACIÓN COMPLETA DEL SISTEMA');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 INVESTIGACIÓN COMPLETA DEL SISTEMA');
+    logger.info('🔬 ========================================\n');
 
     // 1. ANÁLISIS DE SESIONES
-    console.log('📋 1. ANÁLISIS DE SESIONES');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('📋 1. ANÁLISIS DE SESIONES');
+    logger.info('─────────────────────────────────────────\n');
 
     const sesiones = await prisma.session.findMany({
         where: {
@@ -61,25 +62,25 @@ async function investigacionCompleta() {
         orderBy: { startTime: 'asc' }
     });
 
-    console.log(`   Total sesiones: ${sesiones.length}`);
+    logger.info(`   Total sesiones: ${sesiones.length}`);
     if (sesiones.length > 0) {
         const primera = sesiones[0];
         const ultima = sesiones[sesiones.length - 1];
-        console.log(`   Primera sesión: ${primera.startTime.toISOString()}`);
-        console.log(`   Última sesión: ${ultima.startTime.toISOString()}`);
+        logger.info(`   Primera sesión: ${primera.startTime.toISOString()}`);
+        logger.info(`   Última sesión: ${ultima.startTime.toISOString()}`);
     }
-    console.log('');
+    logger.info('');
 
     const sessionIds = sesiones.map(s => s.id);
 
     // 2. ANÁLISIS DE DATOS RAW
-    console.log('📊 2. ANÁLISIS DE DATOS RAW');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('📊 2. ANÁLISIS DE DATOS RAW');
+    logger.info('─────────────────────────────────────────\n');
 
     // Verificar que hay sesiones antes de hacer las consultas
     if (sessionIds.length === 0) {
-        console.log('   ⚠️ No hay sesiones para analizar');
-        console.log('');
+        logger.info('   ⚠️ No hay sesiones para analizar');
+        logger.info('');
         return;
     }
 
@@ -97,15 +98,15 @@ async function investigacionCompleta() {
 
     const canCount = 0; // CAN measurements se cuentan de otra forma si es necesario
 
-    console.log(`   GPS: ${gpsCount.toLocaleString()} puntos`);
-    console.log(`   Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
-    console.log(`   Estabilidad: ${stabilityCount.toLocaleString()} mediciones`);
-    console.log(`   CAN: ${canCount.toLocaleString()} mediciones`);
-    console.log('');
+    logger.info(`   GPS: ${gpsCount.toLocaleString()} puntos`);
+    logger.info(`   Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
+    logger.info(`   Estabilidad: ${stabilityCount.toLocaleString()} mediciones`);
+    logger.info(`   CAN: ${canCount.toLocaleString()} mediciones`);
+    logger.info('');
 
     // 3. ANÁLISIS DE ESTADOS ROTATIVO
-    console.log('🔄 3. ANÁLISIS DE ESTADOS ROTATIVO');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('🔄 3. ANÁLISIS DE ESTADOS ROTATIVO');
+    logger.info('─────────────────────────────────────────\n');
 
     const rotativoEstadosRaw = await prisma.$queryRaw<any[]>`
         SELECT state, COUNT(*) as count
@@ -120,19 +121,19 @@ async function investigacionCompleta() {
     }));
 
     if (rotativoEstados.length > 0 && rotativoCount > 0) {
-        console.log('   Distribución de estados:');
+        logger.info('   Distribución de estados:');
         rotativoEstados.forEach(e => {
             const porcentaje = (e._count.state / rotativoCount) * 100;
-            console.log(`     Estado "${e.state}": ${e._count.state.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
+            logger.info(`     Estado "${e.state}": ${e._count.state.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
         });
     } else {
-        console.log('   ⚠️ No hay datos de rotativo para analizar');
+        logger.info('   ⚠️ No hay datos de rotativo para analizar');
     }
-    console.log('');
+    logger.info('');
 
     // 4. ANÁLISIS DE SEGMENTOS OPERACIONALES
-    console.log('🔑 4. ANÁLISIS DE SEGMENTOS OPERACIONALES');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('🔑 4. ANÁLISIS DE SEGMENTOS OPERACIONALES');
+    logger.info('─────────────────────────────────────────\n');
 
     const segmentos = await prisma.$queryRaw<any[]>`
         SELECT clave, COUNT(*) as count,
@@ -146,19 +147,19 @@ async function investigacionCompleta() {
     `.catch(() => []);
 
     if (segmentos.length > 0) {
-        console.log('   Distribución de claves:');
+        logger.info('   Distribución de claves:');
         segmentos.forEach((seg: any) => {
             const horas = parseFloat(seg.total_segundos || 0) / 3600;
-            console.log(`     Clave ${seg.clave}: ${seg.count} segmentos, ${horas.toFixed(2)} horas`);
+            logger.info(`     Clave ${seg.clave}: ${seg.count} segmentos, ${horas.toFixed(2)} horas`);
         });
     } else {
-        console.log('   ⚠️ No hay segmentos operacionales para analizar');
+        logger.info('   ⚠️ No hay segmentos operacionales para analizar');
     }
-    console.log('');
+    logger.info('');
 
     // 5. ANÁLISIS DE CORRELACIÓN ROTATIVO-GPS
-    console.log('🔗 5. ANÁLISIS DE CORRELACIÓN ROTATIVO-GPS');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('🔗 5. ANÁLISIS DE CORRELACIÓN ROTATIVO-GPS');
+    logger.info('─────────────────────────────────────────\n');
 
     // Obtener una sesión con ambos datos
     const sesionConDatos = await prisma.session.findFirst({
@@ -194,9 +195,9 @@ async function investigacionCompleta() {
     });
 
     if (sesionConDatos) {
-        console.log(`   Sesión analizada: ${sesionConDatos.id.substring(0, 8)}...`);
-        console.log(`   GPS puntos: ${sesionConDatos.GpsMeasurement.length}`);
-        console.log(`   Rotativo mediciones: ${sesionConDatos.RotativoMeasurement.length}`);
+        logger.info(`   Sesión analizada: ${sesionConDatos.id.substring(0, 8)}...`);
+        logger.info(`   GPS puntos: ${sesionConDatos.GpsMeasurement.length}`);
+        logger.info(`   Rotativo mediciones: ${sesionConDatos.RotativoMeasurement.length}`);
         
         // Analizar correlación temporal
         const gpsTimestamps = sesionConDatos.GpsMeasurement.map(g => g.timestamp.getTime());
@@ -211,15 +212,15 @@ async function investigacionCompleta() {
         const totalRange = Math.max(gpsMax, rotativoMax) - Math.min(gpsMin, rotativoMin);
         const overlapPercent = (overlap / totalRange) * 100;
         
-        console.log(`   Solapamiento temporal: ${overlapPercent.toFixed(1)}%`);
-        console.log(`   GPS rango: ${new Date(gpsMin).toISOString()} - ${new Date(gpsMax).toISOString()}`);
-        console.log(`   Rotativo rango: ${new Date(rotativoMin).toISOString()} - ${new Date(rotativoMax).toISOString()}`);
+        logger.info(`   Solapamiento temporal: ${overlapPercent.toFixed(1)}%`);
+        logger.info(`   GPS rango: ${new Date(gpsMin).toISOString()} - ${new Date(gpsMax).toISOString()}`);
+        logger.info(`   Rotativo rango: ${new Date(rotativoMin).toISOString()} - ${new Date(rotativoMax).toISOString()}`);
     }
-    console.log('');
+    logger.info('');
 
     // 6. ANÁLISIS DE GEOCERCAS
-    console.log('📍 6. ANÁLISIS DE GEOCERCAS');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('📍 6. ANÁLISIS DE GEOCERCAS');
+    logger.info('─────────────────────────────────────────\n');
 
     const session = await prisma.session.findFirst({
         where: { vehicleId: VEHICLE_ID },
@@ -245,16 +246,16 @@ async function investigacionCompleta() {
             porTag[tag] = (porTag[tag] || 0) + 1;
         });
 
-        console.log(`   Total geocercas: ${geocercas.length}`);
+        logger.info(`   Total geocercas: ${geocercas.length}`);
         Object.entries(porTag).forEach(([tag, count]) => {
-            console.log(`     ${tag}: ${count}`);
+            logger.info(`     ${tag}: ${count}`);
         });
     }
-    console.log('');
+    logger.info('');
 
     // 7. ANÁLISIS DE EVENTOS DE ESTABILIDAD
-    console.log('⚠️ 7. ANÁLISIS DE EVENTOS DE ESTABILIDAD');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('⚠️ 7. ANÁLISIS DE EVENTOS DE ESTABILIDAD');
+    logger.info('─────────────────────────────────────────\n');
 
     const eventos = await prisma.stability_events.findMany({
         where: {
@@ -281,20 +282,20 @@ async function investigacionCompleta() {
         porSeveridad[severidad] = (porSeveridad[severidad] || 0) + 1;
     });
 
-    console.log(`   Total eventos: ${eventos.length}`);
-    console.log('   Por tipo:');
+    logger.info(`   Total eventos: ${eventos.length}`);
+    logger.info('   Por tipo:');
     Object.entries(porTipo).forEach(([tipo, count]) => {
-        console.log(`     ${tipo}: ${count}`);
+        logger.info(`     ${tipo}: ${count}`);
     });
-    console.log('   Por severidad:');
+    logger.info('   Por severidad:');
     Object.entries(porSeveridad).forEach(([sev, count]) => {
-        console.log(`     ${sev}: ${count}`);
+        logger.info(`     ${sev}: ${count}`);
     });
-    console.log('');
+    logger.info('');
 
     // 8. RESUMEN Y CONCLUSIONES
-    console.log('📊 8. RESUMEN Y CONCLUSIONES');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('📊 8. RESUMEN Y CONCLUSIONES');
+    logger.info('─────────────────────────────────────────\n');
 
     const tiempoClave2 = parseFloat(segmentos.find((s: any) => s.clave === 2)?.total_segundos || 0);
     const tiempoClave3 = parseFloat(segmentos.find((s: any) => s.clave === 3)?.total_segundos || 0);
@@ -306,16 +307,16 @@ async function investigacionCompleta() {
     const rotativoONCount = rotativoON?._count?.state || 0;
     const porcentajeRotativo = rotativoCount > 0 ? (rotativoONCount / rotativoCount) * 100 : 0;
 
-    console.log(`   ✅ Sesiones procesadas: ${sesiones.length}`);
-    console.log(`   ✅ Datos GPS: ${gpsCount.toLocaleString()} puntos`);
-    console.log(`   ✅ Datos Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
-    console.log(`   ✅ Eventos: ${eventos.length}`);
-    console.log(`   ✅ Tiempo fuera de parque: ${tiempoFueraParqueHoras.toFixed(2)} horas (${(tiempoFueraParqueSegundos / 3600).toFixed(2)}h = ${formatearTiempo(tiempoFueraParqueSegundos)})`);
-    console.log(`   ✅ Porcentaje rotativo ON: ${porcentajeRotativo.toFixed(2)}%`);
-    console.log('');
+    logger.info(`   ✅ Sesiones procesadas: ${sesiones.length}`);
+    logger.info(`   ✅ Datos GPS: ${gpsCount.toLocaleString()} puntos`);
+    logger.info(`   ✅ Datos Rotativo: ${rotativoCount.toLocaleString()} mediciones`);
+    logger.info(`   ✅ Eventos: ${eventos.length}`);
+    logger.info(`   ✅ Tiempo fuera de parque: ${tiempoFueraParqueHoras.toFixed(2)} horas (${(tiempoFueraParqueSegundos / 3600).toFixed(2)}h = ${formatearTiempo(tiempoFueraParqueSegundos)})`);
+    logger.info(`   ✅ Porcentaje rotativo ON: ${porcentajeRotativo.toFixed(2)}%`);
+    logger.info('');
 
     // Verificar consistencias
-    console.log('🔍 VERIFICACIÓN DE CONSISTENCIAS:\n');
+    logger.info('🔍 VERIFICACIÓN DE CONSISTENCIAS:\n');
 
     // Verificar si hay GPS sin rotativo
     const sesionesSinRotativo = await prisma.session.count({
@@ -328,9 +329,9 @@ async function investigacionCompleta() {
     });
 
     if (sesionesSinRotativo > 0) {
-        console.log(`   ⚠️ Sesiones con GPS pero sin Rotativo: ${sesionesSinRotativo}`);
+        logger.info(`   ⚠️ Sesiones con GPS pero sin Rotativo: ${sesionesSinRotativo}`);
     } else {
-        console.log(`   ✅ Todas las sesiones tienen Rotativo`);
+        logger.info(`   ✅ Todas las sesiones tienen Rotativo`);
     }
 
     // Verificar si hay rotativo sin GPS
@@ -344,9 +345,9 @@ async function investigacionCompleta() {
     });
 
     if (sesionesSinGPS > 0) {
-        console.log(`   ⚠️ Sesiones con Rotativo pero sin GPS: ${sesionesSinGPS}`);
+        logger.info(`   ⚠️ Sesiones con Rotativo pero sin GPS: ${sesionesSinGPS}`);
     } else {
-        console.log(`   ✅ Todas las sesiones tienen GPS`);
+        logger.info(`   ✅ Todas las sesiones tienen GPS`);
     }
 
     // Verificar segmentos sin GPS
@@ -363,21 +364,21 @@ async function investigacionCompleta() {
 
     const countSinGPS = Number(segmentosSinGPS[0]?.count || 0);
     if (countSinGPS > 0) {
-        console.log(`   ⚠️ Segmentos sin GPS correlacionado: ${countSinGPS}`);
+        logger.info(`   ⚠️ Segmentos sin GPS correlacionado: ${countSinGPS}`);
     } else {
-        console.log(`   ✅ Todos los segmentos tienen GPS`);
+        logger.info(`   ✅ Todos los segmentos tienen GPS`);
     }
 
-    console.log('');
+    logger.info('');
 }
 
 async function main() {
     try {
         await investigacionCompleta();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

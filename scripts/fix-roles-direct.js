@@ -3,6 +3,7 @@
  */
 
 const { Client } = require('pg');
+const { logger } = require('./utils/logger');
 
 // Configuración de conexión directa a PostgreSQL
 const client = new Client({
@@ -15,28 +16,28 @@ const client = new Client({
 
 async function fixRolesDirectly() {
     try {
-        console.log('🔧 Conectando a PostgreSQL...');
+        logger.info('🔧 Conectando a PostgreSQL...');
         await client.connect();
 
-        console.log('📊 Verificando estado actual de roles...');
+        logger.info('📊 Verificando estado actual de roles...');
 
         // Verificar usuarios con rol USER (usando CAST para evitar error de enum)
         try {
             const userCountResult = await client.query(`
                 SELECT COUNT(*) as count FROM "User" WHERE role::text = 'USER'
             `);
-            console.log(`   Usuarios con rol 'USER': ${userCountResult.rows[0].count}`);
+            logger.info(`   Usuarios con rol 'USER': ${userCountResult.rows[0].count}`);
         } catch (error) {
-            console.log(`   No se pudo contar usuarios con rol 'USER': ${error.message}`);
+            logger.info(`   No se pudo contar usuarios con rol 'USER': ${error.message}`);
         }
 
         // Verificar valores únicos de rol
         const rolesResult = await client.query(`
             SELECT role, COUNT(*) as count FROM "User" GROUP BY role ORDER BY role
         `);
-        console.log('   Distribución actual de roles:');
+        logger.info('   Distribución actual de roles:');
         rolesResult.rows.forEach(row => {
-            console.log(`     ${row.role}: ${row.count}`);
+            logger.info(`     ${row.role}: ${row.count}`);
         });
 
         // Agregar 'USER' al enum si no existe
@@ -44,17 +45,17 @@ async function fixRolesDirectly() {
             await client.query(`
                 ALTER TYPE "UserRole" ADD VALUE 'USER'
             `);
-            console.log('✅ Agregado valor USER al enum UserRole');
+            logger.info('✅ Agregado valor USER al enum UserRole');
         } catch (error) {
             if (error.message.includes('already exists')) {
-                console.log('ℹ️ El valor USER ya existe en el enum');
+                logger.info('ℹ️ El valor USER ya existe en el enum');
             } else {
                 throw error;
             }
         }
 
         // Ahora podemos actualizar los roles
-        console.log('🔄 Actualizando roles...');
+        logger.info('🔄 Actualizando roles...');
 
         // Cambiar USER a VIEWER usando IDs específicos para evitar problemas de enum
         try {
@@ -68,12 +69,12 @@ async function fixRolesDirectly() {
                 const updateResult = await client.query(`
                     UPDATE "User" SET role = 'VIEWER' WHERE id = ANY($1)
                 `, [userIds]);
-                console.log(`✅ Convertidos ${updateResult.rowCount} usuarios de USER a VIEWER`);
+                logger.info(`✅ Convertidos ${updateResult.rowCount} usuarios de USER a VIEWER`);
             } else {
-                console.log('ℹ️ No hay usuarios con rol USER para actualizar');
+                logger.info('ℹ️ No hay usuarios con rol USER para actualizar');
             }
         } catch (error) {
-            console.log(`⚠️ Error actualizando usuarios USER: ${error.message}`);
+            logger.info(`⚠️ Error actualizando usuarios USER: ${error.message}`);
         }
 
         // Asignar ADMIN al primer usuario
@@ -86,21 +87,21 @@ async function fixRolesDirectly() {
                 LIMIT 1
             )
         `);
-        console.log(`👑 Asignado rol ADMIN al primer usuario`);
+        logger.info(`👑 Asignado rol ADMIN al primer usuario`);
 
         // Verificar resultado final
         const finalRolesResult = await client.query(`
             SELECT role, COUNT(*) as count FROM "User" GROUP BY role ORDER BY role
         `);
-        console.log('\n📈 Distribución final de roles:');
+        logger.info('\n📈 Distribución final de roles:');
         finalRolesResult.rows.forEach(row => {
-            console.log(`   ${row.role}: ${row.count}`);
+            logger.info(`   ${row.role}: ${row.count}`);
         });
 
-        console.log('\n🎉 Corrección de roles completada exitosamente!');
+        logger.info('\n🎉 Corrección de roles completada exitosamente!');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
         process.exit(1);
     } finally {
         await client.end();

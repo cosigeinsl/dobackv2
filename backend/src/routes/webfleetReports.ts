@@ -1,11 +1,13 @@
 import express from 'express';
 import { webfleetReportController } from '../controllers/WebfleetReportController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = express.Router();
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * @route POST /api/reports/webfleet

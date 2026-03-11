@@ -1,14 +1,15 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 
 async function quickTest() {
     const prisma = new PrismaClient();
     
     try {
-        console.log('🧪 Iniciando prueba rápida...');
+        logger.info('🧪 Iniciando prueba rápida...');
         
         // 1. Verificar conexión
         await prisma.$connect();
-        console.log('✅ Conexión a BD exitosa');
+        logger.info('✅ Conexión a BD exitosa');
         
         // 2. Crear organización
         let org = await prisma.organization.findFirst({
@@ -23,9 +24,9 @@ async function quickTest() {
                     apiKey: 'cmadrid-api-key-2025'
                 }
             });
-            console.log('✅ Organización creada');
+            logger.info('✅ Organización creada');
         } else {
-            console.log('ℹ️ Organización ya existe');
+            logger.info('ℹ️ Organización ya existe');
         }
         
         // 3. Crear vehículo
@@ -45,9 +46,9 @@ async function quickTest() {
                     type: 'VAN'
                 }
             });
-            console.log('✅ Vehículo creado');
+            logger.info('✅ Vehículo creado');
         } else {
-            console.log('ℹ️ Vehículo ya existe');
+            logger.info('ℹ️ Vehículo ya existe');
         }
         
         // 4. Verificar archivos
@@ -61,7 +62,7 @@ async function quickTest() {
                 .filter(dirent => dirent.isDirectory())
                 .map(dirent => dirent.name);
             
-            console.log(`📁 Vehículos encontrados: ${vehicles.join(', ')}`);
+            logger.info(`📁 Vehículos encontrados: ${vehicles.join(', ')}`);
             
             // Contar archivos
             let totalFiles = 0;
@@ -82,21 +83,21 @@ async function quickTest() {
                 }
             }
             
-            console.log('📊 Resumen de archivos:');
-            console.log(`  - GPS: ${fileTypes.GPS} archivos`);
-            console.log(`  - CAN: ${fileTypes.CAN} archivos`);
-            console.log(`  - ESTABILIDAD: ${fileTypes.ESTABILIDAD} archivos`);
-            console.log(`  - ROTATIVO: ${fileTypes.ROTATIVO} archivos`);
-            console.log(`  - Total: ${totalFiles} archivos`);
+            logger.info('📊 Resumen de archivos:');
+            logger.info(`  - GPS: ${fileTypes.GPS} archivos`);
+            logger.info(`  - CAN: ${fileTypes.CAN} archivos`);
+            logger.info(`  - ESTABILIDAD: ${fileTypes.ESTABILIDAD} archivos`);
+            logger.info(`  - ROTATIVO: ${fileTypes.ROTATIVO} archivos`);
+            logger.info(`  - Total: ${totalFiles} archivos`);
             
         } else {
-            console.error(`❌ Directorio no encontrado: ${dataPath}`);
+            logger.error(`❌ Directorio no encontrado: ${dataPath}`);
         }
         
-        console.log('✅ Prueba rápida completada');
+        logger.info('✅ Prueba rápida completada');
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

@@ -6,9 +6,10 @@
  */
 const { Client } = require('pg');
 
+const { logger } = require('./utils/logger');
 const url = process.env.DATABASE_URL;
 if (!url) {
-  console.error('ERROR: DATABASE_URL no configurada');
+  logger.error('ERROR: DATABASE_URL no configurada');
   process.exit(2);
 }
 
@@ -23,15 +24,15 @@ client
   )
   .then((r) => {
     if (r.rows.length > 0) {
-      console.log('OK');
+      logger.info('OK');
       process.exit(0);
     } else {
-      console.log('FAIL');
+      logger.info('FAIL');
       process.exit(1);
     }
   })
   .catch((e) => {
-    console.error('ERROR:', e.message);
+    logger.error('ERROR:', e.message);
     process.exit(2);
   })
   .finally(() => client.end());

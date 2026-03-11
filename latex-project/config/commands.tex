@@ -1,0 +1,110 @@
+% ============================================================
+% COMANDOS Y MACROS — DobackSoft LaTeX Project
+% ============================================================
+
+% --- Información del documento ---
+\newcommand{\proyectoNombre}{DobackSoft}
+\newcommand{\proyectoVersion}{StabilSafe V3}
+\newcommand{\proyectoURL}{https://dobacksoft.com}
+\newcommand{\proyectoFecha}{\today}
+
+% --- Cajas informativas de colores ---
+\newtcolorbox{infobox}[1][Información]{
+  colback=dbSky, colframe=dbLightBlue,
+  fonttitle=\bfseries\color{dbBlue}, title=#1,
+  breakable, arc=4pt, left=6pt, right=6pt,
+}
+
+\newtcolorbox{warnbox}[1][Advertencia]{
+  colback=dbLightYellow, colframe=dbYellow,
+  fonttitle=\bfseries\color{dbYellow}, title=\faExclamationTriangle\ #1,
+  breakable, arc=4pt, left=6pt, right=6pt,
+}
+
+\newtcolorbox{errorbox}[1][Error crítico]{
+  colback=dbLightRed, colframe=dbRed,
+  fonttitle=\bfseries\color{dbRed}, title=\faTimes\ #1,
+  breakable, arc=4pt, left=6pt, right=6pt,
+}
+
+\newtcolorbox{successbox}[1][OK]{
+  colback=dbLightGreen, colframe=dbGreen,
+  fonttitle=\bfseries\color{dbGreen}, title=\faCheck\ #1,
+  breakable, arc=4pt, left=6pt, right=6pt,
+}
+
+\newtcolorbox{codebox}[1][Código]{
+  colback=dbVeryLight, colframe=dbLightGray,
+  fonttitle=\bfseries\color{dbDarkGray}, title=\faCode\ #1,
+  breakable, arc=4pt, left=6pt, right=6pt,
+}
+
+% --- KPI visual (pequeño bloque) ---
+% Uso: \kpicell{Etiqueta}{Valor}{color}
+\newcommand{\kpicell}[3]{%
+  \begin{tcolorbox}[
+    colback=#3!10, colframe=#3,
+    boxrule=1pt, arc=6pt,
+    width=0.22\linewidth, nobeforeafter,
+    left=4pt, right=4pt, top=4pt, bottom=4pt,
+    halign=center,
+  ]
+    \centering
+    {\footnotesize\color{dbGray}#1}\\[2pt]
+    {\large\bfseries\color{#3}#2}
+  \end{tcolorbox}%
+}
+
+% --- Badge de severidad ---
+% Uso: \sevbadge{LEVE}{sevLow}
+\newcommand{\sevbadge}[2]{%
+  \colorbox{#2}{\small\bfseries\color{white}\ #1\ }%
+}
+
+% --- Texto con etiqueta coloreada ---
+\newcommand{\tagbox}[2]{\texttt{\colorbox{#1!20}{\color{#1!80!black}#2}}}
+
+% --- Acrónimos del proyecto ---
+\newcommand{\acDoback}{\ac{DobackSoft}}
+\newcommand{\acKPI}{\ac{KPI}}
+\newcommand{\acCAN}{\ac{CAN}}
+\newcommand{\acGPS}{\ac{GPS}}
+\newcommand{\acAPI}{\ac{API}}
+
+% --- Referencia a módulos del menú ---
+\newcommand{\moduloPanel}{\textbf{\faHome\ Panel de Control}}
+\newcommand{\moduloEstabilidad}{\textbf{\faChartBar\ Estabilidad}}
+\newcommand{\moduloTelemetria}{\textbf{\faSatelliteDish\ Telemetría}}
+\newcommand{\moduloIA}{\textbf{\faRobot\ Inteligencia Artificial}}
+\newcommand{\moduloGeo}{\textbf{\faMap\ Geofences}}
+\newcommand{\moduloOps}{\textbf{\faWrench\ Operaciones}}
+\newcommand{\moduloReportes}{\textbf{\faChartLine\ Reportes}}
+\newcommand{\moduloAdmin}{\textbf{\faCog\ Administración}}
+
+% --- Formato de versión ---
+\newcommand{\version}[1]{\texttt{v#1}}
+
+% --- Separador de sección ---
+\newcommand{\sectionrule}{%
+  \noindent\textcolor{dbLightBlue}{\rule{\linewidth}{1.5pt}}\vspace{4pt}%
+}
+
+% --- Nota al pie con icono ---
+\newcommand{\notatip}[1]{\footnote{\faInfoCircle\ #1}}
+
+% --- Ficha técnica (tabla simple 2 col) ---
+% Uso: \fichatec{Clave}{Valor}
+\newcommand{\fichatec}[2]{%
+  #1 & \texttt{#2} \\
+}
+
+% --- Placeholder de imagen ---
+\newcommand{\imgplaceholder}[2][10cm]{%
+  \begin{center}
+    \begin{tikzpicture}
+      \draw[dbLightGray, fill=dbVeryLight, rounded corners=4pt]
+        (0,0) rectangle (#1, 5cm);
+      \node[color=dbGray] at (#1/2, 2.5cm) {\large\faImage\ #2};
+    \end{tikzpicture}
+  \end{center}
+}

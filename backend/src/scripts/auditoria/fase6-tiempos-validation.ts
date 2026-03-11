@@ -18,18 +18,12 @@ import { PrismaClient } from '@prisma/client';
 import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface TimeReport {
     summary: {
@@ -616,26 +610,26 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 6 - TIEMPOS:');
-            console.log(`⚠️ NOTA: Esta auditoría reconstruye tiempos desde GPS, NO usa segmentos`);
-            console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-            console.log(`Tiempo total por GPS: ${(report.summary.totalTimeByGPS / 3600).toFixed(2)} horas`);
-            console.log(`Tiempo total por segmentos: ${(report.summary.totalTimeBySegments / 3600).toFixed(2)} horas`);
-            console.log(`Tiempo conducción reconstruido: ${(report.summary.totalDrivingTimeReconstructed / 3600).toFixed(2)} horas`);
-            console.log(`Tiempo muerto: ${(report.summary.totalDeadTime / 3600).toFixed(2)} horas`);
+            logger.info('\n📊 RESUMEN FASE 6 - TIEMPOS:');
+            logger.info(`⚠️ NOTA: Esta auditoría reconstruye tiempos desde GPS, NO usa segmentos`);
+            logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+            logger.info(`Tiempo total por GPS: ${(report.summary.totalTimeByGPS / 3600).toFixed(2)} horas`);
+            logger.info(`Tiempo total por segmentos: ${(report.summary.totalTimeBySegments / 3600).toFixed(2)} horas`);
+            logger.info(`Tiempo conducción reconstruido: ${(report.summary.totalDrivingTimeReconstructed / 3600).toFixed(2)} horas`);
+            logger.info(`Tiempo muerto: ${(report.summary.totalDeadTime / 3600).toFixed(2)} horas`);
 
             // Sesiones imposibles
             if (report.patterns.impossibleSessions.length > 0) {
-                console.log(`\n⚠️ Sesiones imposibles: ${report.patterns.impossibleSessions.length}`);
+                logger.warn(`\n⚠️ Sesiones imposibles: ${report.patterns.impossibleSessions.length}`);
                 report.patterns.impossibleSessions.slice(0, 10).forEach((s, i) => {
-                    console.log(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason}`);
+                    logger.warn(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason}`);
                 });
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 6:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 6:', err);
             process.exit(1);
         })
         .finally(() => {

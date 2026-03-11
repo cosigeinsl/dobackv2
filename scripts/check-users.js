@@ -3,15 +3,16 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function checkUsers() {
-    console.log('👥 VERIFICANDO USUARIOS EN LA BASE DE DATOS');
-    console.log('==========================================\n');
+    logger.info('👥 VERIFICANDO USUARIOS EN LA BASE DE DATOS');
+    logger.info('==========================================\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión exitosa\n');
+        logger.info('✅ Conexión exitosa\n');
 
         // Obtener todos los usuarios
         const users = await prisma.user.findMany({
@@ -25,33 +26,33 @@ async function checkUsers() {
             }
         });
 
-        console.log(`📊 Total de usuarios: ${users.length}\n`);
+        logger.info(`📊 Total de usuarios: ${users.length}\n`);
 
         if (users.length > 0) {
-            console.log('👤 Usuarios disponibles:');
+            logger.info('👤 Usuarios disponibles:');
             users.forEach((user, index) => {
-                console.log(`   ${index + 1}. ${user.email}`);
-                console.log(`      - Nombre: ${user.name || 'N/A'}`);
-                console.log(`      - Rol: ${user.role || 'N/A'}`);
-                console.log(`      - Organización: ${user.organizationId || 'N/A'}`);
-                console.log(`      - Estado: ${user.status || 'N/A'}`);
-                console.log('');
+                logger.info(`   ${index + 1}. ${user.email}`);
+                logger.info(`      - Nombre: ${user.name || 'N/A'}`);
+                logger.info(`      - Rol: ${user.role || 'N/A'}`);
+                logger.info(`      - Organización: ${user.organizationId || 'N/A'}`);
+                logger.info(`      - Estado: ${user.status || 'N/A'}`);
+                logger.info('');
             });
 
             // Mostrar el primer usuario activo para pruebas
             const activeUser = users.find(u => u.status === 'ACTIVE' || u.status === 'active');
             if (activeUser) {
-                console.log('🔑 Usuario recomendado para pruebas:');
-                console.log(`   Email: ${activeUser.email}`);
-                console.log(`   ID: ${activeUser.id}`);
-                console.log(`   Organización: ${activeUser.organizationId}`);
+                logger.info('🔑 Usuario recomendado para pruebas:');
+                logger.info(`   Email: ${activeUser.email}`);
+                logger.info(`   ID: ${activeUser.id}`);
+                logger.info(`   Organización: ${activeUser.organizationId}`);
             }
         } else {
-            console.log('⚠️ No hay usuarios en la base de datos');
+            logger.info('⚠️ No hay usuarios en la base de datos');
         }
 
         // Verificar organizaciones
-        console.log('\n🏢 VERIFICANDO ORGANIZACIONES:');
+        logger.info('\n🏢 VERIFICANDO ORGANIZACIONES:');
         const organizations = await prisma.organization.findMany({
             select: {
                 id: true,
@@ -60,15 +61,15 @@ async function checkUsers() {
         });
 
         organizations.forEach(org => {
-            console.log(`   - ${org.id}: ${org.name}`);
+            logger.info(`   - ${org.id}: ${org.name}`);
         });
 
     } catch (error) {
-        console.error('❌ Error durante la verificación:', error);
+        logger.error('❌ Error durante la verificación:', error);
     } finally {
         await prisma.$disconnect();
     }
 }
 
 // Ejecutar verificación
-checkUsers().catch(console.error);
+checkUsers().catch((err) => logger.error(err));

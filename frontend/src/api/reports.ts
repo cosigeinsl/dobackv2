@@ -427,9 +427,9 @@ export class ReportsAPI {
                 throw new Error(response.error || 'No se pudo generar el análisis IA');
             }
 
-            const data = response.data;
-            if (data === undefined) throw new Error('No se recibieron datos del servidor');
-            return data as { summary: string; insights: Array<{ type: string; title: string; description: string; confidence: number }>; recommendations: Array<{ priority: string; action: string; impact: string; effort: string }> };
+            const responseData = response.data;
+            if (responseData === undefined) throw new Error('No se recibieron datos del servidor');
+            return responseData as { summary: string; insights: Array<{ type: string; title: string; description: string; confidence: number }>; recommendations: Array<{ priority: string; action: string; impact: string; effort: string }> };
         } catch (error) {
             logger.error('Error generando análisis IA', { error, module, data, prompt });
             throw error;

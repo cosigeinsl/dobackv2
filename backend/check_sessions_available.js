@@ -1,18 +1,18 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function checkSessions() {
   try {
-    console.log('🔍 Verificando sesiones disponibles...');
+    logger.info('🔍 Verificando sesiones disponibles...');
     
     const totalSessions = await prisma.session.count({
       where: { organizationId: '6c2bdfc3-01c1-4b2c-b0f0-a136563fa5f0' }
     });
     
-    console.log(`📊 Total de sesiones: ${totalSessions}`);
+    logger.info(`📊 Total de sesiones: ${totalSessions}`);
     
     if (totalSessions === 0) {
-      console.log('⚠️ No hay sesiones disponibles');
+      logger.info('⚠️ No hay sesiones disponibles');
       return;
     }
     
@@ -23,26 +23,26 @@ async function checkSessions() {
       take: 5
     });
     
-    console.log('\n📋 Últimas 5 sesiones:');
+    logger.info('\n📋 Últimas 5 sesiones:');
     sessions.forEach((s, i) => {
       const date = s.startTime.toISOString().split('T')[0];
       const vehicle = s.vehicle?.licensePlate || 'N/A';
-      console.log(`${i+1}. ${vehicle} - ${date} - Sesión #${s.sessionNumber}`);
+      logger.info(`${i+1}. ${vehicle} - ${date} - Sesión #${s.sessionNumber}`);
     });
     
     if (sessions.length > 0) {
       const earliestDate = sessions[sessions.length - 1].startTime.toISOString().split('T')[0];
       const latestDate = sessions[0].startTime.toISOString().split('T')[0];
-      console.log(`\n🗓️ Rango de fechas: ${earliestDate} a ${latestDate}`);
+      logger.info(`\n🗓️ Rango de fechas: ${earliestDate} a ${latestDate}`);
       
       // Sugerir fechas para el reporte
-      console.log('\n💡 Fechas sugeridas para el reporte:');
-      console.log(`   Inicio: ${earliestDate}`);
-      console.log(`   Fin: ${latestDate}`);
+      logger.info('\n💡 Fechas sugeridas para el reporte:');
+      logger.info(`   Inicio: ${earliestDate}`);
+      logger.info(`   Fin: ${latestDate}`);
     }
     
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    logger.error('❌ Error:', error.message);
   } finally {
     await prisma.$disconnect();
   }

@@ -20,18 +20,12 @@ import { PrismaClient } from '@prisma/client';
 import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface EventReport {
     summary: {
@@ -598,30 +592,30 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 8 - EVENTOS DE ESTABILIDAD:');
-            console.log(`⚠️ NOTA: Esta auditoría usa cimientos de FASES 4-7 (distancia limpia, tiempo real, rotativo real)`);
-            console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-            console.log(`Total eventos válidos: ${report.summary.totalValidEvents}`);
-            console.log(`Eventos por severidad:`);
-            console.log(`  - GRAVE: ${report.summary.totalEventsBySeverity.GRAVE}`);
-            console.log(`  - MODERADA: ${report.summary.totalEventsBySeverity.MODERADA}`);
-            console.log(`  - LEVE: ${report.summary.totalEventsBySeverity.LEVE}`);
-            console.log(`Eventos sin GPS: ${report.summary.totalEventsWithoutGPS}`);
-            console.log(`Eventos sin coordenadas: ${report.summary.totalEventsWithoutCoordinates}`);
-            console.log(`Sesiones sin eventos (con SI válido): ${report.summary.sessionsWithoutEvents}`);
+            logger.info('\n📊 RESUMEN FASE 8 - EVENTOS DE ESTABILIDAD:');
+            logger.info(`⚠️ NOTA: Esta auditoría usa cimientos de FASES 4-7 (distancia limpia, tiempo real, rotativo real)`);
+            logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+            logger.info(`Total eventos válidos: ${report.summary.totalValidEvents}`);
+            logger.info(`Eventos por severidad:`);
+            logger.info(`  - GRAVE: ${report.summary.totalEventsBySeverity.GRAVE}`);
+            logger.info(`  - MODERADA: ${report.summary.totalEventsBySeverity.MODERADA}`);
+            logger.info(`  - LEVE: ${report.summary.totalEventsBySeverity.LEVE}`);
+            logger.info(`Eventos sin GPS: ${report.summary.totalEventsWithoutGPS}`);
+            logger.info(`Eventos sin coordenadas: ${report.summary.totalEventsWithoutCoordinates}`);
+            logger.info(`Sesiones sin eventos (con SI válido): ${report.summary.sessionsWithoutEvents}`);
 
             // Eventos imposibles
             if (report.patterns.impossibleEvents.length > 0) {
-                console.log(`\n⚠️ Eventos imposibles: ${report.patterns.impossibleEvents.length}`);
+                logger.warn(`\n⚠️ Eventos imposibles: ${report.patterns.impossibleEvents.length}`);
                 report.patterns.impossibleEvents.slice(0, 10).forEach((e, i) => {
-                    console.log(`${i + 1}. Sesión ${e.sessionNumber} (${e.vehicleIdentifier}): ${e.reason}`);
+                    logger.warn(`${i + 1}. Sesión ${e.sessionNumber} (${e.vehicleIdentifier}): ${e.reason}`);
                 });
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 8:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 8:', err);
             process.exit(1);
         })
         .finally(() => {

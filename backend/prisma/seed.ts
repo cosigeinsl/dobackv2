@@ -6,6 +6,7 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient, UserRole, TrainingRole } from '@prisma/client';
 import bcrypt from 'bcrypt';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -135,8 +136,7 @@ async function main() {
         lozoyuela = await upsertParkWithPostgis('Lozoyuela PB', '13', -3.634, 40.950);
         mostoles = await upsertParkWithPostgis('Móstoles', '38', -3.864, 40.322);
     } catch (err) {
-        // eslint-disable-next-line no-console -- seed CLI
-        console.warn('⚠️ Park upsert falló:', (err as Error).message);
+        logger.warn('⚠️ Park upsert falló:', (err as Error).message);
         const existing = await prisma.park.findFirst({ where: { organizationId: org.id } });
         if (existing) {
             lozoyuela = mostoles = existing;
@@ -319,4 +319,4 @@ async function main() {
     }
 }
 
-main().catch(console.error).finally(() => prisma.$disconnect()); 
+main().catch((e) => logger.error(e)).finally(() => prisma.$disconnect()); 

@@ -8,6 +8,7 @@
 
 const https = require('https');
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 // ===========================
 // CONFIGURACIÓN
@@ -32,34 +33,34 @@ const colors = {
 // ===========================
 
 function printHeader(text) {
-    console.log('\n' + colors.cyan + colors.bright + '═'.repeat(80) + colors.reset);
-    console.log(colors.cyan + colors.bright + text + colors.reset);
-    console.log(colors.cyan + colors.bright + '═'.repeat(80) + colors.reset + '\n');
+    logger.info('\n' + colors.cyan + colors.bright + '═'.repeat(80) + colors.reset);
+    logger.info(colors.cyan + colors.bright + text + colors.reset);
+    logger.info(colors.cyan + colors.bright + '═'.repeat(80) + colors.reset + '\n');
 }
 
 function printSection(text) {
-    console.log('\n' + colors.blue + colors.bright + '▶ ' + text + colors.reset);
-    console.log(colors.blue + '─'.repeat(80) + colors.reset);
+    logger.info('\n' + colors.blue + colors.bright + '▶ ' + text + colors.reset);
+    logger.info(colors.blue + '─'.repeat(80) + colors.reset);
 }
 
 function printSuccess(message, details) {
-    console.log(colors.green + '✅ ' + message + colors.reset);
-    if (details) console.log(colors.green + '   ' + details + colors.reset);
+    logger.info(colors.green + '✅ ' + message + colors.reset);
+    if (details) logger.info(colors.green + '   ' + details + colors.reset);
 }
 
 function printError(message, details) {
-    console.log(colors.red + '❌ ' + message + colors.reset);
-    if (details) console.log(colors.red + '   ' + details + colors.reset);
+    logger.error(colors.red + '❌ ' + message + colors.reset);
+    if (details) logger.error(colors.red + '   ' + details + colors.reset);
 }
 
 function printWarning(message, details) {
-    console.log(colors.yellow + '⚠️  ' + message + colors.reset);
-    if (details) console.log(colors.yellow + '   ' + details + colors.reset);
+    logger.info(colors.yellow + '⚠️  ' + message + colors.reset);
+    if (details) logger.info(colors.yellow + '   ' + details + colors.reset);
 }
 
 function printInfo(message, details) {
-    console.log(colors.blue + 'ℹ️  ' + message + colors.reset);
-    if (details) console.log(colors.blue + '   ' + details + colors.reset);
+    logger.info(colors.blue + 'ℹ️  ' + message + colors.reset);
+    if (details) logger.info(colors.blue + '   ' + details + colors.reset);
 }
 
 function makeRequest(url, options = {}) {
@@ -402,19 +403,19 @@ async function testEvents(token, organizationId, sessionId) {
 function printFinalSummary(results) {
     printHeader('📊 RESUMEN FINAL');
     
-    console.log(colors.bright + '\n🗺️  Google Maps:' + colors.reset);
-    console.log(`   ${results.googleMaps.geocoding ? '✅' : '❌'} Geocoding`);
-    console.log(`   ${results.googleMaps.routes ? '✅' : '❌'} Routes`);
-    console.log(`   ${results.googleMaps.roads ? '✅' : '⚠️ '} Roads ${!results.googleMaps.roads ? '(opcional)' : ''}`);
-    console.log(`   ${results.googleMaps.elevation ? '✅' : '❌'} Elevation`);
-    console.log(`   ${results.googleMaps.places ? '✅' : '❌'} Places`);
+    logger.info(colors.bright + '\n🗺️  Google Maps:' + colors.reset);
+    logger.info(`   ${results.googleMaps.geocoding ? '✅' : '❌'} Geocoding`);
+    logger.info(`   ${results.googleMaps.routes ? '✅' : '❌'} Routes`);
+    logger.info(`   ${results.googleMaps.roads ? '✅' : '⚠️ '} Roads ${!results.googleMaps.roads ? '(opcional)' : ''}`);
+    logger.info(`   ${results.googleMaps.elevation ? '✅' : '❌'} Elevation`);
+    logger.info(`   ${results.googleMaps.places ? '✅' : '❌'} Places`);
     
-    console.log(colors.bright + '\n🔧 DobackSoft:' + colors.reset);
-    console.log(`   ${results.backend ? '✅' : '❌'} Backend`);
-    console.log(`   ${results.auth ? '✅' : '❌'} Authentication`);
-    console.log(`   ${results.dashboard ? '✅' : '❌'} Dashboard`);
-    console.log(`   ${results.stability ? '✅' : '❌'} Stability`);
-    console.log(`   ${results.events ? '✅' : '❌'} Events`);
+    logger.info(colors.bright + '\n🔧 DobackSoft:' + colors.reset);
+    logger.info(`   ${results.backend ? '✅' : '❌'} Backend`);
+    logger.info(`   ${results.auth ? '✅' : '❌'} Authentication`);
+    logger.info(`   ${results.dashboard ? '✅' : '❌'} Dashboard`);
+    logger.info(`   ${results.stability ? '✅' : '❌'} Stability`);
+    logger.info(`   ${results.events ? '✅' : '❌'} Events`);
     
     const googleScore = Object.values(results.googleMaps).filter(v => v === true).length;
     const systemScore = [
@@ -425,19 +426,19 @@ function printFinalSummary(results) {
         results.events
     ].filter(v => v === true).length;
     
-    console.log('\n' + colors.cyan + '─'.repeat(80) + colors.reset);
+    logger.info('\n' + colors.cyan + '─'.repeat(80) + colors.reset);
     
     if (googleScore >= 4 && systemScore >= 4) {
-        console.log(colors.green + colors.bright + '\n🎉 ¡SISTEMA FUNCIONAL!' + colors.reset);
-        console.log(colors.green + `Google Maps: ${googleScore}/5` + colors.reset);
-        console.log(colors.green + `DobackSoft: ${systemScore}/5` + colors.reset);
+        logger.info(colors.green + colors.bright + '\n🎉 ¡SISTEMA FUNCIONAL!' + colors.reset);
+        logger.info(colors.green + `Google Maps: ${googleScore}/5` + colors.reset);
+        logger.info(colors.green + `DobackSoft: ${systemScore}/5` + colors.reset);
     } else {
-        console.log(colors.yellow + colors.bright + '\n⚠️  SISTEMA PARCIAL' + colors.reset);
-        console.log(colors.yellow + `Google Maps: ${googleScore}/5` + colors.reset);
-        console.log(colors.yellow + `DobackSoft: ${systemScore}/5` + colors.reset);
+        logger.info(colors.yellow + colors.bright + '\n⚠️  SISTEMA PARCIAL' + colors.reset);
+        logger.info(colors.yellow + `Google Maps: ${googleScore}/5` + colors.reset);
+        logger.info(colors.yellow + `DobackSoft: ${systemScore}/5` + colors.reset);
     }
     
-    console.log('\n' + colors.cyan + '═'.repeat(80) + colors.reset + '\n');
+    logger.info('\n' + colors.cyan + '═'.repeat(80) + colors.reset + '\n');
 }
 
 // ===========================
@@ -501,7 +502,7 @@ async function main() {
 
 // Ejecutar
 main().catch(error => {
-    console.error(colors.red + '\n❌ Error: ' + error.message + colors.reset + '\n');
+    logger.error(colors.red + '\n❌ Error: ' + error.message + colors.reset + '\n');
     process.exit(1);
 });
 

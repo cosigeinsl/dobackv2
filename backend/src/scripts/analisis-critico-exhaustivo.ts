@@ -16,6 +16,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import * as dotenv from 'dotenv';
 import { haversineDistance } from '../services/parsers/gpsUtils';
+import { logger } from '../utils/logger';
 
 // Cargar variables de entorno
 dotenv.config({ path: path.join(__dirname, '../../.env') });
@@ -31,16 +32,16 @@ const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 // ============================================================================
 
 async function analizarKilometros(sessionIds: string[]) {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 ANÁLISIS CRÍTICO: KILÓMETROS RECORRIDOS');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 ANÁLISIS CRÍTICO: KILÓMETROS RECORRIDOS');
+    logger.info('🔬 ========================================\n');
 
     const gpsData = await prisma.gpsMeasurement.findMany({
         where: { sessionId: { in: sessionIds } },
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`📊 Total puntos GPS: ${gpsData.length.toLocaleString()}`);
+    logger.info(`📊 Total puntos GPS: ${gpsData.length.toLocaleString()}`);
 
     // Filtrar GPS válidos
     const gpsValidos = gpsData.filter(g => {
@@ -52,8 +53,8 @@ async function analizarKilometros(sessionIds: string[]) {
         return coordenadasValidas && satelitesSuficientes;
     });
 
-    console.log(`✅ GPS válidos: ${gpsValidos.length.toLocaleString()}`);
-    console.log(`❌ GPS inválidos: ${(gpsData.length - gpsValidos.length).toLocaleString()}\n`);
+    logger.info(`✅ GPS válidos: ${gpsValidos.length.toLocaleString()}`);
+    logger.info(`❌ GPS inválidos: ${(gpsData.length - gpsValidos.length).toLocaleString()}\n`);
 
     // Analizar saltos GPS
     let saltosGrandes = 0;
@@ -101,20 +102,20 @@ async function analizarKilometros(sessionIds: string[]) {
         }
     }
 
-    console.log(`📏 DISTANCIA TOTAL:`);
-    console.log(`   Sin filtros: ${distanciaConSaltos.toFixed(2)} km`);
-    console.log(`   Con filtros: ${distanciaTotal.toFixed(2)} km`);
-    console.log(`   Saltos grandes (>100m): ${saltosGrandes}`);
-    console.log(`   Saltos imposibles (>200 km/h): ${saltosImposibles}\n`);
+    logger.info(`📏 DISTANCIA TOTAL:`);
+    logger.info(`   Sin filtros: ${distanciaConSaltos.toFixed(2)} km`);
+    logger.info(`   Con filtros: ${distanciaTotal.toFixed(2)} km`);
+    logger.info(`   Saltos grandes (>100m): ${saltosGrandes}`);
+    logger.info(`   Saltos imposibles (>200 km/h): ${saltosImposibles}\n`);
 
     if (saltos.length > 0) {
-        console.log(`⚠️ PRIMEROS 10 SALTOS IMPOSIBLES:`);
+        logger.info(`⚠️ PRIMEROS 10 SALTOS IMPOSIBLES:`);
         saltos.slice(0, 10).forEach((salto, idx) => {
-            console.log(`   ${idx + 1}. ${salto.distancia.toFixed(2)} km en ${salto.tiempo.toFixed(1)}s = ${salto.velocidad.toFixed(1)} km/h`);
-            console.log(`      Desde: ${salto.lat1.toFixed(6)}, ${salto.lon1.toFixed(6)}`);
-            console.log(`      Hasta: ${salto.lat2.toFixed(6)}, ${salto.lon2.toFixed(6)}`);
+            logger.info(`   ${idx + 1}. ${salto.distancia.toFixed(2)} km en ${salto.tiempo.toFixed(1)}s = ${salto.velocidad.toFixed(1)} km/h`);
+            logger.info(`      Desde: ${salto.lat1.toFixed(6)}, ${salto.lon1.toFixed(6)}`);
+            logger.info(`      Hasta: ${salto.lat2.toFixed(6)}, ${salto.lon2.toFixed(6)}`);
         });
-        console.log('');
+        logger.info('');
     }
 
     // Verificar duplicados
@@ -129,7 +130,7 @@ async function analizarKilometros(sessionIds: string[]) {
         }
     });
 
-    console.log(`🔄 Duplicados GPS: ${duplicados.toLocaleString()} puntos\n`);
+    logger.info(`🔄 Duplicados GPS: ${duplicados.toLocaleString()} puntos\n`);
 
     // Analizar por sesión
     const sesiones = await prisma.session.findMany({
@@ -137,7 +138,7 @@ async function analizarKilometros(sessionIds: string[]) {
         select: { id: true, startTime: true, endTime: true }
     });
 
-    console.log(`📋 DISTANCIA POR SESIÓN (primeras 10):`);
+    logger.info(`📋 DISTANCIA POR SESIÓN (primeras 10):`);
     for (const sesion of sesiones.slice(0, 10)) {
         const gpsSesion = gpsValidos.filter(g => g.sessionId === sesion.id);
         let distSesion = 0;
@@ -152,9 +153,9 @@ async function analizarKilometros(sessionIds: string[]) {
                 distSesion += dist / 1000;
             }
         }
-        console.log(`   Sesión ${sesion.id.substring(0, 8)}...: ${distSesion.toFixed(2)} km (${gpsSesion.length} puntos)`);
+        logger.info(`   Sesión ${sesion.id.substring(0, 8)}...: ${distSesion.toFixed(2)} km (${gpsSesion.length} puntos)`);
     }
-    console.log('');
+    logger.info('');
 
     return { distanciaTotal, distanciaConSaltos, saltosImposibles, duplicados };
 }
@@ -164,16 +165,16 @@ async function analizarKilometros(sessionIds: string[]) {
 // ============================================================================
 
 async function analizarRotativo(sessionIds: string[]) {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 ANÁLISIS CRÍTICO: PORCENTAJE ROTATIVO');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 ANÁLISIS CRÍTICO: PORCENTAJE ROTATIVO');
+    logger.info('🔬 ========================================\n');
 
     const rotativoData = await prisma.rotativoMeasurement.findMany({
         where: { sessionId: { in: sessionIds } },
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
+    logger.info(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
 
     // Analizar estados
     const estados: Record<string, number> = {};
@@ -182,12 +183,12 @@ async function analizarRotativo(sessionIds: string[]) {
         estados[estado] = (estados[estado] || 0) + 1;
     });
 
-    console.log(`📊 DISTRIBUCIÓN DE ESTADOS:`);
+    logger.info(`📊 DISTRIBUCIÓN DE ESTADOS:`);
     Object.entries(estados).forEach(([estado, count]) => {
         const porcentaje = (count / rotativoData.length) * 100;
-        console.log(`   Estado "${estado}": ${count.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
+        logger.info(`   Estado "${estado}": ${count.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
     });
-    console.log('');
+    logger.info('');
 
     // Calcular según diferentes interpretaciones
     const muestrasON_1 = rotativoData.filter(r => r.state === '1' || r.state === '2').length;
@@ -195,21 +196,21 @@ async function analizarRotativo(sessionIds: string[]) {
     const muestrasON_2 = rotativoData.filter(r => r.state === '2').length;
     const muestrasON_5 = rotativoData.filter(r => r.state === '5').length;
 
-    console.log(`🔍 INTERPRETACIONES:`);
-    console.log(`   ON (estado 1 o 2): ${muestrasON_1.toLocaleString()}`);
-    console.log(`   ON (solo estado 2): ${muestrasON_2.toLocaleString()}`);
-    console.log(`   OFF (estado 0): ${muestrasOFF_0.toLocaleString()}`);
-    console.log(`   Estado 5: ${muestrasON_5.toLocaleString()}\n`);
+    logger.info(`🔍 INTERPRETACIONES:`);
+    logger.info(`   ON (estado 1 o 2): ${muestrasON_1.toLocaleString()}`);
+    logger.info(`   ON (solo estado 2): ${muestrasON_2.toLocaleString()}`);
+    logger.info(`   OFF (estado 0): ${muestrasOFF_0.toLocaleString()}`);
+    logger.info(`   Estado 5: ${muestrasON_5.toLocaleString()}\n`);
 
     // Calcular porcentajes
     const totalMuestras = rotativoData.length;
     const porcentaje1 = totalMuestras > 0 ? (muestrasON_1 / totalMuestras) * 100 : 0;
     const porcentaje2 = totalMuestras > 0 ? (muestrasON_2 / totalMuestras) * 100 : 0;
 
-    console.log(`📊 PORCENTAJES:`);
-    console.log(`   ON (1 o 2) / Total: ${porcentaje1.toFixed(2)}%`);
-    console.log(`   ON (solo 2) / Total: ${porcentaje2.toFixed(2)}%`);
-    console.log(`   Reporte: 10.2%\n`);
+    logger.info(`📊 PORCENTAJES:`);
+    logger.info(`   ON (1 o 2) / Total: ${porcentaje1.toFixed(2)}%`);
+    logger.info(`   ON (solo 2) / Total: ${porcentaje2.toFixed(2)}%`);
+    logger.info(`   Reporte: 10.2%\n`);
 
     // Analizar intervalo de muestreo
     if (rotativoData.length > 1) {
@@ -221,7 +222,7 @@ async function analizarRotativo(sessionIds: string[]) {
             }
         }
         const intervaloPromedio = intervalos.reduce((a, b) => a + b, 0) / intervalos.length;
-        console.log(`⏱️ Intervalo promedio entre muestras: ${intervaloPromedio.toFixed(1)} segundos\n`);
+        logger.info(`⏱️ Intervalo promedio entre muestras: ${intervaloPromedio.toFixed(1)} segundos\n`);
     }
 
     // Verificar duplicados
@@ -236,7 +237,7 @@ async function analizarRotativo(sessionIds: string[]) {
         }
     });
 
-    console.log(`🔄 Duplicados rotativo: ${duplicados.toLocaleString()} muestras\n`);
+    logger.info(`🔄 Duplicados rotativo: ${duplicados.toLocaleString()} muestras\n`);
 
     return { porcentaje1, porcentaje2, muestrasON_1, muestrasOFF_0, duplicados };
 }
@@ -246,9 +247,9 @@ async function analizarRotativo(sessionIds: string[]) {
 // ============================================================================
 
 async function analizarTiempoFueraParque(sessionIds: string[]) {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 ANÁLISIS CRÍTICO: TIEMPO FUERA DE PARQUE');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 ANÁLISIS CRÍTICO: TIEMPO FUERA DE PARQUE');
+    logger.info('🔬 ========================================\n');
 
     // Obtener segmentos operacionales
     const segmentos = await prisma.$queryRaw<any[]>`
@@ -261,7 +262,7 @@ async function analizarTiempoFueraParque(sessionIds: string[]) {
         ORDER BY "startTime" ASC
     `;
 
-    console.log(`📊 Total segmentos: ${segmentos.length}\n`);
+    logger.info(`📊 Total segmentos: ${segmentos.length}\n`);
 
     // Analizar por clave
     const porClave: Record<number, { count: number; totalSegundos: number; segmentos: any[] }> = {};
@@ -275,23 +276,23 @@ async function analizarTiempoFueraParque(sessionIds: string[]) {
         porClave[clave].segmentos.push(seg);
     });
 
-    console.log(`📊 SEGMENTOS POR CLAVE:`);
+    logger.info(`📊 SEGMENTOS POR CLAVE:`);
     Object.entries(porClave).forEach(([clave, datos]) => {
         const horas = datos.totalSegundos / 3600;
-        console.log(`   Clave ${clave}: ${datos.count} segmentos, ${horas.toFixed(2)} horas (${formatearTiempo(datos.totalSegundos)})`);
+        logger.info(`   Clave ${clave}: ${datos.count} segmentos, ${horas.toFixed(2)} horas (${formatearTiempo(datos.totalSegundos)})`);
     });
-    console.log('');
+    logger.info('');
 
     // Calcular tiempo fuera de parque (claves 2 + 5)
     const tiempoClave2 = porClave[2]?.totalSegundos || 0;
     const tiempoClave5 = porClave[5]?.totalSegundos || 0;
     const tiempoTotal = tiempoClave2 + tiempoClave5;
 
-    console.log(`🏢 TIEMPO FUERA DE PARQUE:`);
-    console.log(`   Clave 2: ${formatearTiempo(tiempoClave2)} (${(tiempoClave2 / 3600).toFixed(2)} horas)`);
-    console.log(`   Clave 5: ${formatearTiempo(tiempoClave5)} (${(tiempoClave5 / 3600).toFixed(2)} horas)`);
-    console.log(`   Total (2+5): ${formatearTiempo(tiempoTotal)} (${(tiempoTotal / 3600).toFixed(2)} horas)`);
-    console.log(`   Reporte: 1d:10h:49m (34.82 horas)\n`);
+    logger.info(`🏢 TIEMPO FUERA DE PARQUE:`);
+    logger.info(`   Clave 2: ${formatearTiempo(tiempoClave2)} (${(tiempoClave2 / 3600).toFixed(2)} horas)`);
+    logger.info(`   Clave 5: ${formatearTiempo(tiempoClave5)} (${(tiempoClave5 / 3600).toFixed(2)} horas)`);
+    logger.info(`   Total (2+5): ${formatearTiempo(tiempoTotal)} (${(tiempoTotal / 3600).toFixed(2)} horas)`);
+    logger.info(`   Reporte: 1d:10h:49m (34.82 horas)\n`);
 
     // Verificar solapamientos
     const segmentosOrdenados = segmentos.sort((a: any, b: any) => 
@@ -306,7 +307,7 @@ async function analizarTiempoFueraParque(sessionIds: string[]) {
         }
     }
 
-    console.log(`⚠️ Solapamientos detectados: ${solapamientos}\n`);
+    logger.info(`⚠️ Solapamientos detectados: ${solapamientos}\n`);
 
     return { tiempoClave2, tiempoClave5, tiempoTotal, solapamientos };
 }
@@ -316,16 +317,16 @@ async function analizarTiempoFueraParque(sessionIds: string[]) {
 // ============================================================================
 
 async function analizarEventos(sessionIds: string[]) {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 ANÁLISIS CRÍTICO: EVENTOS DE ESTABILIDAD');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 ANÁLISIS CRÍTICO: EVENTOS DE ESTABILIDAD');
+    logger.info('🔬 ========================================\n');
 
     const eventos = await prisma.stability_events.findMany({
         where: { session_id: { in: sessionIds } },
         orderBy: { timestamp: 'asc' }
     });
 
-    console.log(`📊 Total eventos: ${eventos.length}\n`);
+    logger.info(`📊 Total eventos: ${eventos.length}\n`);
 
     // Agrupar por tipo
     const porTipo: Record<string, any[]> = {};
@@ -335,11 +336,11 @@ async function analizarEventos(sessionIds: string[]) {
         porTipo[tipo].push(e);
     });
 
-    console.log(`📊 EVENTOS POR TIPO:`);
+    logger.info(`📊 EVENTOS POR TIPO:`);
     Object.entries(porTipo).forEach(([tipo, lista]) => {
-        console.log(`   ${tipo}: ${lista.length} eventos`);
+        logger.info(`   ${tipo}: ${lista.length} eventos`);
     });
-    console.log('');
+    logger.info('');
 
     // Verificar duplicados (mismo timestamp y tipo)
     const eventosUnicos = new Map<string, any>();
@@ -353,7 +354,7 @@ async function analizarEventos(sessionIds: string[]) {
         }
     });
 
-    console.log(`🔄 Duplicados (mismo timestamp+tipo+sesión): ${duplicados}\n`);
+    logger.info(`🔄 Duplicados (mismo timestamp+tipo+sesión): ${duplicados}\n`);
 
     // Analizar eventos muy cercanos en el tiempo (posibles duplicados)
     const eventosCercanos: Array<{ evento1: any; evento2: any; diferencia: number }> = [];
@@ -370,7 +371,7 @@ async function analizarEventos(sessionIds: string[]) {
         }
     }
 
-    console.log(`⚠️ Eventos muy cercanos (<1s, mismo tipo): ${eventosCercanos.length}\n`);
+    logger.info(`⚠️ Eventos muy cercanos (<1s, mismo tipo): ${eventosCercanos.length}\n`);
 
     // Analizar por severidad
     const porSeveridad: Record<string, number> = {};
@@ -379,11 +380,11 @@ async function analizarEventos(sessionIds: string[]) {
         porSeveridad[sev] = (porSeveridad[sev] || 0) + 1;
     });
 
-    console.log(`📊 EVENTOS POR SEVERIDAD:`);
+    logger.info(`📊 EVENTOS POR SEVERIDAD:`);
     Object.entries(porSeveridad).forEach(([sev, count]) => {
-        console.log(`   ${sev}: ${count}`);
+        logger.info(`   ${sev}: ${count}`);
     });
-    console.log('');
+    logger.info('');
 
     // Verificar si hay eventos fuera del período
     const eventosFueraPeriodo = eventos.filter(e => 
@@ -391,7 +392,7 @@ async function analizarEventos(sessionIds: string[]) {
     );
 
     if (eventosFueraPeriodo.length > 0) {
-        console.log(`⚠️ Eventos fuera del período: ${eventosFueraPeriodo.length}\n`);
+        logger.info(`⚠️ Eventos fuera del período: ${eventosFueraPeriodo.length}\n`);
     }
 
     return { total: eventos.length, duplicados, eventosCercanos: eventosCercanos.length };
@@ -413,10 +414,10 @@ function formatearTiempo(segundos: number): string {
 // ============================================================================
 
 async function main() {
-    console.log('🔬 ========================================');
-    console.log('🔬 ANÁLISIS CRÍTICO EXHAUSTIVO');
-    console.log('🔬 DOBACK028 - OCTUBRE 2025');
-    console.log('🔬 ========================================\n');
+    logger.info('🔬 ========================================');
+    logger.info('🔬 ANÁLISIS CRÍTICO EXHAUSTIVO');
+    logger.info('🔬 DOBACK028 - OCTUBRE 2025');
+    logger.info('🔬 ========================================\n');
 
     try {
         // Obtener sesiones
@@ -432,7 +433,7 @@ async function main() {
         });
 
         const sessionIds = sesiones.map(s => s.id);
-        console.log(`📋 Sesiones encontradas: ${sessionIds.length}\n`);
+        logger.info(`📋 Sesiones encontradas: ${sessionIds.length}\n`);
 
         // Ejecutar análisis
         await analizarKilometros(sessionIds);
@@ -440,12 +441,12 @@ async function main() {
         await analizarTiempoFueraParque(sessionIds);
         await analizarEventos(sessionIds);
 
-        console.log('\n✅ Análisis crítico completado\n');
+        logger.info('\n✅ Análisis crítico completado\n');
 
     } catch (error) {
-        console.error('\n❌ Error durante el análisis:', error);
+        logger.error('\n❌ Error durante el análisis:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();
@@ -455,13 +456,13 @@ async function main() {
 // Ejecutar
 main()
     .then(() => {
-        console.log('\n✅ Script finalizado exitosamente');
+        logger.info('\n✅ Script finalizado exitosamente');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('\n❌ Error fatal:', error);
+        logger.error('\n❌ Error fatal:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
         process.exit(1);
     });

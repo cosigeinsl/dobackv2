@@ -9,8 +9,10 @@ import { execSync } from 'child_process';
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../../utils/logger');
+
 async function runPreCommit(): Promise<boolean> {
-  console.log('🪝 Running pre-commit guardrails...\n');
+  logger.info('🪝 Running pre-commit guardrails...\n');
   
   try {
     // Get staged files
@@ -19,11 +21,11 @@ async function runPreCommit(): Promise<boolean> {
       .filter(f => f.length > 0);
     
     if (stagedFiles.length === 0) {
-      console.log('⚠️  No staged files, skipping guardrails\n');
+      logger.info('⚠️  No staged files, skipping guardrails\n');
       return true;
     }
     
-    console.log(`📁 Checking ${stagedFiles.length} staged files...\n`);
+    logger.info(`📁 Checking ${stagedFiles.length} staged files...\n`);
     
     // Quick checks on staged files only
     let violations = 0;
@@ -45,7 +47,7 @@ async function runPreCommit(): Promise<boolean> {
       
       const content = fs.readFileSync(fullPath, 'utf-8');
       
-      // Check 1: No console.log (except in allowed files)
+      // Check 1: No logger.info (except in allowed files)
       if (!file.includes('logger.ts') && 
           !file.includes('setupProxy') &&
           !file.includes('i18n')) {
@@ -53,7 +55,7 @@ async function runPreCommit(): Promise<boolean> {
         const consoleMatches = content.match(/console\.(log|error|warn)/g);
         
         if (consoleMatches) {
-          console.log(`❌ ${file}: Found ${consoleMatches.length} console.* calls`);
+          logger.info(`❌ ${file}: Found ${consoleMatches.length} console.* calls`);
           violations++;
         }
       }
@@ -63,7 +65,7 @@ async function runPreCommit(): Promise<boolean> {
         const urlMatches = content.match(/['"]https?:\/\/localhost:\d+/g);
         
         if (urlMatches) {
-          console.log(`❌ ${file}: Found ${urlMatches.length} hardcoded URLs`);
+          logger.info(`❌ ${file}: Found ${urlMatches.length} hardcoded URLs`);
           violations++;
         }
       }
@@ -87,7 +89,7 @@ async function runPreCommit(): Promise<boolean> {
               context.includes('// GUARDRAILS:SAFE');
             
             if (!isException && !context.includes('organizationId')) {
-              console.log(`⚠️  ${file}:${idx + 1}: Possible missing organizationId filter`);
+              logger.info(`⚠️  ${file}:${idx + 1}: Possible missing organizationId filter`);
               // Don't count as violation (just warning)
             }
           }
@@ -96,20 +98,20 @@ async function runPreCommit(): Promise<boolean> {
     }
     
     if (violations > 0) {
-      console.log(`\n❌ Found ${violations} critical violations in staged files`);
-      console.log(`\n💡 Fix violations before committing:`);
-      console.log(`   npm run guardrails fix --dry-run  # Preview fixes`);
-      console.log(`   npm run guardrails fix            # Apply fixes`);
-      console.log(`\n   Or bypass hook (NOT recommended): git commit --no-verify\n`);
+      logger.info(`\n❌ Found ${violations} critical violations in staged files`);
+      logger.info(`\n💡 Fix violations before committing:`);
+      logger.info(`   npm run guardrails fix --dry-run  # Preview fixes`);
+      logger.info(`   npm run guardrails fix            # Apply fixes`);
+      logger.info(`\n   Or bypass hook (NOT recommended): git commit --no-verify\n`);
       
       return false;
     }
     
-    console.log('✅ All pre-commit checks passed!\n');
+    logger.info('✅ All pre-commit checks passed!\n');
     return true;
     
   } catch (error: any) {
-    console.error('❌ Error running pre-commit hook:', error.message);
+    logger.error('❌ Error running pre-commit hook:', error.message);
     return false;
   }
 }

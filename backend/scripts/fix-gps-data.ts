@@ -164,4 +164,4 @@ async function verifyCorrection() {
 }
 
 // Ejecutar la corrección
-fixGPSData().catch(console.error);
+fixGPSData().catch((e) => logger.error(e));

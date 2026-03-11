@@ -29,7 +29,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /auth | auth.ts | (público: login, register, refresh); authenticate en verify, profile, logout, etc. | No (no requireOrg) |
 | /users | users.ts | authenticate, requireOrg | Sí |
 | /settings | settings.ts | authenticate, requireOrg | Sí |
-| /events | events.ts | authenticate | Sí (req.orgId en handler) |
+| /events | event.routes.ts | authenticate, requireOrg | Sí |
 | /eventos | gestorDeEventos.ts | authenticate | Ver archivo |
 | /mantenimientos | mantenimientos.ts | authenticate | Ver archivo |
 | /stability | stability.ts | authenticate, requireOrg | Sí |
@@ -39,7 +39,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /diagnostics | diagnostics.ts | (sin middleware global en archivo) | Ver archivo |
 | /devices | devices.ts | authenticate, requireOrg | Sí |
 | /dashboard | dashboard.ts | authenticate, requireOrg | Sí |
-| /executive-dashboard | executiveDashboard.ts | Ver archivo | Ver archivo |
+| /executive-dashboard | — | Eliminado 2026-03 (usaba req.query.organizationId sin validación) | — |
 | /automated-reports | automatedReports.ts | Ver archivo | Ver archivo |
 | /vehicles | vehicles.ts | authenticate, requireOrg | Sí |
 | /telemetry | telemetry.ts | authenticate | Sí (req.orgId en handler; sin requireOrg) |
@@ -51,7 +51,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /simple-reports | simpleReports.ts | Ver archivo | Ver archivo |
 | /uploads | uploads.ts | Ver archivo | Ver archivo |
 | /ingestion | ingestion.ts | authenticate, requireOrg | Sí |
-| /automatic-upload | automaticUpload.ts | authenticate | Ver archivo (org) |
+| /automatic-upload | automaticUpload.ts | authenticate, requireOrg | Sí |
 | /upload | upload.ts | authenticate, validateOrganization | Sí (validateOrganization = requireOrg) |
 | /upload-unified | upload-unified.ts | authenticate, requireOrg | Sí |
 | /ai | ai.ts | unifiedCacheMiddleware, (auth en archivo) | Ver archivo |
@@ -60,7 +60,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /admin | admin.ts | authenticate; requireRole(ADMIN) o adminOrManager (requireOrg+role) | Sí |
 | /debug | debug.ts | authenticate, requireOrg | Sí |
 | /observability | observability.ts | authenticate, requireOrg | Sí |
-| /sesion | sessionsUpload.ts | authenticate | Ver archivo |
+| /sesion | sessionsUpload.ts | authenticate, requireOrg | Sí |
 | /organization-processor | organizationProcessor.ts | Ver archivo | Ver archivo |
 | /organizations | organizations.ts | authenticate | No requireOrg (ADMIN lista orgs) |
 | /radar | radar.ts | authenticate | Ver archivo |
@@ -70,7 +70,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /geofences | geofences.ts | authenticate, requireOrg | Sí |
 | /geofence-alerts | geofence-alerts.ts | Ver archivo | Ver archivo |
 | /knowledge | knowledge.ts | authenticate, requireOrg | Sí |
-| /geocoding | geocoding.ts | Ver archivo | Ver archivo |
+| /geocoding | geocoding.ts | authenticate, requireOrg | Sí |
 | /park-kpi | parkKPI.ts | Ver archivo | Ver archivo |
 | /kpis | kpiRoutes.ts + kpisOperationalRoutes | authenticate, requireOrg | Sí |
 | /kpis-calculation | kpiCalculation.ts | unifiedCacheMiddleware, (auth en archivo) | Ver archivo |
@@ -81,7 +81,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /operations | operations.ts | authenticate, requireOrg | Sí |
 | /push-notifications | pushNotifications.ts | Ver archivo | Ver archivo |
 | /notifications | notificaciones.ts | authenticate, requireOrg (en index) | Sí |
-| /alert-escalation | alertEscalation.ts | authenticate | Ver archivo |
+| /alert-escalation | alertEscalation.ts | authenticate, requireOrg | Sí |
 | /pdf-export | pdfExport.ts | authenticate, organizationMiddleware | Ver archivo |
 | /word-export | wordExport.ts | authenticate | Ver archivo |
 | /formacion/reports | formacionReports.ts | authenticate, requireOrg | Sí |
@@ -104,7 +104,7 @@ Prefijo bajo `/api`. Todas las rutas están montadas en `backend/src/routes/inde
 | /evaluations | evaluations.ts | authenticate | Ver archivo |
 | /students | students.ts | Ver archivo | Ver archivo |
 
-**Rutas sin requireOrg (candidatas a revisión):** auth (intencional), telemetry (usa req.orgId pero no requireOrg), mapRoutes (solo authenticate), organizations (ADMIN lista orgs), radar, automaticUpload, sessionsUpload, alertEscalation, pdfExport (tiene organizationMiddleware), wordExport, zones (requireAuth + extractOrganizationId legacy), y otros marcados "Ver archivo".
+**Rutas sin requireOrg (candidatas a revisión):** auth (intencional), telemetry (usa req.orgId; tiene requireOrg en telemetry.ts), mapRoutes (authenticate, requireOrg por ruta), organizations (ADMIN lista orgs). **Actualizado 2026-03-11:** automaticUpload, sessionsUpload, geocoding, alertEscalation ya tienen requireOrg. executive-dashboard eliminado.
 
 ---
 

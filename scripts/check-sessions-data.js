@@ -4,11 +4,12 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function checkSessionsData() {
     try {
-        console.log('🔍 Verificando datos de sesiones disponibles...');
+        logger.info('🔍 Verificando datos de sesiones disponibles...');
 
         // Verificar organizaciones disponibles
         const organizations = await prisma.organization.findMany({
@@ -18,29 +19,29 @@ async function checkSessionsData() {
             }
         });
 
-        console.log('📋 Organizaciones disponibles:');
+        logger.info('📋 Organizaciones disponibles:');
         organizations.forEach(org => {
-            console.log(`  - ${org.name} (ID: ${org.id})`);
+            logger.info(`  - ${org.name} (ID: ${org.id})`);
         });
 
         // Usar la primera organización (asumiendo que es la de prueba)
         const orgId = organizations[0]?.id;
         if (!orgId) {
-            console.log('❌ No hay organizaciones disponibles');
+            logger.info('❌ No hay organizaciones disponibles');
             return;
         }
 
-        console.log(`\n🔍 Usando organización: ${organizations[0].name} (${orgId})`);
+        logger.info(`\n🔍 Usando organización: ${organizations[0].name} (${orgId})`);
 
         // Contar sesiones totales
         const totalSessions = await prisma.session.count({
             where: { Vehicle: { organizationId: orgId } }
         });
 
-        console.log(`📊 Total de sesiones en la organización: ${totalSessions}`);
+        logger.info(`📊 Total de sesiones en la organización: ${totalSessions}`);
 
         if (totalSessions === 0) {
-            console.log('❌ No hay sesiones disponibles en la base de datos');
+            logger.info('❌ No hay sesiones disponibles en la base de datos');
             return;
         }
 
@@ -51,9 +52,9 @@ async function checkSessionsData() {
             _max: { startTime: true }
         });
 
-        console.log(`📅 Rango de fechas de sesiones:`);
-        console.log(`  - Desde: ${dateRange._min.startTime}`);
-        console.log(`  - Hasta: ${dateRange._max.startTime}`);
+        logger.info(`📅 Rango de fechas de sesiones:`);
+        logger.info(`  - Desde: ${dateRange._min.startTime}`);
+        logger.info(`  - Hasta: ${dateRange._max.startTime}`);
 
         // Verificar sesiones para la fecha específica (2025-12-07)
         const targetDate = new Date('2025-12-07T00:00:00');
@@ -78,19 +79,19 @@ async function checkSessionsData() {
             }
         });
 
-        console.log(`\n📅 Sesiones para 2025-12-07:`);
-        console.log(`  - Cantidad: ${sessionsOnDate.length}`);
+        logger.info(`\n📅 Sesiones para 2025-12-07:`);
+        logger.info(`  - Cantidad: ${sessionsOnDate.length}`);
 
         if (sessionsOnDate.length > 0) {
-            console.log('  - Detalles:');
+            logger.info('  - Detalles:');
             sessionsOnDate.forEach(session => {
-                console.log(`    * ${session.Vehicle.name} (${session.Vehicle.identifier}): ${session.startTime} - ${session.endTime || 'En progreso'}`);
+                logger.info(`    * ${session.Vehicle.name} (${session.Vehicle.identifier}): ${session.startTime} - ${session.endTime || 'En progreso'}`);
             });
         } else {
-            console.log('  - No hay sesiones para esta fecha');
+            logger.info('  - No hay sesiones para esta fecha');
 
             // Verificar si hay sesiones cercanas a esta fecha
-            console.log('\n🔍 Buscando sesiones en fechas cercanas...');
+            logger.info('\n🔍 Buscando sesiones en fechas cercanas...');
 
             const nearbySessions = await prisma.session.findMany({
                 where: {
@@ -113,13 +114,13 @@ async function checkSessionsData() {
             });
 
             if (nearbySessions.length > 0) {
-                console.log('📅 Sesiones en diciembre 2025:');
+                logger.info('📅 Sesiones en diciembre 2025:');
                 nearbySessions.forEach(session => {
                     const date = session.startTime.toISOString().split('T')[0];
-                    console.log(`  - ${date}: ${session.Vehicle.name} (${session.Vehicle.identifier})`);
+                    logger.info(`  - ${date}: ${session.Vehicle.name} (${session.Vehicle.identifier})`);
                 });
             } else {
-                console.log('❌ No hay sesiones en diciembre 2025');
+                logger.info('❌ No hay sesiones en diciembre 2025');
             }
         }
 
@@ -136,13 +137,13 @@ async function checkSessionsData() {
             }
         });
 
-        console.log(`\n🚗 Vehículos disponibles (${vehicles.length}):`);
+        logger.info(`\n🚗 Vehículos disponibles (${vehicles.length}):`);
         vehicles.forEach(vehicle => {
-            console.log(`  - ${vehicle.name} (${vehicle.identifier}): ${vehicle._count.Session} sesiones`);
+            logger.info(`  - ${vehicle.name} (${vehicle.identifier}): ${vehicle._count.Session} sesiones`);
         });
 
     } catch (error) {
-        console.error('❌ Error al verificar datos:', error);
+        logger.error('❌ Error al verificar datos:', error);
     } finally {
         await prisma.$disconnect();
     }

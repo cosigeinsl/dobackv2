@@ -8,6 +8,7 @@
 import { parseStabilityFile } from '../../utils/sessionParsers';
 import * as fs from 'fs';
 import * as path from 'path';
+import { logger } from '../../utils/logger';
 
 function normalizeSi(rawSi: any): number {
     if (rawSi === null || rawSi === undefined) return 0;
@@ -48,13 +49,13 @@ function normalizeSi(rawSi: any): number {
             throw new Error(`No se encontró carpeta de estabilidad. Buscado en: ${possiblePaths.join(', ')}`);
         }
         
-        console.log(`\n🔍 Analizando distribución de SI en archivos de estabilidad\n`);
+        logger.info(`\n🔍 Analizando distribución de SI en archivos de estabilidad\n`);
         
         const files = fs.readdirSync(basePath)
             .filter(f => f.endsWith('.txt') && f.includes(vehicleId.toUpperCase()))
             .slice(0, 5); // Analizar primeros 5 archivos
         
-        console.log(`📁 Analizando ${files.length} archivos...\n`);
+        logger.info(`📁 Analizando ${files.length} archivos...\n`);
         
         let totalMeasurements = 0;
         const siValues: number[] = [];
@@ -67,14 +68,14 @@ function normalizeSi(rawSi: any): number {
         
         for (const fileName of files) {
             const filePath = path.join(basePath, fileName);
-            console.log(`📄 Procesando: ${fileName}`);
+            logger.info(`📄 Procesando: ${fileName}`);
             
             try {
                 const buffer = fs.readFileSync(filePath);
                 const descartes: any = { ESTABILIDAD: [] };
                 const stabilityData = parseStabilityFile(buffer, descartes);
                 
-                console.log(`   ✅ ${stabilityData.length} mediciones parseadas`);
+                logger.info(`   ✅ ${stabilityData.length} mediciones parseadas`);
                 
                 for (const measurement of stabilityData) {
                     const rawSi = measurement.si;
@@ -94,13 +95,13 @@ function normalizeSi(rawSi: any): number {
                     }
                 }
             } catch (error: any) {
-                console.error(`   ❌ Error procesando ${fileName}:`, error.message);
+                logger.error(`   ❌ Error procesando ${fileName}:`, error.message);
             }
         }
         
-        console.log(`\n📊 ESTADÍSTICAS GENERALES:`);
-        console.log(`   Total de mediciones: ${totalMeasurements}`);
-        console.log(`   Total de valores de SI: ${siValues.length}`);
+        logger.info(`\n📊 ESTADÍSTICAS GENERALES:`);
+        logger.info(`   Total de mediciones: ${totalMeasurements}`);
+        logger.info(`   Total de valores de SI: ${siValues.length}`);
         
         if (siValues.length > 0) {
             // Calcular estadísticas sin usar spread operator para evitar stack overflow
@@ -132,19 +133,19 @@ function normalizeSi(rawSi: any): number {
             const p25 = sortedSi[Math.floor(sortedSi.length * 0.25)];
             const p75 = sortedSi[Math.floor(sortedSi.length * 0.75)];
             
-            console.log(`\n   Mínimo: ${minSi.toFixed(6)}`);
-            console.log(`   Máximo: ${maxSi.toFixed(6)}`);
-            console.log(`   Promedio: ${avgSi.toFixed(6)}`);
-            console.log(`   Mediana: ${medianSi.toFixed(6)}`);
-            console.log(`   Percentil 25: ${p25.toFixed(6)}`);
-            console.log(`   Percentil 75: ${p75.toFixed(6)}`);
+            logger.info(`\n   Mínimo: ${minSi.toFixed(6)}`);
+            logger.info(`   Máximo: ${maxSi.toFixed(6)}`);
+            logger.info(`   Promedio: ${avgSi.toFixed(6)}`);
+            logger.info(`   Mediana: ${medianSi.toFixed(6)}`);
+            logger.info(`   Percentil 25: ${p25.toFixed(6)}`);
+            logger.info(`   Percentil 75: ${p75.toFixed(6)}`);
         }
         
-        console.log(`\n📊 DISTRIBUCIÓN POR CATEGORÍA:`);
-        console.log(`   Graves (SI < 0.20): ${siByCategory.grave.length} (${((siByCategory.grave.length / totalMeasurements) * 100).toFixed(2)}%)`);
-        console.log(`   Moderadas (0.20 ≤ SI < 0.35): ${siByCategory.moderada.length} (${((siByCategory.moderada.length / totalMeasurements) * 100).toFixed(2)}%)`);
-        console.log(`   Leves (0.35 ≤ SI < 0.50): ${siByCategory.leve.length} (${((siByCategory.leve.length / totalMeasurements) * 100).toFixed(2)}%)`);
-        console.log(`   No eventos (SI ≥ 0.50): ${siByCategory.noEvento.length} (${((siByCategory.noEvento.length / totalMeasurements) * 100).toFixed(2)}%)`);
+        logger.info(`\n📊 DISTRIBUCIÓN POR CATEGORÍA:`);
+        logger.info(`   Graves (SI < 0.20): ${siByCategory.grave.length} (${((siByCategory.grave.length / totalMeasurements) * 100).toFixed(2)}%)`);
+        logger.info(`   Moderadas (0.20 ≤ SI < 0.35): ${siByCategory.moderada.length} (${((siByCategory.moderada.length / totalMeasurements) * 100).toFixed(2)}%)`);
+        logger.info(`   Leves (0.35 ≤ SI < 0.50): ${siByCategory.leve.length} (${((siByCategory.leve.length / totalMeasurements) * 100).toFixed(2)}%)`);
+        logger.info(`   No eventos (SI ≥ 0.50): ${siByCategory.noEvento.length} (${((siByCategory.noEvento.length / totalMeasurements) * 100).toFixed(2)}%)`);
         
         if (siByCategory.grave.length > 0) {
             let minGrave = siByCategory.grave[0];
@@ -157,15 +158,15 @@ function normalizeSi(rawSi: any): number {
             }
             const avgGrave = sumGrave / siByCategory.grave.length;
             
-            console.log(`\n   📊 Estadísticas GRAVES:`);
-            console.log(`      Mínimo: ${minGrave.toFixed(6)}`);
-            console.log(`      Máximo: ${maxGrave.toFixed(6)}`);
-            console.log(`      Promedio: ${avgGrave.toFixed(6)}`);
+            logger.info(`\n   📊 Estadísticas GRAVES:`);
+            logger.info(`      Mínimo: ${minGrave.toFixed(6)}`);
+            logger.info(`      Máximo: ${maxGrave.toFixed(6)}`);
+            logger.info(`      Promedio: ${avgGrave.toFixed(6)}`);
             
             // Mostrar primeros 10 valores graves
-            console.log(`\n   📋 Primeros 10 valores GRAVES:`);
+            logger.info(`\n   📋 Primeros 10 valores GRAVES:`);
             siByCategory.grave.slice(0, 10).forEach((si, idx) => {
-                console.log(`      ${idx + 1}. ${si.toFixed(6)}`);
+                logger.info(`      ${idx + 1}. ${si.toFixed(6)}`);
             });
         }
         
@@ -180,10 +181,10 @@ function normalizeSi(rawSi: any): number {
             }
             const avgMod = sumMod / siByCategory.moderada.length;
             
-            console.log(`\n   📊 Estadísticas MODERADAS:`);
-            console.log(`      Mínimo: ${minMod.toFixed(6)}`);
-            console.log(`      Máximo: ${maxMod.toFixed(6)}`);
-            console.log(`      Promedio: ${avgMod.toFixed(6)}`);
+            logger.info(`\n   📊 Estadísticas MODERADAS:`);
+            logger.info(`      Mínimo: ${minMod.toFixed(6)}`);
+            logger.info(`      Máximo: ${maxMod.toFixed(6)}`);
+            logger.info(`      Promedio: ${avgMod.toFixed(6)}`);
         }
         
         if (siByCategory.leve.length > 0) {
@@ -197,14 +198,14 @@ function normalizeSi(rawSi: any): number {
             }
             const avgLeve = sumLeve / siByCategory.leve.length;
             
-            console.log(`\n   📊 Estadísticas LEVES:`);
-            console.log(`      Mínimo: ${minLeve.toFixed(6)}`);
-            console.log(`      Máximo: ${maxLeve.toFixed(6)}`);
-            console.log(`      Promedio: ${avgLeve.toFixed(6)}`);
+            logger.info(`\n   📊 Estadísticas LEVES:`);
+            logger.info(`      Mínimo: ${minLeve.toFixed(6)}`);
+            logger.info(`      Máximo: ${maxLeve.toFixed(6)}`);
+            logger.info(`      Promedio: ${avgLeve.toFixed(6)}`);
         }
         
         // Histograma de distribución
-        console.log(`\n📊 HISTOGRAMA DE DISTRIBUCIÓN (10 bins):`);
+        logger.info(`\n📊 HISTOGRAMA DE DISTRIBUCIÓN (10 bins):`);
         const bins = 10;
         const binSize = 1.0 / bins;
         const histogram: number[] = new Array(bins).fill(0);
@@ -220,13 +221,13 @@ function normalizeSi(rawSi: any): number {
             const count = histogram[i];
             const percentage = ((count / siValues.length) * 100).toFixed(2);
             const bar = '█'.repeat(Math.floor((count / siValues.length) * 50));
-            console.log(`   [${binStart} - ${binEnd}): ${count.toString().padStart(6)} (${percentage.padStart(5)}%) ${bar}`);
+            logger.info(`   [${binStart} - ${binEnd}): ${count.toString().padStart(6)} (${percentage.padStart(5)}%) ${bar}`);
         }
         
         process.exit(0);
     } catch (error: any) {
-        console.error('❌ Error:', error);
-        console.error(error.stack);
+        logger.error('❌ Error:', error);
+        logger.error(error.stack);
         process.exit(1);
     }
 })();

@@ -6,6 +6,7 @@
 import { PrismaClient } from '@prisma/client';
 import { dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -13,10 +14,10 @@ const __dirname = dirname(__filename);
 const prisma = new PrismaClient();
 
 async function findSessionRanges(vehicleIdentifiers: string[], organizationId: string) {
-    console.log('🔍 Buscando rangos de sesiones...\n');
+    logger.info('🔍 Buscando rangos de sesiones...\n');
 
     for (const vehicleIdentifier of vehicleIdentifiers) {
-        console.log(`\n🚗 Vehículo: ${vehicleIdentifier.toUpperCase()}`);
+        logger.info(`\n🚗 Vehículo: ${vehicleIdentifier.toUpperCase()}`);
 
         // Buscar el vehículo por identifier (case-insensitive)
         const vehicle = await prisma.vehicle.findFirst({
@@ -33,7 +34,7 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
         });
 
         if (!vehicle) {
-            console.log('  ❌ Vehículo no encontrado en BBDD');
+            logger.info('  ❌ Vehículo no encontrado en BBDD');
             continue;
         }
 
@@ -67,12 +68,12 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
         });
 
         if (!firstSession || !lastSession) {
-            console.log('  ❌ No hay sesiones para este vehículo');
+            logger.info('  ❌ No hay sesiones para este vehículo');
             continue;
         }
 
-        console.log(`  📅 Primera sesión: ${firstSession.startTime.toISOString().split('T')[0]}`);
-        console.log(`  📅 Última sesión: ${lastSession.startTime.toISOString().split('T')[0]}`);
+        logger.info(`  📅 Primera sesión: ${firstSession.startTime.toISOString().split('T')[0]}`);
+        logger.info(`  📅 Última sesión: ${lastSession.startTime.toISOString().split('T')[0]}`);
 
         // Contar sesiones por mes
         const sessions = await prisma.session.findMany({
@@ -89,7 +90,7 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
             }
         });
 
-        console.log(`  📊 Total sesiones: ${sessions.length}`);
+        logger.info(`  📊 Total sesiones: ${sessions.length}`);
 
         // Agrupar por mes
         const byMonth = new Map<string, number>();
@@ -98,9 +99,9 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
             byMonth.set(monthKey, (byMonth.get(monthKey) || 0) + 1);
         }
 
-        console.log(`  📈 Sesiones por mes:`);
+        logger.info(`  📈 Sesiones por mes:`);
         for (const [month, count] of Array.from(byMonth.entries()).sort()) {
-            console.log(`     ${month}: ${count} sesiones`);
+            logger.info(`     ${month}: ${count} sesiones`);
         }
 
         // Contar eventos por mes
@@ -120,12 +121,12 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
         }
 
         if (events.length > 0) {
-            console.log(`  🎯 Eventos por mes:`);
+            logger.info(`  🎯 Eventos por mes:`);
             for (const [month, count] of Array.from(eventsByMonth.entries()).sort()) {
-                console.log(`     ${month}: ${count} eventos`);
+                logger.info(`     ${month}: ${count} eventos`);
             }
         } else {
-            console.log(`  🎯 Eventos: 0`);
+            logger.info(`  🎯 Eventos: 0`);
         }
 
         // Recomendar mejor mes
@@ -139,7 +140,7 @@ async function findSessionRanges(vehicleIdentifiers: string[], organizationId: s
         }
 
         if (bestMonth) {
-            console.log(`  ✅ Mejor mes para validación: ${bestMonth} (${maxSessions} sesiones)`);
+            logger.info(`  ✅ Mejor mes para validación: ${bestMonth} (${maxSessions} sesiones)`);
         }
     }
 }
@@ -149,19 +150,19 @@ async function main() {
         const vehicleIds = process.argv[2]?.split(',') || ['doback023', 'doback027', 'doback028'];
         const organizationId = process.argv[3] || 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
-        console.log('🚀 Buscando rangos de sesiones...\n');
-        console.log(`Vehículos: ${vehicleIds.join(', ')}`);
-        console.log(`Organization ID: ${organizationId}\n`);
+        logger.info('🚀 Buscando rangos de sesiones...\n');
+        logger.info(`Vehículos: ${vehicleIds.join(', ')}`);
+        logger.info(`Organization ID: ${organizationId}\n`);
 
         await findSessionRanges(vehicleIds, organizationId);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();
     }
 }
 
-main().catch(console.error);
+main().catch((err) => logger.error(err));
 

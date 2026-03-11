@@ -4,17 +4,18 @@
  * Ejecutar: node scripts/verificar-redis-bullmq.js
  */
 
+const { logger } = require('./utils/logger');
 const Redis = require('ioredis');
 const { Queue } = require('bullmq');
 
-console.log('🔍 Verificando configuración de Redis y BullMQ...\n');
+logger.info('🔍 Verificando configuración de Redis y BullMQ...\n');
 
 const REDIS_URL = process.env.REDIS_URL || 'redis://localhost:6379';
 
 // ============================================
 // 1. VERIFICAR CONEXIÓN REDIS BÁSICA
 // ============================================
-console.log('1️⃣ Verificando conexión Redis básica...');
+logger.info('1️⃣ Verificando conexión Redis básica...');
 
 const redis = new Redis(REDIS_URL, {
     maxRetriesPerRequest: null,
@@ -35,15 +36,15 @@ redis.on('ready', () => {
 redis.ping()
     .then((result) => {
         if (result === 'PONG') {
-            console.log('   ✅ Redis conectado correctamente');
-            console.log('   ✅ PING exitoso\n');
+            logger.info('   ✅ Redis conectado correctamente');
+            logger.info('   ✅ PING exitoso\n');
         } else {
-            console.log('   ❌ PING falló:', result);
+            logger.info('   ❌ PING falló:', result);
         }
     })
     .catch((error) => {
-        console.log('   ❌ Error conectando a Redis:', error.message);
-        console.log('   💡 Verifica que Memurai esté corriendo\n');
+        logger.info('   ❌ Error conectando a Redis:', error.message);
+        logger.info('   💡 Verifica que Memurai esté corriendo\n');
     });
 
 // ============================================
@@ -51,50 +52,50 @@ redis.ping()
 // ============================================
 setTimeout(async () => {
     if (!redisOk) {
-        console.log('2️⃣ Saltando verificación de operaciones (Redis no conectado)\n');
+        logger.info('2️⃣ Saltando verificación de operaciones (Redis no conectado)\n');
         await verificarBullMQ();
         process.exit(1);
         return;
     }
 
-    console.log('2️⃣ Verificando operaciones Redis...');
+    logger.info('2️⃣ Verificando operaciones Redis...');
 
     try {
         // SET
         await redis.set('test:verificacion', 'ok', 'EX', 10);
-        console.log('   ✅ SET funcionando');
+        logger.info('   ✅ SET funcionando');
 
         // GET
         const value = await redis.get('test:verificacion');
         if (value === 'ok') {
-            console.log('   ✅ GET funcionando');
+            logger.info('   ✅ GET funcionando');
         } else {
-            console.log('   ❌ GET falló:', value);
+            logger.info('   ❌ GET falló:', value);
         }
 
         // DEL
         await redis.del('test:verificacion');
-        console.log('   ✅ DEL funcionando');
+        logger.info('   ✅ DEL funcionando');
 
         // KEYS
         const keys = await redis.keys('test:*');
-        console.log('   ✅ KEYS funcionando');
+        logger.info('   ✅ KEYS funcionando');
 
         // EXISTS
         const exists = await redis.exists('test:verificacion');
-        console.log('   ✅ EXISTS funcionando');
+        logger.info('   ✅ EXISTS funcionando');
 
         // TTL
         await redis.set('test:ttl', 'value', 'EX', 60);
         const ttl = await redis.ttl('test:ttl');
         if (ttl > 0) {
-            console.log('   ✅ TTL funcionando');
+            logger.info('   ✅ TTL funcionando');
         }
         await redis.del('test:ttl');
 
-        console.log('   ✅ Todas las operaciones Redis funcionan correctamente\n');
+        logger.info('   ✅ Todas las operaciones Redis funcionan correctamente\n');
     } catch (error) {
-        console.log('   ❌ Error en operaciones Redis:', error.message, '\n');
+        logger.info('   ❌ Error en operaciones Redis:', error.message, '\n');
     }
 
     await verificarBullMQ();
@@ -104,7 +105,7 @@ setTimeout(async () => {
 // 3. VERIFICAR BULLMQ
 // ============================================
 async function verificarBullMQ() {
-    console.log('3️⃣ Verificando BullMQ...');
+    logger.info('3️⃣ Verificando BullMQ...');
 
     try {
         const connection = new Redis(REDIS_URL, {
@@ -118,7 +119,7 @@ async function verificarBullMQ() {
         });
 
         await connection.connect();
-        console.log('   ✅ Conexión BullMQ establecida');
+        logger.info('   ✅ Conexión BullMQ establecida');
 
         const queue = new Queue('reports', { connection });
 
@@ -131,29 +132,29 @@ async function verificarBullMQ() {
             queue.getDelayedCount()
         ]);
 
-        console.log('   ✅ Cola de reportes accesible');
-        console.log('   📊 Estadísticas de cola:');
-        console.log(`      - Waiting: ${waiting}`);
-        console.log(`      - Active: ${active}`);
-        console.log(`      - Completed: ${completed}`);
-        console.log(`      - Failed: ${failed}`);
-        console.log(`      - Delayed: ${delayed}`);
+        logger.info('   ✅ Cola de reportes accesible');
+        logger.info('   📊 Estadísticas de cola:');
+        logger.info(`      - Waiting: ${waiting}`);
+        logger.info(`      - Active: ${active}`);
+        logger.info(`      - Completed: ${completed}`);
+        logger.info(`      - Failed: ${failed}`);
+        logger.info(`      - Delayed: ${delayed}`);
 
         // Probar añadir trabajo de prueba
         const testJob = await queue.add('test-job', { test: true }, {
             removeOnComplete: true,
             removeOnFail: true
         });
-        console.log('   ✅ Trabajo de prueba añadido:', testJob.id);
+        logger.info('   ✅ Trabajo de prueba añadido:', testJob.id);
 
         // Eliminar trabajo de prueba (puede fallar si está siendo procesado, es normal)
         try {
             await testJob.remove();
-            console.log('   ✅ Trabajo de prueba eliminado');
+            logger.info('   ✅ Trabajo de prueba eliminado');
         } catch (error) {
             // Es normal si el trabajo está siendo procesado por otro worker
             if (error.message.includes('locked')) {
-                console.log('   ⚠️  Trabajo bloqueado (normal si hay workers activos)');
+                logger.info('   ⚠️  Trabajo bloqueado (normal si hay workers activos)');
             } else {
                 throw error;
             }
@@ -162,16 +163,16 @@ async function verificarBullMQ() {
         await queue.close();
         await connection.quit();
 
-        console.log('   ✅ BullMQ funcionando correctamente\n');
+        logger.info('   ✅ BullMQ funcionando correctamente\n');
     } catch (error) {
-        console.log('   ❌ Error verificando BullMQ:', error.message);
-        console.log('   💡 Verifica que Redis esté disponible\n');
+        logger.info('   ❌ Error verificando BullMQ:', error.message);
+        logger.info('   💡 Verifica que Redis esté disponible\n');
     }
 
     // ============================================
     // 4. VERIFICAR CONFIGURACIÓN
     // ============================================
-    console.log('4️⃣ Verificando configuración...');
+    logger.info('4️⃣ Verificando configuración...');
 
     const config = {
         REDIS_URL: process.env.REDIS_URL || 'redis://localhost:6379',
@@ -179,37 +180,37 @@ async function verificarBullMQ() {
         REDIS_TTL_DEFAULT: process.env.REDIS_TTL_DEFAULT || '300'
     };
 
-    console.log('   📋 Variables de entorno:');
-    console.log(`      - REDIS_URL: ${config.REDIS_URL}`);
-    console.log(`      - REDIS_ENABLED: ${config.REDIS_ENABLED}`);
-    console.log(`      - REDIS_TTL_DEFAULT: ${config.REDIS_TTL_DEFAULT} segundos`);
+    logger.info('   📋 Variables de entorno:');
+    logger.info(`      - REDIS_URL: ${config.REDIS_URL}`);
+    logger.info(`      - REDIS_ENABLED: ${config.REDIS_ENABLED}`);
+    logger.info(`      - REDIS_TTL_DEFAULT: ${config.REDIS_TTL_DEFAULT} segundos`);
 
     if (config.REDIS_ENABLED === 'true') {
-        console.log('   ✅ Redis habilitado en configuración');
+        logger.info('   ✅ Redis habilitado en configuración');
     } else {
-        console.log('   ⚠️ Redis deshabilitado en configuración');
+        logger.info('   ⚠️ Redis deshabilitado en configuración');
     }
 
-    console.log('\n');
+    logger.info('\n');
 
     // ============================================
     // RESUMEN
     // ============================================
-    console.log('📊 RESUMEN:');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('📊 RESUMEN:');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
     if (redisOk) {
-        console.log('✅ Redis: Funcionando correctamente');
-        console.log('✅ BullMQ: Funcionando correctamente');
-        console.log('✅ Configuración: Correcta');
-        console.log('\n🎉 ¡Todo está configurado y funcionando correctamente!');
+        logger.info('✅ Redis: Funcionando correctamente');
+        logger.info('✅ BullMQ: Funcionando correctamente');
+        logger.info('✅ Configuración: Correcta');
+        logger.info('\n🎉 ¡Todo está configurado y funcionando correctamente!');
         process.exit(0);
     } else {
-        console.log('❌ Redis: No conectado');
-        console.log('❌ BullMQ: No disponible');
-        console.log('\n⚠️  Verifica que Memurai esté corriendo');
-        console.log('   - Windows: Verifica en Services (services.msc)');
-        console.log('   - O ejecuta: Get-Service | Where-Object { $_.Name -like "*memurai*" }');
+        logger.info('❌ Redis: No conectado');
+        logger.info('❌ BullMQ: No disponible');
+        logger.info('\n⚠️  Verifica que Memurai esté corriendo');
+        logger.info('   - Windows: Verifica en Services (services.msc)');
+        logger.info('   - O ejecuta: Get-Service | Where-Object { $_.Name -like "*memurai*" }');
         process.exit(1);
     }
 }

@@ -1,8 +1,9 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarUsuarios() {
-    console.log('\n🔍 VERIFICANDO USUARIOS EN BD\n');
+    logger.info('\n🔍 VERIFICANDO USUARIOS EN BD\n');
     
     const usuarios = await prisma.user.findMany({
         select: {
@@ -13,14 +14,14 @@ async function verificarUsuarios() {
         }
     });
     
-    console.log(`Total usuarios: ${usuarios.length}\n`);
+    logger.info(`Total usuarios: ${usuarios.length}\n`);
     
     usuarios.forEach((u, i) => {
-        console.log(`${i + 1}. ${u.email}`);
-        console.log(`   Nombre: ${u.name}`);
-        console.log(`   Rol: ${u.role}`);
-        console.log(`   Org: ${u.organizationId}`);
-        console.log('');
+        logger.info(`${i + 1}. ${u.email}`);
+        logger.info(`   Nombre: ${u.name}`);
+        logger.info(`   Rol: ${u.role}`);
+        logger.info(`   Org: ${u.organizationId}`);
+        logger.info('');
     });
     
     await prisma.$disconnect();

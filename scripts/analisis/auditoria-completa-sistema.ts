@@ -10,20 +10,21 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function auditoriaCompleta() {
-    console.log('\n🔍 AUDITORÍA COMPLETA DEL SISTEMA\n');
-    console.log('='.repeat(80));
+    logger.info('\n🔍 AUDITORÍA COMPLETA DEL SISTEMA\n');
+    logger.info('='.repeat(80));
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a la base de datos\n');
+        logger.info('✅ Conectado a la base de datos\n');
 
         // ============================================
         // 1. VERIFICAR ARCHIVOS REALES
         // ============================================
-        console.log('📁 1. VERIFICANDO ARCHIVOS REALES (doback028)...\n');
+        logger.info('📁 1. VERIFICANDO ARCHIVOS REALES (doback028)...\n');
 
         const basePath = path.join(process.cwd(), 'backend', 'data', 'datosDoback', 'CMadrid', 'doback028');
         
@@ -37,31 +38,31 @@ async function auditoriaCompleta() {
             ? fs.readdirSync(path.join(basePath, 'ROTATIVO'))
             : [];
 
-        console.log(`   Archivos ESTABILIDAD: ${archivosEstabilidad.length}`);
+        logger.info(`   Archivos ESTABILIDAD: ${archivosEstabilidad.length}`);
         archivosEstabilidad.forEach(archivo => {
             const filePath = path.join(basePath, 'estabilidad', archivo);
             const stats = fs.statSync(filePath);
-            console.log(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
+            logger.info(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
         });
 
-        console.log(`\n   Archivos GPS: ${archivosGPS.length}`);
+        logger.info(`\n   Archivos GPS: ${archivosGPS.length}`);
         archivosGPS.forEach(archivo => {
             const filePath = path.join(basePath, 'GPS', archivo);
             const stats = fs.statSync(filePath);
-            console.log(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
+            logger.info(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
         });
 
-        console.log(`\n   Archivos ROTATIVO: ${archivosRotativo.length}`);
+        logger.info(`\n   Archivos ROTATIVO: ${archivosRotativo.length}`);
         archivosRotativo.forEach(archivo => {
             const filePath = path.join(basePath, 'ROTATIVO', archivo);
             const stats = fs.statSync(filePath);
-            console.log(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
+            logger.info(`      - ${archivo} (${(stats.size / 1024 / 1024).toFixed(2)} MB)`);
         });
 
         // ============================================
         // 2. VERIFICAR SESIONES EN BD
         // ============================================
-        console.log('\n📊 2. VERIFICANDO SESIONES EN BASE DE DATOS...\n');
+        logger.info('\n📊 2. VERIFICANDO SESIONES EN BASE DE DATOS...\n');
 
         // Fechas objetivo
         const fechaInicio = new Date('2025-12-07T00:00:00.000Z');
@@ -89,18 +90,18 @@ async function auditoriaCompleta() {
         let sesiones: any[] = [];
 
         if (!vehiculo) {
-            console.log('   ⚠️ No se encontró vehículo DOBACK028');
-            console.log('   Buscando todos los vehículos disponibles...');
+            logger.info('   ⚠️ No se encontró vehículo DOBACK028');
+            logger.info('   Buscando todos los vehículos disponibles...');
             const todosVehiculos = await prisma.vehicle.findMany({
                 take: 5,
                 select: { id: true, name: true }
             });
-            console.log(`   Vehículos encontrados: ${todosVehiculos.length}`);
+            logger.info(`   Vehículos encontrados: ${todosVehiculos.length}`);
             todosVehiculos.forEach(v => {
-                console.log(`      - ${v.name} (${v.id.substring(0, 8)}...)`);
+                logger.info(`      - ${v.name} (${v.id.substring(0, 8)}...)`);
             });
         } else {
-            console.log(`   ✅ Vehículo encontrado: ${vehiculo.name} (${vehiculo.id})`);
+            logger.info(`   ✅ Vehículo encontrado: ${vehiculo.name} (${vehiculo.id})`);
 
             // Buscar sesiones del 2025-12-07
             sesiones = await prisma.session.findMany({
@@ -114,7 +115,7 @@ async function auditoriaCompleta() {
                 orderBy: { startTime: 'asc' }
             });
 
-            console.log(`\n   Sesiones encontradas: ${sesiones.length}`);
+            logger.info(`\n   Sesiones encontradas: ${sesiones.length}`);
 
             for (let idx = 0; idx < sesiones.length; idx++) {
                 const sesion = sesiones[idx];
@@ -134,21 +135,21 @@ async function auditoriaCompleta() {
                     where: { sessionId: sesion.id }
                 });
 
-                console.log(`\n   Sesión ${idx + 1}: ${sesion.id.substring(0, 8)}...`);
-                console.log(`      Inicio: ${sesion.startTime.toISOString()}`);
-                console.log(`      Fin: ${sesion.endTime?.toISOString() || 'N/A'}`);
-                console.log(`      Mediciones estabilidad: ${estabilidadCount}`);
-                console.log(`      Mediciones GPS: ${gpsCount}`);
-                console.log(`      Segmentos operacionales: ${segmentosCount}`);
-                console.log(`      Eventos de estabilidad: ${eventosCount}`);
-                console.log(`      Violaciones de velocidad: ${violacionesCount}`);
+                logger.info(`\n   Sesión ${idx + 1}: ${sesion.id.substring(0, 8)}...`);
+                logger.info(`      Inicio: ${sesion.startTime.toISOString()}`);
+                logger.info(`      Fin: ${sesion.endTime?.toISOString() || 'N/A'}`);
+                logger.info(`      Mediciones estabilidad: ${estabilidadCount}`);
+                logger.info(`      Mediciones GPS: ${gpsCount}`);
+                logger.info(`      Segmentos operacionales: ${segmentosCount}`);
+                logger.info(`      Eventos de estabilidad: ${eventosCount}`);
+                logger.info(`      Violaciones de velocidad: ${violacionesCount}`);
             }
         }
 
         // ============================================
         // 3. VERIFICAR EVENTOS DE ESTABILIDAD
         // ============================================
-        console.log('\n📊 3. VERIFICANDO EVENTOS DE ESTABILIDAD...\n');
+        logger.info('\n📊 3. VERIFICANDO EVENTOS DE ESTABILIDAD...\n');
 
         const totalEventos = await prisma.stability_events.count();
         const eventosFecha = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -158,8 +159,8 @@ async function auditoriaCompleta() {
         `;
         const eventosFechaCount = Number(eventosFecha[0]?.count || 0);
 
-        console.log(`   Total eventos en BD: ${totalEventos}`);
-        console.log(`   Eventos del 2025-12-07: ${eventosFechaCount}`);
+        logger.info(`   Total eventos en BD: ${totalEventos}`);
+        logger.info(`   Eventos del 2025-12-07: ${eventosFechaCount}`);
 
         // Verificar distribución por severidad (usando DATE para evitar problemas de zona horaria)
         const porSeveridad = await prisma.$queryRaw<Array<{ severity: string; count: bigint }>>`
@@ -170,9 +171,9 @@ async function auditoriaCompleta() {
             ORDER BY count DESC
         `;
 
-        console.log(`\n   Distribución por severidad (2025-12-07):`);
+        logger.info(`\n   Distribución por severidad (2025-12-07):`);
         porSeveridad.forEach(sev => {
-            console.log(`      ${sev.severity || 'NULL'}: ${sev.count} eventos`);
+            logger.info(`      ${sev.severity || 'NULL'}: ${sev.count} eventos`);
         });
 
         // Verificar eventos con GPS (usando DATE)
@@ -188,13 +189,13 @@ async function auditoriaCompleta() {
         const eventosConGPS = Number(eventosConGPSRaw[0]?.count || 0);
 
         const eventosSinGPS = eventosFechaCount - eventosConGPS;
-        console.log(`\n   Eventos con GPS: ${eventosConGPS} (${((eventosConGPS / eventosFechaCount) * 100).toFixed(2)}%)`);
-        console.log(`   Eventos sin GPS: ${eventosSinGPS} (${((eventosSinGPS / eventosFechaCount) * 100).toFixed(2)}%)`);
+        logger.info(`\n   Eventos con GPS: ${eventosConGPS} (${((eventosConGPS / eventosFechaCount) * 100).toFixed(2)}%)`);
+        logger.info(`   Eventos sin GPS: ${eventosSinGPS} (${((eventosSinGPS / eventosFechaCount) * 100).toFixed(2)}%)`);
 
         // ============================================
         // 4. VERIFICAR VIOLACIONES DE VELOCIDAD
         // ============================================
-        console.log('\n🚗 4. VERIFICANDO VIOLACIONES DE VELOCIDAD...\n');
+        logger.info('\n🚗 4. VERIFICANDO VIOLACIONES DE VELOCIDAD...\n');
 
         // Buscar violaciones usando Prisma directamente
         const violaciones = await prisma.speedViolation.findMany({
@@ -226,17 +227,17 @@ async function auditoriaCompleta() {
             }
         });
 
-        console.log(`   Total violaciones (2025-12-07): ${totalViolaciones}`);
-        console.log(`\n   Primeras 10 violaciones:`);
+        logger.info(`   Total violaciones (2025-12-07): ${totalViolaciones}`);
+        logger.info(`\n   Primeras 10 violaciones:`);
         for (let idx = 0; idx < violaciones.length; idx++) {
             const v = violaciones[idx];
-            console.log(`   ${idx + 1}. ${v.timestamp.toISOString()} | ${v.speed} km/h (límite: ${v.speedLimit} km/h) | Tipo: ${v.violationType || 'N/A'}`);
+            logger.info(`   ${idx + 1}. ${v.timestamp.toISOString()} | ${v.speed} km/h (límite: ${v.speedLimit} km/h) | Tipo: ${v.violationType || 'N/A'}`);
         }
 
         // ============================================
         // 5. VERIFICAR PUNTOS NEGROS (HOTSPOTS)
         // ============================================
-        console.log('\n📍 5. VERIFICANDO PUNTOS NEGROS (HOTSPOTS)...\n');
+        logger.info('\n📍 5. VERIFICANDO PUNTOS NEGROS (HOTSPOTS)...\n');
 
         // Los puntos negros se calculan dinámicamente desde eventos
         // Verificar que hay eventos con coordenadas para generar hotspots (usando DATE)
@@ -251,8 +252,8 @@ async function auditoriaCompleta() {
         `;
         const eventosConCoordenadas = Number(eventosConCoordenadasRaw[0]?.count || 0);
 
-        console.log(`   Eventos con coordenadas válidas: ${eventosConCoordenadas}`);
-        console.log(`   (Los puntos negros se calculan dinámicamente desde estos eventos)`);
+        logger.info(`   Eventos con coordenadas válidas: ${eventosConCoordenadas}`);
+        logger.info(`   (Los puntos negros se calculan dinámicamente desde estos eventos)`);
 
         // Verificar distribución geográfica (usando DATE)
         const distribucionGeo = await prisma.$queryRaw<Array<{
@@ -275,16 +276,16 @@ async function auditoriaCompleta() {
             LIMIT 10
         `;
 
-        console.log(`\n   Top 10 zonas con más eventos:`);
+        logger.info(`\n   Top 10 zonas con más eventos:`);
         for (let idx = 0; idx < distribucionGeo.length; idx++) {
             const zona = distribucionGeo[idx];
-            console.log(`   ${idx + 1}. (${zona.lat_rounded}, ${zona.lon_rounded}): ${zona.count} eventos`);
+            logger.info(`   ${idx + 1}. (${zona.lat_rounded}, ${zona.lon_rounded}): ${zona.count} eventos`);
         }
 
         // ============================================
         // 6. VERIFICAR COHERENCIA ARCHIVOS vs BD
         // ============================================
-        console.log('\n🔄 6. VERIFICANDO COHERENCIA ARCHIVOS vs BASE DE DATOS...\n');
+        logger.info('\n🔄 6. VERIFICANDO COHERENCIA ARCHIVOS vs BASE DE DATOS...\n');
 
         // Leer una muestra del archivo de estabilidad para verificar formato
         if (archivosEstabilidad.length > 0) {
@@ -294,14 +295,14 @@ async function auditoriaCompleta() {
             const primeraLinea = lineas[0];
             const ultimaLinea = lineas[lineas.length - 1];
 
-            console.log(`   Archivo: ${archivosEstabilidad[0]}`);
-            console.log(`   Total líneas: ${lineas.length}`);
-            console.log(`   Primera línea: ${primeraLinea.substring(0, 100)}...`);
-            console.log(`   Última línea: ${ultimaLinea.substring(0, 100)}...`);
+            logger.info(`   Archivo: ${archivosEstabilidad[0]}`);
+            logger.info(`   Total líneas: ${lineas.length}`);
+            logger.info(`   Primera línea: ${primeraLinea.substring(0, 100)}...`);
+            logger.info(`   Última línea: ${ultimaLinea.substring(0, 100)}...`);
 
             // Estimar mediciones (aproximadamente 1 por línea si es formato estándar)
             const medicionesEstimadas = lineas.length;
-            console.log(`   Mediciones estimadas en archivo: ~${medicionesEstimadas}`);
+            logger.info(`   Mediciones estimadas en archivo: ~${medicionesEstimadas}`);
 
             // Comparar con BD
             if (vehiculo) {
@@ -317,15 +318,15 @@ async function auditoriaCompleta() {
                     }
                 });
 
-                console.log(`   Mediciones en BD: ${totalMedicionesBD}`);
+                logger.info(`   Mediciones en BD: ${totalMedicionesBD}`);
                 const diferencia = Math.abs(medicionesEstimadas - totalMedicionesBD);
                 const porcentajeDiferencia = ((diferencia / Math.max(medicionesEstimadas, totalMedicionesBD)) * 100).toFixed(2);
-                console.log(`   Diferencia: ${diferencia} (${porcentajeDiferencia}%)`);
+                logger.info(`   Diferencia: ${diferencia} (${porcentajeDiferencia}%)`);
 
                 if (porcentajeDiferencia < 5) {
-                    console.log(`   ✅ Coherencia aceptable (diferencia < 5%)`);
+                    logger.info(`   ✅ Coherencia aceptable (diferencia < 5%)`);
                 } else {
-                    console.log(`   ⚠️ Diferencia significativa (revisar procesamiento)`);
+                    logger.info(`   ⚠️ Diferencia significativa (revisar procesamiento)`);
                 }
             }
         }
@@ -333,60 +334,60 @@ async function auditoriaCompleta() {
         // ============================================
         // 7. VERIFICAR ENDPOINTS DEL FRONTEND
         // ============================================
-        console.log('\n🌐 7. VERIFICANDO ENDPOINTS DEL FRONTEND...\n');
+        logger.info('\n🌐 7. VERIFICANDO ENDPOINTS DEL FRONTEND...\n');
 
-        console.log('   Endpoints esperados por el frontend:');
-        console.log('   - /api/stats (Panel de Control - KPIs)');
-        console.log('   - /api/hotspots/critical-points (Puntos Negros)');
-        console.log('   - /api/speed/violations (Velocidad)');
-        console.log('   - /api/vehicles (Lista de vehículos)');
+        logger.info('   Endpoints esperados por el frontend:');
+        logger.info('   - /api/stats (Panel de Control - KPIs)');
+        logger.info('   - /api/hotspots/critical-points (Puntos Negros)');
+        logger.info('   - /api/speed/violations (Velocidad)');
+        logger.info('   - /api/vehicles (Lista de vehículos)');
 
         // Verificar que hay datos para estos endpoints
         const hayDatosStats = totalEventos > 0 && sesiones.length > 0;
         const hayDatosHotspots = eventosConCoordenadas > 0;
         const hayDatosVelocidad = totalViolaciones > 0;
 
-        console.log(`\n   Datos disponibles para endpoints:`);
-        console.log(`   - /api/stats: ${hayDatosStats ? '✅' : '❌'} (${totalEventos} eventos, ${sesiones.length} sesiones)`);
-        console.log(`   - /api/hotspots/critical-points: ${hayDatosHotspots ? '✅' : '❌'} (${eventosConCoordenadas} eventos con GPS)`);
-        console.log(`   - /api/speed/violations: ${hayDatosVelocidad ? '✅' : '❌'} (${totalViolaciones} violaciones)`);
+        logger.info(`\n   Datos disponibles para endpoints:`);
+        logger.info(`   - /api/stats: ${hayDatosStats ? '✅' : '❌'} (${totalEventos} eventos, ${sesiones.length} sesiones)`);
+        logger.info(`   - /api/hotspots/critical-points: ${hayDatosHotspots ? '✅' : '❌'} (${eventosConCoordenadas} eventos con GPS)`);
+        logger.info(`   - /api/speed/violations: ${hayDatosVelocidad ? '✅' : '❌'} (${totalViolaciones} violaciones)`);
 
         // ============================================
         // 8. RESUMEN FINAL
         // ============================================
-        console.log('\n📊 8. RESUMEN FINAL...\n');
+        logger.info('\n📊 8. RESUMEN FINAL...\n');
 
-        console.log('   ✅ ARCHIVOS:');
-        console.log(`      - Estabilidad: ${archivosEstabilidad.length} archivo(s)`);
-        console.log(`      - GPS: ${archivosGPS.length} archivo(s)`);
-        console.log(`      - Rotativo: ${archivosRotativo.length} archivo(s)`);
+        logger.info('   ✅ ARCHIVOS:');
+        logger.info(`      - Estabilidad: ${archivosEstabilidad.length} archivo(s)`);
+        logger.info(`      - GPS: ${archivosGPS.length} archivo(s)`);
+        logger.info(`      - Rotativo: ${archivosRotativo.length} archivo(s)`);
 
-        console.log('\n   ✅ BASE DE DATOS:');
-        console.log(`      - Sesiones: ${sesiones.length}`);
-        console.log(`      - Eventos estabilidad: ${eventosFechaCount}`);
-        console.log(`      - Violaciones velocidad: ${totalViolaciones}`);
-        console.log(`      - Eventos con GPS: ${eventosConCoordenadas}`);
+        logger.info('\n   ✅ BASE DE DATOS:');
+        logger.info(`      - Sesiones: ${sesiones.length}`);
+        logger.info(`      - Eventos estabilidad: ${eventosFechaCount}`);
+        logger.info(`      - Violaciones velocidad: ${totalViolaciones}`);
+        logger.info(`      - Eventos con GPS: ${eventosConCoordenadas}`);
 
-        console.log('\n   ✅ FRONTEND:');
-        console.log(`      - Panel de Control: ${hayDatosStats ? '✅ Datos disponibles' : '❌ Sin datos'}`);
-        console.log(`      - Puntos Negros: ${hayDatosHotspots ? '✅ Datos disponibles' : '❌ Sin datos'}`);
-        console.log(`      - Velocidad: ${hayDatosVelocidad ? '✅ Datos disponibles' : '❌ Sin datos'}`);
+        logger.info('\n   ✅ FRONTEND:');
+        logger.info(`      - Panel de Control: ${hayDatosStats ? '✅ Datos disponibles' : '❌ Sin datos'}`);
+        logger.info(`      - Puntos Negros: ${hayDatosHotspots ? '✅ Datos disponibles' : '❌ Sin datos'}`);
+        logger.info(`      - Velocidad: ${hayDatosVelocidad ? '✅ Datos disponibles' : '❌ Sin datos'}`);
 
         const todoCorrecto = hayDatosStats && hayDatosHotspots && hayDatosVelocidad && sesiones.length > 0;
 
         if (todoCorrecto) {
-            console.log('\n   ✅ SISTEMA COMPLETO Y FUNCIONAL');
+            logger.info('\n   ✅ SISTEMA COMPLETO Y FUNCIONAL');
         } else {
-            console.log('\n   ⚠️ ALGUNOS COMPONENTES REQUIEREN ATENCIÓN');
+            logger.info('\n   ⚠️ ALGUNOS COMPONENTES REQUIEREN ATENCIÓN');
         }
 
-        console.log('\n' + '='.repeat(80));
-        console.log('✅ Auditoría completada\n');
+        logger.info('\n' + '='.repeat(80));
+        logger.info('✅ Auditoría completada\n');
 
     } catch (error: any) {
-        console.error('\n❌ Error en auditoría:', error.message);
+        logger.error('\n❌ Error en auditoría:', error.message);
         if (error.code) {
-            console.error('Código de error:', error.code);
+            logger.error('Código de error:', error.code);
         }
         process.exit(1);
     } finally {

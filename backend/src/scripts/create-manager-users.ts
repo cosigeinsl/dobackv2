@@ -8,6 +8,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -33,8 +34,7 @@ async function main() {
 
     if (cmadridOrg) {
         organizationId = cmadridOrg.id;
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Usando organización CMadrid:', cmadridOrg.name, cmadridOrg.id);
+        logger.info('Usando organización CMadrid:', cmadridOrg.name, cmadridOrg.id);
     } else {
         const org = await prisma.organization.create({
             data: {
@@ -44,8 +44,7 @@ async function main() {
             }
         });
         organizationId = org.id;
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Organización CMadrid creada:', org.name, org.id);
+        logger.info('Organización CMadrid creada:', org.name, org.id);
     }
 
     const hashedPassword = await bcrypt.hash(PASSWORD, 10);
@@ -71,22 +70,18 @@ async function main() {
                 updatedAt: new Date()
             }
         });
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Usuario MANAGER listo:', user.email, '(org:', user.organizationId ?? '—', ')');
+        logger.info('Usuario MANAGER listo:', user.email, '(org:', user.organizationId ?? '—', ')');
     }
 
-    // eslint-disable-next-line no-console -- script CLI
-    console.log('\nCredenciales:');
+    logger.info('\nCredenciales:');
     for (const { email } of MANAGER_USERS) {
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('  ', email, '→ password123');
+        logger.info('  ', email, '→ password123');
     }
 }
 
 main()
     .catch((e) => {
-        // eslint-disable-next-line no-console -- script CLI
-        console.error('Error:', e);
+        logger.error('Error:', e);
         process.exit(1);
     })
     .finally(async () => {

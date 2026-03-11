@@ -1,10 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function testEventDates() {
     try {
-        console.log('🔍 Probando fechas reales en eventos...');
+        logger.info('🔍 Probando fechas reales en eventos...');
 
         // Obtener una sesión con datos
         const session = await prisma.session.findFirst({
@@ -16,12 +16,12 @@ async function testEventDates() {
         });
 
         if (!session) {
-            console.log('❌ No se encontraron sesiones');
+            logger.info('❌ No se encontraron sesiones');
             return;
         }
 
-        console.log(`✅ Sesión encontrada: ${session.id}`);
-        console.log(`📅 Fecha de inicio: ${session.startTime}`);
+        logger.info(`✅ Sesión encontrada: ${session.id}`);
+        logger.info(`📅 Fecha de inicio: ${session.startTime}`);
 
         // Simular datos con timestamp real
         let timestampReal = new Date(session.startTime);
@@ -29,7 +29,7 @@ async function testEventDates() {
         if (session.gpsMeasurements.length > 0) {
             const gpsTimestamp = new Date(session.gpsMeasurements[0].timestamp);
             timestampReal = gpsTimestamp;
-            console.log(`🛰️  GPS timestamp: ${gpsTimestamp.toISOString()}`);
+            logger.info(`🛰️  GPS timestamp: ${gpsTimestamp.toISOString()}`);
         }
 
         const datosPrueba = {
@@ -40,7 +40,7 @@ async function testEventDates() {
             roll: 20 // Roll que trigger un evento
         };
 
-        console.log('📊 Datos de prueba:', datosPrueba);
+        logger.info('📊 Datos de prueba:', datosPrueba);
 
         // Crear una ejecución de prueba directamente
         const execution = await prisma.ejecucionEvento.create({
@@ -58,10 +58,10 @@ async function testEventDates() {
             }
         });
 
-        console.log('✅ Ejecución creada con fecha real:');
-        console.log(`   ID: ${execution.id}`);
-        console.log(`   Fecha del evento: ${execution.triggeredAt}`);
-        console.log(
+        logger.info('✅ Ejecución creada con fecha real:');
+        logger.info(`   ID: ${execution.id}`);
+        logger.info(`   Fecha del evento: ${execution.triggeredAt}`);
+        logger.info(
             `   Diferencia con ahora: ${
                 Math.abs(new Date() - new Date(execution.triggeredAt)) / (1000 * 60 * 60)
             } horas`
@@ -72,9 +72,9 @@ async function testEventDates() {
             where: { id: execution.id }
         });
 
-        console.log('🧹 Ejecución de prueba eliminada');
+        logger.info('🧹 Ejecución de prueba eliminada');
     } catch (error) {
-        console.error('❌ Error en prueba:', error);
+        logger.error('❌ Error en prueba:', error);
     } finally {
         await prisma.$disconnect();
     }

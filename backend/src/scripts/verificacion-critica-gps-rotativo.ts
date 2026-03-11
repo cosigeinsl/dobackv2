@@ -13,6 +13,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -23,9 +24,9 @@ const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
 async function verificacionCritica() {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 VERIFICACIÓN CRÍTICA: GPS Y ROTATIVO');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 VERIFICACIÓN CRÍTICA: GPS Y ROTATIVO');
+    logger.info('🔬 ========================================\n');
 
     // Obtener sesiones
     const sesiones = await prisma.session.findMany({
@@ -40,11 +41,11 @@ async function verificacionCritica() {
     });
 
     const sessionIds = sesiones.map(s => s.id);
-    console.log(`📋 Sesiones: ${sessionIds.length}\n`);
+    logger.info(`📋 Sesiones: ${sessionIds.length}\n`);
 
     // 1. VERIFICAR FILTRADO GPS
-    console.log('1️⃣ VERIFICACIÓN: FILTRADO GPS');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('1️⃣ VERIFICACIÓN: FILTRADO GPS');
+    logger.info('─────────────────────────────────────────\n');
 
     const todosGPS = await prisma.gpsMeasurement.findMany({
         where: { sessionId: { in: sessionIds } },
@@ -57,7 +58,7 @@ async function verificacionCritica() {
         }
     });
 
-    console.log(`   Total puntos GPS: ${todosGPS.length.toLocaleString()}\n`);
+    logger.info(`   Total puntos GPS: ${todosGPS.length.toLocaleString()}\n`);
 
     // Analizar filtros actuales
     const filtroActual = {
@@ -99,15 +100,15 @@ async function verificacionCritica() {
         }
     });
 
-    console.log(`   📊 ANÁLISIS DE FILTROS ACTUALES:\n`);
-    console.log(`   Coordenadas válidas globalmente: ${filtroActual.coordenadasValidas.toLocaleString()}`);
-    console.log(`     - Dentro de España (35-45°N, -5 a -1°E): ${filtroActual.dentroEspana.toLocaleString()}`);
-    console.log(`     - Fuera de España pero válidas: ${filtroActual.fueraEspana.toLocaleString()} ⚠️`);
-    console.log(`   Coordenadas inválidas: ${filtroActual.coordenadasInvalidas.toLocaleString()}`);
-    console.log(`   Coordenadas (0,0): ${filtroActual.coordenadasCero.toLocaleString()}`);
-    console.log(`   Satélites >= 4: ${filtroActual.satelitesSuficientes.toLocaleString()}`);
-    console.log(`   Satélites < 4: ${filtroActual.satelitesInsuficientes.toLocaleString()} ⚠️`);
-    console.log('');
+    logger.info(`   📊 ANÁLISIS DE FILTROS ACTUALES:\n`);
+    logger.info(`   Coordenadas válidas globalmente: ${filtroActual.coordenadasValidas.toLocaleString()}`);
+    logger.info(`     - Dentro de España (35-45°N, -5 a -1°E): ${filtroActual.dentroEspana.toLocaleString()}`);
+    logger.info(`     - Fuera de España pero válidas: ${filtroActual.fueraEspana.toLocaleString()} ⚠️`);
+    logger.info(`   Coordenadas inválidas: ${filtroActual.coordenadasInvalidas.toLocaleString()}`);
+    logger.info(`   Coordenadas (0,0): ${filtroActual.coordenadasCero.toLocaleString()}`);
+    logger.info(`   Satélites >= 4: ${filtroActual.satelitesSuficientes.toLocaleString()}`);
+    logger.info(`   Satélites < 4: ${filtroActual.satelitesInsuficientes.toLocaleString()} ⚠️`);
+    logger.info('');
 
     // GPS que se descartan pero podrían ser válidos
     const gpsDescartadosPeroValidos = todosGPS.filter(gps => {
@@ -123,7 +124,7 @@ async function verificacionCritica() {
         return validoGlobal && (fueraEspana || satelitesBajos);
     });
 
-    console.log(`   ⚠️ GPS DESCARTADOS PERO POTENCIALMENTE VÁLIDOS: ${gpsDescartadosPeroValidos.length.toLocaleString()}\n`);
+    logger.info(`   ⚠️ GPS DESCARTADOS PERO POTENCIALMENTE VÁLIDOS: ${gpsDescartadosPeroValidos.length.toLocaleString()}\n`);
 
     if (gpsDescartadosPeroValidos.length > 0) {
         const fueraEspana = gpsDescartadosPeroValidos.filter(g => {
@@ -134,13 +135,13 @@ async function verificacionCritica() {
 
         const satelitesBajos = gpsDescartadosPeroValidos.filter(g => (g.satellites || 0) < 4).length;
 
-        console.log(`     - Fuera de España pero válidas: ${fueraEspana.toLocaleString()}`);
-        console.log(`     - Satélites < 4 pero coordenadas válidas: ${satelitesBajos.toLocaleString()}\n`);
+        logger.info(`     - Fuera de España pero válidas: ${fueraEspana.toLocaleString()}`);
+        logger.info(`     - Satélites < 4 pero coordenadas válidas: ${satelitesBajos.toLocaleString()}\n`);
     }
 
     // 2. VERIFICAR ROTATIVO INDEPENDIENTE
-    console.log('2️⃣ VERIFICACIÓN: ROTATIVO INDEPENDIENTE DE GPS');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('2️⃣ VERIFICACIÓN: ROTATIVO INDEPENDIENTE DE GPS');
+    logger.info('─────────────────────────────────────────\n');
 
     const rotativoData = await prisma.rotativoMeasurement.findMany({
         where: { sessionId: { in: sessionIds } }
@@ -156,14 +157,14 @@ async function verificacionCritica() {
         select: { id: true }
     });
 
-    console.log(`   Total mediciones rotativo: ${rotativoData.length.toLocaleString()}`);
-    console.log(`   Sesiones con rotativo pero sin GPS: ${sesionesConRotativoSinGPS.length}\n`);
+    logger.info(`   Total mediciones rotativo: ${rotativoData.length.toLocaleString()}`);
+    logger.info(`   Sesiones con rotativo pero sin GPS: ${sesionesConRotativoSinGPS.length}\n`);
 
     if (sesionesConRotativoSinGPS.length > 0) {
-        console.log(`   ⚠️ HAY ${sesionesConRotativoSinGPS.length} SESIONES CON ROTATIVO PERO SIN GPS`);
-        console.log(`   ✅ El cálculo de rotativo DEBE funcionar sin GPS\n`);
+        logger.info(`   ⚠️ HAY ${sesionesConRotativoSinGPS.length} SESIONES CON ROTATIVO PERO SIN GPS`);
+        logger.info(`   ✅ El cálculo de rotativo DEBE funcionar sin GPS\n`);
     } else {
-        console.log(`   ✅ Todas las sesiones con rotativo tienen GPS\n`);
+        logger.info(`   ✅ Todas las sesiones con rotativo tienen GPS\n`);
     }
 
     // Calcular rotativo sin GPS
@@ -178,14 +179,14 @@ async function verificacionCritica() {
     const totalMuestras = muestrasON + muestrasOFF;
     const porcentajeON = totalMuestras > 0 ? (muestrasON / totalMuestras) * 100 : 0;
 
-    console.log(`   📊 ROTATIVO EN SESIONES SIN GPS:`);
-    console.log(`     Muestras ON: ${muestrasON}`);
-    console.log(`     Muestras OFF: ${muestrasOFF}`);
-    console.log(`     Porcentaje ON: ${porcentajeON.toFixed(2)}%\n`);
+    logger.info(`   📊 ROTATIVO EN SESIONES SIN GPS:`);
+    logger.info(`     Muestras ON: ${muestrasON}`);
+    logger.info(`     Muestras OFF: ${muestrasOFF}`);
+    logger.info(`     Porcentaje ON: ${porcentajeON.toFixed(2)}%\n`);
 
     // 3. VERIFICAR CORRELACIÓN SEGMENTOS-GPS
-    console.log('3️⃣ VERIFICACIÓN: CORRELACIÓN SEGMENTOS-GPS');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('3️⃣ VERIFICACIÓN: CORRELACIÓN SEGMENTOS-GPS');
+    logger.info('─────────────────────────────────────────\n');
 
     const segmentosSinGPS = await prisma.$queryRaw<any[]>`
         SELECT 
@@ -208,7 +209,7 @@ async function verificacionCritica() {
         LIMIT 100
     `;
 
-    console.log(`   Segmentos sin GPS (muestra de 100): ${segmentosSinGPS.length}\n`);
+    logger.info(`   Segmentos sin GPS (muestra de 100): ${segmentosSinGPS.length}\n`);
 
     // Variables para análisis de correlación
     let gpsCerca1min = 0;
@@ -272,54 +273,54 @@ async function verificacionCritica() {
             }
         }
 
-        console.log(`   📊 GPS CERCA DE SEGMENTOS SIN GPS (muestra de ${segmentosParaAnalizar.length}):\n`);
-        console.log(`     GPS dentro de ±1 minuto: ${gpsCerca1min}`);
-        console.log(`     GPS dentro de ±5 minutos: ${gpsCerca5min}`);
-        console.log(`     GPS dentro de ±10 minutos: ${gpsCerca10min}`);
-        console.log(`     Sin GPS cerca (±10 min): ${sinGPSCerca}\n`);
+        logger.info(`   📊 GPS CERCA DE SEGMENTOS SIN GPS (muestra de ${segmentosParaAnalizar.length}):\n`);
+        logger.info(`     GPS dentro de ±1 minuto: ${gpsCerca1min}`);
+        logger.info(`     GPS dentro de ±5 minutos: ${gpsCerca5min}`);
+        logger.info(`     GPS dentro de ±10 minutos: ${gpsCerca10min}`);
+        logger.info(`     Sin GPS cerca (±10 min): ${sinGPSCerca}\n`);
 
         const totalConGPSCerca = gpsCerca1min + gpsCerca5min + gpsCerca10min;
         const porcentajeMejorable = segmentosParaAnalizar.length > 0 
             ? (totalConGPSCerca / segmentosParaAnalizar.length) * 100 
             : 0;
 
-        console.log(`   💡 MEJORA POTENCIAL:`);
-        console.log(`     Con correlación ampliada (±5-10 min): ${totalConGPSCerca} segmentos podrían tener GPS`);
-        console.log(`     Porcentaje mejorable: ${porcentajeMejorable.toFixed(1)}%\n`);
+        logger.info(`   💡 MEJORA POTENCIAL:`);
+        logger.info(`     Con correlación ampliada (±5-10 min): ${totalConGPSCerca} segmentos podrían tener GPS`);
+        logger.info(`     Porcentaje mejorable: ${porcentajeMejorable.toFixed(1)}%\n`);
     }
 
     // RESUMEN
-    console.log('📊 RESUMEN Y RECOMENDACIONES');
-    console.log('─────────────────────────────────────────\n');
+    logger.info('📊 RESUMEN Y RECOMENDACIONES');
+    logger.info('─────────────────────────────────────────\n');
 
-    console.log('1️⃣ GPS DESCARTADOS:');
+    logger.info('1️⃣ GPS DESCARTADOS:');
     if (filtroActual.fueraEspana > 0 || filtroActual.satelitesInsuficientes > 0) {
-        console.log(`   ⚠️ Se descartan ${gpsDescartadosPeroValidos.length.toLocaleString()} GPS potencialmente válidos`);
-        console.log(`   💡 RECOMENDACIÓN: Relajar filtro de España o satélites para GPS válidos globalmente\n`);
+        logger.info(`   ⚠️ Se descartan ${gpsDescartadosPeroValidos.length.toLocaleString()} GPS potencialmente válidos`);
+        logger.info(`   💡 RECOMENDACIÓN: Relajar filtro de España o satélites para GPS válidos globalmente\n`);
     } else {
-        console.log(`   ✅ No se descartan GPS válidos innecesariamente\n`);
+        logger.info(`   ✅ No se descartan GPS válidos innecesariamente\n`);
     }
 
-    console.log('2️⃣ ROTATIVO INDEPENDIENTE:');
+    logger.info('2️⃣ ROTATIVO INDEPENDIENTE:');
     if (sesionesConRotativoSinGPS.length > 0) {
-        console.log(`   ⚠️ Hay ${sesionesConRotativoSinGPS.length} sesiones con rotativo pero sin GPS`);
-        console.log(`   ✅ El cálculo de rotativo funciona correctamente sin GPS\n`);
+        logger.info(`   ⚠️ Hay ${sesionesConRotativoSinGPS.length} sesiones con rotativo pero sin GPS`);
+        logger.info(`   ✅ El cálculo de rotativo funciona correctamente sin GPS\n`);
     } else {
-        console.log(`   ✅ Todas las sesiones tienen GPS, pero el cálculo es independiente\n`);
+        logger.info(`   ✅ Todas las sesiones tienen GPS, pero el cálculo es independiente\n`);
     }
 
-    console.log('3️⃣ CORRELACIÓN AMPLIADA:');
+    logger.info('3️⃣ CORRELACIÓN AMPLIADA:');
     if (segmentosSinGPS.length > 0) {
         const totalConGPSCerca = gpsCerca1min + gpsCerca5min + gpsCerca10min;
-        console.log(`   ⚠️ Hay ${segmentosSinGPS.length}+ segmentos sin GPS`);
-        console.log(`   💡 Con correlación ampliada (±1-5 min): ${totalConGPSCerca} segmentos podrían tener GPS`);
+        logger.info(`   ⚠️ Hay ${segmentosSinGPS.length}+ segmentos sin GPS`);
+        logger.info(`   💡 Con correlación ampliada (±1-5 min): ${totalConGPSCerca} segmentos podrían tener GPS`);
         if (totalConGPSCerca > 0) {
             const porcentajeMejorable = (totalConGPSCerca / Math.min(50, segmentosSinGPS.length)) * 100;
-            console.log(`   💡 Porcentaje mejorable: ${porcentajeMejorable.toFixed(1)}%`);
+            logger.info(`   💡 Porcentaje mejorable: ${porcentajeMejorable.toFixed(1)}%`);
         }
-        console.log(`   ✅ CORRECCIÓN YA APLICADA: Correlación ampliada implementada\n`);
+        logger.info(`   ✅ CORRECCIÓN YA APLICADA: Correlación ampliada implementada\n`);
     } else {
-        console.log(`   ✅ Todos los segmentos tienen GPS correlacionado\n`);
+        logger.info(`   ✅ Todos los segmentos tienen GPS correlacionado\n`);
     }
 }
 
@@ -327,9 +328,9 @@ async function main() {
     try {
         await verificacionCritica();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

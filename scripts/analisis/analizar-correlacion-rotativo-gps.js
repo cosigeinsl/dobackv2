@@ -4,11 +4,12 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function analizarCorrelacion() {
-    console.log('\n🔍 ANÁLISIS DE CORRELACIÓN ROTATIVO-GPS\n');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔍 ANÁLISIS DE CORRELACIÓN ROTATIVO-GPS\n');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     try {
         // Obtener sesión con ambos datos
@@ -45,18 +46,18 @@ async function analizarCorrelacion() {
         });
 
         if (!sesion) {
-            console.log('❌ No hay sesiones con ambos datos\n');
+            logger.info('❌ No hay sesiones con ambos datos\n');
             return;
         }
 
-        console.log(`🚗 Vehículo: ${sesion.Vehicle.name}`);
-        console.log(`📅 Fecha: ${sesion.startTime.toISOString().split('T')[0]}\n`);
+        logger.info(`🚗 Vehículo: ${sesion.Vehicle.name}`);
+        logger.info(`📅 Fecha: ${sesion.startTime.toISOString().split('T')[0]}\n`);
 
         const rotativo = sesion.RotativoMeasurement;
         const gps = sesion.GpsMeasurement;
 
-        console.log(`📊 Mediciones ROTATIVO: ${rotativo.length}`);
-        console.log(`📊 Puntos GPS: ${gps.length}\n`);
+        logger.info(`📊 Mediciones ROTATIVO: ${rotativo.length}`);
+        logger.info(`📊 Puntos GPS: ${gps.length}\n`);
 
         // Analizar estados de rotativo
         const estadosCount = { 0: 0, 1: 0, otros: 0 };
@@ -67,15 +68,15 @@ async function analizarCorrelacion() {
             else estadosCount.otros++;
         });
 
-        console.log('📈 DISTRIBUCIÓN DE ESTADOS ROTATIVO:\n');
-        console.log(`   Estado 0: ${estadosCount[0]} mediciones (${(estadosCount[0]/rotativo.length*100).toFixed(1)}%)`);
-        console.log(`   Estado 1: ${estadosCount[1]} mediciones (${(estadosCount[1]/rotativo.length*100).toFixed(1)}%)`);
+        logger.info('📈 DISTRIBUCIÓN DE ESTADOS ROTATIVO:\n');
+        logger.info(`   Estado 0: ${estadosCount[0]} mediciones (${(estadosCount[0]/rotativo.length*100).toFixed(1)}%)`);
+        logger.info(`   Estado 1: ${estadosCount[1]} mediciones (${(estadosCount[1]/rotativo.length*100).toFixed(1)}%)`);
         if (estadosCount.otros > 0) {
-            console.log(`   Otros: ${estadosCount.otros} mediciones`);
+            logger.info(`   Otros: ${estadosCount.otros} mediciones`);
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════\n');
-        console.log('🔍 CORRELACIÓN CON MOVIMIENTO GPS:\n');
+        logger.info('\n═══════════════════════════════════════════════════════════\n');
+        logger.info('🔍 CORRELACIÓN CON MOVIMIENTO GPS:\n');
 
         // Crear mapa de velocidades por tiempo
         const velocidadesPorTiempo = new Map();
@@ -130,55 +131,55 @@ async function analizarCorrelacion() {
         const stats1 = calcularStats(estado1_velocidades);
 
         if (stats0) {
-            console.log(`📊 ESTADO 0 del ROTATIVO:`);
-            console.log(`   Muestras correlacionadas: ${stats0.total}`);
-            console.log(`   Velocidad promedio: ${stats0.promedio.toFixed(1)} km/h`);
-            console.log(`   Velocidad máxima: ${stats0.max.toFixed(1)} km/h`);
-            console.log(`   Veces parado (<5 km/h): ${stats0.paradas} (${(stats0.paradas/stats0.total*100).toFixed(1)}%)`);
-            console.log(`   Veces en movimiento (≥5 km/h): ${stats0.movimiento} (${(stats0.movimiento/stats0.total*100).toFixed(1)}%)`);
-            console.log();
+            logger.info(`📊 ESTADO 0 del ROTATIVO:`);
+            logger.info(`   Muestras correlacionadas: ${stats0.total}`);
+            logger.info(`   Velocidad promedio: ${stats0.promedio.toFixed(1)} km/h`);
+            logger.info(`   Velocidad máxima: ${stats0.max.toFixed(1)} km/h`);
+            logger.info(`   Veces parado (<5 km/h): ${stats0.paradas} (${(stats0.paradas/stats0.total*100).toFixed(1)}%)`);
+            logger.info(`   Veces en movimiento (≥5 km/h): ${stats0.movimiento} (${(stats0.movimiento/stats0.total*100).toFixed(1)}%)`);
+            logger.info();
         }
 
         if (stats1) {
-            console.log(`📊 ESTADO 1 del ROTATIVO:`);
-            console.log(`   Muestras correlacionadas: ${stats1.total}`);
-            console.log(`   Velocidad promedio: ${stats1.promedio.toFixed(1)} km/h`);
-            console.log(`   Velocidad máxima: ${stats1.max.toFixed(1)} km/h`);
-            console.log(`   Veces parado (<5 km/h): ${stats1.paradas} (${(stats1.paradas/stats1.total*100).toFixed(1)}%)`);
-            console.log(`   Veces en movimiento (≥5 km/h): ${stats1.movimiento} (${(stats1.movimiento/stats1.total*100).toFixed(1)}%)`);
-            console.log();
+            logger.info(`📊 ESTADO 1 del ROTATIVO:`);
+            logger.info(`   Muestras correlacionadas: ${stats1.total}`);
+            logger.info(`   Velocidad promedio: ${stats1.promedio.toFixed(1)} km/h`);
+            logger.info(`   Velocidad máxima: ${stats1.max.toFixed(1)} km/h`);
+            logger.info(`   Veces parado (<5 km/h): ${stats1.paradas} (${(stats1.paradas/stats1.total*100).toFixed(1)}%)`);
+            logger.info(`   Veces en movimiento (≥5 km/h): ${stats1.movimiento} (${(stats1.movimiento/stats1.total*100).toFixed(1)}%)`);
+            logger.info();
         }
 
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log('💡 INTERPRETACIÓN:\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info('💡 INTERPRETACIÓN:\n');
 
         if (stats0 && stats1) {
             if (stats0.promedio > stats1.promedio + 5) {
-                console.log('   ✅ Estado 0 = ROTATIVO ON (más movimiento)');
-                console.log('   ✅ Estado 1 = ROTATIVO OFF (más parado)\n');
+                logger.info('   ✅ Estado 0 = ROTATIVO ON (más movimiento)');
+                logger.info('   ✅ Estado 1 = ROTATIVO OFF (más parado)\n');
             } else if (stats1.promedio > stats0.promedio + 5) {
-                console.log('   ✅ Estado 0 = ROTATIVO OFF (más parado)');
-                console.log('   ✅ Estado 1 = ROTATIVO ON (más movimiento)\n');
+                logger.info('   ✅ Estado 0 = ROTATIVO OFF (más parado)');
+                logger.info('   ✅ Estado 1 = ROTATIVO ON (más movimiento)\n');
             } else {
-                console.log('   ⚠️  NO HAY CORRELACIÓN CLARA entre estados y movimiento');
-                console.log('   Ambos estados tienen velocidades similares\n');
+                logger.info('   ⚠️  NO HAY CORRELACIÓN CLARA entre estados y movimiento');
+                logger.info('   Ambos estados tienen velocidades similares\n');
                 
                 // Probar correlación temporal
-                console.log('   🔍 Analizando patrones temporales...\n');
+                logger.info('   🔍 Analizando patrones temporales...\n');
                 
                 const primerEstado0 = rotativo.find(r => parseInt(r.state) === 0);
                 const primerEstado1 = rotativo.find(r => parseInt(r.state) === 1);
                 
                 if (primerEstado0 && primerEstado1) {
-                    console.log(`   Primera vez Estado 0: ${primerEstado0.timestamp.toISOString()}`);
-                    console.log(`   Primera vez Estado 1: ${primerEstado1.timestamp.toISOString()}\n`);
+                    logger.info(`   Primera vez Estado 0: ${primerEstado0.timestamp.toISOString()}`);
+                    logger.info(`   Primera vez Estado 1: ${primerEstado1.timestamp.toISOString()}\n`);
                 }
             }
         }
 
         // Mostrar secuencia de ejemplo
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log('📋 SECUENCIA DE EJEMPLO (primeros 20):\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info('📋 SECUENCIA DE EJEMPLO (primeros 20):\n');
         
         for (let i = 0; i < Math.min(20, rotativo.length); i++) {
             const r = rotativo[i];
@@ -196,14 +197,14 @@ async function analizarCorrelacion() {
             }
             
             const hora = r.timestamp.toISOString().split('T')[1].substring(0, 8);
-            console.log(`   ${hora} → Estado ${r.state} | GPS: ${velocidadGPS}`);
+            logger.info(`   ${hora} → Estado ${r.state} | GPS: ${velocidadGPS}`);
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('❌ Error:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

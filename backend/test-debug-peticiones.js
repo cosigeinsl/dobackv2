@@ -5,6 +5,7 @@
 
 const { chromium } = require('playwright');
 
+const { logger } = require('./scripts/utils/logger');
 const FRONTEND_URL = 'http://localhost:5174';
 const TEST_USER = {
     email: 'antoniohermoso92@gmail.com',
@@ -12,7 +13,7 @@ const TEST_USER = {
 };
 
 async function testDebugPeticiones() {
-    console.log('\n🔍 DEBUG DE PETICIONES DEL FRONTEND\n');
+    logger.info('\n🔍 DEBUG DE PETICIONES DEL FRONTEND\n');
     
     const browser = await chromium.launch({ headless: false, slowMo: 500 });
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -27,26 +28,26 @@ async function testDebugPeticiones() {
                 method: request.method(),
                 headers: request.headers()
             });
-            console.log(`\n📡 REQUEST: ${request.method()} ${request.url()}`);
+            logger.info(`\n📡 REQUEST: ${request.method()} ${request.url()}`);
         }
     });
     
     // Capturar respuestas
     page.on('response', async response => {
         if (response.url().includes('hotspots') || response.url().includes('speed') || response.url().includes('operational-keys')) {
-            console.log(`📥 RESPONSE: ${response.status()} ${response.url()}`);
+            logger.info(`📥 RESPONSE: ${response.status()} ${response.url()}`);
             try {
                 const data = await response.json();
-                console.log(`   Datos: ${JSON.stringify(data).substring(0, 200)}...`);
+                logger.info(`   Datos: ${JSON.stringify(data).substring(0, 200)}...`);
             } catch (e) {
-                console.log('   (No JSON)');
+                logger.info('   (No JSON)');
             }
         }
     });
     
     try {
         // LOGIN
-        console.log('🔐 Login...\n');
+        logger.info('🔐 Login...\n');
         await page.goto(FRONTEND_URL, { waitUntil: 'domcontentloaded' });
         await page.waitForTimeout(3000);
         
@@ -67,7 +68,7 @@ async function testDebugPeticiones() {
         if (loginButton) await loginButton.click();
         
         await page.waitForTimeout(8000);
-        console.log('\n✅ Login completado\n');
+        logger.info('\n✅ Login completado\n');
         
         // IR A PANEL DE CONTROL
         await page.evaluate(() => {
@@ -82,9 +83,9 @@ async function testDebugPeticiones() {
         await page.waitForTimeout(2000);
         
         // PUNTOS NEGROS
-        console.log('\n' + '='.repeat(80));
-        console.log('🗺️  PROBANDO: PUNTOS NEGROS');
-        console.log('='.repeat(80) + '\n');
+        logger.info('\n' + '='.repeat(80));
+        logger.info('🗺️  PROBANDO: PUNTOS NEGROS');
+        logger.info('='.repeat(80) + '\n');
         
         await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('*'));
@@ -113,14 +114,14 @@ async function testDebugPeticiones() {
             };
         });
         
-        console.log('\n📊 KPIs EN PANTALLA:');
-        console.log(`   Total Clusters: ${kpisPuntosNegros.totalClusters}`);
-        console.log(`   Total Eventos: ${kpisPuntosNegros.totalEventos}`);
+        logger.info('\n📊 KPIs EN PANTALLA:');
+        logger.info(`   Total Clusters: ${kpisPuntosNegros.totalClusters}`);
+        logger.info(`   Total Eventos: ${kpisPuntosNegros.totalEventos}`);
         
         // VELOCIDAD
-        console.log('\n' + '='.repeat(80));
-        console.log('🚗 PROBANDO: VELOCIDAD');
-        console.log('='.repeat(80) + '\n');
+        logger.info('\n' + '='.repeat(80));
+        logger.info('🚗 PROBANDO: VELOCIDAD');
+        logger.info('='.repeat(80) + '\n');
         
         await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('*'));
@@ -144,23 +145,23 @@ async function testDebugPeticiones() {
             };
         });
         
-        console.log('\n📊 KPIs EN PANTALLA:');
-        console.log(`   Total: ${kpisVelocidad.total}`);
-        console.log(`   Graves: ${kpisVelocidad.graves}`);
-        console.log(`   Leves: ${kpisVelocidad.leves}`);
+        logger.info('\n📊 KPIs EN PANTALLA:');
+        logger.info(`   Total: ${kpisVelocidad.total}`);
+        logger.info(`   Graves: ${kpisVelocidad.graves}`);
+        logger.info(`   Leves: ${kpisVelocidad.leves}`);
         
-        console.log('\n' + '='.repeat(80));
-        console.log('📋 PETICIONES CAPTURADAS:');
-        console.log('='.repeat(80));
-        console.log(`\nTotal: ${peticiones.length} peticiones\n`);
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📋 PETICIONES CAPTURADAS:');
+        logger.info('='.repeat(80));
+        logger.info(`\nTotal: ${peticiones.length} peticiones\n`);
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await page.waitForTimeout(3000);
         await browser.close();
     }
 }
 
-testDebugPeticiones().catch(console.error);
+testDebugPeticiones().catch((e) => logger.error(e));
 

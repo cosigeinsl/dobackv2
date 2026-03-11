@@ -51,7 +51,8 @@ if (!cached) throw new Error('Cache miss');
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ lat, lng })
+                body: JSON.stringify({ lat, lng }),
+                credentials: 'include'
             });
 
             if (response.ok) {

@@ -4,9 +4,11 @@
  * Identifica qué información adicional debería tener cada tipo de evento
  */
 
-console.log('='.repeat(80));
-console.log('📊 ANÁLISIS DE SUBCATEGORIZACIÓN DE EVENTOS');
-console.log('='.repeat(80));
+const { logger } = require('../utils/logger');
+
+logger.info('='.repeat(80));
+logger.info('📊 ANÁLISIS DE SUBCATEGORIZACIÓN DE EVENTOS');
+logger.info('='.repeat(80));
 
 interface EventoMejorado {
     tipo: string;
@@ -148,22 +150,22 @@ const eventosMejorados: EventoMejorado[] = [
     }
 ];
 
-console.log('\n📊 EVENTOS Y SUS CAMPOS REQUERIDOS:');
-console.log('─'.repeat(80));
+logger.info('\n📊 EVENTOS Y SUS CAMPOS REQUERIDOS:');
+logger.info('─'.repeat(80));
 
 eventosMejorados.forEach((evento, idx) => {
-    console.log(`\n${idx + 1}. ${evento.tipo}`);
-    console.log(`   Descripción: ${evento.descripcion}`);
-    console.log(`   Campos requeridos: ${evento.camposRequeridos.join(', ')}`);
-    console.log(`   Campos recomendados: ${evento.camposRecomendados.join(', ')}`);
-    console.log(`   Ejemplo:`);
-    console.log(JSON.stringify(evento.ejemplo, null, 6));
+    logger.info(`\n${idx + 1}. ${evento.tipo}`);
+    logger.info(`   Descripción: ${evento.descripcion}`);
+    logger.info(`   Campos requeridos: ${evento.camposRequeridos.join(', ')}`);
+    logger.info(`   Campos recomendados: ${evento.camposRecomendados.join(', ')}`);
+    logger.info(`   Ejemplo:`);
+    logger.info(JSON.stringify(evento.ejemplo, null, 6));
 });
 
-console.log('\n' + '='.repeat(80));
-console.log('💡 RECOMENDACIONES:');
-console.log('='.repeat(80));
-console.log(`
+logger.info('\n' + '='.repeat(80));
+logger.info('💡 RECOMENDACIONES:');
+logger.info('='.repeat(80));
+logger.info(`
 1. ✅ Todos los eventos deben tener:
    - turn_direction (derecha/izquierda/frontal/recto)
    - lateral_accel, longitudinal_accel, vertical_accel

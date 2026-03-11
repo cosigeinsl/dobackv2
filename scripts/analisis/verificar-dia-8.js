@@ -3,6 +3,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 const FECHA = '2025-12-08';
@@ -20,10 +21,10 @@ function formatearTiempoPanel(segundos) {
 
 async function verificar() {
     try {
-        console.log('\n🔍 VERIFICANDO: Día 08/12');
-        console.log('='.repeat(80));
-        console.log(`📅 Fecha: ${FECHA}`);
-        console.log(`🚗 Vehicle ID: ${VEHICLE_ID}\n`);
+        logger.info('\n🔍 VERIFICANDO: Día 08/12');
+        logger.info('='.repeat(80));
+        logger.info(`📅 Fecha: ${FECHA}`);
+        logger.info(`🚗 Vehicle ID: ${VEHICLE_ID}\n`);
 
         // 1. Buscar sesiones que se solapan con el día 8
         const dateFrom = new Date(FECHA);
@@ -32,8 +33,8 @@ async function verificar() {
         dateToExclusive.setUTCDate(dateToExclusive.getUTCDate() + 1);
         dateToExclusive.setUTCHours(0, 0, 0, 0);
 
-        console.log(`   dateFrom: ${dateFrom.toISOString()}`);
-        console.log(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
+        logger.info(`   dateFrom: ${dateFrom.toISOString()}`);
+        logger.info(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
 
         // Buscar sesiones que se solapan (como fetchSessions)
         const sessions = await prisma.session.findMany({
@@ -60,11 +61,11 @@ async function verificar() {
             }
         });
 
-        console.log(`📋 Sesiones que se solapan con el día 08/12: ${sessions.length}\n`);
+        logger.info(`📋 Sesiones que se solapan con el día 08/12: ${sessions.length}\n`);
         
         if (sessions.length === 0) {
-            console.log('⚠️ No hay sesiones que se solapen con el día 08/12');
-            console.log('\n🔍 Buscando TODAS las sesiones del vehículo para ver qué hay:\n');
+            logger.info('⚠️ No hay sesiones que se solapen con el día 08/12');
+            logger.info('\n🔍 Buscando TODAS las sesiones del vehículo para ver qué hay:\n');
             
             const allSessions = await prisma.session.findMany({
                 where: {
@@ -82,33 +83,33 @@ async function verificar() {
                 take: 10
             });
             
-            console.log(`📋 Últimas 10 sesiones del vehículo:`);
+            logger.info(`📋 Últimas 10 sesiones del vehículo:`);
             allSessions.forEach((s, idx) => {
                 const startDate = s.startTime.toISOString().split('T')[0];
                 const endDate = s.endTime ? s.endTime.toISOString().split('T')[0] : 'NULL';
                 const solapa = s.startTime < dateToExclusive && (s.endTime === null || s.endTime > dateFrom);
-                console.log(`   ${idx + 1}. ${s.id}`);
-                console.log(`      Start: ${s.startTime.toISOString()} (${startDate})`);
-                console.log(`      End: ${s.endTime?.toISOString() || 'NULL'} (${endDate})`);
-                console.log(`      ¿Se solapa con día 08/12? ${solapa ? '✅ SÍ' : '❌ NO'}`);
-                console.log('');
+                logger.info(`   ${idx + 1}. ${s.id}`);
+                logger.info(`      Start: ${s.startTime.toISOString()} (${startDate})`);
+                logger.info(`      End: ${s.endTime?.toISOString() || 'NULL'} (${endDate})`);
+                logger.info(`      ¿Se solapa con día 08/12? ${solapa ? '✅ SÍ' : '❌ NO'}`);
+                logger.info('');
             });
             
             return;
         }
 
         sessions.forEach((s, idx) => {
-            console.log(`   ${idx + 1}. ${s.id}`);
-            console.log(`      Start: ${s.startTime.toISOString()}`);
-            console.log(`      End: ${s.endTime?.toISOString() || 'NULL'}`);
+            logger.info(`   ${idx + 1}. ${s.id}`);
+            logger.info(`      Start: ${s.startTime.toISOString()}`);
+            logger.info(`      End: ${s.endTime?.toISOString() || 'NULL'}`);
             
             // Calcular qué parte está dentro del día 8
             const clippedStart = s.startTime < dateFrom ? dateFrom : s.startTime;
             const clippedEnd = s.endTime && s.endTime > dateToExclusive ? dateToExclusive : (s.endTime || dateToExclusive);
             const durationInDay = (clippedEnd.getTime() - clippedStart.getTime()) / 1000;
             
-            console.log(`      Parte dentro del día 08/12: ${formatearTiempoPanel(durationInDay)} (${Math.round(durationInDay)}s)`);
-            console.log('');
+            logger.info(`      Parte dentro del día 08/12: ${formatearTiempoPanel(durationInDay)} (${Math.round(durationInDay)}s)`);
+            logger.info('');
         });
 
         const sessionIds = sessions.map(s => s.id);
@@ -138,7 +139,7 @@ async function verificar() {
             }
         });
 
-        console.log(`📋 Segmentos que se solapan con el día 08/12: ${segments.length}\n`);
+        logger.info(`📋 Segmentos que se solapan con el día 08/12: ${segments.length}\n`);
 
         // 3. Calcular tiempos CON recortes al día 8
         const tiempos = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
@@ -160,8 +161,8 @@ async function verificar() {
         });
 
         // 4. Mostrar resultados
-        console.log('📊 RESULTADOS (con recortes al día 08/12):');
-        console.log('='.repeat(80));
+        logger.info('📊 RESULTADOS (con recortes al día 08/12):');
+        logger.info('='.repeat(80));
         const nombres = {
             0: 'TALLER',
             1: 'PARQUE',
@@ -172,14 +173,14 @@ async function verificar() {
 
         for (const clave of [0, 1, 2, 3, 5]) {
             const segundos = Math.round(tiempos[clave]);
-            console.log(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(segundos)} (${segundos}s)`);
+            logger.info(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(segundos)} (${segundos}s)`);
         }
 
         const total = Math.round(tiempos[0] + tiempos[1] + tiempos[2] + tiempos[3] + tiempos[5]);
-        console.log(`   TOTAL: ${formatearTiempoPanel(total)} (${total}s)\n`);
+        logger.info(`   TOTAL: ${formatearTiempoPanel(total)} (${total}s)\n`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

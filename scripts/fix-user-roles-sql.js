@@ -4,19 +4,20 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function fixUserRolesWithSQL() {
     try {
-        console.log('🔧 Iniciando corrección de roles usando SQL directo...');
+        logger.info('🔧 Iniciando corrección de roles usando SQL directo...');
 
         // 1. Actualizar usuarios con rol 'USER' a 'VIEWER' usando SQL directo
         const updateUserResult = await prisma.$executeRaw`
             UPDATE "User" SET role = 'VIEWER' WHERE role = 'USER'
         `;
 
-        console.log(`✅ Actualizados ${updateUserResult} usuarios de 'USER' a 'VIEWER'`);
+        logger.info(`✅ Actualizados ${updateUserResult} usuarios de 'USER' a 'VIEWER'`);
 
         // 2. Asignar rol ADMIN al primer usuario creado (para testing)
         const adminResult = await prisma.$executeRaw`
@@ -29,7 +30,7 @@ async function fixUserRolesWithSQL() {
             )
         `;
 
-        console.log(`👑 Asignado rol ADMIN al primer usuario registrado`);
+        logger.info(`👑 Asignado rol ADMIN al primer usuario registrado`);
 
         // 3. Mostrar resumen usando SQL
         const roleSummary = await prisma.$queryRaw`
@@ -39,16 +40,16 @@ async function fixUserRolesWithSQL() {
             ORDER BY role
         `;
 
-        console.log('\n📈 Resumen de roles después de la corrección:');
+        logger.info('\n📈 Resumen de roles después de la corrección:');
         roleSummary.forEach(row => {
-            console.log(`   ${row.role}: ${row.count} usuarios`);
+            logger.info(`   ${row.role}: ${row.count} usuarios`);
         });
 
-        console.log('\n🎉 Corrección de roles completada exitosamente');
+        logger.info('\n🎉 Corrección de roles completada exitosamente');
 
     } catch (error) {
-        console.error('❌ Error durante la corrección de roles:', error);
-        console.error('Detalle del error:', error.message);
+        logger.error('❌ Error durante la corrección de roles:', error);
+        logger.error('Detalle del error:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

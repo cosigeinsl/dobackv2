@@ -1,5 +1,5 @@
-
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -15,21 +15,21 @@ async function getSessionStabilityEvents(sessionId: string) {
     });
 
     if (session) {
-      console.log(`Session ID: ${session.id}`);
-      console.log(`Vehicle ID: ${session.vehicleId}`);
-      console.log(`Stability Events for Session ${sessionId}:`);
+      logger.info(`Session ID: ${session.id}`);
+      logger.info(`Vehicle ID: ${session.vehicleId}`);
+      logger.info(`Stability Events for Session ${sessionId}:`);
       if (session.stability_events.length > 0) {
         session.stability_events.forEach((event) => {
-          console.log(`  - Event ID: ${event.id}, Type: ${event.type}, Severity: ${event.severity}, Timestamp: ${event.timestamp}`);
+          logger.info(`  - Event ID: ${event.id}, Type: ${event.type}, Severity: ${event.severity}, Timestamp: ${event.timestamp}`);
         });
       } else {
-        console.log(`  No stability events found for session ${sessionId}.`);
+        logger.info(`  No stability events found for session ${sessionId}.`);
       }
     } else {
-      console.log(`Session with ID ${sessionId} not found.`);
+      logger.info(`Session with ID ${sessionId} not found.`);
     }
   } catch (error) {
-    console.error(`Error fetching stability events for session ${sessionId}:`, error);
+    logger.error(`Error fetching stability events for session ${sessionId}:`, error);
   } finally {
     await prisma.$disconnect();
   }
@@ -39,7 +39,7 @@ async function main() {
   const sessionIdArg = process.argv[2]?.trim();
 
   if (sessionIdArg) {
-    console.log(`Checking stability events for session (from argument): ${sessionIdArg}\n`);
+    logger.info(`Checking stability events for session (from argument): ${sessionIdArg}\n`);
     await getSessionStabilityEvents(sessionIdArg);
     return;
   }
@@ -51,30 +51,30 @@ async function main() {
     orderBy: { startTime: 'desc' },
   });
 
-  console.log(`Sessions (first ${sessions.length}, most recent first):`);
+  logger.info(`Sessions (first ${sessions.length}, most recent first):`);
   if (sessions.length === 0) {
-    console.log('No sessions found. Run after ingesting data.');
+    logger.info('No sessions found. Run after ingesting data.');
     return;
   }
 
-  sessions.forEach((s) => console.log(`- Session ID: ${s.id}, Vehicle ID: ${s.vehicleId}`));
+  sessions.forEach((s) => logger.info(`- Session ID: ${s.id}, Vehicle ID: ${s.vehicleId}`));
 
   for (const s of sessions) {
     const count = await prisma.stability_events.count({ where: { session_id: s.id } });
     if (count > 0) {
-      console.log(`\nFound session with ${count} stability event(s): ${s.id}\n`);
+      logger.info(`\nFound session with ${count} stability event(s): ${s.id}\n`);
       await getSessionStabilityEvents(s.id);
       return;
     }
   }
 
-  console.log(`\nNo session with stability events in first ${sessions.length}. Showing first session anyway:\n`);
+  logger.info(`\nNo session with stability events in first ${sessions.length}. Showing first session anyway:\n`);
   await getSessionStabilityEvents(sessions[0].id);
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
   })
   .finally(async () => {

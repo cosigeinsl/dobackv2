@@ -8,6 +8,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { glob } from 'glob';
 
+const { logger } = require('../../utils/logger');
+
 interface Violation {
   file: string;
   line: number;
@@ -18,7 +20,7 @@ interface Violation {
 async function scanHardcodedUrls(): Promise<Violation[]> {
   const violations: Violation[] = [];
   
-  console.log('🔍 Scanning for hardcoded URLs...\n');
+  logger.info('🔍 Scanning for hardcoded URLs...\n');
   
   const files = await glob('frontend/src/**/*.{ts,tsx}', {
     ignore: [
@@ -69,16 +71,16 @@ async function main() {
   const violations = await scanHardcodedUrls();
   
   if (violations.length === 0) {
-    console.log('✅ No hardcoded URLs found!\n');
+    logger.info('✅ No hardcoded URLs found!\n');
     process.exit(0);
   }
   
-  console.log(`❌ Found ${violations.length} hardcoded URLs:\n`);
+  logger.info(`❌ Found ${violations.length} hardcoded URLs:\n`);
   
   violations.forEach(v => {
-    console.log(`📄 ${v.file}:${v.line}`);
-    console.log(`   URL: ${v.url}`);
-    console.log();
+    logger.info(`📄 ${v.file}:${v.line}`);
+    logger.info(`   URL: ${v.url}`);
+    logger.info();
   });
   
   // Guardar reporte
@@ -90,16 +92,16 @@ async function main() {
     violations
   }, null, 2));
   
-  console.log(`📊 Full report saved to: ${reportPath}`);
-  console.log(`\n💡 Fix: Use API_CONFIG from config/api.ts`);
-  console.log(`   Example: import { API_CONFIG } from '@/config/api';`);
-  console.log(`            const url = \`\${API_CONFIG.BASE_URL}/api/...\`;`);
+  logger.info(`📊 Full report saved to: ${reportPath}`);
+  logger.info(`\n💡 Fix: Use API_CONFIG from config/api.ts`);
+  logger.info(`   Example: import { API_CONFIG } from '@/config/api';`);
+  logger.info(`            const url = \`\${API_CONFIG.BASE_URL}/api/...\`;`);
   
   process.exit(1);
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch((err) => logger.error(err));
 }
 
 export { scanHardcodedUrls };

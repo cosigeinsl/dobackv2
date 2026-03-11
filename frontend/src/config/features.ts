@@ -8,6 +8,8 @@
  * @date 2025-10-22
  */
 
+import { logger } from '@/utils/logger';
+
 export interface FeatureFlags {
     // Funcionalidades peligrosas (solo testing)
     allowDatabaseCleanup: boolean;
@@ -85,8 +87,8 @@ export function getFeatureValue<K extends keyof FeatureFlags>(
  */
 export function logFeatureFlags(): void {
     if (FEATURE_FLAGS.showDebugInfo) {
-        console.table({
-            'Entorno': process.env.NODE_ENV,
+        logger.info('Feature flags', {
+            Entorno: process.env.NODE_ENV,
             'Limpieza BD': FEATURE_FLAGS.allowDatabaseCleanup,
             'Mass Delete': FEATURE_FLAGS.allowMassDelete,
             'Debug Info': FEATURE_FLAGS.showDebugInfo,

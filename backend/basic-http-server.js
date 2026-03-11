@@ -1,8 +1,8 @@
+const { logger } = require('./scripts/utils/logger');
 const http = require('http');
-
 // Crear un servidor HTTP básico sin Express ni ninguna dependencia
 const server = http.createServer((req, res) => {
-  console.log(`Solicitud recibida: ${req.method} ${req.url}`);
+  logger.info(`Solicitud recibida: ${req.method} ${req.url}`);
   
   // Establecer encabezados CORS básicos para evitar restricciones
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -47,6 +47,6 @@ const PORT = 3333;
 
 // Iniciar servidor
 server.listen(PORT, '0.0.0.0', () => {
-  console.log(`Servidor HTTP básico ejecutándose en http://localhost:${PORT}`);
-  console.log('Este servidor utiliza solo el módulo http de Node.js sin Express');
+  logger.info(`Servidor HTTP básico ejecutándose en http://localhost:${PORT}`);
+  logger.info('Este servidor utiliza solo el módulo http de Node.js sin Express');
 }); 

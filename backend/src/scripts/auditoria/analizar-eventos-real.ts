@@ -6,6 +6,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -15,7 +16,7 @@ const prisma = new PrismaClient();
         const from = new Date('2025-10-01');
         const to = new Date('2025-10-31T23:59:59');
 
-        console.log(`\n🔍 Analizando eventos para ${vehicleIdentifier} (${from.toISOString().substring(0, 10)} a ${to.toISOString().substring(0, 10)})\n`);
+        logger.info(`\n🔍 Analizando eventos para ${vehicleIdentifier} (${from.toISOString().substring(0, 10)} a ${to.toISOString().substring(0, 10)})\n`);
 
         // 1. Obtener vehículo
         const vehicle = await prisma.vehicle.findFirst({
@@ -25,7 +26,7 @@ const prisma = new PrismaClient();
         });
 
         if (!vehicle) {
-            console.error('❌ Vehículo no encontrado');
+            logger.error('❌ Vehículo no encontrado');
             process.exit(1);
         }
 
@@ -39,7 +40,7 @@ const prisma = new PrismaClient();
         });
 
         const sessionIds = sessions.map(s => s.id);
-        console.log(`   Sesiones encontradas: ${sessionIds.length}`);
+        logger.info(`   Sesiones encontradas: ${sessionIds.length}`);
 
         // 3. Obtener eventos
         const events = await prisma.stability_events.findMany({
@@ -58,15 +59,15 @@ const prisma = new PrismaClient();
             orderBy: { timestamp: 'asc' }
         });
 
-        console.log(`📊 EVENTOS EN BD:`);
-        console.log(`   Total: ${events.length}`);
+        logger.info(`📊 EVENTOS EN BD:`);
+        logger.info(`   Total: ${events.length}`);
 
         const bySeverity = events.reduce((acc, e) => {
             acc[e.severity] = (acc[e.severity] || 0) + 1;
             return acc;
         }, {} as Record<string, number>);
 
-        console.log(`   Por severidad:`, bySeverity);
+        logger.info(`   Por severidad:`, bySeverity);
 
         // 4. Analizar valores de SI en eventos (desde details)
         const withSi = events.filter(e => {
@@ -85,40 +86,40 @@ const prisma = new PrismaClient();
             const sortedSi = [...siValues].sort((a, b) => a - b);
             const medianSi = sortedSi[Math.floor(sortedSi.length / 2)];
 
-            console.log(`\n📊 VALORES DE SI EN EVENTOS:`);
-            console.log(`   Total con SI: ${withSi.length}`);
-            console.log(`   Min: ${minSi.toFixed(4)}`);
-            console.log(`   Max: ${maxSi.toFixed(4)}`);
-            console.log(`   Avg: ${avgSi.toFixed(4)}`);
-            console.log(`   Mediana: ${medianSi.toFixed(4)}`);
+            logger.info(`\n📊 VALORES DE SI EN EVENTOS:`);
+            logger.info(`   Total con SI: ${withSi.length}`);
+            logger.info(`   Min: ${minSi.toFixed(4)}`);
+            logger.info(`   Max: ${maxSi.toFixed(4)}`);
+            logger.info(`   Avg: ${avgSi.toFixed(4)}`);
+            logger.info(`   Mediana: ${medianSi.toFixed(4)}`);
 
             // Clasificar por umbrales
             const graves = siValues.filter(si => si < 0.20);
             const moderadas = siValues.filter(si => si >= 0.20 && si < 0.35);
             const leves = siValues.filter(si => si >= 0.35 && si < 0.50);
 
-            console.log(`\n   Por umbrales SI:`);
-            console.log(`     Graves (SI < 0.20): ${graves.length} (${((graves.length / siValues.length) * 100).toFixed(2)}%)`);
-            console.log(`     Moderadas (0.20 ≤ SI < 0.35): ${moderadas.length} (${((moderadas.length / siValues.length) * 100).toFixed(2)}%)`);
-            console.log(`     Leves (0.35 ≤ SI < 0.50): ${leves.length} (${((leves.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`\n   Por umbrales SI:`);
+            logger.info(`     Graves (SI < 0.20): ${graves.length} (${((graves.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`     Moderadas (0.20 ≤ SI < 0.35): ${moderadas.length} (${((moderadas.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`     Leves (0.35 ≤ SI < 0.50): ${leves.length} (${((leves.length / siValues.length) * 100).toFixed(2)}%)`);
 
             if (graves.length > 0) {
-                console.log(`\n   📊 GRAVES:`);
-                console.log(`     Min: ${Math.min(...graves).toFixed(4)}`);
-                console.log(`     Max: ${Math.max(...graves).toFixed(4)}`);
-                console.log(`     Avg: ${(graves.reduce((a, b) => a + b, 0) / graves.length).toFixed(4)}`);
+                logger.info(`\n   📊 GRAVES:`);
+                logger.info(`     Min: ${Math.min(...graves).toFixed(4)}`);
+                logger.info(`     Max: ${Math.max(...graves).toFixed(4)}`);
+                logger.info(`     Avg: ${(graves.reduce((a, b) => a + b, 0) / graves.length).toFixed(4)}`);
             }
 
             if (moderadas.length > 0) {
-                console.log(`\n   📊 MODERADAS:`);
-                console.log(`     Min: ${Math.min(...moderadas).toFixed(4)}`);
-                console.log(`     Max: ${Math.max(...moderadas).toFixed(4)}`);
-                console.log(`     Avg: ${(moderadas.reduce((a, b) => a + b, 0) / moderadas.length).toFixed(4)}`);
+                logger.info(`\n   📊 MODERADAS:`);
+                logger.info(`     Min: ${Math.min(...moderadas).toFixed(4)}`);
+                logger.info(`     Max: ${Math.max(...moderadas).toFixed(4)}`);
+                logger.info(`     Avg: ${(moderadas.reduce((a, b) => a + b, 0) / moderadas.length).toFixed(4)}`);
             }
         }
 
         // 5. Analizar mediciones de estabilidad (no solo eventos)
-        console.log(`\n📊 MEDICIONES DE ESTABILIDAD (muestra de 10,000):`);
+        logger.info(`\n📊 MEDICIONES DE ESTABILIDAD (muestra de 10,000):`);
         const measurements = await prisma.stabilityMeasurement.findMany({
             where: {
                 sessionId: { in: sessionIds }
@@ -127,7 +128,7 @@ const prisma = new PrismaClient();
             take: 10000
         });
 
-        console.log(`   Total mediciones analizadas: ${measurements.length}`);
+        logger.info(`   Total mediciones analizadas: ${measurements.length}`);
 
         const siValues = measurements.map(m => m.si).filter(si => si !== null && si !== undefined) as number[];
         if (siValues.length > 0) {
@@ -141,15 +142,15 @@ const prisma = new PrismaClient();
             const p75 = sortedSi[Math.floor(sortedSi.length * 0.75)];
             const p90 = sortedSi[Math.floor(sortedSi.length * 0.90)];
 
-            console.log(`\n   Distribución de SI:`);
-            console.log(`     Min: ${minSi.toFixed(4)}`);
-            console.log(`     Max: ${maxSi.toFixed(4)}`);
-            console.log(`     Avg: ${avgSi.toFixed(4)}`);
-            console.log(`     P10: ${p10.toFixed(4)}`);
-            console.log(`     P25: ${p25.toFixed(4)}`);
-            console.log(`     P50: ${p50.toFixed(4)}`);
-            console.log(`     P75: ${p75.toFixed(4)}`);
-            console.log(`     P90: ${p90.toFixed(4)}`);
+            logger.info(`\n   Distribución de SI:`);
+            logger.info(`     Min: ${minSi.toFixed(4)}`);
+            logger.info(`     Max: ${maxSi.toFixed(4)}`);
+            logger.info(`     Avg: ${avgSi.toFixed(4)}`);
+            logger.info(`     P10: ${p10.toFixed(4)}`);
+            logger.info(`     P25: ${p25.toFixed(4)}`);
+            logger.info(`     P50: ${p50.toFixed(4)}`);
+            logger.info(`     P75: ${p75.toFixed(4)}`);
+            logger.info(`     P90: ${p90.toFixed(4)}`);
 
             // Clasificar por umbrales
             const graves = siValues.filter(si => si < 0.20);
@@ -157,26 +158,26 @@ const prisma = new PrismaClient();
             const leves = siValues.filter(si => si >= 0.35 && si < 0.50);
             const sinEvento = siValues.filter(si => si >= 0.50);
 
-            console.log(`\n   Por umbrales SI:`);
-            console.log(`     Graves (SI < 0.20): ${graves.length} (${((graves.length / siValues.length) * 100).toFixed(2)}%)`);
-            console.log(`     Moderadas (0.20 ≤ SI < 0.35): ${moderadas.length} (${((moderadas.length / siValues.length) * 100).toFixed(2)}%)`);
-            console.log(`     Leves (0.35 ≤ SI < 0.50): ${leves.length} (${((leves.length / siValues.length) * 100).toFixed(2)}%)`);
-            console.log(`     Sin evento (SI ≥ 0.50): ${sinEvento.length} (${((sinEvento.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`\n   Por umbrales SI:`);
+            logger.info(`     Graves (SI < 0.20): ${graves.length} (${((graves.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`     Moderadas (0.20 ≤ SI < 0.35): ${moderadas.length} (${((moderadas.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`     Leves (0.35 ≤ SI < 0.50): ${leves.length} (${((leves.length / siValues.length) * 100).toFixed(2)}%)`);
+            logger.info(`     Sin evento (SI ≥ 0.50): ${sinEvento.length} (${((sinEvento.length / siValues.length) * 100).toFixed(2)}%)`);
 
             if (graves.length > 0) {
-                console.log(`\n   📊 GRAVES (muestra):`);
-                console.log(`     Min: ${Math.min(...graves).toFixed(4)}`);
-                console.log(`     Max: ${Math.max(...graves).toFixed(4)}`);
-                console.log(`     Avg: ${(graves.reduce((a, b) => a + b, 0) / graves.length).toFixed(4)}`);
-                console.log(`     Primeros 10 valores: ${graves.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
+                logger.info(`\n   📊 GRAVES (muestra):`);
+                logger.info(`     Min: ${Math.min(...graves).toFixed(4)}`);
+                logger.info(`     Max: ${Math.max(...graves).toFixed(4)}`);
+                logger.info(`     Avg: ${(graves.reduce((a, b) => a + b, 0) / graves.length).toFixed(4)}`);
+                logger.info(`     Primeros 10 valores: ${graves.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
             }
 
             if (moderadas.length > 0) {
-                console.log(`\n   📊 MODERADAS (muestra):`);
-                console.log(`     Min: ${Math.min(...moderadas).toFixed(4)}`);
-                console.log(`     Max: ${Math.max(...moderadas).toFixed(4)}`);
-                console.log(`     Avg: ${(moderadas.reduce((a, b) => a + b, 0) / moderadas.length).toFixed(4)}`);
-                console.log(`     Primeros 10 valores: ${moderadas.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
+                logger.info(`\n   📊 MODERADAS (muestra):`);
+                logger.info(`     Min: ${Math.min(...moderadas).toFixed(4)}`);
+                logger.info(`     Max: ${Math.max(...moderadas).toFixed(4)}`);
+                logger.info(`     Avg: ${(moderadas.reduce((a, b) => a + b, 0) / moderadas.length).toFixed(4)}`);
+                logger.info(`     Primeros 10 valores: ${moderadas.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
             }
         }
 
@@ -196,22 +197,22 @@ const prisma = new PrismaClient();
             const deberianSerGraves = siEnLeves.filter(si => si < 0.20);
             const deberianSerModeradas = siEnLeves.filter(si => si >= 0.20 && si < 0.35);
 
-            console.log(`\n🚨 ANÁLISIS DE CLASIFICACIÓN:`);
-            console.log(`   Eventos LEVES con SI: ${eventosLevesConSi.length}`);
+            logger.info(`\n🚨 ANÁLISIS DE CLASIFICACIÓN:`);
+            logger.info(`   Eventos LEVES con SI: ${eventosLevesConSi.length}`);
             if (deberianSerGraves.length > 0) {
-                console.log(`   ⚠️ ${deberianSerGraves.length} eventos LEVES tienen SI < 0.20 (deberían ser GRAVES)`);
-                console.log(`     Valores SI: ${deberianSerGraves.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
+                logger.info(`   ⚠️ ${deberianSerGraves.length} eventos LEVES tienen SI < 0.20 (deberían ser GRAVES)`);
+                logger.info(`     Valores SI: ${deberianSerGraves.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
             }
             if (deberianSerModeradas.length > 0) {
-                console.log(`   ⚠️ ${deberianSerModeradas.length} eventos LEVES tienen 0.20 ≤ SI < 0.35 (deberían ser MODERADAS)`);
-                console.log(`     Valores SI: ${deberianSerModeradas.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
+                logger.info(`   ⚠️ ${deberianSerModeradas.length} eventos LEVES tienen 0.20 ≤ SI < 0.35 (deberían ser MODERADAS)`);
+                logger.info(`     Valores SI: ${deberianSerModeradas.slice(0, 10).map(si => si.toFixed(4)).join(', ')}`);
             }
         }
 
         process.exit(0);
     } catch (error: any) {
-        console.error('❌ Error:', error);
-        console.error(error.stack);
+        logger.error('❌ Error:', error);
+        logger.error(error.stack);
         process.exit(1);
     }
 })();

@@ -11,12 +11,10 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 import { parseGPSFile, parseStabilityFile, parseRotativoFile } from '../../utils/sessionParsers';
 import * as fs from 'fs';
 import * as path from 'path';
-
-const logger = createLogger('ValidacionPrecisionKPIs');
 
 interface ValidationResult {
     vehicleIdentifier: string;
@@ -602,43 +600,43 @@ export async function validateKPIsPrecision(
         const from = process.argv[3] || '2025-10-01';
         const to = process.argv[4] || '2025-10-31';
         
-        console.log(`\n🔍 VALIDACIÓN DE PRECISIÓN DE KPIs`);
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Rango: ${from} a ${to}\n`);
+        logger.info(`\n🔍 VALIDACIÓN DE PRECISIÓN DE KPIs`);
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Rango: ${from} a ${to}\n`);
         
         const result = await validateKPIsPrecision(vehicleId, from, to);
         
-        console.log('\n📊 RESULTADO VALIDACIÓN');
-        console.log('========================');
-        console.log(`\n📁 DESDE ARCHIVOS ORIGINALES:`);
-        console.log(`   Distancia: ${result.fileDistanceKm.toFixed(2)} km`);
-        console.log(`   Eventos: ${result.fileEventsTotal} (${result.fileEventsGrave} graves, ${result.fileEventsModerada} moderadas, ${result.fileEventsLeve} leves)`);
-        console.log(`   Rotativo ON: ${(result.fileRotativoOnSeconds / 3600).toFixed(2)} horas`);
+        logger.info('\n📊 RESULTADO VALIDACIÓN');
+        logger.info('========================');
+        logger.info(`\n📁 DESDE ARCHIVOS ORIGINALES:`);
+        logger.info(`   Distancia: ${result.fileDistanceKm.toFixed(2)} km`);
+        logger.info(`   Eventos: ${result.fileEventsTotal} (${result.fileEventsGrave} graves, ${result.fileEventsModerada} moderadas, ${result.fileEventsLeve} leves)`);
+        logger.info(`   Rotativo ON: ${(result.fileRotativoOnSeconds / 3600).toFixed(2)} horas`);
         
-        console.log(`\n💾 DESDE BASE DE DATOS:`);
-        console.log(`   Distancia: ${result.dbDistanceKm.toFixed(2)} km`);
-        console.log(`   Eventos: ${result.dbEventsTotal} (${result.dbEventsGrave} graves, ${result.dbEventsModerada} moderadas, ${result.dbEventsLeve} leves)`);
-        console.log(`   Rotativo ON: ${(result.dbRotativoOnSeconds / 3600).toFixed(2)} horas`);
+        logger.info(`\n💾 DESDE BASE DE DATOS:`);
+        logger.info(`   Distancia: ${result.dbDistanceKm.toFixed(2)} km`);
+        logger.info(`   Eventos: ${result.dbEventsTotal} (${result.dbEventsGrave} graves, ${result.dbEventsModerada} moderadas, ${result.dbEventsLeve} leves)`);
+        logger.info(`   Rotativo ON: ${(result.dbRotativoOnSeconds / 3600).toFixed(2)} horas`);
         
-        console.log(`\n📊 DIFERENCIAS:`);
-        console.log(`   Distancia: ±${result.distanceDiff.toFixed(2)} km (${result.distanceDiffPercent.toFixed(2)}%)`);
-        console.log(`   Eventos: ±${result.eventsDiff} eventos`);
+        logger.info(`\n📊 DIFERENCIAS:`);
+        logger.info(`   Distancia: ±${result.distanceDiff.toFixed(2)} km (${result.distanceDiffPercent.toFixed(2)}%)`);
+        logger.info(`   Eventos: ±${result.eventsDiff} eventos`);
         
         if (result.issues.length > 0) {
-            console.log(`\n⚠️ PROBLEMAS DETECTADOS:`);
-            result.issues.forEach(issue => console.log(`   ${issue}`));
+            logger.warn(`\n⚠️ PROBLEMAS DETECTADOS:`);
+            result.issues.forEach(issue => logger.warn(`   ${issue}`));
         }
         
         // Guardar resultado
         const fs = require('fs');
         const outputPath = path.join(__dirname, '../../../../docs/AUDITORIA/reportes/validacion-precision-kpis.json');
         fs.writeFileSync(outputPath, JSON.stringify(result, null, 2));
-        console.log(`\n💾 Resultado guardado en: ${outputPath}`);
+        logger.info(`\n💾 Resultado guardado en: ${outputPath}`);
         
         process.exit(0);
     } catch (error: any) {
-        console.error('❌ Error en validación de precisión:', error);
-        console.error(error.stack);
+        logger.error('❌ Error en validación de precisión:', error);
+        logger.error(error.stack);
         process.exit(1);
     }
 })();

@@ -17,7 +17,7 @@ export interface RemoteFileInfo {
 export const searchRelatedFiles = async (
     payload: SearchRelatedFilesRequest
 ): Promise<RemoteFileInfo[]> => {
-    const response = await apiService.post<ApiResponse<RemoteFileInfo[]>>(
+    const response = await apiService.post<RemoteFileInfo[]>(
         '/api/sesion/search-related-files',
         payload
     );
@@ -26,7 +26,7 @@ export const searchRelatedFiles = async (
         throw new Error(response.error || 'No se encontraron archivos relacionados');
     }
 
-    return response.data as RemoteFileInfo[];
+    return response.data ?? [];
 };
 
 export const downloadFile = async (path: string): Promise<File> => {

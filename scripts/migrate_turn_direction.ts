@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 // Umbrales (de unitsConfig.ts)
@@ -18,11 +19,11 @@ const MIN_FRONTAL_MS2 = 2.0;  // m/s²
 const MIN_ROLL_DEG = 5;  // grados
 
 async function migrateTurnDirection() {
-    console.log('🔄 Recalculando turn_direction con nueva lógica (roll como prioridad)...\n');
+    logger.info('🔄 Recalculando turn_direction con nueva lógica (roll como prioridad)...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Obtener eventos que necesitan actualización
         const eventsToUpdate = await prisma.$queryRaw<Array<{
@@ -43,7 +44,7 @@ async function migrateTurnDirection() {
             LIMIT 10000;
         `;
 
-        console.log(`📊 Encontrados ${eventsToUpdate.length} eventos para actualizar\n`);
+        logger.info(`📊 Encontrados ${eventsToUpdate.length} eventos para actualizar\n`);
 
         let updated = 0;
         let withRoll = 0;
@@ -104,12 +105,12 @@ async function migrateTurnDirection() {
             updated++;
         }
 
-        console.log('📊 Estadísticas de migración:');
-        console.log(`   Total actualizados: ${updated}`);
-        console.log(`   Usando roll: ${withRoll} (${((withRoll / updated) * 100).toFixed(1)}%)`);
-        console.log(`   Usando ax (fallback): ${withAxFallback} (${((withAxFallback / updated) * 100).toFixed(1)}%)`);
-        console.log(`   Frontal: ${frontal} (${((frontal / updated) * 100).toFixed(1)}%)`);
-        console.log(`   Recto: ${recto} (${((recto / updated) * 100).toFixed(1)}%)\n`);
+        logger.info('📊 Estadísticas de migración:');
+        logger.info(`   Total actualizados: ${updated}`);
+        logger.info(`   Usando roll: ${withRoll} (${((withRoll / updated) * 100).toFixed(1)}%)`);
+        logger.info(`   Usando ax (fallback): ${withAxFallback} (${((withAxFallback / updated) * 100).toFixed(1)}%)`);
+        logger.info(`   Frontal: ${frontal} (${((frontal / updated) * 100).toFixed(1)}%)`);
+        logger.info(`   Recto: ${recto} (${((recto / updated) * 100).toFixed(1)}%)\n`);
 
         // Verificar distribución final
         const distribution = await prisma.$queryRaw<Array<{
@@ -123,20 +124,20 @@ async function migrateTurnDirection() {
             ORDER BY count DESC;
         `;
 
-        console.log('📊 Distribución final de turn_direction:');
+        logger.info('📊 Distribución final de turn_direction:');
         distribution.forEach(d => {
-            console.log(`   ${d.turn_direction}: ${d.count}`);
+            logger.info(`   ${d.turn_direction}: ${d.count}`);
         });
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
 // Ejecutar
-migrateTurnDirection().catch(console.error);
+migrateTurnDirection().catch((err) => logger.error(err));

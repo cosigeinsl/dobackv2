@@ -1,5 +1,6 @@
 const { Pool } = require('pg');
 
+const { logger } = require('./scripts/utils/logger');
 const pool = new Pool({
     host: 'localhost',
     port: 5432,
@@ -10,7 +11,7 @@ const pool = new Pool({
 
 async function verificarTablas() {
     try {
-        console.log('🔍 Verificando tablas en BD...\n');
+        logger.info('🔍 Verificando tablas en BD...\n');
         
         const tables = await pool.query(`
             SELECT table_name 
@@ -20,16 +21,16 @@ async function verificarTablas() {
             ORDER BY table_name;
         `);
         
-        console.log('Tablas encontradas:');
+        logger.info('Tablas encontradas:');
         tables.rows.forEach(row => {
-            console.log(`  ✅ ${row.table_name}`);
+            logger.info(`  ✅ ${row.table_name}`);
         });
         
         if (tables.rows.length === 0) {
-            console.log('  ❌ Ninguna tabla encontrada');
+            logger.info('  ❌ Ninguna tabla encontrada');
         }
         
-        console.log('\n🔍 Verificando columnas de OperationalKey...\n');
+        logger.info('\n🔍 Verificando columnas de OperationalKey...\n');
         const cols = await pool.query(`
             SELECT column_name, data_type 
             FROM information_schema.columns 
@@ -38,16 +39,16 @@ async function verificarTablas() {
         `);
         
         if (cols.rows.length > 0) {
-            console.log('Columnas:');
+            logger.info('Columnas:');
             cols.rows.forEach(row => {
-                console.log(`  - ${row.column_name}: ${row.data_type}`);
+                logger.info(`  - ${row.column_name}: ${row.data_type}`);
             });
         } else {
-            console.log('  ❌ Tabla OperationalKey no existe o no tiene columnas');
+            logger.info('  ❌ Tabla OperationalKey no existe o no tiene columnas');
         }
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await pool.end();
     }

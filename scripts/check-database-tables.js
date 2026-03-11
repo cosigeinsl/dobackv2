@@ -3,16 +3,17 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function checkDatabaseTables() {
-    console.log('🔍 VERIFICANDO TABLAS EN LA BASE DE DATOS');
-    console.log('========================================\n');
+    logger.info('🔍 VERIFICANDO TABLAS EN LA BASE DE DATOS');
+    logger.info('========================================\n');
 
     try {
         // Conectar a la base de datos
         await prisma.$connect();
-        console.log('✅ Conexión exitosa\n');
+        logger.info('✅ Conexión exitosa\n');
 
         // Lista de tablas que esperamos encontrar
         const expectedTables = [
@@ -26,19 +27,19 @@ async function checkDatabaseTables() {
             'User'
         ];
 
-        console.log('📋 Verificando tablas esperadas:');
+        logger.info('📋 Verificando tablas esperadas:');
         
         for (const tableName of expectedTables) {
             try {
                 // Intentar hacer una consulta count a cada tabla
                 const result = await prisma[tableName].count();
-                console.log(`✅ ${tableName}: ${result} registros`);
+                logger.info(`✅ ${tableName}: ${result} registros`);
             } catch (error) {
-                console.log(`❌ ${tableName}: Error - ${error.message}`);
+                logger.info(`❌ ${tableName}: Error - ${error.message}`);
             }
         }
 
-        console.log('\n🔍 Verificando estructura de la tabla Session:');
+        logger.info('\n🔍 Verificando estructura de la tabla Session:');
         try {
             const sampleSession = await prisma.session.findFirst({
                 select: {
@@ -51,16 +52,16 @@ async function checkDatabaseTables() {
             });
             
             if (sampleSession) {
-                console.log('✅ Estructura de Session:');
-                console.log(JSON.stringify(sampleSession, null, 2));
+                logger.info('✅ Estructura de Session:');
+                logger.info(JSON.stringify(sampleSession, null, 2));
             } else {
-                console.log('⚠️ No hay sesiones en la tabla');
+                logger.info('⚠️ No hay sesiones en la tabla');
             }
         } catch (error) {
-            console.log(`❌ Error accediendo a Session: ${error.message}`);
+            logger.info(`❌ Error accediendo a Session: ${error.message}`);
         }
 
-        console.log('\n🔍 Verificando estructura de la tabla GpsMeasurement:');
+        logger.info('\n🔍 Verificando estructura de la tabla GpsMeasurement:');
         try {
             const sampleGPS = await prisma.gpsMeasurement.findFirst({
                 select: {
@@ -74,16 +75,16 @@ async function checkDatabaseTables() {
             });
             
             if (sampleGPS) {
-                console.log('✅ Estructura de GpsMeasurement:');
-                console.log(JSON.stringify(sampleGPS, null, 2));
+                logger.info('✅ Estructura de GpsMeasurement:');
+                logger.info(JSON.stringify(sampleGPS, null, 2));
             } else {
-                console.log('⚠️ No hay mediciones GPS en la tabla');
+                logger.info('⚠️ No hay mediciones GPS en la tabla');
             }
         } catch (error) {
-            console.log(`❌ Error accediendo a GpsMeasurement: ${error.message}`);
+            logger.info(`❌ Error accediendo a GpsMeasurement: ${error.message}`);
         }
 
-        console.log('\n🔍 Verificando estructura de la tabla RotativoMeasurement:');
+        logger.info('\n🔍 Verificando estructura de la tabla RotativoMeasurement:');
         try {
             const sampleRotativo = await prisma.rotativoMeasurement.findFirst({
                 select: {
@@ -95,17 +96,17 @@ async function checkDatabaseTables() {
             });
             
             if (sampleRotativo) {
-                console.log('✅ Estructura de RotativoMeasurement:');
-                console.log(JSON.stringify(sampleRotativo, null, 2));
+                logger.info('✅ Estructura de RotativoMeasurement:');
+                logger.info(JSON.stringify(sampleRotativo, null, 2));
             } else {
-                console.log('⚠️ No hay mediciones de rotativo en la tabla');
+                logger.info('⚠️ No hay mediciones de rotativo en la tabla');
             }
         } catch (error) {
-            console.log(`❌ Error accediendo a RotativoMeasurement: ${error.message}`);
+            logger.info(`❌ Error accediendo a RotativoMeasurement: ${error.message}`);
         }
 
         // Intentar diferentes nombres para la tabla de eventos de estabilidad
-        console.log('\n🔍 Buscando tabla de eventos de estabilidad:');
+        logger.info('\n🔍 Buscando tabla de eventos de estabilidad:');
         const stabilityTableNames = [
             'StabilityEvent',
             'stabilityEvent', 
@@ -118,24 +119,24 @@ async function checkDatabaseTables() {
         for (const tableName of stabilityTableNames) {
             try {
                 const result = await prisma[tableName].count();
-                console.log(`✅ ${tableName}: ${result} registros`);
+                logger.info(`✅ ${tableName}: ${result} registros`);
                 
                 // Si encontramos la tabla, mostrar una muestra
                 if (result > 0) {
                     const sample = await prisma[tableName].findFirst();
-                    console.log(`   Muestra: ${JSON.stringify(sample, null, 2)}`);
+                    logger.info(`   Muestra: ${JSON.stringify(sample, null, 2)}`);
                 }
             } catch (error) {
-                console.log(`❌ ${tableName}: No existe o error - ${error.message}`);
+                logger.info(`❌ ${tableName}: No existe o error - ${error.message}`);
             }
         }
 
     } catch (error) {
-        console.error('❌ Error durante la verificación:', error);
+        logger.error('❌ Error durante la verificación:', error);
     } finally {
         await prisma.$disconnect();
     }
 }
 
 // Ejecutar verificación
-checkDatabaseTables().catch(console.error);
+checkDatabaseTables().catch((err) => logger.error(err));

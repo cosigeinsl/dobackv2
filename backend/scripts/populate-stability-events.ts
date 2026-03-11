@@ -83,11 +83,11 @@ async function populateStabilityEvents() {
 if (require.main === module) {
     populateStabilityEvents()
         .then(() => {
-            console.log('Script completado');
+            logger.info('Script completado');
             process.exit(0);
         })
         .catch((error) => {
-            console.error('Error en script:', error);
+            logger.error('Error en script:', error);
             process.exit(1);
         });
 }

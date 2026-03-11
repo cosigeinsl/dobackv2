@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 // Función de cálculo de SIF (copiada para evitar problemas de importación)
@@ -30,11 +31,11 @@ const DEFAULT_K4 = 1.1;  // metros (1100mm)
 const DEFAULT_H = 1.3;   // metros (1300mm)
 
 async function recalculateSIF() {
-    console.log('🔄 Recalculando SIF para mediciones existentes...\n');
+    logger.info('🔄 Recalculando SIF para mediciones existentes...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // 1. Contar mediciones sin SIF
         const withoutSIF = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -47,10 +48,10 @@ async function recalculateSIF() {
         `;
 
         const totalToProcess = Number(withoutSIF[0]?.count || 0);
-        console.log(`📊 Mediciones a procesar: ${totalToProcess.toLocaleString()}\n`);
+        logger.info(`📊 Mediciones a procesar: ${totalToProcess.toLocaleString()}\n`);
 
         if (totalToProcess === 0) {
-            console.log('✅ Todas las mediciones ya tienen SIF calculado');
+            logger.info('✅ Todas las mediciones ya tienen SIF calculado');
             return;
         }
 
@@ -60,7 +61,7 @@ async function recalculateSIF() {
         let updated = 0;
         let errors = 0;
 
-        console.log(`🔄 Procesando en lotes de ${BATCH_SIZE}...\n`);
+        logger.info(`🔄 Procesando en lotes de ${BATCH_SIZE}...\n`);
 
         let offset = 0;
         while (offset < totalToProcess) {
@@ -135,14 +136,14 @@ async function recalculateSIF() {
             // Mostrar progreso cada 10 lotes
             if (processed % (BATCH_SIZE * 10) === 0 || processed >= totalToProcess) {
                 const progress = ((processed / totalToProcess) * 100).toFixed(1);
-                console.log(`   Progreso: ${processed.toLocaleString()} / ${totalToProcess.toLocaleString()} (${progress}%) - Actualizados: ${updated.toLocaleString()}`);
+                logger.info(`   Progreso: ${processed.toLocaleString()} / ${totalToProcess.toLocaleString()} (${progress}%) - Actualizados: ${updated.toLocaleString()}`);
             }
         }
 
-        console.log('\n📊 Resumen del recálculo:');
-        console.log(`   Total procesadas: ${processed.toLocaleString()}`);
-        console.log(`   Actualizadas con SIF: ${updated.toLocaleString()}`);
-        console.log(`   Errores: ${errors}`);
+        logger.info('\n📊 Resumen del recálculo:');
+        logger.info(`   Total procesadas: ${processed.toLocaleString()}`);
+        logger.info(`   Actualizadas con SIF: ${updated.toLocaleString()}`);
+        logger.info(`   Errores: ${errors}`);
 
         // 3. Verificar resultados
         const finalCount = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -152,7 +153,7 @@ async function recalculateSIF() {
         `;
 
         const finalWithSIF = Number(finalCount[0]?.count || 0);
-        console.log(`\n✅ Total de mediciones con SIF: ${finalWithSIF.toLocaleString()}`);
+        logger.info(`\n✅ Total de mediciones con SIF: ${finalWithSIF.toLocaleString()}`);
 
         // 4. Estadísticas de SIF calculado
         const sifStats = await prisma.$queryRaw<Array<{
@@ -172,10 +173,10 @@ async function recalculateSIF() {
 
         if (sifStats.length > 0 && sifStats[0].count > 0) {
             const stats = sifStats[0];
-            console.log('\n📈 Estadísticas de SIF:');
-            console.log(`   Mínimo: ${stats.min?.toFixed(3)}`);
-            console.log(`   Máximo: ${stats.max?.toFixed(3)}`);
-            console.log(`   Promedio: ${stats.avg?.toFixed(3)}`);
+            logger.info('\n📈 Estadísticas de SIF:');
+            logger.info(`   Mínimo: ${stats.min?.toFixed(3)}`);
+            logger.info(`   Máximo: ${stats.max?.toFixed(3)}`);
+            logger.info(`   Promedio: ${stats.avg?.toFixed(3)}`);
         }
 
         // 5. Verificar casos críticos
@@ -186,7 +187,7 @@ async function recalculateSIF() {
                 AND sif < 0.17;
         `;
 
-        console.log(`\n🚨 Mediciones con SIF < 0.17 (crítico): ${Number(criticalCases[0]?.count || 0).toLocaleString()}`);
+        logger.info(`\n🚨 Mediciones con SIF < 0.17 (crítico): ${Number(criticalCases[0]?.count || 0).toLocaleString()}`);
 
         // 6. Verificar casos donde SI > SIF (riesgo frontal prioritario)
         const siGreaterThanSIF = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -197,19 +198,19 @@ async function recalculateSIF() {
                 AND si > sif;
         `;
 
-        console.log(`   Mediciones donde SI > SIF (riesgo frontal prioritario): ${Number(siGreaterThanSIF[0]?.count || 0).toLocaleString()}`);
+        logger.info(`   Mediciones donde SI > SIF (riesgo frontal prioritario): ${Number(siGreaterThanSIF[0]?.count || 0).toLocaleString()}`);
 
-        console.log('\n✅ Recálculo completado exitosamente');
+        logger.info('\n✅ Recálculo completado exitosamente');
 
     } catch (error: any) {
-        console.error('❌ Error durante recálculo:', error.message);
-        console.error(error);
+        logger.error('❌ Error durante recálculo:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
 // Ejecutar
-recalculateSIF().catch(console.error);
+recalculateSIF().catch((err) => logger.error(err));

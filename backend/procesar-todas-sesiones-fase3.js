@@ -3,12 +3,12 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function procesarTodasLasSesiones() {
     try {
-        console.log('\n🔄 PROCESANDO TODAS LAS SESIONES - FASE 3\n');
-        console.log('='.repeat(80) + '\n');
+        logger.info('\n🔄 PROCESANDO TODAS LAS SESIONES - FASE 3\n');
+        logger.info('='.repeat(80) + '\n');
         
         // 1. Obtener todas las sesiones de DOBACK024 del día 08/10
         const sesiones = await prisma.session.findMany({
@@ -22,7 +22,7 @@ async function procesarTodasLasSesiones() {
             orderBy: { startTime: 'asc' }
         });
         
-        console.log(`📋 Sesiones encontradas: ${sesiones.length}\n`);
+        logger.info(`📋 Sesiones encontradas: ${sesiones.length}\n`);
         
         // Importar detector
         const { eventDetectorWithGPS } = require('./dist/services/EventDetectorWithGPS');
@@ -38,7 +38,7 @@ async function procesarTodasLasSesiones() {
         for (let i = 0; i < sesiones.length; i++) {
             const sesion = sesiones[i];
             
-            console.log(`[${i + 1}/${sesiones.length}] Procesando ${sesion.id.substring(0, 8)}...`);
+            logger.info(`[${i + 1}/${sesiones.length}] Procesando ${sesion.id.substring(0, 8)}...`);
             
             // Verificar si tiene ESTABILIDAD
             const estCount = await prisma.stabilityMeasurement.count({
@@ -46,14 +46,14 @@ async function procesarTodasLasSesiones() {
             });
             
             if (estCount === 0) {
-                console.log(`   ⏭️  Sin datos ESTABILIDAD, saltando\n`);
+                logger.info(`   ⏭️  Sin datos ESTABILIDAD, saltando\n`);
                 continue;
             }
             
             // Detectar eventos
             const resultado = await eventDetectorWithGPS.detectarYGuardarEventos(sesion.id);
             
-            console.log(`   ✅ ${resultado.guardados} eventos guardados`);
+            logger.info(`   ✅ ${resultado.guardados} eventos guardados`);
             
             if (resultado.guardados > 0) {
                 sesionesConEventos++;
@@ -70,31 +70,31 @@ async function procesarTodasLasSesiones() {
                 totalLeves += eventos.filter(e => e.severity === 'LEVE').length;
             }
             
-            console.log();
+            logger.info();
         }
         
         const duracion = Date.now() - inicio;
         
-        console.log('='.repeat(80));
-        console.log('📊 RESUMEN FINAL\n');
+        logger.info('='.repeat(80));
+        logger.info('📊 RESUMEN FINAL\n');
         
-        console.log(`Total sesiones procesadas: ${sesiones.length}`);
-        console.log(`Sesiones con eventos: ${sesionesConEventos}`);
-        console.log(`Total eventos detectados: ${totalEventos.toLocaleString()}\n`);
+        logger.info(`Total sesiones procesadas: ${sesiones.length}`);
+        logger.info(`Sesiones con eventos: ${sesionesConEventos}`);
+        logger.info(`Total eventos detectados: ${totalEventos.toLocaleString()}\n`);
         
-        console.log('Distribución por severidad:');
-        console.log(`  GRAVE (SI < 0.20): ${totalGraves}`);
-        console.log(`  MODERADA (0.20-0.35): ${totalModerados}`);
-        console.log(`  LEVE (0.35-0.50): ${totalLeves}\n`);
+        logger.info('Distribución por severidad:');
+        logger.info(`  GRAVE (SI < 0.20): ${totalGraves}`);
+        logger.info(`  MODERADA (0.20-0.35): ${totalModerados}`);
+        logger.info(`  LEVE (0.35-0.50): ${totalLeves}\n`);
         
-        console.log(`Tiempo total: ${(duracion / 1000).toFixed(2)}s`);
-        console.log(`Promedio por sesión: ${(duracion / sesiones.length).toFixed(0)}ms\n`);
+        logger.info(`Tiempo total: ${(duracion / 1000).toFixed(2)}s`);
+        logger.info(`Promedio por sesión: ${(duracion / sesiones.length).toFixed(0)}ms\n`);
         
-        console.log('='.repeat(80));
-        console.log('✅ PROCESAMIENTO COMPLETO\n');
+        logger.info('='.repeat(80));
+        logger.info('✅ PROCESAMIENTO COMPLETO\n');
         
     } catch (error) {
-        console.error('\n❌ ERROR:', error.message);
+        logger.error('\n❌ ERROR:', error.message);
     } finally {
         await prisma.$disconnect();
     }

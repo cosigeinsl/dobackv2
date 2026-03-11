@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface CombinedSample {
     rotativoConfidence: 'measured' | 'held' | 'inferred' | 'missing';
     rotativoState: number | null;
@@ -26,7 +28,7 @@ const REPORTS_DIR = path.join(
 const VEHICLES = process.argv.slice(2);
 
 if (VEHICLES.length === 0) {
-    console.error('Uso: npx ts-node scripts/analisis/auditar-cobertura-rotativo.ts <vehiculo1> [vehiculo2 ...]');
+    logger.error('Uso: npx ts-node scripts/analisis/auditar-cobertura-rotativo.ts <vehiculo1> [vehiculo2 ...]');
     process.exit(1);
 }
 
@@ -82,22 +84,22 @@ function analyzeVehicle(vehicleId: string): void {
         rawCounts[entry.state] = (rawCounts[entry.state] ?? 0) + 1;
     }
 
-    console.log('='.repeat(80));
-    console.log(`📊 Cobertura rotativo – ${vehicleId}`);
-    console.log('='.repeat(80));
-    console.log(`Muestras combinadas: ${totalSamples.toLocaleString('es-ES')}`);
-    console.log('Distribución por confianza:');
+    logger.info('='.repeat(80));
+    logger.info(`📊 Cobertura rotativo – ${vehicleId}`);
+    logger.info('='.repeat(80));
+    logger.info(`Muestras combinadas: ${totalSamples.toLocaleString('es-ES')}`);
+    logger.info('Distribución por confianza:');
     for (const [confidence, count] of Object.entries(countsByConfidence)) {
         const ratio = totalSamples > 0 ? count / totalSamples : 0;
-        console.log(`  ${confidence.padEnd(8)}: ${count.toLocaleString('es-ES')} (${formatPercent(ratio)})`);
+        logger.info(`  ${confidence.padEnd(8)}: ${count.toLocaleString('es-ES')} (${formatPercent(ratio)})`);
     }
-    console.log(`Cobertura medida (global): ${formatPercent(measuredRatio, 1)}`);
+    logger.info(`Cobertura medida (global): ${formatPercent(measuredRatio, 1)}`);
 
     if (Object.keys(countsByKey).length > 0) {
-        console.log('\nCobertura por clave:');
+        logger.info('\nCobertura por clave:');
         for (const [key, { total, measured }] of Object.entries(countsByKey)) {
             const ratio = total > 0 ? measured / total : 0;
-            console.log(
+            logger.info(
                 `  ${key.padEnd(12)} · total ${total.toLocaleString('es-ES').padStart(8)} · medido ${measured
                     .toLocaleString('es-ES')
                     .padStart(8)} · cobertura ${formatPercent(ratio, 1)}`
@@ -106,12 +108,12 @@ function analyzeVehicle(vehicleId: string): void {
     }
 
     if (rawEntries.length > 0) {
-        console.log('\nEstados presentes en rotativoRaw:');
+        logger.info('\nEstados presentes en rotativoRaw:');
         for (const [state, count] of Object.entries(rawCounts)) {
-            console.log(`  estado ${state}: ${count.toLocaleString('es-ES')} lecturas`);
+            logger.info(`  estado ${state}: ${count.toLocaleString('es-ES')} lecturas`);
         }
     } else {
-        console.log('\nrotativoRaw: sin datos en el reporte');
+        logger.info('\nrotativoRaw: sin datos en el reporte');
     }
 }
 
@@ -120,7 +122,7 @@ try {
         analyzeVehicle(vehicleId);
     }
 } catch (error) {
-    console.error('Error en la auditoría:', (error as Error).message);
+    logger.error('Error en la auditoría:', (error as Error).message);
     process.exit(1);
 }
 

@@ -14,8 +14,8 @@ const prisma = new PrismaClient();
 
 async function testProcesadorUnificado() {
     try {
-        console.log('🧪 INICIANDO TEST DEL PROCESADOR UNIFICADO\n');
-        console.log('='.repeat(80));
+        logger.info('🧪 INICIANDO TEST DEL PROCESADOR UNIFICADO\n');
+        logger.info('='.repeat(80));
 
         // 1. Definir archivos de prueba (DOBACK024 del 2025-10-08)
         const basePath = path.join(__dirname, 'data', 'datosDoback', 'CMadrid', 'doback024');
@@ -36,18 +36,18 @@ async function testProcesadorUnificado() {
         ];
 
         // 2. Verificar que los archivos existen
-        console.log('📁 VERIFICANDO ARCHIVOS DE PRUEBA:\n');
+        logger.info('📁 VERIFICANDO ARCHIVOS DE PRUEBA:\n');
         for (const archivo of archivosTest) {
             if (!fs.existsSync(archivo.ruta)) {
                 throw new Error(`Archivo no encontrado: ${archivo.ruta}`);
             }
 
             const stats = fs.statSync(archivo.ruta);
-            console.log(`  ✅ ${archivo.nombre} (${(stats.size / 1024).toFixed(2)} KB)`);
+            logger.info(`  ✅ ${archivo.nombre} (${(stats.size / 1024).toFixed(2)} KB)`);
         }
 
         // 3. Leer archivos como buffers
-        console.log('\n📖 LEYENDO ARCHIVOS...\n');
+        logger.info('\n📖 LEYENDO ARCHIVOS...\n');
         const archivos = archivosTest.map(a => ({
             nombre: a.nombre,
             buffer: fs.readFileSync(a.ruta)
@@ -62,7 +62,7 @@ async function testProcesadorUnificado() {
             throw new Error('Vehículo DOBACK024 no encontrado en BD');
         }
 
-        console.log(`  ✅ Vehículo encontrado: ${vehiculoTest.name} (${vehiculoTest.id})\n`);
+        logger.info(`  ✅ Vehículo encontrado: ${vehiculoTest.name} (${vehiculoTest.id})\n`);
 
         // 5. Obtener usuario de prueba
         const usuarioTest = await prisma.user.findFirst({
@@ -73,11 +73,11 @@ async function testProcesadorUnificado() {
             throw new Error('Usuario test@bomberosmadrid.es no encontrado');
         }
 
-        console.log(`  ✅ Usuario encontrado: ${usuarioTest.email}\n`);
-        console.log('='.repeat(80));
+        logger.info(`  ✅ Usuario encontrado: ${usuarioTest.email}\n`);
+        logger.info('='.repeat(80));
 
         // 6. PROCESAR CON EL SISTEMA UNIFICADO
-        console.log('\n🚀 PROCESANDO ARCHIVOS CON SISTEMA UNIFICADO...\n');
+        logger.info('\n🚀 PROCESANDO ARCHIVOS CON SISTEMA UNIFICADO...\n');
 
         const inicio = Date.now();
 
@@ -89,36 +89,36 @@ async function testProcesadorUnificado() {
 
         const duracion = Date.now() - inicio;
 
-        console.log('='.repeat(80));
-        console.log('📊 RESULTADOS:\n');
+        logger.info('='.repeat(80));
+        logger.info('📊 RESULTADOS:\n');
 
-        console.log(`✅ Sesiones creadas: ${resultado.sesionesCreadas}`);
-        console.log(`✅ Archivos válidos: ${resultado.archivosValidos}`);
-        console.log(`⚠️  Archivos con problemas: ${resultado.archivosConProblemas}`);
-        console.log(`⏱️  Duración: ${duracion}ms\n`);
+        logger.info(`✅ Sesiones creadas: ${resultado.sesionesCreadas}`);
+        logger.info(`✅ Archivos válidos: ${resultado.archivosValidos}`);
+        logger.info(`⚠️  Archivos con problemas: ${resultado.archivosConProblemas}`);
+        logger.info(`⏱️  Duración: ${duracion}ms\n`);
 
-        console.log('📈 ESTADÍSTICAS:\n');
-        console.log(`  GPS válidas: ${resultado.estadisticas.gpsValido}`);
-        console.log(`  GPS sin señal: ${resultado.estadisticas.gpsSinSenal}`);
-        console.log(`  GPS interpoladas: ${resultado.estadisticas.gpsInterpolado}`);
-        console.log(`  ESTABILIDAD válidas: ${resultado.estadisticas.estabilidadValida}`);
-        console.log(`  ROTATIVO válidas: ${resultado.estadisticas.rotativoValido}\n`);
+        logger.info('📈 ESTADÍSTICAS:\n');
+        logger.info(`  GPS válidas: ${resultado.estadisticas.gpsValido}`);
+        logger.info(`  GPS sin señal: ${resultado.estadisticas.gpsSinSenal}`);
+        logger.info(`  GPS interpoladas: ${resultado.estadisticas.gpsInterpolado}`);
+        logger.info(`  ESTABILIDAD válidas: ${resultado.estadisticas.estabilidadValida}`);
+        logger.info(`  ROTATIVO válidas: ${resultado.estadisticas.rotativoValido}\n`);
 
         if (resultado.problemas.length > 0) {
-            console.log(`⚠️  PROBLEMAS DETECTADOS (${resultado.problemas.length}):\n`);
+            logger.info(`⚠️  PROBLEMAS DETECTADOS (${resultado.problemas.length}):\n`);
             resultado.problemas.slice(0, 10).forEach(p => {
-                console.log(`  [${p.gravedad}] ${p.tipo}: ${p.descripcion}`);
+                logger.info(`  [${p.gravedad}] ${p.tipo}: ${p.descripcion}`);
             });
             if (resultado.problemas.length > 10) {
-                console.log(`  ... y ${resultado.problemas.length - 10} más`);
+                logger.info(`  ... y ${resultado.problemas.length - 10} más`);
             }
-            console.log();
+            logger.info();
         }
 
         // 7. VERIFICAR SESIONES CREADAS
         if (resultado.sessionIds.length > 0) {
-            console.log('='.repeat(80));
-            console.log('🔍 VERIFICANDO SESIONES CREADAS:\n');
+            logger.info('='.repeat(80));
+            logger.info('🔍 VERIFICANDO SESIONES CREADAS:\n');
 
             for (const sessionId of resultado.sessionIds) {
                 // Obtener conteos separadamente
@@ -141,29 +141,29 @@ async function testProcesadorUnificado() {
                 });
 
                 if (sesion && vehiculo) {
-                    console.log(`📋 Sesión: ${sesion.id}`);
-                    console.log(`   Vehículo: ${vehiculo.name}`);
-                    console.log(`   Inicio: ${sesion.startTime.toISOString()}`);
-                    console.log(`   Fin: ${sesion.endTime?.toISOString() || 'N/A'}`);
-                    console.log(`   GPS: ${gpsCount} mediciones`);
-                    console.log(`   ESTABILIDAD: ${estabilidadCount} mediciones`);
-                    console.log(`   ROTATIVO: ${rotativoCount} mediciones`);
+                    logger.info(`📋 Sesión: ${sesion.id}`);
+                    logger.info(`   Vehículo: ${vehiculo.name}`);
+                    logger.info(`   Inicio: ${sesion.startTime.toISOString()}`);
+                    logger.info(`   Fin: ${sesion.endTime?.toISOString() || 'N/A'}`);
+                    logger.info(`   GPS: ${gpsCount} mediciones`);
+                    logger.info(`   ESTABILIDAD: ${estabilidadCount} mediciones`);
+                    logger.info(`   ROTATIVO: ${rotativoCount} mediciones`);
 
                     if (calidad) {
-                        console.log(`   Calidad GPS: ${calidad.porcentajeGPSValido.toFixed(2)}%`);
+                        logger.info(`   Calidad GPS: ${calidad.porcentajeGPSValido.toFixed(2)}%`);
                     }
 
-                    console.log();
+                    logger.info();
                 }
             }
         }
 
-        console.log('='.repeat(80));
-        console.log('✅ TEST COMPLETADO EXITOSAMENTE\n');
+        logger.info('='.repeat(80));
+        logger.info('✅ TEST COMPLETADO EXITOSAMENTE\n');
 
     } catch (error: any) {
-        console.error('\n❌ ERROR EN TEST:', error.message);
-        console.error(error.stack);
+        logger.error('\n❌ ERROR EN TEST:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

@@ -4,13 +4,14 @@
  * Uso: npx ts-node --transpile-only src/scripts/investigacion-11-11-02-01-2026.ts
  */
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 const VEHICLE_NAME_OR_ID = '11.11';
 const DAY_START = new Date('2026-01-02T00:00:00.000Z');
 const DAY_END = new Date('2026-01-03T00:00:00.000Z');
 
 async function main() {
-    console.log('\n========== INVESTIGACIÓN 11.11 - 02/01/2026 ==========\n');
+    logger.info('\n========== INVESTIGACIÓN 11.11 - 02/01/2026 ==========\n');
 
     const vehicle = await prisma.vehicle.findFirst({
         where: {
@@ -19,10 +20,10 @@ async function main() {
         select: { id: true, name: true, identifier: true }
     });
     if (!vehicle) {
-        console.log('Vehículo no encontrado:', VEHICLE_NAME_OR_ID);
+        logger.info('Vehículo no encontrado:', VEHICLE_NAME_OR_ID);
         process.exit(1);
     }
-    console.log('Vehículo:', vehicle.name, '| identifier:', vehicle.identifier, '| id:', vehicle.id);
+    logger.info('Vehículo:', vehicle.name, '| identifier:', vehicle.identifier, '| id:', vehicle.id);
 
     const sessions = await prisma.session.findMany({
         where: {
@@ -32,11 +33,11 @@ async function main() {
         select: { id: true, startTime: true, endTime: true },
         orderBy: { startTime: 'asc' }
     });
-    console.log('\nSesiones el 02/01/2026:', sessions.length);
+    logger.info('\nSesiones el 02/01/2026:', sessions.length);
     const sessionIds = sessions.map(s => s.id);
 
     if (sessionIds.length === 0) {
-        console.log('No hay sesiones ese día. Fin.');
+        logger.info('No hay sesiones ese día. Fin.');
         process.exit(0);
     }
 
@@ -50,7 +51,7 @@ async function main() {
     });
 
     const severityValues = [...new Set(stabilityEvents.map(e => e.severity))];
-    console.log('\nValores de severity en stability_events:', severityValues);
+    logger.info('\nValores de severity en stability_events:', severityValues);
 
     const bySessionStability: Record<string, { LEVE: number; MODERADA: number; GRAVE: number; [k: string]: number }> = {};
     for (const s of sessions) {
@@ -62,7 +63,7 @@ async function main() {
         bySessionStability[e.session_id][sev]++;
     }
 
-    console.log('\n--- ESTABILIDAD por sesión (stability_events) ---');
+    logger.info('\n--- ESTABILIDAD por sesión (stability_events) ---');
     let totalLeve = 0, totalModerada = 0, totalGrave = 0;
     sessions.forEach((s, i) => {
         const counts = bySessionStability[s.id];
@@ -73,9 +74,9 @@ async function main() {
         totalModerada += mod;
         totalGrave += grave;
         const other = Object.entries(counts).filter(([k, v]) => !['LEVE', 'MODERADA', 'GRAVE'].includes(k) && v > 0);
-        console.log(`  Sesión ${i + 1} ${s.startTime.toISOString().slice(11, 19)}: leves ${leve}, moderadas ${mod}, graves ${grave}${other.length ? ' ' + JSON.stringify(Object.fromEntries(other)) : ''}`);
+        logger.info(`  Sesión ${i + 1} ${s.startTime.toISOString().slice(11, 19)}: leves ${leve}, moderadas ${mod}, graves ${grave}${other.length ? ' ' + JSON.stringify(Object.fromEntries(other)) : ''}`);
     });
-    console.log('  TOTAL ESTABILIDAD: leves', totalLeve, '| moderadas', totalModerada, '| graves', totalGrave, '| total eventos', stabilityEvents.length);
+    logger.info('  TOTAL ESTABILIDAD: leves', totalLeve, '| moderadas', totalModerada, '| graves', totalGrave, '| total eventos', stabilityEvents.length);
 
     // --- SPEED VIOLATIONS (velocidad) - modelo Prisma: speedViolation, sin campo severity (usa violationType) ---
     const speedViolations = await prisma.speedViolation.findMany({
@@ -90,30 +91,30 @@ async function main() {
         const sev = (v.violationType || 'leve').toLowerCase();
         if (sev in svBySession[v.sessionId]) (svBySession[v.sessionId] as any)[sev]++;
     }
-    console.log('\n--- VELOCIDAD por sesión (speed_violations / violationType) ---');
+    logger.info('\n--- VELOCIDAD por sesión (speed_violations / violationType) ---');
     sessions.forEach((s, i) => {
         const c = svBySession[s.id];
-        console.log(`  Sesión ${i + 1} ${s.startTime.toISOString().slice(11, 19)}: leves ${c.leve}, moderadas ${c.moderada}, graves ${c.grave}`);
+        logger.info(`  Sesión ${i + 1} ${s.startTime.toISOString().slice(11, 19)}: leves ${c.leve}, moderadas ${c.moderada}, graves ${c.grave}`);
     });
     const totalVelLeve = Object.values(svBySession).reduce((a, c) => a + c.leve, 0);
     const totalVelMod = Object.values(svBySession).reduce((a, c) => a + c.moderada, 0);
     const totalVelGrave = Object.values(svBySession).reduce((a, c) => a + c.grave, 0);
-    console.log('  TOTAL VELOCIDAD: leves', totalVelLeve, '| moderadas', totalVelMod, '| graves', totalVelGrave);
+    logger.info('  TOTAL VELOCIDAD: leves', totalVelLeve, '| moderadas', totalVelMod, '| graves', totalVelGrave);
 
     // Muestra de eventos con severity distinto de LEVE (si hay)
     const noLeves = stabilityEvents.filter(e => (e.severity || '').toUpperCase() !== 'LEVE');
     if (noLeves.length > 0) {
-        console.log('\nEventos de estabilidad NO leves (muestra):', noLeves.length);
-        noLeves.slice(0, 10).forEach(e => console.log('  ', e.timestamp, e.severity, e.type));
+        logger.info('\nEventos de estabilidad NO leves (muestra):', noLeves.length);
+        noLeves.slice(0, 10).forEach(e => logger.info('  ', e.timestamp, e.severity, e.type));
     } else {
-        console.log('\nEn BD todos los eventos de estabilidad tienen severity LEVE (ninguno GRAVE/MODERADA).');
+        logger.info('\nEn BD todos los eventos de estabilidad tienen severity LEVE (ninguno GRAVE/MODERADA).');
     }
 
-    console.log('\n========== FIN ==========\n');
+    logger.info('\n========== FIN ==========\n');
     process.exit(0);
 }
 
 main().catch(e => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
 });

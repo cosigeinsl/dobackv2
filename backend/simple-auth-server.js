@@ -1,4 +1,5 @@
 // Servidor express simple para probar la autenticación
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 const bcrypt = require('bcrypt');
@@ -28,10 +29,10 @@ const testUser = {
 
 // Middleware para log de solicitudes
 app.use((req, res, next) => {
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
-    console.log('Headers:', req.headers);
+    logger.info(`[${new Date().toISOString()}] ${req.method} ${req.url}`);
+    logger.info('Headers:', req.headers);
     if (req.body && Object.keys(req.body).length > 0) {
-        console.log('Body:', JSON.stringify(req.body, null, 2));
+        logger.info('Body:', JSON.stringify(req.body, null, 2));
     }
     next();
 });
@@ -49,7 +50,7 @@ app.post('/api/auth/login', async (req, res) => {
     try {
         const { email, password } = req.body;
         
-        console.log(`Intento de login con email: ${email}`);
+        logger.info(`Intento de login con email: ${email}`);
         
         if (!email || !password) {
             return res.status(400).json({
@@ -59,7 +60,7 @@ app.post('/api/auth/login', async (req, res) => {
         }
         
         // BYPASS: Aceptar cualquier combinación de credenciales para propósito de pruebas
-        console.log('Login exitoso - BYPASS activado para pruebas');
+        logger.info('Login exitoso - BYPASS activado para pruebas');
         
         // Generar token simple (en producción usar JWT)
         const token = 'test-token-' + Date.now();
@@ -78,7 +79,7 @@ app.post('/api/auth/login', async (req, res) => {
             }
         });
     } catch (error) {
-        console.error('Error en el endpoint de login:', error);
+        logger.error('Error en el endpoint de login:', error);
         return res.status(500).json({
             success: false,
             message: 'Error interno del servidor'
@@ -88,8 +89,8 @@ app.post('/api/auth/login', async (req, res) => {
 
 // Iniciar servidor
 app.listen(PORT, () => {
-    console.log(`Servidor de prueba ejecutándose en http://localhost:${PORT}`);
-    console.log('Credenciales de prueba:');
-    console.log('- Email: admin@cosigein.com');
-    console.log('- Contraseña: Cosigein25!');
+    logger.info(`Servidor de prueba ejecutándose en http://localhost:${PORT}`);
+    logger.info('Credenciales de prueba:');
+    logger.info('- Email: admin@cosigein.com');
+    logger.info('- Contraseña: Cosigein25!');
 }); 

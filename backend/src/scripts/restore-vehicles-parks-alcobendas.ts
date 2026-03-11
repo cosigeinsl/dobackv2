@@ -9,12 +9,12 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
 function log(msg: string) {
-  // eslint-disable-next-line no-console
-  console.log(msg);
+  logger.info(msg);
 }
 
 // Datos reales CMadrid (p001=Las Rozas, p002=Alcobendas)
@@ -241,8 +241,8 @@ async function main() {
 }
 
 main()
-  .catch((e) => {
-    log('Error en restauración: ' + String(e));
+  .catch((err) => {
+    logger.error('Error en restauración:', err);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

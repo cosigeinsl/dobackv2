@@ -1,8 +1,9 @@
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
-console.log('🧪 TEST SIMPLE PARSERS DOBACK SOFT');
-console.log('='.repeat(50));
+logger.info('🧪 TEST SIMPLE PARSERS DOBACK SOFT');
+logger.info('='.repeat(50));
 
 // Rutas de archivos
 const basePath = 'data/datosDoback/CMadrid - copia';
@@ -39,24 +40,24 @@ function parseDateTime(dateTimeStr) {
 }
 
 function testGPS() {
-    console.log('\n📍 TESTING GPS...');
+    logger.info('\n📍 TESTING GPS...');
     
     if (!fs.existsSync(files.GPS)) {
-        console.log('❌ Archivo GPS no encontrado');
+        logger.info('❌ Archivo GPS no encontrado');
         return { data: [], issues: ['Archivo no encontrado'] };
     }
     
     const content = fs.readFileSync(files.GPS, 'utf8');
     const lines = content.split('\n').map(line => line.trim()).filter(line => line);
     
-    console.log(`📄 Total líneas: ${lines.length}`);
-    console.log(`📋 Cabecera: ${lines[0]}`);
-    console.log(`📋 Header: ${lines[1]}`);
+    logger.info(`📄 Total líneas: ${lines.length}`);
+    logger.info(`📋 Cabecera: ${lines[0]}`);
+    logger.info(`📋 Header: ${lines[1]}`);
     
     // Extraer hora de cabecera
     const cabeceraMatch = lines[0].match(/(\d{8})\s+(\d{2}):(\d{2}):(\d{2})/);
     const cabeceraHora = cabeceraMatch ? `${cabeceraMatch[2]}:${cabeceraMatch[3]}:${cabeceraMatch[4]}` : null;
-    console.log(`⏰ Hora cabecera: ${cabeceraHora}`);
+    logger.info(`⏰ Hora cabecera: ${cabeceraHora}`);
     
     const data = [];
     const issues = [];
@@ -85,7 +86,7 @@ function testGPS() {
             timeIssues++;
             const horaOriginal = hora;
             hora = hora.replace('.', '0');
-            console.log(`🔧 Línea ${i+1}: timestamp corregido "${horaOriginal}" -> "${hora}"`);
+            logger.info(`🔧 Línea ${i+1}: timestamp corregido "${horaOriginal}" -> "${hora}"`);
         }
         
         // DETECTAR DESFASE DE 2 HORAS
@@ -93,7 +94,7 @@ function testGPS() {
             const [h, m, s] = hora.split(':');
             const newHour = (parseInt(h) + 2) % 24;
             const horaCorregida = `${newHour.toString().padStart(2, '0')}:${m}:${s}`;
-            console.log(`⏰ Línea ${i+1}: desfase detectado "${hora}" -> "${horaCorregida}"`);
+            logger.info(`⏰ Línea ${i+1}: desfase detectado "${hora}" -> "${horaCorregida}"`);
             hora = horaCorregida;
         }
         
@@ -105,7 +106,7 @@ function testGPS() {
             coordIssues++;
             const lonOriginal = longitude;
             longitude = parseFloat(parts[3].replace('-0.', '-3.'));
-            console.log(`🔧 Línea ${i+1}: longitud corregida ${lonOriginal} -> ${longitude}`);
+            logger.info(`🔧 Línea ${i+1}: longitud corregida ${lonOriginal} -> ${longitude}`);
         }
         
         // VALIDAR COORDENADAS
@@ -119,7 +120,7 @@ function testGPS() {
         // DETECTAR VELOCIDADES ANÓMALAS
         if (speed > 150) {
             speedIssues++;
-            console.log(`⚠️ Línea ${i+1}: velocidad anómala ${speed} km/h`);
+            logger.info(`⚠️ Línea ${i+1}: velocidad anómala ${speed} km/h`);
         }
         
         const timestamp = parseDateTime(`${fecha} ${hora}`);
@@ -151,24 +152,24 @@ function testGPS() {
         if (data.length >= 100) break;
     }
     
-    console.log(`✅ GPS: ${data.length} puntos válidos parseados`);
-    console.log(`🔧 Correcciones aplicadas: ${timeIssues} timestamps, ${coordIssues} coordenadas`);
-    console.log(`⚠️ Issues detectados: ${speedIssues} velocidades anómalas, ${issues.length} otros problemas`);
+    logger.info(`✅ GPS: ${data.length} puntos válidos parseados`);
+    logger.info(`🔧 Correcciones aplicadas: ${timeIssues} timestamps, ${coordIssues} coordenadas`);
+    logger.info(`⚠️ Issues detectados: ${speedIssues} velocidades anómalas, ${issues.length} otros problemas`);
     
     if (firstValidData) {
-        console.log(`📍 Primer punto válido (línea ${firstValidData.line}): ${firstValidData.timestamp}`);
-        console.log(`   Coordenadas: ${firstValidData.latitude}, ${firstValidData.longitude}`);
-        console.log(`   Velocidad: ${firstValidData.speed} km/h`);
+        logger.info(`📍 Primer punto válido (línea ${firstValidData.line}): ${firstValidData.timestamp}`);
+        logger.info(`   Coordenadas: ${firstValidData.latitude}, ${firstValidData.longitude}`);
+        logger.info(`   Velocidad: ${firstValidData.speed} km/h`);
     }
     
     return { data, issues: [...issues, `${timeIssues} timestamps corregidos`, `${coordIssues} coordenadas corregidas`, `${speedIssues} velocidades anómalas`] };
 }
 
 function testCAN() {
-    console.log('\n🚗 TESTING CAN...');
+    logger.info('\n🚗 TESTING CAN...');
     
     if (!fs.existsSync(files.CAN)) {
-        console.log('❌ Archivo CAN no encontrado');
+        logger.info('❌ Archivo CAN no encontrado');
         return { data: [], issues: ['Archivo no encontrado'] };
     }
     
@@ -176,7 +177,7 @@ function testCAN() {
         const content = fs.readFileSync(files.CAN, 'utf8');
         const lines = content.split('\n').map(line => line.trim()).filter(line => line);
         
-        console.log(`📄 Total líneas: ${lines.length}`);
+        logger.info(`📄 Total líneas: ${lines.length}`);
         
         // Buscar header
         let headerIndex = -1;
@@ -192,7 +193,7 @@ function testCAN() {
             return { data: [], issues: ['No se encontró header válido'] };
         }
         
-        console.log(`📋 Header encontrado en línea ${headerIndex + 1}: ${lines[headerIndex]}`);
+        logger.info(`📋 Header encontrado en línea ${headerIndex + 1}: ${lines[headerIndex]}`);
         
         const delimiter = lines[headerIndex].includes(',') ? ',' : ';';
         const headers = lines[headerIndex].split(delimiter).map(h => h.trim().toLowerCase());
@@ -237,12 +238,12 @@ function testCAN() {
             }
         }
         
-        console.log(`✅ CAN: ${data.length} puntos válidos parseados`);
-        console.log(`❌ Issues: ${issues.length} problemas detectados`);
+        logger.info(`✅ CAN: ${data.length} puntos válidos parseados`);
+        logger.info(`❌ Issues: ${issues.length} problemas detectados`);
         
         if (data.length > 0) {
             const first = data[0];
-            console.log(`🚗 Primer punto: timestamp="${first.timestamp}", rpm=${first.engineRpm}, speed=${first.vehicleSpeed}`);
+            logger.info(`🚗 Primer punto: timestamp="${first.timestamp}", rpm=${first.engineRpm}, speed=${first.vehicleSpeed}`);
         }
         
         return { data, issues };
@@ -264,10 +265,10 @@ function findField(rowData, fieldNames) {
 }
 
 function testEstabilidad() {
-    console.log('\n⚖️ TESTING ESTABILIDAD...');
+    logger.info('\n⚖️ TESTING ESTABILIDAD...');
     
     if (!fs.existsSync(files.ESTABILIDAD)) {
-        console.log('❌ Archivo ESTABILIDAD no encontrado');
+        logger.info('❌ Archivo ESTABILIDAD no encontrado');
         return { data: [], issues: ['Archivo no encontrado'] };
     }
     
@@ -278,9 +279,9 @@ function testEstabilidad() {
         return { data: [], issues: ['Archivo demasiado corto'] };
     }
     
-    console.log(`📄 Total líneas: ${lines.length}`);
-    console.log(`📋 Cabecera: ${lines[0]}`);
-    console.log(`📋 Header: ${lines[1]}`);
+    logger.info(`📄 Total líneas: ${lines.length}`);
+    logger.info(`📋 Cabecera: ${lines[0]}`);
+    logger.info(`📋 Header: ${lines[1]}`);
     
     const header = lines[1].split(';').map(h => h.trim());
     const data = [];
@@ -295,7 +296,7 @@ function testEstabilidad() {
         
         if (timePattern.test(line)) {
             timeMarks++;
-            console.log(`⏰ Marca de tiempo encontrada en línea ${i+1}: ${line}`);
+            logger.info(`⏰ Marca de tiempo encontrada en línea ${i+1}: ${line}`);
         } else {
             const parts = line.split(';').map(p => p.trim());
             if (parts.length === header.length || (parts.length === header.length + 1 && parts[parts.length - 1] === '')) {
@@ -327,19 +328,19 @@ function testEstabilidad() {
         }
     }
     
-    console.log(`✅ ESTABILIDAD: ${data.length} puntos válidos parseados`);
-    console.log(`⏰ Marcas de tiempo encontradas: ${timeMarks}`);
-    console.log(`📊 Filas de datos procesadas: ${dataRows}`);
-    console.log(`❌ Issues: ${issues.length} problemas detectados`);
+    logger.info(`✅ ESTABILIDAD: ${data.length} puntos válidos parseados`);
+    logger.info(`⏰ Marcas de tiempo encontradas: ${timeMarks}`);
+    logger.info(`📊 Filas de datos procesadas: ${dataRows}`);
+    logger.info(`❌ Issues: ${issues.length} problemas detectados`);
     
     return { data, issues };
 }
 
 function testRotativo() {
-    console.log('\n🔄 TESTING ROTATIVO...');
+    logger.info('\n🔄 TESTING ROTATIVO...');
     
     if (!fs.existsSync(files.ROTATIVO)) {
-        console.log('❌ Archivo ROTATIVO no encontrado');
+        logger.info('❌ Archivo ROTATIVO no encontrado');
         return { data: [], issues: ['Archivo no encontrado'] };
     }
     
@@ -350,9 +351,9 @@ function testRotativo() {
         return { data: [], issues: ['Archivo demasiado corto'] };
     }
     
-    console.log(`📄 Total líneas: ${lines.length}`);
-    console.log(`📋 Cabecera: ${lines[0]}`);
-    console.log(`📋 Header: ${lines[1]}`);
+    logger.info(`📄 Total líneas: ${lines.length}`);
+    logger.info(`📋 Cabecera: ${lines[0]}`);
+    logger.info(`📋 Header: ${lines[1]}`);
     
     const data = [];
     const issues = [];
@@ -383,19 +384,19 @@ function testRotativo() {
         }
     }
     
-    console.log(`✅ ROTATIVO: ${data.length} puntos válidos parseados`);
-    console.log(`📊 Estados: Estado 0: ${states['0']}, Estado 1: ${states['1']}`);
-    console.log(`❌ Issues: ${issues.length} problemas detectados`);
+    logger.info(`✅ ROTATIVO: ${data.length} puntos válidos parseados`);
+    logger.info(`📊 Estados: Estado 0: ${states['0']}, Estado 1: ${states['1']}`);
+    logger.info(`❌ Issues: ${issues.length} problemas detectados`);
     
     return { data, issues };
 }
 
 // Test principal
 async function runAllTests() {
-    console.log('\n📁 Verificando archivos...');
+    logger.info('\n📁 Verificando archivos...');
     for (const [type, filePath] of Object.entries(files)) {
         const exists = fs.existsSync(filePath);
-        console.log(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
+        logger.info(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
     }
     
     const results = {
@@ -405,52 +406,52 @@ async function runAllTests() {
         rotativo: testRotativo()
     };
     
-    console.log('\n' + '='.repeat(70));
-    console.log('📊 RESUMEN FINAL:');
-    console.log('='.repeat(70));
+    logger.info('\n' + '='.repeat(70));
+    logger.info('📊 RESUMEN FINAL:');
+    logger.info('='.repeat(70));
     
     for (const [type, result] of Object.entries(results)) {
-        console.log(`\n${type.toUpperCase()}:`);
-        console.log(`  ✅ Datos parseados: ${result.data.length}`);
-        console.log(`  ❌ Issues detectados: ${result.issues.length}`);
+        logger.info(`\n${type.toUpperCase()}:`);
+        logger.info(`  ✅ Datos parseados: ${result.data.length}`);
+        logger.info(`  ❌ Issues detectados: ${result.issues.length}`);
         
         if (result.issues.length > 0) {
-            console.log('  🚫 Principales issues:');
+            logger.info('  🚫 Principales issues:');
             result.issues.slice(0, 5).forEach(issue => {
-                console.log(`    - ${issue}`);
+                logger.info(`    - ${issue}`);
             });
         }
     }
     
-    console.log('\n' + '='.repeat(70));
-    console.log('🎯 CONCLUSIONES Y SIGUIENTE PASO:');
-    console.log('='.repeat(70));
+    logger.info('\n' + '='.repeat(70));
+    logger.info('🎯 CONCLUSIONES Y SIGUIENTE PASO:');
+    logger.info('='.repeat(70));
     
     const totalData = Object.values(results).reduce((sum, r) => sum + r.data.length, 0);
     const totalIssues = Object.values(results).reduce((sum, r) => sum + r.issues.length, 0);
     
-    console.log(`📈 Total datos parseados: ${totalData}`);
-    console.log(`⚠️  Total issues detectados: ${totalIssues}`);
+    logger.info(`📈 Total datos parseados: ${totalData}`);
+    logger.info(`⚠️  Total issues detectados: ${totalIssues}`);
     
     if (totalData > 0) {
-        console.log('\n✅ PARSERS FUNCIONANDO - Datos válidos encontrados');
-        console.log('🔧 Las correcciones del fixed processor están siendo aplicadas');
-        console.log('📤 Siguiente paso: Probar subida real a la base de datos');
+        logger.info('\n✅ PARSERS FUNCIONANDO - Datos válidos encontrados');
+        logger.info('🔧 Las correcciones del fixed processor están siendo aplicadas');
+        logger.info('📤 Siguiente paso: Probar subida real a la base de datos');
     } else {
-        console.log('\n❌ PARSERS FALLANDO - No se obtuvieron datos válidos');
-        console.log('🐛 Revisar archivos de entrada y lógica de parsing');
+        logger.info('\n❌ PARSERS FALLANDO - No se obtuvieron datos válidos');
+        logger.info('🐛 Revisar archivos de entrada y lógica de parsing');
     }
     
     return results;
 }
 
 // Ejecutar
-runAllTests().catch(console.error); 
+runAllTests().catch((e) => logger.error(e)); 
 
 // Test simple usando node fetch built-in (Node 18+)
 async function testEndpoint() {
     try {
-        console.log('Testing webfleet endpoint...');
+        logger.info('Testing webfleet endpoint...');
         
         // Probar directamente con Authorization básica
         const testPayload = {
@@ -464,7 +465,7 @@ async function testEndpoint() {
             fuelReferenceBase: 7.5
         };
 
-        console.log('Payload:', JSON.stringify(testPayload, null, 2));
+        logger.info('Payload:', JSON.stringify(testPayload, null, 2));
 
         const response = await fetch('http://localhost:9998/api/reports/webfleet', {
             method: 'POST',
@@ -475,12 +476,12 @@ async function testEndpoint() {
             body: JSON.stringify(testPayload)
         });
 
-        console.log('Status:', response.status);
+        logger.info('Status:', response.status);
         const text = await response.text();
-        console.log('Response:', text);
+        logger.info('Response:', text);
 
     } catch (error) {
-        console.error('Error:', error.message);
+        logger.error('Error:', error.message);
     }
 }
 

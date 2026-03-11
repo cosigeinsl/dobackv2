@@ -1,6 +1,6 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function check() {
     try {
         await prisma.$connect();
@@ -12,7 +12,7 @@ async function check() {
             WHERE conrelid = '"OperationalKey"'::regclass
         `);
         
-        console.log('Constraints de la tabla OperationalKey:');
+        logger.info('Constraints de la tabla OperationalKey:');
         console.table(constraints);
         
         // Verificar defaults
@@ -22,11 +22,11 @@ async function check() {
             WHERE table_name = 'OperationalKey' AND column_default IS NOT NULL
         `);
         
-        console.log('\nDefaults de la tabla OperationalKey:');
+        logger.info('\nDefaults de la tabla OperationalKey:');
         console.table(defaults);
         
     } catch (error) {
-        console.error('Error:', error.message);
+        logger.error('Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

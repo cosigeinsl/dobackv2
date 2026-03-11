@@ -41,9 +41,9 @@ async function procesarSesionesParaGeocercas() {
     const orgIdArg = process.argv.find((a) => a.startsWith('--org='));
     const organizationId = orgIdArg ? orgIdArg.split('=')[1]?.trim() : undefined;
 
-    console.log('\n🔄 DETECCIÓN DE GEOCERCAS RETROACTIVA');
-    console.log('='.repeat(60));
-    if (organizationId) console.log('Filtro org:', organizationId);
+    logger.info('\n🔄 DETECCIÓN DE GEOCERCAS RETROACTIVA');
+    logger.info('='.repeat(60));
+    if (organizationId) logger.info('Filtro org:', organizationId);
 
     try {
         const geofences = await prisma.geofence.findMany({
@@ -65,15 +65,15 @@ async function procesarSesionesParaGeocercas() {
             `;
         const countWithPostgis = Number(withPostgis[0]?.n ?? 0);
         if (countWithPostgis === 0 && geofences.length > 0) {
-            console.log('\n⚠️ Hay geocercas pero ninguna con geometry_postgis; la detección no generará eventos.');
+            logger.info('\n⚠️ Hay geocercas pero ninguna con geometry_postgis; la detección no generará eventos.');
         }
 
-        console.log('\n📍 Geocercas activas (con geometry_postgis):', countWithPostgis);
-        geofences.slice(0, 10).forEach((g) => console.log('   -', g.name));
-        if (geofences.length > 10) console.log('   ... y', geofences.length - 10, 'más');
+        logger.info('\n📍 Geocercas activas (con geometry_postgis):', countWithPostgis);
+        geofences.slice(0, 10).forEach((g) => logger.info('   -', g.name));
+        if (geofences.length > 10) logger.info('   ... y', geofences.length - 10, 'más');
 
         if (geofences.length === 0) {
-            console.log('\n❌ No hay geocercas activas para procesar.');
+            logger.info('\n❌ No hay geocercas activas para procesar.');
             return;
         }
 
@@ -90,7 +90,7 @@ async function procesarSesionesParaGeocercas() {
             if (count > 0) sessionIdsWithGps.push(s.id);
         }
 
-        console.log('\n🔍 Sesiones con GPS:', sessionIdsWithGps.length, 'de', sessionsWithGps.length);
+        logger.info('\n🔍 Sesiones con GPS:', sessionIdsWithGps.length, 'de', sessionsWithGps.length);
 
         let processed = 0;
         let skipped = 0;
@@ -153,16 +153,16 @@ async function procesarSesionesParaGeocercas() {
             }
             totalEvents += inserted;
             processed++;
-            if (processed % 50 === 0) console.log('   Procesadas', processed, 'sesiones,', totalEvents, 'eventos nuevos');
+            if (processed % 50 === 0) logger.info('   Procesadas', processed, 'sesiones,', totalEvents, 'eventos nuevos');
         }
 
-        console.log('\n📊 RESUMEN:');
-        console.log('   Sesiones procesadas:', processed);
-        console.log('   Sesiones ya con eventos (omitidas):', skipped);
-        console.log('   Eventos de geocerca insertados:', totalEvents);
+        logger.info('\n📊 RESUMEN:');
+        logger.info('   Sesiones procesadas:', processed);
+        logger.info('   Sesiones ya con eventos (omitidas):', skipped);
+        logger.info('   Eventos de geocerca insertados:', totalEvents);
         const totalInDb = await prisma.geofenceEvent.count();
-        console.log('   Total eventos en BD:', totalInDb);
-        console.log('\n✅ Listo. Puedes revisar en Geofences → Eventos de geocercas.');
+        logger.info('   Total eventos en BD:', totalInDb);
+        logger.info('\n✅ Listo. Puedes revisar en Geofences → Eventos de geocercas.');
     } catch (error) {
         logger.error('Error procesando sesiones:', error);
         throw error;
@@ -174,6 +174,6 @@ async function procesarSesionesParaGeocercas() {
 procesarSesionesParaGeocercas()
     .then(() => process.exit(0))
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     });

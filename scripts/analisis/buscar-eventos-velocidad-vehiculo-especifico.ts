@@ -5,6 +5,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function buscarEventosVelocidadVehiculo() {
@@ -16,8 +17,8 @@ async function buscarEventosVelocidadVehiculo() {
         const fechaInicio = new Date('2025-12-07T00:00:00.000Z');
         const fechaFin = new Date('2025-12-08T00:00:00.000Z'); // Día siguiente para incluir todo el día
 
-        console.log('🔍 Buscando eventos de velocidad del vehículo:', vehicleId);
-        console.log('📅 Fecha:', fechaInicio.toISOString().split('T')[0]);
+        logger.info('🔍 Buscando eventos de velocidad del vehículo:', vehicleId);
+        logger.info('📅 Fecha:', fechaInicio.toISOString().split('T')[0]);
 
         // Buscar violaciones de velocidad
         const violaciones = await prisma.speedViolation.findMany({
@@ -47,7 +48,7 @@ async function buscarEventosVelocidadVehiculo() {
             }
         });
 
-        console.log(`\n✅ Encontradas ${violaciones.length} violaciones de velocidad`);
+        logger.info(`\n✅ Encontradas ${violaciones.length} violaciones de velocidad`);
 
         if (violaciones.length === 0) {
             // Buscar en todas las violaciones del día para ver qué vehículos tienen
@@ -71,7 +72,7 @@ async function buscarEventosVelocidadVehiculo() {
                 take: 20
             });
 
-            console.log(`\n📊 Total de violaciones del día (muestra de 20):`);
+            logger.info(`\n📊 Total de violaciones del día (muestra de 20):`);
             const porVehiculo = todasViolaciones.reduce((acc, v) => {
                 if (!acc[v.vehicleId]) {
                     acc[v.vehicleId] = [];
@@ -81,7 +82,7 @@ async function buscarEventosVelocidadVehiculo() {
             }, {} as Record<string, typeof todasViolaciones>);
 
             Object.entries(porVehiculo).forEach(([vid, violations]) => {
-                console.log(`\n  Vehículo ${vid}: ${violations.length} violaciones`);
+                logger.info(`\n  Vehículo ${vid}: ${violations.length} violaciones`);
             });
 
             // Buscar el vehículo en la tabla de vehículos
@@ -96,22 +97,22 @@ async function buscarEventosVelocidadVehiculo() {
             });
 
             if (vehiculo) {
-                console.log(`\n✅ Vehículo encontrado:`, vehiculo);
+                logger.info(`\n✅ Vehículo encontrado:`, vehiculo);
             } else {
-                console.log(`\n❌ Vehículo ${vehicleId} no encontrado en la base de datos`);
+                logger.info(`\n❌ Vehículo ${vehicleId} no encontrado en la base de datos`);
             }
         } else {
             // Mostrar detalles de las violaciones encontradas
-            console.log('\n📋 VIOLACIONES ENCONTRADAS:');
-            console.log('='.repeat(80));
+            logger.info('\n📋 VIOLACIONES ENCONTRADAS:');
+            logger.info('='.repeat(80));
             
             violaciones.forEach((v, idx) => {
                 const vehicleName = v.Session?.Vehicle?.name || v.Session?.Vehicle?.identifier || v.vehicleId || 'Desconocido';
-                console.log(`\n${idx + 1}. ${vehicleName}`);
-                console.log(`   Hora: ${v.timestamp.toISOString()}`);
-                console.log(`   Velocidad: ${v.speed.toFixed(1)} km/h | Límite: ${v.speedLimit} km/h | Exceso: ${(v.speed - v.speedLimit).toFixed(1)} km/h`);
-                console.log(`   Tipo: ${v.violationType} | Rotativo: ${v.rotativoOn ? 'Sí' : 'No'} | En parque: ${v.inPark ? 'Sí' : 'No'}`);
-                console.log(`   Coordenadas: ${v.lat?.toFixed(6) || 'N/A'}, ${v.lon?.toFixed(6) || 'N/A'}`);
+                logger.info(`\n${idx + 1}. ${vehicleName}`);
+                logger.info(`   Hora: ${v.timestamp.toISOString()}`);
+                logger.info(`   Velocidad: ${v.speed.toFixed(1)} km/h | Límite: ${v.speedLimit} km/h | Exceso: ${(v.speed - v.speedLimit).toFixed(1)} km/h`);
+                logger.info(`   Tipo: ${v.violationType} | Rotativo: ${v.rotativoOn ? 'Sí' : 'No'} | En parque: ${v.inPark ? 'Sí' : 'No'}`);
+                logger.info(`   Coordenadas: ${v.lat?.toFixed(6) || 'N/A'}, ${v.lon?.toFixed(6) || 'N/A'}`);
             });
 
             // Estadísticas
@@ -119,9 +120,9 @@ async function buscarEventosVelocidadVehiculo() {
             const moderadas = violaciones.filter(v => v.violationType === 'moderada').length;
             const leves = violaciones.filter(v => v.violationType === 'leve').length;
 
-            console.log('\n📈 ESTADÍSTICAS:');
-            console.log(`Total: ${violaciones.length}`);
-            console.log(`Graves: ${graves}, Moderadas: ${moderadas}, Leves: ${leves}`);
+            logger.info('\n📈 ESTADÍSTICAS:');
+            logger.info(`Total: ${violaciones.length}`);
+            logger.info(`Graves: ${graves}, Moderadas: ${moderadas}, Leves: ${leves}`);
         }
 
         // También verificar si hay eventos de estabilidad con velocidad
@@ -158,19 +159,19 @@ async function buscarEventosVelocidadVehiculo() {
         });
 
         if (eventosEstabilidad.length > 0) {
-            console.log(`\n✅ Encontrados ${eventosEstabilidad.length} eventos de estabilidad con velocidad (mostrando primeros 10):`);
+            logger.info(`\n✅ Encontrados ${eventosEstabilidad.length} eventos de estabilidad con velocidad (mostrando primeros 10):`);
             eventosEstabilidad.forEach((e, idx) => {
                 const vehicleName = e.Session?.Vehicle?.name || e.Session?.Vehicle?.identifier || 'Desconocido';
-                console.log(`\n${idx + 1}. ${vehicleName}`);
-                console.log(`   Hora: ${e.timestamp.toISOString()}`);
-                console.log(`   Velocidad: ${e.speed?.toFixed(1) || 'N/A'} km/h`);
-                console.log(`   Tipo: ${e.type} | Severidad: ${e.severity}`);
+                logger.info(`\n${idx + 1}. ${vehicleName}`);
+                logger.info(`   Hora: ${e.timestamp.toISOString()}`);
+                logger.info(`   Velocidad: ${e.speed?.toFixed(1) || 'N/A'} km/h`);
+                logger.info(`   Tipo: ${e.type} | Severidad: ${e.severity}`);
             });
         }
 
         await prisma.$disconnect();
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         await prisma.$disconnect();
         process.exit(1);
     }

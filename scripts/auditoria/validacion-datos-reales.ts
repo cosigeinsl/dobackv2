@@ -12,6 +12,7 @@ import fs from 'fs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Función Haversine
@@ -29,7 +30,7 @@ function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: numbe
 }
 
 async function validateWithRealData() {
-    console.log('🔍 Validando cálculos con datos reales...\n');
+    logger.info('🔍 Validando cálculos con datos reales...\n');
 
     const report: string[] = [];
     report.push('# 🔍 VALIDACIÓN CON DATOS REALES\n\n');
@@ -47,7 +48,7 @@ async function validateWithRealData() {
         });
 
         if (!session) {
-            console.log('⚠️ No hay sesiones para validar');
+            logger.info('⚠️ No hay sesiones para validar');
             return;
         }
 
@@ -73,7 +74,7 @@ async function validateWithRealData() {
             WHERE "sessionId" = ${session.id}
         `;
 
-        console.log(`✅ Sesión de ejemplo: ${session.id}`);
+        logger.info(`✅ Sesión de ejemplo: ${session.id}`);
         report.push(`## Sesión de Ejemplo: ${session.id}\n\n`);
         report.push(`- **Vehículo:** ${session.vehicleId}\n`);
         report.push(`- **Fecha:** ${session.startTime.toISOString()}\n`);
@@ -82,7 +83,7 @@ async function validateWithRealData() {
 
         // 2. Validar cálculo de distancia
         if (gpsPoints.length >= 2) {
-            console.log('📏 Validando cálculo de distancia...');
+            logger.info('📏 Validando cálculo de distancia...');
             report.push('### Validación de Distancia\n\n');
 
             let totalDistance = 0;
@@ -107,7 +108,7 @@ async function validateWithRealData() {
 
         // 3. Validar segmentos operacionales
         if (segments.length > 0) {
-            console.log('🔑 Validando segmentos operacionales...');
+            logger.info('🔑 Validando segmentos operacionales...');
             report.push('### Validación de Segmentos Operacionales\n\n');
 
             const claveDistribution: Record<number, { count: number; totalSeconds: number }> = {};
@@ -142,7 +143,7 @@ async function validateWithRealData() {
         }
 
         // 4. Validar consistencia de datos
-        console.log('🔍 Validando consistencia...');
+        logger.info('🔍 Validando consistencia...');
         report.push('### Validación de Consistencia\n\n');
 
         // Verificar que hay GPS para la sesión
@@ -173,7 +174,7 @@ async function validateWithRealData() {
         report.push(`\n✅ Consistencia validada\n\n`);
 
     } catch (error) {
-        console.error('❌ Error validando datos:', error);
+        logger.error('❌ Error validando datos:', error);
         report.push(`\n❌ Error: ${error}\n\n`);
     }
 
@@ -185,7 +186,7 @@ async function validateWithRealData() {
     }
 
     fs.writeFileSync(reportPath, report.join(''), 'utf-8');
-    console.log(`✅ Informe guardado en: ${reportPath}`);
+    logger.info(`✅ Informe guardado en: ${reportPath}`);
 }
 
 // Ejecutar
@@ -194,5 +195,5 @@ async function main() {
     await prisma.$disconnect();
 }
 
-main().catch(console.error);
+main().catch(logger.error);
 

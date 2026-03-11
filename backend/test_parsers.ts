@@ -47,13 +47,13 @@ class TestParsers {
     };
 
     constructor() {
-        console.log('🧪 TEST PARSERS DOBACK SOFT');
-        console.log('='.repeat(50));
+        logger.info('🧪 TEST PARSERS DOBACK SOFT');
+        logger.info('='.repeat(50));
     }
 
     // Parser GPS con correcciones del fixed processor
     parseGPS(filePath: string): GPSPoint[] {
-        console.log('\n📍 PARSEANDO GPS...');
+        logger.info('\n📍 PARSEANDO GPS...');
 
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content
@@ -62,13 +62,13 @@ class TestParsers {
             .filter((line) => line);
 
         if (lines.length < 2) {
-            console.log('❌ Archivo GPS demasiado corto');
+            logger.info('❌ Archivo GPS demasiado corto');
             return [];
         }
 
         // Header en línea 1 (línea 0 es cabecera)
         const headerLine = lines[1];
-        console.log(`📋 Header GPS: ${headerLine}`);
+        logger.info(`📋 Header GPS: ${headerLine}`);
 
         const delimiter = headerLine.includes(',') ? ',' : ';';
         const data: GPSPoint[] = [];
@@ -79,7 +79,7 @@ class TestParsers {
         const cabeceraMatch = cabecera.match(/(\d{8})\s+(\d{2}):(\d{2}):(\d{2})/);
         if (cabeceraMatch) {
             const cabeceraHour = parseInt(cabeceraMatch[2]);
-            console.log(
+            logger.info(
                 `⏰ Hora en cabecera: ${cabeceraHour}:${cabeceraMatch[3]}:${cabeceraMatch[4]}`
             );
         }
@@ -108,7 +108,7 @@ class TestParsers {
                 // CORRECCIÓN 1: Limpiar timestamps malformados (06:15:4. -> 06:15:40)
                 if (hora.includes('.')) {
                     hora = hora.replace('.', '0');
-                    console.log(`🔧 Timestamp corregido: ${parts[1]} -> ${hora}`);
+                    logger.info(`🔧 Timestamp corregido: ${parts[1]} -> ${hora}`);
                 }
 
                 // CORRECCIÓN 2: Verificar desfase de 2 horas
@@ -116,7 +116,7 @@ class TestParsers {
                     const [h, m, s] = hora.split(':');
                     const newHour = (parseInt(h) + 2) % 24;
                     hora = `${newHour.toString().padStart(2, '0')}:${m}:${s}`;
-                    console.log(`⏰ Hora corregida (+2h): ${parts[1]} -> ${hora}`);
+                    logger.info(`⏰ Hora corregida (+2h): ${parts[1]} -> ${hora}`);
                 }
 
                 const dateTimeStr = `${fecha} ${hora}`;
@@ -137,7 +137,7 @@ class TestParsers {
                 // CORRECCIÓN 3: Detectar coordenadas corruptas (longitud que empieza con -0.5)
                 if (longitude < -0.1 && longitude > -1.0 && parts[3].startsWith('-0.')) {
                     const correctedLon = parseFloat(parts[3].replace('-0.', '-3.'));
-                    console.log(`🔧 Longitud corregida: ${longitude} -> ${correctedLon}`);
+                    logger.info(`🔧 Longitud corregida: ${longitude} -> ${correctedLon}`);
                     longitude = correctedLon;
                 }
 
@@ -159,7 +159,7 @@ class TestParsers {
 
                 // CORRECCIÓN 4: Validar velocidades anómalas
                 if (speed > 200) {
-                    console.log(`⚠️ Velocidad anómala detectada: ${speed} km/h en línea ${i + 1}`);
+                    logger.info(`⚠️ Velocidad anómala detectada: ${speed} km/h en línea ${i + 1}`);
                     // Opcional: descartar o mantener
                 }
 
@@ -182,16 +182,16 @@ class TestParsers {
             }
         }
 
-        console.log(`✅ GPS parseado: ${data.length} puntos válidos`);
-        console.log(`❌ GPS descartado: ${this.descartes.GPS.length} puntos`);
+        logger.info(`✅ GPS parseado: ${data.length} puntos válidos`);
+        logger.info(`❌ GPS descartado: ${this.descartes.GPS.length} puntos`);
 
         if (data.length > 0) {
             const first = data[0];
             const last = data[data.length - 1];
-            console.log(
+            logger.info(
                 `📅 Rango temporal: ${first.timestamp.toISOString()} - ${last.timestamp.toISOString()}`
             );
-            console.log(`📍 Primera coordenada: ${first.latitude}, ${first.longitude}`);
+            logger.info(`📍 Primera coordenada: ${first.latitude}, ${first.longitude}`);
         }
 
         return data;
@@ -199,7 +199,7 @@ class TestParsers {
 
     // Parser CAN mejorado
     parseCAN(filePath: string): CANData[] {
-        console.log('\n🚗 PARSEANDO CAN...');
+        logger.info('\n🚗 PARSEANDO CAN...');
 
         try {
             const content = fs.readFileSync(filePath, 'utf8');
@@ -222,12 +222,12 @@ class TestParsers {
             }
 
             if (headerIndex === -1) {
-                console.log('❌ No se encontró header CAN válido');
+                logger.info('❌ No se encontró header CAN válido');
                 return [];
             }
 
             const headerLine = lines[headerIndex];
-            console.log(`📋 Header CAN encontrado en línea ${headerIndex + 1}: ${headerLine}`);
+            logger.info(`📋 Header CAN encontrado en línea ${headerIndex + 1}: ${headerLine}`);
 
             const headers = headerLine.split(delimiter).map((h) => h.trim().toLowerCase());
             const data: CANData[] = [];
@@ -289,19 +289,19 @@ class TestParsers {
                 }
             }
 
-            console.log(`✅ CAN parseado: ${data.length} puntos válidos`);
-            console.log(`❌ CAN descartado: ${this.descartes.CAN.length} puntos`);
+            logger.info(`✅ CAN parseado: ${data.length} puntos válidos`);
+            logger.info(`❌ CAN descartado: ${this.descartes.CAN.length} puntos`);
 
             return data;
         } catch (error) {
-            console.log(`❌ Error leyendo archivo CAN: ${error}`);
+            logger.info(`❌ Error leyendo archivo CAN: ${error}`);
             return [];
         }
     }
 
     // Parser ESTABILIDAD con interpolación de timestamps
     parseStability(filePath: string): StabilityData[] {
-        console.log('\n⚖️ PARSEANDO ESTABILIDAD...');
+        logger.info('\n⚖️ PARSEANDO ESTABILIDAD...');
 
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content
@@ -310,14 +310,14 @@ class TestParsers {
             .filter((line) => line);
 
         if (lines.length < 3) {
-            console.log('❌ Archivo ESTABILIDAD demasiado corto');
+            logger.info('❌ Archivo ESTABILIDAD demasiado corto');
             return [];
         }
 
         // Parsear cabecera
         const cabecera = lines[0].split(';');
         const fechaBaseStr = cabecera[1].trim();
-        console.log(`📅 Fecha base: ${fechaBaseStr}`);
+        logger.info(`📅 Fecha base: ${fechaBaseStr}`);
 
         let fechaBase: Date;
         try {
@@ -325,12 +325,12 @@ class TestParsers {
                 fechaBaseStr.replace(/(\d+)\/(\d+)\/(\d+) (\d+:\d+:\d+)(AM|PM)/, '$3-$2-$1 $4 $5')
             );
         } catch (error) {
-            console.log(`❌ Error parseando fecha base: ${error}`);
+            logger.info(`❌ Error parseando fecha base: ${error}`);
             return [];
         }
 
         const header = lines[1].split(';').map((h) => h.trim());
-        console.log(`📋 Header ESTABILIDAD: ${header.join(', ')}`);
+        logger.info(`📋 Header ESTABILIDAD: ${header.join(', ')}`);
 
         const data: StabilityData[] = [];
         const timePattern = /^(\d{2}:\d{2}:\d{2}(AM|PM))$/;
@@ -355,7 +355,7 @@ class TestParsers {
                         marcasTiempo.push(timestamp);
                     }
                 } catch (error) {
-                    console.log(`⚠️ Error parseando marca de tiempo: ${line}`);
+                    logger.info(`⚠️ Error parseando marca de tiempo: ${line}`);
                 }
             } else {
                 // Línea de datos
@@ -426,15 +426,15 @@ class TestParsers {
             });
         }
 
-        console.log(`✅ ESTABILIDAD parseado: ${data.length} puntos válidos`);
-        console.log(`❌ ESTABILIDAD descartado: ${this.descartes.ESTABILIDAD.length} puntos`);
+        logger.info(`✅ ESTABILIDAD parseado: ${data.length} puntos válidos`);
+        logger.info(`❌ ESTABILIDAD descartado: ${this.descartes.ESTABILIDAD.length} puntos`);
 
         return data;
     }
 
     // Parser ROTATIVO
     parseRotativo(filePath: string): RotativoData[] {
-        console.log('\n🔄 PARSEANDO ROTATIVO...');
+        logger.info('\n🔄 PARSEANDO ROTATIVO...');
 
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content
@@ -443,12 +443,12 @@ class TestParsers {
             .filter((line) => line);
 
         if (lines.length < 2) {
-            console.log('❌ Archivo ROTATIVO demasiado corto');
+            logger.info('❌ Archivo ROTATIVO demasiado corto');
             return [];
         }
 
         const headerLine = lines[1];
-        console.log(`📋 Header ROTATIVO: ${headerLine}`);
+        logger.info(`📋 Header ROTATIVO: ${headerLine}`);
 
         const delimiter = headerLine.includes(',') ? ',' : ';';
         const data: RotativoData[] = [];
@@ -481,8 +481,8 @@ class TestParsers {
             }
         }
 
-        console.log(`✅ ROTATIVO parseado: ${data.length} puntos válidos`);
-        console.log(`❌ ROTATIVO descartado: ${this.descartes.ROTATIVO.length} puntos`);
+        logger.info(`✅ ROTATIVO parseado: ${data.length} puntos válidos`);
+        logger.info(`❌ ROTATIVO descartado: ${this.descartes.ROTATIVO.length} puntos`);
 
         return data;
     }
@@ -570,10 +570,10 @@ class TestParsers {
             ROTATIVO: path.join(basePath, 'ROTATIVO_DOBACK022_20250710_0.txt')
         };
 
-        console.log('\n📁 Verificando archivos...');
+        logger.info('\n📁 Verificando archivos...');
         for (const [type, filePath] of Object.entries(files)) {
             const exists = fs.existsSync(filePath);
-            console.log(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
+            logger.info(`${exists ? '✅' : '❌'} ${type}: ${filePath}`);
         }
 
         // Parsear todos los archivos
@@ -587,28 +587,28 @@ class TestParsers {
             : [];
 
         // Resumen final
-        console.log('\n' + '='.repeat(50));
-        console.log('📊 RESUMEN FINAL:');
-        console.log(
+        logger.info('\n' + '='.repeat(50));
+        logger.info('📊 RESUMEN FINAL:');
+        logger.info(
             `GPS: ${gpsData.length} puntos parseados, ${this.descartes.GPS.length} descartados`
         );
-        console.log(
+        logger.info(
             `CAN: ${canData.length} puntos parseados, ${this.descartes.CAN.length} descartados`
         );
-        console.log(
+        logger.info(
             `ESTABILIDAD: ${stabilityData.length} puntos parseados, ${this.descartes.ESTABILIDAD.length} descartados`
         );
-        console.log(
+        logger.info(
             `ROTATIVO: ${rotativoData.length} puntos parseados, ${this.descartes.ROTATIVO.length} descartados`
         );
 
         // Mostrar algunos descartes como ejemplo
-        console.log('\n🚫 EJEMPLOS DE DESCARTES:');
+        logger.info('\n🚫 EJEMPLOS DE DESCARTES:');
         for (const [type, descartes] of Object.entries(this.descartes)) {
             if (descartes.length > 0) {
-                console.log(`\n${type} (${descartes.length} total):`);
+                logger.info(`\n${type} (${descartes.length} total):`);
                 descartes.slice(0, 3).forEach((d) => {
-                    console.log(
+                    logger.info(
                         `  Línea ${d.line}: ${d.reason} ${
                             d.data ? `- "${d.data.substring(0, 50)}..."` : ''
                         }`
@@ -628,11 +628,12 @@ class TestParsers {
 }
 
 // Ejecutar test
+const { logger } = require('./scripts/utils/logger');
 const test = new TestParsers();
 test.runTest()
     .then((result) => {
-        console.log('\n✅ Test completado');
+        logger.info('\n✅ Test completado');
     })
     .catch((error) => {
-        console.error('❌ Error en test:', error);
+        logger.error('❌ Error en test:', error);
     });

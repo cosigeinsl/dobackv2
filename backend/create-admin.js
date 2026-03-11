@@ -1,22 +1,22 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const bcrypt = require('bcryptjs');
-
 async function createAdmin() {
   const prisma = new PrismaClient();
   
   try {
-    console.log('🔍 Verificando usuario admin...');
+    logger.info('🔍 Verificando usuario admin...');
     
     const existing = await prisma.user.findUnique({ 
       where: { email: 'admin@cosigein.com' } 
     });
     
     if (existing) {
-      console.log('✅ Usuario admin ya existe:', existing.email);
-      console.log('👤 Nombre:', existing.name);
-      console.log('🔑 Rol:', existing.role);
+      logger.info('✅ Usuario admin ya existe:', existing.email);
+      logger.info('👤 Nombre:', existing.name);
+      logger.info('🔑 Rol:', existing.role);
     } else {
-      console.log('🔧 Creando usuario admin...');
+      logger.info('🔧 Creando usuario admin...');
       const hashedPassword = await bcrypt.hash('admin123', 12);
       
       const admin = await prisma.user.create({
@@ -29,13 +29,13 @@ async function createAdmin() {
         }
       });
       
-      console.log('✅ Usuario admin creado exitosamente!');
-      console.log('📧 Email:', admin.email);
-      console.log('👤 Nombre:', admin.name);
-      console.log('🔑 Rol:', admin.role);
+      logger.info('✅ Usuario admin creado exitosamente!');
+      logger.info('📧 Email:', admin.email);
+      logger.info('👤 Nombre:', admin.name);
+      logger.info('🔑 Rol:', admin.role);
     }
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    logger.error('❌ Error:', error.message);
   } finally {
     await prisma.$disconnect();
   }

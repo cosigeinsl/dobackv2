@@ -9,7 +9,8 @@
  * 5. Validación de sesiones=0 (archivos incompletos)
  */
 
-import fs from 'fs';
+import fs
+const { logger } = require('./scripts/utils/logger'); from 'fs';
 import path from 'path';
 import readline from 'readline';
 
@@ -159,7 +160,7 @@ async function analizarArchivoStream(rutaArchivo: string): Promise<ResumenArchiv
         };
 
     } catch (error: any) {
-        console.error(`Error analizando ${path.basename(rutaArchivo)}: ${error.message}`);
+        logger.error(`Error analizando ${path.basename(rutaArchivo)}: ${error.message}`);
         return null;
     }
 }
@@ -188,8 +189,8 @@ async function explorarDirectorioParalelo(dir: string): Promise<ResumenArchivoMe
 
     recolectarArchivos(dir);
 
-    console.log(`📁 Encontrados ${archivos.length} archivos .txt`);
-    console.log(`⚡ Procesando en paralelo...\n`);
+    logger.info(`📁 Encontrados ${archivos.length} archivos .txt`);
+    logger.info(`⚡ Procesando en paralelo...\n`);
 
     // ✅ MEJORA 3: Procesar todos en paralelo
     const inicio = Date.now();
@@ -200,7 +201,7 @@ async function explorarDirectorioParalelo(dir: string): Promise<ResumenArchivoMe
 
     const duracion = Date.now() - inicio;
 
-    console.log(`✅ Procesamiento paralelo completado en ${(duracion / 1000).toFixed(2)}s\n`);
+    logger.info(`✅ Procesamiento paralelo completado en ${(duracion / 1000).toFixed(2)}s\n`);
 
     // Extraer resultados exitosos
     const archivosValidos: ResumenArchivoMejorado[] = [];
@@ -209,7 +210,7 @@ async function explorarDirectorioParalelo(dir: string): Promise<ResumenArchivoMe
         if (resultado.status === 'fulfilled' && resultado.value) {
             archivosValidos.push(resultado.value);
         } else if (resultado.status === 'rejected') {
-            console.error(`Error en archivo ${index}: ${resultado.reason}`);
+            logger.error(`Error en archivo ${index}: ${resultado.reason}`);
         }
     });
 
@@ -255,67 +256,67 @@ function exportarACSV(archivos: ResumenArchivoMejorado[], nombreArchivo: string)
     const csv = [headers, ...lineas].join('\n');
 
     fs.writeFileSync(nombreArchivo, csv, 'utf-8');
-    console.log(`✅ CSV exportado: ${nombreArchivo}\n`);
+    logger.info(`✅ CSV exportado: ${nombreArchivo}\n`);
 }
 
 // ==========================================
 // EJECUTAR ANÁLISIS MEJORADO
 // ==========================================
 async function main() {
-    console.log('🔬 ANÁLISIS MEJORADO DE TODOS LOS ARCHIVOS DOBACK');
-    console.log('📊 Con TODAS las mejoras sugeridas:\n');
-    console.log('  1️⃣ Detección de coordenadas (0,0)');
-    console.log('  2️⃣ Streaming para archivos grandes');
-    console.log('  3️⃣ Paralelización con Promise.allSettled()');
-    console.log('  4️⃣ Exportación a CSV');
-    console.log('  5️⃣ Detección de archivos incompletos\n');
-    console.log('='.repeat(100) + '\n');
+    logger.info('🔬 ANÁLISIS MEJORADO DE TODOS LOS ARCHIVOS DOBACK');
+    logger.info('📊 Con TODAS las mejoras sugeridas:\n');
+    logger.info('  1️⃣ Detección de coordenadas (0,0)');
+    logger.info('  2️⃣ Streaming para archivos grandes');
+    logger.info('  3️⃣ Paralelización con Promise.allSettled()');
+    logger.info('  4️⃣ Exportación a CSV');
+    logger.info('  5️⃣ Detección de archivos incompletos\n');
+    logger.info('='.repeat(100) + '\n');
 
     // Análisis paralelo
     const todosLosArchivos = await explorarDirectorioParalelo(BASE_PATH);
 
-    console.log(`✅ Total de archivos analizados: ${todosLosArchivos.length}\n`);
+    logger.info(`✅ Total de archivos analizados: ${todosLosArchivos.length}\n`);
 
     // Estadísticas mejoradas
-    console.log('='.repeat(100));
-    console.log('📊 ESTADÍSTICAS MEJORADAS\n');
+    logger.info('='.repeat(100));
+    logger.info('📊 ESTADÍSTICAS MEJORADAS\n');
 
     const totalGPS = todosLosArchivos.filter(a => a.tipo === 'GPS');
 
-    console.log(`GPS - ANÁLISIS DETALLADO:`);
-    console.log(`  Total archivos: ${totalGPS.length}`);
-    console.log(`  Calidad promedio: ${(totalGPS.reduce((sum, a) => sum + a.calidadDatos, 0) / totalGPS.length).toFixed(2)}%`);
-    console.log(`  Total líneas "sin datos GPS": ${totalGPS.reduce((sum, a) => sum + a.sinDatosGPS, 0).toLocaleString()}`);
-    console.log(`  Total coordenadas (0,0): ${totalGPS.reduce((sum, a) => sum + a.coordenadasInvalidas, 0).toLocaleString()}`);
-    console.log(`  Total timestamps corruptos: ${totalGPS.reduce((sum, a) => sum + a.timestampsCorruptos, 0).toLocaleString()}\n`);
+    logger.info(`GPS - ANÁLISIS DETALLADO:`);
+    logger.info(`  Total archivos: ${totalGPS.length}`);
+    logger.info(`  Calidad promedio: ${(totalGPS.reduce((sum, a) => sum + a.calidadDatos, 0) / totalGPS.length).toFixed(2)}%`);
+    logger.info(`  Total líneas "sin datos GPS": ${totalGPS.reduce((sum, a) => sum + a.sinDatosGPS, 0).toLocaleString()}`);
+    logger.info(`  Total coordenadas (0,0): ${totalGPS.reduce((sum, a) => sum + a.coordenadasInvalidas, 0).toLocaleString()}`);
+    logger.info(`  Total timestamps corruptos: ${totalGPS.reduce((sum, a) => sum + a.timestampsCorruptos, 0).toLocaleString()}\n`);
 
     // ✅ MEJORA 5: Archivos incompletos
     const archivosIncompletos = todosLosArchivos.filter(a => a.incompleto);
 
     if (archivosIncompletos.length > 0) {
-        console.log(`⚠️  ARCHIVOS INCOMPLETOS (sesiones=0): ${archivosIncompletos.length}\n`);
+        logger.info(`⚠️  ARCHIVOS INCOMPLETOS (sesiones=0): ${archivosIncompletos.length}\n`);
         archivosIncompletos.forEach(a => {
-            console.log(`  ${a.vehiculo} ${a.fecha} ${a.tipo}: ${a.sesionesDetectadas} sesiones, ${a.totalLineas} líneas`);
+            logger.info(`  ${a.vehiculo} ${a.fecha} ${a.tipo}: ${a.sesionesDetectadas} sesiones, ${a.totalLineas} líneas`);
         });
-        console.log();
+        logger.info();
     }
 
     // Archivos críticos
     const archivosGPSCriticos = totalGPS.filter(a => a.calidadDatos < 30);
 
     if (archivosGPSCriticos.length > 0) {
-        console.log(`❌ ARCHIVOS GPS CRÍTICOS (calidad <30%): ${archivosGPSCriticos.length}\n`);
+        logger.info(`❌ ARCHIVOS GPS CRÍTICOS (calidad <30%): ${archivosGPSCriticos.length}\n`);
         archivosGPSCriticos.forEach(a => {
-            console.log(`  ${a.vehiculo} ${a.fecha}:`);
-            console.log(`    Calidad: ${a.calidadDatos}%`);
-            console.log(`    Sin señal: ${a.sinDatosGPS}, Coords (0,0): ${a.coordenadasInvalidas}`);
+            logger.info(`  ${a.vehiculo} ${a.fecha}:`);
+            logger.info(`    Calidad: ${a.calidadDatos}%`);
+            logger.info(`    Sin señal: ${a.sinDatosGPS}, Coords (0,0): ${a.coordenadasInvalidas}`);
         });
-        console.log();
+        logger.info();
     }
 
     // ✅ MEJORA 4: Exportar a CSV
-    console.log('='.repeat(100));
-    console.log('📄 EXPORTANDO RESULTADOS\n');
+    logger.info('='.repeat(100));
+    logger.info('📄 EXPORTANDO RESULTADOS\n');
 
     exportarACSV(todosLosArchivos, 'RESUMEN_ARCHIVOS_COMPLETO.csv');
 
@@ -348,11 +349,11 @@ async function main() {
         JSON.stringify(resumenCompleto, null, 2)
     );
 
-    console.log('✅ JSON exportado: RESUMEN_COMPLETO_MEJORADO.json\n');
+    logger.info('✅ JSON exportado: RESUMEN_COMPLETO_MEJORADO.json\n');
 
     // Tabla resumen en consola
-    console.log('='.repeat(100));
-    console.log('📋 RESUMEN POR VEHÍCULO\n');
+    logger.info('='.repeat(100));
+    logger.info('📋 RESUMEN POR VEHÍCULO\n');
 
     const porVehiculo = new Map<string, ResumenArchivoMejorado[]>();
     todosLosArchivos.forEach(a => {
@@ -371,16 +372,16 @@ async function main() {
         const coordInvalidas = gps.reduce((sum, a) => sum + a.coordenadasInvalidas, 0);
         const sinDatos = gps.reduce((sum, a) => sum + a.sinDatosGPS, 0);
 
-        console.log(`${vehiculo}:`);
-        console.log(`  Archivos: ${archivos.length}`);
-        console.log(`  Calidad GPS: ${calidadPromedioGPS.toFixed(1)}%`);
-        console.log(`  Coordenadas (0,0): ${coordInvalidas}`);
-        console.log(`  Sin datos GPS: ${sinDatos}`);
-        console.log(`  Archivos incompletos: ${archivos.filter(a => a.incompleto).length}\n`);
+        logger.info(`${vehiculo}:`);
+        logger.info(`  Archivos: ${archivos.length}`);
+        logger.info(`  Calidad GPS: ${calidadPromedioGPS.toFixed(1)}%`);
+        logger.info(`  Coordenadas (0,0): ${coordInvalidas}`);
+        logger.info(`  Sin datos GPS: ${sinDatos}`);
+        logger.info(`  Archivos incompletos: ${archivos.filter(a => a.incompleto).length}\n`);
     });
 
-    console.log('='.repeat(100));
-    console.log('✅ ANÁLISIS MEJORADO COMPLETADO\n');
+    logger.info('='.repeat(100));
+    logger.info('✅ ANÁLISIS MEJORADO COMPLETADO\n');
 }
 
 main();

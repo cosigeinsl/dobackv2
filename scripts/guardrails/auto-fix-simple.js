@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 function findFiles(dir, extensions, ignore = []) {
   let results = [];
@@ -34,7 +35,7 @@ function findFiles(dir, extensions, ignore = []) {
 }
 
 function fixConsoleLogs(dryRun = false) {
-  console.log(`🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing console.* calls...\n`);
+  logger.info(`🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing console.* calls...\n`);
   
   const fixes = [];
   const ignore = [
@@ -115,7 +116,7 @@ function fixConsoleLogs(dryRun = false) {
         linesFixed
       });
       
-      console.log(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${linesFixed.length} changes`);
+      logger.info(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${linesFixed.length} changes`);
     }
   });
   
@@ -123,7 +124,7 @@ function fixConsoleLogs(dryRun = false) {
 }
 
 function fixHardcodedUrls(dryRun = false) {
-  console.log(`\n🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing hardcoded URLs...\n`);
+  logger.info(`\n🔧 ${dryRun ? '[DRY RUN]' : ''} Fixing hardcoded URLs...\n`);
   
   const fixes = [];
   const ignore = [
@@ -195,7 +196,7 @@ function fixHardcodedUrls(dryRun = false) {
         urls: urlsFixed
       });
       
-      console.log(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${urlsFixed.length} URLs`);
+      logger.info(`${dryRun ? '  [Would fix]' : '  ✅ Fixed'} ${path.relative(process.cwd(), file)}: ${urlsFixed.length} URLs`);
     }
   });
   
@@ -205,9 +206,9 @@ function fixHardcodedUrls(dryRun = false) {
 function main() {
   const dryRun = process.argv.includes('--dry-run');
   
-  console.log('🛡️  DOBACKSOFT AUTO-FIX ENGINE\n');
-  console.log(dryRun ? '⚠️  DRY RUN MODE - No changes will be applied\n' : '');
-  console.log('================================================\n');
+  logger.info('🛡️  DOBACKSOFT AUTO-FIX ENGINE\n');
+  logger.info(dryRun ? '⚠️  DRY RUN MODE - No changes will be applied\n' : '');
+  logger.info('================================================\n');
   
   const consoleLogFixes = fixConsoleLogs(dryRun);
   const urlFixes = fixHardcodedUrls(dryRun);
@@ -216,23 +217,23 @@ function main() {
   const totalChanges = consoleLogFixes.reduce((sum, f) => sum + f.changes, 0) +
                       urlFixes.reduce((sum, f) => sum + f.changes, 0);
   
-  console.log('\n================================================');
-  console.log('📊 SUMMARY\n');
+  logger.info('\n================================================');
+  logger.info('📊 SUMMARY\n');
   
-  console.log(`✅ Console Logs: ${consoleLogFixes.length} files, ${consoleLogFixes.reduce((sum, f) => sum + f.changes, 0)} changes`);
-  console.log(`✅ Hardcoded URLs: ${urlFixes.length} files, ${urlFixes.reduce((sum, f) => sum + f.changes, 0)} changes`);
+  logger.info(`✅ Console Logs: ${consoleLogFixes.length} files, ${consoleLogFixes.reduce((sum, f) => sum + f.changes, 0)} changes`);
+  logger.info(`✅ Hardcoded URLs: ${urlFixes.length} files, ${urlFixes.reduce((sum, f) => sum + f.changes, 0)} changes`);
   
-  console.log(`\nTotal: ${totalFiles} files modified, ${totalChanges} changes ${dryRun ? 'would be ' : ''}applied`);
+  logger.info(`\nTotal: ${totalFiles} files modified, ${totalChanges} changes ${dryRun ? 'would be ' : ''}applied`);
   
   if (dryRun) {
-    console.log('\n⚠️  This was a DRY RUN - no changes were applied');
-    console.log('💡 Run without --dry-run to apply fixes\n');
+    logger.info('\n⚠️  This was a DRY RUN - no changes were applied');
+    logger.info('💡 Run without --dry-run to apply fixes\n');
   } else {
-    console.log('\n✅ All fixes applied successfully!\n');
-    console.log('💡 Next steps:');
-    console.log('   1. Review changes with: git diff');
-    console.log('   2. Run scan again: npm run guardrails:scan');
-    console.log('   3. Commit changes\n');
+    logger.info('\n✅ All fixes applied successfully!\n');
+    logger.info('💡 Next steps:');
+    logger.info('   1. Review changes with: git diff');
+    logger.info('   2. Run scan again: npm run guardrails:scan');
+    logger.info('   3. Commit changes\n');
   }
   
   process.exit(0);

@@ -7,6 +7,7 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('./utils/logger');
 const ROOT = process.cwd();
 
 function readFileSafe(p: string): string {
@@ -49,12 +50,12 @@ function main(): void {
         }
     }
     if (allErrors.length > 0) {
-        console.error('❌ Training env check FAILED:\n');
-        allErrors.forEach((e) => console.error('  ' + e));
-        console.error('\nFix: set TRAINING_DEV_LOGIN=false and TRAINING_ADMIN_PIN to a strong value in env.example.');
+        logger.error('❌ Training env check FAILED:\n');
+        allErrors.forEach((e) => logger.error('  ' + e));
+        logger.error('\nFix: set TRAINING_DEV_LOGIN=false and TRAINING_ADMIN_PIN to a strong value in env.example.');
         process.exit(1);
     }
-    console.log('✅ Training env check passed');
+    logger.info('✅ Training env check passed');
 }
 
 main();

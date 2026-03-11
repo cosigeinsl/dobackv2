@@ -1,15 +1,15 @@
 import { PrismaClient, ReportStatus, ReportType, SessionStatus, SessionType, UserRole } from '@prisma/client';
 import { hash } from 'bcrypt';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function main() {
     const existing = await prisma.organization.findFirst({
         where: { name: 'DobackSoft Demo' }
     });
 
     if (existing) {
-        console.info('Demo data already present, nothing to seed.');
+        logger.info('Demo data already present, nothing to seed.');
         return;
     }
 
@@ -100,12 +100,12 @@ async function main() {
         }
     });
 
-    console.info('Seed limpio completado.');
+    logger.info('Seed limpio completado.');
 }
 
 main()
     .catch((error) => {
-        console.error('Seed limpio falló:', error);
+        logger.error('Seed limpio falló:', error);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

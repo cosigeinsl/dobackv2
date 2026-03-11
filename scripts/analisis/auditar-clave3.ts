@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface CombinedSample {
     timestamp: string;
     recommendedKey: string;
@@ -59,7 +61,7 @@ function analyzeClave3(vehicleId: string): void {
     );
 
     if (clave3Samples.length === 0) {
-        console.log(`No hay muestras clave3 en ${vehicleId}`);
+        logger.info(`No hay muestras clave3 en ${vehicleId}`);
         return;
     }
 
@@ -83,20 +85,20 @@ function analyzeClave3(vehicleId: string): void {
         return sum / speeds.length;
     })();
 
-    console.log('='.repeat(80));
-    console.log(`📊 Auditoría Clave 3 – Vehículo ${vehicleId}`);
-    console.log('='.repeat(80));
-    console.log(`Muestras clave3: ${totalSamples.toLocaleString('es-ES')}`);
-    console.log(`Distancia acumulada: ${formatNumber(totalDistance, 3)} km`);
-    console.log(
+    logger.info('='.repeat(80));
+    logger.info(`📊 Auditoría Clave 3 – Vehículo ${vehicleId}`);
+    logger.info('='.repeat(80));
+    logger.info(`Muestras clave3: ${totalSamples.toLocaleString('es-ES')}`);
+    logger.info(`Distancia acumulada: ${formatNumber(totalDistance, 3)} km`);
+    logger.info(
         `Muestras con movement !== "stationary": ${nonStationaryCount.toLocaleString('es-ES')} (${formatNumber(
             (nonStationaryCount / totalSamples) * 100
         )} %)`
     );
     if (averageSpeed !== null) {
-        console.log(`Velocidad media (solo valores válidos): ${formatNumber(averageSpeed, 2)} km/h`);
+        logger.info(`Velocidad media (solo valores válidos): ${formatNumber(averageSpeed, 2)} km/h`);
     } else {
-        console.log('Velocidad media: sin datos válido');
+        logger.info('Velocidad media: sin datos válido');
     }
 
     const bySession = new Map<number, { samples: number; distance: number }>();
@@ -117,9 +119,9 @@ function analyzeClave3(vehicleId: string): void {
         .slice(0, 10);
 
     if (topSessions.length > 0) {
-        console.log('\nTop sesiones por distancia en clave3:');
+        logger.info('\nTop sesiones por distancia en clave3:');
         for (const [sessionId, { samples, distance }] of topSessions) {
-            console.log(
+            logger.info(
                 `  Sesión ${sessionId}: ${formatNumber(distance, 3)} km · ${samples.toLocaleString('es-ES')} muestras`
             );
         }
@@ -134,16 +136,16 @@ function analyzeClave3(vehicleId: string): void {
             (acc, segment) => acc + (segment.distanciaKm ?? 0),
             0
         );
-        console.log('\nResumen segmentos clave3:');
-        console.log(
+        logger.info('\nResumen segmentos clave3:');
+        logger.info(
             `  Segmentos: ${segments.length.toLocaleString('es-ES')} · Distancia total: ${formatNumber(
                 totalSegmentsDistance,
                 3
             )} km`
         );
-        console.log('  Segmentos con más distancia:');
+        logger.info('  Segmentos con más distancia:');
         for (const segment of segments.sort((a, b) => b.distanciaKm - a.distanciaKm).slice(0, 10)) {
-            console.log(
+            logger.info(
                 `    Sesión ${segment.sessionId ?? '-'} · ${formatNumber(
                     segment.distanciaKm,
                     3
@@ -155,14 +157,14 @@ function analyzeClave3(vehicleId: string): void {
 
 const vehicleId = process.argv[2];
 if (!vehicleId) {
-    console.error('Uso: npx ts-node scripts/analisis/auditar-clave3.ts <vehicleId>');
+    logger.error('Uso: npx ts-node scripts/analisis/auditar-clave3.ts <vehicleId>');
     process.exit(1);
 }
 
 try {
     analyzeClave3(vehicleId);
 } catch (error) {
-    console.error('Error durante la auditoría:', (error as Error).message);
+    logger.error('Error durante la auditoría:', (error as Error).message);
     process.exit(1);
 }
 

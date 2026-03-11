@@ -9,17 +9,18 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarEventos() {
-    console.log('\n🔍 Verificando eventos en la base de datos...\n');
+    logger.info('\n🔍 Verificando eventos en la base de datos...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a la base de datos\n');
+        logger.info('✅ Conectado a la base de datos\n');
 
         // 1. Verificar estructura de la tabla
-        console.log('📋 1. Verificando estructura de la tabla...\n');
+        logger.info('📋 1. Verificando estructura de la tabla...\n');
         
         const columnas = await prisma.$queryRaw<Array<{ column_name: string; data_type: string }>>`
             SELECT column_name, data_type
@@ -28,13 +29,13 @@ async function verificarEventos() {
             ORDER BY ordinal_position
         `;
 
-        console.log('   Columnas encontradas:');
+        logger.info('   Columnas encontradas:');
         columnas.forEach(col => {
-            console.log(`   - ${col.column_name} (${col.data_type})`);
+            logger.info(`   - ${col.column_name} (${col.data_type})`);
         });
 
         // 2. Verificar constraint único
-        console.log('\n📋 2. Verificando constraints únicos...\n');
+        logger.info('\n📋 2. Verificando constraints únicos...\n');
         
         const constraints = await prisma.$queryRaw<Array<{ constraint_name: string; constraint_type: string }>>`
             SELECT constraint_name, constraint_type
@@ -43,13 +44,13 @@ async function verificarEventos() {
             AND constraint_type = 'UNIQUE'
         `;
 
-        console.log('   Constraints únicos:');
+        logger.info('   Constraints únicos:');
         constraints.forEach(cons => {
-            console.log(`   - ${cons.constraint_name} (${cons.constraint_type})`);
+            logger.info(`   - ${cons.constraint_name} (${cons.constraint_type})`);
         });
 
         // 3. Estadísticas generales
-        console.log('\n📊 3. Estadísticas generales...\n');
+        logger.info('\n📊 3. Estadísticas generales...\n');
         
         const totalEventos = await prisma.stability_events.count();
         const eventosConDedupeKey = await prisma.stability_events.count({
@@ -59,12 +60,12 @@ async function verificarEventos() {
             where: { dedupeKey: null }
         });
 
-        console.log(`   Total de eventos: ${totalEventos}`);
-        console.log(`   Eventos con dedupeKey: ${eventosConDedupeKey} (${((eventosConDedupeKey / totalEventos) * 100).toFixed(2)}%)`);
-        console.log(`   Eventos sin dedupeKey: ${eventosSinDedupeKey} (${((eventosSinDedupeKey / totalEventos) * 100).toFixed(2)}%)`);
+        logger.info(`   Total de eventos: ${totalEventos}`);
+        logger.info(`   Eventos con dedupeKey: ${eventosConDedupeKey} (${((eventosConDedupeKey / totalEventos) * 100).toFixed(2)}%)`);
+        logger.info(`   Eventos sin dedupeKey: ${eventosSinDedupeKey} (${((eventosSinDedupeKey / totalEventos) * 100).toFixed(2)}%)`);
 
         // 4. Verificar eventos recientes (últimas 3 sesiones procesadas)
-        console.log('\n📋 4. Verificando eventos recientes (últimas 3 sesiones)...\n');
+        logger.info('\n📋 4. Verificando eventos recientes (últimas 3 sesiones)...\n');
         
         const sesionesRecientes = await prisma.stability_events.groupBy({
             by: ['session_id'],
@@ -80,25 +81,25 @@ async function verificarEventos() {
                 orderBy: { timestamp: 'desc' }
             });
 
-            console.log(`   Sesión: ${sesion.session_id.substring(0, 8)}...`);
-            console.log(`   Total eventos: ${sesion._count.id}`);
-            console.log(`   Primeros 5 eventos:`);
+            logger.info(`   Sesión: ${sesion.session_id.substring(0, 8)}...`);
+            logger.info(`   Total eventos: ${sesion._count.id}`);
+            logger.info(`   Primeros 5 eventos:`);
             
             eventosSesion.forEach((evento, idx) => {
                 const details = evento.details as any;
-                console.log(`   ${idx + 1}. ${evento.type} | SI: ${details?.si_clamped || 'N/A'} | Severidad: ${evento.severity}`);
-                console.log(`      - dedupeKey: ${evento.dedupeKey ? evento.dedupeKey.substring(0, 16) + '...' : 'NULL'}`);
-                console.log(`      - timestamp: ${evento.timestamp.toISOString()}`);
+                logger.info(`   ${idx + 1}. ${evento.type} | SI: ${details?.si_clamped || 'N/A'} | Severidad: ${evento.severity}`);
+                logger.info(`      - dedupeKey: ${evento.dedupeKey ? evento.dedupeKey.substring(0, 16) + '...' : 'NULL'}`);
+                logger.info(`      - timestamp: ${evento.timestamp.toISOString()}`);
                 if (details?.episodeStartTs && details?.episodeEndTs) {
                     const duracion = details.episodeEndTs - details.episodeStartTs;
-                    console.log(`      - Episodio: ${duracion}ms | SI min: ${details.siMin} | Tipos: ${details.types?.join(', ') || 'N/A'}`);
+                    logger.info(`      - Episodio: ${duracion}ms | SI min: ${details.siMin} | Tipos: ${details.types?.join(', ') || 'N/A'}`);
                 }
-                console.log('');
+                logger.info('');
             });
         }
 
         // 5. Verificar canonicalización
-        console.log('\n📋 5. Verificando canonicalización de tipos...\n');
+        logger.info('\n📋 5. Verificando canonicalización de tipos...\n');
         
         const eventosConTipos = await prisma.stability_events.findMany({
             where: {
@@ -114,7 +115,7 @@ async function verificarEventos() {
             }
         });
 
-        console.log(`   Eventos con tipos canónicos: ${eventosConTipos.length}`);
+        logger.info(`   Eventos con tipos canónicos: ${eventosConTipos.length}`);
         
         // Verificar que no hay redundancias
         let redundancias = 0;
@@ -135,15 +136,15 @@ async function verificarEventos() {
             }
         });
 
-        console.log(`   Redundancias detectadas: ${redundancias}`);
+        logger.info(`   Redundancias detectadas: ${redundancias}`);
         if (redundancias === 0) {
-            console.log('   ✅ Canonicalización funcionando correctamente');
+            logger.info('   ✅ Canonicalización funcionando correctamente');
         } else {
-            console.log('   ⚠️ Se detectaron redundancias (revisar canonicalización)');
+            logger.info('   ⚠️ Se detectaron redundancias (revisar canonicalización)');
         }
 
         // 6. Verificar episodios
-        console.log('\n📋 6. Verificando información de episodios...\n');
+        logger.info('\n📋 6. Verificando información de episodios...\n');
         
         const eventosConEpisodios = await prisma.stability_events.count({
             where: {
@@ -172,12 +173,12 @@ async function verificarEventos() {
             }
         });
 
-        console.log(`   Eventos con episodeStartTs: ${eventosConEpisodios} (${((eventosConEpisodios / totalEventos) * 100).toFixed(2)}%)`);
-        console.log(`   Eventos con siMin: ${eventosConSiMin} (${((eventosConSiMin / totalEventos) * 100).toFixed(2)}%)`);
-        console.log(`   Eventos con detectorVersion: ${eventosConDetectorVersion} (${((eventosConDetectorVersion / totalEventos) * 100).toFixed(2)}%)`);
+        logger.info(`   Eventos con episodeStartTs: ${eventosConEpisodios} (${((eventosConEpisodios / totalEventos) * 100).toFixed(2)}%)`);
+        logger.info(`   Eventos con siMin: ${eventosConSiMin} (${((eventosConSiMin / totalEventos) * 100).toFixed(2)}%)`);
+        logger.info(`   Eventos con detectorVersion: ${eventosConDetectorVersion} (${((eventosConDetectorVersion / totalEventos) * 100).toFixed(2)}%)`);
 
         // 7. Verificar duplicados por dedupeKey
-        console.log('\n📋 7. Verificando duplicados por dedupeKey...\n');
+        logger.info('\n📋 7. Verificando duplicados por dedupeKey...\n');
         
         const duplicados = await prisma.$queryRaw<Array<{ dedupeKey: string; count: bigint }>>`
             SELECT "dedupeKey", COUNT(*) as count
@@ -188,16 +189,16 @@ async function verificarEventos() {
         `;
 
         if (duplicados.length === 0) {
-            console.log('   ✅ No hay duplicados por dedupeKey (idempotencia funcionando)');
+            logger.info('   ✅ No hay duplicados por dedupeKey (idempotencia funcionando)');
         } else {
-            console.log(`   ⚠️ Se encontraron ${duplicados.length} dedupeKeys duplicados:`);
+            logger.info(`   ⚠️ Se encontraron ${duplicados.length} dedupeKeys duplicados:`);
             duplicados.forEach(dup => {
-                console.log(`      - ${dup.dedupeKey}: ${dup.count} eventos`);
+                logger.info(`      - ${dup.dedupeKey}: ${dup.count} eventos`);
             });
         }
 
         // 8. Verificar eventos por severidad
-        console.log('\n📋 8. Distribución por severidad...\n');
+        logger.info('\n📋 8. Distribución por severidad...\n');
         
         const porSeveridad = await prisma.stability_events.groupBy({
             by: ['severity'],
@@ -206,11 +207,11 @@ async function verificarEventos() {
 
         porSeveridad.forEach(sev => {
             const porcentaje = ((sev._count.id / totalEventos) * 100).toFixed(2);
-            console.log(`   ${sev.severity || 'NULL'}: ${sev._count.id} eventos (${porcentaje}%)`);
+            logger.info(`   ${sev.severity || 'NULL'}: ${sev._count.id} eventos (${porcentaje}%)`);
         });
 
         // 9. Verificar eventos por sesión (últimas 3)
-        console.log('\n📋 9. Eventos por sesión (últimas 3)...\n');
+        logger.info('\n📋 9. Eventos por sesión (últimas 3)...\n');
         
         // Obtener las últimas 3 sesiones usando Prisma
         const ultimasSesiones = await prisma.stability_events.findMany({
@@ -235,21 +236,21 @@ async function verificarEventos() {
                 });
                 const sinDedupe = total - conDedupe;
 
-                console.log(`   Sesión ${sessionId.substring(0, 8)}...:`);
-                console.log(`      Total: ${total}`);
-                console.log(`      Con dedupeKey: ${conDedupe}`);
-                console.log(`      Sin dedupeKey: ${sinDedupe}`);
+                logger.info(`   Sesión ${sessionId.substring(0, 8)}...:`);
+                logger.info(`      Total: ${total}`);
+                logger.info(`      Con dedupeKey: ${conDedupe}`);
+                logger.info(`      Sin dedupeKey: ${sinDedupe}`);
             }
         } else {
-            console.log('   No se encontraron sesiones');
+            logger.info('   No se encontraron sesiones');
         }
 
-        console.log('\n✅ Verificación completada\n');
+        logger.info('\n✅ Verificación completada\n');
 
     } catch (error: any) {
-        console.error('\n❌ Error verificando eventos:', error.message);
+        logger.error('\n❌ Error verificando eventos:', error.message);
         if (error.code) {
-            console.error('Código de error:', error.code);
+            logger.error('Código de error:', error.code);
         }
         process.exit(1);
     } finally {

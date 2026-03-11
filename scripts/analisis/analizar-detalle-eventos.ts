@@ -6,12 +6,13 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function analizarDetalleEventos() {
-    console.log('='.repeat(80));
-    console.log('🔍 ANÁLISIS DETALLADO DE EVENTOS DE ESTABILIDAD');
-    console.log('='.repeat(80));
+    logger.info('='.repeat(80));
+    logger.info('🔍 ANÁLISIS DETALLADO DE EVENTOS DE ESTABILIDAD');
+    logger.info('='.repeat(80));
 
     // Obtener sesiones recientes
     const sesiones = await prisma.session.findMany({
@@ -26,13 +27,13 @@ async function analizarDetalleEventos() {
     });
 
     for (const sesion of sesiones) {
-        console.log(`\n📊 Sesión: ${sesion.id.substring(0, 8)}...`);
-        console.log(`   Inicio: ${sesion.startTime.toISOString()}`);
+        logger.info(`\n📊 Sesión: ${sesion.id.substring(0, 8)}...`);
+        logger.info(`   Inicio: ${sesion.startTime.toISOString()}`);
         const endTime = sesion.endTime || new Date();
-        console.log(`   Fin: ${endTime.toISOString()}`);
+        logger.info(`   Fin: ${endTime.toISOString()}`);
         
         const duracion = (endTime.getTime() - sesion.startTime.getTime()) / 1000 / 60;
-        console.log(`   Duración: ${duracion.toFixed(1)} minutos`);
+        logger.info(`   Duración: ${duracion.toFixed(1)} minutos`);
 
         // Obtener mediciones
         const mediciones = await prisma.stabilityMeasurement.findMany({
@@ -41,8 +42,8 @@ async function analizarDetalleEventos() {
             orderBy: { timestamp: 'asc' }
         });
 
-        console.log(`   Total mediciones: ${mediciones.length.toLocaleString()}`);
-        console.log(`   Frecuencia: ${(mediciones.length / duracion).toFixed(1)} mediciones/minuto`);
+        logger.info(`   Total mediciones: ${mediciones.length.toLocaleString()}`);
+        logger.info(`   Frecuencia: ${(mediciones.length / duracion).toFixed(1)} mediciones/minuto`);
 
         // Analizar SI
         const siValores = mediciones.map(m => Number(m.si)).filter(si => !isNaN(si));
@@ -51,11 +52,11 @@ async function analizarDetalleEventos() {
         const siModeradas = siValores.filter(si => si >= 0.20 && si < 0.35);
         const siLeves = siValores.filter(si => si >= 0.35 && si < 0.50);
 
-        console.log(`\n   Análisis de SI:`);
-        console.log(`     Con eventos (SI < 0.50): ${siConEventos.length} (${((siConEventos.length / siValores.length) * 100).toFixed(2)}%)`);
-        console.log(`     GRAVE (SI < 0.20): ${siGraves.length}`);
-        console.log(`     MODERADA (0.20 ≤ SI < 0.35): ${siModeradas.length}`);
-        console.log(`     LEVE (0.35 ≤ SI < 0.50): ${siLeves.length}`);
+        logger.info(`\n   Análisis de SI:`);
+        logger.info(`     Con eventos (SI < 0.50): ${siConEventos.length} (${((siConEventos.length / siValores.length) * 100).toFixed(2)}%)`);
+        logger.info(`     GRAVE (SI < 0.20): ${siGraves.length}`);
+        logger.info(`     MODERADA (0.20 ≤ SI < 0.35): ${siModeradas.length}`);
+        logger.info(`     LEVE (0.35 ≤ SI < 0.50): ${siLeves.length}`);
 
         // Obtener eventos
         const eventos = await prisma.stability_events.findMany({
@@ -68,7 +69,7 @@ async function analizarDetalleEventos() {
             }
         });
 
-        console.log(`\n   Eventos generados: ${eventos.length}`);
+        logger.info(`\n   Eventos generados: ${eventos.length}`);
         
         // Analizar distribución temporal
         if (eventos.length > 0) {
@@ -84,9 +85,9 @@ async function analizarDetalleEventos() {
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, 5);
 
-            console.log(`\n   Minutos con más eventos:`);
+            logger.info(`\n   Minutos con más eventos:`);
             for (const [minuto, count] of minutosConEventos) {
-                console.log(`     Minuto ${minuto}: ${count} eventos`);
+                logger.info(`     Minuto ${minuto}: ${count} eventos`);
             }
 
             // Analizar tipos de eventos
@@ -96,12 +97,12 @@ async function analizarDetalleEventos() {
                 tipos.set(tipo, (tipos.get(tipo) || 0) + 1);
             }
 
-            console.log(`\n   Tipos de eventos más comunes:`);
+            logger.info(`\n   Tipos de eventos más comunes:`);
             Array.from(tipos.entries())
                 .sort((a, b) => b[1] - a[1])
                 .slice(0, 5)
                 .forEach(([tipo, count]) => {
-                    console.log(`     ${tipo}: ${count}`);
+                    logger.info(`     ${tipo}: ${count}`);
                 });
 
             // Analizar SI en eventos
@@ -116,11 +117,11 @@ async function analizarDetalleEventos() {
 
             if (siEnEventos.length > 0) {
                 siEnEventos.sort((a, b) => a - b);
-                console.log(`\n   SI en eventos:`);
-                console.log(`     Mínimo: ${siEnEventos[0].toFixed(4)}`);
-                console.log(`     Máximo: ${siEnEventos[siEnEventos.length - 1].toFixed(4)}`);
-                console.log(`     Promedio: ${(siEnEventos.reduce((a, b) => a + b, 0) / siEnEventos.length).toFixed(4)}`);
-                console.log(`     Mediana: ${siEnEventos[Math.floor(siEnEventos.length / 2)].toFixed(4)}`);
+                logger.info(`\n   SI en eventos:`);
+                logger.info(`     Mínimo: ${siEnEventos[0].toFixed(4)}`);
+                logger.info(`     Máximo: ${siEnEventos[siEnEventos.length - 1].toFixed(4)}`);
+                logger.info(`     Promedio: ${(siEnEventos.reduce((a, b) => a + b, 0) / siEnEventos.length).toFixed(4)}`);
+                logger.info(`     Mediana: ${siEnEventos[Math.floor(siEnEventos.length / 2)].toFixed(4)}`);
             }
         }
     }
@@ -128,4 +129,4 @@ async function analizarDetalleEventos() {
     await prisma.$disconnect();
 }
 
-analizarDetalleEventos().catch(console.error);
+analizarDetalleEventos().catch(logger.error);

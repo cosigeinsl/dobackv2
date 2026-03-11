@@ -1,22 +1,22 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function fix() {
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a la base de datos');
+        logger.info('✅ Conectado a la base de datos');
         
         // Limpiar tipos temporales
         await prisma.$executeRawUnsafe('DROP TYPE IF EXISTS "UserRole_new" CASCADE');
-        console.log('✅ UserRole_new eliminado');
+        logger.info('✅ UserRole_new eliminado');
         
         await prisma.$executeRawUnsafe('DROP TYPE IF EXISTS "OperationalKeyType_new" CASCADE');
-        console.log('✅ OperationalKeyType_new eliminado');
+        logger.info('✅ OperationalKeyType_new eliminado');
         
-        console.log('✅ Base de datos limpiada. Ahora puedes ejecutar: npx prisma db push --accept-data-loss');
+        logger.info('✅ Base de datos limpiada. Ahora puedes ejecutar: npx prisma db push --accept-data-loss');
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

@@ -2,6 +2,7 @@ import { PrismaClient, SessionStatus, UserRole, VehicleType } from '@prisma/clie
 import { hash } from 'bcryptjs';
 import * as fs from 'fs';
 import * as path from 'path';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -167,10 +168,10 @@ async function parseGpsFile(filePath: string): Promise<GpsMeasurement[]> {
 
 async function main() {
     try {
-        console.log('Iniciando simulación de subida de archivos...');
+        logger.info('Iniciando simulación de subida de archivos...');
 
         // 1. Crear organización con apiKey único
-        console.log('Creando organización...');
+        logger.info('Creando organización...');
         const organization = await prisma.organization.upsert({
             where: { apiKey: 'cosigein-api-key-123' },
             update: {},
@@ -179,10 +180,10 @@ async function main() {
                 apiKey: 'cosigein-api-key-123'
             }
         });
-        console.log('Organización creada:', organization.name);
+        logger.info('Organización creada: %s', organization.name);
 
         // 2. Crear usuario administrador
-        console.log('Creando usuario administrador...');
+        logger.info('Creando usuario administrador...');
         const adminPassword = await hash('admin123', 10);
         const admin = await prisma.user.upsert({
             where: { email: 'admin@cosigein.com' },
@@ -195,10 +196,10 @@ async function main() {
                 organizationId: organization.id
             }
         });
-        console.log('Usuario administrador creado:', admin.email);
+        logger.info('Usuario administrador creado: %s', admin.email);
 
         // 3. Crear vehículo
-        console.log('Creando vehículo...');
+        logger.info('Creando vehículo...');
         const vehicle = await prisma.vehicle.upsert({
             where: { identifier: 'DOBACK003-SIM' },
             update: {},
@@ -213,7 +214,7 @@ async function main() {
                 userId: admin.id
             }
         });
-        console.log('Vehículo creado:', vehicle.name);
+        logger.info('Vehículo creado: %s', vehicle.name);
 
         // 4. Procesar archivos de telemetría
         const dataDir = path.join(__dirname, '..', 'data', 'cosigein', 'doback003', '05032025');
@@ -230,7 +231,7 @@ async function main() {
                 status: SessionStatus.ACTIVE
             }
         });
-        console.log('Sesión creada:', session.id);
+        logger.info('Sesión creada: %s', session.id);
 
         // Procesar archivos de mediciones
         const stabilityFile = path.join(dataDir, '0005_ESTABILIDAD_DOBACK003_05-03-2025.txt');
@@ -246,7 +247,7 @@ async function main() {
                     sessionId: session.id
                 }))
             });
-            console.log('Mediciones de estabilidad creadas:', stabilityMeasurements.length);
+            logger.info('Mediciones de estabilidad creadas: %d', stabilityMeasurements.length);
         }
 
         // Crear mediciones CAN
@@ -258,7 +259,7 @@ async function main() {
                     sessionId: session.id
                 }))
             });
-            console.log('Mediciones CAN creadas:', canMeasurements.length);
+            logger.info('Mediciones CAN creadas: %d', canMeasurements.length);
         }
 
         // Crear mediciones GPS
@@ -271,12 +272,12 @@ async function main() {
                     date: m.timestamp
                 }))
             });
-            console.log('Mediciones GPS creadas:', gpsMeasurements.length);
+            logger.info('Mediciones GPS creadas: %d', gpsMeasurements.length);
         }
 
-        console.log('Simulación completada exitosamente');
+        logger.info('Simulación completada exitosamente');
     } catch (error) {
-        console.error('Error durante la simulación:', error);
+        logger.error('Error durante la simulación:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -284,6 +285,6 @@ async function main() {
 }
 
 main().catch((error) => {
-    console.error('Error en la ejecución:', error);
+    logger.error('Error en la ejecución:', error);
     process.exit(1);
 });

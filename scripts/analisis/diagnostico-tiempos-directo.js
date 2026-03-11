@@ -6,6 +6,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 const FECHA = process.env.DATE || '2025-12-07';
@@ -29,10 +30,10 @@ function formatearTiempoPanel(segundos) {
 
 async function diagnostico() {
     try {
-        console.log('\n🔍 DIAGNÓSTICO PROFUNDO DE TIEMPOS POR CLAVE');
-        console.log('='.repeat(80));
-        console.log(`📅 Fecha: ${FECHA}`);
-        console.log(`🏢 Organización: ${ORG_ID}\n`);
+        logger.info('\n🔍 DIAGNÓSTICO PROFUNDO DE TIEMPOS POR CLAVE');
+        logger.info('='.repeat(80));
+        logger.info(`📅 Fecha: ${FECHA}`);
+        logger.info(`🏢 Organización: ${ORG_ID}\n`);
 
         const dateFrom = new Date(FECHA);
         dateFrom.setHours(0, 0, 0, 0);
@@ -40,7 +41,7 @@ async function diagnostico() {
         dateToExclusive.setDate(dateToExclusive.getDate() + 1);
 
         // 1. Buscar sesiones
-        console.log('📋 PASO 1: Buscando sesiones...');
+        logger.info('📋 PASO 1: Buscando sesiones...');
         const sessions = await prisma.session.findMany({
             where: {
                 organizationId: ORG_ID,
@@ -66,18 +67,18 @@ async function diagnostico() {
             }
         });
 
-        console.log(`   ✅ Encontradas ${sessions.length} sesiones`);
+        logger.info(`   ✅ Encontradas ${sessions.length} sesiones`);
         if (sessions.length === 0) {
-            console.log('   ⚠️ No hay sesiones para esta fecha.');
+            logger.info('   ⚠️ No hay sesiones para esta fecha.');
             return;
         }
 
         const sessionIds = sessions.map(s => s.id);
-        console.log(`   📊 Session IDs: ${sessionIds.slice(0, 3).join(', ')}${sessionIds.length > 3 ? '...' : ''}`);
-        console.log(`   🚗 Vehículos: ${[...new Set(sessions.map(s => s.Vehicle?.identifier || s.Vehicle?.name || s.vehicleId))].join(', ')}\n`);
+        logger.info(`   📊 Session IDs: ${sessionIds.slice(0, 3).join(', ')}${sessionIds.length > 3 ? '...' : ''}`);
+        logger.info(`   🚗 Vehículos: ${[...new Set(sessions.map(s => s.Vehicle?.identifier || s.Vehicle?.name || s.vehicleId))].join(', ')}\n`);
 
         // 2. Consultar segmentos directamente (SIN RECORTES)
-        console.log('📋 PASO 2: Consultando segmentos SIN RECORTES...');
+        logger.info('📋 PASO 2: Consultando segmentos SIN RECORTES...');
         const segmentosSinRecorte = await prisma.$queryRaw`
             SELECT 
                 CASE WHEN clave = 4 THEN 5 ELSE clave END as clave,
@@ -94,10 +95,10 @@ async function diagnostico() {
             tiemposSinRecorte[seg.clave] += Number(seg.duracion_segundos);
         });
 
-        console.log(`   ✅ Encontrados ${segmentosSinRecorte.length} segmentos\n`);
+        logger.info(`   ✅ Encontrados ${segmentosSinRecorte.length} segmentos\n`);
 
         // 3. Consultar segmentos CON RECORTES (como Panel de Control)
-        console.log('📋 PASO 3: Consultando segmentos CON RECORTES (Panel de Control)...');
+        logger.info('📋 PASO 3: Consultando segmentos CON RECORTES (Panel de Control)...');
         const segmentosConRecorte = await prisma.$queryRaw`
             SELECT 
                 CASE WHEN clave = 4 THEN 5 ELSE clave END as clave,
@@ -122,13 +123,13 @@ async function diagnostico() {
             }
         });
 
-        console.log(`   ✅ Encontrados ${segmentosConRecorte.length} segmentos válidos\n`);
+        logger.info(`   ✅ Encontrados ${segmentosConRecorte.length} segmentos válidos\n`);
 
         // 4. Mostrar comparación
-        console.log('📊 COMPARACIÓN DE RESULTADOS');
-        console.log('='.repeat(80));
-        console.log('Clave | Sin Recorte (HH:MM:SS) | Con Recorte (HH:MM:SS) | Diferencia');
-        console.log('-'.repeat(80));
+        logger.info('📊 COMPARACIÓN DE RESULTADOS');
+        logger.info('='.repeat(80));
+        logger.info('Clave | Sin Recorte (HH:MM:SS) | Con Recorte (HH:MM:SS) | Diferencia');
+        logger.info('-'.repeat(80));
 
         const nombres = {
             0: 'TALLER',
@@ -148,27 +149,27 @@ async function diagnostico() {
             totalSinRecorte += sinRecorte;
             totalConRecorte += conRecorte;
 
-            console.log(
+            logger.info(
                 `  ${clave}   | ${formatearTiempo(sinRecorte).padEnd(20)} | ${formatearTiempo(conRecorte).padEnd(21)} | ${formatearTiempo(Math.abs(diferencia))} (${diferencia > 0 ? '+' : ''}${diferencia}s)`
             );
         }
 
-        console.log('-'.repeat(80));
+        logger.info('-'.repeat(80));
         const diferenciaTotal = totalSinRecorte - totalConRecorte;
-        console.log(
+        logger.info(
             `TOTAL | ${formatearTiempo(totalSinRecorte).padEnd(20)} | ${formatearTiempo(totalConRecorte).padEnd(21)} | ${formatearTiempo(Math.abs(diferenciaTotal))} (${diferenciaTotal > 0 ? '+' : ''}${diferenciaTotal}s)`
         );
 
-        console.log('\n📊 FORMATO PANEL DE CONTROL');
-        console.log('='.repeat(80));
+        logger.info('\n📊 FORMATO PANEL DE CONTROL');
+        logger.info('='.repeat(80));
         for (const clave of [0, 1, 2, 3, 5]) {
             const conRecorte = tiemposConRecorte[clave];
-            console.log(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(conRecorte)} (${conRecorte}s)`);
+            logger.info(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(conRecorte)} (${conRecorte}s)`);
         }
-        console.log(`   TOTAL: ${formatearTiempoPanel(totalConRecorte)} (${totalConRecorte}s)`);
+        logger.info(`   TOTAL: ${formatearTiempoPanel(totalConRecorte)} (${totalConRecorte}s)`);
 
         // 5. Detalle de segmentos que se recortan
-        console.log('\n📋 PASO 4: Segmentos que se recortan (primeros 5)...');
+        logger.info('\n📋 PASO 4: Segmentos que se recortan (primeros 5)...');
         const segmentosRecortados = await prisma.$queryRaw`
             SELECT 
                 CASE WHEN clave = 4 THEN 5 ELSE clave END as clave,
@@ -198,24 +199,24 @@ async function diagnostico() {
         `;
 
         if (segmentosRecortados.length > 0) {
-            console.log(`   ⚠️ Encontrados ${segmentosRecortados.length} segmentos que se recortan:\n`);
+            logger.info(`   ⚠️ Encontrados ${segmentosRecortados.length} segmentos que se recortan:\n`);
             segmentosRecortados.forEach((seg, idx) => {
                 const diferencia = Number(seg.duracion_original) - Number(seg.duracion_recortada);
-                console.log(`   ${idx + 1}. Clave ${seg.clave}:`);
-                console.log(`      Original: ${formatearTiempo(Number(seg.duracion_original))} (${seg.duracion_original}s)`);
-                console.log(`      Recortado: ${formatearTiempo(Number(seg.duracion_recortada))} (${seg.duracion_recortada}s)`);
-                console.log(`      Diferencia: ${formatearTiempo(diferencia)} (${diferencia}s)`);
-                console.log(`      ${seg.startTime.toISOString()} → ${seg.endTime.toISOString()}`);
-                console.log('');
+                logger.info(`   ${idx + 1}. Clave ${seg.clave}:`);
+                logger.info(`      Original: ${formatearTiempo(Number(seg.duracion_original))} (${seg.duracion_original}s)`);
+                logger.info(`      Recortado: ${formatearTiempo(Number(seg.duracion_recortada))} (${seg.duracion_recortada}s)`);
+                logger.info(`      Diferencia: ${formatearTiempo(diferencia)} (${diferencia}s)`);
+                logger.info(`      ${seg.startTime.toISOString()} → ${seg.endTime.toISOString()}`);
+                logger.info('');
             });
         } else {
-            console.log('   ✅ No hay segmentos que se recorten (todos están dentro del día)');
+            logger.info('   ✅ No hay segmentos que se recorten (todos están dentro del día)');
         }
 
-        console.log('\n✅ Diagnóstico completado\n');
+        logger.info('\n✅ Diagnóstico completado\n');
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

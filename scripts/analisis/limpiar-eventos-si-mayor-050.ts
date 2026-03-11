@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface EventToDelete {
@@ -24,18 +25,18 @@ interface EventToDelete {
 }
 
 async function cleanEventsWithHighSI(dryRun: boolean = true) {
-    console.log('🧹 LIMPIEZA DE EVENTOS CON SI > 0.50\n');
-    console.log('='.repeat(80));
+    logger.info('🧹 LIMPIEZA DE EVENTOS CON SI > 0.50\n');
+    logger.info('='.repeat(80));
     
     if (dryRun) {
-        console.log('⚠️ MODO DRY-RUN: Solo se reportarán eventos, NO se eliminarán\n');
+        logger.info('⚠️ MODO DRY-RUN: Solo se reportarán eventos, NO se eliminarán\n');
     } else {
-        console.log('⚠️ MODO EJECUCIÓN: Los eventos serán ELIMINADOS permanentemente\n');
+        logger.info('⚠️ MODO EJECUCIÓN: Los eventos serán ELIMINADOS permanentemente\n');
     }
     
     try {
         // 1. Identificar eventos con SI > 0.50
-        console.log('🔍 Identificando eventos con SI > 0.50...\n');
+        logger.info('🔍 Identificando eventos con SI > 0.50...\n');
         
         const eventsToDelete = await prisma.$queryRaw<EventToDelete[]>`
             SELECT 
@@ -58,10 +59,10 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
             ORDER BY se."timestamp" DESC
         `;
         
-        console.log(`📊 Eventos encontrados con SI > 0.50: ${eventsToDelete.length}\n`);
+        logger.info(`📊 Eventos encontrados con SI > 0.50: ${eventsToDelete.length}\n`);
         
         if (eventsToDelete.length === 0) {
-            console.log('✅ No hay eventos con SI > 0.50 para eliminar\n');
+            logger.info('✅ No hay eventos con SI > 0.50 para eliminar\n');
             return;
         }
         
@@ -74,7 +75,7 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
             bySession.get(event.sessionId)!.push(event);
         }
         
-        console.log(`📦 Sesiones afectadas: ${bySession.size}\n`);
+        logger.info(`📦 Sesiones afectadas: ${bySession.size}\n`);
         
         // 3. Obtener información de sesiones
         const sessionIds = Array.from(bySession.keys());
@@ -86,37 +87,37 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
         const sessionMap = new Map(sessions.map(s => [s.id, s]));
         
         // 4. Mostrar resumen por sesión
-        console.log('='.repeat(80));
-        console.log('📋 RESUMEN POR SESIÓN\n');
+        logger.info('='.repeat(80));
+        logger.info('📋 RESUMEN POR SESIÓN\n');
         
         for (const [sessionId, events] of bySession.entries()) {
             const session = sessionMap.get(sessionId);
             const vehicle = session?.Vehicle;
             
-            console.log(`Sesión: ${sessionId.substring(0, 8)}...`);
-            console.log(`   Vehículo: ${vehicle?.identifier || 'N/A'} (${vehicle?.name || 'N/A'})`);
-            console.log(`   Fecha: ${session?.startTime.toISOString() || 'N/A'}`);
-            console.log(`   Eventos a eliminar: ${events.length}`);
+            logger.info(`Sesión: ${sessionId.substring(0, 8)}...`);
+            logger.info(`   Vehículo: ${vehicle?.identifier || 'N/A'} (${vehicle?.name || 'N/A'})`);
+            logger.info(`   Fecha: ${session?.startTime.toISOString() || 'N/A'}`);
+            logger.info(`   Eventos a eliminar: ${events.length}`);
             
             const siValues = events.map(e => e.rawSi).filter(si => si !== null) as number[];
             if (siValues.length > 0) {
-                console.log(`   SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
-                console.log(`   SI máximo: ${Math.max(...siValues).toFixed(4)}`);
-                console.log(`   SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
+                logger.info(`   SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
+                logger.info(`   SI máximo: ${Math.max(...siValues).toFixed(4)}`);
+                logger.info(`   SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
             }
-            console.log();
+            logger.info();
         }
         
         // 5. Estadísticas generales
-        console.log('='.repeat(80));
-        console.log('📊 ESTADÍSTICAS GENERALES\n');
+        logger.info('='.repeat(80));
+        logger.info('📊 ESTADÍSTICAS GENERALES\n');
         
         const siValues = eventsToDelete.map(e => e.rawSi).filter(si => si !== null && !isNaN(si)) as number[];
         if (siValues.length > 0) {
-            console.log(`SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
-            console.log(`SI máximo: ${Math.max(...siValues).toFixed(4)}`);
-            console.log(`SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
-            console.log(`SI mediano: ${siValues.sort((a, b) => a - b)[Math.floor(siValues.length / 2)].toFixed(4)}`);
+            logger.info(`SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
+            logger.info(`SI máximo: ${Math.max(...siValues).toFixed(4)}`);
+            logger.info(`SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
+            logger.info(`SI mediano: ${siValues.sort((a, b) => a - b)[Math.floor(siValues.length / 2)].toFixed(4)}`);
         }
         
         const severityBreakdown = eventsToDelete.reduce((acc, e) => {
@@ -125,34 +126,34 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
             return acc;
         }, {} as Record<string, number>);
         
-        console.log('\nDesglose por severity guardada:');
+        logger.info('\nDesglose por severity guardada:');
         Object.entries(severityBreakdown).forEach(([sev, count]) => {
-            console.log(`   ${sev}: ${count}`);
+            logger.info(`   ${sev}: ${count}`);
         });
-        console.log();
+        logger.info();
         
         // 6. Muestra de eventos
-        console.log('='.repeat(80));
-        console.log('🔍 MUESTRA DE EVENTOS (primeros 20)\n');
+        logger.info('='.repeat(80));
+        logger.info('🔍 MUESTRA DE EVENTOS (primeros 20)\n');
         
-        console.log('ID (corto) | SI | Severity | Timestamp');
-        console.log('-'.repeat(80));
+        logger.info('ID (corto) | SI | Severity | Timestamp');
+        logger.info('-'.repeat(80));
         
         eventsToDelete.slice(0, 20).forEach(e => {
             const idShort = e.id.substring(0, 8);
             const si = e.rawSi.toFixed(4);
             const severity = e.severity || 'NULL';
             
-            console.log(
+            logger.info(
                 `${idShort}... | ${si.padEnd(6)} | ${severity.padEnd(9)} | ${e.timestamp.toISOString()}`
             );
         });
-        console.log();
+        logger.info();
         
         // 7. Eliminar eventos si no es dry-run
         if (!dryRun) {
-            console.log('='.repeat(80));
-            console.log('🗑️  ELIMINANDO EVENTOS...\n');
+            logger.info('='.repeat(80));
+            logger.info('🗑️  ELIMINANDO EVENTOS...\n');
             
             const eventIds = eventsToDelete.map(e => e.id);
             
@@ -168,22 +169,22 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
                 });
                 
                 deleted += result.count;
-                console.log(`   Eliminados ${deleted} de ${eventIds.length} eventos...`);
+                logger.info(`   Eliminados ${deleted} de ${eventIds.length} eventos...`);
             }
             
-            console.log(`\n✅ Eliminados ${deleted} eventos con SI > 0.50\n`);
+            logger.info(`\n✅ Eliminados ${deleted} eventos con SI > 0.50\n`);
         } else {
-            console.log('='.repeat(80));
-            console.log('ℹ️  DRY-RUN: No se eliminaron eventos\n');
-            console.log('Para eliminar los eventos, ejecuta sin --dry-run:');
-            console.log('   npx ts-node scripts/analisis/limpiar-eventos-si-mayor-050.ts\n');
+            logger.info('='.repeat(80));
+            logger.info('ℹ️  DRY-RUN: No se eliminaron eventos\n');
+            logger.info('Para eliminar los eventos, ejecuta sin --dry-run:');
+            logger.info('   npx ts-node scripts/analisis/limpiar-eventos-si-mayor-050.ts\n');
         }
         
-        console.log('='.repeat(80));
-        console.log('✅ LIMPIEZA COMPLETADA\n');
+        logger.info('='.repeat(80));
+        logger.info('✅ LIMPIEZA COMPLETADA\n');
         
     } catch (error) {
-        console.error('❌ Error en limpieza:', error);
+        logger.error('❌ Error en limpieza:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -192,4 +193,4 @@ async function cleanEventsWithHighSI(dryRun: boolean = true) {
 
 // Ejecutar
 const dryRun = process.argv.includes('--dry-run') || !process.argv.includes('--execute');
-cleanEventsWithHighSI(dryRun).catch(console.error);
+cleanEventsWithHighSI(dryRun).catch(logger.error);

@@ -6,11 +6,12 @@
 
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function compararAnalisis() {
-    console.log('📊 COMPARACIÓN CON ANÁLISIS REAL\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 COMPARACIÓN CON ANÁLISIS REAL\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Leer análisis real
@@ -91,19 +92,19 @@ async function compararAnalisis() {
         });
 
         // Mostrar comparación
-        console.log('📋 COMPARACIÓN POR VEHÍCULO:\n');
+        logger.info('📋 COMPARACIÓN POR VEHÍCULO:\n');
 
         for (const vehiculo of ['doback024', 'doback027', 'doback028']) {
             const real = contadorReal[vehiculo];
             const sistema = contadorSistema[vehiculo];
 
-            console.log(`🚗 ${vehiculo.toUpperCase()}:\n`);
-            console.log(`   Análisis Real:  ${real.total} sesiones (${real.conGPS} con GPS, ${real.sinGPS} sin GPS)`);
-            console.log(`   Sistema actual: ${sistema.total} sesiones`);
-            console.log(`   Diferencia:     ${real.total - sistema.total} sesiones faltantes\n`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()}:\n`);
+            logger.info(`   Análisis Real:  ${real.total} sesiones (${real.conGPS} con GPS, ${real.sinGPS} sin GPS)`);
+            logger.info(`   Sistema actual: ${sistema.total} sesiones`);
+            logger.info(`   Diferencia:     ${real.total - sistema.total} sesiones faltantes\n`);
 
             if (real.total !== sistema.total) {
-                console.log(`   📅 Detalle por fecha:\n`);
+                logger.info(`   📅 Detalle por fecha:\n`);
 
                 // Obtener todas las fechas únicas
                 const todasFechas = new Set([
@@ -118,10 +119,10 @@ async function compararAnalisis() {
                     if (realFecha.total !== sistemaFecha) {
                         const diff = realFecha.total - sistemaFecha;
                         const emoji = diff > 0 ? '❌' : '✅';
-                        console.log(`      ${emoji} ${fecha}:`);
-                        console.log(`         Real:    ${realFecha.total} (${realFecha.conGPS} con GPS, ${realFecha.sinGPS} sin GPS)`);
-                        console.log(`         Sistema: ${sistemaFecha}`);
-                        console.log(`         Faltan:  ${diff}\n`);
+                        logger.info(`      ${emoji} ${fecha}:`);
+                        logger.info(`         Real:    ${realFecha.total} (${realFecha.conGPS} con GPS, ${realFecha.sinGPS} sin GPS)`);
+                        logger.info(`         Sistema: ${sistemaFecha}`);
+                        logger.info(`         Faltan:  ${diff}\n`);
                     }
                 }
             }
@@ -133,28 +134,28 @@ async function compararAnalisis() {
         const totalSinGPS = contadorReal.doback024.sinGPS + contadorReal.doback027.sinGPS + contadorReal.doback028.sinGPS;
         const totalSistema = contadorSistema.doback024.total + contadorSistema.doback027.total + contadorSistema.doback028.total;
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 RESUMEN TOTAL');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 RESUMEN TOTAL');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-        console.log(`   Análisis Real:  ${totalReal} sesiones`);
-        console.log(`      • Con GPS:   ${totalConGPS} (${((totalConGPS/totalReal)*100).toFixed(1)}%)`);
-        console.log(`      • Sin GPS:   ${totalSinGPS} (${((totalSinGPS/totalReal)*100).toFixed(1)}%)\n`);
+        logger.info(`   Análisis Real:  ${totalReal} sesiones`);
+        logger.info(`      • Con GPS:   ${totalConGPS} (${((totalConGPS/totalReal)*100).toFixed(1)}%)`);
+        logger.info(`      • Sin GPS:   ${totalSinGPS} (${((totalSinGPS/totalReal)*100).toFixed(1)}%)\n`);
 
-        console.log(`   Sistema actual: ${totalSistema} sesiones`);
-        console.log(`   Diferencia:     ${totalReal - totalSistema} sesiones faltantes\n`);
+        logger.info(`   Sistema actual: ${totalSistema} sesiones`);
+        logger.info(`   Diferencia:     ${totalReal - totalSistema} sesiones faltantes\n`);
 
-        console.log('🔍 DIAGNÓSTICO:\n');
-        console.log(`   El sistema solo detecta sesiones CON GPS.`);
-        console.log(`   Las ${totalSinGPS} sesiones SIN GPS no se detectan.`);
-        console.log(`   Esto representa el ${((totalSinGPS/totalReal)*100).toFixed(1)}% de todas las sesiones.\n`);
+        logger.info('🔍 DIAGNÓSTICO:\n');
+        logger.info(`   El sistema solo detecta sesiones CON GPS.`);
+        logger.info(`   Las ${totalSinGPS} sesiones SIN GPS no se detectan.`);
+        logger.info(`   Esto representa el ${((totalSinGPS/totalReal)*100).toFixed(1)}% de todas las sesiones.\n`);
 
-        console.log('💡 SOLUCIÓN:\n');
-        console.log(`   Cambiar configuración para permitir GPS opcional:`);
-        console.log(`   requiredFiles: { gps: false, estabilidad: true, rotativo: true }\n`);
+        logger.info('💡 SOLUCIÓN:\n');
+        logger.info(`   Cambiar configuración para permitir GPS opcional:`);
+        logger.info(`   requiredFiles: { gps: false, estabilidad: true, rotativo: true }\n`);
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

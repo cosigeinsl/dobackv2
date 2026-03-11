@@ -14,12 +14,14 @@
 import { Router } from 'express';
 import { AutomaticUploadController } from '../controllers/AutomaticUploadController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const controller = new AutomaticUploadController();
 
-// Middleware de autenticación para todas las rutas
+// Middleware de autenticación y organización para todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Rutas del servicio automático
 router.post('/start', controller.startService.bind(controller));

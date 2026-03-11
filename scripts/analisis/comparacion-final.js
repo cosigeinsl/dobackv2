@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 function parseDuration(duracionStr) {
@@ -20,8 +21,8 @@ function parseDuration(duracionStr) {
 }
 
 async function compararFinal() {
-    console.log('📊 COMPARACIÓN FINAL: GPS OBLIGATORIO + >= 5 MIN\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 COMPARACIÓN FINAL: GPS OBLIGATORIO + >= 5 MIN\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Leer análisis real
@@ -77,14 +78,14 @@ async function compararFinal() {
         });
 
         // Mostrar comparación
-        console.log('╔═══════════════════════════════════════════════════════════╗');
-        console.log('║         COMPARACIÓN CON MISMA CONFIGURACIÓN              ║');
-        console.log('║         (GPS Obligatorio + Duración >= 5 min)            ║');
-        console.log('╚═══════════════════════════════════════════════════════════╝\n');
+        logger.info('╔═══════════════════════════════════════════════════════════╗');
+        logger.info('║         COMPARACIÓN CON MISMA CONFIGURACIÓN              ║');
+        logger.info('║         (GPS Obligatorio + Duración >= 5 min)            ║');
+        logger.info('╚═══════════════════════════════════════════════════════════╝\n');
 
-        console.log('┌───────────┬──────────┬───────────┬────────────┬──────────┐');
-        console.log('│ Vehículo  │ Esperadas│ Detectadas│ Diferencia │ Cobertura│');
-        console.log('├───────────┼──────────┼───────────┼────────────┼──────────┤');
+        logger.info('┌───────────┬──────────┬───────────┬────────────┬──────────┐');
+        logger.info('│ Vehículo  │ Esperadas│ Detectadas│ Diferencia │ Cobertura│');
+        logger.info('├───────────┼──────────┼───────────┼────────────┼──────────┤');
 
         let totalEsperadas = 0;
         let totalDetectadas = 0;
@@ -101,65 +102,65 @@ async function compararFinal() {
             const status = diff === 0 ? '✅' : '❌';
             const diffStr = diff > 0 ? `-${diff}` : `+${Math.abs(diff)}`;
 
-            console.log(`│ ${vehiculo}  │    ${esp.toString().padStart(2)}    │     ${det.toString().padStart(2)}    │    ${diffStr.padStart(4)}    │  ${cob.padStart(5)}% │`);
+            logger.info(`│ ${vehiculo}  │    ${esp.toString().padStart(2)}    │     ${det.toString().padStart(2)}    │    ${diffStr.padStart(4)}    │  ${cob.padStart(5)}% │`);
         }
 
-        console.log('├───────────┼──────────┼───────────┼────────────┼──────────┤');
+        logger.info('├───────────┼──────────┼───────────┼────────────┼──────────┤');
         
         const totalDiff = totalEsperadas - totalDetectadas;
         const totalCob = totalEsperadas > 0 ? ((totalDetectadas / totalEsperadas) * 100).toFixed(1) : '0.0';
         const totalDiffStr = totalDiff > 0 ? `-${totalDiff}` : `+${Math.abs(totalDiff)}`;
 
-        console.log(`│ TOTAL     │    ${totalEsperadas.toString().padStart(2)}    │     ${totalDetectadas.toString().padStart(2)}    │    ${totalDiffStr.padStart(4)}    │  ${totalCob.padStart(5)}% │`);
-        console.log('└───────────┴──────────┴───────────┴────────────┴──────────┘\n');
+        logger.info(`│ TOTAL     │    ${totalEsperadas.toString().padStart(2)}    │     ${totalDetectadas.toString().padStart(2)}    │    ${totalDiffStr.padStart(4)}    │  ${totalCob.padStart(5)}% │`);
+        logger.info('└───────────┴──────────┴───────────┴────────────┴──────────┘\n');
 
         // Diagnóstico
         if (totalDiff === 0) {
-            console.log('✅ ¡PERFECTO! El sistema detecta EXACTAMENTE las mismas sesiones\n');
-            console.log('   que el análisis real con la configuración GPS + >= 5 min.\n');
+            logger.info('✅ ¡PERFECTO! El sistema detecta EXACTAMENTE las mismas sesiones\n');
+            logger.info('   que el análisis real con la configuración GPS + >= 5 min.\n');
         } else {
-            console.log(`❌ El sistema detecta ${totalDetectadas} de ${totalEsperadas} sesiones (${totalCob}% cobertura)\n`);
-            console.log(`   Faltan ${totalDiff} sesiones por detectar.\n`);
+            logger.info(`❌ El sistema detecta ${totalDetectadas} de ${totalEsperadas} sesiones (${totalCob}% cobertura)\n`);
+            logger.info(`   Faltan ${totalDiff} sesiones por detectar.\n`);
 
-            console.log('🔍 CAUSAS PRINCIPALES:\n');
+            logger.info('🔍 CAUSAS PRINCIPALES:\n');
             
             // Analizar por qué faltan
-            console.log('   Del reporte del frontend vemos que se rechazan por:\n');
-            console.log('   1. ❌ Duración < 300s');
-            console.log('      Ejemplo: "Duración < 300s (236.9s)"');
-            console.log('      → Sesiones cerca de 5min pero ligeramente bajo\n');
+            logger.info('   Del reporte del frontend vemos que se rechazan por:\n');
+            logger.info('   1. ❌ Duración < 300s');
+            logger.info('      Ejemplo: "Duración < 300s (236.9s)"');
+            logger.info('      → Sesiones cerca de 5min pero ligeramente bajo\n');
             
-            console.log('   2. ❌ Falta GPS');
-            console.log('      Aunque el análisis real marca como ✅ con GPS');
-            console.log('      → Problema de correlación GPS\n');
+            logger.info('   2. ❌ Falta GPS');
+            logger.info('      Aunque el análisis real marca como ✅ con GPS');
+            logger.info('      → Problema de correlación GPS\n');
             
-            console.log('   3. ❌ Falta ROTATIVO');
-            console.log('      Algunas sesiones GPS no correlacionan con ROTATIVO');
-            console.log('      → Problema de correlación temporal\n');
+            logger.info('   3. ❌ Falta ROTATIVO');
+            logger.info('      Algunas sesiones GPS no correlacionan con ROTATIVO');
+            logger.info('      → Problema de correlación temporal\n');
 
-            console.log('💡 POSIBLE SOLUCIÓN:\n');
-            console.log('   El análisis real usa redondeo ("~ 5 min" para 4m 50s)');
-            console.log('   Reducir duración mínima a 280s (4m 40s) podría capturar más.\n');
+            logger.info('💡 POSIBLE SOLUCIÓN:\n');
+            logger.info('   El análisis real usa redondeo ("~ 5 min" para 4m 50s)');
+            logger.info('   Reducir duración mínima a 280s (4m 40s) podría capturar más.\n');
         }
 
         // Mostrar ejemplo de sesiones que faltan
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('🔍 EJEMPLOS DE SESIONES QUE FALTAN');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('🔍 EJEMPLOS DE SESIONES QUE FALTAN');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-        console.log('📋 Sesiones esperadas pero NO detectadas:\n');
+        logger.info('📋 Sesiones esperadas pero NO detectadas:\n');
         
         // Listar primeras 5 diferencias de cada vehículo
         for (const vehiculo of ['doback024', 'doback027', 'doback028']) {
             if (esperadas[vehiculo] > detectadas[vehiculo]) {
-                console.log(`🚗 ${vehiculo.toUpperCase()}:\n`);
-                console.log(`   (Mostrando posibles causas según reporte)\n`);
+                logger.info(`🚗 ${vehiculo.toUpperCase()}:\n`);
+                logger.info(`   (Mostrando posibles causas según reporte)\n`);
             }
         }
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
-        console.error(error.stack);
+        logger.error('❌ ERROR:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

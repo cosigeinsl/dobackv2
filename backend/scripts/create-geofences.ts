@@ -5,8 +5,8 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 const realGeofences = [
     {
         name: "Parque de Bomberos Central - Puerta del Sol",
@@ -118,7 +118,7 @@ const realGeofences = [
 
 async function main() {
     try {
-        console.log('🚨 Creando geofences reales para Bomberos Madrid...');
+        logger.info('🚨 Creando geofences reales para Bomberos Madrid...');
 
         // Obtener o crear la organización de Bomberos Madrid
         let organization = await prisma.organization.findFirst({
@@ -131,7 +131,7 @@ async function main() {
         });
 
         if (!organization) {
-            console.log('📝 Organización no encontrada, creando Bomberos Madrid...');
+            logger.info('📝 Organización no encontrada, creando Bomberos Madrid...');
             // Generar API key única
             const apiKey = `bmad_${Date.now()}_${Math.random().toString(36).substring(7)}`;
             organization = await prisma.organization.create({
@@ -140,9 +140,9 @@ async function main() {
                     apiKey: apiKey
                 }
             });
-            console.log(`✅ Organización creada: ${organization.id}`);
+            logger.info(`✅ Organización creada: ${organization.id}`);
         } else {
-            console.log(`✅ Organización encontrada: ${organization.name} (${organization.id})`);
+            logger.info(`✅ Organización encontrada: ${organization.name} (${organization.id})`);
         }
 
         // Eliminar relaciones existentes antes de eliminar geofences
@@ -163,14 +163,14 @@ async function main() {
                 where: { geofenceId: { in: existingGeofenceIds } }
             });
 
-            console.log(`🗑️  Limpiadas relaciones de ${existingGeofenceIds.length} geocercas`);
+            logger.info(`🗑️  Limpiadas relaciones de ${existingGeofenceIds.length} geocercas`);
         }
 
         // Ahora sí eliminar las geofences
         const deletedCount = await prisma.geofence.deleteMany({
             where: { organizationId: organization.id }
         });
-        console.log(`🗑️  Eliminadas ${deletedCount.count} geocercas anteriores`);
+        logger.info(`🗑️  Eliminadas ${deletedCount.count} geocercas anteriores`);
 
         // Crear nuevas geofences
         const createdGeofences = [];
@@ -191,23 +191,23 @@ async function main() {
                 }
             });
             createdGeofences.push(geofence);
-            console.log(`  ✅ ${geofence.name}`);
+            logger.info(`  ✅ ${geofence.name}`);
         }
 
-        console.log(`\n🎉 ¡${createdGeofences.length} geocercas creadas exitosamente!`);
-        console.log(`\nGeocercas activas:`);
+        logger.info(`\n🎉 ¡${createdGeofences.length} geocercas creadas exitosamente!`);
+        logger.info(`\nGeocercas activas:`);
         createdGeofences.forEach((g, i) => {
-            console.log(`  ${i + 1}. ${g.name} (${g.type}) - ${g.tag}`);
+            logger.info(`  ${i + 1}. ${g.name} (${g.type}) - ${g.tag}`);
         });
 
         // Verificar las geocercas creadas
         const allGeofences = await prisma.geofence.findMany({
             where: { organizationId: organization.id }
         });
-        console.log(`\n📊 Total de geocercas en la base de datos: ${allGeofences.length}`);
+        logger.info(`\n📊 Total de geocercas en la base de datos: ${allGeofences.length}`);
 
     } catch (error) {
-        console.error('❌ Error creando geofences:', error);
+        logger.error('❌ Error creando geofences:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

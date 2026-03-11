@@ -3,6 +3,7 @@
  */
 
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 function consultarKPIs(filtros = '') {
     return new Promise((resolve, reject) => {
@@ -36,62 +37,62 @@ function consultarKPIs(filtros = '') {
 }
 
 async function main() {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('TEST DE KPIs CON LÓGICA INTELIGENTE');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('TEST DE KPIs CON LÓGICA INTELIGENTE');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // Esperar a que el backend se inicie
-    console.log('⏳ Esperando backend...');
+    logger.info('⏳ Esperando backend...');
     await new Promise(resolve => setTimeout(resolve, 3000));
 
     try {
         const resultado = await consultarKPIs();
 
         if (resultado.error) {
-            console.log('❌ Error:', resultado.error);
-            if (resultado.raw) console.log('Raw:', resultado.raw);
+            logger.info('❌ Error:', resultado.error);
+            if (resultado.raw) logger.info('Raw:', resultado.raw);
             return;
         }
 
         const data = resultado.data;
 
-        console.log('✅ Backend respondió correctamente\n');
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('RESULTADOS');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('✅ Backend respondió correctamente\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('RESULTADOS');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         // Estados
-        console.log('🔑 ESTADOS:\n');
+        logger.info('🔑 ESTADOS:\n');
         data.states.states.forEach(s => {
-            console.log(`   Clave ${s.key} (${s.name}): ${s.duration_formatted}`);
+            logger.info(`   Clave ${s.key} (${s.name}): ${s.duration_formatted}`);
         });
-        console.log(`\n   TOTAL: ${data.states.total_time_formatted}`);
-        console.log(`   Fuera de Parque (2+3+4+5): ${data.states.time_outside_formatted}\n`);
+        logger.info(`\n   TOTAL: ${data.states.total_time_formatted}`);
+        logger.info(`   Fuera de Parque (2+3+4+5): ${data.states.time_outside_formatted}\n`);
 
         // Actividad
-        console.log('🚗 ACTIVIDAD:\n');
-        console.log(`   Kilómetros: ${data.activity.km_total} km`);
-        console.log(`   Horas Conducción: ${data.activity.driving_hours_formatted}`);
-        console.log(`   % Rotativo: ${data.activity.rotativo_on_percentage}%`);
-        console.log(`   Salidas en Emergencia: ${data.activity.emergency_departures}\n`);
+        logger.info('🚗 ACTIVIDAD:\n');
+        logger.info(`   Kilómetros: ${data.activity.km_total} km`);
+        logger.info(`   Horas Conducción: ${data.activity.driving_hours_formatted}`);
+        logger.info(`   % Rotativo: ${data.activity.rotativo_on_percentage}%`);
+        logger.info(`   Salidas en Emergencia: ${data.activity.emergency_departures}\n`);
 
         // Calcular velocidad promedio
         const avgSpeed = data.activity.driving_hours > 0
             ? (data.activity.km_total / data.activity.driving_hours).toFixed(2)
             : 0;
-        console.log(`   Velocidad Promedio Calculada: ${avgSpeed} km/h\n`);
+        logger.info(`   Velocidad Promedio Calculada: ${avgSpeed} km/h\n`);
 
         // Incidencias
-        console.log('⚠️  INCIDENCIAS:\n');
-        console.log(`   Total: ${data.stability.total_incidents}`);
-        console.log(`   Graves: ${data.stability.critical}`);
-        console.log(`   Moderadas: ${data.stability.moderate}`);
-        console.log(`   Leves: ${data.stability.light}\n`);
+        logger.info('⚠️  INCIDENCIAS:\n');
+        logger.info(`   Total: ${data.stability.total_incidents}`);
+        logger.info(`   Graves: ${data.stability.critical}`);
+        logger.info(`   Moderadas: ${data.stability.moderate}`);
+        logger.info(`   Leves: ${data.stability.light}\n`);
 
         // Validaciones
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('VALIDACIONES');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('VALIDACIONES');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         const timeOutside = data.states.time_outside_station;
         const issues = [];
@@ -101,7 +102,7 @@ async function main() {
         } else if (timeOutside < 3600) {
             issues.push('⚠️  Tiempo fuera de parque < 1 hora');
         } else {
-            console.log(`✅ Tiempo fuera de parque: ${Math.round(timeOutside/3600)} horas (realista)`);
+            logger.info(`✅ Tiempo fuera de parque: ${Math.round(timeOutside/3600)} horas (realista)`);
         }
 
         if (parseFloat(avgSpeed) > 200) {
@@ -109,13 +110,13 @@ async function main() {
         } else if (parseFloat(avgSpeed) > 100) {
             issues.push(`⚠️  Velocidad alta: ${avgSpeed} km/h`);
         } else {
-            console.log(`✅ Velocidad promedio: ${avgSpeed} km/h (realista)`);
+            logger.info(`✅ Velocidad promedio: ${avgSpeed} km/h (realista)`);
         }
 
         if (data.activity.km_total > 0 && timeOutside < 600) {
             issues.push(`❌ ${data.activity.km_total} km en ${timeOutside} segundos = imposible`);
         } else {
-            console.log(`✅ Kilómetros vs tiempo: coherente`);
+            logger.info(`✅ Kilómetros vs tiempo: coherente`);
         }
 
         if (data.stability.total_incidents > 0) {
@@ -123,22 +124,22 @@ async function main() {
             if (todasLeves) {
                 issues.push(`⚠️  Todas las incidencias son leves`);
             } else {
-                console.log(`✅ Incidencias distribuidas correctamente`);
+                logger.info(`✅ Incidencias distribuidas correctamente`);
             }
         }
 
         if (issues.length > 0) {
-            console.log('\n🚨 PROBLEMAS DETECTADOS:\n');
-            issues.forEach(issue => console.log(`   ${issue}`));
+            logger.info('\n🚨 PROBLEMAS DETECTADOS:\n');
+            issues.forEach(issue => logger.info(`   ${issue}`));
         } else {
-            console.log('\n🎉 TODOS LOS KPIs SON VÁLIDOS');
+            logger.info('\n🎉 TODOS LOS KPIs SON VÁLIDOS');
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('\n❌ Error consultando backend:', error.message);
-        console.log('   Verifica que el backend esté corriendo en puerto 9998\n');
+        logger.error('\n❌ Error consultando backend:', error.message);
+        logger.info('   Verifica que el backend esté corriendo en puerto 9998\n');
     }
 }
 

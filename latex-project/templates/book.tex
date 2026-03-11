@@ -1,0 +1,324 @@
+% ============================================================
+% PLANTILLA: LIBRO / MANUAL TÉCNICO
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[11pt, a4paper, twoside]{book}
+
+\geometry{
+  top=2.5cm, bottom=2.5cm,
+  inner=3cm, outer=2cm,
+  bindingoffset=0.5cm,
+}
+
+\input{config/packages.tex}
+\input{config/commands.tex}
+
+% --- Cabeceras de libro ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[LE]{\small\color{dbGray}\thepage \quad \nouppercase{\leftmark}}
+\fancyhead[RO]{\small\color{dbGray}\nouppercase{\rightmark} \quad \thepage}
+\renewcommand{\headrulewidth}{0.4pt}
+
+\hypersetup{
+  pdftitle={Manual de Usuario — DobackSoft StabilSafe V3},
+  pdfauthor={Equipo DobackSoft},
+  pdfsubject={Documentación técnica y de usuario},
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- Portada ---
+\begin{titlepage}
+\pagecolor{dbDark}
+\color{white}
+\vspace*{2cm}
+\begin{center}
+  {\fontsize{60}{70}\selectfont\bfseries\color{dbAccent}D}%
+  {\fontsize{60}{70}\selectfont\bfseries obackSoft}\\[0.3cm]
+  {\Large\color{dbLightGray} StabilSafe V3}\\[3cm]
+  {\color{dbLightBlue}\rule{10cm}{2pt}}\\[1.5cm]
+  {\Huge\bfseries Manual de Usuario}\\[0.5cm]
+  {\Large y Documentación Técnica}\\[1.5cm]
+  {\color{dbLightBlue}\rule{10cm}{2pt}}\\[1.5cm]
+  {\large\color{dbLightGray}
+    Versión \version{3.2} \quad|\quad Marzo 2026\\[0.3cm]
+    \faGlobe\ dobacksoft.com \quad
+    \faEnvelope\ soporte@dobacksoft.com
+  }
+\end{center}
+\vfill
+\begin{center}
+  {\small\color{dbGray}
+    Copyright © 2026 DobackSoft. Todos los derechos reservados.\\
+    Documento confidencial — Distribución restringida.
+  }
+\end{center}
+\end{titlepage}
+\nopagecolor
+\cleardoublepage
+
+% --- Aviso legal ---
+\chapter*{Aviso legal}
+\addcontentsline{toc}{chapter}{Aviso legal}
+Este documento es propiedad de DobackSoft y contiene información confidencial.
+Queda prohibida su reproducción total o parcial sin autorización expresa y
+por escrito del titular.
+
+\vspace{1cm}
+\begin{tabular}{ll}
+  \textbf{Producto:}  & DobackSoft StabilSafe V3 \\
+  \textbf{Versión:}   & \version{3.2} \\
+  \textbf{Edición:}   & Marzo 2026 \\
+  \textbf{Idioma:}    & Español \\
+  \textbf{Soporte:}   & \texttt{soporte@dobacksoft.com} \\
+\end{tabular}
+\cleardoublepage
+
+% --- Índices ---
+\tableofcontents
+\cleardoublepage
+\listoffigures
+\listoftables
+\cleardoublepage
+
+% ============================================================
+\mainmatter
+
+\part{Guía de Inicio Rápido}
+
+\chapter{Instalación y Arranque}
+
+\section{Requisitos del sistema}
+
+\begin{table}[H]
+\centering
+\caption{Requisitos mínimos recomendados}
+\begin{tabular}{lll}
+\toprule
+\textbf{Componente} & \textbf{Mínimo} & \textbf{Recomendado} \\
+\midrule
+CPU & 4 núcleos & 8 núcleos \\
+RAM & 8 GB & 16 GB \\
+Almacenamiento & 50 GB SSD & 200 GB NVMe \\
+SO & Windows 10 / Ubuntu 20 & Windows 11 / Ubuntu 22 \\
+Node.js & \version{18} & \version{20 LTS} \\
+PostgreSQL & \version{14} & \version{16} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Inicio del sistema}
+
+\begin{codebox}[Inicio completo — Windows PowerShell]
+\begin{lstlisting}[language=bash]
+# Desde la raíz del proyecto:
+.\iniciar.ps1
+
+# Este script:
+# 1. Libera puertos 9998 y 5174
+# 2. Inicia el backend en puerto 9998
+# 3. Inicia el frontend en puerto 5174
+# 4. Abre el navegador automáticamente
+\end{lstlisting}
+\end{codebox}
+
+\begin{warnbox}[Importante]
+\textbf{Nunca} iniciar el backend o frontend manualmente. Siempre usar
+\texttt{iniciar.ps1} como método oficial de inicio del sistema.
+\end{warnbox}
+
+\chapter{Primeros Pasos}
+
+\section{Acceso al sistema}
+
+\begin{enumerate}[leftmargin=*]
+  \item Abrir el navegador en \texttt{http://localhost:5174}
+  \item Introducir credenciales (usuario y contraseña)
+  \item Seleccionar la organización (solo para ADMIN)
+  \item Acceder al \moduloPanel
+\end{enumerate}
+
+\begin{infobox}[Credenciales de prueba]
+\begin{tabular}{ll}
+  \textbf{Admin:}   & \texttt{admin@dobacksoft.com} / \texttt{admin123} \\
+  \textbf{Manager:} & \texttt{manager@demo.com} / \texttt{manager123} \\
+\end{tabular}
+\end{infobox}
+
+% ============================================================
+\part{Módulos del Sistema}
+
+\chapter{Panel de Control}
+
+\section{Descripción}
+El \moduloPanel\ es el punto de entrada principal del sistema.
+Muestra los KPIs estratégicos de la flota en tiempo real.
+
+\section{Modo TV Wall}
+
+\begin{infobox}[Activar modo TV Wall]
+Hacer clic en el icono \faTv\ en la esquina superior derecha del Panel.
+El sistema entra en modo pantalla completa, mostrando KPIs grandes
+con colores semafóricos, sin menús ni distracciones.
+\end{infobox}
+
+\section{KPIs disponibles}
+
+\noindent
+\kpicell{Disponibilidad}{94,7\%}{kpiGood}~
+\kpicell{Km totales}{487.320}{kpiNeutral}~
+\kpicell{Eventos críticos}{3}{kpiWarn}~
+\kpicell{Rotativo (h)}{1.284}{kpiGood}
+
+\chapter{Estabilidad}
+\lipsum[1]
+
+\chapter{Telemetría CAN/GPS}
+\lipsum[2]
+
+\chapter{Inteligencia Artificial}
+\lipsum[3]
+
+\chapter{Geofences}
+\input{content/sections/geofences.tex}
+
+\chapter{Operaciones}
+\lipsum[4]
+
+\chapter{Reportes}
+\lipsum[5]
+
+% ============================================================
+\part{Administración}
+
+\chapter{Gestión de Usuarios y Organizaciones}
+
+\section{Roles del sistema}
+
+\begin{table}[H]
+\centering
+\caption{Roles y permisos}
+\begin{tabularx}{\textwidth}{lX}
+\toprule
+\textbf{Rol} & \textbf{Permisos} \\
+\midrule
+\textbf{ADMIN} & Acceso total. Gestiona todas las organizaciones,
+  usuarios y configuración del sistema. \\
+\textbf{MANAGER} & Acceso solo a su organización y flota asignada.
+  Gestiona vehículos, zonas y usuarios de su org. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\chapter{Subida de Archivos}
+
+\section{Formatos soportados}
+\begin{itemize}
+  \item \texttt{.dat} — Archivos binarios CAN (formato propietario DoBack)
+  \item \texttt{.csv} — Exportaciones de registradores GPS
+  \item \texttt{.json} — Sesiones pre-procesadas
+\end{itemize}
+
+\section{Proceso de subida}
+
+\begin{enumerate}[leftmargin=*]
+  \item Ir a \moduloOps\ → \textbf{Subida de archivos}
+  \item Seleccionar archivo(s) o arrastrar a la zona de drop
+  \item Verificar que el vehículo es detectado automáticamente
+  \item Si el vehículo no existe: se ofrece crearlo automáticamente
+  \item Confirmar y esperar procesamiento (asíncrono, BullMQ)
+  \item Revisar el resultado en el panel de sesiones
+\end{enumerate}
+
+% ============================================================
+\part{Referencia Técnica}
+
+\chapter{API REST}
+
+\section{Autenticación}
+
+\begin{codebox}[Login — POST /api/auth/login]
+\begin{lstlisting}[language=bash]
+curl -X POST http://localhost:9998/api/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"email":"admin@dobacksoft.com","password":"admin123"}'
+\end{lstlisting}
+\end{codebox}
+
+\section{Endpoints principales}
+
+\begin{longtable}{llp{6cm}}
+\toprule
+\textbf{Método} & \textbf{Ruta} & \textbf{Descripción} \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+GET & \texttt{/health} & Health check del sistema \\
+POST & \texttt{/api/auth/login} & Login con email/password \\
+GET & \texttt{/api/users} & Listar usuarios (ADMIN) \\
+GET & \texttt{/api/organizations} & Listar organizaciones \\
+GET & \texttt{/api/sessions} & Sesiones de la org \\
+POST & \texttt{/api/upload} & Subir archivo de sesión \\
+GET & \texttt{/api/kpis} & KPIs de la org \\
+GET & \texttt{/api/events} & Eventos de estabilidad \\
+GET & \texttt{/api/geofences} & Geocercas de la org \\
+GET & \texttt{/api/reports} & Reportes programados \\
+\end{longtable}
+
+\chapter{Configuración de la API (frontend)}
+
+\begin{codebox}[frontend/src/config/api.ts]
+\begin{lstlisting}[language=Java]
+export const API_BASE_URL =
+  import.meta.env.VITE_API_URL ?? 'http://localhost:9998';
+
+export const ENDPOINTS = {
+  login:    '/api/auth/login',
+  sessions: '/api/sessions',
+  kpis:     '/api/kpis',
+  events:   '/api/events',
+  // ...
+};
+\end{lstlisting}
+\end{codebox}
+
+\begin{errorbox}[Prohibido]
+Nunca hardcodear URLs en componentes o servicios.
+Siempre usar \texttt{config/api.ts}.
+\end{errorbox}
+
+% ============================================================
+\backmatter
+
+\printbibliography[heading=bibintoc, title=Bibliografía]
+
+\appendix
+
+\chapter{Glosario}
+\begin{description}[leftmargin=3cm, style=nextline]
+  \item[CAN Bus] Controller Area Network. Bus de comunicación utilizado en
+    vehículos para interconectar módulos electrónicos.
+  \item[GPS] Global Positioning System. Sistema de posicionamiento global
+    por satélite.
+  \item[KPI] Key Performance Indicator. Indicador clave de rendimiento.
+  \item[Multi-tenant] Arquitectura en la que una sola instancia de software
+    sirve a múltiples organizaciones con datos completamente aislados.
+  \item[Geofence] Perímetro virtual definido en un mapa geográfico.
+  \item[BullMQ] Librería de colas de trabajo para Node.js basada en Redis.
+\end{description}
+
+\chapter{Changelog}
+\begin{description}[leftmargin=3cm]
+  \item[\version{3.2}] Marzo 2026 — Módulo IA v2, mejora de geocercas
+  \item[\version{3.1}] Enero 2026 — TV Wall, comparador de sesiones
+  \item[\version{3.0}] Octubre 2025 — Lanzamiento StabilSafe V3
+  \item[\version{2.x}] Versión legacy (descontinuada)
+\end{description}
+
+\printindex
+
+\end{document}

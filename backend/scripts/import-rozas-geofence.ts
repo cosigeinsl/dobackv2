@@ -8,8 +8,8 @@
 import { PrismaClient } from '@prisma/client';
 import { geofenceService } from '../src/services/GeofenceService';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 // Datos de la geocerca de Las Rozas desde radar.com
 const rozasGeofenceData = {
     "_id": "68db4b4aeff6af4d34e55b39",
@@ -76,22 +76,22 @@ const rozasGeofenceData = {
 
 async function importRozasGeofence() {
     try {
-        console.log('🚀 Iniciando importación de geocerca de Las Rozas...');
+        logger.info('🚀 Iniciando importación de geocerca de Las Rozas...');
 
         // Obtener la primera organización disponible (Bomberos Madrid)
         let organization = await prisma.organization.findFirst();
 
         if (!organization) {
-            console.log('📝 Creando organización de prueba...');
+            logger.info('📝 Creando organización de prueba...');
             organization = await prisma.organization.create({
                 data: {
                     name: 'Bomberos Madrid',
                     apiKey: 'test-api-key-' + Date.now()
                 }
             });
-            console.log(`✅ Organización creada: ${organization.name} (ID: ${organization.id})`);
+            logger.info(`✅ Organización creada: ${organization.name} (ID: ${organization.id})`);
         } else {
-            console.log(`✅ Usando organización existente: ${organization.name} (ID: ${organization.id})`);
+            logger.info(`✅ Usando organización existente: ${organization.name} (ID: ${organization.id})`);
         }
 
         // Verificar si la geocerca ya existe
@@ -105,8 +105,8 @@ async function importRozasGeofence() {
         });
 
         if (existingGeofence) {
-            console.log(`⚠️  La geocerca ya existe: ${existingGeofence.name} (ID: ${existingGeofence.id})`);
-            console.log('🔄 Actualizando geocerca existente...');
+            logger.info(`⚠️  La geocerca ya existe: ${existingGeofence.name} (ID: ${existingGeofence.id})`);
+            logger.info('🔄 Actualizando geocerca existente...');
 
             const updatedGeofence = await geofenceService.updateGeofence(existingGeofence.id, {
                 name: rozasGeofenceData.description,
@@ -124,32 +124,32 @@ async function importRozasGeofence() {
                 organizationId: organization.id
             });
 
-            console.log(`✅ Geocerca actualizada exitosamente: ${updatedGeofence.name}`);
-            console.log(`📍 Centro: ${updatedGeofence.geometryCenter?.coordinates?.[1]}, ${updatedGeofence.geometryCenter?.coordinates?.[0]}`);
-            console.log(`📏 Radio: ${updatedGeofence.geometryRadius} metros`);
+            logger.info(`✅ Geocerca actualizada exitosamente: ${updatedGeofence.name}`);
+            logger.info(`📍 Centro: ${updatedGeofence.geometryCenter?.coordinates?.[1]}, ${updatedGeofence.geometryCenter?.coordinates?.[0]}`);
+            logger.info(`📏 Radio: ${updatedGeofence.geometryRadius} metros`);
 
         } else {
-            console.log('🆕 Creando nueva geocerca...');
+            logger.info('🆕 Creando nueva geocerca...');
 
             const newGeofence = await geofenceService.importFromRadar(rozasGeofenceData, organization.id);
 
-            console.log(`✅ Geocerca creada exitosamente: ${newGeofence.name}`);
-            console.log(`📍 Centro: ${newGeofence.geometryCenter?.coordinates?.[1]}, ${newGeofence.geometryCenter?.coordinates?.[0]}`);
-            console.log(`📏 Radio: ${newGeofence.geometryRadius} metros`);
-            console.log(`🆔 ID interno: ${newGeofence.id}`);
+            logger.info(`✅ Geocerca creada exitosamente: ${newGeofence.name}`);
+            logger.info(`📍 Centro: ${newGeofence.geometryCenter?.coordinates?.[1]}, ${newGeofence.geometryCenter?.coordinates?.[0]}`);
+            logger.info(`📏 Radio: ${newGeofence.geometryRadius} metros`);
+            logger.info(`🆔 ID interno: ${newGeofence.id}`);
         }
 
         // Mostrar información de la geocerca
-        console.log('\n📊 Información de la geocerca:');
-        console.log(`   Nombre: ${rozasGeofenceData.description}`);
-        console.log(`   Tipo: ${rozasGeofenceData.type.toUpperCase()}`);
-        console.log(`   Modo: ${rozasGeofenceData.mode.toUpperCase()}`);
-        console.log(`   Habilitada: ${rozasGeofenceData.enabled}`);
-        console.log(`   En vivo: ${rozasGeofenceData.live}`);
-        console.log(`   Coordenadas del polígono:`);
+        logger.info('\n📊 Información de la geocerca:');
+        logger.info(`   Nombre: ${rozasGeofenceData.description}`);
+        logger.info(`   Tipo: ${rozasGeofenceData.type.toUpperCase()}`);
+        logger.info(`   Modo: ${rozasGeofenceData.mode.toUpperCase()}`);
+        logger.info(`   Habilitada: ${rozasGeofenceData.enabled}`);
+        logger.info(`   En vivo: ${rozasGeofenceData.live}`);
+        logger.info(`   Coordenadas del polígono:`);
 
         rozasGeofenceData.geometry.coordinates[0].forEach((coord, index) => {
-            console.log(`     ${index + 1}. ${coord[1]}, ${coord[0]}`);
+            logger.info(`     ${index + 1}. ${coord[1]}, ${coord[0]}`);
         });
 
         // Mostrar resumen de todas las geocercas
@@ -157,8 +157,8 @@ async function importRozasGeofence() {
             where: { organizationId: organization.id }
         });
 
-        console.log('\n🗺️ Resumen de geocercas en la organización:');
-        console.log(`   Total: ${totalGeofences}`);
+        logger.info('\n🗺️ Resumen de geocercas en la organización:');
+        logger.info(`   Total: ${totalGeofences}`);
 
         const allGeofences = await prisma.geofence.findMany({
             where: { organizationId: organization.id },
@@ -166,11 +166,11 @@ async function importRozasGeofence() {
         });
 
         allGeofences.forEach((geofence, index) => {
-            console.log(`   ${index + 1}. ${geofence.name} (${geofence.type}) - ${geofence.enabled ? 'Activa' : 'Inactiva'}`);
+            logger.info(`   ${index + 1}. ${geofence.name} (${geofence.type}) - ${geofence.enabled ? 'Activa' : 'Inactiva'}`);
         });
 
     } catch (error) {
-        console.error('❌ Error importando geocerca:', error);
+        logger.error('❌ Error importando geocerca:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -181,11 +181,11 @@ async function importRozasGeofence() {
 if (require.main === module) {
     importRozasGeofence()
         .then(() => {
-            console.log('\n🎉 Importación completada exitosamente!');
+            logger.info('\n🎉 Importación completada exitosamente!');
             process.exit(0);
         })
         .catch((error) => {
-            console.error('\n💥 Error en la importación:', error);
+            logger.error('\n💥 Error en la importación:', error);
             process.exit(1);
         });
 }

@@ -8,6 +8,8 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { glob } from 'glob';
 
+const { logger } = require('../../utils/logger');
+
 interface Fix {
   file: string;
   changes: number;
@@ -135,7 +137,7 @@ async function main() {
 }
 
 if (require.main === module) {
-  main().catch(console.error);
+  main().catch((err) => logger.error(err));
 }
 
 export { fixHardcodedUrls };

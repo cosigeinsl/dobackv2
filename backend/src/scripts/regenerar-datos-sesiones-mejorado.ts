@@ -211,7 +211,7 @@ const options: Options = {
 };
 
 if (!organizationId) {
-    console.error('❌ Error: Se requiere organizationId');
+    logger.error('❌ Error: Se requiere organizationId');
     process.exit(1);
 }
 

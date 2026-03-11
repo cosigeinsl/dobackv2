@@ -1,0 +1,21 @@
+% Logo placeholder — reemplazar con el logo real de DobackSoft
+% Para usar un PNG/JPG real: copiar logo.png aquí y cambiar
+% \includegraphics{assets/logo.pdf} por \includegraphics{assets/logo.png}
+% en las plantillas que lo referencian.
+%
+% Para generar un PDF de logo temporal, compila este archivo:
+%   pdflatex assets/logo-placeholder.tex
+%   → renombra el output a logo.pdf
+
+\documentclass[border=4pt]{standalone}
+\usepackage{tikz}
+\usepackage{xcolor}
+\definecolor{dbBlue}{HTML}{1E3A5F}
+\definecolor{dbAccent}{HTML}{3182CE}
+
+\begin{document}
+\begin{tikzpicture}
+  \fill[dbBlue] (0,0) rectangle (4cm, 1.2cm);
+  \node[white, font=\bfseries\Large] at (2cm, 0.6cm) {DobackSoft};
+\end{tikzpicture}
+\end{document}

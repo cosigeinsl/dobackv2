@@ -1,11 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const bcrypt = require('bcrypt');
-
 const prisma = new PrismaClient();
 
 async function createUsers() {
     try {
-        console.log('🚀 Creando usuarios...');
+        logger.info('🚀 Creando usuarios...');
 
         // Crear Super Admin
         const superAdminPassword = await bcrypt.hash('superadmin123', 10);
@@ -23,7 +23,7 @@ async function createUsers() {
             }
         });
 
-        console.log('✅ Super Admin creado:', superAdmin.email);
+        logger.info('✅ Super Admin creado:', superAdmin.email);
 
         // Crear organización de prueba
         const organization = await prisma.organization.upsert({
@@ -35,7 +35,7 @@ async function createUsers() {
             }
         });
 
-        console.log('✅ Organización creada:', organization.name);
+        logger.info('✅ Organización creada:', organization.name);
 
         // Crear usuarios de prueba
         const users = [
@@ -69,20 +69,20 @@ async function createUsers() {
                 }
             });
 
-            console.log(`✅ Usuario creado: ${user.email} (${user.role})`);
+            logger.info(`✅ Usuario creado: ${user.email} (${user.role})`);
         }
 
-        console.log('\n🎉 ¡Usuarios creados exitosamente!');
-        console.log('\n📋 Credenciales disponibles:');
-        console.log('Super Admin:');
-        console.log('  Email: superadmin@dobacksoft.com');
-        console.log('  Password: superadmin123');
-        console.log('\nUsuario de prueba:');
-        console.log('  Email: usuario@pruebas.com');
-        console.log('  Password: user123');
+        logger.info('\n🎉 ¡Usuarios creados exitosamente!');
+        logger.info('\n📋 Credenciales disponibles:');
+        logger.info('Super Admin:');
+        logger.info('  Email: superadmin@dobacksoft.com');
+        logger.info('  Password: superadmin123');
+        logger.info('\nUsuario de prueba:');
+        logger.info('  Email: usuario@pruebas.com');
+        logger.info('  Password: user123');
 
     } catch (error) {
-        console.error('❌ Error creando usuarios:', error);
+        logger.error('❌ Error creando usuarios:', error);
     } finally {
         await prisma.$disconnect();
     }
