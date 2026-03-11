@@ -3,12 +3,13 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function analizarSesion(sessionId) {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('ANÁLISIS DETALLADO DE SESIÓN');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('ANÁLISIS DETALLADO DE SESIÓN');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     try {
         // Obtener sesión con todos los datos
@@ -27,22 +28,22 @@ async function analizarSesion(sessionId) {
         });
 
         if (!session) {
-            console.log('❌ Sesión no encontrada');
+            logger.info('❌ Sesión no encontrada');
             return;
         }
 
-        console.log('📍 INFORMACIÓN DE LA SESIÓN:');
-        console.log(`   ID: ${session.id}`);
-        console.log(`   Vehículo: ${session.vehicle.name} (${session.vehicle.licensePlate})`);
-        console.log(`   Inicio: ${session.startTime?.toLocaleString()}`);
-        console.log(`   Fin: ${session.endTime?.toLocaleString()}\n`);
+        logger.info('📍 INFORMACIÓN DE LA SESIÓN:');
+        logger.info(`   ID: ${session.id}`);
+        logger.info(`   Vehículo: ${session.vehicle.name} (${session.vehicle.licensePlate})`);
+        logger.info(`   Inicio: ${session.startTime?.toLocaleString()}`);
+        logger.info(`   Fin: ${session.endTime?.toLocaleString()}\n`);
 
         // Analizar ROTATIVO
-        console.log('🔑 ANÁLISIS DE MEDICIONES ROTATIVO:');
-        console.log(`   Total mediciones: ${session.RotativoMeasurement.length}\n`);
+        logger.info('🔑 ANÁLISIS DE MEDICIONES ROTATIVO:');
+        logger.info(`   Total mediciones: ${session.RotativoMeasurement.length}\n`);
 
         if (session.RotativoMeasurement.length === 0) {
-            console.log('   ⚠️  NO HAY MEDICIONES DE ROTATIVO\n');
+            logger.info('   ⚠️  NO HAY MEDICIONES DE ROTATIVO\n');
         } else {
             // Contar por clave
             const countByState = {};
@@ -51,33 +52,33 @@ async function analizarSesion(sessionId) {
                 countByState[state] = (countByState[state] || 0) + 1;
             });
 
-            console.log('   Distribución por clave:');
+            logger.info('   Distribución por clave:');
             Object.entries(countByState).sort((a, b) => a[0] - b[0]).forEach(([state, count]) => {
                 const percentage = ((count / session.RotativoMeasurement.length) * 100).toFixed(2);
-                console.log(`      Clave ${state}: ${count} mediciones (${percentage}%)`);
+                logger.info(`      Clave ${state}: ${count} mediciones (${percentage}%)`);
             });
 
             // Mostrar primeras 10 mediciones
-            console.log('\n   Primeras 10 mediciones:');
+            logger.info('\n   Primeras 10 mediciones:');
             session.RotativoMeasurement.slice(0, 10).forEach((m, idx) => {
-                console.log(`      ${idx + 1}. ${m.timestamp.toISOString()} - Clave ${m.state}`);
+                logger.info(`      ${idx + 1}. ${m.timestamp.toISOString()} - Clave ${m.state}`);
             });
 
             // Mostrar últimas 10 mediciones
             if (session.RotativoMeasurement.length > 10) {
-                console.log('\n   Últimas 10 mediciones:');
+                logger.info('\n   Últimas 10 mediciones:');
                 session.RotativoMeasurement.slice(-10).forEach((m, idx) => {
-                    console.log(`      ${idx + 1}. ${m.timestamp.toISOString()} - Clave ${m.state}`);
+                    logger.info(`      ${idx + 1}. ${m.timestamp.toISOString()} - Clave ${m.state}`);
                 });
             }
         }
 
         // Analizar GPS
-        console.log('\n\n🛰️  ANÁLISIS DE PUNTOS GPS:');
-        console.log(`   Total puntos: ${session.GpsMeasurement.length}\n`);
+        logger.info('\n\n🛰️  ANÁLISIS DE PUNTOS GPS:');
+        logger.info(`   Total puntos: ${session.GpsMeasurement.length}\n`);
 
         if (session.GpsMeasurement.length === 0) {
-            console.log('   ⚠️  NO HAY PUNTOS GPS\n');
+            logger.info('   ⚠️  NO HAY PUNTOS GPS\n');
         } else {
             // Validar coordenadas
             let validPoints = 0;
@@ -93,21 +94,21 @@ async function analizarSesion(sessionId) {
                 }
             });
 
-            console.log(`   Puntos válidos: ${validPoints}`);
-            console.log(`   Puntos inválidos: ${invalidPoints}\n`);
+            logger.info(`   Puntos válidos: ${validPoints}`);
+            logger.info(`   Puntos inválidos: ${invalidPoints}\n`);
 
             // Mostrar primeros 5 puntos
-            console.log('   Primeros 5 puntos GPS:');
+            logger.info('   Primeros 5 puntos GPS:');
             session.GpsMeasurement.slice(0, 5).forEach((g, idx) => {
-                console.log(`      ${idx + 1}. ${g.timestamp.toISOString()}`);
-                console.log(`         Coords: (${g.latitude}, ${g.longitude})`);
-                console.log(`         Speed: ${g.speed} km/h`);
+                logger.info(`      ${idx + 1}. ${g.timestamp.toISOString()}`);
+                logger.info(`         Coords: (${g.latitude}, ${g.longitude})`);
+                logger.info(`         Speed: ${g.speed} km/h`);
             });
         }
 
         // Analizar eventos
-        console.log('\n\n⚠️  ANÁLISIS DE EVENTOS:');
-        console.log(`   Total eventos: ${session.stability_events.length}\n`);
+        logger.info('\n\n⚠️  ANÁLISIS DE EVENTOS:');
+        logger.info(`   Total eventos: ${session.stability_events.length}\n`);
 
         if (session.stability_events.length > 0) {
             // Contar por tipo
@@ -116,18 +117,18 @@ async function analizarSesion(sessionId) {
                 countByType[e.type] = (countByType[e.type] || 0) + 1;
             });
 
-            console.log('   Distribución por tipo:');
+            logger.info('   Distribución por tipo:');
             Object.entries(countByType).forEach(([type, count]) => {
-                console.log(`      ${type}: ${count}`);
+                logger.info(`      ${type}: ${count}`);
             });
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════');
-        console.log('ANÁLISIS COMPLETADO');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════');
+        logger.info('ANÁLISIS COMPLETADO');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -136,6 +137,6 @@ async function analizarSesion(sessionId) {
 // Ejecutar con el primer sessionId del diagnóstico
 const sessionId = process.argv[2] || '96b50bd0-d948-4b7a-b52a-fcdfc8bd7673';
 
-console.log(`\n🔍 Analizando sesión: ${sessionId}\n`);
+logger.info(`\n🔍 Analizando sesión: ${sessionId}\n`);
 analizarSesion(sessionId);
 

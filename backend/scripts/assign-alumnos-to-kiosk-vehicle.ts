@@ -10,8 +10,8 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function main() {
   const kiosk = await prisma.trainingKiosk.findFirst({
     where: { active: true },
@@ -37,7 +37,7 @@ async function main() {
   });
 
   if (alumnos.length === 0) {
-    console.log('No hay alumnos en la organización del kiosk.');
+    logger.info('No hay alumnos en la organización del kiosk.');
     return;
   }
 
@@ -46,14 +46,14 @@ async function main() {
     data: { defaultVehicleId: kiosk.vehicleId },
   });
 
-  console.log(`Kiosk: ${kiosk.kioskCode} → Vehículo: ${vehicle.name || vehicle.identifier}`);
-  console.log(`Alumnos asignados: ${r.count} (${alumnos.map((a) => a.displayName || a.identifier).join(', ')})`);
-  console.log('Listo. Los alumnos pueden usar dev login sin tablet.');
+  logger.info(`Kiosk: ${kiosk.kioskCode} → Vehículo: ${vehicle.name || vehicle.identifier}`);
+  logger.info(`Alumnos asignados: ${r.count} (${alumnos.map((a) => a.displayName || a.identifier).join(', ')})`);
+  logger.info('Listo. Los alumnos pueden usar dev login sin tablet.');
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

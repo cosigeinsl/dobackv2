@@ -7,20 +7,21 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarIntegridad() {
-    console.log('\n🔍 Verificando integridad completa de eventos guardados...\n');
+    logger.info('\n🔍 Verificando integridad completa de eventos guardados...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a la base de datos\n');
+        logger.info('✅ Conectado a la base de datos\n');
 
         const totalEventos = await prisma.stability_events.count();
-        console.log(`📊 Total de eventos: ${totalEventos}\n`);
+        logger.info(`📊 Total de eventos: ${totalEventos}\n`);
 
         // 1. Verificar campos obligatorios
-        console.log('📋 1. Verificando campos obligatorios...\n');
+        logger.info('📋 1. Verificando campos obligatorios...\n');
         
         const camposNulos = await prisma.$queryRaw<Array<{
             sin_session_id: bigint;
@@ -44,20 +45,20 @@ async function verificarIntegridad() {
         const sinSeverity = Number(camposNulos[0]?.sin_severity || 0);
         const sinDedupeKey = Number(camposNulos[0]?.sin_dedupe_key || 0);
 
-        console.log(`   Eventos sin session_id: ${sinSessionId}`);
-        console.log(`   Eventos sin timestamp: ${sinTimestamp}`);
-        console.log(`   Eventos sin type: ${sinType}`);
-        console.log(`   Eventos sin severity: ${sinSeverity}`);
-        console.log(`   Eventos sin dedupeKey: ${sinDedupeKey}`);
+        logger.info(`   Eventos sin session_id: ${sinSessionId}`);
+        logger.info(`   Eventos sin timestamp: ${sinTimestamp}`);
+        logger.info(`   Eventos sin type: ${sinType}`);
+        logger.info(`   Eventos sin severity: ${sinSeverity}`);
+        logger.info(`   Eventos sin dedupeKey: ${sinDedupeKey}`);
 
         if (sinSessionId === 0 && sinTimestamp === 0 && sinType === 0 && sinSeverity === 0 && sinDedupeKey === 0) {
-            console.log('   ✅ Todos los campos obligatorios están presentes');
+            logger.info('   ✅ Todos los campos obligatorios están presentes');
         } else {
-            console.log('   ⚠️ Hay campos obligatorios faltantes');
+            logger.info('   ⚠️ Hay campos obligatorios faltantes');
         }
 
         // 2. Verificar información de episodios en details (TODOS los eventos)
-        console.log('\n📋 2. Verificando información de episodios en details...\n');
+        logger.info('\n📋 2. Verificando información de episodios en details...\n');
         
         const eventosConDetails = await prisma.stability_events.findMany({
             select: {
@@ -93,26 +94,26 @@ async function verificarIntegridad() {
 
         const porcentaje = (count: number) => ((count / totalEventos) * 100).toFixed(2);
 
-        console.log(`   Eventos con episodeStartTs: ${conEpisodeStartTs} (${porcentaje(conEpisodeStartTs)}%)`);
-        console.log(`   Eventos con episodeEndTs: ${conEpisodeEndTs} (${porcentaje(conEpisodeEndTs)}%)`);
-        console.log(`   Eventos con siMin: ${conSiMin} (${porcentaje(conSiMin)}%)`);
-        console.log(`   Eventos con siMinTs: ${conSiMinTs} (${porcentaje(conSiMinTs)}%)`);
-        console.log(`   Eventos con siAvg: ${conSiAvg} (${porcentaje(conSiAvg)}%)`);
-        console.log(`   Eventos con types (array): ${conTypes} (${porcentaje(conTypes)}%)`);
-        console.log(`   Eventos con typePrimary: ${conTypePrimary} (${porcentaje(conTypePrimary)}%)`);
-        console.log(`   Eventos con samplesCount: ${conSamplesCount} (${porcentaje(conSamplesCount)}%)`);
-        console.log(`   Eventos con detectorVersion: ${conDetectorVersion} (${porcentaje(conDetectorVersion)}%)`);
-        console.log(`   Eventos con windowStrategy: ${conWindowStrategy} (${porcentaje(conWindowStrategy)}%)`);
+        logger.info(`   Eventos con episodeStartTs: ${conEpisodeStartTs} (${porcentaje(conEpisodeStartTs)}%)`);
+        logger.info(`   Eventos con episodeEndTs: ${conEpisodeEndTs} (${porcentaje(conEpisodeEndTs)}%)`);
+        logger.info(`   Eventos con siMin: ${conSiMin} (${porcentaje(conSiMin)}%)`);
+        logger.info(`   Eventos con siMinTs: ${conSiMinTs} (${porcentaje(conSiMinTs)}%)`);
+        logger.info(`   Eventos con siAvg: ${conSiAvg} (${porcentaje(conSiAvg)}%)`);
+        logger.info(`   Eventos con types (array): ${conTypes} (${porcentaje(conTypes)}%)`);
+        logger.info(`   Eventos con typePrimary: ${conTypePrimary} (${porcentaje(conTypePrimary)}%)`);
+        logger.info(`   Eventos con samplesCount: ${conSamplesCount} (${porcentaje(conSamplesCount)}%)`);
+        logger.info(`   Eventos con detectorVersion: ${conDetectorVersion} (${porcentaje(conDetectorVersion)}%)`);
+        logger.info(`   Eventos con windowStrategy: ${conWindowStrategy} (${porcentaje(conWindowStrategy)}%)`);
 
         if (conEpisodeStartTs === totalEventos && conEpisodeEndTs === totalEventos && 
             conSiMin === totalEventos && conTypes === totalEventos && conDetectorVersion === totalEventos) {
-            console.log('   ✅ Todos los eventos tienen información completa de episodios');
+            logger.info('   ✅ Todos los eventos tienen información completa de episodios');
         } else {
-            console.log('   ⚠️ Algunos eventos no tienen información completa de episodios');
+            logger.info('   ⚠️ Algunos eventos no tienen información completa de episodios');
         }
 
         // 3. Verificar coherencia de datos
-        console.log('\n📋 3. Verificando coherencia de datos...\n');
+        logger.info('\n📋 3. Verificando coherencia de datos...\n');
         
         const eventosMuestra = await prisma.stability_events.findMany({
             select: {
@@ -171,19 +172,19 @@ async function verificarIntegridad() {
 
             if (problemas.length > 0) {
                 erroresCoherencia++;
-                console.log(`   ⚠️ Evento ${idx + 1} (${evento.id.substring(0, 8)}...):`);
-                problemas.forEach(p => console.log(`      - ${p}`));
+                logger.info(`   ⚠️ Evento ${idx + 1} (${evento.id.substring(0, 8)}...):`);
+                problemas.forEach(p => logger.info(`      - ${p}`));
             }
         });
 
         if (erroresCoherencia === 0) {
-            console.log(`   ✅ Los primeros ${eventosMuestra.length} eventos tienen datos coherentes`);
+            logger.info(`   ✅ Los primeros ${eventosMuestra.length} eventos tienen datos coherentes`);
         } else {
-            console.log(`   ⚠️ Se encontraron ${erroresCoherencia} eventos con problemas de coherencia`);
+            logger.info(`   ⚠️ Se encontraron ${erroresCoherencia} eventos con problemas de coherencia`);
         }
 
         // 4. Verificar duplicados
-        console.log('\n📋 4. Verificando duplicados...\n');
+        logger.info('\n📋 4. Verificando duplicados...\n');
         
         const duplicadosDedupeKey = await prisma.$queryRaw<Array<{ dedupeKey: string; count: bigint }>>`
             SELECT "dedupeKey", COUNT(*) as count
@@ -194,16 +195,16 @@ async function verificarIntegridad() {
         `;
 
         if (duplicadosDedupeKey.length === 0) {
-            console.log('   ✅ No hay duplicados por dedupeKey');
+            logger.info('   ✅ No hay duplicados por dedupeKey');
         } else {
-            console.log(`   ⚠️ Se encontraron ${duplicadosDedupeKey.length} dedupeKeys duplicados:`);
+            logger.info(`   ⚠️ Se encontraron ${duplicadosDedupeKey.length} dedupeKeys duplicados:`);
             duplicadosDedupeKey.forEach(dup => {
-                console.log(`      - ${dup.dedupeKey}: ${dup.count} eventos`);
+                logger.info(`      - ${dup.dedupeKey}: ${dup.count} eventos`);
             });
         }
 
         // 5. Verificar ejemplos de eventos completos
-        console.log('\n📋 5. Ejemplos de eventos completos...\n');
+        logger.info('\n📋 5. Ejemplos de eventos completos...\n');
         
         const eventosEjemplo = await prisma.stability_events.findMany({
             select: {
@@ -223,30 +224,30 @@ async function verificarIntegridad() {
 
         eventosEjemplo.forEach((evento, idx) => {
             const details = evento.details as any;
-            console.log(`   Evento ${idx + 1}:`);
-            console.log(`      ID: ${evento.id.substring(0, 8)}...`);
-            console.log(`      Timestamp: ${evento.timestamp.toISOString()}`);
-            console.log(`      Type: ${evento.type}`);
-            console.log(`      Severity: ${evento.severity}`);
-            console.log(`      DedupeKey: ${evento.dedupeKey?.substring(0, 16)}...`);
-            console.log(`      GPS: ${evento.lat !== null && evento.lon !== null ? '✅' : '❌'} (${evento.lat}, ${evento.lon})`);
-            console.log(`      Speed: ${evento.speed !== null ? evento.speed + ' km/h' : 'N/A'}`);
+            logger.info(`   Evento ${idx + 1}:`);
+            logger.info(`      ID: ${evento.id.substring(0, 8)}...`);
+            logger.info(`      Timestamp: ${evento.timestamp.toISOString()}`);
+            logger.info(`      Type: ${evento.type}`);
+            logger.info(`      Severity: ${evento.severity}`);
+            logger.info(`      DedupeKey: ${evento.dedupeKey?.substring(0, 16)}...`);
+            logger.info(`      GPS: ${evento.lat !== null && evento.lon !== null ? '✅' : '❌'} (${evento.lat}, ${evento.lon})`);
+            logger.info(`      Speed: ${evento.speed !== null ? evento.speed + ' km/h' : 'N/A'}`);
             if (details) {
-                console.log(`      Episodio: ${details.episodeStartTs ? new Date(details.episodeStartTs).toISOString() : 'N/A'} - ${details.episodeEndTs ? new Date(details.episodeEndTs).toISOString() : 'N/A'}`);
-                console.log(`      Duración: ${details.episodeStartTs && details.episodeEndTs ? (details.episodeEndTs - details.episodeStartTs) + 'ms' : 'N/A'}`);
-                console.log(`      SI min: ${details.siMin !== undefined ? details.siMin : 'N/A'}`);
-                console.log(`      SI avg: ${details.siAvg !== undefined ? details.siAvg : 'N/A'}`);
-                console.log(`      Types (array): ${Array.isArray(details.types) ? details.types.join(', ') : 'N/A'}`);
-                console.log(`      Type primary: ${details.typePrimary || 'N/A'}`);
-                console.log(`      Samples: ${details.samplesCount !== undefined ? details.samplesCount : 'N/A'}`);
-                console.log(`      Detector: ${details.detectorVersion || 'N/A'}`);
-                console.log(`      Strategy: ${details.windowStrategy || 'N/A'}`);
+                logger.info(`      Episodio: ${details.episodeStartTs ? new Date(details.episodeStartTs).toISOString() : 'N/A'} - ${details.episodeEndTs ? new Date(details.episodeEndTs).toISOString() : 'N/A'}`);
+                logger.info(`      Duración: ${details.episodeStartTs && details.episodeEndTs ? (details.episodeEndTs - details.episodeStartTs) + 'ms' : 'N/A'}`);
+                logger.info(`      SI min: ${details.siMin !== undefined ? details.siMin : 'N/A'}`);
+                logger.info(`      SI avg: ${details.siAvg !== undefined ? details.siAvg : 'N/A'}`);
+                logger.info(`      Types (array): ${Array.isArray(details.types) ? details.types.join(', ') : 'N/A'}`);
+                logger.info(`      Type primary: ${details.typePrimary || 'N/A'}`);
+                logger.info(`      Samples: ${details.samplesCount !== undefined ? details.samplesCount : 'N/A'}`);
+                logger.info(`      Detector: ${details.detectorVersion || 'N/A'}`);
+                logger.info(`      Strategy: ${details.windowStrategy || 'N/A'}`);
             }
-            console.log('');
+            logger.info('');
         });
 
         // 6. Resumen final
-        console.log('📊 6. Resumen final...\n');
+        logger.info('📊 6. Resumen final...\n');
         
         const eventosCompletos = conEpisodeStartTs === totalEventos && 
                                  conEpisodeEndTs === totalEventos && 
@@ -256,25 +257,25 @@ async function verificarIntegridad() {
                                  sinDedupeKey === 0;
 
         if (eventosCompletos && erroresCoherencia === 0 && duplicadosDedupeKey.length === 0) {
-            console.log('   ✅ TODOS LOS EVENTOS ESTÁN GUARDADOS CORRECTAMENTE');
-            console.log('   ✅ Todos los campos obligatorios presentes');
-            console.log('   ✅ Información de episodios completa');
-            console.log('   ✅ Datos coherentes');
-            console.log('   ✅ Sin duplicados');
+            logger.info('   ✅ TODOS LOS EVENTOS ESTÁN GUARDADOS CORRECTAMENTE');
+            logger.info('   ✅ Todos los campos obligatorios presentes');
+            logger.info('   ✅ Información de episodios completa');
+            logger.info('   ✅ Datos coherentes');
+            logger.info('   ✅ Sin duplicados');
         } else {
-            console.log('   ⚠️ Se encontraron algunos problemas:');
-            if (sinDedupeKey > 0) console.log(`      - ${sinDedupeKey} eventos sin dedupeKey`);
-            if (conEpisodeStartTs < totalEventos) console.log(`      - ${totalEventos - conEpisodeStartTs} eventos sin episodeStartTs`);
-            if (erroresCoherencia > 0) console.log(`      - ${erroresCoherencia} eventos con problemas de coherencia`);
-            if (duplicadosDedupeKey.length > 0) console.log(`      - ${duplicadosDedupeKey.length} dedupeKeys duplicados`);
+            logger.info('   ⚠️ Se encontraron algunos problemas:');
+            if (sinDedupeKey > 0) logger.info(`      - ${sinDedupeKey} eventos sin dedupeKey`);
+            if (conEpisodeStartTs < totalEventos) logger.info(`      - ${totalEventos - conEpisodeStartTs} eventos sin episodeStartTs`);
+            if (erroresCoherencia > 0) logger.info(`      - ${erroresCoherencia} eventos con problemas de coherencia`);
+            if (duplicadosDedupeKey.length > 0) logger.info(`      - ${duplicadosDedupeKey.length} dedupeKeys duplicados`);
         }
 
-        console.log('\n✅ Verificación completada\n');
+        logger.info('\n✅ Verificación completada\n');
 
     } catch (error: any) {
-        console.error('\n❌ Error verificando integridad:', error.message);
+        logger.error('\n❌ Error verificando integridad:', error.message);
         if (error.code) {
-            console.error('Código de error:', error.code);
+            logger.error('Código de error:', error.code);
         }
         process.exit(1);
     } finally {

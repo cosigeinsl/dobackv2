@@ -1,21 +1,22 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
-console.log('🚀 PROCESANDO TODAS LAS SESIONES MASIVAMENTE');
-console.log('============================================');
+logger.info('🚀 PROCESANDO TODAS LAS SESIONES MASIVAMENTE');
+logger.info('============================================');
 
 const prisma = new PrismaClient();
 
 async function procesarTodasSesiones() {
     try {
         // PASO 1: Verificar conexión a base de datos
-        console.log('\n1️⃣ VERIFICANDO CONEXIÓN A BASE DE DATOS...');
+        logger.info('\n1️⃣ VERIFICANDO CONEXIÓN A BASE DE DATOS...');
         await prisma.$connect();
-        console.log('✅ Conexión exitosa a PostgreSQL');
+        logger.info('✅ Conexión exitosa a PostgreSQL');
         
         // PASO 2: Obtener organización y usuario admin
-        console.log('\n2️⃣ OBTENIENDO DATOS DE CONFIGURACIÓN...');
+        logger.info('\n2️⃣ OBTENIENDO DATOS DE CONFIGURACIÓN...');
         const organization = await prisma.organization.findFirst({
             where: { name: 'CMadrid' }
         });
@@ -25,20 +26,20 @@ async function procesarTodasSesiones() {
         });
         
         if (!organization || !adminUser) {
-            console.log('❌ ERROR: Organización o usuario admin no encontrados');
-            console.log('   Ejecuta primero: node ejecutar-sistema-completo.js');
+            logger.info('❌ ERROR: Organización o usuario admin no encontrados');
+            logger.info('   Ejecuta primero: node ejecutar-sistema-completo.js');
             return;
         }
         
-        console.log(`✅ Organización: ${organization.name}`);
-        console.log(`✅ Usuario admin: ${adminUser.name}`);
+        logger.info(`✅ Organización: ${organization.name}`);
+        logger.info(`✅ Usuario admin: ${adminUser.name}`);
         
         // PASO 3: Escanear directorio de datos
-        console.log('\n3️⃣ ESCANEANDO DIRECTORIO DE DATOS...');
+        logger.info('\n3️⃣ ESCANEANDO DIRECTORIO DE DATOS...');
         const dataPath = path.join(__dirname, 'data/datosDoback/CMadrid');
         
         if (!fs.existsSync(dataPath)) {
-            console.log('❌ ERROR: Directorio de datos no encontrado');
+            logger.info('❌ ERROR: Directorio de datos no encontrado');
             return;
         }
         
@@ -46,10 +47,10 @@ async function procesarTodasSesiones() {
             .filter(dirent => dirent.isDirectory())
             .map(dirent => dirent.name);
         
-        console.log(`✅ Vehículos encontrados: ${vehicleDirs.length}`);
+        logger.info(`✅ Vehículos encontrados: ${vehicleDirs.length}`);
         
         // PASO 4: Crear mapeo de vehículos
-        console.log('\n4️⃣ CREANDO MAPEO DE VEHÍCULOS...');
+        logger.info('\n4️⃣ CREANDO MAPEO DE VEHÍCULOS...');
         const vehicleMapping = new Map();
         for (const vehicleDir of vehicleDirs) {
             const vehicle = await prisma.vehicle.findFirst({
@@ -60,16 +61,16 @@ async function procesarTodasSesiones() {
             }
         }
         
-        console.log(`✅ Mapeo creado para ${vehicleMapping.size} vehículos`);
+        logger.info(`✅ Mapeo creado para ${vehicleMapping.size} vehículos`);
         
         // PASO 5: Analizar todas las sesiones
-        console.log('\n5️⃣ ANALIZANDO TODAS LAS SESIONES...');
+        logger.info('\n5️⃣ ANALIZANDO TODAS LAS SESIONES...');
         const sessions = new Map();
         let totalFiles = 0;
         
         for (const vehicleDir of vehicleDirs) {
             const vehiclePath = path.join(dataPath, vehicleDir);
-            console.log(`\n🔍 Analizando vehículo: ${vehicleDir}`);
+            logger.info(`\n🔍 Analizando vehículo: ${vehicleDir}`);
             
             for (const dataType of ['GPS', 'CAN', 'estabilidad', 'rotativo']) {
                 const typePath = path.join(vehiclePath, dataType);
@@ -78,7 +79,7 @@ async function procesarTodasSesiones() {
                         .filter(file => file.endsWith('.txt'));
                     
                     totalFiles += files.length;
-                    console.log(`   📁 ${dataType}: ${files.length} archivos`);
+                    logger.info(`   📁 ${dataType}: ${files.length} archivos`);
                     
                     for (const file of files) {
                         const match = file.match(/^([A-Z_]+)_DOBACK(\d+)_(\d{8})_(\d+)\.txt$/);
@@ -102,17 +103,17 @@ async function procesarTodasSesiones() {
             }
         }
         
-        console.log(`\n📊 RESUMEN DE DATOS:`);
-        console.log(`   - Total archivos: ${totalFiles}`);
-        console.log(`   - Sesiones detectadas: ${sessions.size}`);
+        logger.info(`\n📊 RESUMEN DE DATOS:`);
+        logger.info(`   - Total archivos: ${totalFiles}`);
+        logger.info(`   - Sesiones detectadas: ${sessions.size}`);
         
         if (sessions.size === 0) {
-            console.log('❌ ERROR: No se detectaron sesiones válidas');
+            logger.info('❌ ERROR: No se detectaron sesiones válidas');
             return;
         }
         
         // PASO 6: Procesar todas las sesiones
-        console.log('\n6️⃣ PROCESANDO TODAS LAS SESIONES...');
+        logger.info('\n6️⃣ PROCESANDO TODAS LAS SESIONES...');
         let processed = 0;
         let skipped = 0;
         let errors = 0;
@@ -121,11 +122,11 @@ async function procesarTodasSesiones() {
         const sessionEntries = Array.from(sessions.entries());
         const totalSessions = sessionEntries.length;
         
-        console.log(`📊 Procesando ${totalSessions} sesiones en lotes de ${batchSize}...`);
+        logger.info(`📊 Procesando ${totalSessions} sesiones en lotes de ${batchSize}...`);
         
         for (let i = 0; i < sessionEntries.length; i += batchSize) {
             const batch = sessionEntries.slice(i, i + batchSize);
-            console.log(`\n📦 Procesando lote ${Math.floor(i / batchSize) + 1}/${Math.ceil(totalSessions / batchSize)}`);
+            logger.info(`\n📦 Procesando lote ${Math.floor(i / batchSize) + 1}/${Math.ceil(totalSessions / batchSize)}`);
             
             for (const [key, session] of batch) {
                 try {
@@ -166,51 +167,51 @@ async function procesarTodasSesiones() {
                     
                     // Mostrar progreso cada 50 sesiones
                     if (processed % 50 === 0) {
-                        console.log(`   ✅ Procesadas: ${processed}, Omitidas: ${skipped}, Errores: ${errors}`);
+                        logger.info(`   ✅ Procesadas: ${processed}, Omitidas: ${skipped}, Errores: ${errors}`);
                     }
                     
                 } catch (error) {
-                    console.log(`   ❌ Error procesando sesión ${key}: ${error.message}`);
+                    logger.info(`   ❌ Error procesando sesión ${key}: ${error.message}`);
                     errors++;
                 }
             }
             
             // Pausa entre lotes para evitar sobrecarga
             if (i + batchSize < sessionEntries.length) {
-                console.log('   ⏸️ Pausa entre lotes...');
+                logger.info('   ⏸️ Pausa entre lotes...');
                 await new Promise(resolve => setTimeout(resolve, 1000));
             }
         }
         
         // PASO 7: Resumen final
-        console.log('\n============================================');
-        console.log('✅ PROCESAMIENTO MASIVO COMPLETADO');
-        console.log('============================================');
-        console.log(`📊 RESUMEN FINAL:`);
-        console.log(`   - Organización: ${organization.name}`);
-        console.log(`   - Vehículos: ${vehicleDirs.length}`);
-        console.log(`   - Archivos escaneados: ${totalFiles}`);
-        console.log(`   - Sesiones detectadas: ${totalSessions}`);
-        console.log(`   - Sesiones procesadas: ${processed}`);
-        console.log(`   - Sesiones omitidas: ${skipped}`);
-        console.log(`   - Errores: ${errors}`);
-        console.log(`   - Tasa de éxito: ${((processed / totalSessions) * 100).toFixed(2)}%`);
+        logger.info('\n============================================');
+        logger.info('✅ PROCESAMIENTO MASIVO COMPLETADO');
+        logger.info('============================================');
+        logger.info(`📊 RESUMEN FINAL:`);
+        logger.info(`   - Organización: ${organization.name}`);
+        logger.info(`   - Vehículos: ${vehicleDirs.length}`);
+        logger.info(`   - Archivos escaneados: ${totalFiles}`);
+        logger.info(`   - Sesiones detectadas: ${totalSessions}`);
+        logger.info(`   - Sesiones procesadas: ${processed}`);
+        logger.info(`   - Sesiones omitidas: ${skipped}`);
+        logger.info(`   - Errores: ${errors}`);
+        logger.info(`   - Tasa de éxito: ${((processed / totalSessions) * 100).toFixed(2)}%`);
         
         if (errors > 0) {
-            console.log('\n⚠️ Algunas sesiones tuvieron errores. Revisa los logs anteriores.');
+            logger.info('\n⚠️ Algunas sesiones tuvieron errores. Revisa los logs anteriores.');
         } else {
-            console.log('\n🎉 ¡Todas las sesiones procesadas exitosamente!');
+            logger.info('\n🎉 ¡Todas las sesiones procesadas exitosamente!');
         }
         
-        console.log('\n🎯 Sistema de procesamiento masivo completado');
-        console.log('💡 Ahora puedes usar el dashboard para ver los datos procesados');
+        logger.info('\n🎯 Sistema de procesamiento masivo completado');
+        logger.info('💡 Ahora puedes usar el dashboard para ver los datos procesados');
         
     } catch (error) {
-        console.error('\n❌ ERROR CRÍTICO:');
-        console.error(error);
+        logger.error('\n❌ ERROR CRÍTICO:');
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n🔌 Conexión a base de datos cerrada');
+        logger.info('\n🔌 Conexión a base de datos cerrada');
     }
 }
 

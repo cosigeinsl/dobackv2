@@ -22,6 +22,9 @@ pool.on('error', (err: Error) => {
 
 export default pool;
 
+// Re-export prisma para tests que importan desde config/database
+export { prisma } from '../lib/prisma';
+
 export const dbManager = {
     async connect() {
         try {

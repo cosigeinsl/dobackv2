@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -6,7 +7,7 @@ const prisma = new PrismaClient();
 
 async function processAllCMadridFiles() {
     try {
-        console.log('🧠 PROCESANDO TODOS LOS ARCHIVOS DE TODOS LOS VEHÍCULOS CMADRID...');
+        logger.info('🧠 PROCESANDO TODOS LOS ARCHIVOS DE TODOS LOS VEHÍCULOS CMADRID...');
 
         // Buscar organización CMadrid
         const organization = await prisma.organization.findFirst({
@@ -16,11 +17,11 @@ async function processAllCMadridFiles() {
         });
 
         if (!organization) {
-            console.log('❌ No se encontró la organización CMadrid');
+            logger.info('❌ No se encontró la organización CMadrid');
             return;
         }
 
-        console.log(`✅ Organización: ${organization.name}`);
+        logger.info(`✅ Organización: ${organization.name}`);
 
         const basePath = path.join(process.cwd(), 'data/datosDoback/CMadrid');
         
@@ -31,7 +32,7 @@ async function processAllCMadridFiles() {
         let totalMeasurements = 0;
 
         for (const vehicleName of realVehicles) {
-            console.log(`\n🔧 Procesando TODOS los archivos de: ${vehicleName}`);
+            logger.info(`\n🔧 Procesando TODOS los archivos de: ${vehicleName}`);
             
             // Buscar vehículo en BD
             const vehicle = await prisma.vehicle.findFirst({
@@ -42,14 +43,14 @@ async function processAllCMadridFiles() {
             });
 
             if (!vehicle) {
-                console.log(`❌ No se encontró el vehículo ${vehicleName} en la BD`);
+                logger.info(`❌ No se encontró el vehículo ${vehicleName} en la BD`);
                 continue;
             }
 
             const vehiclePath = path.join(basePath, vehicleName);
             
             if (!fs.existsSync(vehiclePath)) {
-                console.log(`❌ No existe directorio para ${vehicleName}`);
+                logger.info(`❌ No existe directorio para ${vehicleName}`);
                 continue;
             }
 
@@ -57,13 +58,13 @@ async function processAllCMadridFiles() {
             const stabilityPath = path.join(vehiclePath, 'estabilidad');
             if (fs.existsSync(stabilityPath)) {
                 const stabilityFiles = fs.readdirSync(stabilityPath).filter(f => f.endsWith('.txt'));
-                console.log(`  📊 Archivos de estabilidad: ${stabilityFiles.length}`);
+                logger.info(`  📊 Archivos de estabilidad: ${stabilityFiles.length}`);
                 
                 // Procesar TODOS los archivos de estabilidad
                 for (const file of stabilityFiles) {
                     const filePath = path.join(stabilityPath, file);
                     
-                    console.log(`    📄 Procesando: ${file}`);
+                    logger.info(`    📄 Procesando: ${file}`);
                     
                     // Crear sesión única para cada archivo
                     const sessionId = await createSessionForFile(vehicle.id, organization.id, file);
@@ -71,7 +72,7 @@ async function processAllCMadridFiles() {
                         const measurementsCount = await processStabilityFileReal(filePath, sessionId, file);
                         totalMeasurements += measurementsCount;
                         totalFilesProcessed++;
-                        console.log(`    ✅ ${measurementsCount} mediciones reales insertadas`);
+                        logger.info(`    ✅ ${measurementsCount} mediciones reales insertadas`);
                     }
                 }
             }
@@ -80,19 +81,19 @@ async function processAllCMadridFiles() {
             const canPath = path.join(vehiclePath, 'CAN');
             if (fs.existsSync(canPath)) {
                 const canFiles = fs.readdirSync(canPath).filter(f => f.endsWith('.txt'));
-                console.log(`  📊 Archivos CAN: ${canFiles.length}`);
+                logger.info(`  📊 Archivos CAN: ${canFiles.length}`);
                 
                 for (const file of canFiles) {
                     const filePath = path.join(canPath, file);
                     
-                    console.log(`    📄 Procesando CAN: ${file}`);
+                    logger.info(`    📄 Procesando CAN: ${file}`);
                     
                     const sessionId = await createSessionForFile(vehicle.id, organization.id, file);
                     if (sessionId) {
                         const measurementsCount = await processCANFileReal(filePath, sessionId, file);
                         totalMeasurements += measurementsCount;
                         totalFilesProcessed++;
-                        console.log(`    ✅ ${measurementsCount} mediciones CAN insertadas`);
+                        logger.info(`    ✅ ${measurementsCount} mediciones CAN insertadas`);
                     }
                 }
             }
@@ -101,19 +102,19 @@ async function processAllCMadridFiles() {
             const gpsPath = path.join(vehiclePath, 'GPS');
             if (fs.existsSync(gpsPath)) {
                 const gpsFiles = fs.readdirSync(gpsPath).filter(f => f.endsWith('.txt'));
-                console.log(`  📊 Archivos GPS: ${gpsFiles.length}`);
+                logger.info(`  📊 Archivos GPS: ${gpsFiles.length}`);
                 
                 for (const file of gpsFiles) {
                     const filePath = path.join(gpsPath, file);
                     
-                    console.log(`    📄 Procesando GPS: ${file}`);
+                    logger.info(`    📄 Procesando GPS: ${file}`);
                     
                     const sessionId = await createSessionForFile(vehicle.id, organization.id, file);
                     if (sessionId) {
                         const measurementsCount = await processGPSFileReal(filePath, sessionId, file);
                         totalMeasurements += measurementsCount;
                         totalFilesProcessed++;
-                        console.log(`    ✅ ${measurementsCount} mediciones GPS insertadas`);
+                        logger.info(`    ✅ ${measurementsCount} mediciones GPS insertadas`);
                     }
                 }
             }
@@ -122,30 +123,30 @@ async function processAllCMadridFiles() {
             const rotativoPath = path.join(vehiclePath, 'ROTATIVO');
             if (fs.existsSync(rotativoPath)) {
                 const rotativoFiles = fs.readdirSync(rotativoPath).filter(f => f.endsWith('.txt'));
-                console.log(`  📊 Archivos ROTATIVO: ${rotativoFiles.length}`);
+                logger.info(`  📊 Archivos ROTATIVO: ${rotativoFiles.length}`);
                 
                 for (const file of rotativoFiles) {
                     const filePath = path.join(rotativoPath, file);
                     
-                    console.log(`    📄 Procesando ROTATIVO: ${file}`);
+                    logger.info(`    📄 Procesando ROTATIVO: ${file}`);
                     
                     const sessionId = await createSessionForFile(vehicle.id, organization.id, file);
                     if (sessionId) {
                         const measurementsCount = await processRotativoFileReal(filePath, sessionId, file);
                         totalMeasurements += measurementsCount;
                         totalFilesProcessed++;
-                        console.log(`    ✅ ${measurementsCount} mediciones ROTATIVO insertadas`);
+                        logger.info(`    ✅ ${measurementsCount} mediciones ROTATIVO insertadas`);
                     }
                 }
             }
         }
 
-        console.log(`\n🎉 PROCESAMIENTO COMPLETO FINALIZADO:`);
-        console.log(`  - Archivos procesados: ${totalFilesProcessed}`);
-        console.log(`  - Mediciones totales insertadas: ${totalMeasurements}`);
+        logger.info(`\n🎉 PROCESAMIENTO COMPLETO FINALIZADO:`);
+        logger.info(`  - Archivos procesados: ${totalFilesProcessed}`);
+        logger.info(`  - Mediciones totales insertadas: ${totalMeasurements}`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -157,7 +158,7 @@ async function processStabilityFileReal(filePath, sessionId, fileName) {
         const lines = content.split('\n').filter(line => line.trim());
         
         if (lines.length < 3) {
-            console.log(`    ❌ Archivo ${fileName} no tiene suficientes líneas`);
+            logger.info(`    ❌ Archivo ${fileName} no tiene suficientes líneas`);
             return 0;
         }
 
@@ -226,7 +227,7 @@ async function processStabilityFileReal(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando estabilidad ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando estabilidad ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -274,7 +275,7 @@ async function processCANFileReal(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando CAN ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando CAN ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -318,7 +319,7 @@ async function processGPSFileReal(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando GPS ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando GPS ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -357,7 +358,7 @@ async function processRotativoFileReal(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando ROTATIVO ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando ROTATIVO ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -385,7 +386,7 @@ async function createSessionForFile(vehicleId, organizationId, fileName) {
         });
 
         if (!user) {
-            console.log(`    ❌ No se encontró usuario para la organización`);
+            logger.info(`    ❌ No se encontró usuario para la organización`);
             return null;
         }
 
@@ -412,7 +413,7 @@ async function createSessionForFile(vehicleId, organizationId, fileName) {
 
         return session.id;
     } catch (error) {
-        console.error(`    ❌ Error creando sesión para ${fileName}:`, error.message);
+        logger.error(`    ❌ Error creando sesión para ${fileName}:`, error.message);
         return null;
     }
 }

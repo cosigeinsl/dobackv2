@@ -5,8 +5,8 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 // IDs reales del proyecto
 const ORGANIZATION_ID = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'; // CMadrid
 
@@ -73,7 +73,7 @@ const TALLERES = [
 ];
 
 async function crearGeocercasParques() {
-    console.log('🏢 Creando geocercas de parques de bomberos...\n');
+    logger.info('🏢 Creando geocercas de parques de bomberos...\n');
 
     try {
         // Verificar que la organización existe
@@ -82,17 +82,17 @@ async function crearGeocercasParques() {
         });
 
         if (!org) {
-            console.error('❌ Organización no encontrada:', ORGANIZATION_ID);
+            logger.error('❌ Organización no encontrada:', ORGANIZATION_ID);
             return;
         }
 
-        console.log(`✅ Organización encontrada: ${org.name}\n`);
+        logger.info(`✅ Organización encontrada: ${org.name}\n`);
 
         let creados = 0;
         let existentes = 0;
 
         // Crear parques
-        console.log('📍 Creando parques de bomberos...');
+        logger.info('📍 Creando parques de bomberos...');
         for (const parque of PARQUES_BOMBEROS) {
             try {
                 // Verificar si ya existe
@@ -104,7 +104,7 @@ async function crearGeocercasParques() {
                 });
 
                 if (existing) {
-                    console.log(`  ⚠️  Ya existe: ${parque.name}`);
+                    logger.info(`  ⚠️  Ya existe: ${parque.name}`);
                     existentes++;
                     continue;
                 }
@@ -120,15 +120,15 @@ async function crearGeocercasParques() {
                     }
                 });
 
-                console.log(`  ✅ Creado: ${park.name} (${park.id})`);
+                logger.info(`  ✅ Creado: ${park.name} (${park.id})`);
                 creados++;
             } catch (error) {
-                console.error(`  ❌ Error creando ${parque.name}:`, error);
+                logger.error(`  ❌ Error creando ${parque.name}:`, error);
             }
         }
 
         // Crear geocercas genéricas para talleres
-        console.log('\n🔧 Creando geocercas de talleres...');
+        logger.info('\n🔧 Creando geocercas de talleres...');
         for (const taller of TALLERES) {
             try {
                 // Verificar si ya existe
@@ -140,7 +140,7 @@ async function crearGeocercasParques() {
                 });
 
                 if (existing) {
-                    console.log(`  ⚠️  Ya existe: ${taller.name}`);
+                    logger.info(`  ⚠️  Ya existe: ${taller.name}`);
                     existentes++;
                     continue;
                 }
@@ -158,24 +158,24 @@ async function crearGeocercasParques() {
                     }
                 });
 
-                console.log(`  ✅ Creado: ${geofence.name} (${geofence.id})`);
+                logger.info(`  ✅ Creado: ${geofence.name} (${geofence.id})`);
                 creados++;
             } catch (error) {
-                console.error(`  ❌ Error creando ${taller.name}:`, error);
+                logger.error(`  ❌ Error creando ${taller.name}:`, error);
             }
         }
 
         // Resumen
-        console.log('\n' + '='.repeat(60));
-        console.log('📊 RESUMEN:');
-        console.log(`  ✅ Geocercas creadas: ${creados}`);
-        console.log(`  ⚠️  Ya existían: ${existentes}`);
-        console.log(`  📍 Total de parques: ${PARQUES_BOMBEROS.length}`);
-        console.log(`  🔧 Total de talleres: ${TALLERES.length}`);
-        console.log('='.repeat(60));
+        logger.info('\n' + '='.repeat(60));
+        logger.info('📊 RESUMEN:');
+        logger.info(`  ✅ Geocercas creadas: ${creados}`);
+        logger.info(`  ⚠️  Ya existían: ${existentes}`);
+        logger.info(`  📍 Total de parques: ${PARQUES_BOMBEROS.length}`);
+        logger.info(`  🔧 Total de talleres: ${TALLERES.length}`);
+        logger.info('='.repeat(60));
 
         // Verificar geocercas creadas
-        console.log('\n🔍 Verificando geocercas en BD...');
+        logger.info('\n🔍 Verificando geocercas en BD...');
         
         const parks = await prisma.park.findMany({
             where: { organizationId: ORGANIZATION_ID },
@@ -187,17 +187,17 @@ async function crearGeocercasParques() {
             select: { id: true, name: true, identifier: true, type: true }
         });
 
-        console.log(`\n✅ Parques en BD: ${parks.length}`);
-        parks.forEach(p => console.log(`   - ${p.name} (${p.identifier})`));
+        logger.info(`\n✅ Parques en BD: ${parks.length}`);
+        parks.forEach(p => logger.info(`   - ${p.name} (${p.identifier})`));
 
-        console.log(`\n✅ Geocercas en BD: ${geofences.length}`);
-        geofences.forEach(g => console.log(`   - ${g.name} (${g.identifier}, tipo: ${g.type})`));
+        logger.info(`\n✅ Geocercas en BD: ${geofences.length}`);
+        geofences.forEach(g => logger.info(`   - ${g.name} (${g.identifier}, tipo: ${g.type})`));
 
-        console.log('\n🎉 Geocercas de parques creadas correctamente!\n');
-        console.log('✅ keyCalculator ahora puede calcular las claves operativas (0,1,2,3,5)\n');
+        logger.info('\n🎉 Geocercas de parques creadas correctamente!\n');
+        logger.info('✅ keyCalculator ahora puede calcular las claves operativas (0,1,2,3,5)\n');
 
     } catch (error) {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -207,11 +207,11 @@ async function crearGeocercasParques() {
 // Ejecutar
 crearGeocercasParques()
     .then(() => {
-        console.log('✅ Script completado exitosamente');
+        logger.info('✅ Script completado exitosamente');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
         process.exit(1);
     });
 

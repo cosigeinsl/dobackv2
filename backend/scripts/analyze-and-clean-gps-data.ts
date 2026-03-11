@@ -198,4 +198,4 @@ FROM "GpsMeasurement";
 }
 
 // Ejecutar el análisis
-analyzeAndCleanGPSData().catch(console.error);
+analyzeAndCleanGPSData().catch((e) => logger.error(e));

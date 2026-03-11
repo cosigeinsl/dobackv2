@@ -727,7 +727,7 @@ if (auditSessionId) {
             process.exit(1);
         });
 } else if (args.includes('--help') || args.includes('-h')) {
-    console.log(`
+    logger.info(`
 🔄 SCRIPT DE REGENERACIÓN DE VIOLACIONES DE VELOCIDAD
 
 Uso:

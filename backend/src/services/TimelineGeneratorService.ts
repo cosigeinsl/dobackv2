@@ -462,12 +462,37 @@ interface RotativoPointInput {
     state: string | number;
 }
 
+/** Opciones para filtrar eventos de estabilidad en el timeline */
+export interface TimelineOptions {
+    /** Severidad mínima: grave (solo graves), moderada (grave+moderada), leve (todos), all (sin filtrar) */
+    minSeverity?: 'grave' | 'moderada' | 'leve' | 'all';
+}
+
+function filterByMinSeverity<T extends { severidad?: string }>(
+    items: T[],
+    minSeverity: string
+): T[] {
+    if (!minSeverity || minSeverity === 'all') return items;
+    const sev = minSeverity.toLowerCase();
+    if (sev === 'grave') {
+        return items.filter((e) => (e.severidad || '').toUpperCase() === 'GRAVE');
+    }
+    if (sev === 'moderada') {
+        return items.filter((e) => {
+            const s = (e.severidad || '').toUpperCase();
+            return s === 'GRAVE' || s === 'MODERADA';
+        });
+    }
+    return items; // leve: todos
+}
+
 /**
  * Genera timeline operativo desde datos de sesiones en BD
  */
 export async function generateTimelineFromSessions(
     sessionIds: string[],
-    organizationId: string
+    organizationId: string,
+    options?: TimelineOptions
 ): Promise<TimelineResult> {
     try {
         logger.info(`📊 Generando timeline para ${sessionIds.length} sesiones`, { 
@@ -1285,8 +1310,12 @@ export async function generateTimelineFromSessions(
         west: Math.min(...puntos.map(p => p.lon))
     } : { north: 0, south: 0, east: 0, west: 0 };
 
-    // 14. Preparar eventos para el mapa (formato compatible con RouteMap)
-    const eventosEstabilidad = stabilityEvents.map(e => ({
+    // 14. Filtrar eventos por severidad mínima (solo importantes si se solicita)
+    const minSev = options?.minSeverity || 'all';
+    const stabilityEventsFiltered = filterByMinSeverity(stabilityEvents, minSev);
+
+    // 15. Preparar eventos para el mapa (formato compatible con RouteMap)
+    const eventosEstabilidad = stabilityEventsFiltered.map(e => ({
         lat: e.lat,
         lon: e.lon,
         timestamp: e.timestamp,
@@ -1324,7 +1353,7 @@ export async function generateTimelineFromSessions(
         geocercas: geofencesForMap.length,
         timelinePoints: timelinePoints.length,
         segments: segments.length,
-        stabilityEvents: stabilityEvents.length,
+        stabilityEvents: stabilityEventsFiltered.length,
         speedViolations: speedViolations.length,
         geofenceEvents: geofenceEvents.length
     });
@@ -1378,7 +1407,7 @@ export async function generateTimelineFromSessions(
         siSeries: siSeries, // ✅ NUEVO
         maxGapMsUsed: DEFAULT_MAX_GAP_MS, // ✅ NUEVO
         segments,
-        stabilityEvents,
+        stabilityEvents: stabilityEventsFiltered,
         speedViolations,
         geofenceEvents,
         geofences: geofencesForMap,

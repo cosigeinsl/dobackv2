@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 const { PrismaClient } = require('@prisma/client');
@@ -14,7 +15,7 @@ app.use(express.json());
 
 // Logging middleware
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.url}`);
+  logger.info(`${req.method} ${req.url}`);
   next();
 });
 
@@ -26,7 +27,7 @@ app.get('/', (req, res) => {
 // Ruta para login directo - Simulación
 app.post('/direct-login', (req, res) => {
   const { email, password } = req.body;
-  console.log('Intento de login con:', email);
+  logger.info('Intento de login con:', email);
 
   // En entorno de prueba, aceptamos cualquier credencial
   // En producción, aquí se verificaría contra la base de datos
@@ -85,11 +86,11 @@ app.get('/api', (req, res) => {
 app.get('/api/vehicles', async (req, res) => {
   try {
     const vehicles = await prisma.vehicle.findMany();
-    console.log('GET /api/vehicles - Found', vehicles.length, 'vehicles');
-    console.log('Vehicles data structure:', JSON.stringify(vehicles[0]).substring(0, 100));
+    logger.info('GET /api/vehicles - Found', vehicles.length, 'vehicles');
+    logger.info('Vehicles data structure:', JSON.stringify(vehicles[0]).substring(0, 100));
     res.json(vehicles);
   } catch (error) {
-    console.error('Error fetching vehicles:', error);
+    logger.error('Error fetching vehicles:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -104,7 +105,7 @@ app.get('/api/stability/vehicle/:vehicleId/sessions', async (req, res) => {
     });
     res.json(sessions);
   } catch (error) {
-    console.error('Error fetching stability sessions:', error);
+    logger.error('Error fetching stability sessions:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -142,18 +143,18 @@ app.get('/api/stability/session/:sessionId', async (req, res) => {
           data: dataObj
         };
       } catch (error) {
-        console.error(`Error parsing data for measurement ${m.id}:`, error);
+        logger.error(`Error parsing data for measurement ${m.id}:`, error);
         return m; // Devolver la medición sin cambios si hay error al parsear
       }
     });
     
-    console.log(`Session ${sessionId} - Found ${measurements.length} measurements`);
+    logger.info(`Session ${sessionId} - Found ${measurements.length} measurements`);
     if (measurements.length > 0) {
-      console.log('First measurement processed:', 
+      logger.info('First measurement processed:', 
         typeof processedMeasurements[0].data === 'object' ? 'Object (correctly parsed)' : 'String (not parsed)');
       
       // Mostrar una muestra de los datos procesados
-      console.log('Sample data from first measurement:', 
+      logger.info('Sample data from first measurement:', 
         JSON.stringify(processedMeasurements[0].data).substring(0, 100));
     }
     
@@ -164,7 +165,7 @@ app.get('/api/stability/session/:sessionId', async (req, res) => {
     
     res.json(response);
   } catch (error) {
-    console.error('Error fetching session data:', error);
+    logger.error('Error fetching session data:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -189,7 +190,7 @@ app.get('/api/events', async (req, res) => {
     
     res.json(events);
   } catch (error) {
-    console.error('Error fetching events:', error);
+    logger.error('Error fetching events:', error);
     res.status(500).json({ error: 'Internal server error' });
   }
 });
@@ -200,7 +201,7 @@ app.get('/api/test', (req, res) => {
 
 // Iniciar servidor
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`API accessible at http://localhost:${PORT}/api`);
-  console.log(`Using real data from SQLite database via Prisma`);
+  logger.info(`Server running on http://localhost:${PORT}`);
+  logger.info(`API accessible at http://localhost:${PORT}/api`);
+  logger.info(`Using real data from SQLite database via Prisma`);
 }); 

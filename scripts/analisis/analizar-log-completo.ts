@@ -1,11 +1,13 @@
 /**
  * 📊 ANALIZADOR COMPLETO DE LOGS
- * 
+ *
  * Analiza un archivo de log completo y genera un resumen estructurado
  */
 
 import * as fs from 'fs';
 import * as path from 'path';
+
+const { logger } = require('../utils/logger');
 
 interface LogAnalysis {
     totalLines: number;
@@ -172,58 +174,58 @@ function analyzeLog(logPath: string): LogAnalysis {
 }
 
 function printAnalysis(analysis: LogAnalysis, logPath: string) {
-    console.log('\n' + '='.repeat(80));
-    console.log('📊 ANÁLISIS COMPLETO DEL LOG');
-    console.log('='.repeat(80));
-    console.log(`\n📁 Archivo: ${path.basename(logPath)}`);
-    console.log(`📏 Total de líneas: ${analysis.totalLines.toLocaleString()}\n`);
+    logger.info('\n' + '='.repeat(80));
+    logger.info('📊 ANÁLISIS COMPLETO DEL LOG');
+    logger.info('='.repeat(80));
+    logger.info(`\n📁 Archivo: ${path.basename(logPath)}`);
+    logger.info(`📏 Total de líneas: ${analysis.totalLines.toLocaleString()}\n`);
 
     // Resumen general
-    console.log('📋 RESUMEN GENERAL:');
-    console.log('─'.repeat(80));
-    console.log(`   Archivos procesados: ${analysis.summary.filesProcessed}`);
-    console.log(`   Sesiones creadas: ${analysis.summary.sessionsCreated}`);
-    console.log(`   Sesiones rechazadas: ${analysis.summary.sessionsRejected}`);
-    console.log(`   Sesiones detectadas: ${analysis.info.sessions}`);
-    console.log(`   Violaciones de velocidad: ${analysis.info.violations}`);
-    console.log(`   Eventos de geocerca: ${analysis.info.geofenceEvents}`);
-    
+    logger.info('📋 RESUMEN GENERAL:');
+    logger.info('─'.repeat(80));
+    logger.info(`   Archivos procesados: ${analysis.summary.filesProcessed}`);
+    logger.info(`   Sesiones creadas: ${analysis.summary.sessionsCreated}`);
+    logger.info(`   Sesiones rechazadas: ${analysis.summary.sessionsRejected}`);
+    logger.info(`   Sesiones detectadas: ${analysis.info.sessions}`);
+    logger.info(`   Violaciones de velocidad: ${analysis.info.violations}`);
+    logger.info(`   Eventos de geocerca: ${analysis.info.geofenceEvents}`);
+
     if (analysis.info.processingTimes.length > 0) {
         const avgTime = analysis.info.processingTimes.reduce((a, b) => a + b, 0) / analysis.info.processingTimes.length;
         const maxTime = Math.max(...analysis.info.processingTimes);
         const minTime = Math.min(...analysis.info.processingTimes);
-        console.log(`   Tiempo promedio de procesamiento: ${avgTime.toFixed(0)}ms`);
-        console.log(`   Tiempo máximo: ${maxTime}ms`);
-        console.log(`   Tiempo mínimo: ${minTime}ms`);
+        logger.info(`   Tiempo promedio de procesamiento: ${avgTime.toFixed(0)}ms`);
+        logger.info(`   Tiempo máximo: ${maxTime}ms`);
+        logger.info(`   Tiempo mínimo: ${minTime}ms`);
     }
 
     // Patrones detectados
-    console.log('\n🔍 PATRONES DETECTADOS:');
-    console.log('─'.repeat(80));
-    console.log(`   Saltos GPS detectados: ${analysis.patterns.gpsJumps.toLocaleString()}`);
-    console.log(`   Errores de Prisma: ${analysis.patterns.prismaErrors}`);
-    console.log(`   Errores de parsing: ${analysis.patterns.parseErrors}`);
-    console.log(`   Errores de base de datos: ${analysis.patterns.databaseErrors}`);
+    logger.info('\n🔍 PATRONES DETECTADOS:');
+    logger.info('─'.repeat(80));
+    logger.info(`   Saltos GPS detectados: ${analysis.patterns.gpsJumps.toLocaleString()}`);
+    logger.info(`   Errores de Prisma: ${analysis.patterns.prismaErrors}`);
+    logger.info(`   Errores de parsing: ${analysis.patterns.parseErrors}`);
+    logger.info(`   Errores de base de datos: ${analysis.patterns.databaseErrors}`);
 
     // Errores
     if (analysis.errors.length > 0) {
-        console.log(`\n❌ ERRORES ENCONTRADOS (${analysis.errors.length}):`);
-        console.log('─'.repeat(80));
+        logger.info(`\n❌ ERRORES ENCONTRADOS (${analysis.errors.length}):`);
+        logger.info('─'.repeat(80));
         analysis.errors.slice(0, 20).forEach((error, idx) => {
-            console.log(`   ${idx + 1}. Línea ${error.line}: ${error.message}`);
+            logger.info(`   ${idx + 1}. Línea ${error.line}: ${error.message}`);
         });
         if (analysis.errors.length > 20) {
-            console.log(`   ... y ${analysis.errors.length - 20} errores más`);
+            logger.info(`   ... y ${analysis.errors.length - 20} errores más`);
         }
     } else {
-        console.log('\n✅ No se encontraron errores críticos');
+        logger.info('\n✅ No se encontraron errores críticos');
     }
 
     // Warnings más importantes
     if (analysis.warnings.length > 0) {
-        console.log(`\n⚠️  WARNINGS ENCONTRADOS (${analysis.warnings.length}):`);
-        console.log('─'.repeat(80));
-        
+        logger.info(`\n⚠️  WARNINGS ENCONTRADOS (${analysis.warnings.length}):`);
+        logger.info('─'.repeat(80));
+
         // Agrupar warnings por tipo
         const warningTypes: Record<string, number> = {};
         analysis.warnings.forEach(w => {
@@ -235,11 +237,11 @@ function printAnalysis(analysis: LogAnalysis, logPath: string) {
             .sort((a, b) => b[1] - a[1])
             .slice(0, 10)
             .forEach(([type, count]) => {
-                console.log(`   ${type}: ${count.toLocaleString()}`);
+                logger.info(`   ${type}: ${count.toLocaleString()}`);
             });
     }
 
-    console.log('\n' + '='.repeat(80) + '\n');
+    logger.info('\n' + '='.repeat(80) + '\n');
 }
 
 // Ejecutar análisis
@@ -248,7 +250,7 @@ const logFileName = process.argv[2] || 'backend_20260116_145240.log';
 const logPath = path.join(process.cwd(), `logs/${logFileName}`);
 
 if (!fs.existsSync(logPath)) {
-    console.error(`❌ Archivo de log no encontrado: ${logPath}`);
+    logger.error(`❌ Archivo de log no encontrado: ${logPath}`);
     process.exit(1);
 }
 

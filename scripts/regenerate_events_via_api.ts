@@ -6,6 +6,7 @@
 import { PrismaClient } from '@prisma/client';
 import fetch from 'node-fetch';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 // Configuración
@@ -13,11 +14,11 @@ const API_BASE_URL = process.env.API_URL || 'http://localhost:9998';
 const API_TOKEN = process.env.API_TOKEN || ''; // Necesitarás un token válido
 
 async function regenerateEventsViaAPI(limit?: number) {
-    console.log('🔄 Regenerando eventos usando API...\n');
+    logger.info('🔄 Regenerando eventos usando API...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Obtener sesiones con eventos existentes
         let query = `
@@ -37,10 +38,10 @@ async function regenerateEventsViaAPI(limit?: number) {
             organizationId: string;
         }>>(query);
 
-        console.log(`📊 Sesiones encontradas: ${sessions.length}\n`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}\n`);
 
         if (sessions.length === 0) {
-            console.log('ℹ️ No hay sesiones con eventos para regenerar');
+            logger.info('ℹ️ No hay sesiones con eventos para regenerar');
             return;
         }
 
@@ -53,18 +54,18 @@ async function regenerateEventsViaAPI(limit?: number) {
             sessionsByOrg.get(session.organizationId)!.push(session.id);
         }
 
-        console.log(`📊 Organizaciones: ${sessionsByOrg.size}\n`);
+        logger.info(`📊 Organizaciones: ${sessionsByOrg.size}\n`);
 
         // Si no hay token, usar método directo con Prisma
         if (!API_TOKEN) {
-            console.log('⚠️ No hay API_TOKEN configurado, usando método directo...\n');
+            logger.info('⚠️ No hay API_TOKEN configurado, usando método directo...\n');
             await regenerateEventsDirect(sessions);
             return;
         }
 
         // Usar API (requiere token)
         for (const [orgId, sessionIds] of sessionsByOrg.entries()) {
-            console.log(`🔄 Procesando organización ${orgId} (${sessionIds.length} sesiones)...`);
+            logger.info(`🔄 Procesando organización ${orgId} (${sessionIds.length} sesiones)...`);
             
             for (let i = 0; i < sessionIds.length; i++) {
                 const sessionId = sessionIds[i];
@@ -83,18 +84,18 @@ async function regenerateEventsViaAPI(limit?: number) {
 
                     if (response.ok) {
                         const data = await response.json();
-                        console.log(`${progress} ✅ Sesión ${sessionId.substring(0, 8)}...: ${data.data?.eventosNuevos || 0} eventos`);
+                        logger.info(`${progress} ✅ Sesión ${sessionId.substring(0, 8)}...: ${data.data?.eventosNuevos || 0} eventos`);
                     } else {
-                        console.error(`${progress} ❌ Error en sesión ${sessionId}: ${response.statusText}`);
+                        logger.error(`${progress} ❌ Error en sesión ${sessionId}: ${response.statusText}`);
                     }
                 } catch (error: any) {
-                    console.error(`${progress} ❌ Error: ${error.message}`);
+                    logger.error(`${progress} ❌ Error: ${error.message}`);
                 }
             }
         }
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
         process.exit(0);
@@ -139,24 +140,24 @@ async function regenerateEventsDirect(sessions: Array<{ id: string; organization
                 frontalEvents += frontalCount;
 
                 if (resultado.guardados > 0) {
-                    console.log(`${progress} ✅ Sesión ${session.id.substring(0, 8)}...: ${resultado.guardados} eventos (${frontalCount} frontales)`);
+                    logger.info(`${progress} ✅ Sesión ${session.id.substring(0, 8)}...: ${resultado.guardados} eventos (${frontalCount} frontales)`);
                 }
 
                 processed++;
 
                 if (processed % 5 === 0) {
-                    console.log(`   Progreso: ${processed}/${sessions.length}`);
+                    logger.info(`   Progreso: ${processed}/${sessions.length}`);
                 }
 
             } catch (error: any) {
-                console.error(`${progress} ❌ Error: ${error.message}`);
+                logger.error(`${progress} ❌ Error: ${error.message}`);
             }
         }
 
-        console.log('\n📊 Resumen:');
-        console.log(`   Sesiones procesadas: ${processed}`);
-        console.log(`   Total eventos: ${totalEvents}`);
-        console.log(`   Eventos frontales: ${frontalEvents}`);
+        logger.info('\n📊 Resumen:');
+        logger.info(`   Sesiones procesadas: ${processed}`);
+        logger.info(`   Total eventos: ${totalEvents}`);
+        logger.info(`   Eventos frontales: ${frontalEvents}`);
 
     } finally {
         process.chdir(process.cwd().replace('/backend', ''));
@@ -168,4 +169,4 @@ const args = process.argv.slice(2);
 const limitArg = args.find(arg => arg.startsWith('--limit='));
 const limit = limitArg ? parseInt(limitArg.split('=')[1]) : undefined;
 
-regenerateEventsViaAPI(limit).catch(console.error);
+regenerateEventsViaAPI(limit).catch((err) => logger.error(err));

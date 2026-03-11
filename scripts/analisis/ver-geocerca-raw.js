@@ -3,6 +3,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verGeocercasRaw() {
@@ -12,14 +13,14 @@ async function verGeocercasRaw() {
         });
 
         for (const p of parques) {
-            console.log(`\n📍 ${p.name}`);
-            console.log('Geometry RAW:');
-            console.log(JSON.stringify(p.geometry, null, 2));
-            console.log('\n---');
+            logger.info(`\n📍 ${p.name}`);
+            logger.info('Geometry RAW:');
+            logger.info(JSON.stringify(p.geometry, null, 2));
+            logger.info('\n---');
         }
 
     } catch (error) {
-        console.error('Error:', error.message);
+        logger.error('Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

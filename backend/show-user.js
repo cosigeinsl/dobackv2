@@ -1,3 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function findUser() {
@@ -7,10 +9,10 @@ async function findUser() {
       where: { email: 'admin@cosigein.com' }
     });
     
-    console.log('User found:', user ? 'Yes' : 'No');
+    logger.info('User found:', user ? 'Yes' : 'No');
     
     if (user) {
-      console.log('User details:', {
+      logger.info('User details:', {
         id: user.id,
         email: user.email,
         name: user.name,
@@ -18,7 +20,7 @@ async function findUser() {
       });
     }
   } catch (error) {
-    console.error('Error:', error);
+    logger.error('Error:', error);
   } finally {
     await prisma.$disconnect();
   }

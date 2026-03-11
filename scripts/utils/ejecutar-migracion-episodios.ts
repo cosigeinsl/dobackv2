@@ -12,20 +12,21 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { fileURLToPath } from 'url';
 
+const { logger } = require('./logger');
 const prisma = new PrismaClient();
 
 async function executeMigration() {
-    console.log('\n🔄 Ejecutando migración: Add Episode Fields and DedupeKey\n');
+    logger.info('\n🔄 Ejecutando migración: Add Episode Fields and DedupeKey\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a la base de datos\n');
+        logger.info('✅ Conectado a la base de datos\n');
 
         // Ejecutar la migración paso a paso
-        console.log('📝 Ejecutando migración SQL...\n');
+        logger.info('📝 Ejecutando migración SQL...\n');
 
         // 1. Añadir campo dedupeKey si no existe
-        console.log('  1. Añadiendo campo dedupeKey...');
+        logger.info('  1. Añadiendo campo dedupeKey...');
         await prisma.$executeRawUnsafe(`
             DO $$ 
             BEGIN
@@ -44,10 +45,10 @@ async function executeMigration() {
                 END IF;
             END $$;
         `);
-        console.log('     ✅ Campo dedupeKey verificado\n');
+        logger.info('     ✅ Campo dedupeKey verificado\n');
 
         // 2. Eliminar constraint antiguo si existe
-        console.log('  2. Eliminando constraint antiguo...');
+        logger.info('  2. Eliminando constraint antiguo...');
         await prisma.$executeRawUnsafe(`
             DO $$ 
             BEGIN
@@ -66,10 +67,10 @@ async function executeMigration() {
                 END IF;
             END $$;
         `);
-        console.log('     ✅ Constraint antiguo verificado\n');
+        logger.info('     ✅ Constraint antiguo verificado\n');
 
         // 3. Crear índice en dedupeKey si no existe
-        console.log('  3. Creando índice en dedupeKey...');
+        logger.info('  3. Creando índice en dedupeKey...');
         await prisma.$executeRawUnsafe(`
             DO $$ 
             BEGIN
@@ -85,10 +86,10 @@ async function executeMigration() {
                 END IF;
             END $$;
         `);
-        console.log('     ✅ Índice verificado\n');
+        logger.info('     ✅ Índice verificado\n');
 
         // 4. Crear nuevo constraint con dedupeKey
-        console.log('  4. Creando nuevo constraint...');
+        logger.info('  4. Creando nuevo constraint...');
         await prisma.$executeRawUnsafe(`
             DO $$ 
             BEGIN
@@ -108,12 +109,12 @@ async function executeMigration() {
                 END IF;
             END $$;
         `);
-        console.log('     ✅ Constraint nuevo verificado\n');
+        logger.info('     ✅ Constraint nuevo verificado\n');
 
-        console.log('✅ Migración ejecutada exitosamente\n');
+        logger.info('✅ Migración ejecutada exitosamente\n');
 
         // Verificar que se aplicó correctamente
-        console.log('🔍 Verificando cambios...\n');
+        logger.info('🔍 Verificando cambios...\n');
 
         // Verificar campo dedupeKey
         const columnCheck = await prisma.$queryRaw<Array<{ column_name: string }>>`
@@ -124,9 +125,9 @@ async function executeMigration() {
         `;
 
         if (columnCheck.length > 0) {
-            console.log('✅ Campo dedupeKey existe');
+            logger.info('✅ Campo dedupeKey existe');
         } else {
-            console.log('❌ Campo dedupeKey NO existe');
+            logger.info('❌ Campo dedupeKey NO existe');
         }
 
         // Verificar constraint nuevo
@@ -138,9 +139,9 @@ async function executeMigration() {
         `;
 
         if (constraintCheck.length > 0) {
-            console.log(`✅ Constraint ${constraintCheck[0].constraint_name} existe (${constraintCheck[0].constraint_type})`);
+            logger.info(`✅ Constraint ${constraintCheck[0].constraint_name} existe (${constraintCheck[0].constraint_type})`);
         } else {
-            console.log('❌ Constraint unique_event_per_session_dedup NO existe');
+            logger.info('❌ Constraint unique_event_per_session_dedup NO existe');
         }
 
         // Verificar índice
@@ -152,9 +153,9 @@ async function executeMigration() {
         `;
 
         if (indexCheck.length > 0) {
-            console.log(`✅ Índice ${indexCheck[0].indexname} existe`);
+            logger.info(`✅ Índice ${indexCheck[0].indexname} existe`);
         } else {
-            console.log('❌ Índice idx_stability_events_dedupekey NO existe');
+            logger.info('❌ Índice idx_stability_events_dedupekey NO existe');
         }
 
         // Verificar constraint antiguo (debe estar eliminado)
@@ -166,17 +167,17 @@ async function executeMigration() {
         `;
 
         if (oldConstraintCheck.length === 0) {
-            console.log('✅ Constraint antiguo unique_event_per_session eliminado correctamente');
+            logger.info('✅ Constraint antiguo unique_event_per_session eliminado correctamente');
         } else {
-            console.log('⚠️  Constraint antiguo unique_event_per_session aún existe');
+            logger.info('⚠️  Constraint antiguo unique_event_per_session aún existe');
         }
 
-        console.log('\n✅ Migración completada y verificada\n');
+        logger.info('\n✅ Migración completada y verificada\n');
 
     } catch (error: any) {
-        console.error('\n❌ Error ejecutando migración:', error.message);
+        logger.error('\n❌ Error ejecutando migración:', error.message);
         if (error.code) {
-            console.error('Código de error:', error.code);
+            logger.error('Código de error:', error.code);
         }
         process.exit(1);
     } finally {

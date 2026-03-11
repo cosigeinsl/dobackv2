@@ -6,11 +6,12 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function resumenBBDD() {
-    console.log('\n📊 RESUMEN DE BASE DE DATOS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n📊 RESUMEN DE BASE DE DATOS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         // 1. Geocercas
@@ -19,11 +20,11 @@ async function resumenBBDD() {
         const geofencesPolygon = await prisma.geofence.count({ where: { type: 'POLYGON', enabled: true } });
         const geofencesCircle = await prisma.geofence.count({ where: { type: 'CIRCLE', enabled: true } });
         
-        console.log('🗺️  GEOCERCAS:');
-        console.log(`   Total: ${totalGeofences}`);
-        console.log(`   Habilitadas: ${geofencesHabilitadas}`);
-        console.log(`   POLYGON: ${geofencesPolygon}`);
-        console.log(`   CIRCLE: ${geofencesCircle}`);
+        logger.info('🗺️  GEOCERCAS:');
+        logger.info(`   Total: ${totalGeofences}`);
+        logger.info(`   Habilitadas: ${geofencesHabilitadas}`);
+        logger.info(`   POLYGON: ${geofencesPolygon}`);
+        logger.info(`   CIRCLE: ${geofencesCircle}`);
 
         // Verificar geometry_postgis
         const geofencesConPostgis = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -31,7 +32,7 @@ async function resumenBBDD() {
             FROM "Geofence"
             WHERE enabled = true AND geometry_postgis IS NOT NULL
         `;
-        console.log(`   Con geometry_postgis: ${geofencesConPostgis[0]?.count || 0}`);
+        logger.info(`   Con geometry_postgis: ${geofencesConPostgis[0]?.count || 0}`);
 
         // 2. Sesiones
         const totalSessions = await prisma.session.count();
@@ -42,9 +43,9 @@ async function resumenBBDD() {
                 }
             }
         });
-        console.log(`\n📦 SESIONES:`);
-        console.log(`   Total: ${totalSessions}`);
-        console.log(`   Últimos 7 días: ${sessionsRecientes}`);
+        logger.info(`\n📦 SESIONES:`);
+        logger.info(`   Total: ${totalSessions}`);
+        logger.info(`   Últimos 7 días: ${sessionsRecientes}`);
 
         // 3. Violaciones de velocidad
         const totalViolations = await prisma.speed_violations.count();
@@ -55,17 +56,17 @@ async function resumenBBDD() {
                 }
             }
         });
-        console.log(`\n🚗 VIOLACIONES DE VELOCIDAD:`);
-        console.log(`   Total: ${totalViolations}`);
-        console.log(`   Últimos 7 días: ${violationsRecientes}`);
+        logger.info(`\n🚗 VIOLACIONES DE VELOCIDAD:`);
+        logger.info(`   Total: ${totalViolations}`);
+        logger.info(`   Últimos 7 días: ${violationsRecientes}`);
 
         // 4. Eventos de geocerca
         const totalGeofenceEvents = await prisma.geofenceEvent.count();
-        console.log(`\n🎯 EVENTOS DE GEOCERCA:`);
-        console.log(`   Total: ${totalGeofenceEvents}`);
+        logger.info(`\n🎯 EVENTOS DE GEOCERCA:`);
+        logger.info(`   Total: ${totalGeofenceEvents}`);
 
         // 5. Verificar problemas conocidos
-        console.log(`\n🔍 VERIFICACIONES:`);
+        logger.info(`\n🔍 VERIFICACIONES:`);
         
         // Geocercas sin geometry_postgis pero con geometry JSON
         const geofencesSinPostgis = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -76,7 +77,7 @@ async function resumenBBDD() {
               AND geometry_postgis IS NULL
               AND geometry IS NOT NULL
         `;
-        console.log(`   Geocercas POLYGON sin geometry_postgis: ${geofencesSinPostgis[0]?.count || 0}`);
+        logger.info(`   Geocercas POLYGON sin geometry_postgis: ${geofencesSinPostgis[0]?.count || 0}`);
 
         // Geocercas con geometry JSON potencialmente problemático
         const geofencesConGeometry = await prisma.geofence.findMany({
@@ -93,12 +94,12 @@ async function resumenBBDD() {
         });
 
         if (geofencesConGeometry.length > 0) {
-            console.log(`\n   Muestra de geometry JSON (primeras 5):`);
+            logger.info(`\n   Muestra de geometry JSON (primeras 5):`);
             geofencesConGeometry.forEach((gf, idx) => {
                 const geom = typeof gf.geometry === 'string' 
                     ? JSON.parse(gf.geometry as string) 
                     : gf.geometry;
-                console.log(`     ${idx + 1}. ${gf.name}: tipo=${geom?.type}, coords=${geom?.coordinates?.length || 0} anillos`);
+                logger.info(`     ${idx + 1}. ${gf.name}: tipo=${geom?.type}, coords=${geom?.coordinates?.length || 0} anillos`);
             });
         }
 
@@ -113,13 +114,13 @@ async function resumenBBDD() {
                OR lat::text = 'NaN'
                OR lon::text = 'NaN'
         `;
-        console.log(`\n   Violaciones con coordenadas inválidas: ${violationsConCoordenadasInvalidas[0]?.count || 0}`);
+        logger.info(`\n   Violaciones con coordenadas inválidas: ${violationsConCoordenadasInvalidas[0]?.count || 0}`);
 
-        console.log('\n═══════════════════════════════════════════════════════════════\n');
-        console.log('✅ Revisión completada\n');
+        logger.info('\n═══════════════════════════════════════════════════════════════\n');
+        logger.info('✅ Revisión completada\n');
 
     } catch (error: any) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -128,6 +129,6 @@ async function resumenBBDD() {
 resumenBBDD()
     .then(() => process.exit(0))
     .catch((error) => {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
         process.exit(1);
     });

@@ -20,8 +20,6 @@ function getContextualTitle(pathname: string): string {
     if (pathname.includes('/training/admin/audit-log')) return 'Audit log';
     if (pathname.includes('/training/admin/exam-config')) return 'Config. examen';
     if (pathname.includes('/training/admin')) return 'Admin';
-    if (pathname.includes('/training/instructor/simulator/fire-rescue')) return 'Simulador incendio';
-    if (pathname.includes('/training/instructor/simulator/rollover')) return 'Simulación vuelco';
     return 'Training';
 }
 

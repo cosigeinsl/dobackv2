@@ -5,10 +5,11 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('🚀 Iniciando creación de datos de administración...\n');
+    logger.info('🚀 Iniciando creación de datos de administración...\n');
 
     // 1. Obtener o crear organización
     let organization = await prisma.organization.findFirst({
@@ -33,13 +34,13 @@ async function main() {
                 }
             }
         });
-        console.log('✅ Organización creada:', organization.name);
+        logger.info('✅ Organización creada:', organization.name);
     } else {
-        console.log('✅ Organización encontrada:', organization.name);
+        logger.info('✅ Organización encontrada:', organization.name);
     }
 
     // 2. Crear Parques de Bomberos
-    console.log('\n🏢 Creando parques de bomberos...');
+    logger.info('\n🏢 Creando parques de bomberos...');
     
     const parksData = [
         {
@@ -86,15 +87,15 @@ async function main() {
                 }
             });
             createdParks.push(park);
-            console.log(`  ✅ Parque creado: ${park.name}`);
+            logger.info(`  ✅ Parque creado: ${park.name}`);
         } else {
             createdParks.push(existing);
-            console.log(`  ℹ️  Parque ya existe: ${existing.name}`);
+            logger.info(`  ℹ️  Parque ya existe: ${existing.name}`);
         }
     }
 
     // 3. Crear Vehículos
-    console.log('\n🚗 Creando vehículos...');
+    logger.info('\n🚗 Creando vehículos...');
     
     const vehiclesData = [
         {
@@ -163,15 +164,15 @@ async function main() {
                 }
             });
             createdVehicles.push(vehicle);
-            console.log(`  ✅ Vehículo creado: ${vehicle.name} (${vehicle.licensePlate})`);
+            logger.info(`  ✅ Vehículo creado: ${vehicle.name} (${vehicle.licensePlate})`);
         } else {
             createdVehicles.push(existing);
-            console.log(`  ℹ️  Vehículo ya existe: ${existing.name}`);
+            logger.info(`  ℹ️  Vehículo ya existe: ${existing.name}`);
         }
     }
 
     // 4. Crear Geocercas (simular Radar.com)
-    console.log('\n🗺️  Creando geocercas...');
+    logger.info('\n🗺️  Creando geocercas...');
     
     const geofencesData = [
         {
@@ -258,15 +259,15 @@ async function main() {
                 }
             });
             createdGeofences.push(geofence);
-            console.log(`  ✅ Geocerca creada: ${geofence.name}`);
+            logger.info(`  ✅ Geocerca creada: ${geofence.name}`);
         } else {
             createdGeofences.push(existing);
-            console.log(`  ℹ️  Geocerca ya existe: ${existing.name}`);
+            logger.info(`  ℹ️  Geocerca ya existe: ${existing.name}`);
         }
     }
 
     // 5. Crear Zonas vinculadas a Parques
-    console.log('\n🌐 Creando zonas...');
+    logger.info('\n🌐 Creando zonas...');
     
     const zonesData = [
         {
@@ -327,24 +328,24 @@ async function main() {
                     organizationId: organization.id
                 }
             });
-            console.log(`  ✅ Zona creada: ${zone.name}`);
+            logger.info(`  ✅ Zona creada: ${zone.name}`);
         } else {
-            console.log(`  ℹ️  Zona ya existe: ${existing.name}`);
+            logger.info(`  ℹ️  Zona ya existe: ${existing.name}`);
         }
     }
 
     // Resumen final
-    console.log('\n📊 RESUMEN DE DATOS CREADOS:');
-    console.log(`  🏢 Parques: ${createdParks.length}`);
-    console.log(`  🚗 Vehículos: ${createdVehicles.length}`);
-    console.log(`  🗺️  Geocercas: ${createdGeofences.length}`);
-    console.log(`  🌐 Zonas: ${zonesData.length}`);
-    console.log('\n✅ Datos de administración inicializados correctamente\n');
+    logger.info('\n📊 RESUMEN DE DATOS CREADOS:');
+    logger.info(`  🏢 Parques: ${createdParks.length}`);
+    logger.info(`  🚗 Vehículos: ${createdVehicles.length}`);
+    logger.info(`  🗺️  Geocercas: ${createdGeofences.length}`);
+    logger.info(`  🌐 Zonas: ${zonesData.length}`);
+    logger.info('\n✅ Datos de administración inicializados correctamente\n');
 }
 
 main()
     .catch((error) => {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     })
     .finally(async () => {

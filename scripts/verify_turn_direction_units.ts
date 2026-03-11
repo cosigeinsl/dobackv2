@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 interface EventAnalysis {
@@ -21,12 +22,12 @@ interface EventAnalysis {
 }
 
 async function verifyUnits() {
-    console.log('🔍 Verificando unidades en stability_events...\n');
+    logger.info('🔍 Verificando unidades en stability_events...\n');
 
     try {
         // Conectar a BD
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // Query para analizar unidades
         const events = await prisma.$queryRaw<EventAnalysis[]>`
@@ -48,7 +49,7 @@ async function verifyUnits() {
         `;
 
         if (events.length === 0) {
-            console.log('⚠️ No se encontraron eventos con campo ax en details');
+            logger.info('⚠️ No se encontraron eventos con campo ax en details');
             return;
         }
 
@@ -63,10 +64,10 @@ async function verifyUnits() {
             stats[e.unidad_probable as keyof typeof stats]++;
         });
 
-        console.log('📊 Análisis de unidades:');
-        console.log(`   Probable mg: ${stats.probable_mg} (${((stats.probable_mg / events.length) * 100).toFixed(1)}%)`);
-        console.log(`   Probable m/s²: ${stats.probable_ms2} (${((stats.probable_ms2 / events.length) * 100).toFixed(1)}%)`);
-        console.log(`   Indeterminado: ${stats.indeterminado} (${((stats.indeterminado / events.length) * 100).toFixed(1)}%)\n`);
+        logger.info('📊 Análisis de unidades:');
+        logger.info(`   Probable mg: ${stats.probable_mg} (${((stats.probable_mg / events.length) * 100).toFixed(1)}%)`);
+        logger.info(`   Probable m/s²: ${stats.probable_ms2} (${((stats.probable_ms2 / events.length) * 100).toFixed(1)}%)`);
+        logger.info(`   Indeterminado: ${stats.indeterminado} (${((stats.indeterminado / events.length) * 100).toFixed(1)}%)\n`);
 
         // Análisis de valores
         const axValues = events
@@ -80,40 +81,40 @@ async function verifyUnits() {
             const avgAx = axValues.reduce((a, b) => a + b, 0) / axValues.length;
             const medianAx = axValues.sort((a, b) => a - b)[Math.floor(axValues.length / 2)];
 
-            console.log('📈 Estadísticas de ax:');
-            console.log(`   Mínimo: ${minAx.toFixed(2)}`);
-            console.log(`   Máximo: ${maxAx.toFixed(2)}`);
-            console.log(`   Promedio: ${avgAx.toFixed(2)}`);
-            console.log(`   Mediana: ${medianAx.toFixed(2)}\n`);
+            logger.info('📈 Estadísticas de ax:');
+            logger.info(`   Mínimo: ${minAx.toFixed(2)}`);
+            logger.info(`   Máximo: ${maxAx.toFixed(2)}`);
+            logger.info(`   Promedio: ${avgAx.toFixed(2)}`);
+            logger.info(`   Mediana: ${medianAx.toFixed(2)}\n`);
 
             // Determinar unidad más probable
             if (maxAx > 50) {
-                console.log('✅ CONCLUSIÓN: Los valores están en mg (mili-g)');
-                console.log('   → La migración 009 necesita convertir mg a m/s² (dividir por 100)\n');
+                logger.info('✅ CONCLUSIÓN: Los valores están en mg (mili-g)');
+                logger.info('   → La migración 009 necesita convertir mg a m/s² (dividir por 100)\n');
             } else if (maxAx <= 10) {
-                console.log('✅ CONCLUSIÓN: Los valores están en m/s²');
-                console.log('   → La migración 009 necesita usar umbrales en m/s² (0.5, 2.0)\n');
+                logger.info('✅ CONCLUSIÓN: Los valores están en m/s²');
+                logger.info('   → La migración 009 necesita usar umbrales en m/s² (0.5, 2.0)\n');
             } else {
-                console.log('⚠️ CONCLUSIÓN: No se puede determinar con certeza');
-                console.log('   → Revisar ejemplos individuales\n');
+                logger.info('⚠️ CONCLUSIÓN: No se puede determinar con certeza');
+                logger.info('   → Revisar ejemplos individuales\n');
             }
         }
 
         // Mostrar ejemplos
-        console.log('📋 Ejemplos (primeros 10):');
-        console.log('─'.repeat(100));
+        logger.info('📋 Ejemplos (primeros 10):');
+        logger.info('─'.repeat(100));
         events.slice(0, 10).forEach((e, idx) => {
-            console.log(`${idx + 1}. ID: ${e.id.substring(0, 8)}...`);
-            console.log(`   ax_details: ${e.ax_details?.toFixed(2) ?? 'N/A'}, unidad: ${e.unidad_probable}`);
-            console.log(`   lateral_accel: ${e.lateral_accel?.toFixed(2) ?? 'N/A'}`);
-            console.log(`   turn_direction: ${e.turn_direction ?? 'N/A'}`);
-            console.log('');
+            logger.info(`${idx + 1}. ID: ${e.id.substring(0, 8)}...`);
+            logger.info(`   ax_details: ${e.ax_details?.toFixed(2) ?? 'N/A'}, unidad: ${e.unidad_probable}`);
+            logger.info(`   lateral_accel: ${e.lateral_accel?.toFixed(2) ?? 'N/A'}`);
+            logger.info(`   turn_direction: ${e.turn_direction ?? 'N/A'}`);
+            logger.info('');
         });
 
         // Comparar lateral_accel vs ax_details
         const withBoth = events.filter(e => e.lateral_accel !== null && e.ax_details !== null);
         if (withBoth.length > 0) {
-            console.log('🔗 Comparación lateral_accel vs ax_details:');
+            logger.info('🔗 Comparación lateral_accel vs ax_details:');
             const differences = withBoth.map(e => ({
                 id: e.id,
                 lateral_accel: e.lateral_accel!,
@@ -123,26 +124,26 @@ async function verifyUnits() {
             }));
 
             const avgRatio = differences.reduce((sum, d) => sum + d.ratio, 0) / differences.length;
-            console.log(`   Promedio ratio (lateral_accel / ax_details): ${avgRatio.toFixed(3)}`);
+            logger.info(`   Promedio ratio (lateral_accel / ax_details): ${avgRatio.toFixed(3)}`);
 
             if (Math.abs(avgRatio - 0.01) < 0.001) {
-                console.log('   → lateral_accel está en m/s², ax_details está en mg (ratio ~0.01 = /100)\n');
+                logger.info('   → lateral_accel está en m/s², ax_details está en mg (ratio ~0.01 = /100)\n');
             } else if (Math.abs(avgRatio - 1.0) < 0.1) {
-                console.log('   → Ambos están en la misma unidad (ratio ~1.0)\n');
+                logger.info('   → Ambos están en la misma unidad (ratio ~1.0)\n');
             } else {
-                console.log(`   → Relación no estándar, necesita análisis adicional\n`);
+                logger.info(`   → Relación no estándar, necesita análisis adicional\n`);
             }
         }
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('✅ Desconectado de base de datos');
+        logger.info('✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
 // Ejecutar
-verifyUnits().catch(console.error);
+verifyUnits().catch(logger.error);

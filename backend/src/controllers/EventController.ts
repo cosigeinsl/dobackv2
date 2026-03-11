@@ -105,7 +105,7 @@ export class EventController {
     async getEvents(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { status, type, vehicleId } = req.query;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos sin organizationId');

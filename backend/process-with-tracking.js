@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -14,21 +15,21 @@ function writeLog(message, logFile = LOG_FILE) {
     const timestamp = new Date().toISOString();
     const logMessage = `[${timestamp}] ${message}\n`;
     fs.appendFileSync(logFile, logMessage);
-    console.log(message);
+    logger.info(message);
 }
 
 function writeErrorLog(error, context = '') {
     const timestamp = new Date().toISOString();
     const errorMessage = `[${timestamp}] ERROR ${context}: ${error.message}\nStack: ${error.stack}\n---\n`;
     fs.appendFileSync(ERROR_LOG_FILE, errorMessage);
-    console.error(`❌ ERROR ${context}:`, error.message);
+    logger.error(`❌ ERROR ${context}:`, error.message);
 }
 
 function writeProgressLog(message) {
     const timestamp = new Date().toISOString();
     const progressMessage = `[${timestamp}] ${message}\n`;
     fs.appendFileSync(PROGRESS_LOG_FILE, progressMessage);
-    console.log(`📊 ${message}`);
+    logger.info(`📊 ${message}`);
 }
 
 // Estadísticas globales

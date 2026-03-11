@@ -1,12 +1,14 @@
 import { PrismaClient } from '@prisma/client';
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 const router = Router();
 
 router.use(authenticate);
+router.use(requireOrg);
 
 router.get('/', async (req: Request, res: Response) => {
     try {

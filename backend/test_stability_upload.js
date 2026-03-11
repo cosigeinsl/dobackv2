@@ -1,5 +1,5 @@
+const { logger } = require('./scripts/utils/logger');
 const axios = require('axios');
-
 // Datos de prueba para estabilidad
 const testStabilityData = [
     {
@@ -59,7 +59,7 @@ const testRotativoData = [
 
 async function testStabilityUpload() {
     try {
-        console.log('🧪 Iniciando prueba de subida de datos de estabilidad...');
+        logger.info('🧪 Iniciando prueba de subida de datos de estabilidad...');
         
         // Crear datos de prueba con archivos simulados
         const testData = {
@@ -71,11 +71,11 @@ async function testStabilityUpload() {
             rotativoData: testRotativoData
         };
         
-        console.log('📤 Enviando datos de prueba...');
-        console.log('   - Datos de estabilidad:', testStabilityData.length, 'puntos');
-        console.log('   - Datos GPS:', testGpsData.length, 'puntos');
-        console.log('   - Datos CAN:', testCanData.length, 'puntos');
-        console.log('   - Datos rotativo:', testRotativoData.length, 'puntos');
+        logger.info('📤 Enviando datos de prueba...');
+        logger.info('   - Datos de estabilidad:', testStabilityData.length, 'puntos');
+        logger.info('   - Datos GPS:', testGpsData.length, 'puntos');
+        logger.info('   - Datos CAN:', testCanData.length, 'puntos');
+        logger.info('   - Datos rotativo:', testRotativoData.length, 'puntos');
         
         // Simular la petición POST
         const response = await axios.post('http://localhost:9998/api/sesion/upload', testData, {
@@ -86,16 +86,16 @@ async function testStabilityUpload() {
             timeout: 30000
         });
         
-        console.log('✅ Prueba exitosa!');
-        console.log('📊 Respuesta:', response.data);
+        logger.info('✅ Prueba exitosa!');
+        logger.info('📊 Respuesta:', response.data);
         
     } catch (error) {
-        console.error('❌ Error en la prueba:', error.message);
+        logger.error('❌ Error en la prueba:', error.message);
         
         if (error.response) {
-            console.error('📋 Detalles del error:');
-            console.error('   Status:', error.response.status);
-            console.error('   Data:', error.response.data);
+            logger.error('📋 Detalles del error:');
+            logger.error('   Status:', error.response.status);
+            logger.error('   Data:', error.response.data);
         }
     }
 }
@@ -103,7 +103,7 @@ async function testStabilityUpload() {
 // Función para probar datos incompletos (que deberían ser filtrados)
 async function testIncompleteData() {
     try {
-        console.log('\n🧪 Probando datos incompletos...');
+        logger.info('\n🧪 Probando datos incompletos...');
         
         const incompleteData = [
             {
@@ -126,9 +126,9 @@ async function testIncompleteData() {
             }
         ];
         
-        console.log('📤 Enviando datos incompletos...');
-        console.log('   - Primer punto: sin az');
-        console.log('   - Segundo punto: completo');
+        logger.info('📤 Enviando datos incompletos...');
+        logger.info('   - Primer punto: sin az');
+        logger.info('   - Segundo punto: completo');
         
         const testData = {
             vehicleId: 'test-vehicle-123',
@@ -147,28 +147,28 @@ async function testIncompleteData() {
             timeout: 30000
         });
         
-        console.log('✅ Prueba con datos incompletos exitosa!');
-        console.log('📊 Respuesta:', response.data);
+        logger.info('✅ Prueba con datos incompletos exitosa!');
+        logger.info('📊 Respuesta:', response.data);
         
     } catch (error) {
-        console.error('❌ Error en la prueba con datos incompletos:', error.message);
+        logger.error('❌ Error en la prueba con datos incompletos:', error.message);
         
         if (error.response) {
-            console.error('📋 Detalles del error:');
-            console.error('   Status:', error.response.status);
-            console.error('   Data:', error.response.data);
+            logger.error('📋 Detalles del error:');
+            logger.error('   Status:', error.response.status);
+            logger.error('   Data:', error.response.data);
         }
     }
 }
 
 // Ejecutar pruebas
 async function runTests() {
-    console.log('🚀 Iniciando pruebas de subida de datos...\n');
+    logger.info('🚀 Iniciando pruebas de subida de datos...\n');
     
     await testStabilityUpload();
     await testIncompleteData();
     
-    console.log('\n🏁 Pruebas completadas');
+    logger.info('\n🏁 Pruebas completadas');
 }
 
-runTests().catch(console.error); 
+runTests().catch((e) => logger.error(e)); 

@@ -8,6 +8,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -16,7 +17,7 @@ const SYSTEM_ORG_ID = '00000000-0000-0000-0000-000000000002';
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001';
 
 async function main() {
-    console.log('🌱 Iniciando seed de usuario system...');
+    logger.info('🌱 Iniciando seed de usuario system...');
 
     // 1. Crear organización SYSTEM si no existe
     const existingOrg = await prisma.organization.findUnique({
@@ -31,9 +32,9 @@ async function main() {
                 apiKey: 'SYSTEM_00000000_0000_0000_0000_000000000002' // API key fijo para sistema
             }
         });
-        console.log('✅ Organización SYSTEM creada');
+        logger.info('✅ Organización SYSTEM creada');
     } else {
-        console.log('ℹ️  Organización SYSTEM ya existe');
+        logger.info('ℹ️  Organización SYSTEM ya existe');
     }
 
     // 2. Crear usuario system si no existe
@@ -53,20 +54,20 @@ async function main() {
                 status: 'ACTIVE'
             }
         });
-        console.log('✅ Usuario system creado');
+        logger.info('✅ Usuario system creado');
     } else {
-        console.log('ℹ️  Usuario system ya existe');
+        logger.info('ℹ️  Usuario system ya existe');
     }
 
-    console.log('\n📊 Información del sistema:');
-    console.log(`   Organization ID: ${SYSTEM_ORG_ID}`);
-    console.log(`   User ID: ${SYSTEM_USER_ID}`);
-    console.log('\n✅ Seed completado exitosamente');
+    logger.info('\n📊 Información del sistema:');
+    logger.info(`   Organization ID: ${SYSTEM_ORG_ID}`);
+    logger.info(`   User ID: ${SYSTEM_USER_ID}`);
+    logger.info('\n✅ Seed completado exitosamente');
 }
 
 main()
     .catch((e) => {
-        console.error('❌ Error en seed:', e);
+        logger.error('❌ Error en seed:', e);
         process.exit(1);
     })
     .finally(async () => {

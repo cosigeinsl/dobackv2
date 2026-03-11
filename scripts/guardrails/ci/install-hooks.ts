@@ -8,6 +8,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../../utils/logger');
+
 function installPreCommitHook() {
   console.log('🔧 Installing guardrails pre-commit hook...\n');
   
@@ -16,7 +18,7 @@ function installPreCommitHook() {
   
   // Check if .git exists
   if (!fs.existsSync(path.join(process.cwd(), '.git'))) {
-    console.error('❌ Error: .git directory not found. Are you in a git repository?');
+    logger.error('❌ Error: .git directory not found. Are you in a git repository?');
     process.exit(1);
   }
   
@@ -46,7 +48,7 @@ function main() {
   try {
     installPreCommitHook();
   } catch (error: any) {
-    console.error('❌ Error installing hook:', error.message);
+    logger.error('❌ Error installing hook:', error.message);
     process.exit(1);
   }
 }

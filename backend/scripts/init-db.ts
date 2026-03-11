@@ -1,21 +1,21 @@
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function initializeDatabase() {
     try {
-        console.log('Starting database initialization...');
+        logger.info('Starting database initialization...');
 
         // Check if we already have data
         const existingUsers = await prisma.user.count();
         if (existingUsers > 0) {
-            console.log('Database already contains data. Skipping initialization.');
+            logger.info('Database already contains data. Skipping initialization.');
             return;
         }
 
         // Create test organization
-        console.log('Creating test organization...');
+        logger.info('Creating test organization...');
         const organization = await prisma.organization.create({
             data: {
                 name: 'Test Organization'
@@ -23,7 +23,7 @@ async function initializeDatabase() {
         });
 
         // Create admin user
-        console.log('Creating admin user...');
+        logger.info('Creating admin user...');
         const adminPassword = await bcrypt.hash('Admin123!', 10);
         const admin = await prisma.user.create({
             data: {
@@ -37,7 +37,7 @@ async function initializeDatabase() {
         });
 
         // Create test vehicle
-        console.log('Creating test vehicle...');
+        logger.info('Creating test vehicle...');
         const vehicle = await prisma.vehicle.create({
             data: {
                 name: 'Test Vehicle',
@@ -49,7 +49,7 @@ async function initializeDatabase() {
         });
 
         // Create test measurement
-        console.log('Creating test measurement...');
+        logger.info('Creating test measurement...');
         const measurement = await prisma.measurement.create({
             data: {
                 timestamp: new Date(),
@@ -76,7 +76,7 @@ async function initializeDatabase() {
         });
 
         // Create test event
-        console.log('Creating test event...');
+        logger.info('Creating test event...');
         const event = await prisma.event.create({
             data: {
                 type: 'STABILITY_WARNING',
@@ -95,12 +95,12 @@ async function initializeDatabase() {
             }
         });
 
-        console.log('Database initialization completed successfully!');
-        console.log('\nTest credentials:');
-        console.log('Email: admin@example.com');
-        console.log('Password: Admin123!');
+        logger.info('Database initialization completed successfully!');
+        logger.info('\nTest credentials:');
+        logger.info('Email: admin@example.com');
+        logger.info('Password: Admin123!');
     } catch (error) {
-        console.error('Error initializing database:', error);
+        logger.error('Error initializing database:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

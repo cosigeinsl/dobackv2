@@ -3,13 +3,14 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
 async function verificar() {
-  console.log('\n======================================');
-  console.log('VERIFICACIÓN DE POST-PROCESAMIENTO');
-  console.log('======================================\n');
+  logger.info('\n======================================');
+  logger.info('VERIFICACIÓN DE POST-PROCESAMIENTO');
+  logger.info('======================================\n');
 
   // 1. Vehículo
   const vehicle = await prisma.vehicle.findFirst({
@@ -17,11 +18,11 @@ async function verificar() {
   });
 
   if (!vehicle) {
-    console.log('❌ Vehículo no encontrado');
+    logger.info('❌ Vehículo no encontrado');
     return;
   }
 
-  console.log(`✅ Vehículo: ${vehicle.name}\n`);
+  logger.info(`✅ Vehículo: ${vehicle.name}\n`);
 
   // 2. Sesiones
   const sessions = await prisma.session.count({
@@ -30,7 +31,7 @@ async function verificar() {
       startTime: { gte: new Date('2025-09-30'), lt: new Date('2025-11-03') }
     }
   });
-  console.log(`📊 Sesiones: ${sessions}`);
+  logger.info(`📊 Sesiones: ${sessions}`);
 
   // 3. GPS
   const gps = await prisma.gpsMeasurement.count({
@@ -41,7 +42,7 @@ async function verificar() {
       }
     }
   });
-  console.log(`📍 Puntos GPS: ${gps}`);
+  logger.info(`📍 Puntos GPS: ${gps}`);
 
   // 4. Estabilidad
   const stability = await prisma.stabilityMeasurement.count({
@@ -52,7 +53,7 @@ async function verificar() {
       }
     }
   });
-  console.log(`📈 Mediciones estabilidad: ${stability}`);
+  logger.info(`📈 Mediciones estabilidad: ${stability}`);
 
   // 5. Segmentos operacionales
   const keys = await prisma.operationalKey.count({
@@ -63,7 +64,7 @@ async function verificar() {
       }
     }
   });
-  console.log(`🔑 Segmentos operacionales: ${keys}`);
+  logger.info(`🔑 Segmentos operacionales: ${keys}`);
 
   // 6. KPIs
   try {
@@ -74,9 +75,9 @@ async function verificar() {
         AND date >= '2025-09-30'::date
         AND date < '2025-11-03'::date
     `;
-    console.log(`📊 Días con KPIs: ${kpis[0]?.count || 0}`);
+    logger.info(`📊 Días con KPIs: ${kpis[0]?.count || 0}`);
   } catch {
-    console.log(`⚠️  KPIs: Tabla no existe`);
+    logger.info(`⚠️  KPIs: Tabla no existe`);
   }
 
   // 7. Geocercas
@@ -86,7 +87,7 @@ async function verificar() {
       timestamp: { gte: new Date('2025-09-30'), lt: new Date('2025-11-03') }
     }
   });
-  console.log(`🗺️  Eventos de geocercas: ${geofences}`);
+  logger.info(`🗺️  Eventos de geocercas: ${geofences}`);
 
   // 8. Violaciones
   try {
@@ -98,12 +99,12 @@ async function verificar() {
         AND s."startTime" >= '2025-09-30'::timestamp
         AND s."startTime" < '2025-11-03'::timestamp
     `;
-    console.log(`🚗 Violaciones de velocidad: ${violations[0]?.count || 0}`);
+    logger.info(`🚗 Violaciones de velocidad: ${violations[0]?.count || 0}`);
   } catch {
-    console.log(`⚠️  Violaciones: Tabla no existe`);
+    logger.info(`⚠️  Violaciones: Tabla no existe`);
   }
 
-  console.log('\n======================================\n');
+  logger.info('\n======================================\n');
   
   await prisma.$disconnect();
 }
@@ -111,7 +112,7 @@ async function verificar() {
 verificar()
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error('Error:', err);
+    logger.error('Error:', err);
     process.exit(1);
   });
 

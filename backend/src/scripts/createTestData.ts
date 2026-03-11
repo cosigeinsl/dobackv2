@@ -1,4 +1,5 @@
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 
 
@@ -39,13 +40,13 @@ async function createTestData() {
             }
         });
 
-        console.log('Vehículo y sesión de prueba creados:', {
+        logger.info('Vehículo y sesión de prueba creados:', {
             vehicleId: vehicle.id,
             sessionId: session.id
         });
         await prisma.$disconnect();
     } catch (error) {
-        console.error('Error creando datos de prueba:', error);
+        logger.error('Error creando datos de prueba:', error);
         await prisma.$disconnect();
         process.exit(1);
     }

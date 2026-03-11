@@ -5,16 +5,16 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function setUserAdmin() {
     try {
         const username = process.argv[2];
 
         if (!username) {
-            console.log('❌ Error: Debes proporcionar un nombre de usuario\n');
-            console.log('💡 Uso: ts-node backend/scripts/set-user-admin.ts <username>\n');
-            console.log('📋 Usuarios disponibles:');
+            logger.info('❌ Error: Debes proporcionar un nombre de usuario\n');
+            logger.info('💡 Uso: ts-node backend/scripts/set-user-admin.ts <username>\n');
+            logger.info('📋 Usuarios disponibles:');
             
             const users = await prisma.user.findMany({
                 select: {
@@ -27,13 +27,13 @@ async function setUserAdmin() {
             });
 
             users.forEach(user => {
-                console.log(`   - ${user.username} (${user.email}) - Rol actual: ${user.role}`);
+                logger.info(`   - ${user.username} (${user.email}) - Rol actual: ${user.role}`);
             });
 
             return;
         }
 
-        console.log(`🔍 Buscando usuario: ${username}...\n`);
+        logger.info(`🔍 Buscando usuario: ${username}...\n`);
 
         // Buscar el usuario
         const user = await prisma.user.findFirst({
@@ -46,8 +46,8 @@ async function setUserAdmin() {
         });
 
         if (!user) {
-            console.log(`❌ Usuario "${username}" no encontrado\n`);
-            console.log('📋 Usuarios disponibles:');
+            logger.info(`❌ Usuario "${username}" no encontrado\n`);
+            logger.info('📋 Usuarios disponibles:');
             
             const users = await prisma.user.findMany({
                 select: {
@@ -57,19 +57,19 @@ async function setUserAdmin() {
             });
 
             users.forEach(u => {
-                console.log(`   - ${u.username} (${u.email})`);
+                logger.info(`   - ${u.username} (${u.email})`);
             });
 
             return;
         }
 
-        console.log('✅ Usuario encontrado:');
-        console.log(`   Username: ${user.username}`);
-        console.log(`   Email: ${user.email}`);
-        console.log(`   Rol actual: ${user.role}\n`);
+        logger.info('✅ Usuario encontrado:');
+        logger.info(`   Username: ${user.username}`);
+        logger.info(`   Email: ${user.email}`);
+        logger.info(`   Rol actual: ${user.role}\n`);
 
         if (user.role === 'ADMIN') {
-            console.log('ℹ️  El usuario ya es ADMIN\n');
+            logger.info('ℹ️  El usuario ya es ADMIN\n');
             return;
         }
 
@@ -79,13 +79,13 @@ async function setUserAdmin() {
             data: { role: 'ADMIN' }
         });
 
-        console.log('✅ Usuario actualizado exitosamente!');
-        console.log(`   Rol anterior: ${user.role}`);
-        console.log(`   Rol nuevo: ${updatedUser.role}\n`);
-        console.log('🎉 Ahora puedes acceder a la sección de Gestión con este usuario\n');
+        logger.info('✅ Usuario actualizado exitosamente!');
+        logger.info(`   Rol anterior: ${user.role}`);
+        logger.info(`   Rol nuevo: ${updatedUser.role}\n`);
+        logger.info('🎉 Ahora puedes acceder a la sección de Gestión con este usuario\n');
 
     } catch (error) {
-        console.error('❌ Error actualizando usuario:', error);
+        logger.error('❌ Error actualizando usuario:', error);
     } finally {
         await prisma.$disconnect();
     }

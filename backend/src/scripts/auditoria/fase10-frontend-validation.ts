@@ -17,15 +17,10 @@
 import { readFileSync, readdirSync, statSync, writeFileSync, mkdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
-
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface CalculationFinding {
     file: string;
@@ -306,52 +301,52 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 10 - FRONTEND:');
-            console.log(`⚠️ NOTA: Esta auditoría valida que el frontend NO calcula, solo presenta`);
-            console.log(`Total archivos escaneados: ${report.summary.totalFilesScanned}`);
-            console.log(`Total cálculos encontrados: ${report.summary.totalCalculationsFound}`);
-            console.log(`❌ Cálculos NEGADOS: ${report.summary.negados}`);
-            console.log(`⚠️ Cálculos DUDOSOS: ${report.summary.dudosos}`);
-            console.log(`✅ Cálculos PERMITIDOS: ${report.summary.permitidos}`);
+            logger.info('\n📊 RESUMEN FASE 10 - FRONTEND:');
+            logger.info(`⚠️ NOTA: Esta auditoría valida que el frontend NO calcula, solo presenta`);
+            logger.info(`Total archivos escaneados: ${report.summary.totalFilesScanned}`);
+            logger.info(`Total cálculos encontrados: ${report.summary.totalCalculationsFound}`);
+            logger.info(`❌ Cálculos NEGADOS: ${report.summary.negados}`);
+            logger.warn(`⚠️ Cálculos DUDOSOS: ${report.summary.dudosos}`);
+            logger.info(`✅ Cálculos PERMITIDOS: ${report.summary.permitidos}`);
 
             if (report.summary.negados > 0) {
-                console.log(`\n❌ CÁLCULOS NEGADOS (deben eliminarse):`);
+                logger.error(`\n❌ CÁLCULOS NEGADOS (deben eliminarse):`);
                 report.calculations
                     .filter(c => c.type === 'NEGADO')
                     .slice(0, 10)
                     .forEach((calc, i) => {
-                        console.log(`${i + 1}. ${calc.file}:${calc.line}`);
-                        console.log(`   Código: ${calc.code}`);
-                        console.log(`   Razón: ${calc.reason}`);
-                        console.log(`   Acción: ${calc.action}`);
-                        console.log('');
+                        logger.error(`${i + 1}. ${calc.file}:${calc.line}`);
+                        logger.error(`   Código: ${calc.code}`);
+                        logger.error(`   Razón: ${calc.reason}`);
+                        logger.error(`   Acción: ${calc.action}`);
+                        logger.info('');
                     });
                 if (report.summary.negados > 10) {
-                    console.log(`... y ${report.summary.negados - 10} cálculos negados más`);
+                    logger.info(`... y ${report.summary.negados - 10} cálculos negados más`);
                 }
             }
 
             if (report.summary.dudosos > 0) {
-                console.log(`\n⚠️ CÁLCULOS DUDOSOS (revisar):`);
+                logger.warn(`\n⚠️ CÁLCULOS DUDOSOS (revisar):`);
                 report.calculations
                     .filter(c => c.type === 'DUDOSO')
                     .slice(0, 10)
                     .forEach((calc, i) => {
-                        console.log(`${i + 1}. ${calc.file}:${calc.line}`);
-                        console.log(`   Código: ${calc.code}`);
-                        console.log(`   Razón: ${calc.reason}`);
-                        console.log(`   Acción: ${calc.action}`);
-                        console.log('');
+                        logger.warn(`${i + 1}. ${calc.file}:${calc.line}`);
+                        logger.warn(`   Código: ${calc.code}`);
+                        logger.warn(`   Razón: ${calc.reason}`);
+                        logger.warn(`   Acción: ${calc.action}`);
+                        logger.info('');
                     });
                 if (report.summary.dudosos > 10) {
-                    console.log(`... y ${report.summary.dudosos - 10} cálculos dudosos más`);
+                    logger.info(`... y ${report.summary.dudosos - 10} cálculos dudosos más`);
                 }
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 10:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 10:', err);
             process.exit(1);
         });
 }

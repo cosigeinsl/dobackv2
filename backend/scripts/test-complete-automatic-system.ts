@@ -124,4 +124,4 @@ async function testCompleteAutomaticSystem() {
 }
 
 // Ejecutar la prueba
-testCompleteAutomaticSystem().catch(console.error);
+testCompleteAutomaticSystem().catch((e) => logger.error(e));

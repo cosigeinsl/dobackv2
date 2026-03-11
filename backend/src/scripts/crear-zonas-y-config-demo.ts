@@ -7,6 +7,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -16,7 +17,7 @@ async function main() {
         select: { id: true, name: true }
     });
     if (!demo) {
-        console.error('No se encontró organización demo.');
+        logger.error('No se encontró organización demo.');
         process.exit(1);
     }
 
@@ -44,7 +45,7 @@ async function main() {
     });
 
     if (parks.length < 2 || geofences.length < 2) {
-        console.log('Demo necesita al menos 2 parques y 2 geocercas (p01, p02). Parques:', parks.length, 'Geocercas:', geofences.length);
+        logger.info('Demo necesita al menos 2 parques y 2 geocercas (p01, p02). Parques:', parks.length, 'Geocercas:', geofences.length);
     } else {
         const zoneNames = ['Zona Parque 1', 'Zona Parque 2'];
         for (let i = 0; i < 2; i++) {
@@ -55,7 +56,7 @@ async function main() {
                 where: { organizationId: demo.id, name: zoneName }
             });
             if (existing) {
-                console.log('Zona ya existe:', zoneName);
+                logger.info('Zona ya existe:', zoneName);
                 continue;
             }
             const zone = await prisma.zone.create({
@@ -73,7 +74,7 @@ async function main() {
                 SET geometry_postgis = (SELECT geometry_postgis FROM "Geofence" WHERE id::text = ${gf.id})
                 WHERE id::text = ${zone.id}
             `;
-            console.log('Zona creada:', zoneName, '(parque', park.name + ')');
+            logger.info('Zona creada:', zoneName, '(parque', park.name + ')');
         }
     }
 
@@ -82,7 +83,7 @@ async function main() {
         where: { organizationId: demo.id }
     });
     if (existingConfig) {
-        console.log('OrganizationConfig de demo ya existe.');
+        logger.info('OrganizationConfig de demo ya existe.');
     } else {
         const defaults = {
             reportSchedule: 'MONTHLY' as const,
@@ -112,7 +113,7 @@ async function main() {
                         updatedAt: new Date()
                     }
                 });
-                console.log('OrganizationConfig creado para demo (copiado de CMadrid).');
+                logger.info('OrganizationConfig creado para demo (copiado de CMadrid).');
             } else {
                 await prisma.organizationConfig.create({
                     data: {
@@ -120,7 +121,7 @@ async function main() {
                         ...defaults
                     }
                 });
-                console.log('OrganizationConfig creado para demo (valores por defecto).');
+                logger.info('OrganizationConfig creado para demo (valores por defecto).');
             }
         } else {
             await prisma.organizationConfig.create({
@@ -129,16 +130,16 @@ async function main() {
                     ...defaults
                 }
             });
-            console.log('OrganizationConfig creado para demo (valores por defecto).');
+            logger.info('OrganizationConfig creado para demo (valores por defecto).');
         }
     }
 
-    console.log('\nListo.');
+    logger.info('\nListo.');
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

@@ -1,22 +1,19 @@
 import { prisma } from '../lib/prisma';
-
-
+import { logger } from '../utils/logger';
 
 async function main() {
-    
-
     try {
         await prisma.$connect();
-        console.log('✅ Conexión exitosa a la base de datos');
+        logger.info('✅ Conexión exitosa a la base de datos');
 
         const orgsCount = await prisma.organization.count();
-        console.log(`📊 Número de organizaciones: ${orgsCount}`);
+        logger.info(`📊 Número de organizaciones: ${orgsCount}`);
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();
-        console.log('👋 Desconexión exitosa');
+        logger.info('👋 Desconexión exitosa');
     }
 }
 

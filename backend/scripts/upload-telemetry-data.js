@@ -1,10 +1,10 @@
 const { PrismaClient } = require('@prisma/client');
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function uploadTelemetryData() {
     try {
-        console.log('🚒 Subiendo datos de telemetría para Bomberos Madrid...');
+        logger.info('🚒 Subiendo datos de telemetría para Bomberos Madrid...');
 
         // Obtener vehículos de bomberos
         const vehicles = await prisma.vehicle.findMany({
@@ -12,11 +12,11 @@ async function uploadTelemetryData() {
         });
 
         if (vehicles.length === 0) {
-            console.log('❌ No se encontraron vehículos de Bomberos Madrid');
+            logger.info('❌ No se encontraron vehículos de Bomberos Madrid');
             return;
         }
 
-        console.log(`✅ Encontrados ${vehicles.length} vehículos de bomberos`);
+        logger.info(`✅ Encontrados ${vehicles.length} vehículos de bomberos`);
 
         // Generar datos de telemetría para cada vehículo
         const telemetryData = [];
@@ -117,7 +117,7 @@ async function uploadTelemetryData() {
             }
         }
 
-        console.log(`📊 Generando ${telemetryData.length} sesiones de telemetría...`);
+        logger.info(`📊 Generando ${telemetryData.length} sesiones de telemetría...`);
 
         // Insertar datos de telemetría
         for (const data of telemetryData) {
@@ -170,9 +170,9 @@ async function uploadTelemetryData() {
                     });
                 }
 
-                console.log(`✅ Sesión de telemetría creada: ${data.id} (${data.type})`);
+                logger.info(`✅ Sesión de telemetría creada: ${data.id} (${data.type})`);
             } catch (error) {
-                console.error(`❌ Error creando sesión ${data.id}:`, error.message);
+                logger.error(`❌ Error creando sesión ${data.id}:`, error.message);
             }
         }
 
@@ -193,21 +193,21 @@ async function uploadTelemetryData() {
             }
         };
 
-        console.log('\n🎉 Datos de telemetría subidos exitosamente!\n');
-        console.log('📋 Resumen:');
-        console.log(`- Total de sesiones: ${summary.totalSessions}`);
-        console.log(`- Vehículos: ${summary.vehicles}`);
-        console.log(`- Rango de fechas: ${summary.dateRange.from.toDateString()} - ${summary.dateRange.to.toDateString()}`);
-        console.log(`- Distancia total: ${summary.metrics.totalDistance.toFixed(2)} km`);
-        console.log(`- Velocidad promedio: ${summary.metrics.avgSpeed.toFixed(2)} km/h`);
-        console.log(`- Velocidad máxima: ${summary.metrics.maxSpeed.toFixed(2)} km/h`);
-        console.log(`- Total de eventos: ${summary.metrics.totalEvents}`);
-        console.log(`- Puntos GPS: ${summary.metrics.totalGpsPoints}`);
-        console.log('\n✅ Script completado exitosamente');
+        logger.info('\n🎉 Datos de telemetría subidos exitosamente!\n');
+        logger.info('📋 Resumen:');
+        logger.info(`- Total de sesiones: ${summary.totalSessions}`);
+        logger.info(`- Vehículos: ${summary.vehicles}`);
+        logger.info(`- Rango de fechas: ${summary.dateRange.from.toDateString()} - ${summary.dateRange.to.toDateString()}`);
+        logger.info(`- Distancia total: ${summary.metrics.totalDistance.toFixed(2)} km`);
+        logger.info(`- Velocidad promedio: ${summary.metrics.avgSpeed.toFixed(2)} km/h`);
+        logger.info(`- Velocidad máxima: ${summary.metrics.maxSpeed.toFixed(2)} km/h`);
+        logger.info(`- Total de eventos: ${summary.metrics.totalEvents}`);
+        logger.info(`- Puntos GPS: ${summary.metrics.totalGpsPoints}`);
+        logger.info('\n✅ Script completado exitosamente');
 
     } catch (error) {
-        console.error('❌ Error subiendo datos de telemetría:', error);
-        console.error('❌ Script falló:', error);
+        logger.error('❌ Error subiendo datos de telemetría:', error);
+        logger.error('❌ Script falló:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

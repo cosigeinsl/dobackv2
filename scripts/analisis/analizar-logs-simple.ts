@@ -6,6 +6,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface Stats {
     correlaciones: number;
     gpsStartLate: number;
@@ -88,7 +90,7 @@ async function main() {
         .reverse()
         .slice(0, 5);
 
-    console.log('📊 Analizando logs del backend...\n');
+    logger.info('📊 Analizando logs del backend...\n');
 
     const totalStats: Stats = {
         correlaciones: 0,
@@ -106,7 +108,7 @@ async function main() {
     for (const archivo of archivos) {
         const ruta = path.join(logsDir, archivo);
         try {
-            console.log(`📄 Analizando ${archivo}...`);
+            logger.info(`📄 Analizando ${archivo}...`);
             const stats = analizarLog(ruta);
             totalStats.correlaciones += stats.correlaciones;
             totalStats.gpsStartLate += stats.gpsStartLate;
@@ -119,7 +121,7 @@ async function main() {
             totalStats.eventosGuardados += stats.eventosGuardados;
             totalStats.sesiones += stats.sesiones;
         } catch (error: any) {
-            console.error(`❌ Error: ${error.message}`);
+            logger.error(`❌ Error: ${error.message}`);
         }
     }
 
@@ -136,51 +138,51 @@ async function main() {
         };
     };
 
-    console.log('\n' + '='.repeat(80));
-    console.log('📊 REPORTE DE ESTADÍSTICAS - LOGS BACKEND');
-    console.log('='.repeat(80) + '\n');
+    logger.info('\n' + '='.repeat(80));
+    logger.info('📊 REPORTE DE ESTADÍSTICAS - LOGS BACKEND');
+    logger.info('='.repeat(80) + '\n');
 
-    console.log('🔗 CORRELACIÓN GPS:');
-    console.log(`   Total correlaciones: ${totalStats.correlaciones}`);
-    console.log(`   ✅ Normal: ${totalStats.normal}`);
-    console.log(`   🟡 GPS empieza tarde: ${totalStats.gpsStartLate} (${totalStats.correlaciones > 0 ? ((totalStats.gpsStartLate / totalStats.correlaciones) * 100).toFixed(1) : 0}%)\n`);
+    logger.info('🔗 CORRELACIÓN GPS:');
+    logger.info(`   Total correlaciones: ${totalStats.correlaciones}`);
+    logger.info(`   ✅ Normal: ${totalStats.normal}`);
+    logger.info(`   🟡 GPS empieza tarde: ${totalStats.gpsStartLate} (${totalStats.correlaciones > 0 ? ((totalStats.gpsStartLate / totalStats.correlaciones) * 100).toFixed(1) : 0}%)\n`);
 
     if (totalStats.ratiosVentana.length > 0) {
         const rv = calcStats(totalStats.ratiosVentana);
-        console.log(`   Ratio Ventana (global):`);
-        console.log(`     Media: ${(rv.mean * 100).toFixed(1)}% | Mediana: ${(rv.median * 100).toFixed(1)}%`);
-        console.log(`     Rango: ${(rv.min * 100).toFixed(1)}% - ${(rv.max * 100).toFixed(1)}% | P90: ${(rv.p90 * 100).toFixed(1)}%\n`);
+        logger.info(`   Ratio Ventana (global):`);
+        logger.info(`     Media: ${(rv.mean * 100).toFixed(1)}% | Mediana: ${(rv.median * 100).toFixed(1)}%`);
+        logger.info(`     Rango: ${(rv.min * 100).toFixed(1)}% - ${(rv.max * 100).toFixed(1)}% | P90: ${(rv.p90 * 100).toFixed(1)}%\n`);
     }
 
     if (totalStats.ratiosSolape.length > 0) {
         const rs = calcStats(totalStats.ratiosSolape);
-        console.log(`   Ratio Ventana (en solape):`);
-        console.log(`     Media: ${(rs.mean * 100).toFixed(1)}% | Mediana: ${(rs.median * 100).toFixed(1)}%`);
-        console.log(`     Rango: ${(rs.min * 100).toFixed(1)}% - ${(rs.max * 100).toFixed(1)}% | P90: ${(rs.p90 * 100).toFixed(1)}%\n`);
+        logger.info(`   Ratio Ventana (en solape):`);
+        logger.info(`     Media: ${(rs.mean * 100).toFixed(1)}% | Mediana: ${(rs.median * 100).toFixed(1)}%`);
+        logger.info(`     Rango: ${(rs.min * 100).toFixed(1)}% - ${(rs.max * 100).toFixed(1)}% | P90: ${(rs.p90 * 100).toFixed(1)}%\n`);
     }
 
     if (totalStats.gapsLeading.length > 0) {
         const gl = calcStats(totalStats.gapsLeading);
-        console.log(`   Gaps de arranque (leading gaps):`);
-        console.log(`     Media: ${gl.mean.toFixed(1)}s (${(gl.mean / 60).toFixed(1)} min)`);
-        console.log(`     Mediana: ${gl.median.toFixed(1)}s (${(gl.median / 60).toFixed(1)} min)`);
-        console.log(`     P90: ${gl.p90.toFixed(1)}s (${(gl.p90 / 60).toFixed(1)} min)`);
-        console.log(`     Rango: ${gl.min.toFixed(1)}s - ${gl.max.toFixed(1)}s\n`);
+        logger.info(`   Gaps de arranque (leading gaps):`);
+        logger.info(`     Media: ${gl.mean.toFixed(1)}s (${(gl.mean / 60).toFixed(1)} min)`);
+        logger.info(`     Mediana: ${gl.median.toFixed(1)}s (${(gl.median / 60).toFixed(1)} min)`);
+        logger.info(`     P90: ${gl.p90.toFixed(1)}s (${(gl.p90 / 60).toFixed(1)} min)`);
+        logger.info(`     Rango: ${gl.min.toFixed(1)}s - ${gl.max.toFixed(1)}s\n`);
     }
 
-    console.log('⚙️ COMPENSACIÓN DE OFFSET:');
-    console.log(`   Offsets aplicados: ${totalStats.offsetsAplicados}`);
-    console.log(`   Offsets bloqueados (gap de arranque): ${totalStats.offsetsBloqueados}\n`);
+    logger.info('⚙️ COMPENSACIÓN DE OFFSET:');
+    logger.info(`   Offsets aplicados: ${totalStats.offsetsAplicados}`);
+    logger.info(`   Offsets bloqueados (gap de arranque): ${totalStats.offsetsBloqueados}\n`);
 
-    console.log('🎯 EVENTOS:');
-    console.log(`   Total guardados: ${totalStats.eventosGuardados}`);
-    console.log(`   Sesiones procesadas: ${totalStats.sesiones}`);
+    logger.info('🎯 EVENTOS:');
+    logger.info(`   Total guardados: ${totalStats.eventosGuardados}`);
+    logger.info(`   Sesiones procesadas: ${totalStats.sesiones}`);
     if (totalStats.sesiones > 0) {
-        console.log(`   Promedio por sesión: ${(totalStats.eventosGuardados / totalStats.sesiones).toFixed(2)} eventos\n`);
+        logger.info(`   Promedio por sesión: ${(totalStats.eventosGuardados / totalStats.sesiones).toFixed(2)} eventos\n`);
     }
 
-    console.log('='.repeat(80));
-    console.log('✅ Análisis completado\n');
+    logger.info('='.repeat(80));
+    logger.info('✅ Análisis completado\n');
 }
 
-main().catch(console.error);
+main().catch(logger.error);

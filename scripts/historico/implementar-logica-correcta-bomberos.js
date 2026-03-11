@@ -7,6 +7,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Función para detectar si un punto está dentro de un polígono (Ray Casting)
@@ -29,8 +30,8 @@ function puntoEnPoligono(punto, poligono) {
 }
 
 async function analizarConLogicaCorrecta() {
-    console.log('\n🚒 ANÁLISIS CON LÓGICA CORRECTA DE BOMBEROS\n');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🚒 ANÁLISIS CON LÓGICA CORRECTA DE BOMBEROS\n');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     try {
         // 1. Cargar geocercas de parques
@@ -38,10 +39,10 @@ async function analizarConLogicaCorrecta() {
             where: { type: 'PARK' }
         });
 
-        console.log(`📍 Geocercas de parques cargadas: ${parques.length}\n`);
+        logger.info(`📍 Geocercas de parques cargadas: ${parques.length}\n`);
 
         if (parques.length === 0) {
-            console.log('❌ SIN GEOCERCAS NO SE PUEDE APLICAR LA LÓGICA\n');
+            logger.info('❌ SIN GEOCERCAS NO SE PUEDE APLICAR LA LÓGICA\n');
             return;
         }
 
@@ -79,17 +80,17 @@ async function analizarConLogicaCorrecta() {
         });
 
         if (!sesion) {
-            console.log('❌ No se encontró sesión con GPS y Rotativo\n');
+            logger.info('❌ No se encontró sesión con GPS y Rotativo\n');
             return;
         }
 
-        console.log(`🚗 Vehículo: ${sesion.Vehicle.name}`);
-        console.log(`📅 Fecha: ${sesion.startTime.toISOString().split('T')[0]}`);
-        console.log(`📊 Puntos GPS: ${sesion.GpsMeasurement.length}`);
-        console.log(`📊 Mediciones Rotativo: ${sesion.RotativoMeasurement.length}\n`);
+        logger.info(`🚗 Vehículo: ${sesion.Vehicle.name}`);
+        logger.info(`📅 Fecha: ${sesion.startTime.toISOString().split('T')[0]}`);
+        logger.info(`📊 Puntos GPS: ${sesion.GpsMeasurement.length}`);
+        logger.info(`📊 Mediciones Rotativo: ${sesion.RotativoMeasurement.length}\n`);
 
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log('ANÁLISIS PASO A PASO:\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info('ANÁLISIS PASO A PASO:\n');
 
         // 3. Crear mapa de estados de rotativo por timestamp
         const rotativoMap = new Map();
@@ -135,10 +136,10 @@ async function analizarConLogicaCorrecta() {
             if (dentroPrev !== null) {
                 if (dentroPrev && !dentroParque) {
                     salidas++;
-                    console.log(`🚨 SALIDA #${salidas} detectada en ${current.timestamp.toISOString().split('T')[1].substring(0,8)}`);
+                    logger.info(`🚨 SALIDA #${salidas} detectada en ${current.timestamp.toISOString().split('T')[1].substring(0,8)}`);
                 } else if (!dentroPrev && dentroParque) {
                     regresos++;
-                    console.log(`🏠 REGRESO #${regresos} detectado en ${current.timestamp.toISOString().split('T')[1].substring(0,8)}`);
+                    logger.info(`🏠 REGRESO #${regresos} detectado en ${current.timestamp.toISOString().split('T')[1].substring(0,8)}`);
                 }
             }
             dentroPrev = dentroParque;
@@ -182,34 +183,34 @@ async function analizarConLogicaCorrecta() {
         }
 
         // 5. Mostrar resultados
-        console.log('\n═══════════════════════════════════════════════════════════\n');
-        console.log('📊 RESULTADOS CON LÓGICA CORRECTA:\n');
+        logger.info('\n═══════════════════════════════════════════════════════════\n');
+        logger.info('📊 RESULTADOS CON LÓGICA CORRECTA:\n');
 
-        console.log(`🏠 Tiempo EN PARQUE: ${Math.floor(tiempoEnParque/60)} minutos`);
-        console.log(`🚨 Tiempo FUERA DE PARQUE: ${Math.floor(tiempoFueraParque/60)} minutos\n`);
+        logger.info(`🏠 Tiempo EN PARQUE: ${Math.floor(tiempoEnParque/60)} minutos`);
+        logger.info(`🚨 Tiempo FUERA DE PARQUE: ${Math.floor(tiempoFueraParque/60)} minutos\n`);
 
-        console.log(`   Desglose fuera de parque:`);
-        console.log(`   🚒 Clave 2 (Salida con rotativo): ${Math.floor(tiempoClave2/60)} minutos`);
-        console.log(`   🔥 Clave 5 (En siniestro): ${Math.floor(tiempoClave5/60)} minutos`);
-        console.log(`   🔙 Retorno (sin rotativo): ${Math.floor(tiempoRetorno/60)} minutos\n`);
+        logger.info(`   Desglose fuera de parque:`);
+        logger.info(`   🚒 Clave 2 (Salida con rotativo): ${Math.floor(tiempoClave2/60)} minutos`);
+        logger.info(`   🔥 Clave 5 (En siniestro): ${Math.floor(tiempoClave5/60)} minutos`);
+        logger.info(`   🔙 Retorno (sin rotativo): ${Math.floor(tiempoRetorno/60)} minutos\n`);
 
-        console.log(`📈 Salidas detectadas: ${salidas}`);
-        console.log(`📈 Regresos detectados: ${regresos}\n`);
+        logger.info(`📈 Salidas detectadas: ${salidas}`);
+        logger.info(`📈 Regresos detectados: ${regresos}\n`);
 
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         // NOTA sobre interpretación correcta
-        console.log('✅ LÓGICA CORRECTA APLICADA:\n');
-        console.log('   Estado 0 del ROTATIVO = ON (emergencia)');
-        console.log('   Estado 1 del ROTATIVO = OFF (normal)\n');
-        console.log('   Esta interpretación se confirmó correlacionando');
-        console.log('   estados ROTATIVO con velocidades GPS:\n');
-        console.log('   - Estado 0: velocidad promedio 31.8 km/h (72% en movimiento)');
-        console.log('   - Estado 1: velocidad promedio 21.4 km/h (77% parado)\n');
+        logger.info('✅ LÓGICA CORRECTA APLICADA:\n');
+        logger.info('   Estado 0 del ROTATIVO = ON (emergencia)');
+        logger.info('   Estado 1 del ROTATIVO = OFF (normal)\n');
+        logger.info('   Esta interpretación se confirmó correlacionando');
+        logger.info('   estados ROTATIVO con velocidades GPS:\n');
+        logger.info('   - Estado 0: velocidad promedio 31.8 km/h (72% en movimiento)');
+        logger.info('   - Estado 1: velocidad promedio 21.4 km/h (77% parado)\n');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('❌ Error:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

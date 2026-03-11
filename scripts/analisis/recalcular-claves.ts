@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface GpsRecord {
     timestamp: Date;
     latitude: number;
@@ -421,11 +423,11 @@ function summarizeByClave(samples: ClassifiedSample[]): void {
         lastGeofence = sample.geofence;
     }
 
-    console.log('Resumen por clave (recalculado desde archivos brutos)');
-    console.log('----------------------------------------------------');
+    logger.info('Resumen por clave (recalculado desde archivos brutos)');
+    logger.info('----------------------------------------------------');
     (Object.keys(totals) as ClaveType[]).forEach((clave) => {
         const entry = totals[clave];
-        console.log(
+        logger.info(
             `${clave.padEnd(14)} · muestras=${entry.samples.toLocaleString('es-ES').padStart(8)} · distancia=${entry.distanceKm.toFixed(
                 3
             ).padStart(9)} km · duración≈${(entry.durationSec / 3600).toFixed(2)} h`
@@ -436,7 +438,7 @@ function summarizeByClave(samples: ClassifiedSample[]): void {
 function main(): void {
     const vehicleId = process.argv[2];
     if (!vehicleId) {
-        console.error('Uso: npx ts-node scripts/analisis/recalcular-claves.ts <VEHICULO>');
+        logger.error('Uso: npx ts-node scripts/analisis/recalcular-claves.ts <VEHICULO>');
         process.exit(1);
     }
 
@@ -447,7 +449,7 @@ function main(): void {
     const gpsRecords: GpsRecord[] = [];
     const rotRecords: RotativoRecord[] = [];
 
-    console.log(`📂 Cargando archivos de ${vehicleId}...`);
+    logger.info(`📂 Cargando archivos de ${vehicleId}...`);
     for (const fileName of gpsFiles.sort()) {
         const filePath = path.join(gpsDir, fileName);
         const parsed = parseGpsFile(filePath);
@@ -460,8 +462,8 @@ function main(): void {
         rotRecords.push(...parsed);
     }
 
-    console.log(`  GPS: ${gpsRecords.length.toLocaleString('es-ES')} registros`);
-    console.log(`  Rotativo: ${rotRecords.length.toLocaleString('es-ES')} registros`);
+    logger.info(`  GPS: ${gpsRecords.length.toLocaleString('es-ES')} registros`);
+    logger.info(`  Rotativo: ${rotRecords.length.toLocaleString('es-ES')} registros`);
 
     const classified = integrateData(gpsRecords, rotRecords);
     summarizeByClave(classified);
@@ -491,7 +493,7 @@ function main(): void {
         ),
         'utf8'
     );
-    console.log(`📄 Detalle guardado en ${outputPath}`);
+    logger.info(`📄 Detalle guardado en ${outputPath}`);
 }
 
 main();

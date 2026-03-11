@@ -2,12 +2,14 @@ import { Router } from 'express';
 import upload from '../config/multer';
 import { TelemetryController } from '../controllers/TelemetryController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const telemetryController = new TelemetryController();
 
-// Aplicar middleware de autenticación a todas las rutas
+// Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Obtener sesiones de telemetría por vehículo
 router.get('/:vehicleId/sessions', telemetryController.getVehicleSessions);

@@ -238,10 +238,11 @@ function detectarManiobraBrusca(measurement: any, gxAnterior?: number): EventoDe
 
 **Descripción**: Terreno irregular o vibraciones intensas
 
-**Condición** (analiza últimos 5 puntos):
+**Condición** (EventDetectorWithGPS, umbral corregido 2026-03):
 ```
-maxVariacionGz > 50°/s AND picosGx ≥ 3 (donde |gx| > 20°/s) AND SI < 50%
+|gz| > 50 °/s AND SI < 50%
 ```
+Nota: gz en °/s (parser divide por 100). Legacy eventDetector usa maxVariacionGz > 50°/s en ventana de 5 puntos.
 
 **Severidad**: 🟡 LEVE (siempre)
 

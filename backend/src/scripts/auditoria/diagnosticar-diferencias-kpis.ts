@@ -8,9 +8,7 @@
  */
 
 import { prisma } from '../../lib/prisma';
-import { createLogger } from '../../utils/logger';
-
-const logger = createLogger('DiagnosticoDiferenciasKPIs');
+import { logger } from '../../utils/logger';
 
 async function main() {
     const vehicleIdentifier = 'DOBACK028';
@@ -282,5 +280,5 @@ async function main() {
     }
 }
 
-main().catch(console.error);
+main().catch((err) => logger.error(err));
 

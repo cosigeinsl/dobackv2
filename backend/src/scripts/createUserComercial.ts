@@ -9,6 +9,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -23,8 +24,7 @@ async function main() {
     });
 
     if (existing) {
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Usuario "comercial" ya existe:', existing.id);
+        logger.info('Usuario "comercial" ya existe', { id: existing.id });
         return;
     }
 
@@ -35,8 +35,7 @@ async function main() {
 
     if (firstOrg) {
         organizationId = firstOrg.id;
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Usando organización existente:', firstOrg.name, firstOrg.id);
+        logger.info('Usando organización existente:', firstOrg.name, firstOrg.id);
     } else {
         const org = await prisma.organization.create({
             data: {
@@ -46,8 +45,7 @@ async function main() {
             }
         });
         organizationId = org.id;
-        // eslint-disable-next-line no-console -- script CLI
-        console.log('Organización creada:', org.name, org.id);
+        logger.info('Organización creada:', org.name, org.id);
     }
 
     const hashedPassword = await bcrypt.hash(COMERCIAL_PASSWORD, 10);
@@ -63,22 +61,19 @@ async function main() {
         }
     });
 
-    // eslint-disable-next-line no-console -- script CLI
-    console.log('Usuario comercial creado:', {
+    logger.info('Usuario comercial creado:', {
         id: user.id,
         email: user.email,
         name: user.name,
         role: user.role,
         organizationId: user.organizationId
     });
-    // eslint-disable-next-line no-console -- script CLI
-    console.log('Credenciales: email = comercial@dobacksoft.com, contraseña = comercial');
+    logger.info('Credenciales: email = comercial@dobacksoft.com, contraseña = comercial');
 }
 
 main()
     .catch((e) => {
-        // eslint-disable-next-line no-console -- script CLI
-        console.error('Error creando usuario comercial:', e);
+        logger.error('Error creando usuario comercial:', e);
         process.exit(1);
     })
     .finally(async () => {

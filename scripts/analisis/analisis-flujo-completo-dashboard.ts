@@ -12,6 +12,8 @@
 
 import { PrismaClient, Prisma } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
+
 // Función normalizeSI copiada para evitar problemas de importación
 function normalizeSI(rawSi: unknown): number | null {
     if (rawSi === null || rawSi === undefined) return null;
@@ -35,6 +37,7 @@ function normalizeSI(rawSi: unknown): number | null {
     return Math.min(Math.max(value, 0), 1);
 }
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface EventAnalysis {
@@ -106,8 +109,8 @@ function classifyBySeverityString(severity: string | null): 'grave' | 'moderada'
 }
 
 async function analyzeFlow() {
-    console.log('🔍 INICIANDO ANÁLISIS EXHAUSTIVO DEL FLUJO COMPLETO\n');
-    console.log('='.repeat(80));
+    logger.info('🔍 INICIANDO ANÁLISIS EXHAUSTIVO DEL FLUJO COMPLETO\n');
+    logger.info('='.repeat(80));
     
     try {
         // 1. Buscar vehículo DOBACK028
@@ -118,12 +121,12 @@ async function analyzeFlow() {
         });
         
         if (!vehicle) {
-            console.error('❌ Vehículo DOBACK028 no encontrado');
+            logger.error('❌ Vehículo DOBACK028 no encontrado');
             return;
         }
         
-        console.log(`✅ Vehículo encontrado: ${vehicle.name} (${vehicle.identifier})`);
-        console.log(`   ID: ${vehicle.id}\n`);
+        logger.info(`✅ Vehículo encontrado: ${vehicle.name} (${vehicle.identifier})`);
+        logger.info(`   ID: ${vehicle.id}\n`);
         
         // 2. Buscar sesiones del 2025-12-07
         const dateFrom = new Date('2025-12-07T00:00:00Z');
@@ -142,14 +145,14 @@ async function analyzeFlow() {
             }
         });
         
-        console.log(`📊 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}`);
         sessions.forEach((s, i) => {
-            console.log(`   ${i + 1}. ${s.id.substring(0, 8)}... - ${s.startTime.toISOString()}`);
+            logger.info(`   ${i + 1}. ${s.id.substring(0, 8)}... - ${s.startTime.toISOString()}`);
         });
-        console.log();
+        logger.info();
         
         if (sessions.length === 0) {
-            console.error('❌ No se encontraron sesiones para el 2025-12-07');
+            logger.error('❌ No se encontraron sesiones para el 2025-12-07');
             return;
         }
         
@@ -165,7 +168,7 @@ async function analyzeFlow() {
             }
         });
         
-        console.log(`📦 Total de eventos en BD: ${allEvents.length}\n`);
+        logger.info(`📦 Total de eventos en BD: ${allEvents.length}\n`);
         
         // 4. Analizar cada evento
         const analysis: EventAnalysis[] = [];
@@ -236,112 +239,112 @@ async function analyzeFlow() {
         }
         
         // 5. Mostrar resumen
-        console.log('='.repeat(80));
-        console.log('📊 RESUMEN DE CLASIFICACIÓN\n');
+        logger.info('='.repeat(80));
+        logger.info('📊 RESUMEN DE CLASIFICACIÓN\n');
         
-        console.log('Por SEVERITY guardada en BD:');
-        console.log(`   GRAVE: ${countsBySeverity.GRAVE}`);
-        console.log(`   MODERADA: ${countsBySeverity.MODERADA}`);
-        console.log(`   LEVE: ${countsBySeverity.LEVE}`);
-        console.log(`   NULL: ${countsBySeverity.null}`);
-        console.log();
+        logger.info('Por SEVERITY guardada en BD:');
+        logger.info(`   GRAVE: ${countsBySeverity.GRAVE}`);
+        logger.info(`   MODERADA: ${countsBySeverity.MODERADA}`);
+        logger.info(`   LEVE: ${countsBySeverity.LEVE}`);
+        logger.info(`   NULL: ${countsBySeverity.null}`);
+        logger.info();
         
-        console.log('Por SEVERITY string normalizado:');
-        console.log(`   grave: ${countsBySeverityString.grave}`);
-        console.log(`   moderada: ${countsBySeverityString.moderada}`);
-        console.log(`   leve: ${countsBySeverityString.leve}`);
-        console.log();
+        logger.info('Por SEVERITY string normalizado:');
+        logger.info(`   grave: ${countsBySeverityString.grave}`);
+        logger.info(`   moderada: ${countsBySeverityString.moderada}`);
+        logger.info(`   leve: ${countsBySeverityString.leve}`);
+        logger.info();
         
-        console.log('Por SI (clasificación del dashboard):');
-        console.log(`   grave: ${countsBySiClassification.grave}`);
-        console.log(`   moderada: ${countsBySiClassification.moderada}`);
-        console.log(`   leve: ${countsBySiClassification.leve}`);
-        console.log(`   fuera_rango (SI > 0.50): ${countsBySiClassification.fuera_rango}`);
-        console.log(`   sin_si: ${countsBySiClassification.sin_si}`);
-        console.log();
+        logger.info('Por SI (clasificación del dashboard):');
+        logger.info(`   grave: ${countsBySiClassification.grave}`);
+        logger.info(`   moderada: ${countsBySiClassification.moderada}`);
+        logger.info(`   leve: ${countsBySiClassification.leve}`);
+        logger.info(`   fuera_rango (SI > 0.50): ${countsBySiClassification.fuera_rango}`);
+        logger.info(`   sin_si: ${countsBySiClassification.sin_si}`);
+        logger.info();
         
         // 6. Comparar con lo que muestra el dashboard
-        console.log('='.repeat(80));
-        console.log('🔍 COMPARACIÓN CON DASHBOARD\n');
+        logger.info('='.repeat(80));
+        logger.info('🔍 COMPARACIÓN CON DASHBOARD\n');
         
         // Dashboard muestra solo eventos con SI válido y SI <= 0.50
         const dashboardTotal = countsBySiClassification.grave + 
                               countsBySiClassification.moderada + 
                               countsBySiClassification.leve;
         
-        console.log(`Dashboard debería mostrar:`);
-        console.log(`   Graves: ${countsBySiClassification.grave}`);
-        console.log(`   Moderadas: ${countsBySiClassification.moderada}`);
-        console.log(`   Leves: ${countsBySiClassification.leve}`);
-        console.log(`   Total: ${dashboardTotal}`);
-        console.log();
+        logger.info(`Dashboard debería mostrar:`);
+        logger.info(`   Graves: ${countsBySiClassification.grave}`);
+        logger.info(`   Moderadas: ${countsBySiClassification.moderada}`);
+        logger.info(`   Leves: ${countsBySiClassification.leve}`);
+        logger.info(`   Total: ${dashboardTotal}`);
+        logger.info();
         
-        console.log(`Backend de subida reportó:`);
-        console.log(`   GRAVE: 35`);
-        console.log(`   MODERADA: 163`);
-        console.log(`   LEVE: 29691`);
-        console.log(`   Total: 29889`);
-        console.log();
+        logger.info(`Backend de subida reportó:`);
+        logger.info(`   GRAVE: 35`);
+        logger.info(`   MODERADA: 163`);
+        logger.info(`   LEVE: 29691`);
+        logger.info(`   Total: 29889`);
+        logger.info();
         
-        console.log(`Dashboard muestra:`);
-        console.log(`   Graves: 0`);
-        console.log(`   Moderadas: 64`);
-        console.log(`   Leves: 265`);
-        console.log(`   Total: 329`);
-        console.log();
+        logger.info(`Dashboard muestra:`);
+        logger.info(`   Graves: 0`);
+        logger.info(`   Moderadas: 64`);
+        logger.info(`   Leves: 265`);
+        logger.info(`   Total: 329`);
+        logger.info();
         
         // 7. Análisis de discrepancias
-        console.log('='.repeat(80));
-        console.log('⚠️ DISCREPANCIAS DETECTADAS\n');
+        logger.info('='.repeat(80));
+        logger.info('⚠️ DISCREPANCIAS DETECTADAS\n');
         
         const discrepancyGrave = countsBySiClassification.grave - 0;
         const discrepancyModerada = countsBySiClassification.moderada - 64;
         const discrepancyLeve = countsBySiClassification.leve - 265;
         
-        console.log(`Graves: BD tiene ${countsBySiClassification.grave}, Dashboard muestra 0 (diferencia: ${discrepancyGrave})`);
-        console.log(`Moderadas: BD tiene ${countsBySiClassification.moderada}, Dashboard muestra 64 (diferencia: ${discrepancyModerada})`);
-        console.log(`Leves: BD tiene ${countsBySiClassification.leve}, Dashboard muestra 265 (diferencia: ${discrepancyLeve})`);
-        console.log();
+        logger.info(`Graves: BD tiene ${countsBySiClassification.grave}, Dashboard muestra 0 (diferencia: ${discrepancyGrave})`);
+        logger.info(`Moderadas: BD tiene ${countsBySiClassification.moderada}, Dashboard muestra 64 (diferencia: ${discrepancyModerada})`);
+        logger.info(`Leves: BD tiene ${countsBySiClassification.leve}, Dashboard muestra 265 (diferencia: ${discrepancyLeve})`);
+        logger.info();
         
         // 8. Análisis detallado de eventos sin SI
         const eventsWithoutSi = analysis.filter(e => e.classifiedBySi === 'sin_si');
         const eventsOutOfRange = analysis.filter(e => e.classifiedBySi === 'fuera_rango');
         
-        console.log('='.repeat(80));
-        console.log('📋 ANÁLISIS DETALLADO\n');
+        logger.info('='.repeat(80));
+        logger.info('📋 ANÁLISIS DETALLADO\n');
         
-        console.log(`Eventos sin SI válido: ${eventsWithoutSi.length}`);
+        logger.info(`Eventos sin SI válido: ${eventsWithoutSi.length}`);
         if (eventsWithoutSi.length > 0) {
             const severityBreakdown = eventsWithoutSi.reduce((acc, e) => {
                 acc[e.classifiedBySeverity] = (acc[e.classifiedBySeverity] || 0) + 1;
                 return acc;
             }, {} as Record<string, number>);
             
-            console.log('   Desglose por severity guardada:');
+            logger.info('   Desglose por severity guardada:');
             Object.entries(severityBreakdown).forEach(([sev, count]) => {
-                console.log(`     ${sev}: ${count}`);
+                logger.info(`     ${sev}: ${count}`);
             });
         }
-        console.log();
+        logger.info();
         
-        console.log(`Eventos con SI > 0.50 (fuera de rango): ${eventsOutOfRange.length}`);
+        logger.info(`Eventos con SI > 0.50 (fuera de rango): ${eventsOutOfRange.length}`);
         if (eventsOutOfRange.length > 0) {
             const siValues = eventsOutOfRange.map(e => e.normalizedSi).filter(si => si !== null) as number[];
             if (siValues.length > 0) {
-                console.log(`   SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
-                console.log(`   SI máximo: ${Math.max(...siValues).toFixed(4)}`);
-                console.log(`   SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
+                logger.info(`   SI mínimo: ${Math.min(...siValues).toFixed(4)}`);
+                logger.info(`   SI máximo: ${Math.max(...siValues).toFixed(4)}`);
+                logger.info(`   SI promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length).toFixed(4)}`);
             }
         }
-        console.log();
+        logger.info();
         
         // 9. Muestra de eventos problemáticos
-        console.log('='.repeat(80));
-        console.log('🔍 MUESTRA DE EVENTOS (primeros 20)\n');
+        logger.info('='.repeat(80));
+        logger.info('🔍 MUESTRA DE EVENTOS (primeros 20)\n');
         
         const sampleEvents = analysis.slice(0, 20);
-        console.log('ID (corto) | Severity BD | SI raw | SI norm | Clasif SI | Clasif Severity');
-        console.log('-'.repeat(80));
+        logger.info('ID (corto) | Severity BD | SI raw | SI norm | Clasif SI | Clasif Severity');
+        logger.info('-'.repeat(80));
         
         sampleEvents.forEach(e => {
             const idShort = e.id.substring(0, 8);
@@ -349,15 +352,15 @@ async function analyzeFlow() {
             const siRaw = e.rawSi !== null ? e.rawSi.toFixed(4) : 'NULL';
             const siNorm = e.normalizedSi !== null ? e.normalizedSi.toFixed(4) : 'NULL';
             
-            console.log(
+            logger.info(
                 `${idShort}... | ${severityBd.padEnd(12)} | ${siRaw.padEnd(7)} | ${siNorm.padEnd(8)} | ${e.classifiedBySi.padEnd(10)} | ${e.classifiedBySeverity}`
             );
         });
-        console.log();
+        logger.info();
         
         // 10. Verificar consulta del dashboard
-        console.log('='.repeat(80));
-        console.log('🔍 VERIFICANDO CONSULTA DEL DASHBOARD\n');
+        logger.info('='.repeat(80));
+        logger.info('🔍 VERIFICANDO CONSULTA DEL DASHBOARD\n');
         
         // Simular la consulta que hace UnifiedMetricsService
         const dashboardQuery = await prisma.$queryRaw<Array<{
@@ -424,23 +427,23 @@ async function analyzeFlow() {
         
         if (dashboardQuery.length > 0) {
             const result = dashboardQuery[0];
-            console.log('Resultado de la consulta del dashboard:');
-            console.log(`   Total: ${result.total}`);
-            console.log(`   Grave: ${result.grave}`);
-            console.log(`   Moderada: ${result.moderada}`);
-            console.log(`   Leve: ${result.leve}`);
-            console.log();
+            logger.info('Resultado de la consulta del dashboard:');
+            logger.info(`   Total: ${result.total}`);
+            logger.info(`   Grave: ${result.grave}`);
+            logger.info(`   Moderada: ${result.moderada}`);
+            logger.info(`   Leve: ${result.leve}`);
+            logger.info();
             
-            console.log('Comparación:');
-            console.log(`   Dashboard muestra: 0 graves, 64 moderadas, 265 leves`);
-            console.log(`   Consulta devuelve: ${result.grave} graves, ${result.moderada} moderadas, ${result.leve} leves`);
+            logger.info('Comparación:');
+            logger.info(`   Dashboard muestra: 0 graves, 64 moderadas, 265 leves`);
+            logger.info(`   Consulta devuelve: ${result.grave} graves, ${result.moderada} moderadas, ${result.leve} leves`);
         }
         
-        console.log('='.repeat(80));
-        console.log('✅ ANÁLISIS COMPLETADO\n');
+        logger.info('='.repeat(80));
+        logger.info('✅ ANÁLISIS COMPLETADO\n');
         
     } catch (error) {
-        console.error('❌ Error en análisis:', error);
+        logger.error('❌ Error en análisis:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -448,4 +451,4 @@ async function analyzeFlow() {
 }
 
 // Ejecutar
-analyzeFlow().catch(console.error);
+analyzeFlow().catch(logger.error);

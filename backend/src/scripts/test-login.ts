@@ -31,7 +31,7 @@ const testLogin = async () => {
                 full: error.toJSON()
             });
             if (error.response?.data) {
-                console.error('Respuesta del backend:', error.response.data);
+                logger.error('Respuesta del backend:', error.response.data);
             }
         } else {
             logger.error('Error desconocido', { error });

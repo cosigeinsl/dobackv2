@@ -4,6 +4,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Función Haversine para verificar cálculos
@@ -21,13 +22,13 @@ function haversineDistance(lat1, lon1, lat2, lon2) {
 }
 
 async function verifyGeocercas() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('🗺️  VERIFICACIÓN DE GEOCERCAS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('🗺️  VERIFICACIÓN DE GEOCERCAS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         // 1. Listar todos los parques
-        console.log('🏢 PARQUES DE BOMBEROS:\n');
+        logger.info('🏢 PARQUES DE BOMBEROS:\n');
         
         const parks = await prisma.park.findMany({
             select: {
@@ -38,42 +39,42 @@ async function verifyGeocercas() {
             }
         });
 
-        console.log(`  Total parques: ${parks.length}\n`);
+        logger.info(`  Total parques: ${parks.length}\n`);
 
         parks.forEach((park, idx) => {
-            console.log(`  ${idx + 1}. ${park.name}`);
-            console.log(`     ID: ${park.id.substring(0, 13)}...`);
+            logger.info(`  ${idx + 1}. ${park.name}`);
+            logger.info(`     ID: ${park.id.substring(0, 13)}...`);
             
             const geom = typeof park.geometry === 'string' ? 
                 JSON.parse(park.geometry) : park.geometry;
             
-            console.log(`     Tipo geometría: ${geom.type}`);
+            logger.info(`     Tipo geometría: ${geom.type}`);
             
             if (geom.type === 'Polygon') {
                 const coords = geom.coordinates[0];
-                console.log(`     Polígono con ${coords.length} vértices`);
-                console.log(`     Primer vértice: [${coords[0][1]}, ${coords[0][0]}]`);
+                logger.info(`     Polígono con ${coords.length} vértices`);
+                logger.info(`     Primer vértice: [${coords[0][1]}, ${coords[0][0]}]`);
                 
                 // Calcular centro aproximado
                 const lats = coords.map(c => c[1]);
                 const lons = coords.map(c => c[0]);
                 const centerLat = lats.reduce((a,b) => a+b, 0) / lats.length;
                 const centerLon = lons.reduce((a,b) => a+b, 0) / lons.length;
-                console.log(`     Centro aproximado: [${centerLat.toFixed(6)}, ${centerLon.toFixed(6)}]`);
+                logger.info(`     Centro aproximado: [${centerLat.toFixed(6)}, ${centerLon.toFixed(6)}]`);
                 
             } else if (geom.type === 'Circle' || geom.type === 'circle') {
                 const center = Array.isArray(geom.center) ?
                     { lat: geom.center[0], lon: geom.center[1] } :
                     { lat: geom.center.lat, lon: geom.center.lng };
-                console.log(`     Centro: [${center.lat}, ${center.lon}]`);
-                console.log(`     Radio: ${geom.radius || 'No definido'} metros`);
+                logger.info(`     Centro: [${center.lat}, ${center.lon}]`);
+                logger.info(`     Radio: ${geom.radius || 'No definido'} metros`);
             }
             
-            console.log('');
+            logger.info('');
         });
 
         // 2. Listar zonas (talleres, etc.)
-        console.log('🔧 ZONAS (Talleres, etc.):\n');
+        logger.info('🔧 ZONAS (Talleres, etc.):\n');
         
         const zones = await prisma.zone.findMany({
             select: {
@@ -84,7 +85,7 @@ async function verifyGeocercas() {
             }
         });
 
-        console.log(`  Total zonas: ${zones.length}\n`);
+        logger.info(`  Total zonas: ${zones.length}\n`);
 
         const zonesByType = {};
         zones.forEach(z => {
@@ -93,14 +94,14 @@ async function verifyGeocercas() {
         });
 
         Object.entries(zonesByType).forEach(([type, zonesOfType]) => {
-            console.log(`  ${type}: ${zonesOfType.length} zonas`);
+            logger.info(`  ${type}: ${zonesOfType.length} zonas`);
             zonesOfType.forEach(z => {
-                console.log(`    - ${z.name}`);
+                logger.info(`    - ${z.name}`);
             });
         });
 
         // 3. Prueba de cálculo de distancia
-        console.log('\n📐 PRUEBA DE CÁLCULO DE DISTANCIAS:\n');
+        logger.info('\n📐 PRUEBA DE CÁLCULO DE DISTANCIAS:\n');
 
         // Tomar un punto GPS real
         const sampleGPS = await prisma.gpsMeasurement.findFirst({
@@ -116,9 +117,9 @@ async function verifyGeocercas() {
         });
 
         if (sampleGPS && parks.length > 0) {
-            console.log(`  Punto GPS de prueba: [${sampleGPS.latitude}, ${sampleGPS.longitude}]`);
-            console.log(`  Timestamp: ${sampleGPS.timestamp.toISOString()}\n`);
-            console.log(`  DISTANCIAS A PARQUES:\n`);
+            logger.info(`  Punto GPS de prueba: [${sampleGPS.latitude}, ${sampleGPS.longitude}]`);
+            logger.info(`  Timestamp: ${sampleGPS.timestamp.toISOString()}\n`);
+            logger.info(`  DISTANCIAS A PARQUES:\n`);
 
             parks.forEach(park => {
                 const geom = typeof park.geometry === 'string' ? 
@@ -151,17 +152,17 @@ async function verifyGeocercas() {
                 if (distance !== null) {
                     const km = (distance / 1000).toFixed(2);
                     const inRange = distance <= 100; // 100 metros
-                    console.log(`    ${park.name}: ${km} km ${inRange ? '✅ DENTRO' : ''}`);
+                    logger.info(`    ${park.name}: ${km} km ${inRange ? '✅ DENTRO' : ''}`);
                 }
             });
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════════');
-        console.log('✅ VERIFICACIÓN DE GEOCERCAS COMPLETADA');
-        console.log('═══════════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════════');
+        logger.info('✅ VERIFICACIÓN DE GEOCERCAS COMPLETADA');
+        logger.info('═══════════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

@@ -5,11 +5,12 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function limpiarBD() {
-    console.log('🧹 LIMPIANDO BASE DE DATOS\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('🧹 LIMPIANDO BASE DE DATOS\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Contar antes de eliminar
@@ -20,35 +21,35 @@ async function limpiarBD() {
             rotativo: await prisma.rotativoMeasurement.count({})
         };
 
-        console.log('📊 ANTES DE LIMPIAR:\n');
-        console.log(`   • Sesiones: ${countBefore.sessions}`);
-        console.log(`   • Mediciones ESTABILIDAD: ${countBefore.stability}`);
-        console.log(`   • Mediciones GPS: ${countBefore.gps}`);
-        console.log(`   • Mediciones ROTATIVO: ${countBefore.rotativo}\n`);
+        logger.info('📊 ANTES DE LIMPIAR:\n');
+        logger.info(`   • Sesiones: ${countBefore.sessions}`);
+        logger.info(`   • Mediciones ESTABILIDAD: ${countBefore.stability}`);
+        logger.info(`   • Mediciones GPS: ${countBefore.gps}`);
+        logger.info(`   • Mediciones ROTATIVO: ${countBefore.rotativo}\n`);
 
         if (countBefore.sessions === 0) {
-            console.log('✅ La base de datos ya está limpia\n');
+            logger.info('✅ La base de datos ya está limpia\n');
             return;
         }
 
-        console.log('🗑️  ELIMINANDO DATOS...\n');
+        logger.info('🗑️  ELIMINANDO DATOS...\n');
 
         // Orden correcto para respetar foreign keys
-        console.log('   1️⃣  Eliminando mediciones ESTABILIDAD...');
+        logger.info('   1️⃣  Eliminando mediciones ESTABILIDAD...');
         const deletedStability = await prisma.stabilityMeasurement.deleteMany({});
-        console.log(`   ✅ ${deletedStability.count} eliminadas\n`);
+        logger.info(`   ✅ ${deletedStability.count} eliminadas\n`);
 
-        console.log('   2️⃣  Eliminando mediciones GPS...');
+        logger.info('   2️⃣  Eliminando mediciones GPS...');
         const deletedGPS = await prisma.gpsMeasurement.deleteMany({});
-        console.log(`   ✅ ${deletedGPS.count} eliminadas\n`);
+        logger.info(`   ✅ ${deletedGPS.count} eliminadas\n`);
 
-        console.log('   3️⃣  Eliminando mediciones ROTATIVO...');
+        logger.info('   3️⃣  Eliminando mediciones ROTATIVO...');
         const deletedRotativo = await prisma.rotativoMeasurement.deleteMany({});
-        console.log(`   ✅ ${deletedRotativo.count} eliminadas\n`);
+        logger.info(`   ✅ ${deletedRotativo.count} eliminadas\n`);
 
-        console.log('   4️⃣  Eliminando sesiones...');
+        logger.info('   4️⃣  Eliminando sesiones...');
         const deletedSessions = await prisma.session.deleteMany({});
-        console.log(`   ✅ ${deletedSessions.count} eliminadas\n`);
+        logger.info(`   ✅ ${deletedSessions.count} eliminadas\n`);
 
         // Verificar que todo se eliminó
         const countAfter = {
@@ -58,25 +59,25 @@ async function limpiarBD() {
             rotativo: await prisma.rotativoMeasurement.count({})
         };
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('✅ LIMPIEZA COMPLETADA');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('✅ LIMPIEZA COMPLETADA');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-        console.log('📊 DESPUÉS DE LIMPIAR:\n');
-        console.log(`   • Sesiones: ${countAfter.sessions}`);
-        console.log(`   • Mediciones ESTABILIDAD: ${countAfter.stability}`);
-        console.log(`   • Mediciones GPS: ${countAfter.gps}`);
-        console.log(`   • Mediciones ROTATIVO: ${countAfter.rotativo}\n`);
+        logger.info('📊 DESPUÉS DE LIMPIAR:\n');
+        logger.info(`   • Sesiones: ${countAfter.sessions}`);
+        logger.info(`   • Mediciones ESTABILIDAD: ${countAfter.stability}`);
+        logger.info(`   • Mediciones GPS: ${countAfter.gps}`);
+        logger.info(`   • Mediciones ROTATIVO: ${countAfter.rotativo}\n`);
 
         if (countAfter.sessions === 0 && countAfter.stability === 0 && 
             countAfter.gps === 0 && countAfter.rotativo === 0) {
-            console.log('🎉 Base de datos limpia exitosamente\n');
+            logger.info('🎉 Base de datos limpia exitosamente\n');
         } else {
-            console.log('⚠️  Algunos datos no se eliminaron correctamente\n');
+            logger.info('⚠️  Algunos datos no se eliminaron correctamente\n');
         }
 
     } catch (error) {
-        console.error('\n❌ ERROR LIMPIANDO BD:', error.message);
+        logger.error('\n❌ ERROR LIMPIANDO BD:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

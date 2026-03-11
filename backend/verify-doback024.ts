@@ -1,4 +1,5 @@
-import prisma from './src/lib/prisma';
+import prisma
+const { logger } = require('./scripts/utils/logger'); from './src/lib/prisma';
 
 async function main() {
     const sessions = await prisma.session.findMany({
@@ -12,31 +13,31 @@ async function main() {
         orderBy: { sessionNumber: 'asc' }
     });
 
-    console.log(`\nDOBACK024 - 30/09/2025:`);
-    console.log(`Sesiones: ${sessions.length} (esperadas: 2)`);
+    logger.info(`\nDOBACK024 - 30/09/2025:`);
+    logger.info(`Sesiones: ${sessions.length} (esperadas: 2)`);
 
     sessions.forEach(s => {
         const start = s.startTime.toISOString();
         const end = s.endTime?.toISOString();
-        console.log(`  Sesion ${s.sessionNumber}: ${start} -> ${end}`);
+        logger.info(`  Sesion ${s.sessionNumber}: ${start} -> ${end}`);
     });
 
     // Comparar con real
-    console.log(`\nComparacion con archivo real:`);
-    console.log(`  Esperado sesion 1: 2025-09-30T09:33:37`);
-    console.log(`  Esperado sesion 2: 2025-09-30T12:41:43`);
+    logger.info(`\nComparacion con archivo real:`);
+    logger.info(`  Esperado sesion 1: 2025-09-30T09:33:37`);
+    logger.info(`  Esperado sesion 2: 2025-09-30T12:41:43`);
 
     if (sessions.length === 2) {
         const s1Start = sessions[0].startTime.toISOString();
         const s2Start = sessions[1].startTime.toISOString();
 
         if (s1Start.includes('09:33') && s2Start.includes('12:41')) {
-            console.log(`\n[EXITO] Timestamps corregidos!`);
+            logger.info(`\n[EXITO] Timestamps corregidos!`);
         } else {
-            console.log(`\n[FALLO] Timestamps aun incorrectos`);
+            logger.info(`\n[FALLO] Timestamps aun incorrectos`);
         }
     } else {
-        console.log(`\n[FALLO] ${sessions.length} sesiones en lugar de 2`);
+        logger.info(`\n[FALLO] ${sessions.length} sesiones en lugar de 2`);
     }
 
     await prisma.$disconnect();

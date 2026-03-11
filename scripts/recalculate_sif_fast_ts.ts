@@ -5,17 +5,18 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function recalculateSIFFast() {
-    console.log('🚀 Recalculando SIF masivamente (método rápido)...\n');
+    logger.info('🚀 Recalculando SIF masivamente (método rápido)...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conectado a base de datos\n');
+        logger.info('✅ Conectado a base de datos\n');
 
         // 1. Crear función SQL para calcular SIF
-        console.log('📝 Creando función SQL para cálculo de SIF...');
+        logger.info('📝 Creando función SQL para cálculo de SIF...');
         await prisma.$executeRawUnsafe(`
             CREATE OR REPLACE FUNCTION calculate_sif(ay_val FLOAT, az_val FLOAT)
             RETURNS FLOAT AS $$
@@ -37,7 +38,7 @@ async function recalculateSIFFast() {
             END;
             $$ LANGUAGE plpgsql IMMUTABLE;
         `);
-        console.log('✅ Función creada\n');
+        logger.info('✅ Función creada\n');
 
         // 2. Contar mediciones a actualizar
         const countBefore = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -49,15 +50,15 @@ async function recalculateSIFFast() {
                 AND ABS(az) > 0.01;
         `;
         const totalToUpdate = Number(countBefore[0]?.count || 0);
-        console.log(`📊 Mediciones a actualizar: ${totalToUpdate.toLocaleString()}\n`);
+        logger.info(`📊 Mediciones a actualizar: ${totalToUpdate.toLocaleString()}\n`);
 
         if (totalToUpdate === 0) {
-            console.log('✅ Todas las mediciones ya tienen SIF calculado');
+            logger.info('✅ Todas las mediciones ya tienen SIF calculado');
             return;
         }
 
         // 3. Actualizar masivamente
-        console.log('🔄 Actualizando mediciones (esto puede tomar varios minutos)...');
+        logger.info('🔄 Actualizando mediciones (esto puede tomar varios minutos)...');
         const startTime = Date.now();
         
         const result = await prisma.$executeRawUnsafe(`
@@ -70,11 +71,11 @@ async function recalculateSIFFast() {
         `);
 
         const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-        console.log(`✅ Actualización completada en ${elapsed} segundos`);
-        console.log(`   Filas actualizadas: ${result}\n`);
+        logger.info(`✅ Actualización completada en ${elapsed} segundos`);
+        logger.info(`   Filas actualizadas: ${result}\n`);
 
         // 4. Mostrar estadísticas
-        console.log('📈 Estadísticas finales:');
+        logger.info('📈 Estadísticas finales:');
         const stats = await prisma.$queryRaw<Array<{
             total_mediciones: bigint;
             con_sif: bigint;
@@ -96,11 +97,11 @@ async function recalculateSIFFast() {
 
         if (stats.length > 0) {
             const s = stats[0];
-            console.log(`   Total con SIF: ${Number(s.con_sif).toLocaleString()}`);
-            console.log(`   Mínimo: ${s.sif_min?.toFixed(3)}`);
-            console.log(`   Máximo: ${s.sif_max?.toFixed(3)}`);
-            console.log(`   Promedio: ${s.sif_promedio?.toFixed(3)}`);
-            console.log(`   Críticos (SIF < 0.17): ${Number(s.sif_critico).toLocaleString()}`);
+            logger.info(`   Total con SIF: ${Number(s.con_sif).toLocaleString()}`);
+            logger.info(`   Mínimo: ${s.sif_min?.toFixed(3)}`);
+            logger.info(`   Máximo: ${s.sif_max?.toFixed(3)}`);
+            logger.info(`   Promedio: ${s.sif_promedio?.toFixed(3)}`);
+            logger.info(`   Críticos (SIF < 0.17): ${Number(s.sif_critico).toLocaleString()}`);
         }
 
         // 5. Verificar casos donde SI > SIF
@@ -111,18 +112,18 @@ async function recalculateSIFFast() {
                 AND si IS NOT NULL
                 AND si > sif;
         `;
-        console.log(`   Casos SI > SIF (riesgo frontal prioritario): ${Number(siGreaterThanSIF[0]?.count || 0).toLocaleString()}\n`);
+        logger.info(`   Casos SI > SIF (riesgo frontal prioritario): ${Number(siGreaterThanSIF[0]?.count || 0).toLocaleString()}\n`);
 
-        console.log('✅ Recálculo masivo completado exitosamente');
+        logger.info('✅ Recálculo masivo completado exitosamente');
 
     } catch (error: any) {
-        console.error('❌ Error durante recálculo:', error.message);
-        console.error(error);
+        logger.error('❌ Error durante recálculo:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
-        console.log('\n✅ Desconectado de base de datos');
+        logger.info('\n✅ Desconectado de base de datos');
         process.exit(0);
     }
 }
 
-recalculateSIFFast().catch(console.error);
+recalculateSIFFast().catch((err) => logger.error(err));

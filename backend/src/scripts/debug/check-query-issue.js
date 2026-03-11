@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../../utils/logger');
 const prisma = new PrismaClient();
 
 async function checkQueryIssue() {
@@ -8,7 +9,7 @@ async function checkQueryIssue() {
         const dateFrom = new Date('2025-12-07T00:00:00Z');
         const dateTo = new Date('2025-12-08T00:00:00Z');
 
-        console.log('\n🔍 Verificando consulta exacta que usa el servicio...\n');
+        logger.info('\n🔍 Verificando consulta exacta que usa el servicio...\n');
 
         // Obtener sesiones primero (como lo hace el servicio)
         const sessions = await prisma.session.findMany({
@@ -27,12 +28,12 @@ async function checkQueryIssue() {
             }
         });
 
-        console.log(`📊 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}`);
         const sessionIds = sessions.map(s => s.id);
-        console.log(`   Session IDs: ${sessionIds.join(', ')}\n`);
+        logger.info(`   Session IDs: ${sessionIds.join(', ')}\n`);
 
         if (sessionIds.length === 0) {
-            console.log('⚠️ No hay sesiones');
+            logger.info('⚠️ No hay sesiones');
             return;
         }
 
@@ -61,7 +62,7 @@ async function checkQueryIssue() {
             ORDER BY se."timestamp" DESC
         `;
 
-        console.log(`📊 Eventos encontrados con consulta del servicio: ${events.length}\n`);
+        logger.info(`📊 Eventos encontrados con consulta del servicio: ${events.length}\n`);
 
         // Clasificar
         function normalizeSI(rawSi) {
@@ -96,17 +97,17 @@ async function checkQueryIssue() {
             }
         }
 
-        console.log('📊 CLASIFICACIÓN:');
-        console.log(`   🔴 Críticos: ${critical}`);
-        console.log(`   🟠 Moderados: ${moderate}`);
-        console.log(`   🟡 Leves: ${light}\n`);
+        logger.info('📊 CLASIFICACIÓN:');
+        logger.info(`   🔴 Críticos: ${critical}`);
+        logger.info(`   🟠 Moderados: ${moderate}`);
+        logger.info(`   🟡 Leves: ${light}\n`);
 
         if (critical > 0) {
-            console.log('🔴 Ejemplos de eventos críticos:');
+            logger.info('🔴 Ejemplos de eventos críticos:');
             criticalSIs.slice(0, 10).forEach((e, i) => {
-                console.log(`   ${i + 1}. Raw: ${e.raw}, Normalized: ${e.normalized}`);
+                logger.info(`   ${i + 1}. Raw: ${e.raw}, Normalized: ${e.normalized}`);
             });
-            console.log('');
+            logger.info('');
         }
 
         // Comparar con consulta directa por sessionIds
@@ -123,7 +124,7 @@ async function checkQueryIssue() {
             ORDER BY se."timestamp" DESC
         `;
 
-        console.log(`📊 Eventos encontrados por sessionIds: ${eventsBySessionIds.length}\n`);
+        logger.info(`📊 Eventos encontrados por sessionIds: ${eventsBySessionIds.length}\n`);
 
         let critical2 = 0;
         for (const event of eventsBySessionIds) {
@@ -133,10 +134,10 @@ async function checkQueryIssue() {
             }
         }
 
-        console.log(`🔴 Críticos por sessionIds: ${critical2}\n`);
+        logger.info(`🔴 Críticos por sessionIds: ${critical2}\n`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

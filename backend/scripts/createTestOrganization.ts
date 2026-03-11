@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcrypt';
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function createTestOrganization() {
-    console.log('🏢 Creando organización de prueba...');
+    logger.info('🏢 Creando organización de prueba...');
 
     try {
         // 1. Crear la organización
@@ -15,8 +16,8 @@ async function createTestOrganization() {
             }
         });
 
-        console.log(`✅ Organización creada: ${organization.name}`);
-        console.log(`🔑 API Key: ${organization.apiKey}`);
+        logger.info(`✅ Organización creada: ${organization.name}`);
+        logger.info(`🔑 API Key: ${organization.apiKey}`);
 
         // 2. Crear usuarios
         const users = [
@@ -57,7 +58,7 @@ async function createTestOrganization() {
             });
 
             createdUsers.push(user);
-            console.log(`👤 Usuario creado: ${user.name} (${user.role}) - ${user.email}`);
+            logger.info(`👤 Usuario creado: ${user.name} (${user.role}) - ${user.email}`);
         }
 
         // 3. Crear vehículos específicos para esta organización
@@ -98,7 +99,7 @@ async function createTestOrganization() {
             });
 
             createdVehicles.push(vehicle);
-            console.log(`🚗 Vehículo creado: ${vehicle.name} - ${vehicle.licensePlate}`);
+            logger.info(`🚗 Vehículo creado: ${vehicle.name} - ${vehicle.licensePlate}`);
         }
 
         // 4. Crear algunas sesiones de prueba
@@ -126,31 +127,31 @@ async function createTestOrganization() {
                 data: sessionData
             });
 
-            console.log(
+            logger.info(
                 `📊 Sesión creada: Vehículo ${sessionData.vehicleId} - Sesión ${session.sessionNumber}`
             );
         }
 
         // 5. Mostrar resumen
-        console.log('\n🎉 ¡Organización de prueba creada exitosamente!');
-        console.log('\n📋 RESUMEN:');
-        console.log(`🏢 Organización: ${organization.name}`);
-        console.log(`🆔 ID: ${organization.id}`);
+        logger.info('\n🎉 ¡Organización de prueba creada exitosamente!');
+        logger.info('\n📋 RESUMEN:');
+        logger.info(`🏢 Organización: ${organization.name}`);
+        logger.info(`🆔 ID: ${organization.id}`);
 
-        console.log('\n👥 USUARIOS CREADOS:');
+        logger.info('\n👥 USUARIOS CREADOS:');
         users.forEach((user) => {
-            console.log(`  📧 ${user.email} / ${user.password} (${user.role})`);
+            logger.info(`  📧 ${user.email} / ${user.password} (${user.role})`);
         });
 
-        console.log('\n🚗 VEHÍCULOS CREADOS:');
+        logger.info('\n🚗 VEHÍCULOS CREADOS:');
         createdVehicles.forEach((vehicle) => {
-            console.log(`  🚙 ${vehicle.name} - ${vehicle.licensePlate}`);
+            logger.info(`  🚙 ${vehicle.name} - ${vehicle.licensePlate}`);
         });
 
-        console.log('\n🔍 PARA PROBAR SCOPING:');
-        console.log('1. Inicia sesión con: usuario@pruebas.com / user123');
-        console.log('2. Verifica que solo ves los vehículos de "Empresa de Pruebas S.L."');
-        console.log('3. Compara con otros usuarios de otras organizaciones');
+        logger.info('\n🔍 PARA PROBAR SCOPING:');
+        logger.info('1. Inicia sesión con: usuario@pruebas.com / user123');
+        logger.info('2. Verifica que solo ves los vehículos de "Empresa de Pruebas S.L."');
+        logger.info('3. Compara con otros usuarios de otras organizaciones');
 
         return {
             organization,
@@ -158,7 +159,7 @@ async function createTestOrganization() {
             vehicles: createdVehicles
         };
     } catch (error) {
-        console.error('❌ Error creando organización de prueba:', error);
+        logger.error('❌ Error creando organización de prueba:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -167,7 +168,7 @@ async function createTestOrganization() {
 
 // Ejecutar si se llama directamente
 if (require.main === module) {
-    createTestOrganization().catch(console.error);
+    createTestOrganization().catch((e) => logger.error(e));
 }
 
 export { createTestOrganization };

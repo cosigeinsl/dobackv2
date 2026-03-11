@@ -9,6 +9,7 @@ dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { PrismaClient, TrainingRole } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -53,7 +54,7 @@ async function main() {
         },
       });
     }
-    console.log(`Rutas R1..R20 creadas para org: ${org.name}`);
+    logger.info(`Rutas R1..R20 creadas para org: ${org.name}`);
   }
 
   const org = orgsToSeed[0];
@@ -199,7 +200,7 @@ async function main() {
         active: true,
       },
     });
-    console.log('Kiosk KIOSK_01 creado/actualizado para org:', org.name);
+    logger.info('Kiosk KIOSK_01 creado/actualizado para org:', org.name);
   } else {
     const trainId = `TRAIN-01-${org.id.slice(0, 8)}`;
     const plate = `TRN-KIOSK-${org.id.slice(0, 8)}`;
@@ -228,19 +229,19 @@ async function main() {
         active: true,
       },
     });
-    console.log('Vehículo + Kiosk KIOSK_01 creados para org:', org.name);
+    logger.info('Vehículo + Kiosk KIOSK_01 creados para org:', org.name);
   }
 
-  console.log('Training seed completado:');
-  console.log('- Rutas R1..R20');
-  console.log('- Modo pruebas: 1=alumno, 2=alumno, 3=admin, 4=manager');
-  console.log('- Legacy: instructor-1, admin-training-1, 102, 167');
-  console.log('- RFID dummy: uid', uid167, 'y', uid102);
+  logger.info('Training seed completado:');
+  logger.info('- Rutas R1..R20');
+  logger.info('- Modo pruebas: 1=alumno, 2=alumno, 3=admin, 4=manager');
+  logger.info('- Legacy: instructor-1, admin-training-1, 102, 167');
+  logger.info('- RFID dummy: uid %s y %s', uid167, uid102);
 }
 
 main()
   .catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
   })
   .finally(() => prisma.$disconnect());

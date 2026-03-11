@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 
@@ -10,7 +11,7 @@ app.use(express.json());
 
 // Logging middleware
 app.use((req, res, next) => {
-  console.log(`${req.method} ${req.url}`);
+  logger.info(`${req.method} ${req.url}`);
   next();
 });
 
@@ -45,7 +46,7 @@ app.get('/api/vehicles', (req, res) => {
 // Generar datos sintéticos para las sesiones de estabilidad
 app.get('/api/stability/vehicle/:vehicleId/sessions', (req, res) => {
   const { vehicleId } = req.params;
-  console.log(`Fetching sessions for vehicle ${vehicleId}`);
+  logger.info(`Fetching sessions for vehicle ${vehicleId}`);
   
   // Crear múltiples sesiones para permitir la selección
   const sessions = [
@@ -102,10 +103,10 @@ app.get('/api/stability/vehicle/:vehicleId/sessions', (req, res) => {
     }
   ];
   
-  console.log(`Returning ${sessions.length} sessions for vehicle ${vehicleId}`);
-  console.log(`Response data type: ${typeof sessions}`);
-  console.log(`Is Array: ${Array.isArray(sessions)}`);
-  console.log(`First session ID: ${sessions[0].id}`);
+  logger.info(`Returning ${sessions.length} sessions for vehicle ${vehicleId}`);
+  logger.info(`Response data type: ${typeof sessions}`);
+  logger.info(`Is Array: ${Array.isArray(sessions)}`);
+  logger.info(`First session ID: ${sessions[0].id}`);
   
   // Enviar directamente el array de sesiones
   res.json(sessions);
@@ -114,7 +115,7 @@ app.get('/api/stability/vehicle/:vehicleId/sessions', (req, res) => {
 // Datos de una sesión específica con sus mediciones
 app.get('/api/stability/session/:sessionId', (req, res) => {
   const { sessionId } = req.params;
-  console.log(`Fetching data for session ${sessionId}`);
+  logger.info(`Fetching data for session ${sessionId}`);
   
   // Crear mediciones sintéticas
   const measurements = [];
@@ -218,8 +219,8 @@ app.get('/api/stability/session/:sessionId', (req, res) => {
     events: events
   };
   
-  console.log(`Returning session data with ${measurements.length} measurements and ${events.length} events`);
-  console.log(`Session ID: ${sessionData.session.id}, vehicle ID: ${sessionData.session.vehicleId}`);
+  logger.info(`Returning session data with ${measurements.length} measurements and ${events.length} events`);
+  logger.info(`Session ID: ${sessionData.session.id}, vehicle ID: ${sessionData.session.vehicleId}`);
   
   // Enviar los datos directamente sin envolverlos en otro objeto
   res.json(sessionData);
@@ -261,7 +262,7 @@ app.get('/api/events', (req, res) => {
 // Endpoint para obtener sesiones de telemetría por vehículo
 app.get('/api/telemetry/:vehicleId', (req, res) => {
   const { vehicleId } = req.params;
-  console.log(`Fetching telemetry sessions for vehicle ${vehicleId}`);
+  logger.info(`Fetching telemetry sessions for vehicle ${vehicleId}`);
   
   // Crear sesiones de telemetría para el vehículo seleccionado
   const sessions = [
@@ -310,6 +311,6 @@ app.get('/api/test', (req, res) => {
 
 // Iniciar servidor
 app.listen(PORT, () => {
-  console.log(`Server running on http://localhost:${PORT}`);
-  console.log(`API accessible at http://localhost:${PORT}/api`);
+  logger.info(`Server running on http://localhost:${PORT}`);
+  logger.info(`API accessible at http://localhost:${PORT}/api`);
 }); 

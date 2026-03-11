@@ -1,7 +1,7 @@
+const { logger } = require('./scripts/utils/logger');
 const axios = require('axios');
-
 async function testWebfleetEndpoint() {
-    console.log('🚀 Probando endpoint de reportes Webfleet con datos reales...');
+    logger.info('🚀 Probando endpoint de reportes Webfleet con datos reales...');
     
     try {
         // Configuración de la petición
@@ -16,7 +16,7 @@ async function testWebfleetEndpoint() {
             fuelReferenceBase: 7.5
         };
         
-        console.log('⚙️ Configuración:', config);
+        logger.info('⚙️ Configuración:', config);
         
         // Hacer petición al endpoint (asumiendo que el servidor esté corriendo)
         const response = await axios.post('http://localhost:9998/api/reports/webfleet', config, {
@@ -28,36 +28,36 @@ async function testWebfleetEndpoint() {
             timeout: 30000 // 30 segundos de timeout
         });
         
-        console.log('✅ Respuesta del servidor:');
-        console.log('Status:', response.status);
-        console.log('Data:', response.data);
+        logger.info('✅ Respuesta del servidor:');
+        logger.info('Status:', response.status);
+        logger.info('Data:', response.data);
         
         if (response.data.success && response.data.data) {
             const reportData = response.data.data;
-            console.log(`\n📊 Reporte generado exitosamente:`);
-            console.log(`📁 ID: ${reportData.reportId}`);
-            console.log(`📄 Archivo: ${reportData.fileName}`);
-            console.log(`📏 Tamaño: ${(reportData.size / 1024).toFixed(2)} KB`);
+            logger.info(`\n📊 Reporte generado exitosamente:`);
+            logger.info(`📁 ID: ${reportData.reportId}`);
+            logger.info(`📄 Archivo: ${reportData.fileName}`);
+            logger.info(`📏 Tamaño: ${(reportData.size / 1024).toFixed(2)} KB`);
             
             // Intentar descargar el reporte
             if (reportData.reportId) {
-                console.log(`\n📥 Intentando descargar reporte...`);
+                logger.info(`\n📥 Intentando descargar reporte...`);
                 const downloadUrl = `http://localhost:9998/api/reports/webfleet/download/${reportData.reportId}`;
-                console.log(`🔗 URL de descarga: ${downloadUrl}`);
+                logger.info(`🔗 URL de descarga: ${downloadUrl}`);
             }
         }
         
     } catch (error) {
         if (error.code === 'ECONNREFUSED') {
-            console.log('⚠️ Servidor no está corriendo en localhost:9998');
-            console.log('💡 Para probar el endpoint:');
-            console.log('   1. Ejecuta "npm run dev" en el backend');
-            console.log('   2. Vuelve a ejecutar este script');
+            logger.info('⚠️ Servidor no está corriendo en localhost:9998');
+            logger.info('💡 Para probar el endpoint:');
+            logger.info('   1. Ejecuta "npm run dev" en el backend');
+            logger.info('   2. Vuelve a ejecutar este script');
         } else if (error.response) {
-            console.error('❌ Error del servidor:', error.response.status);
-            console.error('   Mensaje:', error.response.data);
+            logger.error('❌ Error del servidor:', error.response.status);
+            logger.error('   Mensaje:', error.response.data);
         } else {
-            console.error('❌ Error de conexión:', error.message);
+            logger.error('❌ Error de conexión:', error.message);
         }
     }
 }

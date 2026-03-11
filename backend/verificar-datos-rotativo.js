@@ -1,8 +1,8 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function verificarRotativo() {
-    console.log('\n🔄 VERIFICANDO DATOS DE ROTATIVO\n');
+    logger.info('\n🔄 VERIFICANDO DATOS DE ROTATIVO\n');
     
     try {
         const sesion = await prisma.session.findFirst({
@@ -18,13 +18,13 @@ async function verificarRotativo() {
         });
         
         if (!sesion) {
-            console.log('❌ No hay sesiones');
+            logger.info('❌ No hay sesiones');
             return;
         }
         
-        console.log(`📊 Sesión: ${sesion.id.substring(0, 8)}`);
-        console.log(`   Vehículo: ${sesion.vehicle.name}`);
-        console.log(`   Fecha: ${sesion.startTime.toISOString()}\n`);
+        logger.info(`📊 Sesión: ${sesion.id.substring(0, 8)}`);
+        logger.info(`   Vehículo: ${sesion.vehicle.name}`);
+        logger.info(`   Fecha: ${sesion.startTime.toISOString()}\n`);
         
         const rotativoData = await prisma.rotativoMeasurement.findMany({
             where: {
@@ -36,12 +36,12 @@ async function verificarRotativo() {
             take: 100
         });
         
-        console.log(`📍 Datos de rotativo encontrados: ${rotativoData.length}\n`);
+        logger.info(`📍 Datos de rotativo encontrados: ${rotativoData.length}\n`);
         
         if (rotativoData.length > 0) {
-            console.log('📋 Primeros 10 registros:');
+            logger.info('📋 Primeros 10 registros:');
             rotativoData.slice(0, 10).forEach((r, i) => {
-                console.log(`   ${i+1}. ${r.timestamp.toISOString()} - Estado: ${r.state} - Clave: ${r.key}`);
+                logger.info(`   ${i+1}. ${r.timestamp.toISOString()} - Estado: ${r.state} - Clave: ${r.key}`);
             });
             
             // Contar cambios de estado
@@ -51,7 +51,7 @@ async function verificarRotativo() {
                     cambios++;
                 }
             }
-            console.log(`\n   📊 Cambios de estado detectados: ${cambios}`);
+            logger.info(`\n   📊 Cambios de estado detectados: ${cambios}`);
             
             // Contar cambios de clave
             let cambiosClav = 0;
@@ -60,17 +60,17 @@ async function verificarRotativo() {
                     cambiosClav++;
                 }
             }
-            console.log(`   🔑 Cambios de clave detectados: ${cambiosClav}\n`);
+            logger.info(`   🔑 Cambios de clave detectados: ${cambiosClav}\n`);
         } else {
-            console.log('⚠️  No hay datos de rotativo para esta sesión\n');
+            logger.info('⚠️  No hay datos de rotativo para esta sesión\n');
         }
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }
 }
 
-verificarRotativo().catch(console.error);
+verificarRotativo().catch((e) => logger.error(e));
 

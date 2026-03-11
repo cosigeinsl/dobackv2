@@ -1,10 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function verificarDoback024() {
     try {
-        console.log('🔍 Buscando vehículo DOBACK024...');
+        logger.info('🔍 Buscando vehículo DOBACK024...');
         
         const vehiculo = await prisma.vehicle.findFirst({
             where: {
@@ -17,15 +17,15 @@ async function verificarDoback024() {
         });
 
         if (!vehiculo) {
-            console.log('❌ Vehículo DOBACK024 NO encontrado');
+            logger.info('❌ Vehículo DOBACK024 NO encontrado');
             return;
         }
 
-        console.log(`✅ Vehículo encontrado: ${vehiculo.identifier} (${vehiculo.name})`);
-        console.log(`   ID: ${vehiculo.id}`);
-        console.log(`   OrgID: ${vehiculo.organizationId}\n`);
+        logger.info(`✅ Vehículo encontrado: ${vehiculo.identifier} (${vehiculo.name})`);
+        logger.info(`   ID: ${vehiculo.id}`);
+        logger.info(`   OrgID: ${vehiculo.organizationId}\n`);
 
-        console.log('🔍 Buscando sesiones del 20/11/2025...');
+        logger.info('🔍 Buscando sesiones del 20/11/2025...');
         
         const sesiones = await prisma.session.findMany({
             where: {
@@ -38,20 +38,20 @@ async function verificarDoback024() {
             orderBy: { startTime: 'asc' }
         });
 
-        console.log(`${sesiones.length === 0 ? '❌' : '✅'} Encontradas ${sesiones.length} sesiones\n`);
+        logger.info(`${sesiones.length === 0 ? '❌' : '✅'} Encontradas ${sesiones.length} sesiones\n`);
 
         if (sesiones.length === 0) {
-            console.log('⚠️ NO HAY SESIONES PARA EL 20/11/2025');
-            console.log('   Los archivos NO han sido procesados.');
-            console.log('   SOLUCIÓN: Ejecutar /api/upload/process-all-cmadrid\n');
+            logger.info('⚠️ NO HAY SESIONES PARA EL 20/11/2025');
+            logger.info('   Los archivos NO han sido procesados.');
+            logger.info('   SOLUCIÓN: Ejecutar /api/upload/process-all-cmadrid\n');
             return;
         }
 
         for (const sesion of sesiones) {
-            console.log(`📅 Sesión ${sesion.id}`);
-            console.log(`   Inicio: ${sesion.startTime.toISOString()}`);
-            console.log(`   Fin: ${sesion.endTime.toISOString()}`);
-            console.log(`   Status: ${sesion.status}`);
+            logger.info(`📅 Sesión ${sesion.id}`);
+            logger.info(`   Inicio: ${sesion.startTime.toISOString()}`);
+            logger.info(`   Fin: ${sesion.endTime.toISOString()}`);
+            logger.info(`   Status: ${sesion.status}`);
 
             // Verificar mediciones de rotativo
             const rotativoTotal = await prisma.rotativoMeasurement.count({
@@ -65,7 +65,7 @@ async function verificarDoback024() {
                 }
             });
 
-            console.log(`   Rotativo: ${rotativoTotal} mediciones (${rotativoOn} con ON)`);
+            logger.info(`   Rotativo: ${rotativoTotal} mediciones (${rotativoOn} con ON)`);
 
             // Verificar segmentos
             const segmentos = await prisma.operational_state_segments.groupBy({
@@ -75,13 +75,13 @@ async function verificarDoback024() {
             });
 
             if (segmentos.length === 0) {
-                console.log(`   ❌ NO HAY SEGMENTOS OPERACIONALES`);
-                console.log(`   PROBLEMA: generateOperationalSegments() no ejecutado\n`);
+                logger.info(`   ❌ NO HAY SEGMENTOS OPERACIONALES`);
+                logger.info(`   PROBLEMA: generateOperationalSegments() no ejecutado\n`);
             } else {
-                console.log(`   ✅ Segmentos: ${segmentos.length} claves`);
+                logger.info(`   ✅ Segmentos: ${segmentos.length} claves`);
                 segmentos.forEach(seg => {
                     const minutos = Math.round((seg._sum.durationSeconds || 0) / 60);
-                    console.log(`      Clave ${seg.clave}: ${minutos} min`);
+                    logger.info(`      Clave ${seg.clave}: ${minutos} min`);
                 });
 
                 // Calcular % rotativo
@@ -98,10 +98,10 @@ async function verificarDoback024() {
                     ? (tiempoConRotativo / tiempoFueraParque) * 100 
                     : 0;
 
-                console.log(`      % Rotativo: ${porcentaje.toFixed(1)}%`);
+                logger.info(`      % Rotativo: ${porcentaje.toFixed(1)}%`);
             }
 
-            console.log('');
+            logger.info('');
         }
 
         // Resumen total
@@ -113,18 +113,18 @@ async function verificarDoback024() {
             _sum: { durationSeconds: true }
         });
 
-        console.log('📊 RESUMEN TOTAL DEL DÍA 20/11/2025:');
-        console.log('======================================');
+        logger.info('📊 RESUMEN TOTAL DEL DÍA 20/11/2025:');
+        logger.info('======================================');
         
         if (segmentosTotal.length === 0) {
-            console.log('❌ NO HAY SEGMENTOS OPERACIONALES');
-            console.log('   SOLUCIÓN: Ejecutar generateOperationalSegments() para cada sesión\n');
+            logger.info('❌ NO HAY SEGMENTOS OPERACIONALES');
+            logger.info('   SOLUCIÓN: Ejecutar generateOperationalSegments() para cada sesión\n');
         } else {
             let clave2 = 0, clave3 = 0, clave5 = 0;
             segmentosTotal.forEach(seg => {
                 const minutos = Math.round((seg._sum.durationSeconds || 0) / 60);
                 const nombreClave = ['TALLER', 'PARQUE', 'EMERGENCIA', 'INCENDIO', '', 'REGRESO'][seg.clave];
-                console.log(`Clave ${seg.clave} (${nombreClave}): ${minutos} min`);
+                logger.info(`Clave ${seg.clave} (${nombreClave}): ${minutos} min`);
 
                 if (seg.clave === 2) clave2 = seg._sum.durationSeconds || 0;
                 if (seg.clave === 3) clave3 = seg._sum.durationSeconds || 0;
@@ -137,20 +137,20 @@ async function verificarDoback024() {
                 ? (tiempoConRotativo / tiempoFueraParque) * 100 
                 : 0;
 
-            console.log(`\n% Rotativo Total: ${porcentaje.toFixed(1)}%`);
-            console.log(`Esperado: 51.4%`);
+            logger.info(`\n% Rotativo Total: ${porcentaje.toFixed(1)}%`);
+            logger.info(`Esperado: 51.4%`);
 
             if (Math.abs(porcentaje - 51.4) < 1) {
-                console.log('✅ CORRECTO - Los datos coinciden con el esperado\n');
+                logger.info('✅ CORRECTO - Los datos coinciden con el esperado\n');
             } else if (porcentaje === 0) {
-                console.log('❌ ERROR - 0% indica problema en segmentos\n');
+                logger.info('❌ ERROR - 0% indica problema en segmentos\n');
             } else {
-                console.log(`⚠️ DISCREPANCIA - Diferencia de ${Math.abs(porcentaje - 51.4).toFixed(1)}%\n`);
+                logger.info(`⚠️ DISCREPANCIA - Diferencia de ${Math.abs(porcentaje - 51.4).toFixed(1)}%\n`);
             }
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

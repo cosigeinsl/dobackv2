@@ -3,11 +3,12 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarVehiculos() {
-    console.log('🔍 VEHÍCULOS EN BASE DE DATOS\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('🔍 VEHÍCULOS EN BASE DE DATOS\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         const vehicles = await prisma.vehicle.findMany({
@@ -16,7 +17,7 @@ async function verificarVehiculos() {
             }
         });
 
-        console.log(`📊 Total vehículos: ${vehicles.length}\n`);
+        logger.info(`📊 Total vehículos: ${vehicles.length}\n`);
 
         for (const vehicle of vehicles) {
             const sessionCount = await prisma.session.count({
@@ -25,16 +26,16 @@ async function verificarVehiculos() {
                 }
             });
 
-            console.log(`🚗 ${vehicle.identifier}:`);
-            console.log(`   ID: ${vehicle.id}`);
-            console.log(`   Name: ${vehicle.name}`);
-            console.log(`   Organization: ${vehicle.organizationId}`);
-            console.log(`   Sesiones: ${sessionCount}\n`);
+            logger.info(`🚗 ${vehicle.identifier}:`);
+            logger.info(`   ID: ${vehicle.id}`);
+            logger.info(`   Name: ${vehicle.name}`);
+            logger.info(`   Organization: ${vehicle.organizationId}`);
+            logger.info(`   Sesiones: ${sessionCount}\n`);
         }
 
         // Contar sesiones totales
         const totalSessions = await prisma.session.count({});
-        console.log(`📊 Total sesiones en BD: ${totalSessions}\n`);
+        logger.info(`📊 Total sesiones en BD: ${totalSessions}\n`);
 
         // Listar todas las sesiones con información del vehículo
         const sessions = await prisma.session.findMany({
@@ -51,9 +52,9 @@ async function verificarVehiculos() {
             ]
         });
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📋 TODAS LAS SESIONES');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📋 TODAS LAS SESIONES');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         // Agrupar por vehículo
         const porVehiculo = {};
@@ -66,7 +67,7 @@ async function verificarVehiculos() {
         });
 
         for (const [vehiculo, sesiones] of Object.entries(porVehiculo)) {
-            console.log(`🚗 ${vehiculo.toUpperCase()} (${sesiones.length} sesiones):\n`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()} (${sesiones.length} sesiones):\n`);
 
             sesiones.slice(0, 10).forEach((s, i) => {
                 const fecha = s.startTime.toISOString().split('T')[0];
@@ -75,17 +76,17 @@ async function verificarVehiculos() {
                 const fin = s.endTime ? s.endTime.toTimeString().split(' ')[0] : 'N/A';
                 const durMin = s.endTime ? Math.round((s.endTime - s.startTime) / 1000 / 60) : 0;
                 
-                console.log(`   ${i + 1}. ${d}/${m}/${y}: ${inicio} → ${fin} (${durMin} min) - Sesión #${s.sessionNumber}`);
+                logger.info(`   ${i + 1}. ${d}/${m}/${y}: ${inicio} → ${fin} (${durMin} min) - Sesión #${s.sessionNumber}`);
             });
 
             if (sesiones.length > 10) {
-                console.log(`   ... y ${sesiones.length - 10} más`);
+                logger.info(`   ... y ${sesiones.length - 10} más`);
             }
-            console.log();
+            logger.info();
         }
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

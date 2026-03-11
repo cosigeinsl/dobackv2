@@ -16,6 +16,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface EndpointValidation {
@@ -33,7 +34,7 @@ class EndpointValidator {
     private validations: EndpointValidation[] = [];
 
     async validateAllEndpoints(): Promise<void> {
-        console.log('🔍 Validando endpoints...\n');
+        logger.info('🔍 Validando endpoints...\n');
 
         const routesPath = path.join(__dirname, '../../backend/src/routes');
         const routeFiles = fs.readdirSync(routesPath).filter(f => f.endsWith('.ts'));
@@ -59,7 +60,7 @@ class EndpointValidator {
     }
 
     private async validateRouteFile(fileName: string, filePath: string): Promise<void> {
-        console.log(`📄 Validando ${fileName}...`);
+        logger.info(`📄 Validando ${fileName}...`);
 
         const code = fs.readFileSync(filePath, 'utf-8');
         const validation: EndpointValidation = {
@@ -121,7 +122,7 @@ class EndpointValidator {
     }
 
     private generateReport(): void {
-        console.log('\n📄 Generando informe de validación de endpoints...\n');
+        logger.info('\n📄 Generando informe de validación de endpoints...\n');
 
         let report = `# 🔍 VALIDACIÓN DE ENDPOINTS BACKEND\n\n`;
         report += `**Fecha:** ${new Date().toISOString()}\n\n`;
@@ -171,7 +172,7 @@ class EndpointValidator {
         }
 
         fs.writeFileSync(reportPath, report, 'utf-8');
-        console.log(`✅ Informe guardado en: ${reportPath}`);
+        logger.info(`✅ Informe guardado en: ${reportPath}`);
     }
 }
 
@@ -182,5 +183,5 @@ async function main() {
     await prisma.$disconnect();
 }
 
-main().catch(console.error);
+main().catch(logger.error);
 

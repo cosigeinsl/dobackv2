@@ -6,10 +6,11 @@
  */
 
 const fs = require('fs');
+const { logger } = require('../utils/logger');
 
 function analizarRechazos() {
-    console.log('📊 ANÁLISIS DETALLADO DE RECHAZOS\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 ANÁLISIS DETALLADO DE RECHAZOS\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     // Contadores por tipo de rechazo
     const rechazos = {
@@ -88,76 +89,76 @@ function analizarRechazos() {
     rechazos['Duración > 7200s'] = reporteRechazos.filter(r => r.razon.includes('Duración > 7200s'));
     rechazos['Falta ROTATIVO'] = reporteRechazos.filter(r => r.razon === 'Falta ROTATIVO');
 
-    console.log('📊 RECHAZOS POR CATEGORÍA:\n');
+    logger.info('📊 RECHAZOS POR CATEGORÍA:\n');
     
     for (const [categoria, items] of Object.entries(rechazos)) {
         if (items.length > 0) {
-            console.log(`   ❌ ${categoria}: ${items.length} sesiones`);
+            logger.info(`   ❌ ${categoria}: ${items.length} sesiones`);
         }
     }
-    console.log();
+    logger.info();
 
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('🔍 ANÁLISIS DETALLADO');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('🔍 ANÁLISIS DETALLADO');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-    console.log(`1. ❌ Falta GPS (${rechazos['Falta GPS'].length} sesiones):\n`);
-    console.log('   Estas son sesiones que el análisis real marca con GPS ✅');
-    console.log('   pero el sistema no encuentra GPS correlacionable.\n');
-    console.log('   Posibles causas:');
-    console.log('   • GPS está fuera del rango ESTABILIDAD +/- 5min');
-    console.log('   • GPS tiene timestamps muy desviados');
-    console.log('   • GPS está en archivo diferente al esperado\n');
+    logger.info(`1. ❌ Falta GPS (${rechazos['Falta GPS'].length} sesiones):\n`);
+    logger.info('   Estas son sesiones que el análisis real marca con GPS ✅');
+    logger.info('   pero el sistema no encuentra GPS correlacionable.\n');
+    logger.info('   Posibles causas:');
+    logger.info('   • GPS está fuera del rango ESTABILIDAD +/- 5min');
+    logger.info('   • GPS tiene timestamps muy desviados');
+    logger.info('   • GPS está en archivo diferente al esperado\n');
 
     if (rechazos['Duración < 280s'].length > 0) {
-        console.log(`2. ❌ Duración < 280s (${rechazos['Duración < 280s'].length} sesiones):\n`);
+        logger.info(`2. ❌ Duración < 280s (${rechazos['Duración < 280s'].length} sesiones):\n`);
         rechazos['Duración < 280s'].forEach(r => {
-            console.log(`   • ${r.vehiculo} ${r.fecha} Sesión ${r.sesion}: ${r.razon}`);
+            logger.info(`   • ${r.vehiculo} ${r.fecha} Sesión ${r.sesion}: ${r.razon}`);
         });
-        console.log();
-        console.log('   Solución: Reducir a 230s (3m 50s) captura más\n');
+        logger.info();
+        logger.info('   Solución: Reducir a 230s (3m 50s) captura más\n');
     }
 
     if (rechazos['Duración > 7200s'].length > 0) {
-        console.log(`3. ⚠️  Duración > 7200s (${rechazos['Duración > 7200s'].length} sesiones):\n`);
+        logger.info(`3. ⚠️  Duración > 7200s (${rechazos['Duración > 7200s'].length} sesiones):\n`);
         rechazos['Duración > 7200s'].forEach(r => {
-            console.log(`   • ${r.vehiculo} ${r.fecha} Sesión ${r.sesion}: ${r.razon}`);
+            logger.info(`   • ${r.vehiculo} ${r.fecha} Sesión ${r.sesion}: ${r.razon}`);
         });
-        console.log();
-        console.log('   Estas son sesiones REALES muy largas (>2h)');
-        console.log('   Solución: Aumentar maxSessionDuration a 0 (sin límite)\n');
+        logger.info();
+        logger.info('   Estas son sesiones REALES muy largas (>2h)');
+        logger.info('   Solución: Aumentar maxSessionDuration a 0 (sin límite)\n');
     }
 
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('💡 RECOMENDACIONES');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('💡 RECOMENDACIONES');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     const faltanGPS = rechazos['Falta GPS'].length;
     const faltanDuracion = rechazos['Duración < 280s'].length + rechazos['Duración > 7200s'].length;
     const total = faltanGPS + faltanDuracion;
 
-    console.log(`   Total rechazos: ${total}\n`);
-    console.log(`   1. "Falta GPS": ${faltanGPS} sesiones (${((faltanGPS/total)*100).toFixed(1)}%)`);
-    console.log(`      → Estas sesiones probablemente NO tienen GPS en el archivo`);
-    console.log(`      → El análisis real podría estar equivocado o usar archivos diferentes\n`);
+    logger.info(`   Total rechazos: ${total}\n`);
+    logger.info(`   1. "Falta GPS": ${faltanGPS} sesiones (${((faltanGPS/total)*100).toFixed(1)}%)`);
+    logger.info(`      → Estas sesiones probablemente NO tienen GPS en el archivo`);
+    logger.info(`      → El análisis real podría estar equivocado o usar archivos diferentes\n`);
 
-    console.log(`   2. "Duración fuera de rango": ${faltanDuracion} sesiones (${((faltanDuracion/total)*100).toFixed(1)}%)`);
-    console.log(`      → Ajustar rangos: minSessionDuration = 230s, maxSessionDuration = 0\n`);
+    logger.info(`   2. "Duración fuera de rango": ${faltanDuracion} sesiones (${((faltanDuracion/total)*100).toFixed(1)}%)`);
+    logger.info(`      → Ajustar rangos: minSessionDuration = 230s, maxSessionDuration = 0\n`);
 
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('📈 MEJORA LOGRADA');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('📈 MEJORA LOGRADA');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-    console.log('   Correlación Simple:       44 sesiones (51.8%)');
-    console.log('   GPS Fragmentado:          54 sesiones (63.5%)');
-    console.log('   Mejora:                   +10 sesiones (+11.7%)\n');
+    logger.info('   Correlación Simple:       44 sesiones (51.8%)');
+    logger.info('   GPS Fragmentado:          54 sesiones (63.5%)');
+    logger.info('   Mejora:                   +10 sesiones (+11.7%)\n');
 
-    console.log('   Progreso:');
-    console.log('   • DOBACK024: 13 → 17 (+4 sesiones, +30.8%)');
-    console.log('   • DOBACK027: 10 → 13 (+3 sesiones, +30.0%)');
-    console.log('   • DOBACK028: 21 → 24 (+3 sesiones, +14.3%)\n');
+    logger.info('   Progreso:');
+    logger.info('   • DOBACK024: 13 → 17 (+4 sesiones, +30.8%)');
+    logger.info('   • DOBACK027: 10 → 13 (+3 sesiones, +30.0%)');
+    logger.info('   • DOBACK028: 21 → 24 (+3 sesiones, +14.3%)\n');
 
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 }
 
 analizarRechazos();

@@ -6,6 +6,7 @@
  */
 
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -27,7 +28,7 @@ async function main() {
     });
 
     if (!cmadrid || !demo) {
-        console.error('Faltan organizaciones: CMadrid=', !!cmadrid, ', demo=', !!demo);
+        logger.error('Faltan organizaciones: CMadrid=', !!cmadrid, ', demo=', !!demo);
         process.exit(1);
     }
 
@@ -53,7 +54,7 @@ async function main() {
     });
 
     if (!alcobendas || !lasRozas) {
-        console.error('Faltan geocercas en CMadrid: Alcobendas=', !!alcobendas, ', Las Rozas=', !!lasRozas);
+        logger.error('Faltan geocercas en CMadrid: Alcobendas=', !!alcobendas, ', Las Rozas=', !!lasRozas);
         process.exit(1);
     }
 
@@ -67,7 +68,7 @@ async function main() {
             where: { organizationId: demo.id, externalId }
         });
         if (existing) {
-            console.log(`Ya existe en demo: ${demoName} (${externalId}), omitiendo.`);
+            logger.info(`Ya existe en demo: ${demoName} (${externalId}), omitiendo.`);
             continue;
         }
 
@@ -100,15 +101,15 @@ async function main() {
             WHERE id::text = ${created.id}
         `;
 
-        console.log(`Creada en demo: ${demoName} (${externalId}), id ${created.id}`);
+        logger.info(`Creada en demo: ${demoName} (${externalId}), id ${created.id}`);
     }
 
-    console.log('\nListo. Geocercas demo: Parque 1 (p01), Parque 2 (p02).');
+    logger.info('\nListo. Geocercas demo: Parque 1 (p01), Parque 2 (p02).');
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

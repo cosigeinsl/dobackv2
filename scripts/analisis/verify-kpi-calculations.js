@@ -9,6 +9,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Haversine distance
@@ -28,9 +29,9 @@ function haversineDistance(lat1, lon1, lat2, lon2) {
 }
 
 async function verificarKPIs() {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('🔬 VERIFICACIÓN DE CÁLCULOS DE KPIs');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('🔬 VERIFICACIÓN DE CÁLCULOS DE KPIs');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     try {
         // Obtener una sesión de ejemplo (septiembre 2025)
@@ -51,46 +52,46 @@ async function verificarKPIs() {
         });
         
         if (!sesion) {
-            console.log('❌ No se encontró ninguna sesión de sept-oct 2025\n');
+            logger.info('❌ No se encontró ninguna sesión de sept-oct 2025\n');
             return;
         }
         
-        console.log(`📊 Analizando sesión: ${sesion.id}`);
-        console.log(`   Vehículo: ${sesion.vehicleId}`);
-        console.log(`   Fecha: ${sesion.startTime.toLocaleString()}\n`);
+        logger.info(`📊 Analizando sesión: ${sesion.id}`);
+        logger.info(`   Vehículo: ${sesion.vehicleId}`);
+        logger.info(`   Fecha: ${sesion.startTime.toLocaleString()}\n`);
         
         // ============================================
         // 1. TIEMPO EN PARQUE (Clave = 1)
         // ============================================
-        console.log('1️⃣  VERIFICANDO: Tiempo en Parque\n');
+        logger.info('1️⃣  VERIFICANDO: Tiempo en Parque\n');
         
         const segmentosParque = sesion.OperationalStateSegments.filter(s => s.clave === 1);
         const tiempoParqueSegundos = segmentosParque.reduce((sum, s) => sum + (s.durationSeconds || 0), 0);
         const tiempoParqueHoras = (tiempoParqueSegundos / 3600).toFixed(2);
         const tiempoParqueFormato = `${Math.floor(tiempoParqueSegundos / 3600)}h ${Math.floor((tiempoParqueSegundos % 3600) / 60)}m`;
         
-        console.log(`   Segmentos con clave=1: ${segmentosParque.length}`);
-        console.log(`   Tiempo total: ${tiempoParqueSegundos}s = ${tiempoParqueHoras}h = ${tiempoParqueFormato}`);
-        console.log(`   ✅ Calculado desde operational_state_segments\n`);
+        logger.info(`   Segmentos con clave=1: ${segmentosParque.length}`);
+        logger.info(`   Tiempo total: ${tiempoParqueSegundos}s = ${tiempoParqueHoras}h = ${tiempoParqueFormato}`);
+        logger.info(`   ✅ Calculado desde operational_state_segments\n`);
         
         // ============================================
         // 2. TIEMPO EN TALLER (Clave = 0)
         // ============================================
-        console.log('2️⃣  VERIFICANDO: Tiempo en Taller\n');
+        logger.info('2️⃣  VERIFICANDO: Tiempo en Taller\n');
         
         const segmentosTaller = sesion.OperationalStateSegments.filter(s => s.clave === 0);
         const tiempoTallerSegundos = segmentosTaller.reduce((sum, s) => sum + (s.durationSeconds || 0), 0);
         const tiempoTallerHoras = (tiempoTallerSegundos / 3600).toFixed(2);
         const tiempoTallerFormato = `${Math.floor(tiempoTallerSegundos / 3600)}h ${Math.floor((tiempoTallerSegundos % 3600) / 60)}m`;
         
-        console.log(`   Segmentos con clave=0: ${segmentosTaller.length}`);
-        console.log(`   Tiempo total: ${tiempoTallerSegundos}s = ${tiempoTallerHoras}h = ${tiempoTallerFormato}`);
-        console.log(`   ✅ Calculado desde operational_state_segments\n`);
+        logger.info(`   Segmentos con clave=0: ${segmentosTaller.length}`);
+        logger.info(`   Tiempo total: ${tiempoTallerSegundos}s = ${tiempoTallerHoras}h = ${tiempoTallerFormato}`);
+        logger.info(`   ✅ Calculado desde operational_state_segments\n`);
         
         // ============================================
         // 3. DISTANCIA RECORRIDA (Haversine)
         // ============================================
-        console.log('3️⃣  VERIFICANDO: Distancia Recorrida\n');
+        logger.info('3️⃣  VERIFICANDO: Distancia Recorrida\n');
         
         const puntosGPS = sesion.GpsMeasurement.filter(p => 
             p.latitude !== null && 
@@ -117,14 +118,14 @@ async function verificarKPIs() {
             }
         }
         
-        console.log(`   Puntos GPS válidos: ${puntosGPS.length}`);
-        console.log(`   Distancia total: ${distanciaTotal.toFixed(2)} km`);
-        console.log(`   ✅ Calculado con Haversine\n`);
+        logger.info(`   Puntos GPS válidos: ${puntosGPS.length}`);
+        logger.info(`   Distancia total: ${distanciaTotal.toFixed(2)} km`);
+        logger.info(`   ✅ Calculado con Haversine\n`);
         
         // ============================================
         // 4. EVENTOS DE ESTABILIDAD
         // ============================================
-        console.log('4️⃣  VERIFICANDO: Eventos de Estabilidad\n');
+        logger.info('4️⃣  VERIFICANDO: Eventos de Estabilidad\n');
         
         const eventosEstabilidad = sesion.stability_events;
         const eventosPorSeveridad = {
@@ -134,28 +135,28 @@ async function verificarKPIs() {
             CRITICO: eventosEstabilidad.filter(e => e.severity === 'CRITICO').length
         };
         
-        console.log(`   Total eventos: ${eventosEstabilidad.length}`);
-        console.log(`   Leve:     ${eventosPorSeveridad.LEVE}`);
-        console.log(`   Moderado: ${eventosPorSeveridad.MODERADO}`);
-        console.log(`   Grave:    ${eventosPorSeveridad.GRAVE}`);
-        console.log(`   Crítico:  ${eventosPorSeveridad.CRITICO}`);
-        console.log(`   ✅ Eventos basados en SI (Índice Estabilidad)\n`);
+        logger.info(`   Total eventos: ${eventosEstabilidad.length}`);
+        logger.info(`   Leve:     ${eventosPorSeveridad.LEVE}`);
+        logger.info(`   Moderado: ${eventosPorSeveridad.MODERADO}`);
+        logger.info(`   Grave:    ${eventosPorSeveridad.GRAVE}`);
+        logger.info(`   Crítico:  ${eventosPorSeveridad.CRITICO}`);
+        logger.info(`   ✅ Eventos basados en SI (Índice Estabilidad)\n`);
         
         // ============================================
         // RESUMEN
         // ============================================
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('📊 RESUMEN DE KPIs VERIFICADOS');
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log(`Sesión: ${sesion.id}`);
-        console.log(`Tiempo en Parque:  ${tiempoParqueFormato}`);
-        console.log(`Tiempo en Taller:  ${tiempoTallerFormato}`);
-        console.log(`Distancia:         ${distanciaTotal.toFixed(2)} km`);
-        console.log(`Eventos:           ${eventosEstabilidad.length} (${eventosPorSeveridad.CRITICO} críticos)`);
-        console.log('\n✅ TODOS LOS KPIs CALCULADOS CORRECTAMENTE\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('📊 RESUMEN DE KPIs VERIFICADOS');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info(`Sesión: ${sesion.id}`);
+        logger.info(`Tiempo en Parque:  ${tiempoParqueFormato}`);
+        logger.info(`Tiempo en Taller:  ${tiempoTallerFormato}`);
+        logger.info(`Distancia:         ${distanciaTotal.toFixed(2)} km`);
+        logger.info(`Eventos:           ${eventosEstabilidad.length} (${eventosPorSeveridad.CRITICO} críticos)`);
+        logger.info('\n✅ TODOS LOS KPIs CALCULADOS CORRECTAMENTE\n');
         
     } catch (error) {
-        console.error('\n❌ ERROR:', error.message);
+        logger.error('\n❌ ERROR:', error.message);
         throw error;
     } finally {
         await prisma.$disconnect();

@@ -1,0 +1,30 @@
+% ============================================================
+% SECCIÓN: GEOCERCAS (reutilizable)
+% DobackSoft — StabilSafe V3
+% ============================================================
+
+Las geocercas permiten definir perímetros virtuales sobre el mapa geográfico
+y asociar eventos automáticos a la entrada o salida de vehículos en dichas zonas.
+
+\subsection*{Tipos de geocercas soportadas}
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Polígono:} área definida por un conjunto de coordenadas GPS.
+    Implementación con algoritmo \textit{ray casting} sobre PostGIS.
+  \item \textbf{Círculo:} zona circular definida por centro y radio (metros).
+  \item \textbf{Ruta:} corredor lineal con un ancho configurable a ambos lados.
+\end{itemize}
+
+\subsection*{Eventos generados}
+Por cada geocerca se pueden configurar los siguientes eventos:
+\begin{itemize}[leftmargin=*]
+  \item \textbf{Entrada:} notificación al entrar en la zona.
+  \item \textbf{Salida:} notificación al salir de la zona.
+  \item \textbf{Tiempo dentro:} alerta si el vehículo permanece más de $N$ minutos.
+  \item \textbf{Violación:} combinación de condiciones configurables.
+\end{itemize}
+
+\begin{warnbox}[Violaciones frecuentes — Período actual]
+Se han detectado \textbf{14 violaciones} en las geocercas
+\textit{Zona Escolar Norte} y \textit{Parque Industrial Sur}
+durante el período analizado.
+\end{warnbox}

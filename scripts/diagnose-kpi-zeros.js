@@ -4,22 +4,23 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function diagnoseKPIZeros() {
-    console.log('🔍 DIAGNÓSTICO DE KPIs EN CERO');
-    console.log('================================\n');
+    logger.info('🔍 DIAGNÓSTICO DE KPIs EN CERO');
+    logger.info('================================\n');
 
     try {
         // 1. Verificar conexión a la base de datos
-        console.log('1. Verificando conexión a la base de datos...');
+        logger.info('1. Verificando conexión a la base de datos...');
         await prisma.$connect();
-        console.log('✅ Conexión exitosa\n');
+        logger.info('✅ Conexión exitosa\n');
 
         // 2. Verificar datos de sesiones
-        console.log('2. Verificando sesiones en la base de datos...');
+        logger.info('2. Verificando sesiones en la base de datos...');
         const totalSessions = await prisma.session.count();
-        console.log(`   Total de sesiones: ${totalSessions}`);
+        logger.info(`   Total de sesiones: ${totalSessions}`);
 
         if (totalSessions > 0) {
             const recentSessions = await prisma.session.findMany({
@@ -33,17 +34,17 @@ async function diagnoseKPIZeros() {
                     organizationId: true
                 }
             });
-            console.log('   Últimas 5 sesiones:');
+            logger.info('   Últimas 5 sesiones:');
             recentSessions.forEach(session => {
-                console.log(`   - ${session.id}: ${session.startTime} - ${session.endTime || 'En curso'} (Vehículo: ${session.vehicleId})`);
+                logger.info(`   - ${session.id}: ${session.startTime} - ${session.endTime || 'En curso'} (Vehículo: ${session.vehicleId})`);
             });
         }
-        console.log('');
+        logger.info('');
 
         // 3. Verificar datos GPS
-        console.log('3. Verificando datos GPS...');
+        logger.info('3. Verificando datos GPS...');
         const totalGPS = await prisma.gpsMeasurement.count();
-        console.log(`   Total de mediciones GPS: ${totalGPS}`);
+        logger.info(`   Total de mediciones GPS: ${totalGPS}`);
 
         if (totalGPS > 0) {
             const recentGPS = await prisma.gpsMeasurement.findMany({
@@ -57,17 +58,17 @@ async function diagnoseKPIZeros() {
                     speed: true
                 }
             });
-            console.log('   Últimas 5 mediciones GPS:');
+            logger.info('   Últimas 5 mediciones GPS:');
             recentGPS.forEach(gps => {
-                console.log(`   - ${gps.sessionId}: ${gps.timestamp} - Lat: ${gps.latitude}, Lon: ${gps.longitude}, Vel: ${gps.speed} km/h`);
+                logger.info(`   - ${gps.sessionId}: ${gps.timestamp} - Lat: ${gps.latitude}, Lon: ${gps.longitude}, Vel: ${gps.speed} km/h`);
             });
         }
-        console.log('');
+        logger.info('');
 
         // 4. Verificar datos de rotativo
-        console.log('4. Verificando datos de rotativo...');
+        logger.info('4. Verificando datos de rotativo...');
         const totalRotativo = await prisma.rotativoMeasurement.count();
-        console.log(`   Total de mediciones de rotativo: ${totalRotativo}`);
+        logger.info(`   Total de mediciones de rotativo: ${totalRotativo}`);
 
         if (totalRotativo > 0) {
             const recentRotativo = await prisma.rotativoMeasurement.findMany({
@@ -79,21 +80,21 @@ async function diagnoseKPIZeros() {
                     state: true
                 }
             });
-            console.log('   Últimas 5 mediciones de rotativo:');
+            logger.info('   Últimas 5 mediciones de rotativo:');
             recentRotativo.forEach(rot => {
-                console.log(`   - ${rot.sessionId}: ${rot.timestamp} - Estado: ${rot.state}`);
+                logger.info(`   - ${rot.sessionId}: ${rot.timestamp} - Estado: ${rot.state}`);
             });
         }
-        console.log('');
+        logger.info('');
 
         // 5. Verificar eventos de estabilidad
-        console.log('5. Verificando eventos de estabilidad...');
+        logger.info('5. Verificando eventos de estabilidad...');
         try {
             const totalEvents = await prisma.stabilityEvent.count();
-            console.log(`   Total de eventos de estabilidad: ${totalEvents}`);
+            logger.info(`   Total de eventos de estabilidad: ${totalEvents}`);
         } catch (error) {
-            console.log(`   Error accediendo a eventos de estabilidad: ${error.message}`);
-            console.log(`   Probablemente la tabla no existe o tiene otro nombre`);
+            logger.info(`   Error accediendo a eventos de estabilidad: ${error.message}`);
+            logger.info(`   Probablemente la tabla no existe o tiene otro nombre`);
         }
 
         // Intentar obtener eventos si la tabla existe
@@ -108,34 +109,34 @@ async function diagnoseKPIZeros() {
                 }
             });
             if (recentEvents.length > 0) {
-                console.log('   Últimos 5 eventos:');
+                logger.info('   Últimos 5 eventos:');
                 recentEvents.forEach(event => {
-                    console.log(`   - ${event.session_id}: ${event.timestamp} - Tipo: ${event.type}`);
+                    logger.info(`   - ${event.session_id}: ${event.timestamp} - Tipo: ${event.type}`);
                 });
             }
         } catch (error) {
-            console.log('   No se pudieron obtener eventos de estabilidad');
+            logger.info('   No se pudieron obtener eventos de estabilidad');
         }
-        console.log('');
+        logger.info('');
 
         // 6. Verificar organizaciones
-        console.log('6. Verificando organizaciones...');
+        logger.info('6. Verificando organizaciones...');
         const organizations = await prisma.organization.findMany({
             select: {
                 id: true,
                 name: true
             }
         });
-        console.log(`   Total de organizaciones: ${organizations.length}`);
+        logger.info(`   Total de organizaciones: ${organizations.length}`);
         organizations.forEach(org => {
-            console.log(`   - ${org.id}: ${org.name}`);
+            logger.info(`   - ${org.id}: ${org.name}`);
         });
-        console.log('');
+        logger.info('');
 
         // 7. Verificar vehículos
-        console.log('7. Verificando vehículos...');
+        logger.info('7. Verificando vehículos...');
         const totalVehicles = await prisma.vehicle.count();
-        console.log(`   Total de vehículos: ${totalVehicles}`);
+        logger.info(`   Total de vehículos: ${totalVehicles}`);
 
         if (totalVehicles > 0) {
             const vehicles = await prisma.vehicle.findMany({
@@ -146,19 +147,19 @@ async function diagnoseKPIZeros() {
                     organizationId: true
                 }
             });
-            console.log('   Primeros 5 vehículos:');
+            logger.info('   Primeros 5 vehículos:');
             vehicles.forEach(vehicle => {
-                console.log(`   - ${vehicle.id}: ${vehicle.name} (Org: ${vehicle.organizationId})`);
+                logger.info(`   - ${vehicle.id}: ${vehicle.name} (Org: ${vehicle.organizationId})`);
             });
         }
-        console.log('');
+        logger.info('');
 
         // 8. Simular consulta de KPIs para el rango de fechas mostrado en el dashboard
-        console.log('8. Simulando consulta de KPIs para el rango 2025-09-29 a 2025-10-08...');
+        logger.info('8. Simulando consulta de KPIs para el rango 2025-09-29 a 2025-10-08...');
         const dateFrom = new Date('2025-09-29T00:00:00.000Z');
         const dateTo = new Date('2025-10-08T23:59:59.999Z');
         
-        console.log(`   Rango: ${dateFrom.toISOString()} a ${dateTo.toISOString()}`);
+        logger.info(`   Rango: ${dateFrom.toISOString()} a ${dateTo.toISOString()}`);
 
         // Buscar sesiones en ese rango
         const sessionsInRange = await prisma.session.findMany({
@@ -176,7 +177,7 @@ async function diagnoseKPIZeros() {
                 organizationId: true
             }
         });
-        console.log(`   Sesiones en rango: ${sessionsInRange.length}`);
+        logger.info(`   Sesiones en rango: ${sessionsInRange.length}`);
 
         if (sessionsInRange.length > 0) {
             const sessionIds = sessionsInRange.map(s => s.id);
@@ -188,7 +189,7 @@ async function diagnoseKPIZeros() {
                     timestamp: { gte: dateFrom, lte: dateTo }
                 }
             });
-            console.log(`   Mediciones GPS en rango: ${gpsInRange}`);
+            logger.info(`   Mediciones GPS en rango: ${gpsInRange}`);
 
             // Verificar rotativo en rango
             const rotativoInRange = await prisma.rotativoMeasurement.count({
@@ -197,7 +198,7 @@ async function diagnoseKPIZeros() {
                     timestamp: { gte: dateFrom, lte: dateTo }
                 }
             });
-            console.log(`   Mediciones rotativo en rango: ${rotativoInRange}`);
+            logger.info(`   Mediciones rotativo en rango: ${rotativoInRange}`);
 
             // Verificar eventos en rango
             const eventsInRange = await prisma.stabilityEvent.count({
@@ -206,17 +207,17 @@ async function diagnoseKPIZeros() {
                     timestamp: { gte: dateFrom, lte: dateTo }
                 }
             });
-            console.log(`   Eventos de estabilidad en rango: ${eventsInRange}`);
+            logger.info(`   Eventos de estabilidad en rango: ${eventsInRange}`);
         }
 
-        console.log('\n✅ Diagnóstico completado');
+        logger.info('\n✅ Diagnóstico completado');
 
     } catch (error) {
-        console.error('❌ Error durante el diagnóstico:', error);
+        logger.error('❌ Error durante el diagnóstico:', error);
     } finally {
         await prisma.$disconnect();
     }
 }
 
 // Ejecutar diagnóstico
-diagnoseKPIZeros().catch(console.error);
+diagnoseKPIZeros().catch((err) => logger.error(err));

@@ -7,10 +7,10 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function applyIndexes() {
-    console.log('🚀 Aplicando índices P1...\n');
+    logger.info('🚀 Aplicando índices P1...\n');
 
     const indexes = [
         {
@@ -33,13 +33,13 @@ async function applyIndexes() {
 
     try {
         for (const index of indexes) {
-            console.log(`📝 Creando índice: ${index.name}...`);
+            logger.info(`📝 Creando índice: ${index.name}...`);
             await prisma.$executeRawUnsafe(index.sql);
-            console.log(`✅ Índice ${index.name} creado correctamente\n`);
+            logger.info(`✅ Índice ${index.name} creado correctamente\n`);
         }
 
         // Verificar que los índices se crearon
-        console.log('🔍 Verificando índices creados...\n');
+        logger.info('🔍 Verificando índices creados...\n');
         const result = await prisma.$queryRawUnsafe(`
             SELECT 
                 schemaname,
@@ -55,14 +55,14 @@ async function applyIndexes() {
             ORDER BY tablename, indexname
         `) as Array<{ schemaname: string; tablename: string; indexname: string }>;
 
-        console.log('✅ Índices verificados:');
+        logger.info('✅ Índices verificados:');
         result.forEach(idx => {
-            console.log(`   - ${idx.tablename}.${idx.indexname}`);
+            logger.info(`   - ${idx.tablename}.${idx.indexname}`);
         });
 
-        console.log('\n✅ Todos los índices P1 aplicados correctamente');
+        logger.info('\n✅ Todos los índices P1 aplicados correctamente');
     } catch (error: any) {
-        console.error('❌ Error aplicando índices:', error.message);
+        logger.error('❌ Error aplicando índices:', error.message);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -71,11 +71,11 @@ async function applyIndexes() {
 
 applyIndexes()
     .then(() => {
-        console.log('\n✅ Script completado exitosamente');
+        logger.info('\n✅ Script completado exitosamente');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('\n❌ Error en el script:', error);
+        logger.error('\n❌ Error en el script:', error);
         process.exit(1);
     });
 

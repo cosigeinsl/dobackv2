@@ -3,6 +3,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 const FECHA = '2025-12-07';
@@ -20,11 +21,11 @@ function formatearTiempoPanel(segundos) {
 
 async function verificar() {
     try {
-        console.log('\n🔍 VERIFICANDO: Vehículo específico del Panel');
-        console.log('='.repeat(80));
-        console.log(`📅 Fecha: ${FECHA}`);
-        console.log(`🚗 Vehicle ID: ${VEHICLE_ID}`);
-        console.log(`🏢 Organización: ${ORG_ID}\n`);
+        logger.info('\n🔍 VERIFICANDO: Vehículo específico del Panel');
+        logger.info('='.repeat(80));
+        logger.info(`📅 Fecha: ${FECHA}`);
+        logger.info(`🚗 Vehicle ID: ${VEHICLE_ID}`);
+        logger.info(`🏢 Organización: ${ORG_ID}\n`);
 
         // 1. Verificar vehículo
         const vehicle = await prisma.vehicle.findUnique({
@@ -33,12 +34,12 @@ async function verificar() {
         });
 
         if (!vehicle) {
-            console.log('❌ Vehículo no encontrado');
+            logger.info('❌ Vehículo no encontrado');
             return;
         }
 
-        console.log(`✅ Vehículo encontrado: ${vehicle.identifier || vehicle.name} (${vehicle.id})`);
-        console.log(`   Organización: ${vehicle.organizationId}\n`);
+        logger.info(`✅ Vehículo encontrado: ${vehicle.identifier || vehicle.name} (${vehicle.id})`);
+        logger.info(`   Organización: ${vehicle.organizationId}\n`);
 
         // 2. Buscar sesiones (como fetchSessions)
         const dateFrom = new Date(FECHA);
@@ -46,8 +47,8 @@ async function verificar() {
         const dateToExclusive = new Date(FECHA);
         dateToExclusive.setDate(dateToExclusive.getDate() + 1);
 
-        console.log(`   dateFrom: ${dateFrom.toISOString()}`);
-        console.log(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
+        logger.info(`   dateFrom: ${dateFrom.toISOString()}`);
+        logger.info(`   dateToExclusive: ${dateToExclusive.toISOString()}\n`);
 
         const sessions = await prisma.session.findMany({
             where: {
@@ -68,15 +69,15 @@ async function verificar() {
             }
         });
 
-        console.log(`📋 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`📋 Sesiones encontradas: ${sessions.length}`);
         sessions.forEach((s, idx) => {
-            console.log(`   ${idx + 1}. ${s.id}`);
-            console.log(`      Start: ${s.startTime.toISOString()}`);
-            console.log(`      End: ${s.endTime?.toISOString() || 'NULL'}`);
+            logger.info(`   ${idx + 1}. ${s.id}`);
+            logger.info(`      Start: ${s.startTime.toISOString()}`);
+            logger.info(`      End: ${s.endTime?.toISOString() || 'NULL'}`);
         });
 
         if (sessions.length === 0) {
-            console.log('\n⚠️ No hay sesiones para este vehículo en esta fecha');
+            logger.info('\n⚠️ No hay sesiones para este vehículo en esta fecha');
             return;
         }
 
@@ -102,7 +103,7 @@ async function verificar() {
             }
         });
 
-        console.log(`\n📋 Segmentos encontrados: ${segments.length}\n`);
+        logger.info(`\n📋 Segmentos encontrados: ${segments.length}\n`);
 
         // 4. Calcular tiempos CON recortes (como buildTimelineAggregation)
         const tiempos = { 0: 0, 1: 0, 2: 0, 3: 0, 5: 0 };
@@ -124,8 +125,8 @@ async function verificar() {
         });
 
         // 5. Mostrar resultados
-        console.log('📊 RESULTADOS (con recortes, como Panel de Control):');
-        console.log('='.repeat(80));
+        logger.info('📊 RESULTADOS (con recortes, como Panel de Control):');
+        logger.info('='.repeat(80));
         const nombres = {
             0: 'TALLER',
             1: 'PARQUE',
@@ -136,15 +137,15 @@ async function verificar() {
 
         for (const clave of [0, 1, 2, 3, 5]) {
             const segundos = Math.round(tiempos[clave]);
-            console.log(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(segundos)} (${segundos}s)`);
+            logger.info(`   Clave ${clave} (${nombres[clave]}): ${formatearTiempoPanel(segundos)} (${segundos}s)`);
         }
 
         const total = Math.round(tiempos[0] + tiempos[1] + tiempos[2] + tiempos[3] + tiempos[5]);
-        console.log(`   TOTAL: ${formatearTiempoPanel(total)} (${total}s)\n`);
+        logger.info(`   TOTAL: ${formatearTiempoPanel(total)} (${total}s)\n`);
 
         // 6. Comparar con lo que muestra el Panel
-        console.log('📊 COMPARACIÓN con Panel de Control:');
-        console.log('='.repeat(80));
+        logger.info('📊 COMPARACIÓN con Panel de Control:');
+        logger.info('='.repeat(80));
         const panelValues = {
             0: 0,
             1: 1470, // 24m
@@ -157,15 +158,15 @@ async function verificar() {
             const calculado = Math.round(tiempos[clave]);
             const panel = panelValues[clave];
             const diferencia = calculado - panel;
-            console.log(`   Clave ${clave} (${nombres[clave]}):`);
-            console.log(`      Calculado: ${formatearTiempoPanel(calculado)} (${calculado}s)`);
-            console.log(`      Panel muestra: ${formatearTiempoPanel(panel)} (${panel}s)`);
-            console.log(`      Diferencia: ${formatearTiempoPanel(Math.abs(diferencia))} (${diferencia > 0 ? '+' : ''}${diferencia}s)`);
-            console.log('');
+            logger.info(`   Clave ${clave} (${nombres[clave]}):`);
+            logger.info(`      Calculado: ${formatearTiempoPanel(calculado)} (${calculado}s)`);
+            logger.info(`      Panel muestra: ${formatearTiempoPanel(panel)} (${panel}s)`);
+            logger.info(`      Diferencia: ${formatearTiempoPanel(Math.abs(diferencia))} (${diferencia > 0 ? '+' : ''}${diferencia}s)`);
+            logger.info('');
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

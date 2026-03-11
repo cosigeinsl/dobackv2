@@ -1,3 +1,5 @@
+const { logger } = require('./utils/logger');
+
 #!/usr/bin/env node
 
 /**
@@ -8,21 +10,21 @@
 const { emailService } = require('../src/services/EmailService');
 
 async function testSMTP() {
-    console.log('🧪 Probando configuración SMTP...\n');
+    logger.info('🧪 Probando configuración SMTP...\n');
 
     try {
         // 1. Verificar conexión SMTP
-        console.log('1. Verificando conexión SMTP...');
+        logger.info('1. Verificando conexión SMTP...');
         const isConnected = await emailService.verifyConnection();
         if (!isConnected) {
-            console.error('❌ Error: No se pudo conectar al servidor SMTP');
-            console.log('Verifica las variables SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS en config.env');
+            logger.error('❌ Error: No se pudo conectar al servidor SMTP');
+            logger.info('Verifica las variables SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS en config.env');
             process.exit(1);
         }
-        console.log('✅ Conexión SMTP verificada correctamente');
+        logger.info('✅ Conexión SMTP verificada correctamente');
 
         // 2. Enviar email de prueba
-        console.log('\n2. Enviando email de prueba...');
+        logger.info('\n2. Enviando email de prueba...');
         const testEmail = process.env.SMTP_USER || 'test@example.com';
 
         await emailService.sendEmail({
@@ -87,32 +89,32 @@ Detalles:
 Fecha: ${new Date().toLocaleString('es-ES')}`
         });
 
-        console.log('✅ Email de prueba enviado exitosamente');
-        console.log(`📧 Revisa tu bandeja de entrada: ${testEmail}`);
+        logger.info('✅ Email de prueba enviado exitosamente');
+        logger.info(`📧 Revisa tu bandeja de entrada: ${testEmail}`);
 
         // 3. Información adicional
-        console.log('\n📋 Información de Configuración:');
-        console.log(`   SMTP Host: ${process.env.SMTP_HOST || 'No configurado'}`);
-        console.log(`   SMTP Port: ${process.env.SMTP_PORT || 'No configurado'}`);
-        console.log(`   SMTP User: ${process.env.SMTP_USER || 'No configurado'}`);
-        console.log(`   SMTP From: ${process.env.SMTP_FROM || 'No configurado'}`);
+        logger.info('\n📋 Información de Configuración:');
+        logger.info(`   SMTP Host: ${process.env.SMTP_HOST || 'No configurado'}`);
+        logger.info(`   SMTP Port: ${process.env.SMTP_PORT || 'No configurado'}`);
+        logger.info(`   SMTP User: ${process.env.SMTP_USER || 'No configurado'}`);
+        logger.info(`   SMTP From: ${process.env.SMTP_FROM || 'No configurado'}`);
 
-        console.log('\n🎯 Estado del Sistema:');
-        console.log('   ✅ Conexión SMTP: OK');
-        console.log('   ✅ Envío de email: OK');
-        console.log('   ✅ Servicio de reportes: LISTO');
+        logger.info('\n🎯 Estado del Sistema:');
+        logger.info('   ✅ Conexión SMTP: OK');
+        logger.info('   ✅ Envío de email: OK');
+        logger.info('   ✅ Servicio de reportes: LISTO');
 
-        console.log('\n🚀 El sistema de reportes automatizados está configurado y listo para funcionar!');
-        console.log('   Ve a /admin → "Reportes Automatizados" para configurar destinatarios.');
+        logger.info('\n🚀 El sistema de reportes automatizados está configurado y listo para funcionar!');
+        logger.info('   Ve a /admin → "Reportes Automatizados" para configurar destinatarios.');
 
     } catch (error) {
-        console.error('❌ Error en la prueba SMTP:', error.message);
-        console.log('\n🔧 Posibles soluciones:');
-        console.log('1. Verifica que las variables SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS estén configuradas en config.env');
-        console.log('2. Para Gmail: asegúrate de usar una "App Password" (no tu contraseña normal)');
-        console.log('3. Verifica que la autenticación de 2 factores esté habilitada en tu cuenta Gmail');
-        console.log('4. Revisa que el puerto SMTP (587) no esté bloqueado por firewall');
-        console.log('5. Consulta CONFIGURACION_SMTP.md para instrucciones detalladas');
+        logger.error('❌ Error en la prueba SMTP:', error.message);
+        logger.info('\n🔧 Posibles soluciones:');
+        logger.info('1. Verifica que las variables SMTP_HOST, SMTP_PORT, SMTP_USER, SMTP_PASS estén configuradas en config.env');
+        logger.info('2. Para Gmail: asegúrate de usar una "App Password" (no tu contraseña normal)');
+        logger.info('3. Verifica que la autenticación de 2 factores esté habilitada en tu cuenta Gmail');
+        logger.info('4. Revisa que el puerto SMTP (587) no esté bloqueado por firewall');
+        logger.info('5. Consulta CONFIGURACION_SMTP.md para instrucciones detalladas');
 
         process.exit(1);
     }
@@ -120,6 +122,6 @@ Fecha: ${new Date().toLocaleString('es-ES')}`
 
 // Ejecutar la prueba
 testSMTP().catch(error => {
-    console.error('❌ Error fatal en la ejecución:', error);
+    logger.error('❌ Error fatal en la ejecución:', error);
     process.exit(1);
 });

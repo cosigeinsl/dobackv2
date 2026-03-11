@@ -2,8 +2,10 @@
  * Script para verificar qué sistema de ingestion está siendo usado
  */
 
-console.log('🔍 VERIFICACIÓN DEL SISTEMA DE INGESTION');
-console.log('========================================');
+const { logger } = require('./utils/logger');
+
+logger.info('🔍 VERIFICACIÓN DEL SISTEMA DE INGESTION');
+logger.info('========================================');
 
 // Verificar endpoints disponibles
 const endpointsToCheck = [
@@ -15,7 +17,7 @@ const endpointsToCheck = [
     '/api/automatic-upload/process-pending', // Sistema NUEVO
 ];
 
-console.log('\n📡 Verificando endpoints disponibles...');
+logger.info('\n📡 Verificando endpoints disponibles...');
 
 endpointsToCheck.forEach(async (endpoint) => {
     try {
@@ -28,23 +30,23 @@ endpointsToCheck.forEach(async (endpoint) => {
         });
 
         if (response.ok) {
-            console.log(`   ✅ ${endpoint} - DISPONIBLE`);
+            logger.info(`   ✅ ${endpoint} - DISPONIBLE`);
         } else if (response.status === 401) {
-            console.log(`   🔒 ${endpoint} - REQUIERE AUTENTICACIÓN`);
+            logger.info(`   🔒 ${endpoint} - REQUIERE AUTENTICACIÓN`);
         } else {
-            console.log(`   ❌ ${endpoint} - ERROR ${response.status}`);
+            logger.info(`   ❌ ${endpoint} - ERROR ${response.status}`);
         }
     } catch (error) {
-        console.log(`   🚫 ${endpoint} - NO DISPONIBLE (${error.message})`);
+        logger.info(`   🚫 ${endpoint} - NO DISPONIBLE (${error.message})`);
     }
 });
 
-console.log('\n📊 INTERPRETACIÓN:');
-console.log('   • Si /api/ingestion/* funcionan → Sistema ANTIGUO (correcto)');
-console.log('   • Si /api/automatic-upload/* funcionan → Sistema NUEVO (problemas)');
-console.log('   • La página actual debería usar SOLO el sistema antiguo');
+logger.info('\n📊 INTERPRETACIÓN:');
+logger.info('   • Si /api/ingestion/* funcionan → Sistema ANTIGUO (correcto)');
+logger.info('   • Si /api/automatic-upload/* funcionan → Sistema NUEVO (problemas)');
+logger.info('   • La página actual debería usar SOLO el sistema antiguo');
 
-console.log('\n🔧 RECOMENDACIONES:');
-console.log('   1. Verificar que la página use IngestionStatusDashboard (sistema antiguo)');
-console.log('   2. Verificar que use SingleSessionUpload para subida');
-console.log('   3. Verificar que use IngestionDashboard para gestión');
+logger.info('\n🔧 RECOMENDACIONES:');
+logger.info('   1. Verificar que la página use IngestionStatusDashboard (sistema antiguo)');
+logger.info('   2. Verificar que use SingleSessionUpload para subida');
+logger.info('   3. Verificar que use IngestionDashboard para gestión');

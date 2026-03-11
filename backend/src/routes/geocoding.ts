@@ -1,7 +1,12 @@
 import { Router } from 'express';
 import { reverseGeocode, reverseGeocodeBatch } from '../controllers/geocodingController';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * POST /api/geocoding/reverse

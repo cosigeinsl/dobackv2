@@ -14,14 +14,10 @@ import AssignmentIcon from '@mui/icons-material/Assignment';
 import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import HistoryIcon from '@mui/icons-material/History';
 import QuizIcon from '@mui/icons-material/Quiz';
-import LocalFireDepartmentIcon from '@mui/icons-material/LocalFireDepartment';
-import FlipIcon from '@mui/icons-material/Flip';
 import { designTokens } from '../designTokens';
 
 const NAV_LINKS = [
   { to: '/training/instructor/students', label: 'Alumnos', icon: <GroupIcon /> },
-  { to: '/training/instructor/simulator/fire-rescue', label: 'Simulador', icon: <LocalFireDepartmentIcon /> },
-  { to: '/training/instructor/simulator/rollover', label: 'Vuelco', icon: <FlipIcon /> },
   { to: '/training/admin/routes', label: 'Rutas', icon: <RouteIcon /> },
   { to: '/training/admin/rfid', label: 'RFID', icon: <CreditCardIcon /> },
   { to: '/training/admin/kiosks', label: 'Kiosks', icon: <DesktopWindowsIcon /> },
@@ -133,7 +129,7 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
       {/* Centro: iconos del menú */}
       {showNav && (
         <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.25, flex: 1 }}>
-          {(isAdmin ? NAV_LINKS : NAV_LINKS.slice(0, 2)).map(({ to, label, icon }) => (
+          {(isAdmin ? NAV_LINKS : NAV_LINKS.slice(0, 1)).map(({ to, label, icon }) => (
             <Tooltip key={to} title={label} placement="bottom">
               <IconButton
                 component={Link}

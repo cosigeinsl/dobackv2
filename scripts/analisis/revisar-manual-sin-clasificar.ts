@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface CombinedRecord {
     timestamp: string;
     sessionId: number | null;
@@ -69,7 +71,7 @@ function analyzeUnclassifiedDetailed(vehicleId: string, maxSamples: number = 20)
     );
 
     if (!fs.existsSync(reportPath)) {
-        console.log(`❌ No se encontró el reporte para ${vehicleId}`);
+        logger.info(`❌ No se encontró el reporte para ${vehicleId}`);
         return;
     }
 
@@ -86,26 +88,26 @@ function analyzeUnclassifiedDetailed(vehicleId: string, maxSamples: number = 20)
 
     const unclassified = samples.filter((s) => s.recommendedKey === 'sin_clasificar').slice(0, maxSamples);
 
-    console.log(`\n${'='.repeat(100)}`);
-    console.log(`📊 ${vehicleId} - Análisis detallado de muestras sin clasificar`);
-    console.log(`${'='.repeat(100)}`);
-    console.log(`Total sin clasificar: ${samples.filter((s) => s.recommendedKey === 'sin_clasificar').length.toLocaleString()}`);
-    console.log(`Analizando primeras ${unclassified.length} muestras:\n`);
+    logger.info(`\n${'='.repeat(100)}`);
+    logger.info(`📊 ${vehicleId} - Análisis detallado de muestras sin clasificar`);
+    logger.info(`${'='.repeat(100)}`);
+    logger.info(`Total sin clasificar: ${samples.filter((s) => s.recommendedKey === 'sin_clasificar').length.toLocaleString()}`);
+    logger.info(`Analizando primeras ${unclassified.length} muestras:\n`);
 
     for (let i = 0; i < unclassified.length; i++) {
         const sample = unclassified[i];
         const sampleTime = parseDateTime(sample.timestamp);
 
-        console.log(`\n${i + 1}. Muestra: ${sample.timestamp}`);
+        logger.info(`\n${i + 1}. Muestra: ${sample.timestamp}`);
         const gpsStatus = sample.latitude !== null && sample.longitude !== null 
             ? `✅ (${sample.latitude.toFixed(6)}, ${sample.longitude.toFixed(6)})` 
             : '❌';
-        console.log(`   GPS: ${gpsStatus}`);
+        logger.info(`   GPS: ${gpsStatus}`);
         const rotativoStatus = sample.rotativoState !== null 
             ? `✅ ${sample.rotativoState}` 
             : `❌ null (${sample.rotativoConfidence})`;
-        console.log(`   Rotativo: ${rotativoStatus}`);
-        console.log(`   Sesión: ${sample.sessionId ?? 'null'}`);
+        logger.info(`   Rotativo: ${rotativoStatus}`);
+        logger.info(`   Sesión: ${sample.sessionId ?? 'null'}`);
 
         // Buscar registros de rotativo cercanos
         const nearbyRotativo = rotativoRaw
@@ -118,11 +120,11 @@ function analyzeUnclassifiedDetailed(vehicleId: string, maxSamples: number = 20)
             .slice(0, 3);
 
         if (nearbyRotativo.length > 0) {
-            console.log(`   ⚠️  Registros de rotativo cercanos encontrados (pero no asignados):`);
+            logger.info(`   ⚠️  Registros de rotativo cercanos encontrados (pero no asignados):`);
             for (const nr of nearbyRotativo) {
                 const holdMs = getRotativoStateHoldMs(nr.record.state);
                 const diffSec = nr.diffMs / 1000;
-                console.log(`      - ${nr.record.timestamp.toLocaleString('es-ES')} | Estado: ${nr.record.state} | Diferencia: ${diffSec.toFixed(1)}s (hold: ${holdMs / 1000}s) | Archivo: ${nr.record.sourceFile}`);
+                logger.info(`      - ${nr.record.timestamp.toLocaleString('es-ES')} | Estado: ${nr.record.state} | Diferencia: ${diffSec.toFixed(1)}s (hold: ${holdMs / 1000}s) | Archivo: ${nr.record.sourceFile}`);
             }
         } else {
             // Buscar el más cercano sin importar la ventana
@@ -136,10 +138,10 @@ function analyzeUnclassifiedDetailed(vehicleId: string, maxSamples: number = 20)
             if (closestRotativo) {
                 const diffSec = closestRotativo.diffMs / 1000;
                 const holdMs = getRotativoStateHoldMs(closestRotativo.record.state);
-                console.log(`   📍 Rotativo más cercano (fuera de ventana):`);
-                console.log(`      - ${closestRotativo.record.timestamp.toLocaleString('es-ES')} | Estado: ${closestRotativo.record.state} | Diferencia: ${diffSec.toFixed(1)}s (hold: ${holdMs / 1000}s) | Archivo: ${closestRotativo.record.sourceFile}`);
+                logger.info(`   📍 Rotativo más cercano (fuera de ventana):`);
+                logger.info(`      - ${closestRotativo.record.timestamp.toLocaleString('es-ES')} | Estado: ${closestRotativo.record.state} | Diferencia: ${diffSec.toFixed(1)}s (hold: ${holdMs / 1000}s) | Archivo: ${closestRotativo.record.sourceFile}`);
             } else {
-                console.log(`   ❌ No se encontraron registros de rotativo en absoluto`);
+                logger.info(`   ❌ No se encontraron registros de rotativo en absoluto`);
             }
         }
 
@@ -149,22 +151,22 @@ function analyzeUnclassifiedDetailed(vehicleId: string, maxSamples: number = 20)
             .slice(0, 2);
 
         if (nearbyGps.length > 0) {
-            console.log(`   📡 GPS cercanos:`);
+            logger.info(`   📡 GPS cercanos:`);
             for (const ng of nearbyGps) {
                 const diffSec = Math.abs(ng.timestamp.getTime() - sampleTime.getTime()) / 1000;
-                console.log(`      - ${ng.timestamp.toLocaleString('es-ES')} | (${ng.latitude?.toFixed(6) ?? 'null'}, ${ng.longitude?.toFixed(6) ?? 'null'}) | Diferencia: ${diffSec.toFixed(1)}s | Archivo: ${ng.sourceFile}`);
+                logger.info(`      - ${ng.timestamp.toLocaleString('es-ES')} | (${ng.latitude?.toFixed(6) ?? 'null'}, ${ng.longitude?.toFixed(6) ?? 'null'}) | Diferencia: ${diffSec.toFixed(1)}s | Archivo: ${ng.sourceFile}`);
             }
         }
     }
 
-    console.log(`\n${'='.repeat(100)}\n`);
+    logger.info(`\n${'='.repeat(100)}\n`);
 }
 
-console.log('🔍 Revisión manual detallada de muestras "sin clasificar"\n');
+logger.info('🔍 Revisión manual detallada de muestras "sin clasificar"\n');
 
 for (const vehicleId of VEHICLES) {
     analyzeUnclassifiedDetailed(vehicleId, 10);
 }
 
-console.log('✅ Revisión completada');
+logger.info('✅ Revisión completada');
 

@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // Archivo a analizar
 const FILE_PATH = 'backend/data/datosDoback/CMadrid/doback024/estabilidad/ESTABILIDAD_DOBACK024_20251001.txt';
@@ -38,54 +39,54 @@ const VALID_RANGES = {
 };
 
 function analyzeFile() {
-    console.log('🔬 ANÁLISIS PROFUNDO DE ARCHIVO DE ESTABILIDAD\n');
-    console.log(`📁 Archivo: ${FILE_PATH}\n`);
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('🔬 ANÁLISIS PROFUNDO DE ARCHIVO DE ESTABILIDAD\n');
+    logger.info(`📁 Archivo: ${FILE_PATH}\n`);
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     if (!fs.existsSync(FILE_PATH)) {
-        console.error(`❌ Archivo no encontrado: ${FILE_PATH}`);
+        logger.error(`❌ Archivo no encontrado: ${FILE_PATH}`);
         return;
     }
 
     const content = fs.readFileSync(FILE_PATH, 'utf8');
     const lines = content.split('\n').filter(l => l.trim());
 
-    console.log(`📊 INFORMACIÓN BÁSICA:\n`);
-    console.log(`Total de líneas: ${lines.length}`);
+    logger.info(`📊 INFORMACIÓN BÁSICA:\n`);
+    logger.info(`Total de líneas: ${lines.length}`);
     
     // Línea 1: Cabecera
     const header = lines[0];
-    console.log(`Cabecera: ${header}`);
+    logger.info(`Cabecera: ${header}`);
     
     const headerMatch = header.match(/^ESTABILIDAD;(.+?);(.+?);(.+?);$/);
     if (headerMatch) {
-        console.log(`  ✅ Fecha: ${headerMatch[1]}`);
-        console.log(`  ✅ Vehículo: ${headerMatch[2]}`);
-        console.log(`  ✅ Sesión: ${headerMatch[3]}`);
+        logger.info(`  ✅ Fecha: ${headerMatch[1]}`);
+        logger.info(`  ✅ Vehículo: ${headerMatch[2]}`);
+        logger.info(`  ✅ Sesión: ${headerMatch[3]}`);
     } else {
-        console.log(`  ❌ Cabecera inválida`);
+        logger.info(`  ❌ Cabecera inválida`);
     }
 
     // Línea 2: Columnas
     const columns = lines[1].split(';').map(c => c.trim());
-    console.log(`\n📋 COLUMNAS DETECTADAS: ${columns.length}`);
-    console.log(`Esperadas: ${EXPECTED_COLUMNS.length}`);
+    logger.info(`\n📋 COLUMNAS DETECTADAS: ${columns.length}`);
+    logger.info(`Esperadas: ${EXPECTED_COLUMNS.length}`);
     
     const missingColumns = EXPECTED_COLUMNS.filter(c => !columns.includes(c));
     const extraColumns = columns.filter(c => c && !EXPECTED_COLUMNS.includes(c));
     
     if (missingColumns.length > 0) {
-        console.log(`  ❌ Columnas faltantes: ${missingColumns.join(', ')}`);
+        logger.info(`  ❌ Columnas faltantes: ${missingColumns.join(', ')}`);
     }
     if (extraColumns.length > 0) {
-        console.log(`  ⚠️  Columnas adicionales: ${extraColumns.join(', ')}`);
+        logger.info(`  ⚠️  Columnas adicionales: ${extraColumns.join(', ')}`);
     }
     if (missingColumns.length === 0 && extraColumns.length === 0) {
-        console.log(`  ✅ Todas las columnas presentes`);
+        logger.info(`  ✅ Todas las columnas presentes`);
     }
 
     // Analizar datos
-    console.log(`\n📈 ANÁLISIS DE DATOS:\n`);
+    logger.info(`\n📈 ANÁLISIS DE DATOS:\n`);
     
     const stats = {
         totalData: 0,
@@ -138,12 +139,12 @@ function analyzeFile() {
         });
     }
 
-    console.log(`Total de registros de datos: ${stats.totalData.toLocaleString()}`);
-    console.log(`Timestamps detectados: ${stats.timestamps}`);
-    console.log(`Frecuencia aproximada: ${(stats.timestamps > 0 ? stats.totalData / stats.timestamps : 0).toFixed(1)} registros/segundo\n`);
+    logger.info(`Total de registros de datos: ${stats.totalData.toLocaleString()}`);
+    logger.info(`Timestamps detectados: ${stats.timestamps}`);
+    logger.info(`Frecuencia aproximada: ${(stats.timestamps > 0 ? stats.totalData / stats.timestamps : 0).toFixed(1)} registros/segundo\n`);
 
     // Reporte de outliers
-    console.log(`🚨 OUTLIERS DETECTADOS:\n`);
+    logger.info(`🚨 OUTLIERS DETECTADOS:\n`);
     let hasOutliers = false;
     
     Object.keys(stats.outliers).forEach(key => {
@@ -151,20 +152,20 @@ function analyzeFile() {
         if (outlier.count > 0) {
             hasOutliers = true;
             const percentage = ((outlier.count / stats.totalData) * 100).toFixed(2);
-            console.log(`  ⚠️  ${key}: ${outlier.count} (${percentage}%)`);
+            logger.info(`  ⚠️  ${key}: ${outlier.count} (${percentage}%)`);
             
             outlier.examples.forEach(ex => {
-                console.log(`     - Línea ${ex.line}: ${ex.value} (esperado: ${ex.expected})`);
+                logger.info(`     - Línea ${ex.line}: ${ex.value} (esperado: ${ex.expected})`);
             });
         }
     });
 
     if (!hasOutliers) {
-        console.log(`  ✅ No se detectaron outliers en rangos definidos`);
+        logger.info(`  ✅ No se detectaron outliers en rangos definidos`);
     }
 
     // Análisis del SI (crítico para estabilidad)
-    console.log(`\n🎯 ANÁLISIS DEL ÍNDICE DE ESTABILIDAD (SI):\n`);
+    logger.info(`\n🎯 ANÁLISIS DEL ÍNDICE DE ESTABILIDAD (SI):\n`);
     
     const siValues = [];
     for (let i = 2; i < Math.min(lines.length, 10000); i++) {
@@ -188,17 +189,17 @@ function analyzeFile() {
         const siWarning = siValues.filter(v => v >= 0.6 && v < 0.8).length;
         const siGood = siValues.filter(v => v >= 0.8).length;
 
-        console.log(`  SI mínimo: ${siMin.toFixed(3)}`);
-        console.log(`  SI máximo: ${siMax.toFixed(3)}`);
-        console.log(`  SI promedio: ${siAvg.toFixed(3)}\n`);
-        console.log(`  Distribución:`);
-        console.log(`    🔴 Crítico (< 0.6): ${siCritical} (${((siCritical/siValues.length)*100).toFixed(1)}%)`);
-        console.log(`    🟡 Advertencia (0.6-0.8): ${siWarning} (${((siWarning/siValues.length)*100).toFixed(1)}%)`);
-        console.log(`    🟢 Bueno (>= 0.8): ${siGood} (${((siGood/siValues.length)*100).toFixed(1)}%)`);
+        logger.info(`  SI mínimo: ${siMin.toFixed(3)}`);
+        logger.info(`  SI máximo: ${siMax.toFixed(3)}`);
+        logger.info(`  SI promedio: ${siAvg.toFixed(3)}\n`);
+        logger.info(`  Distribución:`);
+        logger.info(`    🔴 Crítico (< 0.6): ${siCritical} (${((siCritical/siValues.length)*100).toFixed(1)}%)`);
+        logger.info(`    🟡 Advertencia (0.6-0.8): ${siWarning} (${((siWarning/siValues.length)*100).toFixed(1)}%)`);
+        logger.info(`    🟢 Bueno (>= 0.8): ${siGood} (${((siGood/siValues.length)*100).toFixed(1)}%)`);
     }
 
-    console.log(`\n═══════════════════════════════════════════════════════════════`);
-    console.log('✅ Análisis completado\n');
+    logger.info(`\n═══════════════════════════════════════════════════════════════`);
+    logger.info('✅ Análisis completado\n');
 }
 
 analyzeFile();

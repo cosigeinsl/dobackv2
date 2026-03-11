@@ -1,15 +1,17 @@
 import { eventService } from '../services/events';
+import { logger } from '../utils/logger';
 import './setupLocalStorage';
+
 async function createTestEvent() {
-    console.log('Iniciando creación de evento de prueba...');
+    logger.info('Iniciando creación de evento de prueba...');
     try {
         const result = await eventService.createTestEvent();
-        console.log('Evento creado exitosamente:', result);
+        logger.info('Evento creado exitosamente', { result });
     } catch (error) {
-        console.error('Error al crear el evento:', error);
+        logger.error('Error al crear el evento', { error });
     }
 }
 
 createTestEvent().then(() => {
-    console.log('Proceso completado');
+    logger.info('Proceso completado');
 }); 

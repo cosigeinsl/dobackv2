@@ -1,20 +1,22 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function simpleEventTest() {
     const prisma = new PrismaClient();
     
     try {
-        console.log('🔍 Test simple de eventos');
+        logger.info('🔍 Test simple de eventos');
         
         // Obtener última sesión
         const session = await prisma.session.findFirst({
             orderBy: { createdAt: 'desc' }
         });
         
-        console.log('Sesión ID:', session?.id || 'N/A');
+        logger.info('Sesión ID:', session?.id || 'N/A');
         
         if (!session) {
-            console.log('❌ No hay sesiones');
+            logger.info('❌ No hay sesiones');
             return;
         }
         
@@ -23,14 +25,14 @@ async function simpleEventTest() {
             where: { session_id: session.id }
         });
         
-        console.log('Eventos encontrados:', count);
+        logger.info('Eventos encontrados:', count);
         
         // Contar puntos de estabilidad (tabla correcta)
         const stabilityCount = await prisma.stabilityMeasurement.count({
             where: { sessionId: session.id }
         });
         
-        console.log('Puntos de estabilidad total:', stabilityCount);
+        logger.info('Puntos de estabilidad total:', stabilityCount);
         
         // Contar puntos críticos
         const criticalCount = await prisma.stabilityMeasurement.count({
@@ -40,19 +42,19 @@ async function simpleEventTest() {
             }
         });
         
-        console.log('Puntos críticos (SI < 50%):', criticalCount);
+        logger.info('Puntos críticos (SI < 50%):', criticalCount);
         
         if (criticalCount > 0 && count === 0) {
-            console.log('❌ HAY PUNTOS CRÍTICOS PERO NO HAY EVENTOS GUARDADOS');
-            console.log('El problema está en el guardado, no en la generación');
+            logger.info('❌ HAY PUNTOS CRÍTICOS PERO NO HAY EVENTOS GUARDADOS');
+            logger.info('El problema está en el guardado, no en la generación');
         } else if (criticalCount === 0) {
-            console.log('⚠️ No hay puntos críticos, por eso no hay eventos');
+            logger.info('⚠️ No hay puntos críticos, por eso no hay eventos');
         } else {
-            console.log('✅ Todo funcionando correctamente');
+            logger.info('✅ Todo funcionando correctamente');
         }
         
     } catch (error) {
-        console.error('Error:', error.message);
+        logger.error('Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

@@ -2,8 +2,10 @@
  * Test: Generar segmentos para UNA sesión para debugging
  */
 
+const { logger } = require('../utils/logger');
+
 async function testSingleSession() {
-    console.log('🧪 Test de generación de segmentos para una sesión\n');
+    logger.info('🧪 Test de generación de segmentos para una sesión\n');
 
     const { PrismaClient } = require('@prisma/client');
     const prisma = new PrismaClient();
@@ -21,21 +23,21 @@ async function testSingleSession() {
         });
 
         if (!session) {
-            console.log('❌ No se encontró sesión');
+            logger.info('❌ No se encontró sesión');
             return;
         }
 
-        console.log(`✅ Sesión encontrada: ${session.id}`);
-        console.log(`   GPS points: ${session.GpsMeasurement.length}`);
-        console.log(`   Rotativo points: ${session.RotativoMeasurement.length}\n`);
+        logger.info(`✅ Sesión encontrada: ${session.id}`);
+        logger.info(`   GPS points: ${session.GpsMeasurement.length}`);
+        logger.info(`   Rotativo points: ${session.RotativoMeasurement.length}\n`);
 
         // 2. Importar y ejecutar función
-        console.log('⚙️ Ejecutando calcularYGuardarSegmentos...\n');
+        logger.info('⚙️ Ejecutando calcularYGuardarSegmentos...\n');
         
         const keyCalc = require('../../backend/src/services/keyCalculatorBackup');
         const numSegmentos = await keyCalc.calcularYGuardarSegmentos(session.id);
 
-        console.log(`\n✅ Resultado: ${numSegmentos} segmentos generados`);
+        logger.info(`\n✅ Resultado: ${numSegmentos} segmentos generados`);
 
         // 3. Ver segmentos generados
         const segmentos = await prisma.$queryRaw`
@@ -45,15 +47,15 @@ async function testSingleSession() {
             ORDER BY "startTime"
         `;
 
-        console.log(`\n📊 Segmentos generados:\n`);
+        logger.info(`\n📊 Segmentos generados:\n`);
         segmentos.forEach((s, i) => {
             const horas = (s.durationSeconds / 3600).toFixed(2);
-            console.log(`  ${i+1}. Clave ${s.clave}: ${horas}h (${s.startTime.toISOString().substring(11,19)} - ${s.endTime.toISOString().substring(11,19)})`);
+            logger.info(`  ${i+1}. Clave ${s.clave}: ${horas}h (${s.startTime.toISOString().substring(11,19)} - ${s.endTime.toISOString().substring(11,19)})`);
         });
 
     } catch (error) {
-        console.error('\n❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('\n❌ Error:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

@@ -12,6 +12,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // Tolerancias de validación
@@ -23,9 +24,9 @@ const TOLERANCES = {
 };
 
 async function verifyScaleFix(sessionDate = null) {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('🔬 VERIFICACIÓN FIX ESCALA 100X - ANÁLISIS FÍSICO');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('🔬 VERIFICACIÓN FIX ESCALA 100X - ANÁLISIS FÍSICO');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     try {
         // Construir filtro
@@ -36,9 +37,9 @@ async function verifyScaleFix(sessionDate = null) {
                 gte: new Date(targetDate.setHours(0, 0, 0, 0)),
                 lte: new Date(targetDate.setHours(23, 59, 59, 999))
             };
-            console.log(`📅 Filtrando por fecha: ${sessionDate}\n`);
+            logger.info(`📅 Filtrando por fecha: ${sessionDate}\n`);
         } else {
-            console.log(`📅 Analizando TODAS las sesiones\n`);
+            logger.info(`📅 Analizando TODAS las sesiones\n`);
         }
         
         // Obtener sesiones con mediciones
@@ -60,11 +61,11 @@ async function verifyScaleFix(sessionDate = null) {
         });
         
         if (sessions.length === 0) {
-            console.log('❌ No se encontraron sesiones\n');
+            logger.info('❌ No se encontraron sesiones\n');
             return;
         }
         
-        console.log(`📊 Analizando ${sessions.length} sesiones...\n`);
+        logger.info(`📊 Analizando ${sessions.length} sesiones...\n`);
         
         let totalTests = 0;
         let passedTests = 0;
@@ -74,23 +75,23 @@ async function verifyScaleFix(sessionDate = null) {
             const measurements = session.StabilityMeasurement;
             
             if (measurements.length === 0) {
-                console.log(`⏭️  Sesión ${session.id}: Sin mediciones de estabilidad\n`);
+                logger.info(`⏭️  Sesión ${session.id}: Sin mediciones de estabilidad\n`);
                 continue;
             }
             
-            console.log(`\n🔍 Sesión: ${session.id}`);
-            console.log(`   Inicio: ${session.startTime.toISOString()}`);
-            console.log(`   Mediciones: ${measurements.length}`);
+            logger.info(`\n🔍 Sesión: ${session.id}`);
+            logger.info(`   Inicio: ${session.startTime.toISOString()}`);
+            logger.info(`   Mediciones: ${measurements.length}`);
             
             // TEST 1: Validar az ≈ 9.81 m/s²
             const avgAz = measurements.reduce((sum, m) => sum + (m.az || 0), 0) / measurements.length;
             const test1Pass = avgAz >= TOLERANCES.AZ_MIN && avgAz <= TOLERANCES.AZ_MAX;
             totalTests++;
             
-            console.log(`\n   TEST 1: Gravedad (az ≈ 9.81 m/s²)`);
-            console.log(`      az promedio: ${avgAz.toFixed(3)} m/s²`);
-            console.log(`      Rango válido: [${TOLERANCES.AZ_MIN}, ${TOLERANCES.AZ_MAX}]`);
-            console.log(`      Estado: ${test1Pass ? '✅ PASS' : '❌ FAIL'}`);
+            logger.info(`\n   TEST 1: Gravedad (az ≈ 9.81 m/s²)`);
+            logger.info(`      az promedio: ${avgAz.toFixed(3)} m/s²`);
+            logger.info(`      Rango válido: [${TOLERANCES.AZ_MIN}, ${TOLERANCES.AZ_MAX}]`);
+            logger.info(`      Estado: ${test1Pass ? '✅ PASS' : '❌ FAIL'}`);
             
             if (test1Pass) passedTests++; else failedTests++;
             
@@ -99,10 +100,10 @@ async function verifyScaleFix(sessionDate = null) {
             const test2Pass = maxAy < TOLERANCES.MAX_LATERAL;
             totalTests++;
             
-            console.log(`\n   TEST 2: Aceleración lateral razonable`);
-            console.log(`      ay máxima: ${maxAy.toFixed(3)} m/s² (${(maxAy / 9.81).toFixed(2)}g)`);
-            console.log(`      Límite: ${TOLERANCES.MAX_LATERAL} m/s² (${(TOLERANCES.MAX_LATERAL / 9.81).toFixed(2)}g)`);
-            console.log(`      Estado: ${test2Pass ? '✅ PASS' : '❌ FAIL'}`);
+            logger.info(`\n   TEST 2: Aceleración lateral razonable`);
+            logger.info(`      ay máxima: ${maxAy.toFixed(3)} m/s² (${(maxAy / 9.81).toFixed(2)}g)`);
+            logger.info(`      Límite: ${TOLERANCES.MAX_LATERAL} m/s² (${(TOLERANCES.MAX_LATERAL / 9.81).toFixed(2)}g)`);
+            logger.info(`      Estado: ${test2Pass ? '✅ PASS' : '❌ FAIL'}`);
             
             if (test2Pass) passedTests++; else failedTests++;
             
@@ -123,39 +124,39 @@ async function verifyScaleFix(sessionDate = null) {
             const test3Pass = accmagErrors === 0;
             totalTests++;
             
-            console.log(`\n   TEST 3: Magnitud consistente`);
-            console.log(`      Errores en muestra (10): ${accmagErrors}`);
-            console.log(`      Estado: ${test3Pass ? '✅ PASS' : '❌ FAIL'}`);
+            logger.info(`\n   TEST 3: Magnitud consistente`);
+            logger.info(`      Errores en muestra (10): ${accmagErrors}`);
+            logger.info(`      Estado: ${test3Pass ? '✅ PASS' : '❌ FAIL'}`);
             
             if (test3Pass) passedTests++; else failedTests++;
             
             // Resumen sesión
             const sessionPass = test1Pass && test2Pass && test3Pass;
-            console.log(`\n   📊 RESUMEN SESIÓN: ${sessionPass ? '✅ TODOS LOS TESTS PASARON' : '❌ ALGÚN TEST FALLÓ'}`);
+            logger.info(`\n   📊 RESUMEN SESIÓN: ${sessionPass ? '✅ TODOS LOS TESTS PASARON' : '❌ ALGÚN TEST FALLÓ'}`);
         }
         
         // Resumen global
-        console.log('\n\n═══════════════════════════════════════════════════════════');
-        console.log('📊 RESUMEN GLOBAL DE VERIFICACIÓN');
-        console.log('═══════════════════════════════════════════════════════════\n');
-        console.log(`Total tests ejecutados: ${totalTests}`);
-        console.log(`Tests pasados:          ${passedTests} (${((passedTests/totalTests)*100).toFixed(1)}%)`);
-        console.log(`Tests fallidos:         ${failedTests} (${((failedTests/totalTests)*100).toFixed(1)}%)`);
+        logger.info('\n\n═══════════════════════════════════════════════════════════');
+        logger.info('📊 RESUMEN GLOBAL DE VERIFICACIÓN');
+        logger.info('═══════════════════════════════════════════════════════════\n');
+        logger.info(`Total tests ejecutados: ${totalTests}`);
+        logger.info(`Tests pasados:          ${passedTests} (${((passedTests/totalTests)*100).toFixed(1)}%)`);
+        logger.info(`Tests fallidos:         ${failedTests} (${((failedTests/totalTests)*100).toFixed(1)}%)`);
         
         const overallPass = failedTests === 0;
-        console.log(`\n${overallPass ? '✅ VERIFICACIÓN EXITOSA' : '❌ VERIFICACIÓN FALLIDA'}`);
+        logger.info(`\n${overallPass ? '✅ VERIFICACIÓN EXITOSA' : '❌ VERIFICACIÓN FALLIDA'}`);
         
         if (overallPass) {
-            console.log('\n🎉 El fix de escala 100x está funcionando correctamente.');
-            console.log('   Todas las mediciones están en rangos físicos válidos.\n');
+            logger.info('\n🎉 El fix de escala 100x está funcionando correctamente.');
+            logger.info('   Todas las mediciones están en rangos físicos válidos.\n');
         } else {
-            console.log('\n⚠️  Algunos tests fallaron. Revisar sesiones marcadas como FAIL.\n');
+            logger.info('\n⚠️  Algunos tests fallaron. Revisar sesiones marcadas como FAIL.\n');
         }
         
         process.exit(overallPass ? 0 : 1);
         
     } catch (error) {
-        console.error('\n❌ ERROR:', error.message);
+        logger.error('\n❌ ERROR:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();
