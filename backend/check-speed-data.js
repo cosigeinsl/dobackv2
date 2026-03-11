@@ -1,17 +1,19 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function checkSpeedData() {
   const prisma = new PrismaClient();
 
   try {
-    console.log('🔍 Checking speed violations data...');
+    logger.info('🔍 Checking speed violations data...');
 
     // Check total count for organization
     const totalCount = await prisma.speed_violations.count({
       where: { organizationId: 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26' }
     });
 
-    console.log(`📊 Total speed violations in DB: ${totalCount}`);
+    logger.info(`📊 Total speed violations in DB: ${totalCount}`);
 
     if (totalCount > 0) {
       // Get date range
@@ -21,7 +23,7 @@ async function checkSpeedData() {
         _max: { timestamp: true }
       });
 
-      console.log(`📅 Date range: ${dateRange._min.timestamp?.toISOString()} to ${dateRange._max.timestamp?.toISOString()}`);
+      logger.info(`📅 Date range: ${dateRange._min.timestamp?.toISOString()} to ${dateRange._max.timestamp?.toISOString()}`);
 
       // Get sample violations (without include since there's no direct relation)
       const sample = await prisma.speed_violations.findMany({
@@ -38,9 +40,9 @@ async function checkSpeedData() {
       });
       const vehicleMap = new Map(vehicles.map(v => [v.id, v.name || v.identifier]));
 
-      console.log('📋 Sample violations:');
+      logger.info('📋 Sample violations:');
       sample.forEach(v => {
-        console.log(`  - ${v.timestamp.toISOString()} | ${vehicleMap.get(v.vehicleId) || v.vehicleId} | ${v.violationType} | ${v.speed}km/h | excess: ${v.excess}km/h`);
+        logger.info(`  - ${v.timestamp.toISOString()} | ${vehicleMap.get(v.vehicleId) || v.vehicleId} | ${v.violationType} | ${v.speed}km/h | excess: ${v.excess}km/h`);
       });
 
       // Check violations for recent dates (last 7 days)
@@ -54,9 +56,9 @@ async function checkSpeedData() {
         }
       });
 
-      console.log(`📈 Recent violations (last 7 days): ${recentCount}`);
+      logger.info(`📈 Recent violations (last 7 days): ${recentCount}`);
     } else {
-      console.log('❌ No speed violations found in database');
+      logger.info('❌ No speed violations found in database');
 
       // Check if there are any GPS measurements for recent dates
       const sevenDaysAgo = new Date();
@@ -69,17 +71,17 @@ async function checkSpeedData() {
         }
       });
 
-      console.log(`📍 GPS measurements in last 7 days: ${gpsCount}`);
+      logger.info(`📍 GPS measurements in last 7 days: ${gpsCount}`);
 
       if (gpsCount === 0) {
-        console.log('❌ No GPS data found for recent dates - this explains empty speed analysis');
+        logger.info('❌ No GPS data found for recent dates - this explains empty speed analysis');
       } else {
-        console.log('⚠️ GPS data exists but no speed violations calculated yet');
+        logger.info('⚠️ GPS data exists but no speed violations calculated yet');
       }
     }
 
   } catch (error) {
-    console.error('❌ Error checking speed data:', error.message);
+    logger.error('❌ Error checking speed data:', error.message);
   } finally {
     await prisma.$disconnect();
   }

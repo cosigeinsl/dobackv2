@@ -3,15 +3,15 @@
  */
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function verify() {
     const allOrgs = await prisma.organization.findMany({
         select: { id: true, name: true, apiKey: true, formacionHabilitada: true },
         orderBy: { name: 'asc' },
     });
-    console.log('\n=== TODAS LAS ORGANIZACIONES ===');
-    allOrgs.forEach((o) => console.log(`  ${o.name} | apiKey: ${o.apiKey} | formacion: ${o.formacionHabilitada}`));
+    logger.info('\n=== TODAS LAS ORGANIZACIONES ===');
+    allOrgs.forEach((o) => logger.info(`  ${o.name} | apiKey: ${o.apiKey} | formacion: ${o.formacionHabilitada}`));
 
     const targetEmails = [
         'admin@cmadrid.com',
@@ -26,21 +26,21 @@ async function verify() {
         select: { email: true, name: true, role: true, organizationId: true },
         orderBy: { email: 'asc' },
     });
-    console.log('\n=== USUARIOS ESPERADOS ===');
+    logger.info('\n=== USUARIOS ESPERADOS ===');
     for (const u of users) {
         const org = allOrgs.find((o) => o.id === u.organizationId);
-        console.log(`  ${u.email} | ${u.role} | Org: ${org?.name ?? u.organizationId}`);
+        logger.info(`  ${u.email} | ${u.role} | Org: ${org?.name ?? u.organizationId}`);
     }
     const missing = targetEmails.filter((e) => !users.some((u) => u.email === e));
     if (missing.length > 0) {
-        console.log('\n⚠️ Usuarios NO encontrados:', missing.join(', '));
+        logger.info('\n⚠️ Usuarios NO encontrados:', missing.join(', '));
     }
-    console.log('\nTotal orgs:', allOrgs.length, '| Usuarios esperados:', users.length, '/ 6');
+    logger.info('\nTotal orgs:', allOrgs.length, '| Usuarios esperados:', users.length, '/ 6');
 }
 
 verify()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

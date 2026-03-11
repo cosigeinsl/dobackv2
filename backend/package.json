@@ -39,6 +39,7 @@
     "validacion:motor-velocidad": "ts-node --transpile-only src/scripts/validacion-motor-velocidad.ts",
     "sanity:report-motor-velocidad": "ts-node --transpile-only src/scripts/sanity-report-motor-velocidad.ts",
     "audit:manual-sample": "ts-node --transpile-only src/scripts/manual-audit-sample.ts",
+    "audit:stability-events": "ts-node --transpile-only src/scripts/audit-stability-events.ts",
     "export:manual-qa-samples": "ts-node --transpile-only src/scripts/export-manual-qa-samples.ts",
     "fix:unknown-confirmed-violations": "ts-node --transpile-only src/scripts/fix-unknown-confirmed-violations.ts",
     "regenerar:datos-sesiones": "ts-node --transpile-only src/scripts/regenerar-datos-sesiones.ts",

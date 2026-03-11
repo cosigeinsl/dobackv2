@@ -16,6 +16,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 // ============================================================================
@@ -110,8 +111,8 @@ async function validarConvencionEjes(sessionId: string): Promise<{
     correlacion_gy: number;
     correlacion_gx: number;
 }> {
-    console.log('\n📐 VALIDACIÓN 1: Convención de ejes');
-    console.log('─'.repeat(80));
+    logger.info('\n📐 VALIDACIÓN 1: Convención de ejes');
+    logger.info('─'.repeat(80));
 
     // Obtener muestras
     const muestras = await prisma.stabilityMeasurement.findMany({
@@ -130,7 +131,7 @@ async function validarConvencionEjes(sessionId: string): Promise<{
     });
 
     if (muestras.length < 10) {
-        console.log('❌ Pocas muestras para analizar');
+        logger.info('❌ Pocas muestras para analizar');
         return { gy_es_roll_rate: false, correlacion_gy: 0, correlacion_gx: 0 };
     }
 
@@ -146,23 +147,23 @@ async function validarConvencionEjes(sessionId: string): Promise<{
     const correlacion_gy_roll = calcularCorrelacion(gy_values, d_roll);
     const correlacion_gx_roll = calcularCorrelacion(gx_values, d_roll);
 
-    console.log(`\n📊 Correlaciones con d(roll)/dt:`);
-    console.log(`   gy vs d(roll)/dt: ${correlacion_gy_roll.toFixed(3)}`);
-    console.log(`   gx vs d(roll)/dt: ${correlacion_gx_roll.toFixed(3)}`);
+    logger.info(`\n📊 Correlaciones con d(roll)/dt:`);
+    logger.info(`   gy vs d(roll)/dt: ${correlacion_gy_roll.toFixed(3)}`);
+    logger.info(`   gx vs d(roll)/dt: ${correlacion_gx_roll.toFixed(3)}`);
 
     // Determinar cuál es roll rate
     const gy_es_roll_rate = Math.abs(correlacion_gy_roll) > Math.abs(correlacion_gx_roll);
 
     if (gy_es_roll_rate) {
-        console.log(`\n✅ CONCLUSIÓN: gy es el roll rate (ω_roll)`);
-        console.log(`   Correlación: ${Math.abs(correlacion_gy_roll).toFixed(3)}`);
+        logger.info(`\n✅ CONCLUSIÓN: gy es el roll rate (ω_roll)`);
+        logger.info(`   Correlación: ${Math.abs(correlacion_gy_roll).toFixed(3)}`);
         if (Math.abs(correlacion_gy_roll) < 0.5) {
-            console.log(`⚠️  ADVERTENCIA: Correlación baja, verificar manualmente`);
+            logger.info(`⚠️  ADVERTENCIA: Correlación baja, verificar manualmente`);
         }
     } else {
-        console.log(`\n⚠️  CONCLUSIÓN: gx parece ser el roll rate (ω_roll)`);
-        console.log(`   Correlación: ${Math.abs(correlacion_gx_roll).toFixed(3)}`);
-        console.log(`   ⚠️ IMPORTANTE: Ajustar código para usar gx en lugar de gy`);
+        logger.info(`\n⚠️  CONCLUSIÓN: gx parece ser el roll rate (ω_roll)`);
+        logger.info(`   Correlación: ${Math.abs(correlacion_gx_roll).toFixed(3)}`);
+        logger.info(`   ⚠️ IMPORTANTE: Ajustar código para usar gx en lugar de gy`);
     }
 
     return {
@@ -179,8 +180,8 @@ async function validarFrecuenciaMuestreo(sessionId: string): Promise<{
     frecuencia_hz: number;
     ventana_1s_mediciones: number;
 }> {
-    console.log('\n⏱️  VALIDACIÓN 2: Frecuencia de muestreo');
-    console.log('─'.repeat(80));
+    logger.info('\n⏱️  VALIDACIÓN 2: Frecuencia de muestreo');
+    logger.info('─'.repeat(80));
 
     // Obtener muestras con timestamps
     const muestras = await prisma.stabilityMeasurement.findMany({
@@ -191,7 +192,7 @@ async function validarFrecuenciaMuestreo(sessionId: string): Promise<{
     });
 
     if (muestras.length < 2) {
-        console.log('❌ Pocas muestras');
+        logger.info('❌ Pocas muestras');
         return { frecuencia_hz: 0, ventana_1s_mediciones: 0 };
     }
 
@@ -205,7 +206,7 @@ async function validarFrecuenciaMuestreo(sessionId: string): Promise<{
     }
 
     if (intervalos.length === 0) {
-        console.log('❌ No se pudieron calcular intervalos');
+        logger.info('❌ No se pudieron calcular intervalos');
         return { frecuencia_hz: 0, ventana_1s_mediciones: 0 };
     }
 
@@ -216,12 +217,12 @@ async function validarFrecuenciaMuestreo(sessionId: string): Promise<{
     const frecuencia_hz = 1000 / dt_promedio; // ms → Hz
     const ventana_1s = Math.round(frecuencia_hz);
 
-    console.log(`\n📊 Estadísticas de muestreo:`);
-    console.log(`   Intervalo promedio: ${dt_promedio.toFixed(1)} ms`);
-    console.log(`   Intervalo mínimo: ${dt_min.toFixed(1)} ms`);
-    console.log(`   Intervalo máximo: ${dt_max.toFixed(1)} ms`);
-    console.log(`   Frecuencia estimada: ${frecuencia_hz.toFixed(2)} Hz`);
-    console.log(`\n✅ RECOMENDACIÓN: Usar ventana de ${ventana_1s} mediciones para 1 segundo`);
+    logger.info(`\n📊 Estadísticas de muestreo:`);
+    logger.info(`   Intervalo promedio: ${dt_promedio.toFixed(1)} ms`);
+    logger.info(`   Intervalo mínimo: ${dt_min.toFixed(1)} ms`);
+    logger.info(`   Intervalo máximo: ${dt_max.toFixed(1)} ms`);
+    logger.info(`   Frecuencia estimada: ${frecuencia_hz.toFixed(2)} Hz`);
+    logger.info(`\n✅ RECOMENDACIÓN: Usar ventana de ${ventana_1s} mediciones para 1 segundo`);
 
     return {
         frecuencia_hz,
@@ -233,8 +234,8 @@ async function validarFrecuenciaMuestreo(sessionId: string): Promise<{
  * VALIDACIÓN 3: Analizar rangos de valores
  */
 async function validarRangosValores(sessionId: string): Promise<void> {
-    console.log('\n📏 VALIDACIÓN 3: Rangos de valores');
-    console.log('─'.repeat(80));
+    logger.info('\n📏 VALIDACIÓN 3: Rangos de valores');
+    logger.info('─'.repeat(80));
 
     // Obtener estadísticas
     const stats = await prisma.stabilityMeasurement.aggregate({
@@ -270,37 +271,37 @@ async function validarRangosValores(sessionId: string): Promise<void> {
         }
     });
 
-    console.log(`\n📊 Aceleraciones (m/s²):`);
-    console.log(`   ax: [${stats._min.ax?.toFixed(2)}, ${stats._max.ax?.toFixed(2)}] (avg: ${stats._avg.ax?.toFixed(2)})`);
-    console.log(`   ay: [${stats._min.ay?.toFixed(2)}, ${stats._max.ay?.toFixed(2)}] (avg: ${stats._avg.ay?.toFixed(2)})`);
-    console.log(`   az: [${stats._min.az?.toFixed(2)}, ${stats._max.az?.toFixed(2)}] (avg: ${stats._avg.az?.toFixed(2)})`);
-    console.log(`   ay_max en g: ${((stats._max.ay || 0) / G).toFixed(2)} g`);
+    logger.info(`\n📊 Aceleraciones (m/s²):`);
+    logger.info(`   ax: [${stats._min.ax?.toFixed(2)}, ${stats._max.ax?.toFixed(2)}] (avg: ${stats._avg.ax?.toFixed(2)})`);
+    logger.info(`   ay: [${stats._min.ay?.toFixed(2)}, ${stats._max.ay?.toFixed(2)}] (avg: ${stats._avg.ay?.toFixed(2)})`);
+    logger.info(`   az: [${stats._min.az?.toFixed(2)}, ${stats._max.az?.toFixed(2)}] (avg: ${stats._avg.az?.toFixed(2)})`);
+    logger.info(`   ay_max en g: ${((stats._max.ay || 0) / G).toFixed(2)} g`);
 
-    console.log(`\n📊 Velocidades angulares (°/s):`);
-    console.log(`   gx: [${stats._min.gx?.toFixed(1)}, ${stats._max.gx?.toFixed(1)}]`);
-    console.log(`   gy: [${stats._min.gy?.toFixed(1)}, ${stats._max.gy?.toFixed(1)}]`);
-    console.log(`   gz: [${stats._min.gz?.toFixed(1)}, ${stats._max.gz?.toFixed(1)}]`);
+    logger.info(`\n📊 Velocidades angulares (°/s):`);
+    logger.info(`   gx: [${stats._min.gx?.toFixed(1)}, ${stats._max.gx?.toFixed(1)}]`);
+    logger.info(`   gy: [${stats._min.gy?.toFixed(1)}, ${stats._max.gy?.toFixed(1)}]`);
+    logger.info(`   gz: [${stats._min.gz?.toFixed(1)}, ${stats._max.gz?.toFixed(1)}]`);
 
-    console.log(`\n📊 Ángulos (°):`);
-    console.log(`   roll: [${stats._min.roll?.toFixed(1)}, ${stats._max.roll?.toFixed(1)}] (avg: ${stats._avg.roll?.toFixed(1)})`);
-    console.log(`   pitch: [${stats._min.pitch?.toFixed(1)}, ${stats._max.pitch?.toFixed(1)}] (avg: ${stats._avg.pitch?.toFixed(1)})`);
-    console.log(`   yaw: [${stats._min.yaw?.toFixed(1)}, ${stats._max.yaw?.toFixed(1)}]`);
+    logger.info(`\n📊 Ángulos (°):`);
+    logger.info(`   roll: [${stats._min.roll?.toFixed(1)}, ${stats._max.roll?.toFixed(1)}] (avg: ${stats._avg.roll?.toFixed(1)})`);
+    logger.info(`   pitch: [${stats._min.pitch?.toFixed(1)}, ${stats._max.pitch?.toFixed(1)}] (avg: ${stats._avg.pitch?.toFixed(1)})`);
+    logger.info(`   yaw: [${stats._min.yaw?.toFixed(1)}, ${stats._max.yaw?.toFixed(1)}]`);
 
     // Verificar si los valores están en rangos esperados
     const ay_max_abs = Math.max(Math.abs(stats._min.ay || 0), Math.abs(stats._max.ay || 0));
     const roll_max_abs = Math.max(Math.abs(stats._min.roll || 0), Math.abs(stats._max.roll || 0));
 
-    console.log(`\n✅ Verificación de rangos:`);
+    logger.info(`\n✅ Verificación de rangos:`);
     if (ay_max_abs > CONFIG.UMBRALES.CURVA_VELOCIDAD.ay_g_moderada * G) {
-        console.log(`   ✓ ay alcanza valores de curva velocidad excesiva (>${CONFIG.UMBRALES.CURVA_VELOCIDAD.ay_g_moderada}g)`);
+        logger.info(`   ✓ ay alcanza valores de curva velocidad excesiva (>${CONFIG.UMBRALES.CURVA_VELOCIDAD.ay_g_moderada}g)`);
     } else {
-        console.log(`   ⚠️  ay no alcanza umbral de curva velocidad (max: ${(ay_max_abs / G).toFixed(2)}g)`);
+        logger.info(`   ⚠️  ay no alcanza umbral de curva velocidad (max: ${(ay_max_abs / G).toFixed(2)}g)`);
     }
 
     if (roll_max_abs > CONFIG.UMBRALES.INCLINACION_EXCESIVA.roll_moderada) {
-        console.log(`   ✓ roll alcanza valores de inclinación excesiva (>${CONFIG.UMBRALES.INCLINACION_EXCESIVA.roll_moderada}°)`);
+        logger.info(`   ✓ roll alcanza valores de inclinación excesiva (>${CONFIG.UMBRALES.INCLINACION_EXCESIVA.roll_moderada}°)`);
     } else {
-        console.log(`   ⚠️  roll no alcanza umbral de inclinación (max: ${roll_max_abs.toFixed(1)}°)`);
+        logger.info(`   ⚠️  roll no alcanza umbral de inclinación (max: ${roll_max_abs.toFixed(1)}°)`);
     }
 }
 
@@ -308,8 +309,8 @@ async function validarRangosValores(sessionId: string): Promise<void> {
  * VALIDACIÓN 4: Estimar eventos esperados
  */
 async function estimarEventosEsperados(sessionId: string, gy_es_roll_rate: boolean): Promise<void> {
-    console.log('\n🎯 VALIDACIÓN 4: Estimación de eventos');
-    console.log('─'.repeat(80));
+    logger.info('\n🎯 VALIDACIÓN 4: Estimación de eventos');
+    logger.info('─'.repeat(80));
 
     // Obtener todas las mediciones
     const muestras = await prisma.stabilityMeasurement.findMany({
@@ -358,21 +359,21 @@ async function estimarEventosEsperados(sessionId: string, gy_es_roll_rate: boole
 
     const total_mediciones = muestras.length;
 
-    console.log(`\n📊 Mediciones que cumplen criterios (aproximado):`);
-    console.log(`   Total mediciones: ${total_mediciones}`);
-    console.log(`\n   MANIOBRA_BRUSCA:`);
-    console.log(`     Mediciones: ${count_maniobra_brusca} (${((count_maniobra_brusca / total_mediciones) * 100).toFixed(2)}%)`);
-    console.log(`     Eventos estimados (después de ventana + deduplicación): ${Math.ceil(count_maniobra_brusca / 30)}`);
+    logger.info(`\n📊 Mediciones que cumplen criterios (aproximado):`);
+    logger.info(`   Total mediciones: ${total_mediciones}`);
+    logger.info(`\n   MANIOBRA_BRUSCA:`);
+    logger.info(`     Mediciones: ${count_maniobra_brusca} (${((count_maniobra_brusca / total_mediciones) * 100).toFixed(2)}%)`);
+    logger.info(`     Eventos estimados (después de ventana + deduplicación): ${Math.ceil(count_maniobra_brusca / 30)}`);
 
-    console.log(`\n   INCLINACION_LATERAL_EXCESIVA:`);
-    console.log(`     Mediciones: ${count_inclinacion_excesiva} (${((count_inclinacion_excesiva / total_mediciones) * 100).toFixed(2)}%)`);
-    console.log(`     Eventos estimados: ${Math.ceil(count_inclinacion_excesiva / 50)}`);
+    logger.info(`\n   INCLINACION_LATERAL_EXCESIVA:`);
+    logger.info(`     Mediciones: ${count_inclinacion_excesiva} (${((count_inclinacion_excesiva / total_mediciones) * 100).toFixed(2)}%)`);
+    logger.info(`     Eventos estimados: ${Math.ceil(count_inclinacion_excesiva / 50)}`);
 
-    console.log(`\n   CURVA_VELOCIDAD_EXCESIVA:`);
-    console.log(`     Mediciones: ${count_curva_velocidad} (${((count_curva_velocidad / total_mediciones) * 100).toFixed(2)}%)`);
-    console.log(`     Eventos estimados: ${Math.ceil(count_curva_velocidad / 40)}`);
+    logger.info(`\n   CURVA_VELOCIDAD_EXCESIVA:`);
+    logger.info(`     Mediciones: ${count_curva_velocidad} (${((count_curva_velocidad / total_mediciones) * 100).toFixed(2)}%)`);
+    logger.info(`     Eventos estimados: ${Math.ceil(count_curva_velocidad / 40)}`);
 
-    console.log(`\n✅ Total eventos estimados: ${Math.ceil(count_maniobra_brusca / 30 + count_inclinacion_excesiva / 50 + count_curva_velocidad / 40)}`);
+    logger.info(`\n✅ Total eventos estimados: ${Math.ceil(count_maniobra_brusca / 30 + count_inclinacion_excesiva / 50 + count_curva_velocidad / 40)}`);
 }
 
 // ============================================================================
@@ -380,9 +381,9 @@ async function estimarEventosEsperados(sessionId: string, gy_es_roll_rate: boole
 // ============================================================================
 
 async function main() {
-    console.log('╔════════════════════════════════════════════════════════════════════════════╗');
-    console.log('║                  🔍 VALIDACIÓN DE DATOS PARA EVENTOS V2                    ║');
-    console.log('╚════════════════════════════════════════════════════════════════════════════╝');
+    logger.info('╔════════════════════════════════════════════════════════════════════════════╗');
+    logger.info('║                  🔍 VALIDACIÓN DE DATOS PARA EVENTOS V2                    ║');
+    logger.info('╚════════════════════════════════════════════════════════════════════════════╝');
 
     try {
         // Obtener sesiones recientes con datos de estabilidad
@@ -407,11 +408,11 @@ async function main() {
         });
 
         if (sesiones.length === 0) {
-            console.log('\n❌ No se encontraron sesiones con datos de estabilidad');
+            logger.info('\n❌ No se encontraron sesiones con datos de estabilidad');
             return;
         }
 
-        console.log(`\n📋 Sesiones a analizar: ${sesiones.length}`);
+        logger.info(`\n📋 Sesiones a analizar: ${sesiones.length}`);
 
         // Analizar cada sesión
         const resultados: any[] = [];
@@ -419,13 +420,13 @@ async function main() {
         for (let i = 0; i < sesiones.length; i++) {
             const sesion = sesiones[i];
 
-            console.log(`\n${'═'.repeat(80)}`);
-            console.log(`📍 SESIÓN ${i + 1}/${sesiones.length}`);
-            console.log(`   ID: ${sesion.id}`);
-            console.log(`   Vehículo: ${sesion.vehicleId}`);
-            console.log(`   Fecha: ${sesion.createdAt.toISOString().split('T')[0]}`);
-            console.log(`   Mediciones: ${sesion._count.StabilityMeasurement}`);
-            console.log(`${'═'.repeat(80)}`);
+            logger.info(`\n${'═'.repeat(80)}`);
+            logger.info(`📍 SESIÓN ${i + 1}/${sesiones.length}`);
+            logger.info(`   ID: ${sesion.id}`);
+            logger.info(`   Vehículo: ${sesion.vehicleId}`);
+            logger.info(`   Fecha: ${sesion.createdAt.toISOString().split('T')[0]}`);
+            logger.info(`   Mediciones: ${sesion._count.StabilityMeasurement}`);
+            logger.info(`${'═'.repeat(80)}`);
 
             // Ejecutar validaciones
             const conversionEjes = await validarConvencionEjes(sesion.id);
@@ -441,35 +442,35 @@ async function main() {
         }
 
         // Resumen final
-        console.log('\n╔════════════════════════════════════════════════════════════════════════════╗');
-        console.log('║                          📊 RESUMEN FINAL                                  ║');
-        console.log('╚════════════════════════════════════════════════════════════════════════════╝');
+        logger.info('\n╔════════════════════════════════════════════════════════════════════════════╗');
+        logger.info('║                          📊 RESUMEN FINAL                                  ║');
+        logger.info('╚════════════════════════════════════════════════════════════════════════════╝');
 
         const gy_es_roll_count = resultados.filter(r => r.gy_es_roll_rate).length;
         const frecuencia_promedio = resultados.reduce((sum, r) => sum + r.frecuencia_hz, 0) / resultados.length;
         const ventana_promedio = Math.round(frecuencia_promedio);
 
-        console.log(`\n✅ CONVENCIÓN DE EJES:`);
-        console.log(`   ${gy_es_roll_count}/${resultados.length} sesiones confirman que gy es roll rate (ω_roll)`);
+        logger.info(`\n✅ CONVENCIÓN DE EJES:`);
+        logger.info(`   ${gy_es_roll_count}/${resultados.length} sesiones confirman que gy es roll rate (ω_roll)`);
         if (gy_es_roll_count === resultados.length) {
-            console.log(`   ✓ CONCLUSIÓN: Usar gy como roll rate en el código`);
+            logger.info(`   ✓ CONCLUSIÓN: Usar gy como roll rate en el código`);
         } else {
-            console.log(`   ⚠️  ADVERTENCIA: Revisar manualmente las sesiones inconsistentes`);
+            logger.info(`   ⚠️  ADVERTENCIA: Revisar manualmente las sesiones inconsistentes`);
         }
 
-        console.log(`\n✅ FRECUENCIA DE MUESTREO:`);
-        console.log(`   Promedio: ${frecuencia_promedio.toFixed(2)} Hz`);
-        console.log(`   ✓ RECOMENDACIÓN: CONFIG.VENTANA_TAMAÑO_MEDICIONES = ${ventana_promedio}`);
+        logger.info(`\n✅ FRECUENCIA DE MUESTREO:`);
+        logger.info(`   Promedio: ${frecuencia_promedio.toFixed(2)} Hz`);
+        logger.info(`   ✓ RECOMENDACIÓN: CONFIG.VENTANA_TAMAÑO_MEDICIONES = ${ventana_promedio}`);
 
-        console.log(`\n✅ PRÓXIMOS PASOS:`);
-        console.log(`   1. Actualizar CONFIG.VENTANA_TAMAÑO_MEDICIONES = ${ventana_promedio} en eventDetectorV2.ts`);
-        console.log(`   2. Confirmar que gy es el roll rate ${gy_es_roll_count === resultados.length ? '(ya confirmado)' : '(VERIFICAR MANUALMENTE)'}`);
-        console.log(`   3. Ejecutar tests unitarios`);
-        console.log(`   4. Probar con una sesión real: detectarEventosSesionV2(sessionId)`);
+        logger.info(`\n✅ PRÓXIMOS PASOS:`);
+        logger.info(`   1. Actualizar CONFIG.VENTANA_TAMAÑO_MEDICIONES = ${ventana_promedio} en eventDetectorV2.ts`);
+        logger.info(`   2. Confirmar que gy es el roll rate ${gy_es_roll_count === resultados.length ? '(ya confirmado)' : '(VERIFICAR MANUALMENTE)'}`);
+        logger.info(`   3. Ejecutar tests unitarios`);
+        logger.info(`   4. Probar con una sesión real: detectarEventosSesionV2(sessionId)`);
 
     } catch (error: any) {
-        console.error(`\n❌ Error: ${error.message}`);
-        console.error(error);
+        logger.error(`\n❌ Error: ${error.message}`);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
     }

@@ -4,30 +4,31 @@
  */
 
 const fs = require('fs');
+const { logger } = require('../utils/logger');
 
 const FILE = 'backend/data/datosDoback/CMadrid/doback024/estabilidad/ESTABILIDAD_DOBACK024_20251001.txt';
 
 function deepAnalyze() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('📊 ANÁLISIS PROFUNDO: ESTRUCTURA REAL DE ESTABILIDAD');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('📊 ANÁLISIS PROFUNDO: ESTRUCTURA REAL DE ESTABILIDAD');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     const content = fs.readFileSync(FILE, 'utf8');
     const lines = content.split('\n').filter(l => l.trim());
 
-    console.log(`Total líneas: ${lines.length.toLocaleString()}\n`);
+    logger.info(`Total líneas: ${lines.length.toLocaleString()}\n`);
 
     // Línea 1: Cabecera
-    console.log('LÍNEA 1 (Cabecera):');
-    console.log(`  ${lines[0]}\n`);
+    logger.info('LÍNEA 1 (Cabecera):');
+    logger.info(`  ${lines[0]}\n`);
 
     // Línea 2: Columnas
-    console.log('LÍNEA 2 (Columnas):');
+    logger.info('LÍNEA 2 (Columnas):');
     const columns = lines[1].split(';').map(c => c.trim()).filter(c => c);
-    console.log(`  ${columns.length} columnas: ${columns.join(', ')}\n`);
+    logger.info(`  ${columns.length} columnas: ${columns.join(', ')}\n`);
 
     // Detectar patrón de datos
-    console.log('ESTRUCTURA DE DATOS (primeras 30 líneas):\n');
+    logger.info('ESTRUCTURA DE DATOS (primeras 30 líneas):\n');
     
     const pattern = [];
     for (let i = 2; i < Math.min(32, lines.length); i++) {
@@ -43,15 +44,15 @@ function deepAnalyze() {
             tipo = 'OTRO';
         }
         
-        console.log(`  Línea ${i+1} [${tipo.padEnd(10)}]: ${line.substring(0, 80)}${line.length > 80 ? '...' : ''}`);
+        logger.info(`  Línea ${i+1} [${tipo.padEnd(10)}]: ${line.substring(0, 80)}${line.length > 80 ? '...' : ''}`);
         pattern.push(tipo);
     }
 
     // Analizar patrón
-    console.log('\n📋 PATRÓN DETECTADO:\n');
+    logger.info('\n📋 PATRÓN DETECTADO:\n');
     
     const patternStr = pattern.slice(0, 20).join(' → ');
-    console.log(`  ${patternStr}\n`);
+    logger.info(`  ${patternStr}\n`);
 
     // Contar por tipo
     const fullPattern = {};
@@ -70,19 +71,19 @@ function deepAnalyze() {
         }
     }
 
-    console.log('📊 CONTEO TOTAL:\n');
-    console.log(`  Timestamps: ${timestampCount.toLocaleString()}`);
-    console.log(`  Datos: ${dataCount.toLocaleString()}`);
-    console.log(`  Ratio: ${(dataCount / timestampCount).toFixed(2)} datos por timestamp\n`);
+    logger.info('📊 CONTEO TOTAL:\n');
+    logger.info(`  Timestamps: ${timestampCount.toLocaleString()}`);
+    logger.info(`  Datos: ${dataCount.toLocaleString()}`);
+    logger.info(`  Ratio: ${(dataCount / timestampCount).toFixed(2)} datos por timestamp\n`);
 
     // Calcular duración de sesión
     const firstTimestamp = lines.find(l => l.match(/^\d{2}:\d{2}:\d{2}$/));
     const lastTimestamp = [...lines].reverse().find(l => l.match(/^\d{2}:\d{2}:\d{2}$/));
 
     if (firstTimestamp && lastTimestamp) {
-        console.log('⏱️  DURACIÓN DE SESIÓN:\n');
-        console.log(`  Inicio: ${firstTimestamp}`);
-        console.log(`  Fin: ${lastTimestamp}`);
+        logger.info('⏱️  DURACIÓN DE SESIÓN:\n');
+        logger.info(`  Inicio: ${firstTimestamp}`);
+        logger.info(`  Fin: ${lastTimestamp}`);
         
         const [h1, m1, s1] = firstTimestamp.split(':').map(Number);
         const [h2, m2, s2] = lastTimestamp.split(':').map(Number);
@@ -97,11 +98,11 @@ function deepAnalyze() {
         const minutes = Math.floor((duration % 3600) / 60);
         const seconds = duration % 60;
         
-        console.log(`  Duración: ${hours}h ${minutes}m ${seconds}s (${duration} segundos)\n`);
+        logger.info(`  Duración: ${hours}h ${minutes}m ${seconds}s (${duration} segundos)\n`);
     }
 
     // Analizar valores de SI (Índice de Estabilidad)
-    console.log('🎯 ANÁLISIS DE SI (Índice de Estabilidad):\n');
+    logger.info('🎯 ANÁLISIS DE SI (Índice de Estabilidad):\n');
     
     const siValues = [];
     const siIndex = columns.indexOf('si');
@@ -126,18 +127,18 @@ function deepAnalyze() {
             const warning = siValues.filter(v => v >= 0.6 && v < 0.8).length;
             const good = siValues.filter(v => v >= 0.8).length;
             
-            console.log(`  Total muestras SI: ${siValues.length.toLocaleString()}`);
-            console.log(`  SI mínimo: ${siMin.toFixed(3)}`);
-            console.log(`  SI máximo: ${siMax.toFixed(3)}`);
-            console.log(`  SI promedio: ${siAvg.toFixed(3)}\n`);
-            console.log(`  Distribución por severidad:`);
-            console.log(`    🔴 Crítico (SI < 0.6): ${critical.toLocaleString()} (${((critical/siValues.length)*100).toFixed(2)}%)`);
-            console.log(`    🟡 Advertencia (0.6 ≤ SI < 0.8): ${warning.toLocaleString()} (${((warning/siValues.length)*100).toFixed(2)}%)`);
-            console.log(`    🟢 Bueno (SI ≥ 0.8): ${good.toLocaleString()} (${((good/siValues.length)*100).toFixed(2)}%)`);
+            logger.info(`  Total muestras SI: ${siValues.length.toLocaleString()}`);
+            logger.info(`  SI mínimo: ${siMin.toFixed(3)}`);
+            logger.info(`  SI máximo: ${siMax.toFixed(3)}`);
+            logger.info(`  SI promedio: ${siAvg.toFixed(3)}\n`);
+            logger.info(`  Distribución por severidad:`);
+            logger.info(`    🔴 Crítico (SI < 0.6): ${critical.toLocaleString()} (${((critical/siValues.length)*100).toFixed(2)}%)`);
+            logger.info(`    🟡 Advertencia (0.6 ≤ SI < 0.8): ${warning.toLocaleString()} (${((warning/siValues.length)*100).toFixed(2)}%)`);
+            logger.info(`    🟢 Bueno (SI ≥ 0.8): ${good.toLocaleString()} (${((good/siValues.length)*100).toFixed(2)}%)`);
         }
     }
 
-    console.log('\n');
+    logger.info('\n');
 }
 
 deepAnalyze();

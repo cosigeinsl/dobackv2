@@ -15,9 +15,9 @@ const prisma = new PrismaClient();
 
 async function verificarResultados() {
   try {
-    console.log('\n========================================');
-    console.log('   VERIFICACIÓN DE POST-PROCESAMIENTO');
-    console.log('========================================\n');
+    logger.info('\n========================================');
+    logger.info('   VERIFICACIÓN DE POST-PROCESAMIENTO');
+    logger.info('========================================\n');
 
     // 1. Buscar el vehículo
     const vehicle = await prisma.vehicle.findFirst({
@@ -26,15 +26,15 @@ async function verificarResultados() {
     });
 
     if (!vehicle) {
-      console.log('❌ Vehículo DOBACK028 no encontrado');
+      logger.info('❌ Vehículo DOBACK028 no encontrado');
       return;
     }
 
-    console.log(`✅ Vehículo encontrado: ${vehicle.name} (${vehicle.identifier})\n`);
+    logger.info(`✅ Vehículo encontrado: ${vehicle.name} (${vehicle.identifier})\n`);
 
     // 2. SESIONES
-    console.log('1. SESIONES PROCESADAS');
-    console.log('----------------------------------------');
+    logger.info('1. SESIONES PROCESADAS');
+    logger.info('----------------------------------------');
     
     const sessions = await prisma.session.findMany({
       where: {
@@ -47,10 +47,10 @@ async function verificarResultados() {
       orderBy: { startTime: 'asc' }
     });
 
-    console.log(`Total de sesiones: ${sessions.length}`);
+    logger.info(`Total de sesiones: ${sessions.length}`);
     if (sessions.length > 0) {
-      console.log(`Primera sesión: ${sessions[0].startTime.toISOString()}`);
-      console.log(`Última sesión: ${sessions[sessions.length - 1].startTime.toISOString()}`);
+      logger.info(`Primera sesión: ${sessions[0].startTime.toISOString()}`);
+      logger.info(`Última sesión: ${sessions[sessions.length - 1].startTime.toISOString()}`);
       
       // Agrupar por día
       const sessionsByDay = sessions.reduce((acc, session) => {
@@ -59,17 +59,17 @@ async function verificarResultados() {
         return acc;
       }, {} as Record<string, number>);
       
-      console.log(`\nDistribución por día:`);
+      logger.info(`\nDistribución por día:`);
       Object.entries(sessionsByDay)
         .sort(([a], [b]) => a.localeCompare(b))
         .forEach(([date, count]) => {
-          console.log(`  ${date}: ${count} sesiones`);
+          logger.info(`  ${date}: ${count} sesiones`);
         });
     }
 
     // 3. DATOS GPS
-    console.log('\n2. DATOS GPS');
-    console.log('----------------------------------------');
+    logger.info('\n2. DATOS GPS');
+    logger.info('----------------------------------------');
     
     const gpsCount = await prisma.gpsMeasurement.count({
       where: {
@@ -83,12 +83,12 @@ async function verificarResultados() {
       }
     });
 
-    console.log(`Total de puntos GPS: ${gpsCount}`);
-    console.log(`Promedio por sesión: ${Math.round(gpsCount / sessions.length)}`);
+    logger.info(`Total de puntos GPS: ${gpsCount}`);
+    logger.info(`Promedio por sesión: ${Math.round(gpsCount / sessions.length)}`);
 
     // 4. DATOS DE ESTABILIDAD
-    console.log('\n3. DATOS DE ESTABILIDAD');
-    console.log('----------------------------------------');
+    logger.info('\n3. DATOS DE ESTABILIDAD');
+    logger.info('----------------------------------------');
     
     const stabilityCount = await prisma.stabilityMeasurement.count({
       where: {
@@ -102,12 +102,12 @@ async function verificarResultados() {
       }
     });
 
-    console.log(`Total de mediciones: ${stabilityCount}`);
-    console.log(`Promedio por sesión: ${Math.round(stabilityCount / sessions.length)}`);
+    logger.info(`Total de mediciones: ${stabilityCount}`);
+    logger.info(`Promedio por sesión: ${Math.round(stabilityCount / sessions.length)}`);
 
     // 5. SEGMENTOS OPERACIONALES
-    console.log('\n4. SEGMENTOS OPERACIONALES');
-    console.log('----------------------------------------');
+    logger.info('\n4. SEGMENTOS OPERACIONALES');
+    logger.info('----------------------------------------');
     
     const operationalKeys = await prisma.operationalKey.findMany({
       where: {
@@ -136,15 +136,15 @@ async function verificarResultados() {
         .sort(([a], [b]) => Number(a) - Number(b))
         .forEach(([keyType, data]) => {
           const hours = data.totalSeconds / 3600;
-          console.log(`  Clave ${keyType}: ${data.count} segmentos, ${hours.toFixed(2)} horas`);
+          logger.info(`  Clave ${keyType}: ${data.count} segmentos, ${hours.toFixed(2)} horas`);
         });
     } else {
-      console.log('  ⚠️ No hay segmentos operacionales');
+      logger.info('  ⚠️ No hay segmentos operacionales');
     }
 
     // 6. KPIs DIARIOS
-    console.log('\n5. KPIs DIARIOS');
-    console.log('----------------------------------------');
+    logger.info('\n5. KPIs DIARIOS');
+    logger.info('----------------------------------------');
     
     try {
       const kpis: any[] = await prisma.$queryRaw`
@@ -156,7 +156,7 @@ async function verificarResultados() {
         ORDER BY date ASC
       `;
 
-      console.log(`Total de días con KPIs: ${kpis.length}`);
+      logger.info(`Total de días con KPIs: ${kpis.length}`);
       
       if (kpis.length > 0) {
         const totals = kpis.reduce((acc, kpi) => {
@@ -166,28 +166,28 @@ async function verificarResultados() {
           return acc;
         }, { distanceKm: 0, timeInPark: 0, timeInWorkshop: 0 });
 
-        console.log(`\nResumen:`);
-        console.log(`  Distancia total: ${totals.distanceKm.toFixed(2)} km`);
-        console.log(`  Tiempo en parque: ${(totals.timeInPark / 60).toFixed(2)} horas`);
-        console.log(`  Tiempo en taller: ${(totals.timeInWorkshop / 60).toFixed(2)} horas`);
+        logger.info(`\nResumen:`);
+        logger.info(`  Distancia total: ${totals.distanceKm.toFixed(2)} km`);
+        logger.info(`  Tiempo en parque: ${(totals.timeInPark / 60).toFixed(2)} horas`);
+        logger.info(`  Tiempo en taller: ${(totals.timeInWorkshop / 60).toFixed(2)} horas`);
         
-        console.log(`\nPrimeros 5 días con KPIs:`);
+        logger.info(`\nPrimeros 5 días con KPIs:`);
         kpis.slice(0, 5).forEach((kpi: any) => {
           const date = new Date(kpi.date).toISOString().split('T')[0];
           const distance = Number(kpi.totalDistanceKm) || 0;
           const parkTime = Number(kpi.totalTimeInPark) || 0;
-          console.log(`  ${date}: ${distance.toFixed(2)} km, ${(parkTime / 60).toFixed(2)}h parque`);
+          logger.info(`  ${date}: ${distance.toFixed(2)} km, ${(parkTime / 60).toFixed(2)}h parque`);
         });
       } else {
-        console.log('  ⚠️ No se encontraron KPIs calculados');
+        logger.info('  ⚠️ No se encontraron KPIs calculados');
       }
     } catch (error) {
-      console.log('  ⚠️ Tabla daily_kpi no existe o no tiene datos');
+      logger.info('  ⚠️ Tabla daily_kpi no existe o no tiene datos');
     }
 
     // 7. VIOLACIONES DE VELOCIDAD (si existe la tabla)
-    console.log('\n6. VIOLACIONES DE VELOCIDAD');
-    console.log('----------------------------------------');
+    logger.info('\n6. VIOLACIONES DE VELOCIDAD');
+    logger.info('----------------------------------------');
     
     try {
       // Intentar consultar la tabla speed_violations
@@ -201,15 +201,15 @@ async function verificarResultados() {
       `;
       
       if (violations && violations[0]) {
-        console.log(`Total de violaciones: ${violations[0].count}`);
+        logger.info(`Total de violaciones: ${violations[0].count}`);
       }
     } catch (error) {
-      console.log('  ⚠️ Tabla speed_violations no existe o no tiene datos');
+      logger.info('  ⚠️ Tabla speed_violations no existe o no tiene datos');
     }
 
     // 8. EVENTOS DE GEOCERCAS
-    console.log('\n7. EVENTOS DE GEOCERCAS');
-    console.log('----------------------------------------');
+    logger.info('\n7. EVENTOS DE GEOCERCAS');
+    logger.info('----------------------------------------');
     
     const geofenceEvents = await prisma.geofenceEvent.findMany({
       where: {
@@ -221,7 +221,7 @@ async function verificarResultados() {
       }
     });
 
-    console.log(`Total de eventos: ${geofenceEvents.length}`);
+    logger.info(`Total de eventos: ${geofenceEvents.length}`);
     
     if (geofenceEvents.length > 0) {
       const eventsByType = geofenceEvents.reduce((acc, event) => {
@@ -229,20 +229,20 @@ async function verificarResultados() {
         return acc;
       }, {} as Record<string, number>);
       
-      console.log(`\nDistribución por tipo:`);
+      logger.info(`\nDistribución por tipo:`);
       Object.entries(eventsByType).forEach(([type, count]) => {
-        console.log(`  ${type}: ${count} eventos`);
+        logger.info(`  ${type}: ${count} eventos`);
       });
     } else {
-      console.log('  ⚠️ No se encontraron eventos de geocercas');
+      logger.info('  ⚠️ No se encontraron eventos de geocercas');
     }
 
-    console.log('\n========================================');
-    console.log('   FIN DE VERIFICACIÓN');
-    console.log('========================================\n');
+    logger.info('\n========================================');
+    logger.info('   FIN DE VERIFICACIÓN');
+    logger.info('========================================\n');
 
   } catch (error: any) {
-    console.error('❌ Error durante la verificación:', error.message);
+    logger.error('❌ Error durante la verificación:', error.message);
     throw error;
   } finally {
     await prisma.$disconnect();
@@ -252,11 +252,11 @@ async function verificarResultados() {
 // Ejecutar
 verificarResultados()
   .then(() => {
-    console.log('✅ Verificación completada');
+    logger.info('✅ Verificación completada');
     process.exit(0);
   })
   .catch((error) => {
-    console.error('❌ Error fatal:', error);
+    logger.error('❌ Error fatal:', error);
     process.exit(1);
   });
 

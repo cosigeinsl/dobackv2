@@ -10,6 +10,7 @@ require('dotenv').config({ path: path.join(__dirname, '../../.env') });
 
 import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../utils/logger';
 
 const prisma = new PrismaClient();
 
@@ -32,7 +33,7 @@ async function main() {
                 updatedAt: new Date()
             }
         });
-        console.log('Organización "%s" creada:', DEMO_ORG_NAME, org.id);
+        logger.info('Organización "%s" creada:', DEMO_ORG_NAME, org.id);
     }
 
     const existing = await prisma.user.findUnique({
@@ -48,7 +49,7 @@ async function main() {
                 updatedAt: new Date()
             }
         });
-        console.log('Usuario %s actualizado (contraseña restablecida a admin123)', ADMIN_DEMO_EMAIL);
+        logger.info('Usuario %s actualizado (contraseña restablecida a admin123)', ADMIN_DEMO_EMAIL);
     } else {
         await prisma.user.create({
             data: {
@@ -60,14 +61,14 @@ async function main() {
                 updatedAt: new Date()
             }
         });
-        console.log('Usuario %s creado. Contraseña: admin123', ADMIN_DEMO_EMAIL);
+        logger.info('Usuario %s creado. Contraseña: admin123', ADMIN_DEMO_EMAIL);
     }
-    console.log('Puedes hacer login con: %s / admin123', ADMIN_DEMO_EMAIL);
+    logger.info('Puedes hacer login con: %s / admin123', ADMIN_DEMO_EMAIL);
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

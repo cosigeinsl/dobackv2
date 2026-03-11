@@ -6,8 +6,8 @@ import { GeofenceRuleEngine } from '../src/services/GeofenceRuleEngine';
 import { RealTimeGeofenceService } from '../src/services/RealTimeGeofenceService';
 import { WebSocketGeofenceService } from '../src/services/WebSocketGeofenceService';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 interface SampleRule {
     name: string;
     description: string;
@@ -19,12 +19,12 @@ interface SampleRule {
 }
 
 async function createSampleRules() {
-    console.log('🎯 Creando reglas de ejemplo para validar el sistema...\n');
+    logger.info('🎯 Creando reglas de ejemplo para validar el sistema...\n');
 
     try {
         // Conectar a la base de datos
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida');
+        logger.info('✅ Conexión a base de datos establecida');
 
         // Obtener organizaciones, zonas y parques existentes
         const organizations = await prisma.organization.findMany({ take: 1 });
@@ -32,12 +32,12 @@ async function createSampleRules() {
         const parks = await prisma.park.findMany({ take: 3 });
 
         if (organizations.length === 0) {
-            console.log('❌ No hay organizaciones en la base de datos');
+            logger.info('❌ No hay organizaciones en la base de datos');
             return;
         }
 
         const organizationId = organizations[0].id;
-        console.log(`📋 Usando organización: ${organizations[0].name}`);
+        logger.info(`📋 Usando organización: ${organizations[0].name}`);
 
         // Definir reglas de ejemplo
         const sampleRules: SampleRule[] = [
@@ -154,7 +154,7 @@ async function createSampleRules() {
             }
         ];
 
-        console.log(`📝 Creando ${sampleRules.length} reglas de ejemplo...\n`);
+        logger.info(`📝 Creando ${sampleRules.length} reglas de ejemplo...\n`);
 
         // Crear reglas en la base de datos
         const createdRules = [];
@@ -178,20 +178,20 @@ async function createSampleRules() {
                 });
 
                 createdRules.push(createdRule);
-                console.log(`✅ Regla creada: ${rule.name}`);
+                logger.info(`✅ Regla creada: ${rule.name}`);
             } catch (error) {
-                console.log(`❌ Error creando regla "${rule.name}":`, error);
+                logger.info(`❌ Error creando regla "${rule.name}":`, error);
             }
         }
 
-        console.log(`\n📊 Resumen de reglas creadas:`);
-        console.log(`   - Total creadas: ${createdRules.length}/${sampleRules.length}`);
-        console.log(`   - Organización: ${organizations[0].name}`);
-        console.log(`   - Zonas utilizadas: ${zones.length}`);
-        console.log(`   - Parques utilizados: ${parks.length}`);
+        logger.info(`\n📊 Resumen de reglas creadas:`);
+        logger.info(`   - Total creadas: ${createdRules.length}/${sampleRules.length}`);
+        logger.info(`   - Organización: ${organizations[0].name}`);
+        logger.info(`   - Zonas utilizadas: ${zones.length}`);
+        logger.info(`   - Parques utilizados: ${parks.length}`);
 
         // Probar el motor de reglas con las nuevas reglas
-        console.log('\n🧪 Probando motor de reglas con reglas creadas...');
+        logger.info('\n🧪 Probando motor de reglas con reglas creadas...');
 
         // Crear servidor temporal para WebSocket
         const server = createServer();
@@ -203,13 +203,13 @@ async function createSampleRules() {
         await new Promise(resolve => setTimeout(resolve, 1000));
 
         const stats = ruleEngine.getStats();
-        console.log(`📈 Estadísticas del motor:`);
-        console.log(`   - Reglas totales: ${stats.totalRules}`);
-        console.log(`   - Reglas activas: ${stats.activeRules}`);
-        console.log(`   - Vehículos monitoreados: ${stats.totalVehicles}`);
+        logger.info(`📈 Estadísticas del motor:`);
+        logger.info(`   - Reglas totales: ${stats.totalRules}`);
+        logger.info(`   - Reglas activas: ${stats.activeRules}`);
+        logger.info(`   - Vehículos monitoreados: ${stats.totalVehicles}`);
 
         // Simular evento de prueba
-        console.log('\n🚗 Simulando evento de prueba...');
+        logger.info('\n🚗 Simulando evento de prueba...');
         const testEvent = {
             vehicleId: 'test-vehicle-001',
             latitude: 40.5405,
@@ -226,22 +226,22 @@ async function createSampleRules() {
             testEvent.organizationId,
             testEvent.timestamp
         );
-        console.log('✅ Evento procesado correctamente');
+        logger.info('✅ Evento procesado correctamente');
 
         // Limpiar
         ruleEngine.cleanup();
         webSocketService.close();
         server.close();
 
-        console.log('\n🎉 ¡Reglas de ejemplo creadas y validadas exitosamente!');
-        console.log('\n📋 Próximos pasos:');
-        console.log('   1. Probar WebSocket con cliente real');
-        console.log('   2. Implementar interfaz de usuario');
-        console.log('   3. Configurar notificaciones reales');
-        console.log('   4. Monitorear eventos en producción');
+        logger.info('\n🎉 ¡Reglas de ejemplo creadas y validadas exitosamente!');
+        logger.info('\n📋 Próximos pasos:');
+        logger.info('   1. Probar WebSocket con cliente real');
+        logger.info('   2. Implementar interfaz de usuario');
+        logger.info('   3. Configurar notificaciones reales');
+        logger.info('   4. Monitorear eventos en producción');
 
     } catch (error) {
-        console.error('❌ Error creando reglas de ejemplo:', error);
+        logger.error('❌ Error creando reglas de ejemplo:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -249,7 +249,7 @@ async function createSampleRules() {
 
 // Ejecutar si se llama directamente
 if (require.main === module) {
-    createSampleRules().catch(console.error);
+    createSampleRules().catch((e) => logger.error(e));
 }
 
 export { createSampleRules };

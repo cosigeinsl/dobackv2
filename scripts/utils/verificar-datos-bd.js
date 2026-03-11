@@ -3,49 +3,50 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./logger');
 const prisma = new PrismaClient({
     log: ['error', 'warn']
 });
 
 async function main() {
-    console.log('\n========================================');
-    console.log('VERIFICACIÓN DE DATOS EN BASE DE DATOS');
-    console.log('========================================\n');
+    logger.info('\n========================================');
+    logger.info('VERIFICACIÓN DE DATOS EN BASE DE DATOS');
+    logger.info('========================================\n');
 
     try {
         // 1. Contar tablas principales
-        console.log('📊 CONTEO DE REGISTROS:\n');
+        logger.info('📊 CONTEO DE REGISTROS:\n');
         
         const sessionCount = await prisma.session.count().catch(() => 0);
-        console.log(`Sessions: ${sessionCount}`);
+        logger.info(`Sessions: ${sessionCount}`);
         
         const vehicleCount = await prisma.vehicle.count().catch(() => 0);
-        console.log(`Vehicles: ${vehicleCount}`);
+        logger.info(`Vehicles: ${vehicleCount}`);
         
         const rotativoCount = await prisma.rotativoMeasurement.count().catch(() => 0);
-        console.log(`RotativoMeasurement: ${rotativoCount}`);
+        logger.info(`RotativoMeasurement: ${rotativoCount}`);
         
         const gpsCount = await prisma.gpsMeasurement.count().catch(() => 0);
-        console.log(`GpsMeasurement: ${gpsCount}`);
+        logger.info(`GpsMeasurement: ${gpsCount}`);
         
         const eventsCount = await prisma.stability_events.count().catch(() => 0);
-        console.log(`stability_events: ${eventsCount}`);
+        logger.info(`stability_events: ${eventsCount}`);
         
         const geofenceCount = await prisma.geofence.count().catch(() => 0);
-        console.log(`Geofences: ${geofenceCount}\n`);
+        logger.info(`Geofences: ${geofenceCount}\n`);
 
         // 2. Listar vehículos
-        console.log('🚒 VEHÍCULOS:\n');
+        logger.info('🚒 VEHÍCULOS:\n');
         const vehicles = await prisma.vehicle.findMany({
             select: { id: true, name: true, licensePlate: true }
         });
         vehicles.forEach(v => {
-            console.log(`   • ${v.name} (${v.licensePlate}) - ${v.id}`);
+            logger.info(`   • ${v.name} (${v.licensePlate}) - ${v.id}`);
         });
-        console.log();
+        logger.info();
 
         // 3. Listar sesiones recientes
-        console.log('📋 ÚLTIMAS 3 SESIONES:\n');
+        logger.info('📋 ÚLTIMAS 3 SESIONES:\n');
         const sessions = await prisma.session.findMany({
             take: 3,
             orderBy: { startTime: 'desc' },
@@ -62,29 +63,29 @@ async function main() {
             const gpsCountSession = await prisma.gpsMeasurement.count({ where: { sessionId: s.id } });
             const eventsCountSession = await prisma.stability_events.count({ where: { sessionId: s.id } });
             
-            console.log(`   Sesión: ${s.id}`);
-            console.log(`   Inicio: ${s.startTime?.toISOString() || 'null'}`);
-            console.log(`   Fin: ${s.endTime?.toISOString() || 'null'}`);
-            console.log(`   Rotativo: ${rotCount} | GPS: ${gpsCountSession} | Eventos: ${eventsCountSession}\n`);
+            logger.info(`   Sesión: ${s.id}`);
+            logger.info(`   Inicio: ${s.startTime?.toISOString() || 'null'}`);
+            logger.info(`   Fin: ${s.endTime?.toISOString() || 'null'}`);
+            logger.info(`   Rotativo: ${rotCount} | GPS: ${gpsCountSession} | Eventos: ${eventsCountSession}\n`);
         }
 
         // 4. Verificar geocercas
-        console.log('🗺️  GEOCERCAS:\n');
+        logger.info('🗺️  GEOCERCAS:\n');
         const geofences = await prisma.geofence.findMany({
             select: { id: true, name: true, type: true }
         });
         
         if (geofences.length === 0) {
-            console.log('   ⚠️  NO HAY GEOCERCAS CONFIGURADAS\n');
+            logger.info('   ⚠️  NO HAY GEOCERCAS CONFIGURADAS\n');
         } else {
             geofences.forEach(g => {
-                console.log(`   • ${g.name} (${g.type})`);
+                logger.info(`   • ${g.name} (${g.type})`);
             });
-            console.log();
+            logger.info();
         }
 
         // 5. Análisis de una sesión con datos
-        console.log('🔬 ANÁLISIS DE SESIÓN CON DATOS:\n');
+        logger.info('🔬 ANÁLISIS DE SESIÓN CON DATOS:\n');
         const sessionWithData = await prisma.session.findFirst({
             where: {
                 RotativoMeasurement: { some: {} }
@@ -100,24 +101,24 @@ async function main() {
         });
 
         if (!sessionWithData) {
-            console.log('   ⚠️  NO HAY SESIONES CON DATOS DE ROTATIVO\n');
+            logger.info('   ⚠️  NO HAY SESIONES CON DATOS DE ROTATIVO\n');
         } else {
-            console.log(`   Sesión: ${sessionWithData.id}`);
-            console.log(`   Vehículo: ${sessionWithData.vehicle.name}`);
-            console.log(`   Primeras 10 mediciones de rotativo:`);
+            logger.info(`   Sesión: ${sessionWithData.id}`);
+            logger.info(`   Vehículo: ${sessionWithData.vehicle.name}`);
+            logger.info(`   Primeras 10 mediciones de rotativo:`);
             sessionWithData.RotativoMeasurement.forEach(r => {
-                console.log(`      ${r.timestamp.toISOString()} - Clave ${r.state}`);
+                logger.info(`      ${r.timestamp.toISOString()} - Clave ${r.state}`);
             });
-            console.log();
+            logger.info();
         }
 
-        console.log('========================================');
-        console.log('VERIFICACIÓN COMPLETADA');
-        console.log('========================================\n');
+        logger.info('========================================');
+        logger.info('VERIFICACIÓN COMPLETADA');
+        logger.info('========================================\n');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
-        console.error(error);
+        logger.error('❌ ERROR:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
     }

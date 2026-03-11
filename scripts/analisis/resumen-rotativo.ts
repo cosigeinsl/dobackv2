@@ -325,7 +325,7 @@ function summarizeVehicleRotativo(vehicleId: string): { fileSummaries: unknown[]
         return { fileSummaries: [], sessionSummaries: [] };
     }
 
-    console.log(`[RotativoSummary] Analizando ${files.length} archivo(s) en ${rotativoDir}`);
+    logger.info(`[RotativoSummary] Analizando ${files.length} archivo(s) en ${rotativoDir}`);
 
     const aggregateBySession = new Map<number, SessionAggregate>();
     const fileSummaries: Array<{
@@ -346,7 +346,7 @@ function summarizeVehicleRotativo(vehicleId: string): { fileSummaries: unknown[]
 
     for (const file of files) {
         const filePath = path.join(rotativoDir, file);
-        console.log(`[RotativoSummary] Procesando ${file}...`);
+        logger.info(`[RotativoSummary] Procesando ${file}...`);
         const blocks = parseRotativoFile(filePath);
         const summaries = blocks.map(summarizeBlock);
 
@@ -414,10 +414,10 @@ function main(): void {
             ),
             'utf8'
         );
-        console.log(`[RotativoSummary] Resumen generado en ${outputPath}`);
-        console.log(`[RotativoSummary] Sesiones analizadas: ${result.sessionSummaries.length}`);
+        logger.info(`[RotativoSummary] Resumen generado en ${outputPath}`);
+        logger.info(`[RotativoSummary] Sesiones analizadas: ${result.sessionSummaries.length}`);
     } catch (error) {
-        console.error('[RotativoSummary] Error al generar el resumen:', error);
+        logger.error('[RotativoSummary] Error al generar el resumen:', error);
         process.exitCode = 1;
     }
 }

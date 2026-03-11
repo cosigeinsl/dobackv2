@@ -5,10 +5,10 @@
 import { PrismaClient } from '@prisma/client';
 import { OperationalKeyCalculator } from './src/services/OperationalKeyCalculator';
 
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function calcularClavesParaSesiones() {
-    console.log('\n🔑 CALCULANDO CLAVES OPERACIONALES PARA SESIONES EXISTENTES\n');
+    logger.info('\n🔑 CALCULANDO CLAVES OPERACIONALES PARA SESIONES EXISTENTES\n');
 
     try {
         // Obtener sesiones del último mes
@@ -28,21 +28,21 @@ async function calcularClavesParaSesiones() {
             }
         });
 
-        console.log(`📊 Sesiones encontradas: ${sesiones.length}\n`);
+        logger.info(`📊 Sesiones encontradas: ${sesiones.length}\n`);
 
         let clavesCalculadas = 0;
 
         for (const sesion of sesiones) {
-            console.log(`\n📍 Procesando sesión ${sesion.id.substring(0, 8)}...`);
-            console.log(`   Vehículo: ${sesion.vehicle.name || sesion.vehicle.identifier}`);
-            console.log(`   Fecha: ${sesion.startTime.toISOString().substring(0, 19)}`);
+            logger.info(`\n📍 Procesando sesión ${sesion.id.substring(0, 8)}...`);
+            logger.info(`   Vehículo: ${sesion.vehicle.name || sesion.vehicle.identifier}`);
+            logger.info(`   Fecha: ${sesion.startTime.toISOString().substring(0, 19)}`);
 
             try {
                 // Usar OperationalKeyCalculator para calcular claves
                 const calculator = new OperationalKeyCalculator();
                 const claveIds = await calculator.calcularClavesOperacionales(sesion.id);
 
-                console.log(`   ✅ ${claveIds.length} claves calculadas`);
+                logger.info(`   ✅ ${claveIds.length} claves calculadas`);
                 clavesCalculadas += claveIds.length;
 
                 // Obtener las claves creadas para mostrar resumen
@@ -63,26 +63,26 @@ async function calcularClavesParaSesiones() {
                         .map(([tipo, cantidad]) => `Clave ${tipo}: ${cantidad}`)
                         .join(', ');
 
-                    console.log(`   📋 ${resumenTexto}`);
+                    logger.info(`   📋 ${resumenTexto}`);
                 }
 
             } catch (error: any) {
-                console.log(`   ⚠️  Error: ${error.message}`);
+                logger.info(`   ⚠️  Error: ${error.message}`);
             }
         }
 
-        console.log(`\n========================================`);
-        console.log(`✅ COMPLETADO`);
-        console.log(`   Total sesiones procesadas: ${sesiones.length}`);
-        console.log(`   Total claves calculadas: ${clavesCalculadas}`);
-        console.log(`========================================\n`);
+        logger.info(`\n========================================`);
+        logger.info(`✅ COMPLETADO`);
+        logger.info(`   Total sesiones procesadas: ${sesiones.length}`);
+        logger.info(`   Total claves calculadas: ${clavesCalculadas}`);
+        logger.info(`========================================\n`);
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }
 }
 
-calcularClavesParaSesiones().catch(console.error);
+calcularClavesParaSesiones().catch((e) => logger.error(e));
 

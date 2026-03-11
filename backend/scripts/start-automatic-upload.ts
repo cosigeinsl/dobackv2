@@ -78,4 +78,4 @@ async function startAutomaticUpload() {
 }
 
 // Ejecutar el servicio
-startAutomaticUpload().catch(console.error);
+startAutomaticUpload().catch((e) => logger.error(e));

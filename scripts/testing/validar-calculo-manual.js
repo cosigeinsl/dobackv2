@@ -5,6 +5,7 @@
 const { PrismaClient } = require('@prisma/client');
 const prisma = new PrismaClient();
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 // Función Haversine
 function haversine(lat1, lon1, lat2, lon2) {
@@ -50,9 +51,9 @@ function consultarBackend(vehicleId, fecha) {
 }
 
 async function validarCalculo() {
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('VALIDACIÓN DE CÁLCULO DE KPIs');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('VALIDACIÓN DE CÁLCULO DE KPIs');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     try {
         // Tomar 1 vehículo con sesiones
@@ -73,7 +74,7 @@ async function validarCalculo() {
         });
 
         if (!primeraSession) {
-            console.log('❌ No se encontró sesión con GPS\n');
+            logger.info('❌ No se encontró sesión con GPS\n');
             return;
         }
 
@@ -116,19 +117,19 @@ async function validarCalculo() {
         });
 
         if (sesiones.length === 0) {
-            console.log('❌ No se encontraron sesiones\n');
+            logger.info('❌ No se encontraron sesiones\n');
             return;
         }
 
-        console.log(`📍 ANÁLISIS SELECCIONADO:\n`);
-        console.log(`   Vehículo: ${primeraSession.Vehicle.name}`);
-        console.log(`   Fecha: ${fecha}`);
-        console.log(`   Total Sesiones: ${sesiones.length}\n`);
+        logger.info(`📍 ANÁLISIS SELECCIONADO:\n`);
+        logger.info(`   Vehículo: ${primeraSession.Vehicle.name}`);
+        logger.info(`   Fecha: ${fecha}`);
+        logger.info(`   Total Sesiones: ${sesiones.length}\n`);
 
         // CÁLCULO MANUAL
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('CÁLCULO MANUAL (TODAS LAS SESIONES DEL DÍA)');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('CÁLCULO MANUAL (TODAS LAS SESIONES DEL DÍA)');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         let kmTotal = 0;
         let tiempoMovimiento = 0;
@@ -181,71 +182,71 @@ async function validarCalculo() {
 
         const totalLeves = totalIncidencias - totalCriticas - totalModeradas;
 
-        console.log(`   Sesiones Totales: ${sesiones.length}`);
-        console.log(`   Sesiones con Operación (>0.5km): ${sesionesOperacion}`);
-        console.log(`   Distancia Total: ${kmTotal.toFixed(2)} km`);
-        console.log(`   Tiempo Movimiento: ${Math.round(tiempoMovimiento/60)} min`);
-        console.log(`   Tiempo Parado: ${Math.round(tiempoParado/60)} min\n`);
+        logger.info(`   Sesiones Totales: ${sesiones.length}`);
+        logger.info(`   Sesiones con Operación (>0.5km): ${sesionesOperacion}`);
+        logger.info(`   Distancia Total: ${kmTotal.toFixed(2)} km`);
+        logger.info(`   Tiempo Movimiento: ${Math.round(tiempoMovimiento/60)} min`);
+        logger.info(`   Tiempo Parado: ${Math.round(tiempoParado/60)} min\n`);
 
-        console.log(`   📊 INCIDENCIAS:\n`);
-        console.log(`      Total: ${totalIncidencias}`);
-        console.log(`      Críticas: ${totalCriticas}`);
-        console.log(`      Moderadas: ${totalModeradas}`);
-        console.log(`      Leves: ${totalLeves}\n`);
+        logger.info(`   📊 INCIDENCIAS:\n`);
+        logger.info(`      Total: ${totalIncidencias}`);
+        logger.info(`      Críticas: ${totalCriticas}`);
+        logger.info(`      Moderadas: ${totalModeradas}`);
+        logger.info(`      Leves: ${totalLeves}\n`);
 
         // CONSULTAR BACKEND
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('CONSULTANDO BACKEND');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('CONSULTANDO BACKEND');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         const respuesta = await consultarBackend(vehicleId, fecha);
 
         if (respuesta.error) {
-            console.log('❌ Error consultando backend\n');
+            logger.info('❌ Error consultando backend\n');
             return;
         }
 
         const backend = respuesta.data;
 
-        console.log(`   Kilómetros: ${backend.activity.km_total} km`);
-        console.log(`   Horas Conducción: ${backend.activity.driving_hours_formatted}`);
-        console.log(`   % Rotativo: ${backend.activity.rotativo_on_percentage}%`);
-        console.log(`   Incidencias: ${backend.stability.total_incidents}\n`);
+        logger.info(`   Kilómetros: ${backend.activity.km_total} km`);
+        logger.info(`   Horas Conducción: ${backend.activity.driving_hours_formatted}`);
+        logger.info(`   % Rotativo: ${backend.activity.rotativo_on_percentage}%`);
+        logger.info(`   Incidencias: ${backend.stability.total_incidents}\n`);
 
         // COMPARACIÓN
-        console.log('═══════════════════════════════════════════════════════════');
-        console.log('COMPARACIÓN');
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════');
+        logger.info('COMPARACIÓN');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
         const toleranciaKm = 10; // 10% tolerancia
         const difKm = Math.abs(backend.activity.km_total - kmTotal);
         const difPorcentaje = (difKm / kmTotal) * 100;
 
-        console.log(`   Kilómetros:`);
-        console.log(`      Manual: ${kmTotal.toFixed(2)} km`);
-        console.log(`      Backend: ${backend.activity.km_total} km`);
-        console.log(`      Diferencia: ${difKm.toFixed(2)} km (${difPorcentaje.toFixed(1)}%)`);
+        logger.info(`   Kilómetros:`);
+        logger.info(`      Manual: ${kmTotal.toFixed(2)} km`);
+        logger.info(`      Backend: ${backend.activity.km_total} km`);
+        logger.info(`      Diferencia: ${difKm.toFixed(2)} km (${difPorcentaje.toFixed(1)}%)`);
         
         if (difPorcentaje < toleranciaKm) {
-            console.log(`      ✅ CORRECTO (tolerancia ${toleranciaKm}%)\n`);
+            logger.info(`      ✅ CORRECTO (tolerancia ${toleranciaKm}%)\n`);
         } else {
-            console.log(`      ❌ DESVIACIÓN ALTA\n`);
+            logger.info(`      ❌ DESVIACIÓN ALTA\n`);
         }
 
-        console.log(`   Incidencias:`);
-        console.log(`      Manual: ${totalIncidencias}`);
-        console.log(`      Backend: ${backend.stability.total_incidents}`);
+        logger.info(`   Incidencias:`);
+        logger.info(`      Manual: ${totalIncidencias}`);
+        logger.info(`      Backend: ${backend.stability.total_incidents}`);
         
         if (backend.stability.total_incidents === totalIncidencias) {
-            console.log(`      ✅ CORRECTO\n`);
+            logger.info(`      ✅ CORRECTO\n`);
         } else {
-            console.log(`      ⚠️  DIFERENCIA\n`);
+            logger.info(`      ⚠️  DIFERENCIA\n`);
         }
 
-        console.log('═══════════════════════════════════════════════════════════\n');
+        logger.info('═══════════════════════════════════════════════════════════\n');
 
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

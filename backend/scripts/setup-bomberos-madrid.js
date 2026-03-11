@@ -1,11 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 const bcrypt = require('bcrypt');
-
 const prisma = new PrismaClient();
 
 async function setupBomberosMadrid() {
     try {
-        console.log('🚒 Iniciando configuración de Bomberos Madrid...');
+        logger.info('🚒 Iniciando configuración de Bomberos Madrid...');
 
         // 1. Crear organización Bomberos Madrid
         const organization = await prisma.organization.upsert({
@@ -17,7 +17,7 @@ async function setupBomberosMadrid() {
                 apiKey: 'bomberos-madrid-api-key-2025'
             }
         });
-        console.log('✅ Organización creada:', organization.name);
+        logger.info('✅ Organización creada:', organization.name);
 
         // 2. Crear usuario jefe de bomberos
         const hashedPassword = await bcrypt.hash('jefe123', 10);
@@ -34,7 +34,7 @@ async function setupBomberosMadrid() {
                 organizationId: organization.id
             }
         });
-        console.log('✅ Jefe de bomberos creado:', jefe.email);
+        logger.info('✅ Jefe de bomberos creado:', jefe.email);
 
         // 3. Crear usuario operador
         const operadorPassword = await bcrypt.hash('operador123', 10);
@@ -51,7 +51,7 @@ async function setupBomberosMadrid() {
                 organizationId: organization.id
             }
         });
-        console.log('✅ Operador creado:', operador.email);
+        logger.info('✅ Operador creado:', operador.email);
 
         // 4. Crear vehículos de bomberos
         const vehiculos = [
@@ -118,7 +118,7 @@ async function setupBomberosMadrid() {
                 update: {},
                 create: vehiculoData
             });
-            console.log('✅ Vehículo creado:', vehiculo.name);
+            logger.info('✅ Vehículo creado:', vehiculo.name);
         }
 
         // 5. Crear parques de bomberos
@@ -161,7 +161,7 @@ async function setupBomberosMadrid() {
                 update: {},
                 create: parqueData
             });
-            console.log('✅ Parque creado:', parque.name);
+            logger.info('✅ Parque creado:', parque.name);
         }
 
         // 6. Crear zonas de riesgo
@@ -208,7 +208,7 @@ async function setupBomberosMadrid() {
                 update: {},
                 create: zonaData
             });
-            console.log('✅ Zona creada:', zona.name);
+            logger.info('✅ Zona creada:', zona.name);
         }
 
         // 7. Crear sesiones de estabilidad de ejemplo
@@ -247,7 +247,7 @@ async function setupBomberosMadrid() {
                 update: {},
                 create: sesionData
             });
-            console.log('✅ Sesión creada:', sesion.id);
+            logger.info('✅ Sesión creada:', sesion.id);
         }
 
         // 8. Crear eventos de ejemplo
@@ -299,26 +299,26 @@ async function setupBomberosMadrid() {
                 update: {},
                 create: eventoData
             });
-            console.log('✅ Evento creado:', evento.type);
+            logger.info('✅ Evento creado:', evento.type);
         }
 
-        console.log('\n🎉 Configuración de Bomberos Madrid completada!\n');
-        console.log('📋 Resumen:');
-        console.log('- 1 Organización: Bomberos Madrid');
-        console.log('- 2 Usuarios (Jefe y Operador)');
-        console.log('- 5 Vehículos de bomberos');
-        console.log('- 3 Parques de bomberos');
-        console.log('- 2 Zonas de riesgo');
-        console.log('- 2 Sesiones de estabilidad');
-        console.log('- 2 Eventos de emergencia');
-        console.log('\n🔑 Credenciales de acceso:');
-        console.log('Jefe: jefe@bomberosmadrid.es / jefe123');
-        console.log('Operador: operador@bomberosmadrid.es / operador123');
-        console.log('✅ Script completado exitosamente');
+        logger.info('\n🎉 Configuración de Bomberos Madrid completada!\n');
+        logger.info('📋 Resumen:');
+        logger.info('- 1 Organización: Bomberos Madrid');
+        logger.info('- 2 Usuarios (Jefe y Operador)');
+        logger.info('- 5 Vehículos de bomberos');
+        logger.info('- 3 Parques de bomberos');
+        logger.info('- 2 Zonas de riesgo');
+        logger.info('- 2 Sesiones de estabilidad');
+        logger.info('- 2 Eventos de emergencia');
+        logger.info('\n🔑 Credenciales de acceso:');
+        logger.info('Jefe: jefe@bomberosmadrid.es / jefe123');
+        logger.info('Operador: operador@bomberosmadrid.es / operador123');
+        logger.info('✅ Script completado exitosamente');
 
     } catch (error) {
-        console.error('❌ Error configurando Bomberos Madrid:', error);
-        console.error('❌ Script falló:', error);
+        logger.error('❌ Error configurando Bomberos Madrid:', error);
+        logger.error('❌ Script falló:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

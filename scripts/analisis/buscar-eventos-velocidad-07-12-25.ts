@@ -7,17 +7,8 @@ import { PrismaClient } from '@prisma/client';
 import * as path from 'path';
 
 // Configurar Prisma
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
-
-// Logger simple
-const logger = {
-    info: (msg: string, data?: any) => {
-        console.log(`[INFO] ${msg}`, data ? JSON.stringify(data, null, 2) : '');
-    },
-    error: (msg: string, error?: any) => {
-        console.error(`[ERROR] ${msg}`, error);
-    }
-};
 
 async function buscarEventosVelocidad() {
     try {
@@ -71,34 +62,34 @@ async function buscarEventosVelocidad() {
         }, {} as Record<string, typeof violaciones>);
 
         // Mostrar resumen
-        console.log('\n📊 RESUMEN DE VIOLACIONES DE VELOCIDAD - 07/12/2025');
-        console.log('='.repeat(80));
-        console.log(`Total de violaciones: ${violaciones.length}`);
-        console.log(`Vehículos involucrados: ${Object.keys(porVehiculo).length}`);
-        console.log('\n📋 Por vehículo:');
+        logger.info('\n📊 RESUMEN DE VIOLACIONES DE VELOCIDAD - 07/12/2025');
+        logger.info('='.repeat(80));
+        logger.info(`Total de violaciones: ${violaciones.length}`);
+        logger.info(`Vehículos involucrados: ${Object.keys(porVehiculo).length}`);
+        logger.info('\n📋 Por vehículo:');
         Object.entries(porVehiculo).forEach(([vehicle, violations]) => {
             const graves = violations.filter(v => v.violationType === 'grave').length;
             const moderadas = violations.filter(v => v.violationType === 'moderada').length;
             const leves = violations.filter(v => v.violationType === 'leve').length;
-            console.log(`\n  🚒 ${vehicle}:`);
-            console.log(`     Total: ${violations.length}`);
-            console.log(`     Graves: ${graves}, Moderadas: ${moderadas}, Leves: ${leves}`);
+            logger.info(`\n  🚒 ${vehicle}:`);
+            logger.info(`     Total: ${violations.length}`);
+            logger.info(`     Graves: ${graves}, Moderadas: ${moderadas}, Leves: ${leves}`);
         });
 
         // Mostrar primeras 10 violaciones como muestra
-        console.log('\n\n📋 PRIMERAS 10 VIOLACIONES (muestra):');
-        console.log('='.repeat(80));
+        logger.info('\n\n📋 PRIMERAS 10 VIOLACIONES (muestra):');
+        logger.info('='.repeat(80));
         violaciones.slice(0, 10).forEach((v, idx) => {
             const vehicleName = v.Session?.Vehicle?.name || v.Session?.Vehicle?.identifier || v.vehicleId || 'Desconocido';
-            console.log(`\n${idx + 1}. ${vehicleName}`);
-            console.log(`   Hora: ${v.timestamp.toISOString()}`);
-            console.log(`   Velocidad: ${v.speed.toFixed(1)} km/h | Límite: ${v.speedLimit} km/h | Exceso: ${(v.speed - v.speedLimit).toFixed(1)} km/h`);
-            console.log(`   Tipo: ${v.violationType} | Rotativo: ${v.rotativoOn ? 'Sí' : 'No'} | En parque: ${v.inPark ? 'Sí' : 'No'}`);
-            console.log(`   Coordenadas: ${v.lat?.toFixed(6) || 'N/A'}, ${v.lon?.toFixed(6) || 'N/A'}`);
+            logger.info(`\n${idx + 1}. ${vehicleName}`);
+            logger.info(`   Hora: ${v.timestamp.toISOString()}`);
+            logger.info(`   Velocidad: ${v.speed.toFixed(1)} km/h | Límite: ${v.speedLimit} km/h | Exceso: ${(v.speed - v.speedLimit).toFixed(1)} km/h`);
+            logger.info(`   Tipo: ${v.violationType} | Rotativo: ${v.rotativoOn ? 'Sí' : 'No'} | En parque: ${v.inPark ? 'Sí' : 'No'}`);
+            logger.info(`   Coordenadas: ${v.lat?.toFixed(6) || 'N/A'}, ${v.lon?.toFixed(6) || 'N/A'}`);
         });
 
         // Buscar también en stability_events que puedan tener información de velocidad
-        console.log('\n\n🔍 Buscando también eventos de estabilidad con velocidad del mismo día...');
+        logger.info('\n\n🔍 Buscando también eventos de estabilidad con velocidad del mismo día...');
         const eventosEstabilidad = await prisma.stability_events.findMany({
             where: {
                 timestamp: {
@@ -131,20 +122,20 @@ async function buscarEventosVelocidad() {
         });
 
         if (eventosEstabilidad.length > 0) {
-            console.log(`\n✅ Encontrados ${eventosEstabilidad.length} eventos de estabilidad con velocidad (mostrando primeros 10):`);
+            logger.info(`\n✅ Encontrados ${eventosEstabilidad.length} eventos de estabilidad con velocidad (mostrando primeros 10):`);
             eventosEstabilidad.slice(0, 10).forEach((e, idx) => {
                 const vehicleName = e.Session?.Vehicle?.name || e.Session?.Vehicle?.identifier || e.Session?.vehicleId || 'Desconocido';
-                console.log(`\n${idx + 1}. ${vehicleName}`);
-                console.log(`   Hora: ${e.timestamp.toISOString()}`);
-                console.log(`   Velocidad: ${e.speed?.toFixed(1) || 'N/A'} km/h`);
-                console.log(`   Tipo: ${e.type} | Severidad: ${e.severity}`);
-                console.log(`   Coordenadas: ${e.lat?.toFixed(6) || 'N/A'}, ${e.lon?.toFixed(6) || 'N/A'}`);
+                logger.info(`\n${idx + 1}. ${vehicleName}`);
+                logger.info(`   Hora: ${e.timestamp.toISOString()}`);
+                logger.info(`   Velocidad: ${e.speed?.toFixed(1) || 'N/A'} km/h`);
+                logger.info(`   Tipo: ${e.type} | Severidad: ${e.severity}`);
+                logger.info(`   Coordenadas: ${e.lat?.toFixed(6) || 'N/A'}, ${e.lon?.toFixed(6) || 'N/A'}`);
             });
         }
 
         // Estadísticas finales
-        console.log('\n\n📈 ESTADÍSTICAS FINALES:');
-        console.log('='.repeat(80));
+        logger.info('\n\n📈 ESTADÍSTICAS FINALES:');
+        logger.info('='.repeat(80));
         const totalGraves = violaciones.filter(v => v.violationType === 'grave').length;
         const totalModeradas = violaciones.filter(v => v.violationType === 'moderada').length;
         const totalLeves = violaciones.filter(v => v.violationType === 'leve').length;
@@ -157,14 +148,14 @@ async function buscarEventosVelocidad() {
             ? violaciones.reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) / violaciones.length
             : 0;
 
-        console.log(`Total violaciones: ${violaciones.length}`);
-        console.log(`  - Graves: ${totalGraves} (${((totalGraves / violaciones.length) * 100).toFixed(1)}%)`);
-        console.log(`  - Moderadas: ${totalModeradas} (${((totalModeradas / violaciones.length) * 100).toFixed(1)}%)`);
-        console.log(`  - Leves: ${totalLeves} (${((totalLeves / violaciones.length) * 100).toFixed(1)}%)`);
-        console.log(`Con rotativo: ${conRotativo} (${((conRotativo / violaciones.length) * 100).toFixed(1)}%)`);
-        console.log(`En parque: ${enParque} (${((enParque / violaciones.length) * 100).toFixed(1)}%)`);
-        console.log(`Velocidad promedio: ${velocidadPromedio.toFixed(1)} km/h`);
-        console.log(`Exceso promedio: ${excesoPromedio.toFixed(1)} km/h`);
+        logger.info(`Total violaciones: ${violaciones.length}`);
+        logger.info(`  - Graves: ${totalGraves} (${((totalGraves / violaciones.length) * 100).toFixed(1)}%)`);
+        logger.info(`  - Moderadas: ${totalModeradas} (${((totalModeradas / violaciones.length) * 100).toFixed(1)}%)`);
+        logger.info(`  - Leves: ${totalLeves} (${((totalLeves / violaciones.length) * 100).toFixed(1)}%)`);
+        logger.info(`Con rotativo: ${conRotativo} (${((conRotativo / violaciones.length) * 100).toFixed(1)}%)`);
+        logger.info(`En parque: ${enParque} (${((enParque / violaciones.length) * 100).toFixed(1)}%)`);
+        logger.info(`Velocidad promedio: ${velocidadPromedio.toFixed(1)} km/h`);
+        logger.info(`Exceso promedio: ${excesoPromedio.toFixed(1)} km/h`);
 
         await prisma.$disconnect();
     } catch (error) {

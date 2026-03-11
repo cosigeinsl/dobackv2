@@ -1,10 +1,11 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function checkFrontalPotential() {
-    console.log('🔍 VERIFICANDO CASOS POTENCIALES DE EVENTOS FRONTALES\n');
-    console.log('='.repeat(60));
+    logger.info('🔍 VERIFICANDO CASOS POTENCIALES DE EVENTOS FRONTALES\n');
+    logger.info('='.repeat(60));
     
     // 1. Casos donde SI > SIF (riesgo frontal prioritario)
     const siGreaterThanSif = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -60,24 +61,24 @@ async function checkFrontalPotential() {
         LIMIT 10;
     `;
     
-    console.log(`\n📊 ESTADÍSTICAS:`);
-    console.log(`   Total mediciones con SIF: ${Number(totalWithSif[0].count).toLocaleString()}`);
-    console.log(`   Con SIF y severidad (SI < 0.50): ${Number(withSifAndSeverity[0].count).toLocaleString()}`);
-    console.log(`   Casos SI > SIF (riesgo frontal): ${Number(siGreaterThanSif[0].count).toLocaleString()}`);
-    console.log(`   Casos SIF < 0.17 (crítico): ${Number(sifCritical[0].count).toLocaleString()}`);
-    
+    logger.info(`\n📊 ESTADÍSTICAS:`);
+    logger.info(`   Total mediciones con SIF: ${Number(totalWithSif[0].count).toLocaleString()}`);
+    logger.info(`   Con SIF y severidad (SI < 0.50): ${Number(withSifAndSeverity[0].count).toLocaleString()}`);
+    logger.info(`   Casos SI > SIF (riesgo frontal): ${Number(siGreaterThanSif[0].count).toLocaleString()}`);
+    logger.info(`   Casos SIF < 0.17 (crítico): ${Number(sifCritical[0].count).toLocaleString()}`);
+
     if (examples.length > 0) {
-        console.log(`\n📋 EJEMPLOS DE CASOS POTENCIALES (últimos 10):`);
+        logger.info(`\n📋 EJEMPLOS DE CASOS POTENCIALES (últimos 10):`);
         examples.forEach((e, i) => {
             const tipo = e.si > e.sif ? 'SI > SIF' : (e.sif < 0.17 ? 'SIF < 0.17' : 'Ambos');
-            console.log(`\n   ${i + 1}. ${tipo}`);
-            console.log(`      SI: ${e.si.toFixed(3)}, SIF: ${e.sif.toFixed(3)}`);
-            console.log(`      ay: ${e.ay.toFixed(2)}, az: ${e.az.toFixed(2)}`);
-            console.log(`      Sesión: ${e.sessionId.substring(0, 8)}...`);
-            console.log(`      Timestamp: ${e.timestamp.toISOString()}`);
+            logger.info(`\n   ${i + 1}. ${tipo}`);
+            logger.info(`      SI: ${e.si.toFixed(3)}, SIF: ${e.sif.toFixed(3)}`);
+            logger.info(`      ay: ${e.ay.toFixed(2)}, az: ${e.az.toFixed(2)}`);
+            logger.info(`      Sesión: ${e.sessionId.substring(0, 8)}...`);
+            logger.info(`      Timestamp: ${e.timestamp.toISOString()}`);
         });
     } else {
-        console.log(`\n⚠️  No se encontraron casos potenciales con las condiciones actuales.`);
+        logger.info(`\n⚠️  No se encontraron casos potenciales con las condiciones actuales.`);
     }
     
     // 6. Verificar si las sesiones procesadas tienen SIF
@@ -99,14 +100,14 @@ async function checkFrontalPotential() {
         LIMIT 5;
     `;
     
-    console.log(`\n🔍 VERIFICACIÓN DE SESIONES PROCESADAS:`);
+    logger.info(`\n🔍 VERIFICACIÓN DE SESIONES PROCESADAS:`);
     processedSessions.forEach((s, i) => {
-        console.log(`   ${i + 1}. Sesión ${s.sessionId.substring(0, 8)}... - Eventos: ${Number(s.eventCount)} - Tiene SIF: ${s.hasSif ? '✅' : '❌'}`);
+        logger.info(`   ${i + 1}. Sesión ${s.sessionId.substring(0, 8)}... - Eventos: ${Number(s.eventCount)} - Tiene SIF: ${s.hasSif ? '✅' : '❌'}`);
     });
-    
-    console.log('\n' + '='.repeat(60));
-    
+
+    logger.info('\n' + '='.repeat(60));
+
     await prisma.$disconnect();
 }
 
-checkFrontalPotential().catch(console.error);
+checkFrontalPotential().catch((err) => logger.error(err));

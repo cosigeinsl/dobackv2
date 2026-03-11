@@ -1,6 +1,7 @@
 import i18n from 'i18next';
 import Backend from 'i18next-http-backend';
 import { initReactI18next } from 'react-i18next';
+import { logger } from '@/utils/logger';
 
 // LIMPIAR COMPLETAMENTE EL LOCALSTORAGE DE IDIOMAS
 const clearAllLanguageSettings = (): void => {
@@ -170,7 +171,7 @@ i18n
         }
     }).catch((error) => {
         // Silenciar errores de inicialización de i18n
-        console.warn('i18n initialization warning:', error);
+        logger.warn('i18n initialization warning', { error });
     });
 
 // FORZAR el idioma seleccionado
@@ -222,8 +223,8 @@ if (typeof window !== 'undefined' && import.meta.env.DEV) {
         forceSpanish,
         clearAllLanguageSettings,
         showCurrentLanguage: () => {
-            console.log(`Idioma actual: ${i18n.language}`);
-            console.log(`i18n inicializado: ${i18n.isInitialized}`);
+            logger.info(`Idioma actual: ${i18n.language}`);
+            logger.info(`i18n inicializado: ${i18n.isInitialized}`);
         }
     };
 }

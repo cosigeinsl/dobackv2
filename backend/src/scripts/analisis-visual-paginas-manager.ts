@@ -537,7 +537,7 @@ async function main() {
     logger.info(`   - Problemas totales: ${analyses.reduce((sum, a) => sum + a.issues.length, 0) + globalIssues.length}`);
     logger.info(`   - Score promedio: ${(analyses.reduce((sum, a) => sum + a.score, 0) / analyses.length).toFixed(1)}/100`);
 
-    console.log('\n' + report);
+    logger.info('\n' + report);
 }
 
 main()

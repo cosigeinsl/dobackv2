@@ -2,8 +2,10 @@
  * Verificación del Sistema Original de Ingestion
  */
 
-console.log('🔍 VERIFICACIÓN DEL SISTEMA ORIGINAL DE INGESTION');
-console.log('=================================================');
+const { logger } = require('./utils/logger');
+
+logger.info('🔍 VERIFICACIÓN DEL SISTEMA ORIGINAL DE INGESTION');
+logger.info('=================================================');
 
 // Verificar que estamos usando las APIs correctas
 const correctAPIs = [
@@ -20,21 +22,21 @@ const wrongAPIs = [
     '/api/automatic-upload/stop'
 ];
 
-console.log('\n✅ APIs del Sistema ORIGINAL (correctas):');
-correctAPIs.forEach(api => console.log(`   ✓ ${api}`));
+logger.info('\n✅ APIs del Sistema ORIGINAL (correctas):');
+correctAPIs.forEach(api => logger.info(`   ✓ ${api}`));
 
-console.log('\n❌ APIs del Sistema AUTOMÁTICO (evitadas):');
-wrongAPIs.forEach(api => console.log(`   ✗ ${api}`));
+logger.info('\n❌ APIs del Sistema AUTOMÁTICO (evitadas):');
+wrongAPIs.forEach(api => logger.info(`   ✗ ${api}`));
 
-console.log('\n📋 COMPONENTES USADOS:');
-console.log('   ✓ IngestionStatusDashboard → /api/ingestion/dashboard/*');
-console.log('   ✓ SingleSessionUpload → Subida manual');
-console.log('   ✓ IngestionDashboard → Vista simplificada');
+logger.info('\n📋 COMPONENTES USADOS:');
+logger.info('   ✓ IngestionStatusDashboard → /api/ingestion/dashboard/*');
+logger.info('   ✓ SingleSessionUpload → Subida manual');
+logger.info('   ✓ IngestionDashboard → Vista simplificada');
 
-console.log('\n🎯 RESULTADO:');
-console.log('   ✅ Sistema ORIGINAL completamente implementado');
-console.log('   ❌ Sistema AUTOMÁTICO completamente excluido');
-console.log('   ✅ Usuario puede acceder sin problemas de roles');
+logger.info('\n🎯 RESULTADO:');
+logger.info('   ✅ Sistema ORIGINAL completamente implementado');
+logger.info('   ❌ Sistema AUTOMÁTICO completamente excluido');
+logger.info('   ✅ Usuario puede acceder sin problemas de roles');
 
-console.log('\n🚀 LISTO PARA USAR:');
-console.log('   La página /ingestion ahora usa exclusivamente el sistema original');
+logger.info('\n🚀 LISTO PARA USAR:');
+logger.info('   La página /ingestion ahora usa exclusivamente el sistema original');

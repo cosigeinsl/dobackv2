@@ -10,6 +10,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import * as path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.join(__dirname, '../../.env') });
 
@@ -20,9 +21,9 @@ const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
 async function investigarRotativo() {
-    console.log('\n🔬 ========================================');
-    console.log('🔬 INVESTIGACIÓN DETALLADA: ROTATIVO');
-    console.log('🔬 ========================================\n');
+    logger.info('\n🔬 ========================================');
+    logger.info('🔬 INVESTIGACIÓN DETALLADA: ROTATIVO');
+    logger.info('🔬 ========================================\n');
 
     // Obtener sesiones
     const sesiones = await prisma.session.findMany({
@@ -37,7 +38,7 @@ async function investigarRotativo() {
     });
 
     const sessionIds = sesiones.map(s => s.id);
-    console.log(`📋 Sesiones: ${sessionIds.length}\n`);
+    logger.info(`📋 Sesiones: ${sessionIds.length}\n`);
 
     // Obtener todas las muestras de rotativo
     const rotativoData = await prisma.rotativoMeasurement.findMany({
@@ -61,7 +62,7 @@ async function investigarRotativo() {
         }
     });
 
-    console.log(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
+    logger.info(`📊 Total muestras rotativo: ${rotativoData.length.toLocaleString()}\n`);
 
     // Analizar estados
     const estados: Record<string, number> = {};
@@ -70,12 +71,12 @@ async function investigarRotativo() {
         estados[estado] = (estados[estado] || 0) + 1;
     });
 
-    console.log(`📊 DISTRIBUCIÓN DE ESTADOS:`);
+    logger.info(`📊 DISTRIBUCIÓN DE ESTADOS:`);
     Object.entries(estados).forEach(([estado, count]) => {
         const porcentaje = (count / rotativoData.length) * 100;
-        console.log(`   Estado "${estado}": ${count.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
+        logger.info(`   Estado "${estado}": ${count.toLocaleString()} (${porcentaje.toFixed(2)}%)`);
     });
-    console.log('');
+    logger.info('');
 
     // Calcular según diferentes interpretaciones
     const muestrasON_1 = rotativoData.filter(r => r.state === '1' || r.state === '2').length;
@@ -84,12 +85,12 @@ async function investigarRotativo() {
     const muestrasON_solo2 = rotativoData.filter(r => r.state === '2').length;
     const muestrasEstado5 = rotativoData.filter(r => r.state === '5').length;
 
-    console.log(`🔍 INTERPRETACIONES:`);
-    console.log(`   ON (estado 1 o 2): ${muestrasON_1.toLocaleString()}`);
-    console.log(`   ON (solo estado 1): ${muestrasON_solo1.toLocaleString()}`);
-    console.log(`   ON (solo estado 2): ${muestrasON_solo2.toLocaleString()}`);
-    console.log(`   OFF (estado 0): ${muestrasOFF_0.toLocaleString()}`);
-    console.log(`   Estado 5: ${muestrasEstado5.toLocaleString()}\n`);
+    logger.info(`🔍 INTERPRETACIONES:`);
+    logger.info(`   ON (estado 1 o 2): ${muestrasON_1.toLocaleString()}`);
+    logger.info(`   ON (solo estado 1): ${muestrasON_solo1.toLocaleString()}`);
+    logger.info(`   ON (solo estado 2): ${muestrasON_solo2.toLocaleString()}`);
+    logger.info(`   OFF (estado 0): ${muestrasOFF_0.toLocaleString()}`);
+    logger.info(`   Estado 5: ${muestrasEstado5.toLocaleString()}\n`);
 
     // Calcular porcentajes
     const totalMuestras = rotativoData.length;
@@ -97,11 +98,11 @@ async function investigarRotativo() {
     const porcentajeSolo1 = totalMuestras > 0 ? (muestrasON_solo1 / totalMuestras) * 100 : 0;
     const porcentajeSolo2 = totalMuestras > 0 ? (muestrasON_solo2 / totalMuestras) * 100 : 0;
 
-    console.log(`📊 PORCENTAJES:`);
-    console.log(`   ON (1 o 2) / Total: ${porcentaje1.toFixed(2)}%`);
-    console.log(`   ON (solo 1) / Total: ${porcentajeSolo1.toFixed(2)}%`);
-    console.log(`   ON (solo 2) / Total: ${porcentajeSolo2.toFixed(2)}%`);
-    console.log(`   Reporte: 10.2%\n`);
+    logger.info(`📊 PORCENTAJES:`);
+    logger.info(`   ON (1 o 2) / Total: ${porcentaje1.toFixed(2)}%`);
+    logger.info(`   ON (solo 1) / Total: ${porcentajeSolo1.toFixed(2)}%`);
+    logger.info(`   ON (solo 2) / Total: ${porcentajeSolo2.toFixed(2)}%`);
+    logger.info(`   Reporte: 10.2%\n`);
 
     // Analizar rotativo durante conducción (claves 2 y 3)
     const segmentosOperacionales = await prisma.$queryRaw<any[]>`
@@ -119,10 +120,10 @@ async function investigarRotativo() {
         return total + parseFloat(seg.duracion_segundos);
     }, 0);
 
-    console.log(`🚗 TIEMPO DE CONDUCCIÓN (claves 2+3):`);
-    console.log(`   Segundos: ${tiempoConduccionSegundos.toFixed(0)}`);
-    console.log(`   Horas: ${(tiempoConduccionSegundos / 3600).toFixed(2)}`);
-    console.log(`   Muestras estimadas (15s c/u): ${Math.round(tiempoConduccionSegundos / 15)}\n`);
+    logger.info(`🚗 TIEMPO DE CONDUCCIÓN (claves 2+3):`);
+    logger.info(`   Segundos: ${tiempoConduccionSegundos.toFixed(0)}`);
+    logger.info(`   Horas: ${(tiempoConduccionSegundos / 3600).toFixed(2)}`);
+    logger.info(`   Muestras estimadas (15s c/u): ${Math.round(tiempoConduccionSegundos / 15)}\n`);
 
     // Obtener rotativo durante conducción
     const rotativoDuranteConduccion: any[] = [];
@@ -142,13 +143,13 @@ async function investigarRotativo() {
         ? (rotativoONDuranteConduccion / rotativoTotalDuranteConduccion) * 100 
         : 0;
 
-    console.log(`🚗 ROTATIVO DURANTE CONDUCCIÓN:`);
-    console.log(`   Muestras totales: ${rotativoTotalDuranteConduccion.toLocaleString()}`);
-    console.log(`   Muestras ON: ${rotativoONDuranteConduccion.toLocaleString()}`);
-    console.log(`   Porcentaje ON: ${porcentajeRotativoDuranteConduccion.toFixed(2)}%\n`);
+    logger.info(`🚗 ROTATIVO DURANTE CONDUCCIÓN:`);
+    logger.info(`   Muestras totales: ${rotativoTotalDuranteConduccion.toLocaleString()}`);
+    logger.info(`   Muestras ON: ${rotativoONDuranteConduccion.toLocaleString()}`);
+    logger.info(`   Porcentaje ON: ${porcentajeRotativoDuranteConduccion.toFixed(2)}%\n`);
 
     // Analizar rotativo por sesión
-    console.log(`📋 ROTATIVO POR SESIÓN (primeras 10):`);
+    logger.info(`📋 ROTATIVO POR SESIÓN (primeras 10):`);
     const sesionesConRotativo = new Map<string, { total: number; on: number; off: number }>();
     
     rotativoData.forEach(r => {
@@ -167,12 +168,12 @@ async function investigarRotativo() {
 
     Array.from(sesionesConRotativo.entries()).slice(0, 10).forEach(([sessionId, datos]) => {
         const porcentaje = datos.total > 0 ? (datos.on / datos.total) * 100 : 0;
-        console.log(`   Sesión ${sessionId.substring(0, 8)}...: ${datos.on}/${datos.total} ON (${porcentaje.toFixed(1)}%)`);
+        logger.info(`   Sesión ${sessionId.substring(0, 8)}...: ${datos.on}/${datos.total} ON (${porcentaje.toFixed(1)}%)`);
     });
-    console.log('');
+    logger.info('');
 
     // Analizar distribución temporal
-    console.log(`📅 DISTRIBUCIÓN TEMPORAL:`);
+    logger.info(`📅 DISTRIBUCIÓN TEMPORAL:`);
     const porDia: Record<string, { total: number; on: number; off: number }> = {};
     
     rotativoData.forEach(r => {
@@ -189,12 +190,12 @@ async function investigarRotativo() {
     });
 
     const diasConRotativo = Object.entries(porDia).sort((a, b) => b[1].on - a[1].on);
-    console.log(`   Días con datos: ${diasConRotativo.length}`);
+    logger.info(`   Días con datos: ${diasConRotativo.length}`);
     diasConRotativo.slice(0, 10).forEach(([dia, datos]) => {
         const porcentaje = datos.total > 0 ? (datos.on / datos.total) * 100 : 0;
-        console.log(`   ${dia}: ${datos.on}/${datos.total} ON (${porcentaje.toFixed(1)}%)`);
+        logger.info(`   ${dia}: ${datos.on}/${datos.total} ON (${porcentaje.toFixed(1)}%)`);
     });
-    console.log('');
+    logger.info('');
 
     // Analizar intervalo de muestreo
     if (rotativoData.length > 1) {
@@ -209,26 +210,26 @@ async function investigarRotativo() {
         const intervaloMin = Math.min(...intervalos);
         const intervaloMax = Math.max(...intervalos);
         
-        console.log(`⏱️ INTERVALO DE MUESTREO:`);
-        console.log(`   Promedio: ${intervaloPromedio.toFixed(1)} segundos`);
-        console.log(`   Mínimo: ${intervaloMin.toFixed(1)} segundos`);
-        console.log(`   Máximo: ${intervaloMax.toFixed(1)} segundos\n`);
+        logger.info(`⏱️ INTERVALO DE MUESTREO:`);
+        logger.info(`   Promedio: ${intervaloPromedio.toFixed(1)} segundos`);
+        logger.info(`   Mínimo: ${intervaloMin.toFixed(1)} segundos`);
+        logger.info(`   Máximo: ${intervaloMax.toFixed(1)} segundos\n`);
     }
 
     // Resumen
-    console.log(`\n📊 RESUMEN:`);
-    console.log(`   Total muestras: ${rotativoData.length.toLocaleString()}`);
-    console.log(`   ON (1 o 2): ${muestrasON_1.toLocaleString()} (${porcentaje1.toFixed(2)}%)`);
-    console.log(`   ON durante conducción: ${rotativoONDuranteConduccion.toLocaleString()} (${porcentajeRotativoDuranteConduccion.toFixed(2)}%)`);
-    console.log(`   Reporte: 10.2%\n`);
+    logger.info(`\n📊 RESUMEN:`);
+    logger.info(`   Total muestras: ${rotativoData.length.toLocaleString()}`);
+    logger.info(`   ON (1 o 2): ${muestrasON_1.toLocaleString()} (${porcentaje1.toFixed(2)}%)`);
+    logger.info(`   ON durante conducción: ${rotativoONDuranteConduccion.toLocaleString()} (${porcentajeRotativoDuranteConduccion.toFixed(2)}%)`);
+    logger.info(`   Reporte: 10.2%\n`);
 
-    console.log(`💡 CONCLUSIÓN:`);
+    logger.info(`💡 CONCLUSIÓN:`);
     if (Math.abs(porcentajeRotativoDuranteConduccion - 10.2) < 5) {
-        console.log(`   ✅ El porcentaje durante conducción (${porcentajeRotativoDuranteConduccion.toFixed(2)}%) se acerca al reporte (10.2%)`);
-        console.log(`   💡 El reporte probablemente cuenta solo rotativo durante conducción, no el total`);
+        logger.info(`   ✅ El porcentaje durante conducción (${porcentajeRotativoDuranteConduccion.toFixed(2)}%) se acerca al reporte (10.2%)`);
+        logger.info(`   💡 El reporte probablemente cuenta solo rotativo durante conducción, no el total`);
     } else {
-        console.log(`   ⚠️ Incluso durante conducción el porcentaje es ${porcentajeRotativoDuranteConduccion.toFixed(2)}%`);
-        console.log(`   💡 El reporte puede usar otra definición o tener un error en el cálculo`);
+        logger.info(`   ⚠️ Incluso durante conducción el porcentaje es ${porcentajeRotativoDuranteConduccion.toFixed(2)}%`);
+        logger.info(`   💡 El reporte puede usar otra definición o tener un error en el cálculo`);
     }
 }
 
@@ -236,9 +237,9 @@ async function main() {
     try {
         await investigarRotativo();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

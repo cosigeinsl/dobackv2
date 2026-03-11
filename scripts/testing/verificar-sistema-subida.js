@@ -12,6 +12,7 @@
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 const prisma = new PrismaClient();
 
@@ -20,12 +21,12 @@ const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001';
 const SYSTEM_ORG_ID = '00000000-0000-0000-0000-000000000002';
 
 async function main() {
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('🔍 VERIFICACIÓN DEL SISTEMA DE SUBIDA');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('🔍 VERIFICACIÓN DEL SISTEMA DE SUBIDA');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     // PASO 1: Verificar Foreign Keys
-    console.log('1️⃣  VERIFICACIÓN DE FOREIGN KEYS\n');
+    logger.info('1️⃣  VERIFICACIÓN DE FOREIGN KEYS\n');
     
     try {
         const organization = await prisma.organization.findUnique({
@@ -33,11 +34,11 @@ async function main() {
         });
 
         if (organization) {
-            console.log('✅ Organization SYSTEM encontrada:');
-            console.log(`   ID: ${organization.id}`);
-            console.log(`   Name: ${organization.name}\n`);
+            logger.info('✅ Organization SYSTEM encontrada:');
+            logger.info(`   ID: ${organization.id}`);
+            logger.info(`   Name: ${organization.name}\n`);
         } else {
-            console.log('❌ Organization SYSTEM NO encontrada\n');
+            logger.info('❌ Organization SYSTEM NO encontrada\n');
             return;
         }
 
@@ -46,22 +47,22 @@ async function main() {
         });
 
         if (user) {
-            console.log('✅ User SYSTEM encontrado:');
-            console.log(`   ID: ${user.id}`);
-            console.log(`   Email: ${user.email}`);
-            console.log(`   Organization: ${user.organizationId}\n`);
+            logger.info('✅ User SYSTEM encontrado:');
+            logger.info(`   ID: ${user.id}`);
+            logger.info(`   Email: ${user.email}`);
+            logger.info(`   Organization: ${user.organizationId}\n`);
         } else {
-            console.log('❌ User SYSTEM NO encontrado\n');
+            logger.info('❌ User SYSTEM NO encontrado\n');
             return;
         }
 
     } catch (error) {
-        console.log('❌ Error verificando foreign keys:', error.message);
+        logger.info('❌ Error verificando foreign keys:', error.message);
         return;
     }
 
     // PASO 2: Verificar archivos
-    console.log('2️⃣  VERIFICACIÓN DE ARCHIVOS EN CMADRID\n');
+    logger.info('2️⃣  VERIFICACIÓN DE ARCHIVOS EN CMADRID\n');
     
     // Probar ambas rutas posibles
     const paths = [
@@ -73,13 +74,13 @@ async function main() {
     for (const p of paths) {
         if (fs.existsSync(p)) {
             cmadridPath = p;
-            console.log(`✅ Directorio encontrado: ${p}\n`);
+            logger.info(`✅ Directorio encontrado: ${p}\n`);
             break;
         }
     }
 
     if (!cmadridPath) {
-        console.log('❌ Directorio CMadrid NO encontrado en ninguna ruta\n');
+        logger.info('❌ Directorio CMadrid NO encontrado en ninguna ruta\n');
         return;
     }
 
@@ -88,18 +89,18 @@ async function main() {
         item.toLowerCase().startsWith('doback')
     );
 
-    console.log(`📁 Vehículos encontrados: ${vehicleDirs.length}`);
-    vehicleDirs.forEach(v => console.log(`   - ${v}`));
-    console.log();
+    logger.info(`📁 Vehículos encontrados: ${vehicleDirs.length}`);
+    vehicleDirs.forEach(v => logger.info(`   - ${v}`));
+    logger.info();
 
     // PASO 3: Analizar archivos del primer vehículo
     if (vehicleDirs.length === 0) {
-        console.log('⚠️  No hay vehículos para analizar\n');
+        logger.info('⚠️  No hay vehículos para analizar\n');
         return;
     }
 
     const vehicleId = vehicleDirs[0];
-    console.log(`3️⃣  ANÁLISIS DETALLADO DE ${vehicleId}\n`);
+    logger.info(`3️⃣  ANÁLISIS DETALLADO DE ${vehicleId}\n`);
 
     const vehiclePath = path.join(cmadridPath, vehicleId);
     const subdirs = ['estabilidad', 'GPS', 'ROTATIVO'].map(s => s.toLowerCase());
@@ -130,35 +131,35 @@ async function main() {
         }
     }
 
-    console.log(`📄 Archivos ESTABILIDAD: ${archivosEncontrados.estabilidad.length}`);
+    logger.info(`📄 Archivos ESTABILIDAD: ${archivosEncontrados.estabilidad.length}`);
     archivosEncontrados.estabilidad.slice(0, 3).forEach(f => 
-        console.log(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
+        logger.info(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
     );
     if (archivosEncontrados.estabilidad.length > 3) {
-        console.log(`   ... y ${archivosEncontrados.estabilidad.length - 3} más`);
+        logger.info(`   ... y ${archivosEncontrados.estabilidad.length - 3} más`);
     }
-    console.log();
+    logger.info();
 
-    console.log(`📍 Archivos GPS: ${archivosEncontrados.gps.length}`);
+    logger.info(`📍 Archivos GPS: ${archivosEncontrados.gps.length}`);
     archivosEncontrados.gps.slice(0, 3).forEach(f => 
-        console.log(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
+        logger.info(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
     );
     if (archivosEncontrados.gps.length > 3) {
-        console.log(`   ... y ${archivosEncontrados.gps.length - 3} más`);
+        logger.info(`   ... y ${archivosEncontrados.gps.length - 3} más`);
     }
-    console.log();
+    logger.info();
 
-    console.log(`🔄 Archivos ROTATIVO: ${archivosEncontrados.rotativo.length}`);
+    logger.info(`🔄 Archivos ROTATIVO: ${archivosEncontrados.rotativo.length}`);
     archivosEncontrados.rotativo.slice(0, 3).forEach(f => 
-        console.log(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
+        logger.info(`   - ${f.nombre} (${(f.size / 1024).toFixed(2)} KB)`)
     );
     if (archivosEncontrados.rotativo.length > 3) {
-        console.log(`   ... y ${archivosEncontrados.rotativo.length - 3} más`);
+        logger.info(`   ... y ${archivosEncontrados.rotativo.length - 3} más`);
     }
-    console.log();
+    logger.info();
 
     // PASO 4: Agrupar por fecha
-    console.log('4️⃣  AGRUPACIÓN POR FECHA\n');
+    logger.info('4️⃣  AGRUPACIÓN POR FECHA\n');
 
     const grupos = new Map();
 
@@ -198,7 +199,7 @@ async function main() {
         }
     });
 
-    console.log(`📅 Fechas únicas encontradas: ${grupos.size}\n`);
+    logger.info(`📅 Fechas únicas encontradas: ${grupos.size}\n`);
 
     // Analizar grupos
     let gruposCompletos = 0;
@@ -219,12 +220,12 @@ async function main() {
         }
     });
 
-    console.log(`✅ Grupos completos (EST+GPS+ROT): ${gruposCompletos}`);
-    console.log(`⚠️  Grupos sin GPS (EST+ROT): ${gruposSinGPS}`);
-    console.log(`❌ Grupos incompletos: ${gruposIncompletos}\n`);
+    logger.info(`✅ Grupos completos (EST+GPS+ROT): ${gruposCompletos}`);
+    logger.info(`⚠️  Grupos sin GPS (EST+ROT): ${gruposSinGPS}`);
+    logger.info(`❌ Grupos incompletos: ${gruposIncompletos}\n`);
 
     // Mostrar primeros 3 grupos
-    console.log('Detalle de primeros 3 grupos:\n');
+    logger.info('Detalle de primeros 3 grupos:\n');
     let count = 0;
     for (const [fecha, grupo] of grupos.entries()) {
         if (count >= 3) break;
@@ -233,17 +234,17 @@ async function main() {
         const month = fecha.substring(4, 6);
         const day = fecha.substring(6, 8);
         
-        console.log(`   📅 ${day}/${month}/${year}:`);
-        console.log(`      ESTABILIDAD: ${grupo.estabilidad ? '✅' : '❌'}`);
-        console.log(`      GPS:         ${grupo.gps ? '✅' : '❌'}`);
-        console.log(`      ROTATIVO:    ${grupo.rotativo ? '✅' : '❌'}`);
-        console.log();
+        logger.info(`   📅 ${day}/${month}/${year}:`);
+        logger.info(`      ESTABILIDAD: ${grupo.estabilidad ? '✅' : '❌'}`);
+        logger.info(`      GPS:         ${grupo.gps ? '✅' : '❌'}`);
+        logger.info(`      ROTATIVO:    ${grupo.rotativo ? '✅' : '❌'}`);
+        logger.info();
         
         count++;
     }
 
     // PASO 5: Verificar sesiones existentes en BD
-    console.log('5️⃣  SESIONES EN BASE DE DATOS\n');
+    logger.info('5️⃣  SESIONES EN BASE DE DATOS\n');
 
     const vehicle = await prisma.vehicle.findFirst({
         where: {
@@ -252,13 +253,13 @@ async function main() {
     });
 
     if (!vehicle) {
-        console.log(`⚠️  Vehículo ${vehicleId} NO existe en BD (se creará automáticamente)\n`);
+        logger.info(`⚠️  Vehículo ${vehicleId} NO existe en BD (se creará automáticamente)\n`);
     } else {
-        console.log(`✅ Vehículo encontrado en BD:`);
-        console.log(`   ID: ${vehicle.id}`);
-        console.log(`   Identifier: ${vehicle.identifier}`);
-        console.log(`   Name: ${vehicle.name}`);
-        console.log(`   Organization: ${vehicle.organizationId}\n`);
+        logger.info(`✅ Vehículo encontrado en BD:`);
+        logger.info(`   ID: ${vehicle.id}`);
+        logger.info(`   Identifier: ${vehicle.identifier}`);
+        logger.info(`   Name: ${vehicle.name}`);
+        logger.info(`   Organization: ${vehicle.organizationId}\n`);
 
         const sessionsCount = await prisma.session.count({
             where: {
@@ -266,7 +267,7 @@ async function main() {
             }
         });
 
-        console.log(`📊 Sesiones existentes: ${sessionsCount}\n`);
+        logger.info(`📊 Sesiones existentes: ${sessionsCount}\n`);
 
         if (sessionsCount > 0) {
             const recentSessions = await prisma.session.findMany({
@@ -279,37 +280,37 @@ async function main() {
                 take: 3
             });
 
-            console.log('Últimas 3 sesiones:\n');
+            logger.info('Últimas 3 sesiones:\n');
             recentSessions.forEach(s => {
-                console.log(`   • ${s.startTime.toISOString().split('T')[0]} - ${s.startTime.toTimeString().split(' ')[0]}`);
+                logger.info(`   • ${s.startTime.toISOString().split('T')[0]} - ${s.startTime.toTimeString().split(' ')[0]}`);
             });
-            console.log();
+            logger.info();
         }
     }
 
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-    console.log('✅ VERIFICACIÓN COMPLETADA');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+    logger.info('✅ VERIFICACIÓN COMPLETADA');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     // Resumen
-    console.log('📋 RESUMEN:\n');
-    console.log(`   • Foreign Keys: ✅ VÁLIDAS`);
-    console.log(`   • Directorio CMadrid: ${cmadridPath ? '✅ ENCONTRADO' : '❌ NO ENCONTRADO'}`);
-    console.log(`   • Vehículos: ${vehicleDirs.length}`);
-    console.log(`   • Grupos procesables (EST+ROT±GPS): ${gruposCompletos + gruposSinGPS}`);
-    console.log(`   • Grupos completos (EST+GPS+ROT): ${gruposCompletos}`);
-    console.log();
+    logger.info('📋 RESUMEN:\n');
+    logger.info(`   • Foreign Keys: ✅ VÁLIDAS`);
+    logger.info(`   • Directorio CMadrid: ${cmadridPath ? '✅ ENCONTRADO' : '❌ NO ENCONTRADO'}`);
+    logger.info(`   • Vehículos: ${vehicleDirs.length}`);
+    logger.info(`   • Grupos procesables (EST+ROT±GPS): ${gruposCompletos + gruposSinGPS}`);
+    logger.info(`   • Grupos completos (EST+GPS+ROT): ${gruposCompletos}`);
+    logger.info();
 
     if (gruposCompletos + gruposSinGPS > 0) {
-        console.log('✅ El sistema está listo para procesar archivos\n');
+        logger.info('✅ El sistema está listo para procesar archivos\n');
     } else {
-        console.log('❌ No hay grupos procesables\n');
+        logger.info('❌ No hay grupos procesables\n');
     }
 }
 
 main()
     .catch(e => {
-        console.error('❌ Error fatal:', e);
+        logger.error('❌ Error fatal:', e);
         process.exit(1);
     })
     .finally(async () => {

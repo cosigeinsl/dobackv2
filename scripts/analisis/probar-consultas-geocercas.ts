@@ -7,11 +7,12 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function probarConsultas() {
-    console.log('\n🧪 PROBANDO CONSULTAS DE GEOCERCAS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n🧪 PROBANDO CONSULTAS DE GEOCERCAS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     try {
         // Obtener todas las geocercas habilitadas
@@ -28,7 +29,7 @@ async function probarConsultas() {
             }
         });
 
-        console.log(`📊 Geocercas habilitadas: ${geofences.length}\n`);
+        logger.info(`📊 Geocercas habilitadas: ${geofences.length}\n`);
 
         // Puntos de prueba (simulando violaciones de velocidad)
         const puntosPrueba = [
@@ -38,13 +39,13 @@ async function probarConsultas() {
         ];
 
         for (const geofence of geofences) {
-            console.log(`\n🔍 Probando geocerca: ${geofence.name} (${geofence.type})`);
-            console.log(`   ID: ${geofence.id}`);
-            console.log(`   Organización: ${geofence.organizationId}`);
+            logger.info(`\n🔍 Probando geocerca: ${geofence.name} (${geofence.type})`);
+            logger.info(`   ID: ${geofence.id}`);
+            logger.info(`   Organización: ${geofence.organizationId}`);
 
             // Probar cada punto
             for (const punto of puntosPrueba) {
-                console.log(`\n   📍 Probando punto (${punto.lat}, ${punto.lon}):`);
+                logger.info(`\n   📍 Probando punto (${punto.lat}, ${punto.lon}):`);
 
                 if (geofence.type === 'CIRCLE') {
                     try {
@@ -71,11 +72,11 @@ async function probarConsultas() {
                                   ("geometryRadius"::float)::int
                               )
                         `;
-                        console.log(`     ✅ CIRCLE OK: ${result[0]?.count || 0} coincidencias`);
+                        logger.info(`     ✅ CIRCLE OK: ${result[0]?.count || 0} coincidencias`);
                     } catch (error: any) {
-                        console.log(`     ❌ ERROR en CIRCLE: ${error.message}`);
+                        logger.info(`     ❌ ERROR en CIRCLE: ${error.message}`);
                         if (error.message.includes('parse error') || error.message.includes('invalid geometry')) {
-                            console.log(`     ⚠️  PROBLEMA CRÍTICO DETECTADO`);
+                            logger.info(`     ⚠️  PROBLEMA CRÍTICO DETECTADO`);
                         }
                     }
                 }
@@ -96,11 +97,11 @@ async function probarConsultas() {
                                   geometry_postgis
                               )
                         `;
-                        console.log(`     ✅ POLYGON (geometry_postgis) OK: ${postgisResult[0]?.count || 0} coincidencias`);
+                        logger.info(`     ✅ POLYGON (geometry_postgis) OK: ${postgisResult[0]?.count || 0} coincidencias`);
                     } catch (error: any) {
-                        console.log(`     ❌ ERROR en POLYGON (geometry_postgis): ${error.message}`);
+                        logger.info(`     ❌ ERROR en POLYGON (geometry_postgis): ${error.message}`);
                         if (error.message.includes('parse error') || error.message.includes('invalid geometry')) {
-                            console.log(`     ⚠️  PROBLEMA CRÍTICO DETECTADO`);
+                            logger.info(`     ⚠️  PROBLEMA CRÍTICO DETECTADO`);
                         }
                     }
 
@@ -128,18 +129,18 @@ async function probarConsultas() {
                                       ST_SetSRID(ST_GeomFromGeoJSON(geometry::text), 4326)
                                   )
                             `;
-                            console.log(`     ✅ POLYGON (geometry JSON) OK: ${jsonResult[0]?.count || 0} coincidencias`);
+                            logger.info(`     ✅ POLYGON (geometry JSON) OK: ${jsonResult[0]?.count || 0} coincidencias`);
                         } catch (error: any) {
-                            console.log(`     ❌ ERROR en POLYGON (geometry JSON): ${error.message}`);
+                            logger.info(`     ❌ ERROR en POLYGON (geometry JSON): ${error.message}`);
                             if (error.message.includes('parse error') || error.message.includes('invalid geometry')) {
-                                console.log(`     ⚠️  PROBLEMA CRÍTICO DETECTADO - Esta es la causa del error`);
+                                logger.info(`     ⚠️  PROBLEMA CRÍTICO DETECTADO - Esta es la causa del error`);
                                 
                                 // Mostrar detalles del geometry
                                 const geom = typeof geofence.geometry === 'string' 
                                     ? JSON.parse(geofence.geometry) 
                                     : geofence.geometry;
-                                console.log(`     📋 Geometry tipo: ${geom.type}`);
-                                console.log(`     📋 Geometry preview: ${JSON.stringify(geom).substring(0, 200)}...`);
+                                logger.info(`     📋 Geometry tipo: ${geom.type}`);
+                                logger.info(`     📋 Geometry preview: ${JSON.stringify(geom).substring(0, 200)}...`);
                             }
                         }
                     }
@@ -148,9 +149,9 @@ async function probarConsultas() {
         }
 
         // Probar consulta combinada (como en el código real)
-        console.log(`\n\n🔍 Probando consulta combinada (CIRCLE + POLYGON):`);
+        logger.info(`\n\n🔍 Probando consulta combinada (CIRCLE + POLYGON):`);
         for (const punto of puntosPrueba) {
-            console.log(`\n   📍 Punto (${punto.lat}, ${punto.lon}):`);
+            logger.info(`\n   📍 Punto (${punto.lat}, ${punto.lon}):`);
             try {
                 const combinedResult = await prisma.$queryRaw<Array<{ count: bigint }>>`
                     SELECT COUNT(*)::bigint as count
@@ -178,20 +179,20 @@ async function probarConsultas() {
                          ))
                       )
                 `;
-                console.log(`     ✅ Consulta combinada OK: ${combinedResult[0]?.count || 0} coincidencias`);
+                logger.info(`     ✅ Consulta combinada OK: ${combinedResult[0]?.count || 0} coincidencias`);
             } catch (error: any) {
-                console.log(`     ❌ ERROR en consulta combinada: ${error.message}`);
+                logger.info(`     ❌ ERROR en consulta combinada: ${error.message}`);
                 if (error.message.includes('parse error') || error.message.includes('invalid geometry')) {
-                    console.log(`     ⚠️  PROBLEMA CRÍTICO DETECTADO - Esta es la consulta que falla`);
-                    console.log(`     📋 Mensaje completo: ${error.message}`);
+                    logger.info(`     ⚠️  PROBLEMA CRÍTICO DETECTADO - Esta es la consulta que falla`);
+                    logger.info(`     📋 Mensaje completo: ${error.message}`);
                 }
             }
         }
 
-        console.log('\n═══════════════════════════════════════════════════════════════\n');
+        logger.info('\n═══════════════════════════════════════════════════════════════\n');
 
     } catch (error: any) {
-        console.error('❌ Error en pruebas:', error);
+        logger.error('❌ Error en pruebas:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -199,10 +200,10 @@ async function probarConsultas() {
 
 probarConsultas()
     .then(() => {
-        console.log('✅ Pruebas completadas');
+        logger.info('✅ Pruebas completadas');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('❌ Error fatal:', error);
+        logger.error('❌ Error fatal:', error);
         process.exit(1);
     });

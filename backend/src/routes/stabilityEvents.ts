@@ -183,7 +183,8 @@ router.get('/', async (req, res) => {
             includeGPS = 'false',
             vehicleIds,
             startDate,
-            endDate
+            endDate,
+            minSeverity = 'all' // grave | moderada | leve | all. moderada = solo GRAVE+MODERADA
         } = req.query;
 
         logger.info('Eventos de estabilidad solicitados (raíz)', {
@@ -192,7 +193,8 @@ router.get('/', async (req, res) => {
             includeGPS,
             vehicleIds,
             startDate,
-            endDate
+            endDate,
+            minSeverity
         });
 
         if (!organizationId) {
@@ -260,7 +262,19 @@ router.get('/', async (req, res) => {
 
         const events = await prisma.stability_events.findMany(queryOptions);
 
-        const processedEvents = await transformEvents(events, includeGPS === 'true');
+        let processedEvents = await transformEvents(events, includeGPS === 'true');
+
+        // ✅ Filtro por severidad mínima (solo importantes por defecto si se solicita)
+        const minSev = String(minSeverity || 'all').toLowerCase();
+        if (minSev === 'grave') {
+            processedEvents = processedEvents.filter((e) => (e.severity || '').toUpperCase() === 'GRAVE');
+        } else if (minSev === 'moderada') {
+            processedEvents = processedEvents.filter((e) => {
+                const s = (e.severity || '').toUpperCase();
+                return s === 'GRAVE' || s === 'MODERADA';
+            });
+        }
+        // leve y all: no filtrar (mostrar todos)
 
         logger.info('Eventos de estabilidad obtenidos de BD', {
             organizationId,
@@ -292,7 +306,7 @@ router.get('/', async (req, res) => {
 router.get('/events', async (req, res) => {
     try {
         const organizationId = (req as any).orgId;
-        const { limit = '100', includeGPS = 'false' } = req.query;
+        const { limit = '100', includeGPS = 'false', minSeverity = 'all' } = req.query;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -341,7 +355,17 @@ router.get('/events', async (req, res) => {
 
             const events = await prisma.stability_events.findMany(queryOptions);
 
-            const processedEvents = await transformEvents(events, includeGPS === 'true');
+            let processedEvents = await transformEvents(events, includeGPS === 'true');
+
+            const minSev = String(minSeverity || 'all').toLowerCase();
+            if (minSev === 'grave') {
+                processedEvents = processedEvents.filter((e) => (e.severity || '').toUpperCase() === 'GRAVE');
+            } else if (minSev === 'moderada') {
+                processedEvents = processedEvents.filter((e) => {
+                    const s = (e.severity || '').toUpperCase();
+                    return s === 'GRAVE' || s === 'MODERADA';
+                });
+            }
 
             logger.info('Eventos de estabilidad obtenidos', {
                 organizationId,

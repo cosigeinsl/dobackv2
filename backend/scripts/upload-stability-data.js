@@ -1,10 +1,10 @@
 const { PrismaClient } = require('@prisma/client');
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function uploadStabilityData() {
     try {
-        console.log('🚒 Subiendo datos de estabilidad para Bomberos Madrid...');
+        logger.info('🚒 Subiendo datos de estabilidad para Bomberos Madrid...');
 
         // Obtener vehículos de bomberos
         const vehicles = await prisma.vehicle.findMany({
@@ -12,11 +12,11 @@ async function uploadStabilityData() {
         });
 
         if (vehicles.length === 0) {
-            console.log('❌ No se encontraron vehículos de Bomberos Madrid');
+            logger.info('❌ No se encontraron vehículos de Bomberos Madrid');
             return;
         }
 
-        console.log(`✅ Encontrados ${vehicles.length} vehículos de bomberos`);
+        logger.info(`✅ Encontrados ${vehicles.length} vehículos de bomberos`);
 
         // Generar datos de estabilidad para cada vehículo
         const stabilityData = [];
@@ -76,7 +76,7 @@ async function uploadStabilityData() {
             }
         }
 
-        console.log(`📊 Generando ${stabilityData.length} sesiones de estabilidad...`);
+        logger.info(`📊 Generando ${stabilityData.length} sesiones de estabilidad...`);
 
         // Insertar datos de estabilidad
         for (const data of stabilityData) {
@@ -128,9 +128,9 @@ async function uploadStabilityData() {
                     });
                 }
 
-                console.log(`✅ Sesión creada: ${data.id} (${data.type})`);
+                logger.info(`✅ Sesión creada: ${data.id} (${data.type})`);
             } catch (error) {
-                console.error(`❌ Error creando sesión ${data.id}:`, error.message);
+                logger.error(`❌ Error creando sesión ${data.id}:`, error.message);
             }
         }
 
@@ -151,21 +151,21 @@ async function uploadStabilityData() {
             }
         };
 
-        console.log('\n🎉 Datos de estabilidad subidos exitosamente!\n');
-        console.log('📋 Resumen:');
-        console.log(`- Total de sesiones: ${summary.totalSessions}`);
-        console.log(`- Vehículos: ${summary.vehicles}`);
-        console.log(`- Rango de fechas: ${summary.dateRange.from.toDateString()} - ${summary.dateRange.to.toDateString()}`);
-        console.log(`- LTR promedio: ${summary.metrics.avgLTR.toFixed(2)}`);
-        console.log(`- SSF promedio: ${summary.metrics.avgSSF.toFixed(2)}`);
-        console.log(`- DRS promedio: ${summary.metrics.avgDRS.toFixed(2)}`);
-        console.log(`- Total de eventos: ${summary.metrics.totalEvents}`);
-        console.log(`- Eventos críticos: ${summary.metrics.criticalEvents}`);
-        console.log('\n✅ Script completado exitosamente');
+        logger.info('\n🎉 Datos de estabilidad subidos exitosamente!\n');
+        logger.info('📋 Resumen:');
+        logger.info(`- Total de sesiones: ${summary.totalSessions}`);
+        logger.info(`- Vehículos: ${summary.vehicles}`);
+        logger.info(`- Rango de fechas: ${summary.dateRange.from.toDateString()} - ${summary.dateRange.to.toDateString()}`);
+        logger.info(`- LTR promedio: ${summary.metrics.avgLTR.toFixed(2)}`);
+        logger.info(`- SSF promedio: ${summary.metrics.avgSSF.toFixed(2)}`);
+        logger.info(`- DRS promedio: ${summary.metrics.avgDRS.toFixed(2)}`);
+        logger.info(`- Total de eventos: ${summary.metrics.totalEvents}`);
+        logger.info(`- Eventos críticos: ${summary.metrics.criticalEvents}`);
+        logger.info('\n✅ Script completado exitosamente');
 
     } catch (error) {
-        console.error('❌ Error subiendo datos de estabilidad:', error);
-        console.error('❌ Script falló:', error);
+        logger.error('❌ Error subiendo datos de estabilidad:', error);
+        logger.error('❌ Script falló:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

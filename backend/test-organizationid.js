@@ -4,6 +4,7 @@
 
 const { chromium } = require('playwright');
 
+const { logger } = require('./scripts/utils/logger');
 const FRONTEND_URL = 'http://localhost:5174';
 const TEST_USER = {
     email: 'antoniohermoso92@gmail.com',
@@ -11,7 +12,7 @@ const TEST_USER = {
 };
 
 async function testOrganizationId() {
-    console.log('\n🔍 TEST DE ORGANIZATIONID\n');
+    logger.info('\n🔍 TEST DE ORGANIZATIONID\n');
     
     const browser = await chromium.launch({ headless: false, slowMo: 1000 });
     const context = await browser.newContext({ viewport: { width: 1920, height: 1080 } });
@@ -53,26 +54,26 @@ async function testOrganizationId() {
             };
         });
         
-        console.log('📋 INFORMACIÓN DE AUTENTICACIÓN:');
-        console.log(`   Token: ${authInfo.token || '❌ No encontrado'}`);
-        console.log(`   User: ${authInfo.user ? JSON.stringify(authInfo.user, null, 2) : '❌ No encontrado'}`);
-        console.log(`   OrganizationId: ${authInfo.organizationId || '❌ No encontrado'}`);
-        console.log(`   URL actual: ${authInfo.url}\n`);
+        logger.info('📋 INFORMACIÓN DE AUTENTICACIÓN:');
+        logger.info(`   Token: ${authInfo.token || '❌ No encontrado'}`);
+        logger.info(`   User: ${authInfo.user ? JSON.stringify(authInfo.user, null, 2) : '❌ No encontrado'}`);
+        logger.info(`   OrganizationId: ${authInfo.organizationId || '❌ No encontrado'}`);
+        logger.info(`   URL actual: ${authInfo.url}\n`);
         
         if (authInfo.user) {
-            console.log(`✅ Usuario autenticado: ${authInfo.user.email}`);
-            console.log(`✅ OrganizationId: ${authInfo.user.organizationId || authInfo.organizationId || 'NO ENCONTRADO'}\n`);
+            logger.info(`✅ Usuario autenticado: ${authInfo.user.email}`);
+            logger.info(`✅ OrganizationId: ${authInfo.user.organizationId || authInfo.organizationId || 'NO ENCONTRADO'}\n`);
         } else {
-            console.log('❌ Usuario NO autenticado\n');
+            logger.info('❌ Usuario NO autenticado\n');
         }
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await page.waitForTimeout(3000);
         await browser.close();
     }
 }
 
-testOrganizationId().catch(console.error);
+testOrganizationId().catch((e) => logger.error(e));
 

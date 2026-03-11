@@ -5,19 +5,20 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function verificarSesiones() {
-    console.log('🔍 VERIFICACIÓN DE SESIONES CREADAS\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('🔍 VERIFICACIÓN DE SESIONES CREADAS\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Contar sesiones
         const totalSessions = await prisma.session.count({});
-        console.log(`📊 Total sesiones en BD: ${totalSessions}\n`);
+        logger.info(`📊 Total sesiones en BD: ${totalSessions}\n`);
 
         if (totalSessions === 0) {
-            console.log('⚠️  No hay sesiones en la base de datos\n');
+            logger.info('⚠️  No hay sesiones en la base de datos\n');
             return;
         }
 
@@ -41,10 +42,10 @@ async function verificarSesiones() {
             sessionsByVehicle[vehicleId].push(session);
         });
 
-        console.log('📋 SESIONES POR VEHÍCULO:\n');
+        logger.info('📋 SESIONES POR VEHÍCULO:\n');
 
         for (const [vehicleId, vehicleSessions] of Object.entries(sessionsByVehicle)) {
-            console.log(`🚗 ${vehicleId.toUpperCase()} (${vehicleSessions.length} sesiones):\n`);
+            logger.info(`🚗 ${vehicleId.toUpperCase()} (${vehicleSessions.length} sesiones):\n`);
 
             // Agrupar por fecha
             const sessionsByDate = {};
@@ -58,7 +59,7 @@ async function verificarSesiones() {
 
             for (const [date, dateSessions] of Object.entries(sessionsByDate)) {
                 const [year, month, day] = date.split('-');
-                console.log(`   📅 ${day}/${month}/${year}:`);
+                logger.info(`   📅 ${day}/${month}/${year}:`);
 
                 dateSessions.forEach((session, index) => {
                     const startTime = session.startTime.toTimeString().split(' ')[0];
@@ -67,28 +68,28 @@ async function verificarSesiones() {
                         ? Math.round((session.endTime - session.startTime) / 1000 / 60)
                         : 0;
 
-                    console.log(`      • Sesión ${index + 1}: ${startTime} - ${endTime} (${duration} min)`);
+                    logger.info(`      • Sesión ${index + 1}: ${startTime} - ${endTime} (${duration} min)`);
                 });
-                console.log();
+                logger.info();
             }
         }
 
         // Verificar mediciones
-        console.log('📊 MEDICIONES:\n');
+        logger.info('📊 MEDICIONES:\n');
         
         const stabilityCount = await prisma.stabilityMeasurement.count({});
         const gpsCount = await prisma.gpsMeasurement.count({});
         const rotativoCount = await prisma.rotativoMeasurement.count({});
 
-        console.log(`   • ESTABILIDAD: ${stabilityCount.toLocaleString()}`);
-        console.log(`   • GPS: ${gpsCount.toLocaleString()}`);
-        console.log(`   • ROTATIVO: ${rotativoCount.toLocaleString()}`);
-        console.log();
+        logger.info(`   • ESTABILIDAD: ${stabilityCount.toLocaleString()}`);
+        logger.info(`   • GPS: ${gpsCount.toLocaleString()}`);
+        logger.info(`   • ROTATIVO: ${rotativoCount.toLocaleString()}`);
+        logger.info();
 
         // Comparación con análisis real
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 COMPARACIÓN CON ANÁLISIS REAL');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 COMPARACIÓN CON ANÁLISIS REAL');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         // Ejemplo esperado para DOBACK024 - 30/09/2025
         if (sessionsByVehicle['doback024']) {
@@ -98,34 +99,34 @@ async function verificarSesiones() {
                 return date === '2025-09-30';
             });
 
-            console.log('🚗 DOBACK024 - 30/09/2025:\n');
-            console.log(`   Encontradas: ${sept30Sessions.length} sesiones`);
-            console.log(`   Esperadas (según análisis real): 2 sesiones\n`);
+            logger.info('🚗 DOBACK024 - 30/09/2025:\n');
+            logger.info(`   Encontradas: ${sept30Sessions.length} sesiones`);
+            logger.info(`   Esperadas (según análisis real): 2 sesiones\n`);
 
             if (sept30Sessions.length > 0) {
-                console.log('   Detalle:\n');
+                logger.info('   Detalle:\n');
                 sept30Sessions.forEach((s, i) => {
                     const start = s.startTime.toTimeString().split(' ')[0];
                     const end = s.endTime ? s.endTime.toTimeString().split(' ')[0] : 'N/A';
                     const duration = s.endTime 
                         ? Math.round((s.endTime - s.startTime) / 1000 / 60)
                         : 0;
-                    console.log(`      Sesión ${i + 1}: ${start} - ${end} (${duration} min)`);
+                    logger.info(`      Sesión ${i + 1}: ${start} - ${end} (${duration} min)`);
                 });
-                console.log();
+                logger.info();
 
-                console.log('   Esperado según análisis real:\n');
-                console.log('      Sesión 1: 09:33:37 - 10:38:25 (65 min) ✅ Con GPS');
-                console.log('      Sesión 2: 12:41:43 - 14:05:48 (84 min) ⚠️ Sin GPS\n');
+                logger.info('   Esperado según análisis real:\n');
+                logger.info('      Sesión 1: 09:33:37 - 10:38:25 (65 min) ✅ Con GPS');
+                logger.info('      Sesión 2: 12:41:43 - 14:05:48 (84 min) ⚠️ Sin GPS\n');
             }
         }
 
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('✅ VERIFICACIÓN COMPLETADA');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('✅ VERIFICACIÓN COMPLETADA');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

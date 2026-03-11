@@ -1,16 +1,17 @@
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
 async function listUsers() {
     const users = await prisma.user.findMany();
-    console.log('\n📋 Usuarios en la base de datos:\n');
+    logger.info('\n📋 Usuarios en la base de datos:\n');
     users.forEach(u => {
-        console.log(`Username: ${u.username}`);
-        console.log(`Email: ${u.email}`);
-        console.log(`Rol: ${u.role}`);
-        console.log(`Activo: ${u.isActive}`);
-        console.log('---');
+        logger.info(`Username: ${u.username}`);
+        logger.info(`Email: ${u.email}`);
+        logger.info(`Rol: ${u.role}`);
+        logger.info(`Activo: ${u.isActive}`);
+        logger.info('---');
     });
     await prisma.$disconnect();
 }

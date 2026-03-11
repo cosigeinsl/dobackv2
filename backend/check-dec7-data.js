@@ -1,10 +1,12 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function checkDec7Data() {
   const prisma = new PrismaClient();
 
   try {
-    console.log('🔍 Checking violations for December 7, 2025...');
+    logger.info('🔍 Checking violations for December 7, 2025...');
 
     // Check for specific date range (Dec 7, 2025)
     const startDate = new Date('2025-12-07T00:00:00.000Z');
@@ -17,7 +19,7 @@ async function checkDec7Data() {
       }
     });
 
-    console.log(`📊 Violations for Dec 7, 2025: ${count}`);
+    logger.info(`📊 Violations for Dec 7, 2025: ${count}`);
 
     if (count > 0) {
       const sample = await prisma.speed_violations.findMany({
@@ -29,12 +31,12 @@ async function checkDec7Data() {
         orderBy: { timestamp: 'asc' }
       });
 
-      console.log('📋 Sample violations:');
+      logger.info('📋 Sample violations:');
       sample.forEach(v => {
-        console.log(`  - ${v.timestamp.toISOString()} | ${v.speed.toFixed(1)}km/h | ${v.violationType} | excess: ${v.excess.toFixed(1)}km/h`);
+        logger.info(`  - ${v.timestamp.toISOString()} | ${v.speed.toFixed(1)}km/h | ${v.violationType} | excess: ${v.excess.toFixed(1)}km/h`);
       });
     } else {
-      console.log('❌ No violations found for Dec 7, 2025');
+      logger.info('❌ No violations found for Dec 7, 2025');
 
       // Check what dates DO have data around that period
       const nearbyDates = await prisma.speed_violations.findMany({
@@ -48,13 +50,13 @@ async function checkDec7Data() {
       });
 
       if (nearbyDates.length > 0) {
-        console.log('📅 Available dates in December 2025:');
-        nearbyDates.forEach(d => console.log(`  - ${d.timestamp.toISOString().split('T')[0]}`));
+        logger.info('📅 Available dates in December 2025:');
+        nearbyDates.forEach(d => logger.info(`  - ${d.timestamp.toISOString().split('T')[0]}`));
       }
     }
 
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    logger.error('❌ Error:', error.message);
   } finally {
     await prisma.$disconnect();
   }

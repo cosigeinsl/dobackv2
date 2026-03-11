@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 
@@ -10,7 +11,7 @@ app.use(express.json());
 
 // Middleware de diagnóstico
 app.use((req, res, next) => {
-    console.log(`[${new Date().toISOString()}] Solicitud recibida: ${req.method} ${req.url}`);
+    logger.info(`[${new Date().toISOString()}] Solicitud recibida: ${req.method} ${req.url}`);
     next();
 });
 
@@ -85,12 +86,12 @@ const PORT = 3050;
 
 // Iniciar servidor
 app.listen(PORT, '0.0.0.0', () => {
-    console.log(`Servidor directo ejecutándose en http://localhost:${PORT}`);
-    console.log('Prueba estos endpoints:');
-    console.log('- http://localhost:3050/');
-    console.log('- http://localhost:3050/health');
-    console.log('- http://localhost:3050/api-health');
-    console.log('- http://localhost:3050/json');
-    console.log('- http://localhost:3050/html');
-    console.log('- http://localhost:3050/text');
+    logger.info(`Servidor directo ejecutándose en http://localhost:${PORT}`);
+    logger.info('Prueba estos endpoints:');
+    logger.info('- http://localhost:3050/');
+    logger.info('- http://localhost:3050/health');
+    logger.info('- http://localhost:3050/api-health');
+    logger.info('- http://localhost:3050/json');
+    logger.info('- http://localhost:3050/html');
+    logger.info('- http://localhost:3050/text');
 }); 

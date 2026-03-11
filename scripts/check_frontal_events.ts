@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 (async () => {
@@ -10,10 +11,10 @@ const prisma = new PrismaClient();
         FROM stability_events;
     `;
     
-    console.log('📊 Eventos en base de datos:');
-    console.log(`   Total: ${Number(stats[0].total).toLocaleString()}`);
-    console.log(`   Frontales: ${Number(stats[0].frontales).toLocaleString()}`);
-    
+    logger.info('📊 Eventos en base de datos:');
+    logger.info(`   Total: ${Number(stats[0].total).toLocaleString()}`);
+    logger.info(`   Frontales: ${Number(stats[0].frontales).toLocaleString()}`);
+
     if (Number(stats[0].frontales) > 0) {
         const examples = await prisma.$queryRaw<Array<{ type: string; severity: string; timestamp: Date }>>`
             SELECT type, severity, timestamp
@@ -22,10 +23,10 @@ const prisma = new PrismaClient();
             ORDER BY timestamp DESC
             LIMIT 5;
         `;
-        
-        console.log('\n📋 Ejemplos de eventos frontales:');
+
+        logger.info('\n📋 Ejemplos de eventos frontales:');
         examples.forEach((e, i) => {
-            console.log(`   ${i + 1}. ${e.type} - ${e.severity} - ${e.timestamp.toISOString()}`);
+            logger.info(`   ${i + 1}. ${e.type} - ${e.severity} - ${e.timestamp.toISOString()}`);
         });
     }
     

@@ -1,12 +1,13 @@
 const { PrismaClient } = require('@prisma/client');
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('./scripts/utils/logger');
 
 const prisma = new PrismaClient();
 
 async function generateVisualReport() {
     try {
-        console.log('📊 GENERANDO REPORTE VISUAL DEL SISTEMA...');
+        logger.info('📊 GENERANDO REPORTE VISUAL DEL SISTEMA...');
 
         // Obtener estadísticas generales
         const totalSessions = await prisma.session.count();
@@ -287,7 +288,7 @@ Fecha: 2025-07-07
         const reportPath = path.join(process.cwd(), 'processing-report.html');
         fs.writeFileSync(reportPath, htmlReport);
 
-        console.log('✅ Reporte HTML generado:', reportPath);
+        logger.info('✅ Reporte HTML generado:', reportPath);
 
         // Generar reporte JSON para programático
         const jsonReport = {
@@ -318,19 +319,19 @@ Fecha: 2025-07-07
         const jsonReportPath = path.join(process.cwd(), 'processing-report.json');
         fs.writeFileSync(jsonReportPath, JSON.stringify(jsonReport, null, 2));
 
-        console.log('✅ Reporte JSON generado:', jsonReportPath);
+        logger.info('✅ Reporte JSON generado:', jsonReportPath);
 
-        console.log('\n📊 RESUMEN DEL SISTEMA:');
-        console.log('========================');
-        console.log(`📅 Sesiones totales: ${totalSessions}`);
-        console.log(`📊 Mediciones de estabilidad: ${totalStabilityMeasurements.toLocaleString()}`);
-        console.log(`🚗 Mediciones CAN: ${totalCanMeasurements.toLocaleString()}`);
-        console.log(`🗺️ Mediciones GPS: ${totalGpsMeasurements.toLocaleString()}`);
-        console.log(`🔴 Mediciones Rotativo: ${totalRotativoMeasurements.toLocaleString()}`);
-        console.log(`📈 Total de mediciones: ${(totalStabilityMeasurements + totalCanMeasurements + totalGpsMeasurements + totalRotativoMeasurements).toLocaleString()}`);
+        logger.info('\n📊 RESUMEN DEL SISTEMA:');
+        logger.info('========================');
+        logger.info(`📅 Sesiones totales: ${totalSessions}`);
+        logger.info(`📊 Mediciones de estabilidad: ${totalStabilityMeasurements.toLocaleString()}`);
+        logger.info(`🚗 Mediciones CAN: ${totalCanMeasurements.toLocaleString()}`);
+        logger.info(`🗺️ Mediciones GPS: ${totalGpsMeasurements.toLocaleString()}`);
+        logger.info(`🔴 Mediciones Rotativo: ${totalRotativoMeasurements.toLocaleString()}`);
+        logger.info(`📈 Total de mediciones: ${(totalStabilityMeasurements + totalCanMeasurements + totalGpsMeasurements + totalRotativoMeasurements).toLocaleString()}`);
 
     } catch (error) {
-        console.error('❌ Error generando reporte:', error);
+        logger.error('❌ Error generando reporte:', error);
     } finally {
         await prisma.$disconnect();
     }

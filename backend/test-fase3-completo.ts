@@ -22,15 +22,15 @@ const prisma = new PrismaClient();
 
 async function testFase3Completo() {
     try {
-        console.log('\n' + '='.repeat(100));
-        console.log('🧪 TEST COMPLETO FASE 3: CORRELACIÓN TEMPORAL Y EVENTOS');
-        console.log('='.repeat(100) + '\n');
+        logger.info('\n' + '='.repeat(100));
+        logger.info('🧪 TEST COMPLETO FASE 3: CORRELACIÓN TEMPORAL Y EVENTOS');
+        logger.info('='.repeat(100) + '\n');
 
         // ============================================
         // PASO 1: SUBIR ARCHIVOS (Caso normal)
         // ============================================
-        console.log('📤 PASO 1: SUBIDA DE ARCHIVOS\n');
-        console.log('Caso de prueba: DOBACK024 08/10/2025 (7 sesiones, GPS 79%)\n');
+        logger.info('📤 PASO 1: SUBIDA DE ARCHIVOS\n');
+        logger.info('Caso de prueba: DOBACK024 08/10/2025 (7 sesiones, GPS 79%)\n');
 
         const basePath = path.join(__dirname, 'data', 'datosDoback', 'CMadrid', 'doback024');
 
@@ -68,21 +68,21 @@ async function testFase3Completo() {
 
         const duracionSubida = Date.now() - inicioSubida;
 
-        console.log('✅ Subida completada:');
-        console.log(`   Sesiones creadas: ${resultadoSubida.sesionesCreadas}`);
-        console.log(`   Session IDs: ${resultadoSubida.sessionIds.slice(0, 3).join(', ')}...`);
-        console.log(`   Duración: ${duracionSubida}ms\n`);
+        logger.info('✅ Subida completada:');
+        logger.info(`   Sesiones creadas: ${resultadoSubida.sesionesCreadas}`);
+        logger.info(`   Session IDs: ${resultadoSubida.sessionIds.slice(0, 3).join(', ')}...`);
+        logger.info(`   Duración: ${duracionSubida}ms\n`);
 
         // ============================================
         // PASO 2: CORRELACIÓN TEMPORAL
         // ============================================
-        console.log('='.repeat(100));
-        console.log('🔗 PASO 2: CORRELACIÓN TEMPORAL\n');
+        logger.info('='.repeat(100));
+        logger.info('🔗 PASO 2: CORRELACIÓN TEMPORAL\n');
 
         // Usar la primera sesión para pruebas detalladas
         const sesionPrueba = resultadoSubida.sessionIds[0];
 
-        console.log(`Analizando sesión: ${sesionPrueba}\n`);
+        logger.info(`Analizando sesión: ${sesionPrueba}\n`);
 
         const inicioCorrelacion = Date.now();
 
@@ -90,28 +90,28 @@ async function testFase3Completo() {
 
         const duracionCorrelacion = Date.now() - inicioCorrelacion;
 
-        console.log('📊 Resultado de correlación:');
-        console.log(`   Puntos GPS totales: ${correlacion.estadisticas.puntosGPS}`);
-        console.log(`   GPS válidos (fix=1): ${correlacion.estadisticas.puntosGPSValidos}`);
-        console.log(`   Muestras ESTABILIDAD: ${correlacion.estadisticas.muestrasEstabilidad}`);
-        console.log(`   Cambios ROTATIVO: ${correlacion.estadisticas.cambiosRotativo}`);
-        console.log(`   Correlaciones GPS↔ROTATIVO: ${correlacion.estadisticas.correlacionesGPSRotativo}`);
-        console.log(`   Correlaciones ESTABILIDAD↔GPS: ${correlacion.estadisticas.correlacionesEstabilidadGPS}`);
-        console.log(`   Duración: ${duracionCorrelacion}ms\n`);
+        logger.info('📊 Resultado de correlación:');
+        logger.info(`   Puntos GPS totales: ${correlacion.estadisticas.puntosGPS}`);
+        logger.info(`   GPS válidos (fix=1): ${correlacion.estadisticas.puntosGPSValidos}`);
+        logger.info(`   Muestras ESTABILIDAD: ${correlacion.estadisticas.muestrasEstabilidad}`);
+        logger.info(`   Cambios ROTATIVO: ${correlacion.estadisticas.cambiosRotativo}`);
+        logger.info(`   Correlaciones GPS↔ROTATIVO: ${correlacion.estadisticas.correlacionesGPSRotativo}`);
+        logger.info(`   Correlaciones ESTABILIDAD↔GPS: ${correlacion.estadisticas.correlacionesEstabilidadGPS}`);
+        logger.info(`   Duración: ${duracionCorrelacion}ms\n`);
 
         // Verificar GPS con rotativo
         const puntosConRotativoON = correlacion.gpsConRotativo.filter(p => p.rotativoOn);
-        console.log(`✅ GPS con rotativo ON: ${puntosConRotativoON.length} de ${correlacion.gpsConRotativo.length} (${(puntosConRotativoON.length / correlacion.gpsConRotativo.length * 100).toFixed(1)}%)`);
+        logger.info(`✅ GPS con rotativo ON: ${puntosConRotativoON.length} de ${correlacion.gpsConRotativo.length} (${(puntosConRotativoON.length / correlacion.gpsConRotativo.length * 100).toFixed(1)}%)`);
 
         // Verificar estabilidad con GPS
         const estabilidadConCoords = correlacion.estabilidadConGPS.filter(e => e.lat !== 0 && e.lon !== 0);
-        console.log(`✅ ESTABILIDAD con GPS: ${estabilidadConCoords.length} de ${correlacion.estabilidadConGPS.length} (${(estabilidadConCoords.length / correlacion.estabilidadConGPS.length * 100).toFixed(1)}%)\n`);
+        logger.info(`✅ ESTABILIDAD con GPS: ${estabilidadConCoords.length} de ${correlacion.estabilidadConGPS.length} (${(estabilidadConCoords.length / correlacion.estabilidadConGPS.length * 100).toFixed(1)}%)\n`);
 
         // ============================================
         // PASO 3: DETECCIÓN DE EVENTOS
         // ============================================
-        console.log('='.repeat(100));
-        console.log('⚠️  PASO 3: DETECCIÓN DE EVENTOS DE ESTABILIDAD\n');
+        logger.info('='.repeat(100));
+        logger.info('⚠️  PASO 3: DETECCIÓN DE EVENTOS DE ESTABILIDAD\n');
 
         const inicioEventos = Date.now();
 
@@ -119,10 +119,10 @@ async function testFase3Completo() {
 
         const duracionEventos = Date.now() - inicioEventos;
 
-        console.log('📊 Resultado de detección:');
-        console.log(`   Total eventos detectados: ${resultadoEventos.total}`);
-        console.log(`   Eventos guardados en BD: ${resultadoEventos.guardados}`);
-        console.log(`   Duración: ${duracionEventos}ms\n`);
+        logger.info('📊 Resultado de detección:');
+        logger.info(`   Total eventos detectados: ${resultadoEventos.total}`);
+        logger.info(`   Eventos guardados en BD: ${resultadoEventos.guardados}`);
+        logger.info(`   Duración: ${duracionEventos}ms\n`);
 
         if (resultadoEventos.guardados > 0) {
             // Consultar eventos guardados y agrupar por severidad
@@ -136,11 +136,11 @@ async function testFase3Completo() {
             const leves = eventos.filter(e => e.severity === 'LEVE').length;
             const conGPS = eventos.filter(e => e.lat !== 0 && e.lon !== 0).length;
 
-            console.log('📊 Distribución de eventos:');
-            console.log(`   GRAVES (SI < 0.20): ${graves}`);
-            console.log(`   MODERADOS (0.20 ≤ SI < 0.35): ${moderados}`);
-            console.log(`   LEVES (0.35 ≤ SI < 0.50): ${leves}`);
-            console.log(`   Con coordenadas GPS: ${conGPS} (${(conGPS / eventos.length * 100).toFixed(1)}%)\n`);
+            logger.info('📊 Distribución de eventos:');
+            logger.info(`   GRAVES (SI < 0.20): ${graves}`);
+            logger.info(`   MODERADOS (0.20 ≤ SI < 0.35): ${moderados}`);
+            logger.info(`   LEVES (0.35 ≤ SI < 0.50): ${leves}`);
+            logger.info(`   Con coordenadas GPS: ${conGPS} (${(conGPS / eventos.length * 100).toFixed(1)}%)\n`);
 
             // Tipos de eventos detectados
             const tiposCont = new Map<string, number>();
@@ -151,43 +151,43 @@ async function testFase3Completo() {
                 });
             });
 
-            console.log('📊 Tipos de eventos:');
+            logger.info('📊 Tipos de eventos:');
             Array.from(tiposCont.entries())
                 .sort((a, b) => b[1] - a[1])
                 .forEach(([tipo, count]) => {
-                    console.log(`   ${tipo}: ${count}`);
+                    logger.info(`   ${tipo}: ${count}`);
                 });
-            console.log();
+            logger.info();
         }
 
         // ============================================
         // PASO 4: COBERTURA DE DATOS
         // ============================================
-        console.log('='.repeat(100));
-        console.log('📈 PASO 4: ANÁLISIS DE COBERTURA DE DATOS\n');
+        logger.info('='.repeat(100));
+        logger.info('📈 PASO 4: ANÁLISIS DE COBERTURA DE DATOS\n');
 
         const cobertura = await temporalCorrelationService.obtenerCoberturaDatos(sesionPrueba);
 
-        console.log('GPS:');
-        console.log(`   Total: ${cobertura.gps.total}`);
-        console.log(`   Válidos (fix=1): ${cobertura.gps.validos}`);
-        console.log(`   Interpolados: ${cobertura.gps.interpolados}`);
-        console.log(`   Calidad: ${cobertura.gps.porcentaje.toFixed(2)}%\n`);
+        logger.info('GPS:');
+        logger.info(`   Total: ${cobertura.gps.total}`);
+        logger.info(`   Válidos (fix=1): ${cobertura.gps.validos}`);
+        logger.info(`   Interpolados: ${cobertura.gps.interpolados}`);
+        logger.info(`   Calidad: ${cobertura.gps.porcentaje.toFixed(2)}%\n`);
 
-        console.log('ESTABILIDAD:');
-        console.log(`   Total: ${cobertura.estabilidad.total}`);
-        console.log(`   Con GPS: ${cobertura.estabilidad.conGPS}`);
-        console.log(`   % con ubicación: ${cobertura.estabilidad.porcentaje.toFixed(2)}%\n`);
+        logger.info('ESTABILIDAD:');
+        logger.info(`   Total: ${cobertura.estabilidad.total}`);
+        logger.info(`   Con GPS: ${cobertura.estabilidad.conGPS}`);
+        logger.info(`   % con ubicación: ${cobertura.estabilidad.porcentaje.toFixed(2)}%\n`);
 
-        console.log('ROTATIVO:');
-        console.log(`   Total mediciones: ${cobertura.rotativo.total}`);
-        console.log(`   Cambios de estado: ${cobertura.rotativo.cambios}\n`);
+        logger.info('ROTATIVO:');
+        logger.info(`   Total mediciones: ${cobertura.rotativo.total}`);
+        logger.info(`   Cambios de estado: ${cobertura.rotativo.cambios}\n`);
 
         // ============================================
         // PASO 5: PROCESAR TODAS LAS SESIONES
         // ============================================
-        console.log('='.repeat(100));
-        console.log('🔄 PASO 5: PROCESANDO TODAS LAS SESIONES\n');
+        logger.info('='.repeat(100));
+        logger.info('🔄 PASO 5: PROCESANDO TODAS LAS SESIONES\n');
 
         const inicioTodas = Date.now();
 
@@ -200,36 +200,36 @@ async function testFase3Completo() {
 
         const duracionTodas = Date.now() - inicioTodas;
 
-        console.log(`✅ ${resultadoSubida.sessionIds.length} sesiones procesadas`);
-        console.log(`   Total eventos detectados: ${totalEventos}`);
-        console.log(`   Duración: ${duracionTodas}ms`);
-        console.log(`   Promedio: ${(duracionTodas / resultadoSubida.sessionIds.length).toFixed(0)}ms por sesión\n`);
+        logger.info(`✅ ${resultadoSubida.sessionIds.length} sesiones procesadas`);
+        logger.info(`   Total eventos detectados: ${totalEventos}`);
+        logger.info(`   Duración: ${duracionTodas}ms`);
+        logger.info(`   Promedio: ${(duracionTodas / resultadoSubida.sessionIds.length).toFixed(0)}ms por sesión\n`);
 
         // ============================================
         // RESUMEN FINAL
         // ============================================
-        console.log('='.repeat(100));
-        console.log('📊 RESUMEN FINAL - FASE 3\n');
+        logger.info('='.repeat(100));
+        logger.info('📊 RESUMEN FINAL - FASE 3\n');
 
-        console.log('TIEMPOS:');
-        console.log(`   Subida: ${duracionSubida}ms`);
-        console.log(`   Correlación (1 sesión): ${duracionCorrelacion}ms`);
-        console.log(`   Eventos (1 sesión): ${duracionEventos}ms`);
-        console.log(`   Procesamiento completo (${resultadoSubida.sessionIds.length} sesiones): ${duracionTodas}ms`);
-        console.log(`   TOTAL: ${duracionSubida + duracionTodas}ms\n`);
+        logger.info('TIEMPOS:');
+        logger.info(`   Subida: ${duracionSubida}ms`);
+        logger.info(`   Correlación (1 sesión): ${duracionCorrelacion}ms`);
+        logger.info(`   Eventos (1 sesión): ${duracionEventos}ms`);
+        logger.info(`   Procesamiento completo (${resultadoSubida.sessionIds.length} sesiones): ${duracionTodas}ms`);
+        logger.info(`   TOTAL: ${duracionSubida + duracionTodas}ms\n`);
 
-        console.log('DATOS PROCESADOS:');
-        console.log(`   GPS: ${resultadoSubida.estadisticas.gpsValido.toLocaleString()} válidas`);
-        console.log(`   ESTABILIDAD: ${resultadoSubida.estadisticas.estabilidadValida.toLocaleString()} válidas`);
-        console.log(`   ROTATIVO: ${resultadoSubida.estadisticas.rotativoValido.toLocaleString()} válidas`);
-        console.log(`   Eventos detectados: ${totalEventos.toLocaleString()}\n`);
+        logger.info('DATOS PROCESADOS:');
+        logger.info(`   GPS: ${resultadoSubida.estadisticas.gpsValido.toLocaleString()} válidas`);
+        logger.info(`   ESTABILIDAD: ${resultadoSubida.estadisticas.estabilidadValida.toLocaleString()} válidas`);
+        logger.info(`   ROTATIVO: ${resultadoSubida.estadisticas.rotativoValido.toLocaleString()} válidas`);
+        logger.info(`   Eventos detectados: ${totalEventos.toLocaleString()}\n`);
 
-        console.log('='.repeat(100));
-        console.log('✅ FASE 3 COMPLETADA EXITOSAMENTE\n');
+        logger.info('='.repeat(100));
+        logger.info('✅ FASE 3 COMPLETADA EXITOSAMENTE\n');
 
     } catch (error: any) {
-        console.error('\n❌ ERROR EN TEST:', error.message);
-        console.error(error.stack);
+        logger.error('\n❌ ERROR EN TEST:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

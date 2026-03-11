@@ -4,12 +4,13 @@
 
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function createOrUpdateAdmin() {
     try {
-        console.log('\n🔧 Script de Configuración de Usuario ADMIN\n');
+        logger.info('\n🔧 Script de Configuración de Usuario ADMIN\n');
         
         // Primero, listar todos los usuarios existentes
         const allUsers = await prisma.user.findMany({
@@ -22,21 +23,21 @@ async function createOrUpdateAdmin() {
             }
         });
 
-        console.log('📋 Usuarios actuales en la base de datos:');
+        logger.info('📋 Usuarios actuales en la base de datos:');
         if (allUsers.length === 0) {
-            console.log('   ⚠️  No hay usuarios en la base de datos\n');
+            logger.info('   ⚠️  No hay usuarios en la base de datos\n');
         } else {
             allUsers.forEach(u => {
-                console.log(`   - ${u.username} (${u.email}) - Rol: ${u.role} - Activo: ${u.isActive}`);
+                logger.info(`   - ${u.username} (${u.email}) - Rol: ${u.role} - Activo: ${u.isActive}`);
             });
-            console.log('');
+            logger.info('');
         }
 
         // Preguntar qué hacer
-        console.log('💡 Opciones:');
-        console.log('   1. Crear usuario ADMIN por defecto (username: admin, password: Admin123!)');
-        console.log('   2. Actualizar usuario existente a ADMIN');
-        console.log('   3. Crear usuario personalizado como ADMIN\n');
+        logger.info('💡 Opciones:');
+        logger.info('   1. Crear usuario ADMIN por defecto (username: admin, password: Admin123!)');
+        logger.info('   2. Actualizar usuario existente a ADMIN');
+        logger.info('   3. Crear usuario personalizado como ADMIN\n');
 
         // Por simplicidad, vamos a crear el usuario admin por defecto si no existe
         const adminUser = await prisma.user.findFirst({
@@ -47,22 +48,22 @@ async function createOrUpdateAdmin() {
         let organization = await prisma.organization.findFirst();
         
         if (!organization) {
-            console.log('🏢 Creando organización "Bomberos Madrid"...');
+            logger.info('🏢 Creando organización "Bomberos Madrid"...');
             organization = await prisma.organization.create({
                 data: {
                     name: 'Bomberos Madrid',
                     code: 'BM001'
                 }
             });
-            console.log('✅ Organización creada\n');
+            logger.info('✅ Organización creada\n');
         }
 
         if (adminUser) {
-            console.log('👤 Usuario "admin" encontrado');
-            console.log(`   Rol actual: ${adminUser.role}\n`);
+            logger.info('👤 Usuario "admin" encontrado');
+            logger.info(`   Rol actual: ${adminUser.role}\n`);
             
             if (adminUser.role !== 'ADMIN') {
-                console.log('🔄 Actualizando usuario a ADMIN...');
+                logger.info('🔄 Actualizando usuario a ADMIN...');
                 await prisma.user.update({
                     where: { id: adminUser.id },
                     data: { 
@@ -70,13 +71,13 @@ async function createOrUpdateAdmin() {
                         isActive: true
                     }
                 });
-                console.log('✅ Usuario actualizado a ADMIN\n');
+                logger.info('✅ Usuario actualizado a ADMIN\n');
             } else {
-                console.log('✅ El usuario ya es ADMIN\n');
+                logger.info('✅ El usuario ya es ADMIN\n');
             }
         } else {
-            console.log('👤 Usuario "admin" no encontrado');
-            console.log('🔄 Creando usuario ADMIN...\n');
+            logger.info('👤 Usuario "admin" no encontrado');
+            logger.info('🔄 Creando usuario ADMIN...\n');
             
             const hashedPassword = await bcrypt.hash('Admin123!', 10);
             
@@ -93,21 +94,21 @@ async function createOrUpdateAdmin() {
                 }
             });
 
-            console.log('✅ Usuario ADMIN creado exitosamente!');
-            console.log(`   Username: ${newUser.username}`);
-            console.log(`   Password: Admin123!`);
-            console.log(`   Email: ${newUser.email}`);
-            console.log(`   Rol: ${newUser.role}\n`);
+            logger.info('✅ Usuario ADMIN creado exitosamente!');
+            logger.info(`   Username: ${newUser.username}`);
+            logger.info(`   Password: Admin123!`);
+            logger.info(`   Email: ${newUser.email}`);
+            logger.info(`   Rol: ${newUser.role}\n`);
         }
 
-        console.log('🎉 Configuración completada!\n');
-        console.log('📝 Credenciales para acceder:');
-        console.log('   Username: admin');
-        console.log('   Password: Admin123!\n');
-        console.log('🔗 Ahora puedes acceder a: http://localhost:5174/administration\n');
+        logger.info('🎉 Configuración completada!\n');
+        logger.info('📝 Credenciales para acceder:');
+        logger.info('   Username: admin');
+        logger.info('   Password: Admin123!\n');
+        logger.info('🔗 Ahora puedes acceder a: http://localhost:5174/administration\n');
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

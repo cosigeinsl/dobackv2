@@ -1,5 +1,6 @@
 // Script para probar los endpoints de ranking
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 const testEndpoint = (path, description) => {
     return new Promise((resolve) => {
@@ -18,28 +19,28 @@ const testEndpoint = (path, description) => {
             res.on('end', () => {
                 try {
                     const json = JSON.parse(data);
-                    console.log(`\n✅ ${description}`);
-                    console.log(`Status: ${res.statusCode}`);
-                    console.log(`Data:`, JSON.stringify(json, null, 2));
+                    logger.info(`\n✅ ${description}`);
+                    logger.info(`Status: ${res.statusCode}`);
+                    logger.info(`Data:`, JSON.stringify(json, null, 2));
                     resolve({ success: true, data: json });
                 } catch (e) {
-                    console.log(`\n❌ ${description}`);
-                    console.log(`Status: ${res.statusCode}`);
-                    console.log(`Error parsing JSON:`, data);
+                    logger.info(`\n❌ ${description}`);
+                    logger.info(`Status: ${res.statusCode}`);
+                    logger.info(`Error parsing JSON:`, data);
                     resolve({ success: false, error: data });
                 }
             });
         });
 
         req.on('error', (err) => {
-            console.log(`\n❌ ${description}`);
-            console.log(`Connection error:`, err.message);
+            logger.info(`\n❌ ${description}`);
+            logger.info(`Connection error:`, err.message);
             resolve({ success: false, error: err.message });
         });
 
         req.setTimeout(5000, () => {
-            console.log(`\n❌ ${description}`);
-            console.log(`Timeout`);
+            logger.info(`\n❌ ${description}`);
+            logger.info(`Timeout`);
             req.destroy();
             resolve({ success: false, error: 'Timeout' });
         });
@@ -49,17 +50,17 @@ const testEndpoint = (path, description) => {
 };
 
 async function testRankings() {
-    console.log('🧪 Probando endpoints de ranking...\n');
+    logger.info('🧪 Probando endpoints de ranking...\n');
 
     // Probar endpoints de ranking
     await testEndpoint('/api/hotspots/ranking?organizationId=default-org&limit=3', 'Puntos Negros - Ranking');
     await testEndpoint('/api/speed/critical-zones?organizationId=default-org&limit=3', 'Velocidad - Zonas Críticas');
     await testEndpoint('/api/sessions/ranking?organizationId=default-org&limit=3', 'Sesiones - Ranking');
     
-    console.log('\n🏁 Pruebas completadas');
+    logger.info('\n🏁 Pruebas completadas');
 }
 
-testRankings().catch(console.error);
+testRankings().catch((err) => logger.error(err));
 
 
 

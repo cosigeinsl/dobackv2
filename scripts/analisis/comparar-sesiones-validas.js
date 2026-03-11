@@ -7,11 +7,12 @@
 
 const fs = require('fs');
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function compararSesionesValidas() {
-    console.log('📊 COMPARACIÓN: SESIONES VÁLIDAS (CON 3 TIPOS DE ARCHIVOS)\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('📊 COMPARACIÓN: SESIONES VÁLIDAS (CON 3 TIPOS DE ARCHIVOS)\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
     try {
         // Leer análisis real
@@ -102,7 +103,7 @@ async function compararSesionesValidas() {
             }
         }
 
-        console.log(`✅ Sesiones VÁLIDAS en análisis real (con 3 tipos): ${sesionesValidasReal.length}\n`);
+        logger.info(`✅ Sesiones VÁLIDAS en análisis real (con 3 tipos): ${sesionesValidasReal.length}\n`);
 
         // Obtener sesiones del sistema
         const sessions = await prisma.session.findMany({
@@ -114,8 +115,8 @@ async function compararSesionesValidas() {
             ]
         });
 
-        console.log(`💾 Sesiones detectadas por el sistema: ${sessions.length}\n`);
-        console.log(`📉 Diferencia: ${sesionesValidasReal.length - sessions.length} sesiones faltantes\n`);
+        logger.info(`💾 Sesiones detectadas por el sistema: ${sessions.length}\n`);
+        logger.info(`📉 Diferencia: ${sesionesValidasReal.length - sessions.length} sesiones faltantes\n`);
 
         // Agrupar por vehículo
         const porVehiculo = {
@@ -144,15 +145,15 @@ async function compararSesionesValidas() {
         });
 
         // Comparación por vehículo
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('📊 COMPARACIÓN POR VEHÍCULO');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('📊 COMPARACIÓN POR VEHÍCULO');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         for (const [vehiculo, datos] of Object.entries(porVehiculo)) {
-            console.log(`🚗 ${vehiculo.toUpperCase()}:\n`);
-            console.log(`   Análisis Real (✅):  ${datos.real.length} sesiones con 3 tipos`);
-            console.log(`   Sistema:             ${datos.sistema.length} sesiones detectadas`);
-            console.log(`   Diferencia:          ${datos.real.length - datos.sistema.length} sesiones faltantes\n`);
+            logger.info(`🚗 ${vehiculo.toUpperCase()}:\n`);
+            logger.info(`   Análisis Real (✅):  ${datos.real.length} sesiones con 3 tipos`);
+            logger.info(`   Sistema:             ${datos.sistema.length} sesiones detectadas`);
+            logger.info(`   Diferencia:          ${datos.real.length - datos.sistema.length} sesiones faltantes\n`);
 
             if (datos.real.length > datos.sistema.length) {
                 // Agrupar por fecha
@@ -171,21 +172,21 @@ async function compararSesionesValidas() {
                     porFecha[s.fecha].sistema++;
                 });
 
-                console.log('   📅 Detalle por fecha (solo fechas con diferencias):\n');
+                logger.info('   📅 Detalle por fecha (solo fechas con diferencias):\n');
                 for (const [fecha, count] of Object.entries(porFecha).sort()) {
                     if (count.real !== count.sistema) {
                         const [year, month, day] = fecha.split('-');
-                        console.log(`      ${day}/${month}/${year}: Real ${count.real}, Sistema ${count.sistema} → Faltan ${count.real - count.sistema}`);
+                        logger.info(`      ${day}/${month}/${year}: Real ${count.real}, Sistema ${count.sistema} → Faltan ${count.real - count.sistema}`);
                     }
                 }
-                console.log();
+                logger.info();
             }
         }
 
         // Mostrar primeras 10 sesiones faltantes con detalles
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('🔍 EJEMPLOS DE SESIONES FALTANTES (primeras 10)');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('🔍 EJEMPLOS DE SESIONES FALTANTES (primeras 10)');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
         let mostradas = 0;
         for (const sesionReal of sesionesValidasReal) {
@@ -206,38 +207,38 @@ async function compararSesionesValidas() {
 
             if (!existe) {
                 const [year, month, day] = sesionReal.fecha.split('-');
-                console.log(`❌ ${sesionReal.vehiculo.toUpperCase()} - ${day}/${month}/${year} - Sesión ${sesionReal.sesion}`);
-                console.log(`   ${sesionReal.inicio} → ${sesionReal.fin} (${sesionReal.duracion})`);
-                console.log();
+                logger.info(`❌ ${sesionReal.vehiculo.toUpperCase()} - ${day}/${month}/${year} - Sesión ${sesionReal.sesion}`);
+                logger.info(`   ${sesionReal.inicio} → ${sesionReal.fin} (${sesionReal.duracion})`);
+                logger.info();
                 mostradas++;
             }
         }
 
         // Análisis de por qué faltan
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('🔍 POSIBLES CAUSAS');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('🔍 POSIBLES CAUSAS');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
-        console.log('1. 📏 Duración mínima muy alta:');
-        console.log('   Configuración actual: 300s (5 minutos)');
-        console.log('   Análisis real incluye sesiones desde ~30 segundos\n');
+        logger.info('1. 📏 Duración mínima muy alta:');
+        logger.info('   Configuración actual: 300s (5 minutos)');
+        logger.info('   Análisis real incluye sesiones desde ~30 segundos\n');
 
-        console.log('2. ⏱️ Umbral de correlación estricto:');
-        console.log('   Configuración actual: 120s (2 minutos)');
-        console.log('   Algunos GPS tardan 3-5 minutos en arrancar\n');
+        logger.info('2. ⏱️ Umbral de correlación estricto:');
+        logger.info('   Configuración actual: 120s (2 minutos)');
+        logger.info('   Algunos GPS tardan 3-5 minutos en arrancar\n');
 
-        console.log('3. 🔄 Sesiones ya existían (duplicados):');
+        logger.info('3. 🔄 Sesiones ya existían (duplicados):');
         const duplicados = sesionesValidasReal.length - sessions.length;
-        console.log(`   ${duplicados} sesiones podrían ser rechazadas por duplicado\n`);
+        logger.info(`   ${duplicados} sesiones podrían ser rechazadas por duplicado\n`);
 
-        console.log('💡 SOLUCIONES:\n');
-        console.log('   1. Reducir duración mínima a 10-30 segundos');
-        console.log('   2. Aumentar umbral de correlación a 300s (5 minutos)');
-        console.log('   3. Limpiar BD antes de reprocesar\n');
+        logger.info('💡 SOLUCIONES:\n');
+        logger.info('   1. Reducir duración mínima a 10-30 segundos');
+        logger.info('   2. Aumentar umbral de correlación a 300s (5 minutos)');
+        logger.info('   3. Limpiar BD antes de reprocesar\n');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
-        console.error(error.stack);
+        logger.error('❌ ERROR:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

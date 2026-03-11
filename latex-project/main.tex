@@ -1,0 +1,28 @@
+% ============================================================
+% MAIN.TEX — Documento maestro selector de plantilla
+% DobackSoft LaTeX Project
+%
+% USO: Descomenta la plantilla que quieres compilar
+%      y comenta el resto. Luego compila con:
+%        pdflatex main.tex  (o usar build.ps1)
+% ============================================================
+
+% ---- SELECCIONA UNA PLANTILLA (descomenta solo una) --------
+
+%\input{templates/article}       % Artículo científico / técnico
+ \input{templates/report}        % Informe profesional
+%\input{templates/presentation}  % Presentación Beamer
+%\input{templates/thesis}        % Tesis / Memoria
+%\input{templates/book}          % Libro / Manual técnico
+%\input{templates/cv}            % Currículum Vitae
+
+% ------------------------------------------------------------
+% NOTA: Cada plantilla es un documento LaTeX completo con su
+% propio \documentclass, \begin{document} y \end{document}.
+% main.tex actúa como punto de entrada; simplemente redirige
+% al archivo de plantilla seleccionado.
+%
+% Para compilar una plantilla directamente sin pasar por
+% main.tex, también puedes hacer:
+%   pdflatex templates/article.tex
+% ------------------------------------------------------------

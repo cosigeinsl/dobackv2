@@ -4,13 +4,15 @@ import { prisma } from '../../config/database';
 
 export const createTestUser = async () => {
     const hashedPassword = await bcrypt.hash('test-password', 10);
+    const org = await prisma.organization.findFirst();
     const user = await prisma.user.create({
         data: {
             email: `test-${Date.now()}@example.com`,
             name: 'Test User',
             password: hashedPassword,
             role: 'ADMIN',
-            organizationId: 1
+            organizationId: org?.id ?? null,
+            updatedAt: new Date()
         }
     });
     return user;

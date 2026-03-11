@@ -6,19 +6,20 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function fixUserRoles() {
     try {
-        console.log('🔧 Iniciando corrección de roles de usuario...');
+        logger.info('🔧 Iniciando corrección de roles de usuario...');
 
         // 1. Cambiar todos los usuarios con rol 'USER' a 'VIEWER'
         const usersWithUserRole = await prisma.user.findMany({
             where: { role: 'USER' }
         });
 
-        console.log(`📊 Encontrados ${usersWithUserRole.length} usuarios con rol 'USER'`);
+        logger.info(`📊 Encontrados ${usersWithUserRole.length} usuarios con rol 'USER'`);
 
         if (usersWithUserRole.length > 0) {
             const updateResult = await prisma.user.updateMany({
@@ -26,7 +27,7 @@ async function fixUserRoles() {
                 data: { role: 'VIEWER' }
             });
 
-            console.log(`✅ Actualizados ${updateResult.count} usuarios de 'USER' a 'VIEWER'`);
+            logger.info(`✅ Actualizados ${updateResult.count} usuarios de 'USER' a 'VIEWER'`);
         }
 
         // 2. Asignar rol ADMIN al primer usuario (para testing)
@@ -40,7 +41,7 @@ async function fixUserRoles() {
                 data: { role: 'ADMIN' }
             });
 
-            console.log(`👑 Asignado rol ADMIN al usuario: ${firstUser.email}`);
+            logger.info(`👑 Asignado rol ADMIN al usuario: ${firstUser.email}`);
         }
 
         // 3. Mostrar resumen de roles
@@ -51,15 +52,15 @@ async function fixUserRoles() {
             }
         });
 
-        console.log('\n📈 Resumen de roles después de la corrección:');
+        logger.info('\n📈 Resumen de roles después de la corrección:');
         roleSummary.forEach(summary => {
-            console.log(`   ${summary.role}: ${summary._count.role} usuarios`);
+            logger.info(`   ${summary.role}: ${summary._count.role} usuarios`);
         });
 
-        console.log('\n🎉 Corrección de roles completada exitosamente');
+        logger.info('\n🎉 Corrección de roles completada exitosamente');
 
     } catch (error) {
-        console.error('❌ Error durante la corrección de roles:', error);
+        logger.error('❌ Error durante la corrección de roles:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

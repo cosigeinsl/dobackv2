@@ -9,8 +9,8 @@ import { PostGISGeometryService } from '../services/PostGISGeometryService';
 import { logger } from '../utils/logger';
 
 async function migrateGeofencesToPostGIS() {
-    console.log('\n🔄 MIGRACIÓN: Geocercas JSON → PostGIS');
-    console.log('='.repeat(60));
+    logger.info('\n🔄 MIGRACIÓN: Geocercas JSON → PostGIS');
+    logger.info('='.repeat(60));
 
     const postgisService = new PostGISGeometryService(prisma);
     let success = 0;
@@ -29,14 +29,14 @@ async function migrateGeofencesToPostGIS() {
             WHERE geometry_postgis IS NULL
         `;
 
-        console.log(`\n📍 Encontradas ${geofences.length} geocercas sin PostGIS\n`);
+        logger.info(`\n📍 Encontradas ${geofences.length} geocercas sin PostGIS\n`);
 
         for (const geofence of geofences) {
             try {
-                console.log(`Procesando: ${geofence.name} (${geofence.type})`);
+                logger.info(`Procesando: ${geofence.name} (${geofence.type})`);
 
                 if (!geofence.geometry) {
-                    console.log(`  ⚠️  Sin geometría JSON, saltando...`);
+                    logger.warn(`  ⚠️  Sin geometría JSON, saltando...`);
                     failed++;
                     continue;
                 }
@@ -45,7 +45,7 @@ async function migrateGeofencesToPostGIS() {
                 const postgisGeom = await postgisService.convertJsonToPostGIS(geofence.geometry);
 
                 if (!postgisGeom) {
-                    console.log(`  ❌ Error: No se pudo convertir geometría`);
+                    logger.error(`  ❌ Error: No se pudo convertir geometría`);
                     failed++;
                     continue;
                 }
@@ -57,20 +57,20 @@ async function migrateGeofencesToPostGIS() {
                     WHERE id = $2
                 `, postgisGeom, geofence.id);
 
-                console.log(`  ✅ Convertido exitosamente`);
+                logger.info(`  ✅ Convertido exitosamente`);
                 success++;
 
             } catch (error) {
-                console.log(`  ❌ Error: ${error instanceof Error ? error.message : 'Desconocido'}`);
+                logger.error(`  ❌ Error: ${error instanceof Error ? error.message : 'Desconocido'}`);
                 failed++;
             }
         }
 
-        console.log('\n' + '='.repeat(60));
-        console.log(`✅ Migración completada:`);
-        console.log(`   - Exitosas: ${success}`);
-        console.log(`   - Fallidas: ${failed}`);
-        console.log(`   - Total: ${geofences.length}`);
+        logger.info('\n' + '='.repeat(60));
+        logger.info(`✅ Migración completada:`);
+        logger.info(`   - Exitosas: ${success}`);
+        logger.info(`   - Fallidas: ${failed}`);
+        logger.info(`   - Total: ${geofences.length}`);
 
         // Verificar resultado
         const withPostGIS = await prisma.$queryRaw<Array<{ count: number }>>`
@@ -79,7 +79,7 @@ async function migrateGeofencesToPostGIS() {
             WHERE geometry_postgis IS NOT NULL
         `;
 
-        console.log(`\n📊 Geocercas con PostGIS ahora: ${withPostGIS[0].count}`);
+        logger.info(`\n📊 Geocercas con PostGIS ahora: ${withPostGIS[0].count}`);
 
     } catch (error) {
         logger.error('Error en migración:', error);
@@ -92,11 +92,11 @@ async function migrateGeofencesToPostGIS() {
 // Ejecutar
 migrateGeofencesToPostGIS()
     .then(() => {
-        console.log('\n✅ MIGRACIÓN FINALIZADA\n');
+        logger.info('\n✅ MIGRACIÓN FINALIZADA\n');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('\n❌ Error en migración:', error);
+        logger.error('\n❌ Error en migración:', error);
         process.exit(1);
     });
 

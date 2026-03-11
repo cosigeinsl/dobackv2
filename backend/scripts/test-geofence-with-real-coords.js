@@ -1,7 +1,9 @@
+const { logger } = require('./utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function testGeofenceWithRealCoords() {
-    console.log('🧪 PRUEBA DE GEOCERCAS CON COORDENADAS REALES\n');
+    logger.info('🧪 PRUEBA DE GEOCERCAS CON COORDENADAS REALES\n');
     
     const prisma = new PrismaClient({
         datasources: {
@@ -13,7 +15,7 @@ async function testGeofenceWithRealCoords() {
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida\n');
+        logger.info('✅ Conexión a base de datos establecida\n');
 
         // Coordenadas que sabemos que están dentro de las zonas
         const testCoordinates = [
@@ -37,12 +39,12 @@ async function testGeofenceWithRealCoords() {
             }
         ];
 
-        console.log('1. Probando detección de geocercas con coordenadas reales...\n');
+        logger.info('1. Probando detección de geocercas con coordenadas reales...\n');
 
         for (const coord of testCoordinates) {
-            console.log(`📍 ${coord.description}`);
-            console.log(`   Coordenadas: ${coord.lat}, ${coord.lon}`);
-            console.log(`   Vehículo: ${coord.vehicleId}`);
+            logger.info(`📍 ${coord.description}`);
+            logger.info(`   Coordenadas: ${coord.lat}, ${coord.lon}`);
+            logger.info(`   Vehículo: ${coord.vehicleId}`);
             
             // Verificar zonas
             const zonesResult = await prisma.$queryRaw`
@@ -58,9 +60,9 @@ async function testGeofenceWithRealCoords() {
                 AND z.geometry_postgis IS NOT NULL
             `;
             
-            console.log(`   🗺️  Zonas detectadas: ${zonesResult.length}`);
+            logger.info(`   🗺️  Zonas detectadas: ${zonesResult.length}`);
             zonesResult.forEach(zone => {
-                console.log(`      - ${zone.name} (${zone.type})`);
+                logger.info(`      - ${zone.name} (${zone.type})`);
             });
 
             // Verificar parques
@@ -76,16 +78,16 @@ async function testGeofenceWithRealCoords() {
                 AND p.geometry_postgis IS NOT NULL
             `;
             
-            console.log(`   🏢 Parques detectados: ${parksResult.length}`);
+            logger.info(`   🏢 Parques detectados: ${parksResult.length}`);
             parksResult.forEach(park => {
-                console.log(`      - ${park.name}`);
+                logger.info(`      - ${park.name}`);
             });
             
-            console.log('');
+            logger.info('');
         }
 
         // Probar el servicio de geocercas directamente
-        console.log('2. Probando servicio de geocercas...\n');
+        logger.info('2. Probando servicio de geocercas...\n');
 
         // Importar el servicio (simulando la funcionalidad)
         const testVehicleId = 'test-vehicle-001';
@@ -93,7 +95,7 @@ async function testGeofenceWithRealCoords() {
         const testLon = -3.8767;
         const organizationId = '6c2bdfc3-01c1-4b2c-b0f0-a136563fa5f0'; // CMadrid
 
-        console.log(`🚗 Simulando vehículo ${testVehicleId} en coordenadas ${testLat}, ${testLon}`);
+        logger.info(`🚗 Simulando vehículo ${testVehicleId} en coordenadas ${testLat}, ${testLon}`);
 
         // Verificar si está en alguna zona o parque
         const inZones = await prisma.$queryRaw`
@@ -121,25 +123,25 @@ async function testGeofenceWithRealCoords() {
             AND p.geometry_postgis IS NOT NULL
         `;
 
-        console.log(`   ✅ Vehículo detectado en ${inZones.length} zona(s) y ${inParks.length} parque(s)`);
+        logger.info(`   ✅ Vehículo detectado en ${inZones.length} zona(s) y ${inParks.length} parque(s)`);
 
         if (inZones.length > 0) {
-            console.log('   🗺️  Zonas:');
+            logger.info('   🗺️  Zonas:');
             inZones.forEach(zone => {
-                console.log(`      - ${zone.name} (${zone.type})`);
+                logger.info(`      - ${zone.name} (${zone.type})`);
             });
         }
 
         if (inParks.length > 0) {
-            console.log('   🏢 Parques:');
+            logger.info('   🏢 Parques:');
             inParks.forEach(park => {
-                console.log(`      - ${park.name}`);
+                logger.info(`      - ${park.name}`);
             });
         }
 
         // Simular evento de entrada
         if (inZones.length > 0 || inParks.length > 0) {
-            console.log('\n   🚨 EVENTO SIMULADO: ENTRADA A GEOCERCA');
+            logger.info('\n   🚨 EVENTO SIMULADO: ENTRADA A GEOCERCA');
             
             // Crear evento de prueba
             const event = {
@@ -159,26 +161,26 @@ async function testGeofenceWithRealCoords() {
                 }
             };
 
-            console.log(`      - ID: ${event.id}`);
-            console.log(`      - Tipo: ${event.eventType}`);
-            console.log(`      - Zona: ${event.zoneId ? inZones[0].name : 'N/A'}`);
-            console.log(`      - Parque: ${event.parkId ? inParks[0].name : 'N/A'}`);
-            console.log(`      - Timestamp: ${event.timestamp.toISOString()}`);
+            logger.info(`      - ID: ${event.id}`);
+            logger.info(`      - Tipo: ${event.eventType}`);
+            logger.info(`      - Zona: ${event.zoneId ? inZones[0].name : 'N/A'}`);
+            logger.info(`      - Parque: ${event.parkId ? inParks[0].name : 'N/A'}`);
+            logger.info(`      - Timestamp: ${event.timestamp.toISOString()}`);
         }
 
-        console.log('\n🎯 RESUMEN DE LA PRUEBA:');
-        console.log('✅ Detección de geocercas funcionando');
-        console.log('✅ PostGIS operativo');
-        console.log('✅ Consultas espaciales precisas');
-        console.log('✅ Sistema listo para procesar eventos reales');
+        logger.info('\n🎯 RESUMEN DE LA PRUEBA:');
+        logger.info('✅ Detección de geocercas funcionando');
+        logger.info('✅ PostGIS operativo');
+        logger.info('✅ Consultas espaciales precisas');
+        logger.info('✅ Sistema listo para procesar eventos reales');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
     } finally {
         await prisma.$disconnect();
-        console.log('\n🔌 Conexión cerrada');
+        logger.info('\n🔌 Conexión cerrada');
     }
 }
 
 // Ejecutar prueba
-testGeofenceWithRealCoords().catch(console.error);
+testGeofenceWithRealCoords().catch((e) => logger.error(e));

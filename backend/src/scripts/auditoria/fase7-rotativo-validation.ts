@@ -18,18 +18,12 @@ import { PrismaClient } from '@prisma/client';
 import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface RotativoReport {
     summary: {
@@ -654,27 +648,27 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 7 - ROTATIVO:');
-            console.log(`⚠️ NOTA: Esta auditoría reconstruye rotativo desde datos crudos, NO usa segmentos`);
-            console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-            console.log(`Tiempo rotativo total: ${(report.summary.totalRotativoSeg / 3600).toFixed(2)} horas`);
-            console.log(`Tiempo rotativo conducción: ${(report.summary.totalRotativoConduccionSeg / 3600).toFixed(2)} horas`);
-            console.log(`Tiempo rotativo parado: ${(report.summary.totalRotativoParadoSeg / 3600).toFixed(2)} horas`);
-            console.log(`% Rotativo conducción (promedio): ${report.summary.averagePctRotativoConduccion?.toFixed(2) || 'null'}%`);
-            console.log(`% Rotativo parado (promedio): ${report.summary.averagePctRotativoParado?.toFixed(2) || 'null'}%`);
+            logger.info('\n📊 RESUMEN FASE 7 - ROTATIVO:');
+            logger.info(`⚠️ NOTA: Esta auditoría reconstruye rotativo desde datos crudos, NO usa segmentos`);
+            logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+            logger.info(`Tiempo rotativo total: ${(report.summary.totalRotativoSeg / 3600).toFixed(2)} horas`);
+            logger.info(`Tiempo rotativo conducción: ${(report.summary.totalRotativoConduccionSeg / 3600).toFixed(2)} horas`);
+            logger.info(`Tiempo rotativo parado: ${(report.summary.totalRotativoParadoSeg / 3600).toFixed(2)} horas`);
+            logger.info(`% Rotativo conducción (promedio): ${report.summary.averagePctRotativoConduccion?.toFixed(2) || 'null'}%`);
+            logger.info(`% Rotativo parado (promedio): ${report.summary.averagePctRotativoParado?.toFixed(2) || 'null'}%`);
 
             // Sesiones extremas
             if (report.patterns.extremeSessions.length > 0) {
-                console.log(`\n⚠️ Sesiones extremas: ${report.patterns.extremeSessions.length}`);
+                logger.warn(`\n⚠️ Sesiones extremas: ${report.patterns.extremeSessions.length}`);
                 report.patterns.extremeSessions.slice(0, 10).forEach((s, i) => {
-                    console.log(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason} - ${s.value.toFixed(2)}`);
+                    logger.warn(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.reason} - ${s.value.toFixed(2)}`);
                 });
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 7:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 7:', err);
             process.exit(1);
         })
         .finally(() => {

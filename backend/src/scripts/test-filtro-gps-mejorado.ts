@@ -7,6 +7,8 @@
  * @date 2025-11-17
  */
 
+import { logger } from '../utils/logger';
+
 // Simular datos GPS
 const gpsEjemplos = [
     { lat: 40.4168, lon: -3.7038, satellites: 8, fix: '1' }, // Madrid, España - ✅ Debe aceptar
@@ -46,8 +48,8 @@ function filtrarGPSMejorado(gps: any): boolean {
     return satelites >= 3 || satelites === 0;
 }
 
-console.log('\n🧪 TEST: FILTRO GPS MEJORADO\n');
-console.log('═══════════════════════════════════════════════════════════\n');
+logger.info('\n🧪 TEST: FILTRO GPS MEJORADO\n');
+logger.info('═══════════════════════════════════════════════════════════\n');
 
 gpsEjemplos.forEach((gps, idx) => {
     const resultado = filtrarGPSMejorado(gps);
@@ -56,19 +58,19 @@ gpsEjemplos.forEach((gps, idx) => {
         ? 'España' 
         : 'Fuera de España';
     
-    console.log(`${idx + 1}. ${estado}`);
-    console.log(`   Coordenadas: (${gps.lat}, ${gps.lon}) - ${ubicacion}`);
-    console.log(`   Satélites: ${gps.satellites || 'sin info'}`);
-    console.log('');
+    logger.info(`${idx + 1}. ${estado}`);
+    logger.info(`   Coordenadas: (${gps.lat}, ${gps.lon}) - ${ubicacion}`);
+    logger.info(`   Satélites: ${gps.satellites || 'sin info'}`);
+    logger.info('');
 });
 
-console.log('═══════════════════════════════════════════════════════════\n');
-console.log('✅ RESULTADO ESPERADO:');
-console.log('   1. ✅ Madrid con 8 satélites - ACEPTADO');
-console.log('   2. ⚠️ Madrid con 3 satélites - RECHAZADO (España requiere >= 4)');
-console.log('   3. ⚠️ Madrid sin info satélites - ACEPTADO (sin info = 0)');
-console.log('   4. ✅ París con 6 satélites - ACEPTADO (fuera de España, >= 3)');
-console.log('   5. ✅ París con 3 satélites - ACEPTADO (fuera de España, >= 3)');
-console.log('   6. ❌ Coordenadas (0,0) - RECHAZADO');
-console.log('   7. ❌ Coordenadas inválidas - RECHAZADO\n');
+logger.info('═══════════════════════════════════════════════════════════\n');
+logger.info('✅ RESULTADO ESPERADO:');
+logger.info('   1. ✅ Madrid con 8 satélites - ACEPTADO');
+logger.info('   2. ⚠️ Madrid con 3 satélites - RECHAZADO (España requiere >= 4)');
+logger.info('   3. ⚠️ Madrid sin info satélites - ACEPTADO (sin info = 0)');
+logger.info('   4. ✅ París con 6 satélites - ACEPTADO (fuera de España, >= 3)');
+logger.info('   5. ✅ París con 3 satélites - ACEPTADO (fuera de España, >= 3)');
+logger.info('   6. ❌ Coordenadas (0,0) - RECHAZADO');
+logger.info('   7. ❌ Coordenadas inválidas - RECHAZADO\n');
 

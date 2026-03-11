@@ -1,20 +1,21 @@
 import { PrismaClient } from '@prisma/client';
+import { logger } from '../src/utils/logger';
 
 const prisma = new PrismaClient();
 
 async function checkGeofences() {
     try {
-        console.log('🔍 Verificando geofences en la base de datos...\n');
+        logger.info('🔍 Verificando geofences en la base de datos...\n');
 
         // Contar total de geofences
         const totalGeofences = await prisma.geofence.count();
-        console.log(`📊 Total de geofences: ${totalGeofences}`);
+        logger.info(`📊 Total de geofences: ${totalGeofences}`);
 
         // Contar geofences activas
         const activeGeofences = await prisma.geofence.count({
             where: { enabled: true }
         });
-        console.log(`✅ Geofences activas: ${activeGeofences}`);
+        logger.info(`✅ Geofences activas: ${activeGeofences}`);
 
         // Contar geofences por organización
         const geofencesByOrg = await prisma.geofence.groupBy({
@@ -24,13 +25,13 @@ async function checkGeofences() {
             }
         });
 
-        console.log('\n📋 Geofences por organización:');
+        logger.info('\n📋 Geofences por organización:');
         for (const org of geofencesByOrg) {
             const orgData = await prisma.organization.findUnique({
                 where: { id: org.organizationId },
                 select: { name: true }
             });
-            console.log(`   - ${orgData?.name || org.organizationId}: ${org._count.id} geofences`);
+            logger.info(`   - ${orgData?.name || org.organizationId}: ${org._count.id} geofences`);
         }
 
         // Mostrar algunas geofences de ejemplo
@@ -48,22 +49,22 @@ async function checkGeofences() {
             }
         });
 
-        console.log('\n📍 Últimas geofences creadas:');
+        logger.info('\n📍 Últimas geofences creadas:');
         for (const gf of sampleGeofences) {
-            console.log(`   - ${gf.name} (${gf.type}) - ${gf.enabled ? '✅' : '❌'} ${gf.live ? '🔴 LIVE' : ''}`);
+            logger.info(`   - ${gf.name} (${gf.type}) - ${gf.enabled ? '✅' : '❌'} ${gf.live ? '🔴 LIVE' : ''}`);
         }
 
         // Verificar eventos de geofences
         const totalEvents = await prisma.geofenceEvent.count();
-        console.log(`\n🎯 Total de eventos de geofences: ${totalEvents}`);
+        logger.info(`\n🎯 Total de eventos de geofences: ${totalEvents}`);
 
         if (totalGeofences === 0) {
-            console.log('\n⚠️  No hay geofences en la base de datos.');
-            console.log('💡 Ejecuta el endpoint POST /api/geofences/create-real-data para crear datos de prueba.');
+            logger.warn('\n⚠️  No hay geofences en la base de datos.');
+            logger.info('💡 Ejecuta el endpoint POST /api/geofences/create-real-data para crear datos de prueba.');
         }
 
     } catch (error) {
-        console.error('❌ Error verificando geofences:', error);
+        logger.error('❌ Error verificando geofences:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -11,6 +11,7 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -33,8 +34,8 @@ class KPIPerKPIAnalyzer {
      * Analiza distancia
      */
     async analyzeDistance(organizationId: string, vehicleId: string, from: Date, to: Date) {
-        console.log('\n📏 ANÁLISIS: DISTANCIA');
-        console.log('='.repeat(80));
+        logger.info('\n📏 ANÁLISIS: DISTANCIA');
+        logger.info('='.repeat(80));
 
         try {
             // Obtener sesiones
@@ -47,7 +48,7 @@ class KPIPerKPIAnalyzer {
                 select: { id: true, startTime: true, endTime: true, matcheddistance: true }
             });
 
-            console.log(`Sesiones encontradas: ${sessions.length}`);
+            logger.info(`Sesiones encontradas: ${sessions.length}`);
 
             const sessionIds = sessions.map(s => s.id);
 
@@ -74,7 +75,7 @@ class KPIPerKPIAnalyzer {
                 }
             });
 
-            console.log(`Puntos GPS totales: ${gpsPoints.length}`);
+            logger.info(`Puntos GPS totales: ${gpsPoints.length}`);
 
             let distance = 0;
             let validPoints = 0;
@@ -138,12 +139,12 @@ class KPIPerKPIAnalyzer {
             // Verificar matchedDistance
             const totalMatchedDistance = sessions.reduce((sum, s) => sum + (s.matcheddistance || 0), 0) / 1000;
 
-            console.log(`\n📊 RESULTADOS:`);
-            console.log(`   Distancia calculada (GPS): ${distance.toFixed(2)} km`);
-            console.log(`   matchedDistance (BD): ${totalMatchedDistance.toFixed(2)} km`);
-            console.log(`   Puntos GPS válidos: ${validPoints}`);
-            console.log(`   Puntos GPS inválidos: ${invalidPoints}`);
-            console.log(`   Saltos filtrados: ${jumpsFiltered}`);
+            logger.info(`\n📊 RESULTADOS:`);
+            logger.info(`   Distancia calculada (GPS): ${distance.toFixed(2)} km`);
+            logger.info(`   matchedDistance (BD): ${totalMatchedDistance.toFixed(2)} km`);
+            logger.info(`   Puntos GPS válidos: ${validPoints}`);
+            logger.info(`   Puntos GPS inválidos: ${invalidPoints}`);
+            logger.info(`   Saltos filtrados: ${jumpsFiltered}`);
 
             // Validación crítica
             const avgDistancePerSession = sessions.length > 0 ? distance / sessions.length : 0;
@@ -182,7 +183,7 @@ class KPIPerKPIAnalyzer {
             }
 
         } catch (error: any) {
-            console.error('❌ Error:', error);
+            logger.error('❌ Error:', error);
         }
     }
 
@@ -260,8 +261,8 @@ class KPIPerKPIAnalyzer {
      * Analiza velocidad promedio
      */
     async analyzeAverageSpeed(organizationId: string, vehicleId: string, from: Date, to: Date) {
-        console.log('\n🚗 ANÁLISIS: VELOCIDAD PROMEDIO');
-        console.log('='.repeat(80));
+        logger.info('\n🚗 ANÁLISIS: VELOCIDAD PROMEDIO');
+        logger.info('='.repeat(80));
 
         try {
             const sessions = await prisma.session.findMany({
@@ -300,10 +301,10 @@ class KPIPerKPIAnalyzer {
             const drivingHours = drivingSeconds / 3600;
             const avgSpeed = drivingHours > 0 && distance > 0 ? distance / drivingHours : 0;
 
-            console.log(`\n📊 RESULTADOS:`);
-            console.log(`   Distancia: ${distance.toFixed(2)} km`);
-            console.log(`   Tiempo de conducción: ${drivingHours.toFixed(2)} horas (${drivingSeconds} segundos)`);
-            console.log(`   Velocidad promedio: ${avgSpeed.toFixed(2)} km/h`);
+            logger.info(`\n📊 RESULTADOS:`);
+            logger.info(`   Distancia: ${distance.toFixed(2)} km`);
+            logger.info(`   Tiempo de conducción: ${drivingHours.toFixed(2)} horas (${drivingSeconds} segundos)`);
+            logger.info(`   Velocidad promedio: ${avgSpeed.toFixed(2)} km/h`);
 
             // Validación crítica
             if (avgSpeed > 120) {
@@ -339,7 +340,7 @@ class KPIPerKPIAnalyzer {
             }
 
         } catch (error: any) {
-            console.error('❌ Error:', error);
+            logger.error('❌ Error:', error);
         }
     }
 
@@ -347,8 +348,8 @@ class KPIPerKPIAnalyzer {
      * Analiza horas de conducción
      */
     async analyzeDrivingHours(organizationId: string, vehicleId: string, from: Date, to: Date) {
-        console.log('\n⏰ ANÁLISIS: HORAS DE CONDUCCIÓN');
-        console.log('='.repeat(80));
+        logger.info('\n⏰ ANÁLISIS: HORAS DE CONDUCCIÓN');
+        logger.info('='.repeat(80));
 
         try {
             const sessions = await prisma.session.findMany({
@@ -384,13 +385,13 @@ class KPIPerKPIAnalyzer {
             const minutes = Math.floor((drivingHours - hours) * 60);
             const seconds = Math.floor((drivingHours - hours - minutes / 60) * 3600);
 
-            console.log(`\n📊 RESULTADOS:`);
-            console.log(`   Tiempo total: ${drivingSeconds} segundos`);
-            console.log(`   Horas: ${hours}h ${minutes}m ${seconds}s`);
-            console.log(`   Formato: ${hours}d:${Math.floor(drivingHours * 24)}h:${minutes}m`);
+            logger.info(`\n📊 RESULTADOS:`);
+            logger.info(`   Tiempo total: ${drivingSeconds} segundos`);
+            logger.info(`   Horas: ${hours}h ${minutes}m ${seconds}s`);
+            logger.info(`   Formato: ${hours}d:${Math.floor(drivingHours * 24)}h:${minutes}m`);
 
         } catch (error: any) {
-            console.error('❌ Error:', error);
+            logger.error('❌ Error:', error);
         }
     }
 
@@ -414,10 +415,10 @@ class KPIPerKPIAnalyzer {
      * Ejecuta análisis completo
      */
     async runFullAnalysis(organizationId: string, vehicleId: string, from: Date, to: Date) {
-        console.log('🔍 ANÁLISIS CRÍTICO KPI POR KPI');
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Período: ${from.toISOString().split('T')[0]} - ${to.toISOString().split('T')[0]}`);
-        console.log('='.repeat(80));
+        logger.info('🔍 ANÁLISIS CRÍTICO KPI POR KPI');
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Período: ${from.toISOString().split('T')[0]} - ${to.toISOString().split('T')[0]}`);
+        logger.info('='.repeat(80));
 
         await this.analyzeDistance(organizationId, vehicleId, from, to);
         await this.analyzeAverageSpeed(organizationId, vehicleId, from, to);
@@ -425,16 +426,16 @@ class KPIPerKPIAnalyzer {
 
         // Mostrar issues
         if (this.issues.length > 0) {
-            console.log('\n' + '='.repeat(80));
-            console.log('⚠️  ISSUES ENCONTRADOS:');
+            logger.info('\n' + '='.repeat(80));
+            logger.info('⚠️  ISSUES ENCONTRADOS:');
             this.issues.forEach((issue, i) => {
-                console.log(`\n${i + 1}. ${issue.kpi} (${issue.status}):`);
-                console.log(`   Frontend: ${issue.frontendValue}`);
-                console.log(`   Backend: ${issue.backendValue}`);
-                console.log(`   Discrepancia: ${issue.discrepancy}`);
+                logger.info(`\n${i + 1}. ${issue.kpi} (${issue.status}):`);
+                logger.info(`   Frontend: ${issue.frontendValue}`);
+                logger.info(`   Backend: ${issue.backendValue}`);
+                logger.info(`   Discrepancia: ${issue.discrepancy}`);
             });
         } else {
-            console.log('\n✅ Sin issues encontrados');
+            logger.info('\n✅ Sin issues encontrados');
         }
     }
 }
@@ -461,7 +462,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('analisis-kpi-por-kpi.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { KPIPerKPIAnalyzer };

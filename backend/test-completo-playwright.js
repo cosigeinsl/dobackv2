@@ -6,6 +6,7 @@
  */
 
 const { chromium } = require('playwright');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -29,9 +30,9 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 }
 
 async function testCompleto() {
-    console.log('\n' + '='.repeat(70));
-    console.log('🚀 INICIANDO PRUEBAS COMPLETAS DE DOBACKSOFT');
-    console.log('='.repeat(70) + '\n');
+    logger.info('\n' + '='.repeat(70));
+    logger.info('🚀 INICIANDO PRUEBAS COMPLETAS DE DOBACKSOFT');
+    logger.info('='.repeat(70) + '\n');
     
     const headless = process.env.PLAYWRIGHT_HEADLESS !== 'false';
     const browser = await chromium.launch({
@@ -53,31 +54,31 @@ async function testCompleto() {
         // ========================================
         // TEST 1: VERIFICAR BACKEND ONLINE
         // ========================================
-        console.log('📡 TEST 1: Verificando backend...');
+        logger.info('📡 TEST 1: Verificando backend...');
         try {
             const response = await page.goto(`${BACKEND_URL}/health`);
             if (response && response.ok()) {
-                console.log('   ✅ Backend online en puerto 9998\n');
+                logger.info('   ✅ Backend online en puerto 9998\n');
             } else {
-                console.log('   ⚠️  Backend respondió pero con error\n');
+                logger.info('   ⚠️  Backend respondió pero con error\n');
             }
         } catch (error) {
-            console.log('   ❌ Backend no responde:', error.message, '\n');
+            logger.info('   ❌ Backend no responde:', error.message, '\n');
         }
         
         // ========================================
         // TEST 2: CARGAR FRONTEND
         // ========================================
-        console.log('🌐 TEST 2: Cargando frontend...');
+        logger.info('🌐 TEST 2: Cargando frontend...');
         await page.goto(FRONTEND_URL, { waitUntil: 'networkidle' });
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '01-frontend-cargado.png') });
-        console.log('   ✅ Frontend cargado');
-        console.log('   📸 Screenshot: 01-frontend-cargado.png\n');
+        logger.info('   ✅ Frontend cargado');
+        logger.info('   📸 Screenshot: 01-frontend-cargado.png\n');
         
         // ========================================
         // TEST 3: LOGIN
         // ========================================
-        console.log('🔐 TEST 3: Realizando login...');
+        logger.info('🔐 TEST 3: Realizando login...');
         
         // Esperar que aparezca el formulario de login (más flexible)
         await page.waitForTimeout(2000);
@@ -134,31 +135,31 @@ async function testCompleto() {
         const hasSessionCookie = sessionData.cookies?.includes('sessionId=');
 
         if (hasLegacyTokens || hasNewAuthToken || hasSessionCookie) {
-            console.log('   ✅ Login exitoso - Sesión detectada');
-            console.log('   📸 Screenshots: 02-formulario-login.png, 03-post-login.png\n');
+            logger.info('   ✅ Login exitoso - Sesión detectada');
+            logger.info('   📸 Screenshots: 02-formulario-login.png, 03-post-login.png\n');
         } else {
-            console.log('   ⚠️  Login completado pero no se encontraron tokens esperados\n');
+            logger.info('   ⚠️  Login completado pero no se encontraron tokens esperados\n');
         }
         
         // ========================================
         // TEST 4: PANEL DE CONTROL
         // ========================================
-        console.log('📊 TEST 4: Navegando a Panel de Control...');
+        logger.info('📊 TEST 4: Navegando a Panel de Control...');
         
         await gotoDashboardTab(0);
         
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '04-panel-control.png') });
-        console.log('   ✅ Panel de Control visible');
-        console.log('   📸 Screenshot: 04-panel-control.png\n');
+        logger.info('   ✅ Panel de Control visible');
+        logger.info('   📸 Screenshot: 04-panel-control.png\n');
         
         // ========================================
         // TEST 5: VERIFICAR KPIs
         // ========================================
-        console.log('📈 TEST 5: Verificando KPIs...');
+        logger.info('📈 TEST 5: Verificando KPIs...');
         
         // Buscar elementos de KPIs
         const kpiElements = await page.$$('[class*="kpi"], [class*="card"], [class*="metric"]');
-        console.log(`   ℹ️  Encontrados ${kpiElements.length} elementos tipo KPI/Card`);
+        logger.info(`   ℹ️  Encontrados ${kpiElements.length} elementos tipo KPI/Card`);
         
         // Intentar extraer texto de KPIs
         const kpiTexts = await page.evaluate(() => {
@@ -167,17 +168,17 @@ async function testCompleto() {
         });
         
         if (kpiTexts.length > 0) {
-            console.log('   ✅ KPIs encontrados:');
+            logger.info('   ✅ KPIs encontrados:');
             kpiTexts.forEach((text, i) => {
-                if (text) console.log(`      ${i + 1}. ${text}`);
+                if (text) logger.info(`      ${i + 1}. ${text}`);
             });
         }
-        console.log('');
+        logger.info('');
         
         // ========================================
         // TEST 6: SELECTOR DE VEHÍCULOS
         // ========================================
-        console.log('🚗 TEST 6: Probando selector de vehículos...');
+        logger.info('🚗 TEST 6: Probando selector de vehículos...');
         
         try {
             // Buscar selector/dropdown de vehículos
@@ -193,80 +194,80 @@ async function testCompleto() {
                     await options[1].click();
                     await page.waitForTimeout(2000);
                     await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '06-vehiculo-cambiado.png') });
-                    console.log('   ✅ Selector de vehículos funcional');
-                    console.log('   📸 Screenshots: 05-selector-vehiculos.png, 06-vehiculo-cambiado.png\n');
+                    logger.info('   ✅ Selector de vehículos funcional');
+                    logger.info('   📸 Screenshots: 05-selector-vehiculos.png, 06-vehiculo-cambiado.png\n');
                 } else {
-                    console.log('   ⚠️  Solo hay un vehículo disponible\n');
+                    logger.info('   ⚠️  Solo hay un vehículo disponible\n');
                 }
             } else {
-                console.log('   ℹ️  No se encontró selector de vehículos en esta vista\n');
+                logger.info('   ℹ️  No se encontró selector de vehículos en esta vista\n');
             }
         } catch (error) {
-            console.log('   ⚠️  Error probando selector:', error.message, '\n');
+            logger.info('   ⚠️  Error probando selector:', error.message, '\n');
         }
         
         // ========================================
         // TEST 7: NAVEGAR A PUNTOS NEGROS
         // ========================================
-        console.log('📍 TEST 7: Navegando a Puntos Negros...');
+        logger.info('📍 TEST 7: Navegando a Puntos Negros...');
         
         try {
             await gotoDashboardTab(2);
             await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '07-puntos-negros.png') });
-            console.log('   ✅ Tab Puntos Negros cargado');
-            console.log('   📸 Screenshot: 07-puntos-negros.png\n');
+            logger.info('   ✅ Tab Puntos Negros cargado');
+            logger.info('   📸 Screenshot: 07-puntos-negros.png\n');
         } catch (error) {
-            console.log('   ⚠️  No se pudo cargar Puntos Negros:', error.message, '\n');
+            logger.info('   ⚠️  No se pudo cargar Puntos Negros:', error.message, '\n');
         }
         
         // ========================================
         // TEST 8: NAVEGAR A VELOCIDAD
         // ========================================
-        console.log('🚦 TEST 8: Navegando a Velocidad...');
+        logger.info('🚦 TEST 8: Navegando a Velocidad...');
         
         try {
             await gotoDashboardTab(3);
             await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '08-velocidad.png') });
-            console.log('   ✅ Tab Velocidad cargado');
-            console.log('   📸 Screenshot: 08-velocidad.png\n');
+            logger.info('   ✅ Tab Velocidad cargado');
+            logger.info('   📸 Screenshot: 08-velocidad.png\n');
         } catch (error) {
-            console.log('   ⚠️  No se pudo cargar Velocidad:', error.message, '\n');
+            logger.info('   ⚠️  No se pudo cargar Velocidad:', error.message, '\n');
         }
         
         // ========================================
         // TEST 9: NAVEGAR A SESIONES & RUTAS
         // ========================================
-        console.log('🗺️ TEST 9: Navegando a Sesiones & Rutas...');
+        logger.info('🗺️ TEST 9: Navegando a Sesiones & Rutas...');
         
         try {
             await gotoDashboardTab(4);
             await page.waitForTimeout(2000);
             await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '09-sesiones-rutas.png') });
-            console.log('   ✅ Sesiones & Rutas cargado');
-            console.log('   📸 Screenshot: 09-sesiones-rutas.png\n');
+            logger.info('   ✅ Sesiones & Rutas cargado');
+            logger.info('   📸 Screenshot: 09-sesiones-rutas.png\n');
         } catch (error) {
-            console.log('   ⚠️  No se pudo cargar Sesiones & Rutas:', error.message, '\n');
+            logger.info('   ⚠️  No se pudo cargar Sesiones & Rutas:', error.message, '\n');
         }
 
         // ========================================
         // TEST 10: NAVEGAR A UPLOAD
         // ========================================
-        console.log('📤 TEST 10: Navegando a Upload...');
+        logger.info('📤 TEST 10: Navegando a Upload...');
         
         try {
             await page.goto(`${FRONTEND_URL}/upload`, { waitUntil: 'networkidle' });
             await page.waitForTimeout(2000);
             await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '10-upload.png') });
-            console.log('   ✅ Página de Upload cargada');
-            console.log('   📸 Screenshot: 10-upload.png\n');
+            logger.info('   ✅ Página de Upload cargada');
+            logger.info('   📸 Screenshot: 10-upload.png\n');
         } catch (error) {
-            console.log('   ⚠️  No se pudo acceder a Upload:', error.message, '\n');
+            logger.info('   ⚠️  No se pudo acceder a Upload:', error.message, '\n');
         }
         
         // ========================================
         // TEST 11: EXPORTACIÓN PDF
         // ========================================
-        console.log('📄 TEST 11: Probando exportación PDF...');
+        logger.info('📄 TEST 11: Probando exportación PDF...');
         
         try {
             const exportButton = await page.$('button:has-text("PDF"), button:has-text("Exportar"), [class*="export"]');
@@ -277,22 +278,22 @@ async function testCompleto() {
                 
                 try {
                     const download = await downloadPromise;
-                    console.log('   ✅ PDF descargado:', download.suggestedFilename());
-                    console.log('');
+                    logger.info('   ✅ PDF descargado:', download.suggestedFilename());
+                    logger.info('');
                 } catch (error) {
-                    console.log('   ⚠️  Botón clickeado pero no se detectó descarga\n');
+                    logger.info('   ⚠️  Botón clickeado pero no se detectó descarga\n');
                 }
             } else {
-                console.log('   ℹ️  No se encontró botón de exportación PDF\n');
+                logger.info('   ℹ️  No se encontró botón de exportación PDF\n');
             }
         } catch (error) {
-            console.log('   ⚠️  Error probando exportación:', error.message, '\n');
+            logger.info('   ⚠️  Error probando exportación:', error.message, '\n');
         }
         
         // ========================================
         // TEST 12: ENDPOINTS API
         // ========================================
-        console.log('🔌 TEST 12: Verificando endpoints API...');
+        logger.info('🔌 TEST 12: Verificando endpoints API...');
         
         const authToken = await page.evaluate(() => {
             const legacy = localStorage.getItem('auth_token');
@@ -330,47 +331,47 @@ async function testCompleto() {
                     }, [`${BACKEND_URL}${endpoint}`, authToken]);
                     
                     if (response.ok) {
-                        console.log(`   ✅ ${endpoint}: ${response.status}`);
+                        logger.info(`   ✅ ${endpoint}: ${response.status}`);
                         if (endpoint.includes('operational-keys')) {
-                            console.log(`      Claves totales: ${response.data.totalClaves || 0}`);
+                            logger.info(`      Claves totales: ${response.data.totalClaves || 0}`);
                         }
                     } else {
-                        console.log(`   ⚠️  ${endpoint}: ${response.status}`);
+                        logger.info(`   ⚠️  ${endpoint}: ${response.status}`);
                     }
                 } catch (error) {
-                    console.log(`   ❌ ${endpoint}: Error - ${error.message}`);
+                    logger.info(`   ❌ ${endpoint}: Error - ${error.message}`);
                 }
             }
-            console.log('');
+            logger.info('');
         } else {
-            console.log('   ⚠️  No hay token de autenticación disponible\n');
+            logger.info('   ⚠️  No hay token de autenticación disponible\n');
         }
         
         // ========================================
         // TEST 13: SCREENSHOT FINAL
         // ========================================
-        console.log('📸 TEST 13: Capturando estado final...');
+        logger.info('📸 TEST 13: Capturando estado final...');
         
         await page.screenshot({ 
             path: path.join(SCREENSHOTS_DIR, '10-dashboard-final.png'),
             fullPage: true 
         });
-        console.log('   ✅ Screenshot final capturado');
-        console.log('   📸 Screenshot: 10-dashboard-final.png (página completa)\n');
+        logger.info('   ✅ Screenshot final capturado');
+        logger.info('   📸 Screenshot: 10-dashboard-final.png (página completa)\n');
         
     } catch (error) {
-        console.error('❌ Error durante las pruebas:', error);
+        logger.error('❌ Error durante las pruebas:', error);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'ERROR.png') });
     } finally {
-        console.log('='.repeat(70));
-        console.log('🏁 PRUEBAS COMPLETADAS');
-        console.log('='.repeat(70));
-        console.log(`\n📁 Screenshots guardados en: ${SCREENSHOTS_DIR}\n`);
+        logger.info('='.repeat(70));
+        logger.info('🏁 PRUEBAS COMPLETADAS');
+        logger.info('='.repeat(70));
+        logger.info(`\n📁 Screenshots guardados en: ${SCREENSHOTS_DIR}\n`);
         
         await browser.close();
     }
 }
 
 // Ejecutar pruebas
-testCompleto().catch(console.error);
+testCompleto().catch((e) => logger.error(e));
 

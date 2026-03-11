@@ -1,8 +1,8 @@
+const { logger } = require('./utils/logger');
 const fetch = require('node-fetch');
-
 async function testEndpoint() {
     try {
-        console.log('🧪 Probando endpoint del dashboard...');
+        logger.info('🧪 Probando endpoint del dashboard...');
         
         // Esperar un momento para que el servidor se inicie
         await new Promise(resolve => setTimeout(resolve, 3000));
@@ -11,24 +11,24 @@ async function testEndpoint() {
         
         if (response.ok) {
             const data = await response.json();
-            console.log('✅ Endpoint del dashboard responde correctamente');
-            console.log('📊 Datos recibidos:', Object.keys(data).length, 'propiedades');
+            logger.info('✅ Endpoint del dashboard responde correctamente');
+            logger.info('📊 Datos recibidos:', Object.keys(data).length, 'propiedades');
             
             if (data.kpiData) {
-                console.log('📈 Datos del KPI en el dashboard:');
-                console.log('  - Velocidad máxima:', data.kpiData.maxVelocidadAlcanzada, 'km/h');
-                console.log('  - Velocidad promedio:', data.kpiData.velocidadPromedio, 'km/h');
-                console.log('  - Distancia:', data.kpiData.distanciaRecorrida, 'km');
-                console.log('  - Tiempo fuera de parque:', data.kpiData.tiempoFueraParque, 'minutos');
-                console.log('  - Eventos críticos:', data.kpiData.eventosCriticos);
-                console.log('  - Total puntos GPS:', data.kpiData.totalPuntosGPS);
+                logger.info('📈 Datos del KPI en el dashboard:');
+                logger.info('  - Velocidad máxima:', data.kpiData.maxVelocidadAlcanzada, 'km/h');
+                logger.info('  - Velocidad promedio:', data.kpiData.velocidadPromedio, 'km/h');
+                logger.info('  - Distancia:', data.kpiData.distanciaRecorrida, 'km');
+                logger.info('  - Tiempo fuera de parque:', data.kpiData.tiempoFueraParque, 'minutos');
+                logger.info('  - Eventos críticos:', data.kpiData.eventosCriticos);
+                logger.info('  - Total puntos GPS:', data.kpiData.totalPuntosGPS);
             }
         } else {
-            console.error('❌ Error en endpoint del dashboard:', response.status, response.statusText);
+            logger.error('❌ Error en endpoint del dashboard:', response.status, response.statusText);
         }
         
     } catch (error) {
-        console.error('💥 Error probando endpoint:', error.message);
+        logger.error('💥 Error probando endpoint:', error.message);
     }
 }
 

@@ -5,40 +5,41 @@
 import { eventDetectorV2 } from '../../backend/src/services/eventDetectorV2';
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function main() {
-    console.log('╔════════════════════════════════════════════════════════════════════════════╗');
-    console.log('║              🧪 TEST DETECTOR V2 - SESIÓN INESTABLE                        ║');
-    console.log('╚════════════════════════════════════════════════════════════════════════════╝\n');
+    logger.info('╔════════════════════════════════════════════════════════════════════════════╗');
+    logger.info('║              🧪 TEST DETECTOR V2 - SESIÓN INESTABLE                        ║');
+    logger.info('╚════════════════════════════════════════════════════════════════════════════╝\n');
     
     // Mejor candidata con más eventos
     const sessionId = '6a64b156-5c18-46b8-be49-1165122310a2';
     
-    console.log(`📍 Sesión de prueba: ${sessionId}`);
-    console.log(`   SI mínimo: 11%`);
-    console.log(`   Mediciones inestables: 476`);
-    console.log(`   └─ Graves (SI<0.20): 6`);
-    console.log(`   └─ Moderadas (0.20-0.35): 51`);
-    console.log(`   └─ Leves (0.35-0.50): 419\n`);
+    logger.info(`📍 Sesión de prueba: ${sessionId}`);
+    logger.info(`   SI mínimo: 11%`);
+    logger.info(`   Mediciones inestables: 476`);
+    logger.info(`   └─ Graves (SI<0.20): 6`);
+    logger.info(`   └─ Moderadas (0.20-0.35): 51`);
+    logger.info(`   └─ Leves (0.35-0.50): 419\n`);
     
     try {
         // Detectar eventos
-        console.log('🔍 Detectando eventos con sistema V2...\n');
+        logger.info('🔍 Detectando eventos con sistema V2...\n');
         const eventos = await eventDetectorV2.detectarEventosSesionV2(sessionId);
         
-        console.log('╔════════════════════════════════════════════════════════════════════════════╗');
-        console.log('║                           📊 RESULTADOS                                    ║');
-        console.log('╚════════════════════════════════════════════════════════════════════════════╝\n');
+        logger.info('╔════════════════════════════════════════════════════════════════════════════╗');
+        logger.info('║                           📊 RESULTADOS                                    ║');
+        logger.info('╚════════════════════════════════════════════════════════════════════════════╝\n');
         
-        console.log(`✅ Total eventos detectados: ${eventos.length}\n`);
+        logger.info(`✅ Total eventos detectados: ${eventos.length}\n`);
         
         if (eventos.length === 0) {
-            console.log('⚠️  No se detectaron eventos.');
-            console.log('   Posibles causas:');
-            console.log('   1. Ventana temporal no captura mediciones inestables');
-            console.log('   2. Mediciones inestables no cumplen criterios de tipo');
-            console.log('   3. Eventos filtrados por falta de GPS\n');
+            logger.info('⚠️  No se detectaron eventos.');
+            logger.info('   Posibles causas:');
+            logger.info('   1. Ventana temporal no captura mediciones inestables');
+            logger.info('   2. Mediciones inestables no cumplen criterios de tipo');
+            logger.info('   3. Eventos filtrados por falta de GPS\n');
             await prisma.$disconnect();
             return;
         }
@@ -49,10 +50,10 @@ async function main() {
             return acc;
         }, {});
         
-        console.log('📊 Por TIPO:');
+        logger.info('📊 Por TIPO:');
         Object.entries(porTipo).forEach(([tipo, count]) => {
             const porcentaje = ((count as number) / eventos.length * 100).toFixed(1);
-            console.log(`   ${tipo.padEnd(35, ' ')} ${String(count).padStart(5, ' ')} (${porcentaje}%)`);
+            logger.info(`   ${tipo.padEnd(35, ' ')} ${String(count).padStart(5, ' ')} (${porcentaje}%)`);
         });
         
         // Por severidad
@@ -61,31 +62,31 @@ async function main() {
             return acc;
         }, {});
         
-        console.log('\n📊 Por SEVERIDAD (basada en SI):');
+        logger.info('\n📊 Por SEVERIDAD (basada en SI):');
         Object.entries(porSeveridad).forEach(([sev, count]) => {
             const porcentaje = ((count as number) / eventos.length * 100).toFixed(1);
             const emoji = sev === 'GRAVE' ? '🔴' : sev === 'MODERADA' ? '🟠' : '🟡';
-            console.log(`   ${emoji} ${sev.padEnd(10, ' ')} ${String(count).padStart(5, ' ')} (${porcentaje}%)`);
+            logger.info(`   ${emoji} ${sev.padEnd(10, ' ')} ${String(count).padStart(5, ' ')} (${porcentaje}%)`);
         });
         
         // Análisis de SI
-        console.log('\n📈 Distribución de SI en eventos:');
+        logger.info('\n📈 Distribución de SI en eventos:');
         const siValues = eventos.map(e => e.si).sort((a, b) => a - b);
-        console.log(`   Mínimo:  ${(siValues[0] * 100).toFixed(1)}%`);
-        console.log(`   Máximo:  ${(siValues[siValues.length - 1] * 100).toFixed(1)}%`);
-        console.log(`   Promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length * 100).toFixed(1)}%`);
+        logger.info(`   Mínimo:  ${(siValues[0] * 100).toFixed(1)}%`);
+        logger.info(`   Máximo:  ${(siValues[siValues.length - 1] * 100).toFixed(1)}%`);
+        logger.info(`   Promedio: ${(siValues.reduce((a, b) => a + b, 0) / siValues.length * 100).toFixed(1)}%`);
         
         // Mostrar ejemplos de cada tipo
-        console.log('\n╔════════════════════════════════════════════════════════════════════════════╗');
-        console.log('║                         📋 EJEMPLOS DE EVENTOS                             ║');
-        console.log('╚════════════════════════════════════════════════════════════════════════════╝\n');
+        logger.info('\n╔════════════════════════════════════════════════════════════════════════════╗');
+        logger.info('║                         📋 EJEMPLOS DE EVENTOS                             ║');
+        logger.info('╚════════════════════════════════════════════════════════════════════════════╝\n');
         
         const tiposUnicos = [...new Set(eventos.map(e => e.tipo))];
         
         for (const tipo of tiposUnicos) {
             const ejemplosTipo = eventos.filter(e => e.tipo === tipo);
-            console.log(`\n🎯 ${tipo} (${ejemplosTipo.length} eventos):`);
-            console.log('─'.repeat(80));
+            logger.info(`\n🎯 ${tipo} (${ejemplosTipo.length} eventos):`);
+            logger.info('─'.repeat(80));
             
             // Mostrar 3 ejemplos: 1 de cada severidad si hay
             const ejemploPorSeveridad = new Map();
@@ -97,29 +98,29 @@ async function main() {
             let idx = 1;
             ejemploPorSeveridad.forEach((e, sev) => {
                 const emoji = sev === 'GRAVE' ? '🔴' : sev === 'MODERADA' ? '🟠' : '🟡';
-                console.log(`\n${idx}. ${emoji} ${e.severidad}`);
-                console.log(`   ${e.descripcion}`);
-                console.log(`   Timestamp: ${e.timestamp.toISOString()}`);
-                console.log(`   GPS: ${e.lat ? `${e.lat.toFixed(6)}, ${e.lon?.toFixed(6)}` : '❌ Sin GPS'}`);
-                if (e.speed) console.log(`   Velocidad: ${e.speed.toFixed(1)} km/h`);
+                logger.info(`\n${idx}. ${emoji} ${e.severidad}`);
+                logger.info(`   ${e.descripcion}`);
+                logger.info(`   Timestamp: ${e.timestamp.toISOString()}`);
+                logger.info(`   GPS: ${e.lat ? `${e.lat.toFixed(6)}, ${e.lon?.toFixed(6)}` : '❌ Sin GPS'}`);
+                if (e.speed) logger.info(`   Velocidad: ${e.speed.toFixed(1)} km/h`);
                 idx++;
             });
         }
         
         // Preguntar si guardar
-        console.log('\n╔════════════════════════════════════════════════════════════════════════════╗');
-        console.log('║                          💾 GUARDAR EN BD                                  ║');
-        console.log('╚════════════════════════════════════════════════════════════════════════════╝\n');
+        logger.info('\n╔════════════════════════════════════════════════════════════════════════════╗');
+        logger.info('║                          💾 GUARDAR EN BD                                  ║');
+        logger.info('╚════════════════════════════════════════════════════════════════════════════╝\n');
         
-        console.log(`📊 Se detectaron ${eventos.length} eventos.`);
-        console.log(`   Por tipo:`, porTipo);
-        console.log(`   Por severidad:`, porSeveridad);
-        console.log(`\n💡 Para guardar en BD, ejecutar:`);
-        console.log(`   const guardados = await eventDetectorV2.guardarEventosV2(eventos);`);
+        logger.info(`📊 Se detectaron ${eventos.length} eventos.`);
+        logger.info(`   Por tipo:`, porTipo);
+        logger.info(`   Por severidad:`, porSeveridad);
+        logger.info(`\n💡 Para guardar en BD, ejecutar:`);
+        logger.info(`   const guardados = await eventDetectorV2.guardarEventosV2(eventos);`);
         
     } catch (error: any) {
-        console.error('\n❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('\n❌ Error:', error.message);
+        logger.error(error.stack);
     } finally {
         await prisma.$disconnect();
     }

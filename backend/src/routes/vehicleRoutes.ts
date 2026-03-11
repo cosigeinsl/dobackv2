@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { VehicleController } from '../controllers/VehicleController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const vehicleController = new VehicleController();
@@ -10,6 +11,7 @@ router.get('/status/:id', vehicleController.getVehicleStatus);
 
 // Rutas protegidas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Rutas de vehículos
 router.get('/', vehicleController.getVehicles);

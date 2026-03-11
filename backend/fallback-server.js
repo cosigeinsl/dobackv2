@@ -1,8 +1,8 @@
+const { logger } = require('./scripts/utils/logger');
 const http = require('http');
-
 // Crear servidor súper simple
 http.createServer((req, res) => {
-  console.log(`[${new Date().toISOString()}] Recibida solicitud: ${req.method} ${req.url}`);
+  logger.info(`[${new Date().toISOString()}] Recibida solicitud: ${req.method} ${req.url}`);
   
   // Respuesta simple para todas las rutas
   res.writeHead(200, {'Content-Type': 'text/html'});
@@ -17,5 +17,5 @@ http.createServer((req, res) => {
     </html>
   `);
 }).listen(8080, '0.0.0.0', () => {
-  console.log('Servidor de emergencia ejecutándose en http://localhost:8080');
+  logger.info('Servidor de emergencia ejecutándose en http://localhost:8080');
 }); 

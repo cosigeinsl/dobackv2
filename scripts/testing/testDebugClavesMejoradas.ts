@@ -12,6 +12,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 // Rutas relativas desde el directorio backend
 const BACKEND_DIR = path.join(__dirname, '../../backend');
 const ARCHIVOS_DIR = path.join(BACKEND_DIR, 'data/datosDoback/CMadrid/doback028');
@@ -211,8 +213,8 @@ function calcularClavesOperativasMejoradas(
 }
 
 async function main() {
-    console.log('🔍 TEST: Validación de mejoras en cálculo de claves operativas\n');
-    console.log('='.repeat(80));
+    logger.info('🔍 TEST: Validación de mejoras en cálculo de claves operativas\n');
+    logger.info('='.repeat(80));
 
     try {
         // Leer archivos desde subcarpetas
@@ -221,16 +223,16 @@ async function main() {
         const rotFile = path.join(ROT_DIR, 'ROTATIVO_DOBACK028_20251204.txt');
 
         if (!fs.existsSync(gpsFile) || !fs.existsSync(estFile) || !fs.existsSync(rotFile)) {
-            console.error('❌ Archivos no encontrados en:', ARCHIVOS_DIR);
+            logger.error('❌ Archivos no encontrados en:', ARCHIVOS_DIR);
             process.exit(1);
         }
 
-        console.log('📁 Leyendo archivos...');
+        logger.info('📁 Leyendo archivos...');
         const gpsBuffer = fs.readFileSync(gpsFile);
         const estBuffer = fs.readFileSync(estFile);
         const rotBuffer = fs.readFileSync(rotFile);
 
-        console.log('📊 Parseando archivos...');
+        logger.info('📊 Parseando archivos...');
         const gpsResult = parseGPSRobust(gpsBuffer, FECHA_BASE);
         const estResult = parseEstabilidadRobust(estBuffer, FECHA_BASE);
         const rotResult = parseRotativoRobust(rotBuffer, FECHA_BASE);
@@ -238,16 +240,16 @@ async function main() {
         const gpsPuntos = gpsResult.puntos || [];
         const rotMediciones = rotResult.mediciones || [];
 
-        console.log(`✅ GPS: ${gpsPuntos.length} puntos`);
-        console.log(`✅ Rotativo: ${rotMediciones.length} mediciones\n`);
+        logger.info(`✅ GPS: ${gpsPuntos.length} puntos`);
+        logger.info(`✅ Rotativo: ${rotMediciones.length} mediciones\n`);
 
-        console.log('🔑 Calculando claves operativas (versión mejorada)...\n');
+        logger.info('🔑 Calculando claves operativas (versión mejorada)...\n');
         const resultado = calcularClavesOperativasMejoradas(gpsPuntos, rotMediciones);
 
-        console.log('='.repeat(80));
-        console.log('RESULTADOS MEJORADOS');
-        console.log('='.repeat(80));
-        console.log(`\n📊 Distribución de Claves:\n`);
+        logger.info('='.repeat(80));
+        logger.info('RESULTADOS MEJORADOS');
+        logger.info('='.repeat(80));
+        logger.info(`\n📊 Distribución de Claves:\n`);
 
         const totalMinutos = Math.round(resultado.tiempoTotal / 60);
         for (const [clave, datos] of Object.entries(resultado.distribucion)) {
@@ -256,36 +258,36 @@ async function main() {
             const porcentaje = resultado.tiempoTotal > 0 ? (datos.duracionTotal / resultado.tiempoTotal * 100).toFixed(1) : '0.0';
             const nombre = ['TALLER', 'PARQUE', 'EMERGENCIA', 'INCENDIO', 'REGRESO'][Number(clave)] || 'DESCONOCIDA';
             
-            console.log(`Clave ${clave} - ${nombre}:`);
-            console.log(`  Segmentos: ${datos.cantidad}`);
-            console.log(`  Duración: ${minutos}m ${segundos}s (${porcentaje}%)`);
-            console.log();
+            logger.info(`Clave ${clave} - ${nombre}:`);
+            logger.info(`  Segmentos: ${datos.cantidad}`);
+            logger.info(`  Duración: ${minutos}m ${segundos}s (${porcentaje}%)`);
+            logger.info('');
         }
 
-        console.log(`\n⏱️  Tiempo total: ${totalMinutos} minutos`);
-        console.log(`📋 Total segmentos: ${resultado.segmentos.length}\n`);
+        logger.info(`\n⏱️  Tiempo total: ${totalMinutos} minutos`);
+        logger.info(`📋 Total segmentos: ${resultado.segmentos.length}\n`);
 
-        console.log('='.repeat(80));
-        console.log('SEGMENTOS DETECTADOS (primeros 20)');
-        console.log('='.repeat(80));
-        console.log();
+        logger.info('='.repeat(80));
+        logger.info('SEGMENTOS DETECTADOS (primeros 20)');
+        logger.info('='.repeat(80));
+        logger.info('');
 
         for (const seg of resultado.segmentos.slice(0, 20)) {
             const inicio = seg.startTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const fin = seg.endTime.toLocaleTimeString('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
             const duracion = `${Math.floor(seg.duracionSegundos / 60)}m ${seg.duracionSegundos % 60}s`;
-            console.log(`${seg.clave} - ${seg.nombre.padEnd(12)} ${inicio} → ${fin} (${duracion})`);
+            logger.info(`${seg.clave} - ${seg.nombre.padEnd(12)} ${inicio} → ${fin} (${duracion})`);
         }
 
         if (resultado.segmentos.length > 20) {
-            console.log(`\n... y ${resultado.segmentos.length - 20} más`);
+            logger.info(`\n... y ${resultado.segmentos.length - 20} más`);
         }
 
-        console.log('\n✅ Análisis completado\n');
+        logger.info('\n✅ Análisis completado\n');
 
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('❌ Error:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     }
 }

@@ -10,6 +10,7 @@
 import { PrismaClient } from '@prisma/client';
 import * as dotenv from 'dotenv';
 import path from 'path';
+import { logger } from '../utils/logger';
 
 dotenv.config({ path: path.resolve(__dirname, '../../.env') });
 
@@ -20,8 +21,8 @@ const PERIOD_START = new Date('2025-10-01T00:00:00.000Z');
 const PERIOD_END = new Date('2025-10-31T23:59:59.999Z');
 
 async function verificarRotativoEnClave3() {
-    console.log('\n🔬 VERIFICACIÓN: ROTATIVO EN SEGMENTOS CLAVE 3');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n🔬 VERIFICACIÓN: ROTATIVO EN SEGMENTOS CLAVE 3');
+    logger.info('═══════════════════════════════════════════════════════════\n');
 
     // 1. Obtener sesiones
     const sessions = await prisma.session.findMany({
@@ -36,10 +37,10 @@ async function verificarRotativoEnClave3() {
     });
 
     const sessionIds = sessions.map(s => s.id);
-    console.log(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
+    logger.info(`📊 Sesiones encontradas: ${sessionIds.length}\n`);
 
     if (sessionIds.length === 0) {
-        console.log('❌ No se encontraron sesiones');
+        logger.warn('❌ No se encontraron sesiones');
         return;
     }
 
@@ -54,7 +55,7 @@ async function verificarRotativoEnClave3() {
         LIMIT 50
     `;
 
-    console.log(`📊 Segmentos Clave 3 encontrados: ${segmentosClave3.length}\n`);
+    logger.info(`📊 Segmentos Clave 3 encontrados: ${segmentosClave3.length}\n`);
 
     let totalDuracion = 0;
     let duracionConRotativoON = 0;
@@ -107,17 +108,16 @@ async function verificarRotativoEnClave3() {
         }
     }
 
-    console.log('📊 RESULTADOS:');
-    console.log(`   Total duración Clave 3: ${formatearTiempo(totalDuracion)}`);
-    console.log(`   Con rotativo ON: ${formatearTiempo(duracionConRotativoON)} (${((duracionConRotativoON / totalDuracion) * 100).toFixed(2)}%)`);
-    console.log(`   Con rotativo OFF: ${formatearTiempo(duracionConRotativoOFF)} (${((duracionConRotativoOFF / totalDuracion) * 100).toFixed(2)}%)`);
-    console.log(`   Segmentos con rotativo OFF: ${segmentosConRotativoOFF} de ${segmentosClave3.length}`);
-    console.log('');
+    logger.info('📊 RESULTADOS:');
+    logger.info(`   Total duración Clave 3: ${formatearTiempo(totalDuracion)}`);
+    logger.info(`   Con rotativo ON: ${formatearTiempo(duracionConRotativoON)} (${((duracionConRotativoON / totalDuracion) * 100).toFixed(2)}%)`);
+    logger.info(`   Con rotativo OFF: ${formatearTiempo(duracionConRotativoOFF)} (${((duracionConRotativoOFF / totalDuracion) * 100).toFixed(2)}%)`);
+    logger.info(`   Segmentos con rotativo OFF: ${segmentosConRotativoOFF} de ${segmentosClave3.length}`);
 
     if (duracionConRotativoOFF > 0) {
-        console.log('⚠️ PROBLEMA DETECTADO:');
-        console.log(`   ${((duracionConRotativoOFF / totalDuracion) * 100).toFixed(2)}% de los segmentos Clave 3 tienen rotativo OFF`);
-        console.log('   Esto explica la discrepancia entre segmentos (63.15%) y muestras (41.54%)');
+        logger.warn('⚠️ PROBLEMA DETECTADO:');
+        logger.warn(`   ${((duracionConRotativoOFF / totalDuracion) * 100).toFixed(2)}% de los segmentos Clave 3 tienen rotativo OFF`);
+        logger.warn('   Esto explica la discrepancia entre segmentos (63.15%) y muestras (41.54%)');
     }
 }
 
@@ -143,9 +143,9 @@ async function main() {
     try {
         await verificarRotativoEnClave3();
     } catch (error) {
-        console.error('\n❌ Error:', error);
+        logger.error('\n❌ Error:', error);
         if (error instanceof Error) {
-            console.error('Stack:', error.stack);
+            logger.error('Stack:', error.stack);
         }
     } finally {
         await prisma.$disconnect();

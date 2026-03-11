@@ -94,7 +94,7 @@ router.get('/static-image', authenticate, requireOrg, async (req, res) => {
  * POST /api/map/static-route
  * Genera una imagen estática de mapa con ruta
  */
-router.post('/static-route', authenticate, async (req, res) => {
+router.post('/static-route', authenticate, requireOrg, async (req, res) => {
     try {
         const {
             routePoints,

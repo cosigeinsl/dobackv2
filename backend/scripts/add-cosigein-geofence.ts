@@ -5,8 +5,8 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 // Datos de la geofence de Cosigein
 const cosigeinGeofence = {
     externalId: "cosigein",
@@ -40,7 +40,7 @@ const cosigeinGeofence = {
 
 async function main() {
     try {
-        console.log('🗺️ Añadiendo geofence de Cosigein...');
+        logger.info('🗺️ Añadiendo geofence de Cosigein...');
 
         // Obtener o crear la organización de Bomberos Madrid
         let organization = await prisma.organization.findFirst({
@@ -54,7 +54,7 @@ async function main() {
         });
 
         if (!organization) {
-            console.log('📝 Organización no encontrada, creando Bomberos Madrid...');
+            logger.info('📝 Organización no encontrada, creando Bomberos Madrid...');
             const apiKey = `bmad_${Date.now()}_${Math.random().toString(36).substring(7)}`;
             organization = await prisma.organization.create({
                 data: {
@@ -62,9 +62,9 @@ async function main() {
                     apiKey: apiKey
                 }
             });
-            console.log(`✅ Organización creada: ${organization.id}`);
+            logger.info(`✅ Organización creada: ${organization.id}`);
         } else {
-            console.log(`✅ Organización encontrada: ${organization.name} (${organization.id})`);
+            logger.info(`✅ Organización encontrada: ${organization.name} (${organization.id})`);
         }
 
         // Verificar si ya existe una geofence con el mismo externalId
@@ -76,10 +76,10 @@ async function main() {
         });
 
         if (existingGeofence) {
-            console.log(`⚠️ Ya existe una geofence con externalId "${cosigeinGeofence.externalId}"`);
-            console.log(`   ID: ${existingGeofence.id}`);
-            console.log(`   Nombre: ${existingGeofence.name}`);
-            console.log(`   Eliminando la existente para reemplazarla...`);
+            logger.info(`⚠️ Ya existe una geofence con externalId "${cosigeinGeofence.externalId}"`);
+            logger.info(`   ID: ${existingGeofence.id}`);
+            logger.info(`   Nombre: ${existingGeofence.name}`);
+            logger.info(`   Eliminando la existente para reemplazarla...`);
             
             // Eliminar eventos relacionados
             await prisma.geofenceEvent.deleteMany({
@@ -96,7 +96,7 @@ async function main() {
                 where: { id: existingGeofence.id }
             });
 
-            console.log('🗑️ Geofence existente eliminada');
+            logger.info('🗑️ Geofence existente eliminada');
         }
 
         // Crear la geofence directamente con Prisma
@@ -107,22 +107,22 @@ async function main() {
             }
         });
 
-        console.log(`✅ Geofence creada exitosamente:`);
-        console.log(`   ID: ${geofence.id}`);
-        console.log(`   Nombre: ${geofence.name}`);
-        console.log(`   External ID: ${geofence.externalId}`);
-        console.log(`   Tipo: ${geofence.type}`);
-        console.log(`   Tag: ${geofence.tag}`);
-        console.log(`   Habilitada: ${geofence.enabled}`);
-        console.log(`   En vivo: ${geofence.live}`);
-        console.log(`\n🎉 ¡Geofence de Cosigein añadida correctamente!`);
+        logger.info(`✅ Geofence creada exitosamente:`);
+        logger.info(`   ID: ${geofence.id}`);
+        logger.info(`   Nombre: ${geofence.name}`);
+        logger.info(`   External ID: ${geofence.externalId}`);
+        logger.info(`   Tipo: ${geofence.type}`);
+        logger.info(`   Tag: ${geofence.tag}`);
+        logger.info(`   Habilitada: ${geofence.enabled}`);
+        logger.info(`   En vivo: ${geofence.live}`);
+        logger.info(`\n🎉 ¡Geofence de Cosigein añadida correctamente!`);
 
     } catch (error) {
-        console.error('❌ Error añadiendo geofence:', error);
+        logger.error('❌ Error añadiendo geofence:', error);
         if (error instanceof Error) {
-            console.error(`   Mensaje: ${error.message}`);
+            logger.error(`   Mensaje: ${error.message}`);
             if (error.stack) {
-                console.error(`   Stack: ${error.stack}`);
+                logger.error(`   Stack: ${error.stack}`);
             }
         }
         process.exit(1);

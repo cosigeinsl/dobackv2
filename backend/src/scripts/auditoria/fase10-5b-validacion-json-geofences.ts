@@ -9,7 +9,7 @@ import { readFileSync, existsSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { writeFileSync, mkdirSync } from 'fs';
-import { logger } from '../../utils/logger.js';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -560,7 +560,7 @@ function validateGeofencesJson(jsonPath: string): ValidationReport {
  */
 async function main() {
     try {
-        console.log('🔍 Iniciando validación FASE 10.5b...');
+        logger.info('🔍 Iniciando validación FASE 10.5b...');
 
         // Buscar JSON en posibles ubicaciones
         const candidatePaths = [
@@ -579,14 +579,14 @@ async function main() {
         }
 
         if (!jsonPath) {
-            console.error('❌ No se encontró el JSON de geofences report en ninguna ubicación candidata');
-            console.log('Ubicaciones buscadas:');
-            candidatePaths.forEach(p => console.log(`  - ${p}`));
-            console.log('\n💡 Ejecuta primero: npx ts-node scripts/analisis/generar-reporte-geocercas-rotativo-gps.ts');
+            logger.error('❌ No se encontró el JSON de geofences report en ninguna ubicación candidata');
+            logger.info('Ubicaciones buscadas:');
+            candidatePaths.forEach(p => logger.info(`  - ${p}`));
+            logger.info('\n💡 Ejecuta primero: npx ts-node scripts/analisis/generar-reporte-geocercas-rotativo-gps.ts');
             process.exit(1);
         }
 
-        console.log(`📄 JSON encontrado: ${jsonPath}`);
+        logger.info(`📄 JSON encontrado: ${jsonPath}`);
 
         const report = validateGeofencesJson(jsonPath);
 
@@ -599,7 +599,7 @@ async function main() {
         const mdReportPath = join(reportDir, `VALIDACION_FASE10_5B_${reportDate}.md`);
 
         writeFileSync(jsonReportPath, JSON.stringify(report, null, 2), 'utf-8');
-        console.log(`✅ Reporte JSON guardado: ${jsonReportPath}`);
+        logger.info(`✅ Reporte JSON guardado: ${jsonReportPath}`);
 
         // Generar reporte Markdown
         let mdContent = `# 🔍 VALIDACIÓN FASE 10.5b - JSON GEOFENCES REPORT\n\n`;
@@ -661,22 +661,22 @@ async function main() {
         }
 
         writeFileSync(mdReportPath, mdContent, 'utf-8');
-        console.log(`✅ Reporte Markdown guardado: ${mdReportPath}`);
+        logger.info(`✅ Reporte Markdown guardado: ${mdReportPath}`);
 
-        console.log('\n📊 RESUMEN:');
-        console.log(`✅ Pasadas: ${report.passed}`);
-        console.log(`❌ Fallidas: ${report.failed}`);
-        console.log(`⚠️ Advertencias: ${report.warnings}`);
+        logger.info('\n📊 RESUMEN:');
+        logger.info(`✅ Pasadas: ${report.passed}`);
+        logger.info(`❌ Fallidas: ${report.failed}`);
+        logger.warn(`⚠️ Advertencias: ${report.warnings}`);
 
         if (report.failed > 0) {
-            console.log('\n❌ Hay validaciones fallidas. Revisa el reporte para más detalles.');
+            logger.error('\n❌ Hay validaciones fallidas. Revisa el reporte para más detalles.');
             process.exit(1);
         } else {
-            console.log('\n✅ Todas las validaciones pasaron correctamente.');
+            logger.info('\n✅ Todas las validaciones pasaron correctamente.');
         }
 
     } catch (error) {
-        console.error('❌ Error en validación:', error);
+        logger.error('❌ Error en validación:', error);
         process.exit(1);
     }
 }
@@ -686,7 +686,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('fase10-5b-validacion-json-geofences.ts');
 
 if (isMainModule || process.argv[1]?.includes('fase10-5b-validacion-json-geofences')) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { validateGeofencesJson };

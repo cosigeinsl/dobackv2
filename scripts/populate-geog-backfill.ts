@@ -7,16 +7,17 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 async function backfillGeog() {
-    console.log('\n🔄 Iniciando backfill de geog...\n');
+    logger.info('\n🔄 Iniciando backfill de geog...\n');
 
     try {
         // =======================
         // 1. GPS MEASUREMENTS
         // =======================
-        console.log('📍 Poblando geog en GpsMeasurement...');
+        logger.info('📍 Poblando geog en GpsMeasurement...');
         
         const gpsResult = await prisma.$executeRaw`
             UPDATE "GpsMeasurement"
@@ -28,7 +29,7 @@ async function backfillGeog() {
               AND longitude BETWEEN -180 AND 180
         `;
 
-        console.log(`   ✅ ${gpsResult} registros GPS actualizados`);
+        logger.info(`   ✅ ${gpsResult} registros GPS actualizados`);
 
         // Verificar resultado
         const gpsStats = await prisma.$queryRaw<Array<{
@@ -43,15 +44,15 @@ async function backfillGeog() {
             FROM "GpsMeasurement"
         `;
 
-        console.log(`   📊 Estadísticas GPS:`);
-        console.log(`      Total: ${gpsStats[0].total}`);
-        console.log(`      Con geog: ${gpsStats[0].con_geog} (${((Number(gpsStats[0].con_geog) / Number(gpsStats[0].total)) * 100).toFixed(2)}%)`);
-        console.log(`      Sin geog: ${gpsStats[0].sin_geog} (${((Number(gpsStats[0].sin_geog) / Number(gpsStats[0].total)) * 100).toFixed(2)}%)`);
+        logger.info(`   📊 Estadísticas GPS:`);
+        logger.info(`      Total: ${gpsStats[0].total}`);
+        logger.info(`      Con geog: ${gpsStats[0].con_geog} (${((Number(gpsStats[0].con_geog) / Number(gpsStats[0].total)) * 100).toFixed(2)}%)`);
+        logger.info(`      Sin geog: ${gpsStats[0].sin_geog} (${((Number(gpsStats[0].sin_geog) / Number(gpsStats[0].total)) * 100).toFixed(2)}%)`);
 
         // =======================
         // 2. STABILITY EVENTS
         // =======================
-        console.log('\n📊 Poblando geog en stability_events...');
+        logger.info('\n📊 Poblando geog en stability_events...');
         
         const eventsResult = await prisma.$executeRaw`
             UPDATE stability_events
@@ -65,7 +66,7 @@ async function backfillGeog() {
               AND lon BETWEEN -180 AND 180
         `;
 
-        console.log(`   ✅ ${eventsResult} eventos actualizados`);
+        logger.info(`   ✅ ${eventsResult} eventos actualizados`);
 
         // Verificar resultado
         const eventsStats = await prisma.$queryRaw<Array<{
@@ -82,20 +83,20 @@ async function backfillGeog() {
             FROM stability_events
         `;
 
-        console.log(`   📊 Estadísticas Eventos:`);
-        console.log(`      Total: ${eventsStats[0].total}`);
-        console.log(`      Con geog: ${eventsStats[0].con_geog} (${((Number(eventsStats[0].con_geog) / Number(eventsStats[0].total)) * 100).toFixed(2)}%)`);
-        console.log(`      Sin geog: ${eventsStats[0].sin_geog} (${((Number(eventsStats[0].sin_geog) / Number(eventsStats[0].total)) * 100).toFixed(2)}%)`);
-        console.log(`      Con lat/lon: ${eventsStats[0].con_lat_lon}`);
-        console.log(`      Con lat/lon pero sin geog: ${Number(eventsStats[0].con_lat_lon) - Number(eventsStats[0].con_geog)}`);
+        logger.info(`   📊 Estadísticas Eventos:`);
+        logger.info(`      Total: ${eventsStats[0].total}`);
+        logger.info(`      Con geog: ${eventsStats[0].con_geog} (${((Number(eventsStats[0].con_geog) / Number(eventsStats[0].total)) * 100).toFixed(2)}%)`);
+        logger.info(`      Sin geog: ${eventsStats[0].sin_geog} (${((Number(eventsStats[0].sin_geog) / Number(eventsStats[0].total)) * 100).toFixed(2)}%)`);
+        logger.info(`      Con lat/lon: ${eventsStats[0].con_lat_lon}`);
+        logger.info(`      Con lat/lon pero sin geog: ${Number(eventsStats[0].con_lat_lon) - Number(eventsStats[0].con_geog)}`);
 
         // =======================
         // 3. RESUMEN FINAL
         // =======================
-        console.log('\n✅ Backfill completado exitosamente\n');
+        logger.info('\n✅ Backfill completado exitosamente\n');
 
     } catch (error: any) {
-        console.error('❌ Error en backfill:', error);
+        logger.error('❌ Error en backfill:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -103,4 +104,4 @@ async function backfillGeog() {
 }
 
 // Ejecutar
-backfillGeog().catch(console.error);
+backfillGeog().catch(logger.error);

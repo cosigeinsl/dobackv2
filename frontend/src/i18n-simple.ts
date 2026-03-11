@@ -1,10 +1,11 @@
 import i18n from 'i18next';
 import Backend from 'i18next-http-backend';
 import { initReactI18next } from 'react-i18next';
+import { logger } from '@/utils/logger';
 
 // LIMPIAR COMPLETAMENTE EL LOCALSTORAGE DE IDIOMAS
 const clearAllLanguageSettings = (): void => {
-    console.log('🧹 Limpiando TODAS las configuraciones de idioma...');
+    logger.info('🧹 Limpiando TODAS las configuraciones de idioma...');
 
     // Lista de claves conocidas que pueden interferir
     const keysToRemove = [
@@ -18,7 +19,7 @@ const clearAllLanguageSettings = (): void => {
 
     keysToRemove.forEach(key => {
         if (localStorage.getItem(key)) {
-            console.log(`🗑️ Eliminando: ${key} = ${localStorage.getItem(key)}`);
+            logger.info(`🗑️ Eliminando: ${key} = ${localStorage.getItem(key)}`);
             localStorage.removeItem(key);
         }
     });
@@ -28,7 +29,7 @@ const clearAllLanguageSettings = (): void => {
         if (key.toLowerCase().includes('i18n') ||
             key.toLowerCase().includes('lng') ||
             key.toLowerCase().includes('lang')) {
-            console.log(`🗑️ Eliminando clave sospechosa: ${key} = ${localStorage.getItem(key)}`);
+            logger.info(`🗑️ Eliminando clave sospechosa: ${key} = ${localStorage.getItem(key)}`);
             localStorage.removeItem(key);
         }
     });
@@ -39,25 +40,25 @@ const getLanguage = (): string => {
     // SIEMPRE limpiar primero
     clearAllLanguageSettings();
 
-    console.log('🌍 Iniciando detección de idioma...');
+    logger.info('🌍 Iniciando detección de idioma...');
 
     try {
         // Obtener información del usuario
         const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone;
         const browserLanguage = navigator.language || 'es-ES';
 
-        console.log(`🌍 Zona horaria: ${timezone}`);
-        console.log(`🌐 Idioma navegador: ${browserLanguage}`);
+        logger.info(`🌍 Zona horaria: ${timezone}`);
+        logger.info(`🌐 Idioma navegador: ${browserLanguage}`);
 
         // SOLO detectar Francia e Inglaterra específicamente
         // Todo lo demás va a español
         if (timezone === 'Europe/Paris' || browserLanguage.startsWith('fr')) {
-            console.log('🇫🇷 Usuario en Francia detectado → Francés');
+            logger.info('🇫🇷 Usuario en Francia detectado → Francés');
             return 'fr';
         }
 
         if (timezone === 'Europe/London' || browserLanguage.startsWith('en-GB')) {
-            console.log('🇬🇧 Usuario en Reino Unido detectado → Inglés');
+            logger.info('🇬🇧 Usuario en Reino Unido detectado → Inglés');
             return 'en';
         }
 
@@ -65,16 +66,16 @@ const getLanguage = (): string => {
         if (browserLanguage.startsWith('en-US') ||
             timezone.includes('America/New_York') ||
             timezone.includes('America/Los_Angeles')) {
-            console.log('🇺🇸 Usuario en Estados Unidos detectado → Inglés');
+            logger.info('🇺🇸 Usuario en Estados Unidos detectado → Inglés');
             return 'en';
         }
 
         // TODOS LOS DEMÁS CASOS → ESPAÑOL
-        console.log('🇪🇸 Usando español como predeterminado');
+        logger.info('🇪🇸 Usando español como predeterminado');
         return 'es';
 
     } catch (error) {
-        console.warn('⚠️ Error en detección, usando español:', error);
+        logger.warn('⚠️ Error en detección, usando español', { error });
         return 'es';
     }
 };
@@ -82,7 +83,7 @@ const getLanguage = (): string => {
 // Detectar idioma
 const selectedLanguage = getLanguage();
 
-console.log(`✅ Idioma seleccionado: ${selectedLanguage.toUpperCase()}`);
+logger.info(`✅ Idioma seleccionado: ${selectedLanguage.toUpperCase()}`);
 
 // Configuración de i18n MUY SIMPLE
 i18n
@@ -106,7 +107,7 @@ i18n
 // FORZAR el idioma seleccionado
 i18n.changeLanguage(selectedLanguage);
 
-console.log(`🎯 Doback Soft iniciado en: ${selectedLanguage.toUpperCase()}`);
+logger.info(`🎯 Doback Soft iniciado en: ${selectedLanguage.toUpperCase()}`);
 
 // Función para obtener el idioma actual
 export const getLang = (): string => {
@@ -115,7 +116,7 @@ export const getLang = (): string => {
 
 // Función para cambiar el idioma manualmente
 export const setLang = (lang: string): void => {
-    console.log(`🔄 Cambiando idioma manualmente a: ${lang.toUpperCase()}`);
+    logger.info(`🔄 Cambiando idioma manualmente a: ${lang.toUpperCase()}`);
     i18n.changeLanguage(lang);
     // SOLO guardar si es un cambio manual del usuario
     localStorage.setItem('dobacksoft_language', lang);
@@ -123,7 +124,7 @@ export const setLang = (lang: string): void => {
 
 // Función para FORZAR español (para debugging)
 export const forceSpanish = (): void => {
-    console.log('🇪🇸 FORZANDO ESPAÑOL');
+    logger.info('🇪🇸 FORZANDO ESPAÑOL');
     clearAllLanguageSettings();
     i18n.changeLanguage('es');
     location.reload(); // Recargar página para aplicar cambios
@@ -148,10 +149,12 @@ if (typeof window !== 'undefined') {
     (window as any).forceSpanish = forceSpanish;
     (window as any).clearAllLanguageSettings = clearAllLanguageSettings;
     (window as any).showCurrentLanguage = () => {
-        console.log(`Idioma actual: ${i18n.language}`);
-        console.log(`LocalStorage:`, Object.keys(localStorage).filter(k =>
-            k.includes('lang') || k.includes('i18n')
-        ).map(k => `${k}: ${localStorage.getItem(k)}`));
+        logger.info(`Idioma actual: ${i18n.language}`);
+        logger.info('LocalStorage', {
+            keys: Object.keys(localStorage).filter(k =>
+                k.includes('lang') || k.includes('i18n')
+            ).map(k => `${k}: ${localStorage.getItem(k)}`)
+        });
     };
 }
 

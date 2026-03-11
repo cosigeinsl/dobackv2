@@ -11,13 +11,12 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
-import { createLogger } from '../../utils/logger.js';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-const logger = createLogger('AnalisisCriticoDatos');
 
 interface CriticalIssue {
     severity: 'CRITICAL' | 'WARNING' | 'INFO';
@@ -539,7 +538,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('analisis-critico-datos.ts');
 
 if (isMainModule) {
-    main().catch(logger.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { CriticalDataAnalyzer };

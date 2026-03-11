@@ -5,6 +5,7 @@
 
 import { Prisma, PrismaClient } from '@prisma/client';
 
+const { logger } = require('./logger');
 const prisma = new PrismaClient();
 
 async function checkHotspotsData() {
@@ -13,17 +14,17 @@ async function checkHotspotsData() {
     const endDate = process.argv[4] ? new Date(process.argv[4]) : undefined;
 
     if (!organizationId) {
-        console.error('❌ Uso: npx ts-node scripts/utils/check-hotspots-data.ts <organizationId> [startDate] [endDate]');
-        console.error('   Ejemplo: npx ts-node scripts/utils/check-hotspots-data.ts a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26 2025-10-01 2026-01-15');
+        logger.error('❌ Uso: npx ts-node scripts/utils/check-hotspots-data.ts <organizationId> [startDate] [endDate]');
+        logger.error('   Ejemplo: npx ts-node scripts/utils/check-hotspots-data.ts a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26 2025-10-01 2026-01-15');
         process.exit(1);
     }
 
-    console.log('\n🔍 DIAGNÓSTICO DE EVENTOS DE ESTABILIDAD\n');
-    console.log('Parámetros:');
-    console.log(`  Organization ID: ${organizationId}`);
-    console.log(`  Start Date: ${startDate?.toISOString() || 'No especificada'}`);
-    console.log(`  End Date: ${endDate?.toISOString() || 'No especificada'}`);
-    console.log('');
+    logger.info('\n🔍 DIAGNÓSTICO DE EVENTOS DE ESTABILIDAD\n');
+    logger.info('Parámetros:');
+    logger.info(`  Organization ID: ${organizationId}`);
+    logger.info(`  Start Date: ${startDate?.toISOString() || 'No especificada'}`);
+    logger.info(`  End Date: ${endDate?.toISOString() || 'No especificada'}`);
+    logger.info('');
 
     try {
         // 1. Contar eventos totales (sin filtros de coordenadas)
@@ -37,7 +38,7 @@ async function checkHotspotsData() {
         `;
 
         const total = totalEvents && totalEvents.length > 0 ? Number(totalEvents[0].count) : 0;
-        console.log(`📊 Total de eventos (sin filtro de coordenadas): ${total}`);
+        logger.info(`📊 Total de eventos (sin filtro de coordenadas): ${total}`);
 
         // 2. Contar eventos con coordenadas válidas
         const eventsWithCoords = await prisma.$queryRaw<Array<{ count: bigint }>>`
@@ -52,11 +53,11 @@ async function checkHotspotsData() {
         `;
 
         const withCoords = eventsWithCoords && eventsWithCoords.length > 0 ? Number(eventsWithCoords[0].count) : 0;
-        console.log(`📍 Eventos con coordenadas válidas (geog IS NOT NULL y lat/lon != 0): ${withCoords}`);
+        logger.info(`📍 Eventos con coordenadas válidas (geog IS NOT NULL y lat/lon != 0): ${withCoords}`);
 
         // 3. Contar eventos sin coordenadas
         const eventsWithoutCoords = total - withCoords;
-        console.log(`❌ Eventos sin coordenadas válidas: ${eventsWithoutCoords}`);
+        logger.info(`❌ Eventos sin coordenadas válidas: ${eventsWithoutCoords}`);
 
         // 4. Mostrar rango de fechas de eventos
         const dateRange = await prisma.$queryRaw<Array<{ min_date: Date; max_date: Date }>>`
@@ -69,9 +70,9 @@ async function checkHotspotsData() {
         `;
 
         if (dateRange && dateRange.length > 0 && dateRange[0].min_date) {
-            console.log(`\n📅 Rango de fechas en la base de datos:`);
-            console.log(`   Desde: ${dateRange[0].min_date.toISOString()}`);
-            console.log(`   Hasta: ${dateRange[0].max_date.toISOString()}`);
+            logger.info(`\n📅 Rango de fechas en la base de datos:`);
+            logger.info(`   Desde: ${dateRange[0].min_date.toISOString()}`);
+            logger.info(`   Hasta: ${dateRange[0].max_date.toISOString()}`);
         }
 
         // 5. Mostrar eventos por severidad
@@ -91,9 +92,9 @@ async function checkHotspotsData() {
         `;
 
         if (eventsBySeverity && eventsBySeverity.length > 0) {
-            console.log(`\n📊 Eventos por severidad (con coordenadas):`);
+            logger.info(`\n📊 Eventos por severidad (con coordenadas):`);
             eventsBySeverity.forEach(row => {
-                console.log(`   ${row.severity}: ${Number(row.count)}`);
+                logger.info(`   ${row.severity}: ${Number(row.count)}`);
             });
         }
 
@@ -125,28 +126,28 @@ async function checkHotspotsData() {
         `;
 
         if (sampleEvents && sampleEvents.length > 0) {
-            console.log(`\n🔍 Muestra de eventos (últimos 10):`);
+            logger.info(`\n🔍 Muestra de eventos (últimos 10):`);
             sampleEvents.forEach((event, index) => {
-                console.log(`   ${index + 1}. ${event.timestamp.toISOString()} - ${event.severity || 'N/A'} - lat: ${event.lat}, lon: ${event.lon}, geog: ${event.has_geog ? 'SÍ' : 'NO'}`);
+                logger.info(`   ${index + 1}. ${event.timestamp.toISOString()} - ${event.severity || 'N/A'} - lat: ${event.lat}, lon: ${event.lon}, geog: ${event.has_geog ? 'SÍ' : 'NO'}`);
             });
         }
 
         // 7. Diagnóstico final
-        console.log(`\n✅ DIAGNÓSTICO:`);
+        logger.info(`\n✅ DIAGNÓSTICO:`);
         if (total === 0) {
-            console.log(`   ❌ No hay eventos en la base de datos para esta organización en el rango de fechas especificado`);
+            logger.info(`   ❌ No hay eventos en la base de datos para esta organización en el rango de fechas especificado`);
         } else if (withCoords === 0) {
-            console.log(`   ⚠️  Hay ${total} eventos pero NINGUNO tiene coordenadas válidas`);
-            console.log(`   💡 Los eventos necesitan tener geog IS NOT NULL y lat/lon != 0 para aparecer en puntos negros`);
+            logger.info(`   ⚠️  Hay ${total} eventos pero NINGUNO tiene coordenadas válidas`);
+            logger.info(`   💡 Los eventos necesitan tener geog IS NOT NULL y lat/lon != 0 para aparecer en puntos negros`);
         } else {
-            console.log(`   ✅ Hay ${withCoords} eventos con coordenadas válidas que deberían aparecer en puntos negros`);
+            logger.info(`   ✅ Hay ${withCoords} eventos con coordenadas válidas que deberían aparecer en puntos negros`);
             if (withCoords < total) {
-                console.log(`   ⚠️  ${eventsWithoutCoords} eventos no tienen coordenadas válidas y no aparecerán en el mapa`);
+                logger.info(`   ⚠️  ${eventsWithoutCoords} eventos no tienen coordenadas válidas y no aparecerán en el mapa`);
             }
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

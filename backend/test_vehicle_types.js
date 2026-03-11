@@ -1,14 +1,16 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function testVehicleTypes() {
-    console.log('🧪 PRUEBA: Verificación de nuevos tipos de vehículos');
-    console.log('=' .repeat(50));
+    logger.info('🧪 PRUEBA: Verificación de nuevos tipos de vehículos');
+    logger.info('=' .repeat(50));
 
     const prisma = new PrismaClient();
 
     try {
         // 1. Verificar que el cliente de Prisma reconoce los nuevos tipos
-        console.log('1️⃣ Verificando tipos de vehículos disponibles...');
+        logger.info('1️⃣ Verificando tipos de vehículos disponibles...');
         
         // Intentar acceder a los nuevos valores del enum
         const vehicleTypes = [
@@ -23,13 +25,13 @@ async function testVehicleTypes() {
             'OTHER'
         ];
 
-        console.log('   📋 Tipos de vehículos disponibles:');
+        logger.info('   📋 Tipos de vehículos disponibles:');
         vehicleTypes.forEach(type => {
-            console.log(`      ✅ ${type}`);
+            logger.info(`      ✅ ${type}`);
         });
 
         // 2. Verificar que podemos consultar vehículos sin errores
-        console.log('\n2️⃣ Probando consulta de vehículos...');
+        logger.info('\n2️⃣ Probando consulta de vehículos...');
         
         try {
             const vehicles = await prisma.vehicle.findMany({
@@ -42,26 +44,26 @@ async function testVehicleTypes() {
                 }
             });
             
-            console.log('   ✅ Consulta de vehículos exitosa');
-            console.log(`   📊 Vehículos encontrados: ${vehicles.length}`);
+            logger.info('   ✅ Consulta de vehículos exitosa');
+            logger.info(`   📊 Vehículos encontrados: ${vehicles.length}`);
             
             if (vehicles.length > 0) {
-                console.log('   📋 Tipos de vehículos en la base de datos:');
+                logger.info('   📋 Tipos de vehículos en la base de datos:');
                 vehicles.forEach(vehicle => {
-                    console.log(`      🚗 ${vehicle.name} (${vehicle.type}) - ${vehicle.licensePlate}`);
+                    logger.info(`      🚗 ${vehicle.name} (${vehicle.type}) - ${vehicle.licensePlate}`);
                 });
             }
         } catch (error) {
-            console.log('   ❌ Error en consulta de vehículos:');
-            console.log(`   📋 Error: ${error.message}`);
+            logger.info('   ❌ Error en consulta de vehículos:');
+            logger.info(`   📋 Error: ${error.message}`);
             
             if (error.message.includes('Value') && error.message.includes('not found in enum')) {
-                console.log('   🔧 El problema persiste - necesitamos regenerar el cliente de Prisma');
+                logger.info('   🔧 El problema persiste - necesitamos regenerar el cliente de Prisma');
             }
         }
 
         // 3. Verificar que podemos crear un vehículo con los nuevos tipos
-        console.log('\n3️⃣ Probando creación de vehículo con nuevo tipo...');
+        logger.info('\n3️⃣ Probando creación de vehículo con nuevo tipo...');
         
         try {
             const testVehicle = await prisma.vehicle.create({
@@ -76,25 +78,25 @@ async function testVehicleTypes() {
                 }
             });
             
-            console.log('   ✅ Vehículo creado exitosamente con tipo BRP');
-            console.log(`   📋 ID: ${testVehicle.id}`);
+            logger.info('   ✅ Vehículo creado exitosamente con tipo BRP');
+            logger.info(`   📋 ID: ${testVehicle.id}`);
             
             // Eliminar el vehículo de prueba
             await prisma.vehicle.delete({
                 where: { id: testVehicle.id }
             });
-            console.log('   🗑️ Vehículo de prueba eliminado');
+            logger.info('   🗑️ Vehículo de prueba eliminado');
             
         } catch (error) {
-            console.log('   ❌ Error creando vehículo con tipo BRP:');
-            console.log(`   📋 Error: ${error.message}`);
+            logger.info('   ❌ Error creando vehículo con tipo BRP:');
+            logger.info(`   📋 Error: ${error.message}`);
         }
 
-        console.log('\n🎉 PRUEBA COMPLETADA');
-        console.log('=' .repeat(50));
+        logger.info('\n🎉 PRUEBA COMPLETADA');
+        logger.info('=' .repeat(50));
 
     } catch (error) {
-        console.error('❌ Error general en la prueba:', error.message);
+        logger.error('❌ Error general en la prueba:', error.message);
     } finally {
         await prisma.$disconnect();
     }

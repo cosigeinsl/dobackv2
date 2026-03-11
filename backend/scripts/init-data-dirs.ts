@@ -55,4 +55,4 @@ async function createDirectoryStructure() {
 }
 
 // Run the script
-createDirectoryStructure().catch(console.error);
+createDirectoryStructure().catch((err) => logger.error(err));

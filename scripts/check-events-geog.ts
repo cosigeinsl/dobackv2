@@ -1,4 +1,6 @@
 import { PrismaClient } from '@prisma/client';
+
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 (async () => {
@@ -20,12 +22,12 @@ const prisma = new PrismaClient();
         )
     `;
     
-    console.log('\n✅ EVENTOS EN BD:');
-    console.log(`   Total eventos: ${result[0].total}`);
-    console.log(`   Con columna geog: ${result[0].con_geog}`);
-    console.log(`   Fecha mínima: ${result[0].fecha_min}`);
-    console.log(`   Fecha máxima: ${result[0].fecha_max}`);
-    console.log();
+    logger.info('\n✅ EVENTOS EN BD:');
+    logger.info(`   Total eventos: ${result[0].total}`);
+    logger.info(`   Con columna geog: ${result[0].con_geog}`);
+    logger.info(`   Fecha mínima: ${result[0].fecha_min}`);
+    logger.info(`   Fecha máxima: ${result[0].fecha_max}`);
+    logger.info('');
     
     await prisma.$disconnect();
 })();

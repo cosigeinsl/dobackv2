@@ -1,10 +1,12 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function testRealReport() {
     const prisma = new PrismaClient();
     
     try {
-        console.log('🔍 Verificando datos disponibles para el reporte...');
+        logger.info('🔍 Verificando datos disponibles para el reporte...');
         
         // Verificar sesiones disponibles
         const sessions = await prisma.session.findMany({
@@ -23,24 +25,24 @@ async function testRealReport() {
             take: 3
         });
         
-        console.log('📊 Sesiones disponibles para el reporte:');
+        logger.info('📊 Sesiones disponibles para el reporte:');
         sessions.forEach((s, i) => {
-            console.log(`${i+1}. ${s.vehicle?.licensePlate || 'N/A'} (Sesión #${s.sessionNumber})`);
-            console.log(`   Inicio: ${s.startTime.toISOString().split('T')[0]}`);
-            console.log(`   GPS: ${s._count.gpsMeasurements} puntos`);
-            console.log(`   Estabilidad: ${s._count.stabilityMeasurements} mediciones`);
-            console.log(`   CAN: ${s._count.canMeasurements} datos`);
-            console.log('');
+            logger.info(`${i+1}. ${s.vehicle?.licensePlate || 'N/A'} (Sesión #${s.sessionNumber})`);
+            logger.info(`   Inicio: ${s.startTime.toISOString().split('T')[0]}`);
+            logger.info(`   GPS: ${s._count.gpsMeasurements} puntos`);
+            logger.info(`   Estabilidad: ${s._count.stabilityMeasurements} mediciones`);
+            logger.info(`   CAN: ${s._count.canMeasurements} datos`);
+            logger.info('');
         });
         
         // Verificar eventos de estabilidad
         const eventsCount = await prisma.stability_events.count({
             where: { session_id: { in: sessions.map(s => s.id) } }
         });
-        console.log(`🔥 Eventos de estabilidad disponibles: ${eventsCount}`);
+        logger.info(`🔥 Eventos de estabilidad disponibles: ${eventsCount}`);
         
         if (sessions.length === 0) {
-            console.log('⚠️ No hay sesiones disponibles para generar reporte');
+            logger.info('⚠️ No hay sesiones disponibles para generar reporte');
             return;
         }
         
@@ -48,10 +50,10 @@ async function testRealReport() {
         const startDate = sessions[sessions.length - 1].startTime;
         const endDate = sessions[0].startTime;
         
-        console.log(`\n📅 Generando reporte para período: ${startDate.toISOString().split('T')[0]} a ${endDate.toISOString().split('T')[0]}`);
+        logger.info(`\n📅 Generando reporte para período: ${startDate.toISOString().split('T')[0]} a ${endDate.toISOString().split('T')[0]}`);
         
         // Aquí podríamos llamar al servicio real cuando esté listo
-        console.log('✅ Datos verificados. El servicio de reportes reales está listo para usar.');
+        logger.info('✅ Datos verificados. El servicio de reportes reales está listo para usar.');
         
         // Mostrar algunos datos de muestra
         if (sessions.length > 0) {
@@ -65,9 +67,9 @@ async function testRealReport() {
             });
             
             if (gpsData.length > 0) {
-                console.log(`\n📍 Muestra de datos GPS de la sesión ${session.vehicle?.licensePlate}:`);
+                logger.info(`\n📍 Muestra de datos GPS de la sesión ${session.vehicle?.licensePlate}:`);
                 gpsData.forEach((gps, i) => {
-                    console.log(`   ${i+1}. ${gps.timestamp.toISOString().split('T')[1].split('.')[0]} - Lat: ${gps.latitude}, Lon: ${gps.longitude}, Velocidad: ${gps.speed || 0} km/h`);
+                    logger.info(`   ${i+1}. ${gps.timestamp.toISOString().split('T')[1].split('.')[0]} - Lat: ${gps.latitude}, Lon: ${gps.longitude}, Velocidad: ${gps.speed || 0} km/h`);
                 });
             }
             
@@ -75,11 +77,11 @@ async function testRealReport() {
             const sessionEvents = await prisma.stability_events.count({
                 where: { session_id: session.id }
             });
-            console.log(`\n⚠️ Eventos críticos en sesión ${session.vehicle?.licensePlate}: ${sessionEvents}`);
+            logger.info(`\n⚠️ Eventos críticos en sesión ${session.vehicle?.licensePlate}: ${sessionEvents}`);
         }
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await prisma.$disconnect();
     }

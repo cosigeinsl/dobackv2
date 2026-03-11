@@ -1,0 +1,203 @@
+% ============================================================
+% PLANTILLA: ARTÍCULO CIENTÍFICO / TÉCNICO
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[11pt, a4paper, twocolumn]{article}
+
+\geometry{
+  top=2.5cm, bottom=2.5cm,
+  left=2cm, right=2cm,
+  columnsep=0.8cm,
+}
+
+\input{config/packages.tex}
+\input{config/commands.tex}
+
+% --- Cabecera y pie ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small\color{dbGray}\proyectoNombre\ — \proyectoVersion}
+\fancyhead[R]{\small\color{dbGray}\nouppercase{\leftmark}}
+\fancyfoot[C]{\small\color{dbGray}Página \thepage\ de \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.4pt}
+
+% --- Metadatos del documento ---
+\hypersetup{
+  pdftitle={Análisis de Estabilidad Vehicular — DobackSoft},
+  pdfauthor={Equipo DobackSoft},
+  pdfsubject={StabilSafe V3 — Artículo técnico},
+  pdfkeywords={estabilidad, telemetría, CAN, GPS, KPIs, flota},
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- Título ---
+\twocolumn[{%
+\begin{center}
+  {\color{dbBlue}\rule{\linewidth}{2pt}}\\[6pt]
+  {\LARGE\bfseries\color{dbDark}
+    Análisis de Estabilidad Vehicular mediante Telemetría CAN/GPS}\\[4pt]
+  {\large\color{dbGray} Plataforma \proyectoNombre\ — \proyectoVersion}\\[6pt]
+  \textit{Equipo DobackSoft} \quad|\quad \textit{Madrid, España}\\
+  \texttt{\small contacto@dobacksoft.com} \quad|\quad
+  \href{\proyectoURL}{\small\proyectoURL}\\[4pt]
+  {\small Recibido: \DTMdate{2026-01-15} \quad Revisado: \DTMdate{2026-02-20}
+   \quad Publicado: \today}\\[6pt]
+  {\color{dbBlue}\rule{\linewidth}{2pt}}\\[12pt]
+\end{center}
+
+% Resumen y palabras clave (una columna)
+\begin{minipage}{\linewidth}
+\small
+\textbf{Resumen.}
+Este artículo presenta la arquitectura y metodología de análisis de estabilidad
+vehicular implementada en DobackSoft StabilSafe V3. La plataforma multi-tenant
+ingiere datos CAN/GPS en tiempo real, calcula KPIs operativos (disponibilidad,
+tiempo de rotativo, incidencias por severidad, kilómetros recorridos) y genera
+reportes automatizados con exportación PDF. Se describe el flujo completo desde
+la subida de archivos hasta la visualización y comparación entre sesiones,
+con validación sobre datos reales de flotas de emergencias.
+\\[4pt]
+\textbf{Palabras clave:} estabilidad vehicular, CAN bus, GPS, KPIs de flota,
+multi-tenant, procesamiento de telemetría, geofences, reportes PDF.
+\end{minipage}
+\vspace{12pt}
+}]
+
+% ============================================================
+\section{Introducción}
+\input{content/sections/introduccion.tex}
+
+% ============================================================
+\section{Arquitectura del Sistema}
+
+La plataforma DobackSoft se estructura en tres capas principales:
+\textbf{ingesta}, \textbf{procesamiento} y \textbf{visualización}.
+
+\subsection{Backend (Node.js + TypeScript)}
+El servidor Express expone una API REST en el puerto \texttt{9998}.
+Utiliza Prisma como ORM sobre PostgreSQL y BullMQ para el procesamiento
+asíncrono de sesiones en cola.
+
+\subsection{Frontend (React + Vite)}
+Interfaz modular en el puerto \texttt{5174}, construida con React y Tailwind CSS.
+Los módulos fijos del menú son: \moduloPanel, \moduloEstabilidad,
+\moduloTelemetria, \moduloIA, \moduloGeo, \moduloOps,
+\moduloReportes\ y \moduloAdmin.
+
+\subsection{Flujo de datos}
+
+El flujo obligatorio es:
+\begin{enumerate}[leftmargin=*, topsep=2pt, itemsep=1pt]
+  \item \textbf{Subida} de archivo (formulario o FTP)
+  \item \textbf{Parsing} y validación de sesión
+  \item \textbf{Procesamiento} de segmentos y eventos
+  \item \textbf{Cálculo} de KPIs y geocercas
+  \item \textbf{Visualización} en dashboard
+  \item \textbf{Comparación} entre sesiones
+  \item \textbf{Exportación} PDF en 1 clic
+\end{enumerate}
+
+% ============================================================
+\section{KPIs Operativos}
+
+Los KPIs se agrupan en cuatro categorías:
+
+\begin{table}[H]
+\centering
+\small
+\caption{KPIs principales de DobackSoft}
+\begin{tabular}{lll}
+\toprule
+\textbf{Categoría} & \textbf{KPI} & \textbf{Unidad} \\
+\midrule
+Disponibilidad & Tiempo activo & \% \\
+               & Km recorridos & km \\
+\midrule
+Seguridad & Eventos leves & n \\
+          & Eventos graves & n \\
+          & Eventos críticos & n \\
+\midrule
+Operaciones & Tiempo rotativo & h \\
+            & Incidencias/km & n/100km \\
+\midrule
+Costes & Consumo estimado & L \\
+       & Mantenimiento & € \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{Metodología de Análisis}
+
+\begin{infobox}[Nota técnica]
+El cálculo de estabilidad se realiza sobre segmentos GPS con frecuencia mínima
+de 1 Hz, aplicando suavizado (smoothing) de 5 puntos para eliminar ruido del
+sensor. Los umbrales de severidad son configurables por organización.
+\end{infobox}
+
+\subsection{Detección de Eventos}
+Los eventos se clasifican según la aceleración lateral y longitudinal
+registrada por el bus CAN. La severidad sigue la escala:
+
+\begin{itemize}[leftmargin=*, topsep=2pt, itemsep=1pt]
+  \item \sevbadge{LEVE}{sevLow} $|a| < 0.3\,g$
+  \item \sevbadge{MODERADA}{sevMed} $0.3\,g \leq |a| < 0.6\,g$
+  \item \sevbadge{GRAVE}{sevHigh} $0.6\,g \leq |a| < 0.9\,g$
+  \item \sevbadge{CRÍTICA}{sevCrit} $|a| \geq 0.9\,g$
+\end{itemize}
+
+\subsection{Geocercas}
+La detección de entrada/salida de zonas se implementa con un algoritmo
+punto-en-polígono (ray casting) optimizado sobre PostGIS.
+
+% ============================================================
+\section{Resultados}
+
+\begin{warnbox}[Datos de ejemplo]
+Los valores mostrados son representativos de una flota de Bomberos de Madrid
+(100 vehículos, período 2025-Q4). Los datos reales están anonimizados.
+\end{warnbox}
+
+\begin{table}[H]
+\centering
+\small
+\caption{Resumen de resultados — Q4 2025}
+\begin{tabular}{lr}
+\toprule
+\textbf{Métrica} & \textbf{Valor} \\
+\midrule
+Sesiones procesadas & 12.847 \\
+Km analizados & 487.320 km \\
+Eventos detectados & 3.421 \\
+  — Leves & 2.104 (61,5\%) \\
+  — Moderados & 897 (26,2\%) \\
+  — Graves & 312 (9,1\%) \\
+  — Críticos & 108 (3,2\%) \\
+Disponibilidad media & 94,7\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================
+\section{Conclusiones}
+
+DobackSoft StabilSafe V3 demuestra que el análisis continuo de telemetría
+CAN/GPS permite reducir incidentes graves en flotas de emergencias mediante
+retroalimentación sistemática a conductores y gestores. La arquitectura
+multi-tenant garantiza el aislamiento de datos entre organizaciones.
+
+\begin{successbox}[Trabajo futuro]
+Integración de modelos predictivos (IA) para anticipar fallos mecánicos
+a partir de patrones de comportamiento detectados en el histórico de sesiones.
+\end{successbox}
+
+% ============================================================
+\printbibliography[heading=bibintoc, title={Referencias}]
+
+\printindex
+
+\end{document}

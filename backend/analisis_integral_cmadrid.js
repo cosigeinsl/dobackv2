@@ -1,3 +1,4 @@
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -60,7 +61,7 @@ function parseStabilityFile(content, fileName) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea de estabilidad: ${line}`);
+          logger.warn(`Error parseando línea de estabilidad: ${line}`);
         }
       }
     }
@@ -140,7 +141,7 @@ function parseGpsFile(content, fileName) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea GPS: ${line}`);
+          logger.warn(`Error parseando línea GPS: ${line}`);
         }
       }
     }
@@ -190,7 +191,7 @@ function parseRotativoFile(content, fileName) {
           };
           currentSession.measurements.push(measurement);
         } catch (error) {
-          console.warn(`Error parseando línea rotativo: ${line}`);
+          logger.warn(`Error parseando línea rotativo: ${line}`);
         }
       }
     }
@@ -208,7 +209,7 @@ function analyzeCMadridFiles() {
   const cmadridPath = path.join(__dirname, 'data/CMadrid');
   
   if (!fs.existsSync(cmadridPath)) {
-    console.error('Directorio CMadrid no encontrado');
+    logger.error('Directorio CMadrid no encontrado');
     return;
   }
   
@@ -250,7 +251,7 @@ function analyzeCMadridFiles() {
     }
   };
   
-  console.log('🔍 Iniciando análisis integral de archivos CMadrid...');
+  logger.info('🔍 Iniciando análisis integral de archivos CMadrid...');
   
   // Leer directorios de vehículos
   const vehicleDirs = fs.readdirSync(cmadridPath).filter(item => 
@@ -258,13 +259,13 @@ function analyzeCMadridFiles() {
   );
   
   analysis.summary.totalVehicles = vehicleDirs.length;
-  console.log(`📊 Vehículos encontrados: ${vehicleDirs.length}`);
+  logger.info(`📊 Vehículos encontrados: ${vehicleDirs.length}`);
   
   for (const vehicleDir of vehicleDirs) {
     const vehiclePath = path.join(cmadridPath, vehicleDir);
     const vehicleId = vehicleDir.toUpperCase();
     
-    console.log(`\n🚗 Analizando vehículo: ${vehicleId}`);
+    logger.info(`\n🚗 Analizando vehículo: ${vehicleId}`);
     
     analysis.vehicles[vehicleId] = {
       vehicleId,
@@ -290,7 +291,7 @@ function analyzeCMadridFiles() {
       
       if (fs.existsSync(typePath)) {
         const files = fs.readdirSync(typePath).filter(file => file.endsWith('.txt'));
-        console.log(`  📁 ${type}: ${files.length} archivos`);
+        logger.info(`  📁 ${type}: ${files.length} archivos`);
         
         for (const file of files) {
           const filePath = path.join(typePath, file);
@@ -352,7 +353,7 @@ function analyzeCMadridFiles() {
             analysis.metrics.rotativo.offCount += offCount;
           }
           
-          console.log(`    📄 ${file}: ${sessions.length} sesiones, ${fileAnalysis.measurementsCount} mediciones`);
+          logger.info(`    📄 ${file}: ${sessions.length} sesiones, ${fileAnalysis.measurementsCount} mediciones`);
         }
       }
     }
@@ -455,19 +456,19 @@ DETALLE POR ARCHIVO
 
   fs.writeFileSync(reportPath, report);
   
-  console.log('\n✅ Análisis completado exitosamente');
-  console.log(`📄 Reporte JSON guardado en: ${outputPath}`);
-  console.log(`📄 Reporte texto guardado en: ${reportPath}`);
+  logger.info('\n✅ Análisis completado exitosamente');
+  logger.info(`📄 Reporte JSON guardado en: ${outputPath}`);
+  logger.info(`📄 Reporte texto guardado en: ${reportPath}`);
   
   // Mostrar resumen en consola
-  console.log('\n📊 RESUMEN DEL ANÁLISIS:');
-  console.log(`Vehículos: ${analysis.summary.totalVehicles}`);
-  console.log(`Archivos: ${analysis.summary.totalFiles}`);
-  console.log(`Sesiones: ${analysis.summary.totalSessions}`);
-  console.log(`Mediciones: ${analysis.summary.totalMeasurements.toLocaleString()}`);
-  console.log(`\nEstabilidad: ${analysis.metrics.stability.totalSessions} sesiones, ${analysis.metrics.stability.totalMeasurements.toLocaleString()} mediciones`);
-  console.log(`GPS: ${analysis.metrics.gps.totalSessions} sesiones, ${analysis.metrics.gps.totalMeasurements.toLocaleString()} mediciones (${analysis.metrics.gps.noFixPercentage}% sin fix)`);
-  console.log(`Rotativo: ${analysis.metrics.rotativo.totalSessions} sesiones, ${analysis.metrics.rotativo.totalMeasurements.toLocaleString()} mediciones (${analysis.metrics.rotativo.onPercentage}% ON)`);
+  logger.info('\n📊 RESUMEN DEL ANÁLISIS:');
+  logger.info(`Vehículos: ${analysis.summary.totalVehicles}`);
+  logger.info(`Archivos: ${analysis.summary.totalFiles}`);
+  logger.info(`Sesiones: ${analysis.summary.totalSessions}`);
+  logger.info(`Mediciones: ${analysis.summary.totalMeasurements.toLocaleString()}`);
+  logger.info(`\nEstabilidad: ${analysis.metrics.stability.totalSessions} sesiones, ${analysis.metrics.stability.totalMeasurements.toLocaleString()} mediciones`);
+  logger.info(`GPS: ${analysis.metrics.gps.totalSessions} sesiones, ${analysis.metrics.gps.totalMeasurements.toLocaleString()} mediciones (${analysis.metrics.gps.noFixPercentage}% sin fix)`);
+  logger.info(`Rotativo: ${analysis.metrics.rotativo.totalSessions} sesiones, ${analysis.metrics.rotativo.totalMeasurements.toLocaleString()} mediciones (${analysis.metrics.rotativo.onPercentage}% ON)`);
   
   return analysis;
 }

@@ -236,11 +236,11 @@ export class TelemetryAPI {
                 throw new Error(errResp.error || 'No se pudo obtener el bootstrap del visor');
             }
 
-            const data = response.data as { sessions?: unknown[]; pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean }; dailySummary?: unknown[] };
+            const respData = response.data as { sessions?: TelemetrySessionDTO[]; pagination?: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean }; dailySummary?: TelemetryDailySummaryDTO[] };
             return {
-                sessions: data.sessions ?? [],
-                pagination: data.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 0, hasMore: false },
-                dailySummary: data.dailySummary ?? []
+                sessions: respData.sessions ?? [],
+                pagination: respData.pagination ?? { page: 1, limit: 50, total: 0, totalPages: 0, hasMore: false },
+                dailySummary: respData.dailySummary ?? []
             };
         } catch (error) {
             logger.error('Error obteniendo bootstrap del visor', { error, params });

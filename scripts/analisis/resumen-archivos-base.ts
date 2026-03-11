@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface GpsRecord {
     timestamp: Date;
     latitude: number | null;
@@ -319,10 +321,10 @@ function summarizeVehicle(vehicleId: string): void {
     let totalGpsDistance = 0;
     let gpsFiles = 0;
 
-    console.log('='.repeat(100));
-    console.log(`🚗 Vehículo ${vehicleId}`);
-    console.log('-'.repeat(100));
-    console.log('GPS');
+    logger.info('='.repeat(100));
+    logger.info(`🚗 Vehículo ${vehicleId}`);
+    logger.info('-'.repeat(100));
+    logger.info('GPS');
 
     const gpsFileNames = fs.readdirSync(gpsDir).filter((file) => file.toLowerCase().endsWith('.txt'));
     for (const fileName of gpsFileNames.sort()) {
@@ -332,7 +334,7 @@ function summarizeVehicle(vehicleId: string): void {
         gpsFiles += 1;
         totalGpsRecords += summary.count;
         totalGpsDistance += summary.distanceKm;
-        console.log(
+        logger.info(
             `  ${fileName.padEnd(35)} · registros ${summary.count
                 .toLocaleString('es-ES')
                 .padStart(7)} · distancia ${summary.distanceKm.toFixed(3).padStart(8)} km · ${formatDateRange(
@@ -342,11 +344,11 @@ function summarizeVehicle(vehicleId: string): void {
         );
     }
 
-    console.log(
+    logger.info(
         `  Total GPS: archivos=${gpsFiles} · registros=${totalGpsRecords.toLocaleString('es-ES')} · distancia=${totalGpsDistance.toFixed(3)} km`
     );
 
-    console.log('\nROTATIVO');
+    logger.info('\nROTATIVO');
     const rotFileNames = fs.readdirSync(rotDir).filter((file) => file.toLowerCase().endsWith('.txt'));
     let totalRotRecords = 0;
     const totalRotByState: Record<number, number> = {};
@@ -362,7 +364,7 @@ function summarizeVehicle(vehicleId: string): void {
         const statesSummary = Object.entries(summary.byState)
             .map(([state, count]) => `${state}:${count.toLocaleString('es-ES')}`)
             .join(', ');
-        console.log(
+        logger.info(
             `  ${fileName.padEnd(35)} · registros ${summary.count
                 .toLocaleString('es-ES')
                 .padStart(7)} · estados {${statesSummary || '-'}} · ${formatDateRange(summary.start, summary.end)}`
@@ -371,7 +373,7 @@ function summarizeVehicle(vehicleId: string): void {
     const statesTotalsFormatted = Object.entries(totalRotByState)
         .map(([state, count]) => `${state}:${count.toLocaleString('es-ES')}`)
         .join(', ');
-    console.log(
+    logger.info(
         `  Total ROTATIVO: archivos=${rotFileNames.length} · registros=${totalRotRecords.toLocaleString(
             'es-ES'
         )} · estados {${statesTotalsFormatted || '-'}}`
@@ -388,11 +390,11 @@ function main(): void {
         try {
             summarizeVehicle(vehicleId);
         } catch (error) {
-            console.error(`Error auditando ${vehicleId}: ${(error as Error).message}`);
+            logger.error(`Error auditando ${vehicleId}: ${(error as Error).message}`);
         }
     }
-    console.log('='.repeat(100));
-    console.log('✅ Resumen completado');
+    logger.info('='.repeat(100));
+    logger.info('✅ Resumen completado');
 }
 
 main();

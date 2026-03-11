@@ -1,0 +1,227 @@
+% ============================================================
+% PLANTILLA: INFORME PROFESIONAL
+% DobackSoft — StabilSafe V3
+% ============================================================
+\documentclass[11pt, a4paper]{report}
+
+\geometry{
+  top=3cm, bottom=3cm,
+  left=3cm, right=2.5cm,
+}
+
+\input{config/packages.tex}
+\input{config/commands.tex}
+
+% --- Cabeceras y pies ---
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\includegraphics[height=0.6cm]{assets/logo.pdf}}
+\fancyhead[C]{\small\color{dbGray}\nouppercase{\leftmark}}
+\fancyhead[R]{\small\color{dbGray}\proyectoVersion}
+\fancyfoot[L]{\small\color{dbGray}Confidencial — \proyectoNombre}
+\fancyfoot[C]{\small\color{dbGray}\today}
+\fancyfoot[R]{\small\color{dbGray}Pág.\ \thepage\ / \pageref{LastPage}}
+\renewcommand{\headrulewidth}{0.4pt}
+\renewcommand{\footrulewidth}{0.2pt}
+
+\hypersetup{
+  pdftitle={Informe de Operaciones — DobackSoft StabilSafe V3},
+  pdfauthor={Equipo DobackSoft},
+  pdfsubject={Informe mensual de flota},
+}
+
+% ============================================================
+\begin{document}
+% ============================================================
+
+% --- Portada ---
+\begin{titlepage}
+  \pagecolor{dbBlue}
+  \color{white}
+  \vspace*{3cm}
+  \begin{center}
+    {\fontsize{48}{56}\selectfont\bfseries DobackSoft}\\[6pt]
+    {\Large StabilSafe V3}\\[2cm]
+    {\color{dbLightGray}\rule{10cm}{1pt}}\\[1cm]
+    {\Huge\bfseries Informe de Operaciones}\\[0.5cm]
+    {\large Análisis mensual de flota — Marzo 2026}\\[2cm]
+    {\color{dbLightGray}\rule{10cm}{1pt}}\\[1cm]
+    \begin{tabular}{rl}
+      \textbf{Organización:} & Bomberos de Madrid \\
+      \textbf{Período:}      & 01/03/2026 — 31/03/2026 \\
+      \textbf{Generado:}     & \today \\
+      \textbf{Versión:}      & \version{3.2.1} \\
+      \textbf{Clasificación:}& Confidencial \\
+    \end{tabular}
+  \end{center}
+  \vfill
+  \begin{center}
+    {\small\color{dbLightGray}
+      \faGlobe\ \proyectoURL \quad
+      \faEnvelope\ contacto@dobacksoft.com
+    }
+  \end{center}
+\end{titlepage}
+\nopagecolor
+
+% --- Página en blanco tras portada ---
+\clearpage\thispagestyle{empty}\mbox{}\clearpage
+
+% --- Tabla de contenidos ---
+\tableofcontents
+\clearpage
+
+\listoffigures
+\listoftables
+\clearpage
+
+% ============================================================
+\chapter{Resumen Ejecutivo}
+
+\begin{infobox}[Puntos clave del período]
+\begin{itemize}[leftmargin=*, topsep=2pt, itemsep=2pt]
+  \item \textbf{94,7\%} de disponibilidad de flota (objetivo: 92\%) \sevbadge{OK}{sevLow}
+  \item \textbf{3 eventos críticos} detectados (reducción del 28\% respecto al mes anterior)
+  \item \textbf{12 vehículos} requieren revisión de mantenimiento preventivo
+  \item \textbf{487.320 km} totales analizados en el período
+  \item \textbf{2 geocercas} con violaciones frecuentes identificadas
+\end{itemize}
+\end{infobox}
+
+\vspace{0.5cm}
+\noindent\textbf{Panel de KPIs del mes:}
+
+\vspace{0.3cm}
+\noindent
+\kpicell{Disponibilidad}{94,7\%}{kpiGood}~
+\kpicell{Km totales}{487.320}{kpiNeutral}~
+\kpicell{Eventos críticos}{3}{kpiWarn}~
+\kpicell{Vehículos activos}{98}{kpiGood}
+
+\vspace{0.5cm}
+\input{content/sections/introduccion.tex}
+
+% ============================================================
+\chapter{Análisis de Estabilidad}
+
+\section{Eventos por Severidad}
+
+La distribución de eventos de estabilidad durante el período muestra
+una mejora sostenida respecto a los meses anteriores:
+
+\begin{table}[H]
+\centering
+\caption{Distribución de eventos — Marzo 2026}
+\begin{tabularx}{\textwidth}{Xrrrr}
+\toprule
+\textbf{Vehículo} & \textbf{Leves} & \textbf{Moderados}
+  & \textbf{Graves} & \textbf{Críticos} \\
+\midrule
+DOBACK-001 & 45 & 12 & 3 & 0 \\
+DOBACK-002 & 38 & 8  & 1 & 1 \\
+DOBACK-003 & 67 & 21 & 8 & 2 \\
+\midrule
+\rowcolor{dbSky}
+\textbf{Total} & \textbf{150} & \textbf{41} & \textbf{12} & \textbf{3} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\section{Mapa de Incidencias}
+
+\imgplaceholder[14cm]{Mapa GPS — Incidencias de estabilidad — Marzo 2026}
+
+\section{Comparativa Mensual}
+
+\begin{warnbox}[Tendencia]
+El vehículo DOBACK-003 acumula el 62\% de los eventos graves.
+Se recomienda revisión inmediata del sistema de suspensión.
+\end{warnbox}
+
+% ============================================================
+\chapter{Telemetría CAN/GPS}
+
+\section{Datos CAN}
+Los parámetros CAN analizados incluyen: velocidad, RPM, temperatura de motor,
+presión de frenos, ángulo de dirección y estado del rotativo.
+
+\begin{codebox}[Extracto JSON — Sesión DOBACK-003]
+\begin{lstlisting}[language=Python]
+{
+  "sessionId": "ses_20260315_D003",
+  "vehicleId": "DOBACK-003",
+  "duration": 7245,
+  "distanceKm": 124.7,
+  "rotatoryOnTime": 3812,
+  "maxSpeed": 112.4,
+  "canSignals": {
+    "engineTemp": [82, 85, 91, 89],
+    "brakePress": [0, 42, 0, 78]
+  }
+}
+\end{lstlisting}
+\end{codebox}
+
+\section{Trazas GPS}
+\imgplaceholder[14cm]{Mapa de rutas GPS — DOBACK-003 — 15/03/2026}
+
+% ============================================================
+\chapter{Geocercas y Operaciones}
+
+\section{Violaciones de Geocercas}
+\input{content/sections/geofences.tex}
+
+\section{Alertas Activas}
+
+\begin{errorbox}[Alertas sin resolver]
+\begin{enumerate}[leftmargin=*, topsep=2pt, itemsep=2pt]
+  \item \textbf{DOBACK-003} — Exceso de velocidad reiterado en zona escolar
+  \item \textbf{DOBACK-007} — Salida de geocerca autorizada sin registro
+\end{enumerate}
+\end{errorbox}
+
+% ============================================================
+\chapter{Mantenimiento}
+
+\section{Preventivo}
+12 vehículos con revisión programada en los próximos 15 días.
+
+\section{Predictivo — Análisis IA}
+
+\begin{infobox}[Recomendaciones IA — StabilSafe V3]
+Basándose en los patrones de los últimos 90 días, el módulo de IA
+predice alta probabilidad de fallo en el sistema de frenos de
+\textbf{DOBACK-003} y \textbf{DOBACK-011} en los próximos 30 días.
+Confianza: 87\%.
+\end{infobox}
+
+% ============================================================
+\chapter{Conclusiones y Recomendaciones}
+
+\begin{successbox}[Logros del período]
+La implementación de alertas automáticas de geocercas ha reducido las
+violaciones de zona en un 34\% respecto al trimestre anterior.
+\end{successbox}
+
+\section{Próximos pasos}
+\begin{enumerate}[leftmargin=*]
+  \item Revisión técnica urgente de DOBACK-003
+  \item Actualización de límites de velocidad en geocercas escolares
+  \item Sesión formativa para conductores con más de 5 eventos graves/mes
+  \item Migración a \version{3.3.0} programada para abril 2026
+\end{enumerate}
+
+% ============================================================
+\appendix
+
+\chapter{Tabla completa de sesiones}
+\lipsum[1]
+
+\chapter{Configuración de alertas}
+\lipsum[2]
+
+% ============================================================
+\printbibliography[heading=bibintoc]
+\printindex
+
+\end{document}

@@ -139,11 +139,11 @@ async function testCompleteFlow() {
 if (require.main === module) {
     testCompleteFlow()
         .then(() => {
-            console.log('Script de prueba completado');
+            logger.info('Script de prueba completado');
             process.exit(0);
         })
         .catch((error) => {
-            console.error('Error en script de prueba:', error);
+            logger.error('Error en script de prueba:', error);
             process.exit(1);
         });
 }

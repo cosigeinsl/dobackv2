@@ -1,6 +1,6 @@
-
 import * as fs from 'fs';
 import * as path from 'path';
+import { logger } from '../utils/logger';
 
 
 
@@ -130,11 +130,11 @@ async function main() {
         });
     }
 
-    console.log('Datos importados correctamente a la sesión:', session.id);
+    logger.info('Datos importados correctamente a la sesión', { sessionId: session.id });
     await prisma.$disconnect();
 }
 
-main().catch((e) => {
-    console.error(e);
+main().catch((err) => {
+    logger.error(err);
     process.exit(1);
 });

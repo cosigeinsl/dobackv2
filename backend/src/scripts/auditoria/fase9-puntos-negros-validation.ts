@@ -17,18 +17,12 @@ import { PrismaClient } from '@prisma/client';
 import { mkdirSync, writeFileSync, readFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface HotspotReport {
     summary: {
@@ -420,29 +414,29 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 9 - PUNTOS NEGROS:');
-            console.log(`⚠️ NOTA: Dataset pequeño (9 eventos con GPS), análisis orientado a validar la tubería`);
-            console.log(`Total eventos utilizados: ${report.summary.totalEventsUsed}`);
-            console.log(`Total clusters generados: ${report.summary.totalClusters}`);
-            console.log(`Clusters con ≥2 eventos: ${report.summary.clustersWithMultipleEvents}`);
-            console.log(`Clusters relevantes (≥3 eventos o ≥1 grave): ${report.summary.relevantClusters}`);
-            console.log(`Método de agrupación: ${report.summary.method} (${report.summary.toleranceMeters} m)`);
+            logger.info('\n📊 RESUMEN FASE 9 - PUNTOS NEGROS:');
+            logger.info(`⚠️ NOTA: Dataset pequeño (9 eventos con GPS), análisis orientado a validar la tubería`);
+            logger.info(`Total eventos utilizados: ${report.summary.totalEventsUsed}`);
+            logger.info(`Total clusters generados: ${report.summary.totalClusters}`);
+            logger.info(`Clusters con ≥2 eventos: ${report.summary.clustersWithMultipleEvents}`);
+            logger.info(`Clusters relevantes (≥3 eventos o ≥1 grave): ${report.summary.relevantClusters}`);
+            logger.info(`Método de agrupación: ${report.summary.method} (${report.summary.toleranceMeters} m)`);
 
             // Clusters relevantes
             const relevantClusters = report.clusters.filter(c => c.relevante);
             if (relevantClusters.length > 0) {
-                console.log(`\n✅ Clusters relevantes:`);
+                logger.info(`\n✅ Clusters relevantes:`);
                 relevantClusters.forEach((c, i) => {
-                    console.log(`${i + 1}. ${c.clusterId}: ${c.eventosTotales} eventos (${c.eventosBySeverity.GRAVE} graves, ${c.eventosBySeverity.MODERADA} moderadas, ${c.eventosBySeverity.LEVE} leves)`);
+                    logger.info(`${i + 1}. ${c.clusterId}: ${c.eventosTotales} eventos (${c.eventosBySeverity.GRAVE} graves, ${c.eventosBySeverity.MODERADA} moderadas, ${c.eventosBySeverity.LEVE} leves)`);
                 });
             } else {
-                console.log(`\n⚠️ No hay clusters relevantes (dataset pequeño)`);
+                logger.warn(`\n⚠️ No hay clusters relevantes (dataset pequeño)`);
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 9:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 9:', err);
             process.exit(1);
         })
         .finally(() => {

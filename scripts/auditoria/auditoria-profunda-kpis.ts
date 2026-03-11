@@ -18,6 +18,7 @@ import { fileURLToPath } from 'url';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface KPIFormula {
@@ -45,7 +46,7 @@ class DeepKPIAuditor {
     private comparisons: KPIComparison[] = [];
 
     async auditKPIs(): Promise<void> {
-        console.log('🔍 Iniciando auditoría profunda de KPIs...\n');
+        logger.info('🔍 Iniciando auditoría profunda de KPIs...\n');
 
         // 1. Analizar KPICalculationService
         await this.analyzeKPICalculationService();
@@ -67,11 +68,11 @@ class DeepKPIAuditor {
     }
 
     private async analyzeKPICalculationService(): Promise<void> {
-        console.log('📊 Analizando KPICalculationService...');
+        logger.info('📊 Analizando KPICalculationService...');
         
         const filePath = path.join(__dirname, '../../backend/src/services/KPICalculationService.ts');
         if (!fs.existsSync(filePath)) {
-            console.log('⚠️ KPICalculationService.ts no encontrado');
+            logger.info('⚠️ KPICalculationService.ts no encontrado');
             return;
         }
 
@@ -145,11 +146,11 @@ class DeepKPIAuditor {
     }
 
     private async analyzeAdvancedKPICalculationService(): Promise<void> {
-        console.log('📊 Analizando AdvancedKPICalculationService...');
+        logger.info('📊 Analizando AdvancedKPICalculationService...');
         
         const filePath = path.join(__dirname, '../../backend/src/services/AdvancedKPICalculationService.ts');
         if (!fs.existsSync(filePath)) {
-            console.log('⚠️ AdvancedKPICalculationService.ts no encontrado');
+            logger.info('⚠️ AdvancedKPICalculationService.ts no encontrado');
             return;
         }
 
@@ -195,11 +196,11 @@ class DeepKPIAuditor {
     }
 
     private async analyzeCalculateVehicleKPI(): Promise<void> {
-        console.log('📊 Analizando calculateVehicleKPI...');
+        logger.info('📊 Analizando calculateVehicleKPI...');
         
         const filePath = path.join(__dirname, '../../backend/src/services/calculateVehicleKPI.ts');
         if (!fs.existsSync(filePath)) {
-            console.log('⚠️ calculateVehicleKPI.ts no encontrado');
+            logger.info('⚠️ calculateVehicleKPI.ts no encontrado');
             return;
         }
 
@@ -233,7 +234,7 @@ class DeepKPIAuditor {
     }
 
     private compareFormulas(): void {
-        console.log('🔍 Comparando fórmulas entre servicios...\n');
+        logger.info('🔍 Comparando fórmulas entre servicios...\n');
 
         const kpis = ['Distancia (km)', 'Tiempo en Parque', 'Tiempo en Taller', 'Clave 2 y 5'];
 
@@ -278,7 +279,7 @@ class DeepKPIAuditor {
     }
 
     private async validateWithRealData(): Promise<void> {
-        console.log('📊 Validando con datos reales...\n');
+        logger.info('📊 Validando con datos reales...\n');
 
         try {
             // Obtener una sesión de ejemplo
@@ -293,36 +294,36 @@ class DeepKPIAuditor {
             });
 
             if (!session) {
-                console.log('⚠️ No hay sesiones para validar');
+                logger.info('⚠️ No hay sesiones para validar');
                 return;
             }
 
-            console.log(`✅ Sesión de ejemplo: ${session.id}`);
-            console.log(`   - GPS points: ${session.GpsMeasurement.length}`);
-            console.log(`   - Segmentos: ${session.operational_state_segments.length}`);
+            logger.info(`✅ Sesión de ejemplo: ${session.id}`);
+            logger.info(`   - GPS points: ${session.GpsMeasurement.length}`);
+            logger.info(`   - Segmentos: ${session.operational_state_segments.length}`);
 
             // Validar que hay segmentos
             if (session.operational_state_segments.length === 0) {
-                console.log('⚠️ Sesión sin segmentos operacionales generados');
+                logger.info('⚠️ Sesión sin segmentos operacionales generados');
             } else {
                 const claveDistribution = session.operational_state_segments.reduce((acc, seg) => {
                     acc[seg.clave] = (acc[seg.clave] || 0) + seg.durationSeconds;
                     return acc;
                 }, {} as Record<number, number>);
 
-                console.log('   - Distribución de claves (segundos):');
+                logger.info('   - Distribución de claves (segundos):');
                 for (const [clave, seconds] of Object.entries(claveDistribution)) {
-                    console.log(`     Clave ${clave}: ${seconds}s (${Math.round(seconds / 60)}min)`);
+                    logger.info(`     Clave ${clave}: ${seconds}s (${Math.round(seconds / 60)}min)`);
                 }
             }
 
         } catch (error) {
-            console.error('❌ Error validando datos:', error);
+            logger.error('❌ Error validando datos:', error);
         }
     }
 
     private generateReport(): void {
-        console.log('\n📄 Generando informe detallado...\n');
+        logger.info('\n📄 Generando informe detallado...\n');
 
         let report = `# 🔍 AUDITORÍA PROFUNDA DE KPIs\n\n`;
         report += `**Fecha:** ${new Date().toISOString()}\n\n`;
@@ -383,7 +384,7 @@ class DeepKPIAuditor {
         }
 
         fs.writeFileSync(reportPath, report, 'utf-8');
-        console.log(`✅ Informe guardado en: ${reportPath}`);
+        logger.info(`✅ Informe guardado en: ${reportPath}`);
     }
 }
 
@@ -394,5 +395,5 @@ async function main() {
     await prisma.$disconnect();
 }
 
-main().catch(console.error);
+main().catch(logger.error);
 

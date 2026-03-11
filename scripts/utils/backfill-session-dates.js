@@ -1,4 +1,5 @@
-﻿const { PrismaClient } = require("../../backend/node_modules/@prisma/client");
+const { PrismaClient } = require("../../backend/node_modules/@prisma/client");
+const { logger } = require('./logger');
 const prisma = new PrismaClient();
 
 async function main() {
@@ -29,11 +30,11 @@ async function main() {
     }
   }
 
-  console.log(JSON.stringify({ updated, total: sessions.length }));
+  logger.info(JSON.stringify({ updated, total: sessions.length }));
 }
 
 main().then(() => prisma.$disconnect()).catch(async (e) => {
-  console.error(e);
+  logger.error(e);
   await prisma.$disconnect();
   process.exit(1);
 });

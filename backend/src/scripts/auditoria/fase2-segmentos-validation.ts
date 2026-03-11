@@ -16,19 +16,12 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import { writeFileSync, mkdirSync } from 'fs';
-// No necesitamos regenerar segmentos, solo validar los existentes
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-  info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-  warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-  error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface ValidationReport {
   summary: {
@@ -554,36 +547,36 @@ if (isMainModule || process.argv.length > 2) {
       logger.info(`✅ Reporte guardado en: ${reportPath}`);
       
       // Mostrar resumen
-      console.log('\n📊 RESUMEN FASE 2 - SEGMENTOS:');
-      console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-      console.log(`Segmentos válidos: ${report.summary.valid}`);
-      console.log(`Errores encontrados: ${report.summary.errors}`);
-      console.log(`Warnings encontrados: ${report.summary.warnings}`);
+      logger.info('\n📊 RESUMEN FASE 2 - SEGMENTOS:');
+      logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+      logger.info(`Segmentos válidos: ${report.summary.valid}`);
+      logger.info(`Errores encontrados: ${report.summary.errors}`);
+      logger.info(`Warnings encontrados: ${report.summary.warnings}`);
       
       if (report.errors.length > 0) {
-        console.log('\n❌ ERRORES CRÍTICOS:');
+        logger.error('\n❌ ERRORES CRÍTICOS:');
         report.errors.slice(0, 10).forEach((error, i) => {
-          console.log(`${i + 1}. [${error.severidad}] ${error.tipo}: ${error.descripcion}`);
+          logger.error(`${i + 1}. [${error.severidad}] ${error.tipo}: ${error.descripcion}`);
         });
         if (report.errors.length > 10) {
-          console.log(`... y ${report.errors.length - 10} errores más`);
+          logger.info(`... y ${report.errors.length - 10} errores más`);
         }
       }
       
       if (report.warnings.length > 0) {
-        console.log('\n⚠️ WARNINGS:');
+        logger.warn('\n⚠️ WARNINGS:');
         report.warnings.slice(0, 10).forEach((warning, i) => {
-          console.log(`${i + 1}. ${warning.tipo}: ${warning.descripcion}`);
+          logger.warn(`${i + 1}. ${warning.tipo}: ${warning.descripcion}`);
         });
         if (report.warnings.length > 10) {
-          console.log(`... y ${report.warnings.length - 10} warnings más`);
+          logger.info(`... y ${report.warnings.length - 10} warnings más`);
         }
       }
       
       process.exit(0);
     })
-    .catch(error => {
-      logger.error('❌ Error en auditoría FASE 2:', error);
+    .catch((err) => {
+      logger.error('❌ Error en auditoría FASE 2:', err);
       process.exit(1);
     })
     .finally(() => {

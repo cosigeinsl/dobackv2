@@ -1,0 +1,439 @@
+﻿
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\AdvancedKPIDashboard.tsx: line 205, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'fetchKPIData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\AdvancedKPIDashboardEnhanced.tsx: line 359, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'fetchKPIData'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\AdvancedSensorChart.tsx: line 210, col 8, Warning - 
+React Hook useMemo has a missing dependency: 'options'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\CrossAnalysisPanel.tsx: line 287, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'createTimelineEvents'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Dashboard\DeviceControlPanel.tsx: line 69, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadDeviceData'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Dashboard\EstadosYTiemposTab.tsx: line 516, col 8, 
+Warning - React Hook useCallback has a missing dependency: 'defaultExportOptions'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein 
+SL\Desktop\DobackSoft\frontend\src\components\Dashboard\ExecutiveDashboard\hooks\useDashboardExport.ts: line 1260, col 
+8, Warning - React Hook useCallback has missing dependencies: 'filters.dateRange.end', 'filters.dateRange.start', and 
+'filters.vehicles'. Either include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein 
+SL\Desktop\DobackSoft\frontend\src\components\Dashboard\ExecutiveDashboard\hooks\useDashboardParks.ts: line 118, col 
+8, Warning - React Hook useCallback has a missing dependency: 'anonymize'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Dashboard\ExecutiveDashboard\tabs\KPIsTab.tsx: line 
+610, col 9, Warning - React Hook useMemo has an unnecessary dependency: 'theme'. Either exclude it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\DiagnosticPanel.tsx: line 48, col 8, Warning - React 
+Hook useEffect has a missing dependency: 'data'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\EventDetailsModal.tsx: line 89, col 11, Warning - The 
+'validEvents' conditional could make the dependencies of useEffect Hook (at line 96) change on every render. To fix 
+this, wrap the initialization of 'validEvents' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\EventTimeline.tsx: line 66, col 8, Warning - React 
+Hook useMemo has a missing dependency: 'getEventColor'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\GPSMap.tsx: line 570, col 8, Warning - React Hook 
+React.useMemo has an unnecessary dependency: 'stabilityData'. Either exclude it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\GPSMap.tsx: line 692, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'fitBoundsToRoute'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\LazyComponent.tsx: line 124, col 12, Warning - React 
+Hook React.useCallback has an unnecessary dependency: 'retryDelay'. Either exclude it or remove the dependency array. 
+Outer scope values like 'retryDelay' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\LazyComponent.tsx: line 130, col 12, Warning - React 
+Hook React.useCallback has an unnecessary dependency: 'fallback'. Either exclude it or remove the dependency array. 
+Outer scope values like 'fallback' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\LazyComponent.tsx: line 141, col 12, Warning - React 
+Hook React.useCallback has an unnecessary dependency: 'errorBoundary'. Either exclude it or remove the dependency 
+array. Outer scope values like 'errorBoundary' aren't valid dependencies because mutating them doesn't re-render the 
+component. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Navigation.tsx: line 621, col 8, Warning - React Hook 
+useMemo has unnecessary dependencies: 'user.viewMode' and 'viewMode'. Either exclude them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Navigation.tsx: line 639, col 8, Warning - React Hook 
+useMemo has unnecessary dependencies: 'user.viewMode' and 'viewMode'. Either exclude them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\Notifications.tsx: line 205, col 8, Warning - React 
+Hook useCallback has an unnecessary dependency: 'error'. Either exclude it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\RealTimeSensors.tsx: line 55, col 11, Warning - The 
+'baseValues' object makes the dependencies of useCallback Hook (at line 115) change on every render. Move it inside 
+the useCallback callback. Alternatively, wrap the initialization of 'baseValues' in its own useMemo() Hook. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\StabilityChart.tsx: line 222, col 9, Warning - React 
+Hook useMemo has a missing dependency: 'onHover'. Either include it or remove the dependency array. If 'onHover' 
+changes too often, find the parent component that defines it and wrap that definition in useCallback. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\StabilityDashboard.tsx: line 41, col 11, Warning - The 
+'telemetryData' array makes the dependencies of useEffect Hook (at line 67) change on every render. To fix this, wrap 
+the initialization of 'telemetryData' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\admin\AutomatedReportsManagement.tsx: line 83, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadConfig'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\debug\RouteMap.tsx: line 217, col 8, Warning - React 
+Hook useMemo has a missing dependency: 'MAX_GAP_MS'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\debug\RouteMap.tsx: line 250, col 8, Warning - React 
+Hook useCallback has a missing dependency: 'ruta'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\debug\RouteMap.tsx: line 253, col 11, Warning - The 
+'geofences' logical expression could make the dependencies of useEffect Hook (at line 286) change on every render. To 
+fix this, wrap the initialization of 'geofences' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\debug\RouteMap.tsx: line 261, col 11, Warning - The 
+'geofenceEvents' logical expression could make the dependencies of useEffect Hook (at line 286) change on every 
+render. To fix this, wrap the initialization of 'geofenceEvents' in its own useMemo() Hook. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\emergency\EmergencyModulesStatus.tsx: line 148, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'checkAllModules'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\executive\CriticalAlertsWidget.tsx: line 44, col 6, 
+Warning - React Hook useEffect has a missing dependency: 'loadCriticalAlerts'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\executive\ROIWidget.tsx: line 70, col 6, Warning - 
+React Hook useCallback has an unnecessary dependency: 'organizationId'. Either exclude it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\filters\GlobalFiltersBar.tsx: line 116, col 8, Warning 
+- React Hook useEffect has missing dependencies: 'hidePDFButton' and 'selectedFireStation'. Either include them or 
+remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\ConductorExerciseModal.tsx: line 90, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadSessionEvents'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\DualVisorComparison.tsx: line 140, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadSessionData'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\DualVisorComparison.tsx: line 148, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadSessionData'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\DualVisorComparison.tsx: line 315, col 8, 
+Warning - React Hook useCallback has an unnecessary dependency: 'globalSpeed'. Either exclude it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\EvaluationPanel.tsx: line 128, col 11, 
+Warning - The 'timelineStabilityEvents' logical expression could make the dependencies of useMemo Hook (at line 161) 
+change on every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 
+'timelineStabilityEvents' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\EvaluationPanel.tsx: line 129, col 11, 
+Warning - The 'timelinePoints' logical expression could make the dependencies of useMemo Hook (at line 161) change on 
+every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'timelinePoints' in its 
+own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\EvaluationPanel.tsx: line 130, col 11, 
+Warning - The 'timelineSpeedViolations' logical expression could make the dependencies of useMemo Hook (at line 161) 
+change on every render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 
+'timelineSpeedViolations' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\formacion\ReviewExerciseModal.tsx: line 115, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadExerciseData'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\geofences\GeofenceAnalytics.tsx: line 61, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'fetchStats'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\geofences\GeofenceMap.tsx: line 78, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'madridCenter'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\geofences\GeofenceMap.tsx: line 114, col 8, Warning - 
+React Hook useEffect has missing dependencies: 'addGeofenceToMap' and 'madridCenter'. Either include them or remove 
+the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\geofences\GeofenceMap.tsx: line 125, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'getGeofenceCenter'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\geofences\GeofenceMapManager.tsx: line 215, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'madridCenter'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\kpi\ExecutiveKPIDashboard.tsx: line 219, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadHeatmapData'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\kpi\ExecutiveKPIDashboard.tsx: line 368, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'vehicles.length'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\RealTimeGPSMap.tsx: line 97, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'madridCenter'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\RealTimeGPSMap.tsx: line 147, col 8, Warning - 
+React Hook useEffect has missing dependencies: 'addVehicleToMap' and 'madridCenter'. Either include them or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\RouteMapComponent.tsx: line 349, col 11, Warning 
+- The 'palette' array makes the dependencies of useMemo Hook (at line 911) change on every render. Move it inside the 
+useMemo callback. Alternatively, wrap the initialization of 'palette' in its own useMemo() Hook. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\RouteMapComponent.tsx: line 721, col 8, Warning - 
+React Hook useMemo has missing dependencies: 'handleShowEventDetails' and 'vehicleName'. Either include them or remove 
+the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\SimpleMapComponent.tsx: line 197, col 8, Warning 
+- React Hook useEffect has missing dependencies: 'center' and 'zoom'. Either include them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\maps\SimpleMapComponent.tsx: line 393, col 8, Warning 
+- React Hook useEffect has missing dependencies: 'center' and 'zoom'. Either include them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\operations\OperationalKeysTab.tsx: line 103, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'cargarDatos'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\reports\ProfessionalReportGenerator.tsx: line 116, col 
+8, Warning - React Hook useEffect has a missing dependency: 'loadPreview'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\reports\WebfleetReportGenerator.tsx: line 116, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadPreview'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\MonthlyReportGenerator.tsx: line 252, col 8, 
+Warning - React Hook useCallback has an unnecessary dependency: 'formatDuration'. Either exclude it or remove the 
+dependency array. Outer scope values like 'formatDuration' aren't valid dependencies because mutating them doesn't 
+re-render the component. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 89, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'filters.vehicles'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 98, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'filters.vehicles'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 98, col 28, 
+Warning - React Hook useEffect has a complex expression in the dependency array. Extract it to a separate variable so 
+it can be statically checked. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 203, col 11, 
+Warning - The 'sessionsDataRaw' conditional could make the dependencies of useEffect Hook (at line 211) change on 
+every render. To fix this, wrap the initialization of 'sessionsDataRaw' in its own useMemo() Hook. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 203, col 11, 
+Warning - The 'sessionsDataRaw' conditional could make the dependencies of useMemo Hook (at line 249) change on every 
+render. To fix this, wrap the initialization of 'sessionsDataRaw' in its own useMemo() Hook. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 927, col 8, 
+Warning - React Hook useCallback has missing dependencies: 'dailySummaries', 'filters.dateRange', and 'selectedDay'. 
+Either include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 1263, col 8, 
+Warning - React Hook useMemo has a missing dependency: 'dailySummaries'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 1269, col 8, 
+Warning - React Hook useMemo has a missing dependency: 'currentSummary.sessionIds'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 1269, col 9, 
+Warning - React Hook useMemo has a complex expression in the dependency array. Extract it to a separate variable so it 
+can be statically checked. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 1283, col 8, 
+Warning - React Hook useMemo has a missing dependency: 'sessions'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 1748, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'dailySummaries'. Either include it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 2262, col 8, 
+Warning - React Hook useEffect has an unnecessary dependency: 'formatDuration'. Either exclude it or remove the 
+dependency array. Outer scope values like 'formatDuration' aren't valid dependencies because mutating them doesn't 
+re-render the component. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsAndRoutesView.tsx: line 2702, col 8, 
+Warning - React Hook useCallback has missing dependencies: 'eventDisplayMode', 'filters.dateRange', and 'user?.role'. 
+Either include them or remove the dependency array. Outer scope values like 'formatDuration' aren't valid dependencies 
+because mutating them doesn't re-render the component. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsSimpleView.tsx: line 205, col 11, 
+Warning - The 'sessions' conditional could make the dependencies of useEffect Hook (at line 403) change on every 
+render. To fix this, wrap the initialization of 'sessions' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsSimpleView.tsx: line 205, col 11, 
+Warning - The 'sessions' conditional could make the dependencies of useEffect Hook (at line 438) change on every 
+render. To fix this, wrap the initialization of 'sessions' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsSimpleView.tsx: line 205, col 11, 
+Warning - The 'sessions' conditional could make the dependencies of useMemo Hook (at line 491) change on every render. 
+To fix this, wrap the initialization of 'sessions' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\sessions\SessionsSimpleView.tsx: line 205, col 11, 
+Warning - The 'sessions' conditional could make the dependencies of useMemo Hook (at line 530) change on every render. 
+To fix this, wrap the initialization of 'sessions' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\speed\SpeedAnalysisTab.tsx: line 310, col 11, Warning 
+- The 'criticalZonesRaw' logical expression could make the dependencies of useMemo Hook (at line 323) change on every 
+render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'criticalZonesRaw' in its own 
+useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\speed\SpeedAnalysisTab.tsx: line 500, col 8, Warning - 
+React Hook useCallback has missing dependencies: 'vehicleIds' and 'vehicles'. Either include them or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\speed\SpeedAnalysisTab.tsx: line 846, col 8, Warning - 
+React Hook useCallback has missing dependencies: 'calculateMapCenter' and 'getViolationVehicleDisplayName'. Either 
+include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 209, col 9, Warning 
+- React Hook useMemo has a missing dependency: 'individualMode'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 245, col 11, Warning 
+- The 'clusters' logical expression could make the dependencies of useEffect Hook (at line 271) change on every 
+render. To fix this, wrap the initialization of 'clusters' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 245, col 11, Warning 
+- The 'clusters' logical expression could make the dependencies of useEffect Hook (at line 281) change on every 
+render. To fix this, wrap the initialization of 'clusters' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 245, col 11, Warning 
+- The 'clusters' logical expression could make the dependencies of useMemo Hook (at line 1102) change on every render. 
+To fix this, wrap the initialization of 'clusters' in its own useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 246, col 11, Warning 
+- The 'rankingRaw' logical expression could make the dependencies of useMemo Hook (at line 261) change on every 
+render. Move it inside the useMemo callback. Alternatively, wrap the initialization of 'rankingRaw' in its own 
+useMemo() Hook. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 1040, col 8, Warning 
+- React Hook useCallback has missing dependencies: 'clusters.length', 'filters.dateRange.end', 
+'filters.dateRange.start', 'rotativoFilter', 'severityFilter', 'stats.graveCount', 'stats.leveCount', 
+'stats.moderadaCount', 'stats.totalEvents', 'vehicleFilterLabel', 'vehicleIds', and 'vehicles'. Either include them or 
+remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\BlackSpotsTab.tsx: line 1275, col 8, Warning 
+- React Hook useMemo has a missing dependency: 'getSeverityColorSafe'. Either include it or remove the dependency 
+array. Outer scope values like 'getSeverityColor' aren't valid dependencies because mutating them doesn't re-render 
+the component. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\stability\StabilityMapWithFilters.tsx: line 50, col 8, 
+Warning - React Hook useEffect has a missing dependency: 'loadStabilityData'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\components\telemetry\VelocityMapWithDGTFilters.tsx: line 53, col 
+8, Warning - React Hook useEffect has a missing dependency: 'loadSpeedData'. Either include it or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\contexts\AuthContext.tsx: line 336, col 6, Warning - React Hook 
+useCallback has a missing dependency: 'state.isAuthenticated'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\contexts\AuthContext.tsx: line 461, col 7, Warning - React Hook 
+useMemo has a missing dependency: 'state'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\contexts\FiltersContext.tsx: line 360, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'user' and 'vehicles.length'. Either include them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useCache.ts: line 268, col 8, Warning - React Hook 
+useEffect was passed a dependency list that is not an array literal. This means we can't statically verify whether 
+you've passed the correct dependencies. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useCache.ts: line 268, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'cacheResult'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useCalendarSessionDates.ts: line 141, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'selectedDate'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useDashboardData.ts: line 70, col 8, Warning - React Hook 
+useCallback has a missing dependency: 'dataService'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useDashboardExport.ts: line 305, col 8, Warning - React 
+Hook useCallback has missing dependencies: 'user?.email', 'user?.name', and 'user?.organizationName'. Either include 
+them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useEventClusters.ts: line 26, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'refetch'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useEventData.ts: line 50, col 8, Warning - React Hook 
+useCallback has a missing dependency: 'dataService'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useGlobalFilters.ts: line 350, col 8, Warning - React Hook 
+useEffect has missing dependencies: 'user' and 'vehicles.length'. Either include them or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useGlobalFilters.ts: line 362, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'vehicles'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useGlobalFilters.ts: line 394, col 8, Warning - React Hook 
+useEffect has missing dependencies: 'state.filters.vehicles.length' and 'vehicles'. Either include them or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useGlobalFilters.ts: line 528, col 8, Warning - React Hook 
+useCallback has an unnecessary dependency: 'fireStations'. Either exclude it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useGoogleMaps.ts: line 350, col 27, Warning - React Hook 
+useEffect has a complex expression in the dependency array. Extract it to a separate variable so it can be statically 
+checked. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useKPIs.ts: line 127, col 8, Warning - React Hook 
+useCallback has missing dependencies: 'filters.dateRange?.end', 'filters.dateRange?.start', and 'filters.vehicles'. 
+Either include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useMemoizedGPSData.ts: line 46, col 8, Warning - React Hook 
+useMemo has a missing dependency: 'sessionData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useMemoizedGPSData.ts: line 60, col 8, Warning - React Hook 
+useMemo has a missing dependency: 'sessionData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useMemoizedGPSData.ts: line 122, col 8, Warning - React 
+Hook useMemo has an unnecessary dependency: 'calculateDistance'. Either exclude it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useOptimizedData.ts: line 258, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'optimizedData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useOptimizedData.ts: line 282, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'optimizedData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useOptimizedDataFetching.ts: line 166, col 8, Warning - 
+React Hook useCallback has a missing dependency: 'cacheKey'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\usePDFExport.ts: line 73, col 8, Warning - React Hook 
+useCallback has a missing dependency: 'vehicleFilterLabel'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\usePDFExport.ts: line 107, col 8, Warning - React Hook 
+useCallback has a missing dependency: 'vehicleFilterLabel'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\usePDFExport.ts: line 201, col 8, Warning - React Hook 
+useCallback has a missing dependency: 'vehicleFilterLabel'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useRouteExportFunction.ts: line 737, col 8, Warning - React 
+Hook useCallback has an unnecessary dependency: 'captureElementEnhanced'. Either exclude it or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useSessionDaySync.ts: line 68, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'dailySummaries'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useUnifiedDataLoader.ts: line 78, col 8, Warning - React 
+Hook useCallback has a missing dependency: 'query'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useVehicleData.ts: line 166, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'fetchStats'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useVehicleData.ts: line 253, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'fetchData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\hooks\useVehicleEvents.ts: line 69, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'vehicleId'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\AlertsManager.tsx: line 222, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'loadData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\DailyIngestionSummary.tsx: line 117, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'loadData' and 'summary'. Either include them or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\DailyIngestionSummary.tsx: line 128, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'autoFindData', 'loadData', 'summary', 'user?.email', and 'user?.role'. 
+Either include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\IngestionDashboard.tsx: line 239, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'dailySummary', 'isViewingAllOrgs', 'loadData', 'loadFileWatcherStatus', 
+'loadVehicles', and 'multiOrgData.length'. Either include them or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\IngestionDashboard.tsx: line 252, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'autoFindData', 'dailySummary', 'loadData', 'multiOrgData.length', 
+'user?.email', and 'user?.role'. Either include them or remove the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\ManagerAdministration.tsx: line 148, col 8, Warning - React 
+Hook useEffect has missing dependencies: 'fetchParks', 'fetchUsers', and 'isManager'. Either include them or remove 
+the dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\Perfil.tsx: line 374, col 8, Warning - React Hook useEffect 
+has missing dependencies: 'loadUserActivity', 'loadUserData', and 'loadUserStats'. Either include them or remove the 
+dependency array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\ReportesUnificadosPage.tsx: line 300, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'loadInitialData'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\UnifiedReports.tsx: line 144, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'mockReports'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\UnifiedReports.tsx: line 359, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'mockReports'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\UnifiedReports.tsx: line 385, col 8, Warning - React Hook 
+useMemo has a missing dependency: 'reportTemplates'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\UnifiedVehicles.tsx: line 139, col 8, Warning - React Hook 
+useEffect has a missing dependency: 'fetchVehicleSessions'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\formacion\CasosEstudioPage.tsx: line 153, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'loadCases'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\formacion\ComparisonPage.tsx: line 520, col 8, Warning - 
+React Hook useEffect has missing dependencies: 'comparisonTimelineData?.timeline?.length', 
+'primaryTimelineData?.timeline?.length', 'sessionA', and 'sessionB'. Either include them or remove the dependency 
+array. (react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\formacion\LoginFormacion.tsx: line 195, col 8, Warning - 
+React Hook useEffect has a missing dependency: 'user'. Either include it or remove the dependency array. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\training\KioskPage.tsx: line 54, col 8, Warning - React 
+Hook useEffect has an unnecessary dependency: 'KIOSK_CODE'. Either exclude it or remove the dependency array. Outer 
+scope values like 'KIOSK_CODE' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\training\KioskPage.tsx: line 78, col 8, Warning - React 
+Hook useCallback has an unnecessary dependency: 'KIOSK_CODE'. Either exclude it or remove the dependency array. Outer 
+scope values like 'KIOSK_CODE' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\training\KioskPage.tsx: line 92, col 8, Warning - React 
+Hook useEffect has an unnecessary dependency: 'KIOSK_CODE'. Either exclude it or remove the dependency array. Outer 
+scope values like 'KIOSK_CODE' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+C:\Users\Cosigein SL\Desktop\DobackSoft\frontend\src\pages\training\KioskPage.tsx: line 108, col 8, Warning - React 
+Hook useCallback has an unnecessary dependency: 'KIOSK_CODE'. Either exclude it or remove the dependency array. Outer 
+scope values like 'KIOSK_CODE' aren't valid dependencies because mutating them doesn't re-render the component. 
+(react-hooks/exhaustive-deps)
+
+

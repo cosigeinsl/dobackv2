@@ -8,10 +8,9 @@
 
 import { PrismaClient } from '@prisma/client';
 import { generateOperationalSegments } from '../../services/OperationalKeyCalculator';
-import { createLogger } from '../../utils/logger';
+import { logger } from '../../utils/logger';
 
 const prisma = new PrismaClient();
-const logger = createLogger('RegenerarSegmentos');
 
 async function regenerarSegmentos(sessionId?: string) {
     try {
@@ -102,5 +101,5 @@ async function regenerarSegmentos(sessionId?: string) {
 
 // Ejecutar
 const sessionId = process.argv[2];
-regenerarSegmentos(sessionId).catch(console.error);
+regenerarSegmentos(sessionId).catch((err) => logger.error(err));
 

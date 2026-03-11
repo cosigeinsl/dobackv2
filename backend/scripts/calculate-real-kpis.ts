@@ -135,4 +135,4 @@ function validateKPIData(kpiData: any, vehicleName: string, date: string): boole
 }
 
 // Ejecutar el script
-calculateRealKPIs().catch(console.error);
+calculateRealKPIs().catch((e) => logger.error(e));

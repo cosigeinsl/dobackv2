@@ -14,13 +14,13 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 
 import { prisma } from '../src/lib/prisma';
 
+const { logger } = require('./utils/logger');
 const MADRID_CENTRO = {
     minLat: 40.40,
     maxLat: 40.45,
     minLon: -3.72,
     maxLon: -3.65
 };
-
 async function main() {
     const args = process.argv.slice(2);
     const minLat = args[0] ? parseFloat(args[0]) : MADRID_CENTRO.minLat;
@@ -28,8 +28,8 @@ async function main() {
     const minLon = args[2] ? parseFloat(args[2]) : MADRID_CENTRO.minLon;
     const maxLon = args[3] ? parseFloat(args[3]) : MADRID_CENTRO.maxLon;
 
-    console.log('\n=== VIOLACIONES CON SPEEDLIMIT=20 ===\n');
-    console.log(`Zona: lat [${minLat}, ${maxLat}], lon [${minLon}, ${maxLon}]\n`);
+    logger.info('\n=== VIOLACIONES CON SPEEDLIMIT=20 ===\n');
+    logger.info(`Zona: lat [${minLat}, ${maxLat}], lon [${minLon}, ${maxLon}]\n`);
 
     const violations = await prisma.$queryRaw<
         Array<{
@@ -59,38 +59,38 @@ async function main() {
     `;
 
     if (violations.length === 0) {
-        console.log('No se encontraron violaciones con speedLimit=20 en la zona indicada.');
-        console.log('\nPara diagnosticar un punto: npm run diagnostico:limites -- <lat> <lon>\n');
+        logger.info('No se encontraron violaciones con speedLimit=20 en la zona indicada.');
+        logger.info('\nPara diagnosticar un punto: npm run diagnostico:limites -- <lat> <lon>\n');
         await prisma.$disconnect();
         return;
     }
 
-    console.log(`Encontradas ${violations.length} violaciones:\n`);
-    console.log(
+    logger.info(`Encontradas ${violations.length} violaciones:\n`);
+    logger.info(
         '| # | sessionId | lat | lon | speed | limit | excess | source | reviewStatus | conf | osmWayId |'
     );
-    console.log('|---|-----------|-----|-----|-------|-------|-------|--------|--------------|------|----------|');
+    logger.info('|---|-----------|-----|-----|-------|-------|-------|--------|--------------|------|----------|');
 
     violations.forEach((v, i) => {
         const wayId = v.osmWayId != null ? String(v.osmWayId) : '-';
         const conf = v.confidenceScore != null ? v.confidenceScore.toFixed(2) : '-';
-        console.log(
+        logger.info(
             `| ${i + 1} | ${v.sessionId.slice(0, 8)}... | ${v.lat.toFixed(4)} | ${v.lon.toFixed(4)} | ${v.speed} | ${v.speedLimit} | ${v.excess} | ${v.source ?? '-'} | ${v.reviewStatus ?? '-'} | ${conf} | ${wayId} |`
         );
     });
 
-    console.log('\nPara diagnosticar cada punto:');
+    logger.info('\nPara diagnosticar cada punto:');
     violations.slice(0, 5).forEach((v, i) => {
-        console.log(`  ${i + 1}. npm run diagnostico:limites -- ${v.lat} ${v.lon}`);
+        logger.info(`  ${i + 1}. npm run diagnostico:limites -- ${v.lat} ${v.lon}`);
     });
-    console.log('\nClasificación (A/B/C):');
-    console.log('  (A) OSM tiene maxspeed=20 en esa vía');
-    console.log('  (B) Vía sin maxspeed; default por tipo (living_street)');
-    console.log('  (C) Vía paralela errónea (matching malo)\n');
+    logger.info('\nClasificación (A/B/C):');
+    logger.info('  (A) OSM tiene maxspeed=20 en esa vía');
+    logger.info('  (B) Vía sin maxspeed; default por tipo (living_street)');
+    logger.info('  (C) Vía paralela errónea (matching malo)\n');
     await prisma.$disconnect();
 }
 
 main().catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
 });

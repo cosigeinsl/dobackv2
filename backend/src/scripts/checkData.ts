@@ -1,7 +1,5 @@
 import { prisma } from '../lib/prisma';
-
-
-
+import { logger } from '../utils/logger';
 
 
 async function checkData() {
@@ -9,17 +7,17 @@ async function checkData() {
         where: { email: 'admin@cosigein.com' },
         include: { Organization: true }
     });
-    console.log('Usuario:', user);
+    logger.info('Usuario:', user);
 
     if (!user?.organizationId) {
-        console.log('El usuario no tiene organización asignada.');
+        logger.info('El usuario no tiene organización asignada.');
         return;
     }
 
     const vehicles = await prisma.vehicle.findMany({
         where: { organizationId: user.organizationId }
     });
-    console.log('Vehículos:', vehicles);
+    logger.info('Vehículos:', vehicles);
 
     const events = await prisma.event.findMany({
         where: {
@@ -33,7 +31,7 @@ async function checkData() {
             vehicles: true
         }
     });
-    console.log('Eventos:', events);
+    logger.info('Eventos:', events);
 
     await prisma.$disconnect();
 }

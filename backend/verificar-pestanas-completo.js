@@ -4,6 +4,7 @@
  */
 
 const { chromium } = require('playwright');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -21,9 +22,9 @@ if (!fs.existsSync(SCREENSHOTS_DIR)) {
 }
 
 async function verificarPestanasCompleto() {
-    console.log('\n' + '='.repeat(90));
-    console.log('✅ VERIFICACIÓN COMPLETA DE PESTAÑAS CON DATOS');
-    console.log('='.repeat(90) + '\n');
+    logger.info('\n' + '='.repeat(90));
+    logger.info('✅ VERIFICACIÓN COMPLETA DE PESTAÑAS CON DATOS');
+    logger.info('='.repeat(90) + '\n');
     
     const browser = await chromium.launch({ 
         headless: false,
@@ -46,10 +47,10 @@ async function verificarPestanasCompleto() {
                 url: req.url(),
                 organizationId: req.url().match(/organizationId=([^&]+)/)?.[1] || 'NO ENVIADO'
             });
-            console.log(`\n📡 REQUEST a ${req.url().includes('hotspots') ? 'PUNTOS NEGROS' : req.url().includes('speed') ? 'VELOCIDAD' : 'CLAVES'}`);
+            logger.info(`\n📡 REQUEST a ${req.url().includes('hotspots') ? 'PUNTOS NEGROS' : req.url().includes('speed') ? 'VELOCIDAD' : 'CLAVES'}`);
             const orgMatch = req.url().match(/organizationId=([^&]+)/);
             if (orgMatch) {
-                console.log(`   OrganizationId: ${orgMatch[1]}`);
+                logger.info(`   OrganizationId: ${orgMatch[1]}`);
             }
         }
     });
@@ -57,17 +58,17 @@ async function verificarPestanasCompleto() {
     // Capturar respuestas
     page.on('response', async resp => {
         if (resp.url().includes('/api/hotspots') || resp.url().includes('/api/speed')) {
-            console.log(`📥 RESPONSE: Status ${resp.status()}`);
+            logger.info(`📥 RESPONSE: Status ${resp.status()}`);
             try {
                 const json = await resp.json();
                 if (json.data?.clusters) {
-                    console.log(`   ✅ DATOS RECIBIDOS: ${json.data.clusters.length} clusters, ${json.data.total_events || 0} eventos`);
+                    logger.info(`   ✅ DATOS RECIBIDOS: ${json.data.clusters.length} clusters, ${json.data.total_events || 0} eventos`);
                 }
                 if (json.data?.violations) {
-                    console.log(`   ✅ DATOS RECIBIDOS: ${json.data.violations.length} violaciones`);
+                    logger.info(`   ✅ DATOS RECIBIDOS: ${json.data.violations.length} violaciones`);
                 }
                 if (json.data?.totalClusters !== undefined) {
-                    console.log(`   ✅ Total Clusters: ${json.data.totalClusters}`);
+                    logger.info(`   ✅ Total Clusters: ${json.data.totalClusters}`);
                 }
             } catch (e) {}
         }
@@ -77,18 +78,18 @@ async function verificarPestanasCompleto() {
         // ========================================
         // FASE 1: LOGIN ROBUSTO
         // ========================================
-        console.log('🔐 FASE 1: LOGIN\n');
+        logger.info('🔐 FASE 1: LOGIN\n');
         await page.goto(FRONTEND_URL, { waitUntil: 'networkidle', timeout: 30000 });
         await page.waitForTimeout(4000);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '00-pagina-login.png') });
         
         // Método robusto: Buscar inputs por tipo
-        console.log('   Llenando formulario...');
+        logger.info('   Llenando formulario...');
         const emailInput = await page.$('input[type="text"], input[type="email"]');
         if (emailInput) {
             await emailInput.click({ clickCount: 3 });
             await emailInput.fill(TEST_USER.email);
-            console.log(`   ✅ Email: ${TEST_USER.email}`);
+            logger.info(`   ✅ Email: ${TEST_USER.email}`);
         }
         
         await page.waitForTimeout(1000);
@@ -97,14 +98,14 @@ async function verificarPestanasCompleto() {
         if (passwordInput) {
             await passwordInput.click({ clickCount: 3 });
             await passwordInput.fill(TEST_USER.password);
-            console.log('   ✅ Password ingresado');
+            logger.info('   ✅ Password ingresado');
         }
         
         await page.waitForTimeout(1000);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '01-formulario-lleno.png') });
         
         // Click en botón LOGIN
-        console.log('   Buscando botón de login...');
+        logger.info('   Buscando botón de login...');
         const buttonSelectors = [
             'button:has-text("LOGIN_BUTTON")',
             'button:has-text("Iniciar")',
@@ -116,7 +117,7 @@ async function verificarPestanasCompleto() {
         for (const selector of buttonSelectors) {
             try {
                 await page.click(selector, { timeout: 2000 });
-                console.log(`   ✅ Click en botón: ${selector}`);
+                logger.info(`   ✅ Click en botón: ${selector}`);
                 loginClicked = true;
                 break;
             } catch (e) {
@@ -125,13 +126,13 @@ async function verificarPestanasCompleto() {
         }
         
         if (!loginClicked) {
-            console.log('   ❌ No se pudo hacer click en botón de login');
+            logger.info('   ❌ No se pudo hacer click en botón de login');
             await browser.close();
             return;
         }
         
         // Esperar navegación
-        console.log('   Esperando respuesta del servidor...');
+        logger.info('   Esperando respuesta del servidor...');
         await page.waitForTimeout(15000);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, '02-despues-login.png') });
         
@@ -154,28 +155,28 @@ async function verificarPestanasCompleto() {
             };
         });
         
-        console.log('\n   📋 ESTADO DE AUTENTICACIÓN:');
-        console.log(`   Token: ${authStatus.tieneToken ? '✅' : '❌'}`);
-        console.log(`   User: ${authStatus.tieneUser ? '✅' : '❌'}`);
-        console.log(`   OrganizationId: ${authStatus.organizationId || '❌ NO DISPONIBLE'}`);
-        console.log(`   En Dashboard: ${authStatus.enDashboard ? '✅' : '❌'}`);
-        console.log('');
+        logger.info('\n   📋 ESTADO DE AUTENTICACIÓN:');
+        logger.info(`   Token: ${authStatus.tieneToken ? '✅' : '❌'}`);
+        logger.info(`   User: ${authStatus.tieneUser ? '✅' : '❌'}`);
+        logger.info(`   OrganizationId: ${authStatus.organizationId || '❌ NO DISPONIBLE'}`);
+        logger.info(`   En Dashboard: ${authStatus.enDashboard ? '✅' : '❌'}`);
+        logger.info('');
         
         if (!authStatus.tieneUser || !authStatus.organizationId) {
-            console.log('❌ LOGIN FALLÓ - No hay datos de usuario\n');
-            console.log('📸 Revisa screenshots en:', SCREENSHOTS_DIR);
+            logger.info('❌ LOGIN FALLÓ - No hay datos de usuario\n');
+            logger.info('📸 Revisa screenshots en:', SCREENSHOTS_DIR);
             await browser.close();
             return;
         }
         
-        console.log(`✅ LOGIN EXITOSO - OrganizationId: ${authStatus.organizationId}\n`);
+        logger.info(`✅ LOGIN EXITOSO - OrganizationId: ${authStatus.organizationId}\n`);
         
         // ========================================
         // FASE 2: PUNTOS NEGROS
         // ========================================
-        console.log('='.repeat(90));
-        console.log('🗺️  FASE 2: PUNTOS NEGROS');
-        console.log('='.repeat(90) + '\n');
+        logger.info('='.repeat(90));
+        logger.info('🗺️  FASE 2: PUNTOS NEGROS');
+        logger.info('='.repeat(90) + '\n');
         
         // Asegurar que estamos en Panel de Control
         await page.evaluate(() => {
@@ -190,7 +191,7 @@ async function verificarPestanasCompleto() {
         await page.waitForTimeout(2000);
         
         // Click en Puntos Negros
-        console.log('   Haciendo click en "Puntos Negros"...');
+        logger.info('   Haciendo click en "Puntos Negros"...');
         const clickedPN = await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('button, div, [role="button"]'));
             for (const el of elementos) {
@@ -203,10 +204,10 @@ async function verificarPestanasCompleto() {
         });
         
         if (!clickedPN) {
-            console.log('   ⚠️  No se encontró la pestaña "Puntos Negros"\n');
+            logger.info('   ⚠️  No se encontró la pestaña "Puntos Negros"\n');
         } else {
-            console.log('   ✅ Click exitoso');
-            console.log('   Esperando carga de datos...\n');
+            logger.info('   ✅ Click exitoso');
+            logger.info('   Esperando carga de datos...\n');
             await page.waitForTimeout(10000);
             
             await page.screenshot({ 
@@ -243,29 +244,29 @@ async function verificarPestanasCompleto() {
                 };
             });
             
-            console.log('   📊 KPIs MOSTRADOS:');
-            console.log(`      Total Clusters: ${kpis.totalClusters}`);
-            console.log(`      Total Eventos: ${kpis.totalEventos}`);
-            console.log(`      Graves: ${kpis.graves}`);
-            console.log(`      Moderadas: ${kpis.moderadas}`);
-            console.log(`      Leves: ${kpis.leves}`);
-            console.log(`      Mapa Leaflet: ${kpis.hayMapa ? '✅' : '❌'}`);
+            logger.info('   📊 KPIs MOSTRADOS:');
+            logger.info(`      Total Clusters: ${kpis.totalClusters}`);
+            logger.info(`      Total Eventos: ${kpis.totalEventos}`);
+            logger.info(`      Graves: ${kpis.graves}`);
+            logger.info(`      Moderadas: ${kpis.moderadas}`);
+            logger.info(`      Leves: ${kpis.leves}`);
+            logger.info(`      Mapa Leaflet: ${kpis.hayMapa ? '✅' : '❌'}`);
             
             if (kpis.totalClusters !== '0' || kpis.totalEventos !== '0') {
-                console.log(`\n   ✅✅✅ PUNTOS NEGROS MUESTRA DATOS REALES ✅✅✅\n`);
+                logger.info(`\n   ✅✅✅ PUNTOS NEGROS MUESTRA DATOS REALES ✅✅✅\n`);
             } else {
-                console.log(`\n   ⚠️  Puntos Negros muestra 0 (verificar peticiones)\n`);
+                logger.info(`\n   ⚠️  Puntos Negros muestra 0 (verificar peticiones)\n`);
             }
         }
         
         // ========================================
         // FASE 3: VELOCIDAD
         // ========================================
-        console.log('='.repeat(90));
-        console.log('🚗 FASE 3: VELOCIDAD');
-        console.log('='.repeat(90) + '\n');
+        logger.info('='.repeat(90));
+        logger.info('🚗 FASE 3: VELOCIDAD');
+        logger.info('='.repeat(90) + '\n');
         
-        console.log('   Haciendo click en "Velocidad"...');
+        logger.info('   Haciendo click en "Velocidad"...');
         const clickedVel = await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('button, div, [role="button"]'));
             for (const el of elementos) {
@@ -278,10 +279,10 @@ async function verificarPestanasCompleto() {
         });
         
         if (!clickedVel) {
-            console.log('   ⚠️  No se encontró la pestaña "Velocidad"\n');
+            logger.info('   ⚠️  No se encontró la pestaña "Velocidad"\n');
         } else {
-            console.log('   ✅ Click exitoso');
-            console.log('   Esperando carga de datos...\n');
+            logger.info('   ✅ Click exitoso');
+            logger.info('   Esperando carga de datos...\n');
             await page.waitForTimeout(10000);
             
             await page.screenshot({ 
@@ -315,28 +316,28 @@ async function verificarPestanasCompleto() {
                 };
             });
             
-            console.log('   📊 KPIs MOSTRADOS:');
-            console.log(`      Total: ${kpis.total}`);
-            console.log(`      Graves: ${kpis.graves}`);
-            console.log(`      Leves: ${kpis.leves}`);
-            console.log(`      Correctos: ${kpis.correctos}`);
-            console.log(`      Mapa Leaflet: ${kpis.hayMapa ? '✅' : '❌'}`);
+            logger.info('   📊 KPIs MOSTRADOS:');
+            logger.info(`      Total: ${kpis.total}`);
+            logger.info(`      Graves: ${kpis.graves}`);
+            logger.info(`      Leves: ${kpis.leves}`);
+            logger.info(`      Correctos: ${kpis.correctos}`);
+            logger.info(`      Mapa Leaflet: ${kpis.hayMapa ? '✅' : '❌'}`);
             
             if (kpis.total !== '0' || kpis.graves !== '0' || kpis.leves !== '0') {
-                console.log(`\n   ✅✅✅ VELOCIDAD MUESTRA DATOS REALES ✅✅✅\n`);
+                logger.info(`\n   ✅✅✅ VELOCIDAD MUESTRA DATOS REALES ✅✅✅\n`);
             } else {
-                console.log(`\n   ⚠️  Velocidad muestra 0 (verificar peticiones)\n`);
+                logger.info(`\n   ⚠️  Velocidad muestra 0 (verificar peticiones)\n`);
             }
         }
         
         // ========================================
         // FASE 4: CLAVES OPERACIONALES
         // ========================================
-        console.log('='.repeat(90));
-        console.log('🔑 FASE 4: CLAVES OPERACIONALES');
-        console.log('='.repeat(90) + '\n');
+        logger.info('='.repeat(90));
+        logger.info('🔑 FASE 4: CLAVES OPERACIONALES');
+        logger.info('='.repeat(90) + '\n');
         
-        console.log('   Haciendo click en "Claves Operacionales"...');
+        logger.info('   Haciendo click en "Claves Operacionales"...');
         const clickedClaves = await page.evaluate(() => {
             const elementos = Array.from(document.querySelectorAll('button, div, [role="button"]'));
             for (const el of elementos) {
@@ -349,10 +350,10 @@ async function verificarPestanasCompleto() {
         });
         
         if (!clickedClaves) {
-            console.log('   ⚠️  No se encontró la pestaña "Claves Operacionales"\n');
+            logger.info('   ⚠️  No se encontró la pestaña "Claves Operacionales"\n');
         } else {
-            console.log('   ✅ Click exitoso');
-            console.log('   Esperando carga...\n');
+            logger.info('   ✅ Click exitoso');
+            logger.info('   Esperando carga...\n');
             await page.waitForTimeout(8000);
             
             await page.screenshot({ 
@@ -370,43 +371,43 @@ async function verificarPestanasCompleto() {
                 };
             });
             
-            console.log('   📊 ESTADO:');
-            console.log(`      Hay error: ${estado.hayError ? '❌ SÍ' : '✅ NO'}`);
-            console.log(`      Mensaje sin datos: ${estado.hayMensajeSinDatos ? '✅ SÍ (esperado)' : 'NO'}`);
-            console.log(`      Total Claves: ${estado.totalClaves}`);
+            logger.info('   📊 ESTADO:');
+            logger.info(`      Hay error: ${estado.hayError ? '❌ SÍ' : '✅ NO'}`);
+            logger.info(`      Mensaje sin datos: ${estado.hayMensajeSinDatos ? '✅ SÍ (esperado)' : 'NO'}`);
+            logger.info(`      Total Claves: ${estado.totalClaves}`);
             
             if (!estado.hayError) {
-                console.log(`\n   ✅✅✅ CLAVES OPERACIONALES FUNCIONA SIN ERRORES ✅✅✅\n`);
+                logger.info(`\n   ✅✅✅ CLAVES OPERACIONALES FUNCIONA SIN ERRORES ✅✅✅\n`);
             } else {
-                console.log(`\n   ⚠️  Claves Operacionales muestra error\n`);
+                logger.info(`\n   ⚠️  Claves Operacionales muestra error\n`);
             }
         }
         
         // ========================================
         // RESUMEN FINAL
         // ========================================
-        console.log('='.repeat(90));
-        console.log('📊 RESUMEN FINAL');
-        console.log('='.repeat(90) + '\n');
+        logger.info('='.repeat(90));
+        logger.info('📊 RESUMEN FINAL');
+        logger.info('='.repeat(90) + '\n');
         
-        console.log(`📡 Peticiones realizadas: ${peticionesHechas.length}\n`);
+        logger.info(`📡 Peticiones realizadas: ${peticionesHechas.length}\n`);
         peticionesHechas.forEach((p, i) => {
-            console.log(`   ${i+1}. ${p.tipo}`);
-            console.log(`      OrganizationId enviado: ${p.organizationId}`);
+            logger.info(`   ${i+1}. ${p.tipo}`);
+            logger.info(`      OrganizationId enviado: ${p.organizationId}`);
         });
         
-        console.log(`\n📁 Screenshots guardados en: ${SCREENSHOTS_DIR}\n`);
-        console.log('='.repeat(90));
+        logger.info(`\n📁 Screenshots guardados en: ${SCREENSHOTS_DIR}\n`);
+        logger.info('='.repeat(90));
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
         await page.screenshot({ path: path.join(SCREENSHOTS_DIR, 'ERROR.png') });
     } finally {
-        console.log('\n⏸️  Navegador quedará abierto 10 segundos para inspección visual...\n');
+        logger.info('\n⏸️  Navegador quedará abierto 10 segundos para inspección visual...\n');
         await page.waitForTimeout(10000);
         await browser.close();
     }
 }
 
-verificarPestanasCompleto().catch(console.error);
+verificarPestanasCompleto().catch((e) => logger.error(e));
 

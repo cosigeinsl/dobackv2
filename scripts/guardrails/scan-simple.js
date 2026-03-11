@@ -6,6 +6,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 function findFiles(dir, extensions, ignore = []) {
   let results = [];
@@ -35,7 +36,7 @@ function findFiles(dir, extensions, ignore = []) {
 }
 
 function scanConsoleLogs() {
-  console.log('🔍 Scanning for console.* calls...\n');
+  logger.info('🔍 Scanning for console.* calls...\n');
   
   const violations = [];
   const ignore = [
@@ -85,7 +86,7 @@ function scanConsoleLogs() {
 }
 
 function scanHardcodedUrls() {
-  console.log('🔍 Scanning for hardcoded URLs...\n');
+  logger.info('🔍 Scanning for hardcoded URLs...\n');
   
   const violations = [];
   const ignore = [
@@ -129,27 +130,27 @@ function scanHardcodedUrls() {
 }
 
 function main() {
-  console.log('🛡️  DOBACKSOFT GUARDRAILS - QUICK SCAN\n');
-  console.log('================================================\n');
+  logger.info('🛡️  DOBACKSOFT GUARDRAILS - QUICK SCAN\n');
+  logger.info('================================================\n');
   
   // 1. Console.log scan
-  console.log('1️⃣  Scanning console.* calls...');
+  logger.info('1️⃣  Scanning console.* calls...');
   const consoleViolations = scanConsoleLogs();
-  console.log(`   ${consoleViolations.length === 0 ? '✅' : '❌'} Found ${consoleViolations.length} violations\n`);
+  logger.info(`   ${consoleViolations.length === 0 ? '✅' : '❌'} Found ${consoleViolations.length} violations\n`);
   
   // 2. Hardcoded URLs scan
-  console.log('2️⃣  Scanning hardcoded URLs...');
+  logger.info('2️⃣  Scanning hardcoded URLs...');
   const urlViolations = scanHardcodedUrls();
-  console.log(`   ${urlViolations.length === 0 ? '✅' : '❌'} Found ${urlViolations.length} violations\n`);
+  logger.info(`   ${urlViolations.length === 0 ? '✅' : '❌'} Found ${urlViolations.length} violations\n`);
   
   // Summary
-  console.log('================================================');
-  console.log('📊 SUMMARY\n');
+  logger.info('================================================');
+  logger.info('📊 SUMMARY\n');
   
   const totalViolations = consoleViolations.length + urlViolations.length;
   
   if (consoleViolations.length > 0) {
-    console.log(`🔴 CRITICAL: Console.log violations: ${consoleViolations.length}`);
+    logger.info(`🔴 CRITICAL: Console.log violations: ${consoleViolations.length}`);
     
     // Group by file
     const byFile = {};
@@ -159,28 +160,28 @@ function main() {
     });
     
     Object.entries(byFile).slice(0, 10).forEach(([file, violations]) => {
-      console.log(`   - ${file}: ${violations.length} violations`);
+      logger.info(`   - ${file}: ${violations.length} violations`);
     });
     
     if (Object.keys(byFile).length > 10) {
-      console.log(`   ... and ${Object.keys(byFile).length - 10} more files`);
+      logger.info(`   ... and ${Object.keys(byFile).length - 10} more files`);
     }
-    console.log();
+    logger.info();
   }
   
   if (urlViolations.length > 0) {
-    console.log(`🟠 HIGH: Hardcoded URLs: ${urlViolations.length}`);
+    logger.info(`🟠 HIGH: Hardcoded URLs: ${urlViolations.length}`);
     urlViolations.slice(0, 5).forEach(v => {
-      console.log(`   - ${v.file}:${v.line}`);
+      logger.info(`   - ${v.file}:${v.line}`);
     });
     if (urlViolations.length > 5) {
-      console.log(`   ... and ${urlViolations.length - 5} more`);
+      logger.info(`   ... and ${urlViolations.length - 5} more`);
     }
-    console.log();
+    logger.info();
   }
   
-  console.log(`Total violations: ${totalViolations}`);
-  console.log(`Status: ${totalViolations === 0 ? '✅ PASSED' : '❌ FAILED'}\n`);
+  logger.info(`Total violations: ${totalViolations}`);
+  logger.info(`Status: ${totalViolations === 0 ? '✅ PASSED' : '❌ FAILED'}\n`);
   
   // Save report
   const reportDir = path.join(__dirname, 'reports');
@@ -204,16 +205,16 @@ function main() {
     JSON.stringify(report, null, 2)
   );
   
-  console.log(`📄 Report saved to: scripts/guardrails/reports/quick-scan.json\n`);
+  logger.info(`📄 Report saved to: scripts/guardrails/reports/quick-scan.json\n`);
   
   if (totalViolations > 0) {
-    console.log('💡 Next steps:');
-    console.log('   1. Review violations above');
-    console.log('   2. Run auto-fix (when available)');
-    console.log('   3. Fix remaining violations manually\n');
+    logger.info('💡 Next steps:');
+    logger.info('   1. Review violations above');
+    logger.info('   2. Run auto-fix (when available)');
+    logger.info('   3. Fix remaining violations manually\n');
     process.exit(1);
   } else {
-    console.log('🎉 All guardrails checks passed!\n');
+    logger.info('🎉 All guardrails checks passed!\n');
     process.exit(0);
   }
 }

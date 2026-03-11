@@ -24,7 +24,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error obteniendo usuarios');
+                throw new Error(response?.error || 'Error obteniendo usuarios');
             }
 
             const data = response.data as UserDTO[] | { users?: UserDTO[] } | undefined;
@@ -46,7 +46,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error obteniendo usuario');
+                throw new Error(response?.error || 'Error obteniendo usuario');
             }
 
             if (!response.data) {
@@ -68,7 +68,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error creando usuario');
+                throw new Error(response?.error || 'Error creando usuario');
             }
 
             if (!response.data) {
@@ -90,7 +90,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error actualizando usuario');
+                throw new Error(response?.error || 'Error actualizando usuario');
             }
 
             if (!response.data) {
@@ -111,7 +111,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error eliminando usuario');
+                throw new Error(response?.error || 'Error eliminando usuario');
             }
         } catch (error) {
             logger.error('Error eliminando usuario', { error, userId });
@@ -127,7 +127,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error obteniendo organizaciones');
+                throw new Error(response?.error || 'Error obteniendo organizaciones');
             }
 
             return (response.data ?? []) as unknown as OrganizationDTO[];
@@ -144,7 +144,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error obteniendo organización');
+                throw new Error(response?.error || 'Error obteniendo organización');
             }
 
             if (!response.data) {
@@ -166,7 +166,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error actualizando organización');
+                throw new Error(response?.error || 'Error actualizando organización');
             }
 
             if (!response.data) {
@@ -189,7 +189,7 @@ export class AdminAPI {
             );
 
             if (!response?.success) {
-                throw new Error((response as Record<string, unknown>)?.error || 'Error actualizando configuración');
+                throw new Error(response?.error || 'Error actualizando configuración');
             }
 
             if (!response.data) {

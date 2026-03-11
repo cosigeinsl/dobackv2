@@ -1,11 +1,13 @@
+const { logger } = require('./scripts/utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function debugGPSDistances() {
     const prisma = new PrismaClient();
     const sessionId = '9cf0abd0-fe51-4831-8fdf-1f3bb84d7bc7';
 
-    console.log('🔍 ANÁLISIS DE DISTANCIAS GPS');
-    console.log('============================\n');
+    logger.info('🔍 ANÁLISIS DE DISTANCIAS GPS');
+    logger.info('============================\n');
 
     try {
         // Obtener datos GPS reales
@@ -15,23 +17,23 @@ async function debugGPSDistances() {
             take: 10 // Solo primeros 10 puntos para análisis
         });
 
-        console.log(`📊 Total puntos GPS encontrados: ${gpsPoints.length}`);
+        logger.info(`📊 Total puntos GPS encontrados: ${gpsPoints.length}`);
         
         if (gpsPoints.length === 0) {
-            console.log('❌ No hay datos GPS para esta sesión');
+            logger.info('❌ No hay datos GPS para esta sesión');
             return;
         }
 
-        console.log('\n🗺️ PRIMEROS 10 PUNTOS GPS:');
-        console.log('============================');
+        logger.info('\n🗺️ PRIMEROS 10 PUNTOS GPS:');
+        logger.info('============================');
 
         let totalDistance = 0;
         
         gpsPoints.forEach((point, index) => {
-            console.log(`Punto ${index + 1}:`);
-            console.log(`  📍 Coordenadas: ${point.latitude}, ${point.longitude}`);
-            console.log(`  ⏰ Timestamp: ${point.timestamp}`);
-            console.log(`  🚗 Velocidad: ${point.speed || 0} km/h`);
+            logger.info(`Punto ${index + 1}:`);
+            logger.info(`  📍 Coordenadas: ${point.latitude}, ${point.longitude}`);
+            logger.info(`  ⏰ Timestamp: ${point.timestamp}`);
+            logger.info(`  🚗 Velocidad: ${point.speed || 0} km/h`);
             
             if (index > 0) {
                 const prev = gpsPoints[index - 1];
@@ -39,13 +41,13 @@ async function debugGPSDistances() {
                     prev.latitude, prev.longitude,
                     point.latitude, point.longitude
                 );
-                console.log(`  📏 Distancia desde punto anterior: ${distance.toFixed(4)} km`);
+                logger.info(`  📏 Distancia desde punto anterior: ${distance.toFixed(4)} km`);
                 totalDistance += distance;
             }
-            console.log('');
+            logger.info('');
         });
 
-        console.log(`📏 DISTANCIA TOTAL (primeros 10 puntos): ${totalDistance.toFixed(4)} km`);
+        logger.info(`📏 DISTANCIA TOTAL (primeros 10 puntos): ${totalDistance.toFixed(4)} km`);
 
         // Análisis completo si hay más puntos
         if (gpsPoints.length < 50) { // Solo si no son demasiados
@@ -66,11 +68,11 @@ async function debugGPSDistances() {
                 fullDistance += distance;
             }
 
-            console.log(`\n📏 DISTANCIA TOTAL COMPLETA: ${fullDistance.toFixed(4)} km`);
-            console.log(`📊 Total puntos procesados: ${allPoints.length}`);
+            logger.info(`\n📏 DISTANCIA TOTAL COMPLETA: ${fullDistance.toFixed(4)} km`);
+            logger.info(`📊 Total puntos procesados: ${allPoints.length}`);
             
             // Verificar si hay saltos enormes
-            console.log('\n🚨 ANALIZANDO SALTOS GRANDES:');
+            logger.info('\n🚨 ANALIZANDO SALTOS GRANDES:');
             for (let i = 1; i < Math.min(allPoints.length, 100); i++) {
                 const prev = allPoints[i - 1];
                 const curr = allPoints[i];
@@ -81,16 +83,16 @@ async function debugGPSDistances() {
                 );
                 
                 if (distance > 1) { // Saltos mayores a 1 km
-                    console.log(`⚠️ Salto grande detectado:`);
-                    console.log(`   Punto ${i}: ${prev.latitude}, ${prev.longitude}`);
-                    console.log(`   Punto ${i+1}: ${curr.latitude}, ${curr.longitude}`);
-                    console.log(`   Distancia: ${distance.toFixed(4)} km`);
+                    logger.info(`⚠️ Salto grande detectado:`);
+                    logger.info(`   Punto ${i}: ${prev.latitude}, ${prev.longitude}`);
+                    logger.info(`   Punto ${i+1}: ${curr.latitude}, ${curr.longitude}`);
+                    logger.info(`   Distancia: ${distance.toFixed(4)} km`);
                 }
             }
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -113,4 +115,4 @@ function toRadians(degrees) {
     return degrees * (Math.PI / 180);
 }
 
-debugGPSDistances().catch(console.error); 
+debugGPSDistances().catch((e) => logger.error(e)); 

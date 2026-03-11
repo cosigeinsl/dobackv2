@@ -196,7 +196,7 @@ async function processSingleVehicle(
 
 // Función para mostrar ayuda
 function showHelp() {
-    console.log(`
+    logger.info(`
 🧠 Procesamiento Inteligente de Datos - Doback Soft
 
 USO:

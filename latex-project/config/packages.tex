@@ -1,0 +1,99 @@
+% ============================================================
+% PAQUETES COMUNES — DobackSoft LaTeX Project
+% ============================================================
+
+% --- Codificación y tipografía ---
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage[spanish]{babel}
+\usepackage{lmodern}
+\usepackage{microtype}
+
+% --- Geometría y márgenes ---
+\usepackage{geometry}
+
+% --- Colores ---
+\usepackage{xcolor}
+\input{config/colors.tex}
+
+% --- Gráficos e imágenes ---
+\usepackage{graphicx}
+\usepackage{float}
+\usepackage{subcaption}
+\usepackage{tikz}
+\usetikzlibrary{shapes.geometric, arrows.meta, positioning, calc}
+
+% --- Tablas ---
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{colortbl}
+
+% --- Matemáticas ---
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{amsfonts}
+
+% --- Código fuente ---
+\usepackage{listings}
+\lstset{
+  basicstyle=\ttfamily\small,
+  keywordstyle=\color{dbBlue}\bfseries,
+  commentstyle=\color{dbGray}\itshape,
+  stringstyle=\color{dbGreen},
+  numbers=left,
+  numberstyle=\tiny\color{dbGray},
+  frame=single,
+  rulecolor=\color{dbLightGray},
+  breaklines=true,
+  breakatwhitespace=true,
+  captionpos=b,
+  showstringspaces=false,
+  tabsize=2,
+}
+
+% --- Hipervínculos ---
+\usepackage[
+  colorlinks=true,
+  linkcolor=dbBlue,
+  citecolor=dbGreen,
+  urlcolor=dbAccent,
+  pdfpagemode=UseOutlines,
+]{hyperref}
+
+% --- Referencias y citas ---
+\usepackage[
+  backend=biber,
+  style=ieee,
+  sorting=nty,
+]{biblatex}
+\addbibresource{content/bibliography.bib}
+
+% --- Cabeceras y pies de página ---
+\usepackage{fancyhdr}
+\usepackage{lastpage}
+
+% --- Listas y enumeraciones ---
+\usepackage{enumitem}
+
+% --- Cajas y recuadros ---
+\usepackage{tcolorbox}
+\tcbuselibrary{skins, breakable, listings}
+
+% --- Iconos y símbolos ---
+\usepackage{fontawesome5}
+
+% --- Índice y acrónimos ---
+\usepackage{acronym}
+\usepackage{makeidx}
+\makeindex
+
+% --- Miscelánea ---
+\usepackage{lipsum}
+\usepackage{datetime2}
+\usepackage{pifont}
+\usepackage{calc}
+\usepackage{etoolbox}
+\usepackage{ifthen}

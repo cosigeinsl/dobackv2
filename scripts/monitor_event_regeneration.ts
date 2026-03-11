@@ -1,12 +1,13 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
 
 const ORG_ID = 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
 async function monitorProgress() {
-    console.log('📊 MONITOREO DE REGENERACIÓN DE EVENTOS\n');
-    console.log('='.repeat(60));
+    logger.info('📊 MONITOREO DE REGENERACIÓN DE EVENTOS\n');
+    logger.info('='.repeat(60));
     
     // 1. Total de sesiones
     const totalSessions = await prisma.session.count({
@@ -66,15 +67,15 @@ async function monitorProgress() {
         );
     `;
     
-    console.log(`\n📈 ESTADÍSTICAS GENERALES:`);
-    console.log(`   Total sesiones: ${totalSessions.toLocaleString()}`);
-    console.log(`   Sesiones con eventos: ${Number(sessionsWithEvents[0].count).toLocaleString()}`);
-    console.log(`   Eventos totales: ${totalEvents.toLocaleString()}`);
-    console.log(`   Eventos frontales: ${frontalEvents.toLocaleString()}`);
-    console.log(`   Eventos últimos 5 min: ${recentEvents.toLocaleString()}`);
+    logger.info(`\n📈 ESTADÍSTICAS GENERALES:`);
+    logger.info(`   Total sesiones: ${totalSessions.toLocaleString()}`);
+    logger.info(`   Sesiones con eventos: ${Number(sessionsWithEvents[0].count).toLocaleString()}`);
+    logger.info(`   Eventos totales: ${totalEvents.toLocaleString()}`);
+    logger.info(`   Eventos frontales: ${frontalEvents.toLocaleString()}`);
+    logger.info(`   Eventos últimos 5 min: ${recentEvents.toLocaleString()}`);
     
     if (frontalEvents > 0) {
-        console.log(`\n✅ ¡EVENTOS FRONTALES DETECTADOS!`);
+        logger.info(`\n✅ ¡EVENTOS FRONTALES DETECTADOS!`);
         
         const frontalExamples = await prisma.$queryRaw<Array<{ type: string; severity: string; timestamp: Date }>>`
             SELECT type, severity, timestamp
@@ -87,38 +88,38 @@ async function monitorProgress() {
             LIMIT 5;
         `;
         
-        console.log(`\n📋 Ejemplos de eventos frontales:`);
+        logger.info(`\n📋 Ejemplos de eventos frontales:`);
         frontalExamples.forEach((e, i) => {
-            console.log(`   ${i + 1}. ${e.type} - ${e.severity || 'N/A'} - ${e.timestamp.toISOString()}`);
+            logger.info(`   ${i + 1}. ${e.type} - ${e.severity || 'N/A'} - ${e.timestamp.toISOString()}`);
         });
     }
     
-    console.log(`\n📊 TOP 10 TIPOS DE EVENTOS:`);
+    logger.info(`\n📊 TOP 10 TIPOS DE EVENTOS:`);
     eventsByType.forEach((e, i) => {
         const count = Number(e.count);
         const percentage = totalEvents > 0 ? ((count / totalEvents) * 100).toFixed(1) : '0.0';
-        console.log(`   ${(i + 1).toString().padStart(2)}. ${e.type.padEnd(30)} ${count.toString().padStart(8)} (${percentage}%)`);
+        logger.info(`   ${(i + 1).toString().padStart(2)}. ${e.type.padEnd(30)} ${count.toString().padStart(8)} (${percentage}%)`);
     });
     
     // 7. Progreso estimado (si hay eventos recientes, asumimos que está corriendo)
     const sessionsWithEventsCount = Number(sessionsWithEvents[0].count);
     if (recentEvents > 0) {
         const progress = totalSessions > 0 ? (sessionsWithEventsCount / totalSessions) * 100 : 0;
-        console.log(`\n🔄 PROGRESO ESTIMADO:`);
-        console.log(`   ${progress.toFixed(1)}% completado (${sessionsWithEventsCount}/${totalSessions} sesiones)`);
-        console.log(`   ⚡ Proceso activo (eventos recientes detectados)`);
+        logger.info(`\n🔄 PROGRESO ESTIMADO:`);
+        logger.info(`   ${progress.toFixed(1)}% completado (${sessionsWithEventsCount}/${totalSessions} sesiones)`);
+        logger.info(`   ⚡ Proceso activo (eventos recientes detectados)`);
     } else {
         const progress = totalSessions > 0 ? (sessionsWithEventsCount / totalSessions) * 100 : 0;
-        console.log(`\n⏸️  PROGRESO:`);
-        console.log(`   ${progress.toFixed(1)}% completado (${sessionsWithEventsCount}/${totalSessions} sesiones)`);
-        console.log(`   ⚠️  Sin eventos recientes (puede estar pausado o completado)`);
+        logger.info(`\n⏸️  PROGRESO:`);
+        logger.info(`   ${progress.toFixed(1)}% completado (${sessionsWithEventsCount}/${totalSessions} sesiones)`);
+        logger.info(`   ⚠️  Sin eventos recientes (puede estar pausado o completado)`);
     }
     
-    console.log('\n' + '='.repeat(60));
-    console.log(`\n⏰ Última actualización: ${new Date().toLocaleString()}`);
+    logger.info('\n' + '='.repeat(60));
+    logger.info(`\n⏰ Última actualización: ${new Date().toLocaleString()}`);
     
     await prisma.$disconnect();
 }
 
 // Ejecutar monitoreo
-monitorProgress().catch(console.error);
+monitorProgress().catch((err) => logger.error(err));

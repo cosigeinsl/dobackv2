@@ -23,18 +23,12 @@ import { PrismaClient } from '@prisma/client';
 import { mkdirSync, writeFileSync } from 'fs';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
 const prisma = new PrismaClient();
-
-// Logger simple para scripts
-const logger = {
-    info: (msg: string, meta?: any) => console.log(`[INFO] ${msg}`, meta || ''),
-    warn: (msg: string, meta?: any) => console.warn(`[WARN] ${msg}`, meta || ''),
-    error: (msg: string, meta?: any) => console.error(`[ERROR] ${msg}`, meta || '')
-};
 
 interface DistanceReport {
     summary: {
@@ -503,26 +497,26 @@ if (isMainModule || process.argv.length > 2) {
             logger.info(`✅ Reporte guardado en: ${reportPath}`);
 
             // Mostrar resumen
-            console.log('\n📊 RESUMEN FASE 4 - DISTANCIA:');
-            console.log(`⚠️ NOTA: Esta auditoría recalcula TODO desde cero, NO usa distancias previas`);
-            console.log(`Total sesiones validadas: ${report.summary.totalChecked}`);
-            console.log(`Distancia total calculada: ${report.summary.totalDistanceKm.toFixed(2)} km`);
-            console.log(`Puntos válidos: ${report.summary.totalValidPoints}`);
-            console.log(`Puntos descartados: ${report.summary.totalDiscardedPoints}`);
+            logger.info('\n📊 RESUMEN FASE 4 - DISTANCIA:');
+            logger.info(`⚠️ NOTA: Esta auditoría recalcula TODO desde cero, NO usa distancias previas`);
+            logger.info(`Total sesiones validadas: ${report.summary.totalChecked}`);
+            logger.info(`Distancia total calculada: ${report.summary.totalDistanceKm.toFixed(2)} km`);
+            logger.info(`Puntos válidos: ${report.summary.totalValidPoints}`);
+            logger.info(`Puntos descartados: ${report.summary.totalDiscardedPoints}`);
 
             // Sesiones con discrepancias >5%
             const sesionesConDiscrepancias = report.sessions.filter(s => s.discrepancies && s.discrepancies.differencePercent && s.discrepancies.differencePercent > 5);
             if (sesionesConDiscrepancias.length > 0) {
-                console.log(`\n⚠️ Sesiones con discrepancias >5%: ${sesionesConDiscrepancias.length}`);
+                logger.warn(`\n⚠️ Sesiones con discrepancias >5%: ${sesionesConDiscrepancias.length}`);
                 sesionesConDiscrepancias.slice(0, 10).forEach((s, i) => {
-                    console.log(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.discrepancies?.differencePercent?.toFixed(1)}% diferencia`);
+                    logger.warn(`${i + 1}. Sesión ${s.sessionNumber} (${s.vehicleIdentifier}): ${s.discrepancies?.differencePercent?.toFixed(1)}% diferencia`);
                 });
             }
 
             process.exit(0);
         })
-        .catch(error => {
-            logger.error('❌ Error en auditoría FASE 4:', error);
+        .catch((err) => {
+            logger.error('❌ Error en auditoría FASE 4:', err);
             process.exit(1);
         })
         .finally(() => {

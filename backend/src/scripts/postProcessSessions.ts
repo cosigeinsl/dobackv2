@@ -272,9 +272,9 @@ async function postProcessSessions(options: PostProcessOptions) {
 const args = process.argv.slice(2);
 
 if (args.length < 3) {
-    console.error('❌ Error: Debes proporcionar vehículo, fecha inicio y fecha fin');
-    console.error('Uso: npx ts-node backend/src/scripts/postProcessSessions.ts <vehicleId> <startDate> <endDate>');
-    console.error('Ejemplo: npx ts-node backend/src/scripts/postProcessSessions.ts DOBACK028 2025-09-30 2025-11-02');
+    logger.error('❌ Error: Debes proporcionar vehículo, fecha inicio y fecha fin');
+    logger.error('Uso: npx ts-node backend/src/scripts/postProcessSessions.ts <vehicleId> <startDate> <endDate>');
+    logger.error('Ejemplo: npx ts-node backend/src/scripts/postProcessSessions.ts DOBACK028 2025-09-30 2025-11-02');
     process.exit(1);
 }
 
@@ -285,8 +285,8 @@ endDate.setHours(23, 59, 59, 999); // Incluir todo el día final
 
 // Validar fechas
 if (isNaN(startDate.getTime()) || isNaN(endDate.getTime())) {
-    console.error('❌ Error: Fechas inválidas. Usa formato YYYY-MM-DD');
-    console.error('Ejemplo: 2025-09-30');
+    logger.error('❌ Error: Fechas inválidas. Usa formato YYYY-MM-DD');
+    logger.error('Ejemplo: 2025-09-30');
     process.exit(1);
 }
 

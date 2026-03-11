@@ -6,11 +6,12 @@
  */
 
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 async function procesarCMadrid() {
-    console.log('🚀 PROCESAMIENTO AUTOMÁTICO DE CMADRID\n');
-    console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
-    console.log('⏳ Iniciando procesamiento (esto puede tardar varios minutos)...\n');
+    logger.info('🚀 PROCESAMIENTO AUTOMÁTICO DE CMADRID\n');
+    logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+    logger.info('⏳ Iniciando procesamiento (esto puede tardar varios minutos)...\n');
 
     return new Promise((resolve, reject) => {
         const options = {
@@ -33,77 +34,77 @@ async function procesarCMadrid() {
             });
 
             res.on('end', () => {
-                console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-                console.log('✅ PROCESAMIENTO COMPLETADO');
-                console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
+                logger.info('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+                logger.info('✅ PROCESAMIENTO COMPLETADO');
+                logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n');
 
                 try {
                     const result = JSON.parse(data);
                     
                     if (result.success) {
-                        console.log('📊 RESUMEN:\n');
-                        console.log(`   • Total archivos procesados: ${result.totalArchivosLeidos || 0}`);
-                        console.log(`   • Total sesiones creadas: ${result.totalSesionesCreadas || 0}`);
-                        console.log(`   • Vehículos procesados: ${result.results?.length || 0}\n`);
+                        logger.info('📊 RESUMEN:\n');
+                        logger.info(`   • Total archivos procesados: ${result.totalArchivosLeidos || 0}`);
+                        logger.info(`   • Total sesiones creadas: ${result.totalSesionesCreadas || 0}`);
+                        logger.info(`   • Vehículos procesados: ${result.results?.length || 0}\n`);
 
                         if (result.results && result.results.length > 0) {
-                            console.log('📋 Detalle por vehículo:\n');
+                            logger.info('📋 Detalle por vehículo:\n');
                             result.results.forEach(vehicleResult => {
-                                console.log(`   🚗 ${vehicleResult.vehicleId}:`);
-                                console.log(`      • Archivos procesados: ${vehicleResult.filesProcessed || 0}`);
-                                console.log(`      • Sesiones creadas: ${vehicleResult.savedSessions || 0}`);
+                                logger.info(`   🚗 ${vehicleResult.vehicleId}:`);
+                                logger.info(`      • Archivos procesados: ${vehicleResult.filesProcessed || 0}`);
+                                logger.info(`      • Sesiones creadas: ${vehicleResult.savedSessions || 0}`);
                                 
                                 if (vehicleResult.sessionDetails && vehicleResult.sessionDetails.length > 0) {
                                     const creadas = vehicleResult.sessionDetails.filter(s => s.status === 'CREADA');
                                     const omitidas = vehicleResult.sessionDetails.filter(s => s.status === 'OMITIDA');
                                     
                                     if (creadas.length > 0) {
-                                        console.log(`\n      ✅ Sesiones creadas (${creadas.length}):`);
+                                        logger.info(`\n      ✅ Sesiones creadas (${creadas.length}):`);
                                         creadas.forEach(s => {
-                                            console.log(`         • Sesión ${s.sessionNumber}: ${s.startTime} - ${s.endTime} (${s.durationFormatted})`);
-                                            if (s.estabilidad) console.log(`           ESTABILIDAD: ${s.estabilidad.fileName}`);
-                                            if (s.gps) console.log(`           GPS: ${s.gps.fileName}`);
-                                            if (s.rotativo) console.log(`           ROTATIVO: ${s.rotativo.fileName}`);
+                                            logger.info(`         • Sesión ${s.sessionNumber}: ${s.startTime} - ${s.endTime} (${s.durationFormatted})`);
+                                            if (s.estabilidad) logger.info(`           ESTABILIDAD: ${s.estabilidad.fileName}`);
+                                            if (s.gps) logger.info(`           GPS: ${s.gps.fileName}`);
+                                            if (s.rotativo) logger.info(`           ROTATIVO: ${s.rotativo.fileName}`);
                                         });
                                     }
                                     
                                     if (omitidas.length > 0) {
-                                        console.log(`\n      ⚠️  Sesiones omitidas (${omitidas.length}):`);
+                                        logger.info(`\n      ⚠️  Sesiones omitidas (${omitidas.length}):`);
                                         omitidas.slice(0, 3).forEach(s => {
-                                            console.log(`         • Sesión ${s.sessionNumber}: ${s.reason}`);
+                                            logger.info(`         • Sesión ${s.sessionNumber}: ${s.reason}`);
                                         });
                                         if (omitidas.length > 3) {
-                                            console.log(`         ... y ${omitidas.length - 3} más`);
+                                            logger.info(`         ... y ${omitidas.length - 3} más`);
                                         }
                                     }
                                 }
-                                console.log();
+                                logger.info();
                             });
                         }
                         
                         resolve(result);
                     } else {
-                        console.log('❌ Error en procesamiento:', result.error);
+                        logger.info('❌ Error en procesamiento:', result.error);
                         reject(new Error(result.error));
                     }
                 } catch (error) {
-                    console.log('❌ Error parseando respuesta:', error.message);
-                    console.log('\nRespuesta recibida:', data.substring(0, 500));
+                    logger.info('❌ Error parseando respuesta:', error.message);
+                    logger.info('\nRespuesta recibida:', data.substring(0, 500));
                     reject(error);
                 }
             });
         });
 
         req.on('error', (error) => {
-            console.log('\n❌ ERROR DE CONEXIÓN:', error.message);
-            console.log('\n⚠️  Verifica que el backend esté corriendo en puerto 9998');
+            logger.info('\n❌ ERROR DE CONEXIÓN:', error.message);
+            logger.info('\n⚠️  Verifica que el backend esté corriendo en puerto 9998');
             reject(error);
         });
 
         req.on('timeout', () => {
-            console.log('\n⏱️  TIMEOUT: El procesamiento está tomando más de 10 minutos');
-            console.log('    Esto es normal para archivos grandes');
-            console.log('    El procesamiento continúa en segundo plano\n');
+            logger.info('\n⏱️  TIMEOUT: El procesamiento está tomando más de 10 minutos');
+            logger.info('    Esto es normal para archivos grandes');
+            logger.info('    El procesamiento continúa en segundo plano\n');
             req.destroy();
             resolve({ timeout: true });
         });
@@ -114,10 +115,10 @@ async function procesarCMadrid() {
 
 procesarCMadrid()
     .then(() => {
-        console.log('🎉 Script finalizado\n');
+        logger.info('🎉 Script finalizado\n');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('\n💥 Error fatal:', error.message);
+        logger.error('\n💥 Error fatal:', error.message);
         process.exit(1);
     });

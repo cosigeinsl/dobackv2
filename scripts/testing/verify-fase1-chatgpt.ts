@@ -6,6 +6,7 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 interface TestResult {
@@ -21,7 +22,7 @@ const results: TestResult[] = [];
  * Test 1: Verificar constraints
  */
 async function testConstraints() {
-    console.log('\n🧪 TEST 1: Verificando constraints...');
+    logger.info('\n🧪 TEST 1: Verificando constraints...');
     
     try {
         const constraints = await prisma.$queryRaw<any[]>`
@@ -75,7 +76,7 @@ async function testConstraints() {
  * Test 2: Verificar índices
  */
 async function testIndexes() {
-    console.log('\n🧪 TEST 2: Verificando índices...');
+    logger.info('\n🧪 TEST 2: Verificando índices...');
     
     try {
         const indexes = await prisma.$queryRaw<any[]>`
@@ -126,7 +127,7 @@ async function testIndexes() {
  * Test 3: Verificar datos válidos (constraints funcionando)
  */
 async function testDataValidity() {
-    console.log('\n🧪 TEST 3: Verificando validez de datos...');
+    logger.info('\n🧪 TEST 3: Verificando validez de datos...');
     
     try {
         // Verificar SI en rango
@@ -192,7 +193,7 @@ async function testDataValidity() {
  * Test 4: Verificar que no hay sesiones huérfanas
  */
 async function testNoOrphanSessions() {
-    console.log('\n🧪 TEST 4: Verificando sesiones huérfanas...');
+    logger.info('\n🧪 TEST 4: Verificando sesiones huérfanas...');
     
     try {
         const orphanSessions = await prisma.$queryRaw<any[]>`
@@ -237,7 +238,7 @@ async function testNoOrphanSessions() {
  * Test 5: Verificar rotativo desde segmentos
  */
 async function testRotativoFromSegments() {
-    console.log('\n🧪 TEST 5: Verificando cálculo de rotativo...');
+    logger.info('\n🧪 TEST 5: Verificando cálculo de rotativo...');
     
     try {
         // Obtener tiempo de rotativo de segmentos clave 2
@@ -277,8 +278,8 @@ async function testRotativoFromSegments() {
  * Ejecutar todos los tests
  */
 async function runAllTests() {
-    console.log('🚀 INICIANDO VERIFICACIÓN FASE 1 - ChatGPT Critical Fixes\n');
-    console.log('================================================');
+    logger.info('🚀 INICIANDO VERIFICACIÓN FASE 1 - ChatGPT Critical Fixes\n');
+    logger.info('================================================');
     
     await testConstraints();
     await testIndexes();
@@ -286,30 +287,30 @@ async function runAllTests() {
     await testNoOrphanSessions();
     await testRotativoFromSegments();
     
-    console.log('\n================================================');
-    console.log('📊 RESULTADOS:\n');
+    logger.info('\n================================================');
+    logger.info('📊 RESULTADOS:\n');
     
     const passed = results.filter(r => r.passed).length;
     const failed = results.filter(r => !r.passed).length;
     
     results.forEach(result => {
         const icon = result.passed ? '✅' : '❌';
-        console.log(`${icon} ${result.name}: ${result.message}`);
+        logger.info(`${icon} ${result.name}: ${result.message}`);
         if (result.details && !result.passed) {
-            console.log(`   Detalles:`, result.details);
+            logger.info(`   Detalles:`, result.details);
         }
     });
     
-    console.log('\n================================================');
-    console.log(`📊 RESUMEN: ${passed}/${results.length} tests pasados`);
+    logger.info('\n================================================');
+    logger.info(`📊 RESUMEN: ${passed}/${results.length} tests pasados`);
     
     if (failed === 0) {
-        console.log('\n🎉 ¡TODOS LOS TESTS PASARON! FASE 1 COMPLETADA ✅');
+        logger.info('\n🎉 ¡TODOS LOS TESTS PASARON! FASE 1 COMPLETADA ✅');
     } else {
-        console.log(`\n⚠️  ${failed} tests fallaron. Revisar detalles arriba.`);
+        logger.info(`\n⚠️  ${failed} tests fallaron. Revisar detalles arriba.`);
     }
     
-    console.log('\n================================================\n');
+    logger.info('\n================================================\n');
     
     await prisma.$disconnect();
     
@@ -318,7 +319,7 @@ async function runAllTests() {
 
 // Ejecutar
 runAllTests().catch(error => {
-    console.error('Error ejecutando tests:', error);
+    logger.error('Error ejecutando tests:', error);
     process.exit(1);
 });
 

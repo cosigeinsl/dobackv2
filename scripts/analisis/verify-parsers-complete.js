@@ -9,6 +9,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // Ruta base de datos
 const BASE_PATH = 'C:\\Users\\Cosigein SL\\Desktop\\CMadrid\\doback024';
@@ -24,7 +25,7 @@ const TEST_FILES = {
 // VERIFICAR GPS PARSER
 // ============================================
 function verifyGPSParser() {
-    console.log('\n📡 VERIFICANDO GPS PARSER...\n');
+    logger.info('\n📡 VERIFICANDO GPS PARSER...\n');
     
     const content = fs.readFileSync(TEST_FILES.GPS, 'utf-8');
     const lineas = content.split('\n').filter(l => l.trim());
@@ -66,7 +67,7 @@ function verifyGPSParser() {
         if (!isNaN(speed)) {
             if (speed > 200) {
                 stats.velocidadesInvalidas++;
-                console.log(`   ⚠️  Velocidad inválida: ${speed.toFixed(2)} km/h en línea ${i+1}`);
+                logger.info(`   ⚠️  Velocidad inválida: ${speed.toFixed(2)} km/h en línea ${i+1}`);
             } else {
                 stats.velocidadMin = Math.min(stats.velocidadMin, speed);
                 stats.velocidadMax = Math.max(stats.velocidadMax, speed);
@@ -82,17 +83,17 @@ function verifyGPSParser() {
         stats.validos++;
     }
     
-    console.log('📊 Estadísticas GPS:');
-    console.log(`   Total registros: ${stats.total}`);
-    console.log(`   Válidos: ${stats.validos} (${((stats.validos/stats.total)*100).toFixed(1)}%)`);
-    console.log(`   Coordenadas (0,0): ${stats.coordenadasCero}`);
-    console.log(`   Velocidades inválidas: ${stats.velocidadesInvalidas}`);
-    console.log(`   Velocidad: [${stats.velocidadMin.toFixed(2)}, ${stats.velocidadMax.toFixed(2)}] km/h`);
-    console.log(`   Latitud: [${stats.latitudMin.toFixed(6)}, ${stats.latitudMax.toFixed(6)}]`);
-    console.log(`   Longitud: [${stats.longitudMin.toFixed(6)}, ${stats.longitudMax.toFixed(6)}]`);
+    logger.info('📊 Estadísticas GPS:');
+    logger.info(`   Total registros: ${stats.total}`);
+    logger.info(`   Válidos: ${stats.validos} (${((stats.validos/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`   Coordenadas (0,0): ${stats.coordenadasCero}`);
+    logger.info(`   Velocidades inválidas: ${stats.velocidadesInvalidas}`);
+    logger.info(`   Velocidad: [${stats.velocidadMin.toFixed(2)}, ${stats.velocidadMax.toFixed(2)}] km/h`);
+    logger.info(`   Latitud: [${stats.latitudMin.toFixed(6)}, ${stats.latitudMax.toFixed(6)}]`);
+    logger.info(`   Longitud: [${stats.longitudMin.toFixed(6)}, ${stats.longitudMax.toFixed(6)}]`);
     
     const resultado = stats.velocidadesInvalidas === 0 && stats.validos > stats.total * 0.8;
-    console.log(`\n   ${resultado ? '✅ GPS Parser CORRECTO' : '❌ GPS Parser NECESITA CORRECCIÓN'}\n`);
+    logger.info(`\n   ${resultado ? '✅ GPS Parser CORRECTO' : '❌ GPS Parser NECESITA CORRECCIÓN'}\n`);
     
     return { gps: stats };
 }
@@ -101,7 +102,7 @@ function verifyGPSParser() {
 // VERIFICAR ESTABILIDAD PARSER
 // ============================================
 function verifyEstabilidadParser() {
-    console.log('\n📊 VERIFICANDO ESTABILIDAD PARSER...\n');
+    logger.info('\n📊 VERIFICANDO ESTABILIDAD PARSER...\n');
     
     const content = fs.readFileSync(TEST_FILES.ESTABILIDAD, 'utf-8');
     const lineas = content.split('\n').filter(l => l.trim());
@@ -178,28 +179,28 @@ function verifyEstabilidadParser() {
         stats.validos++;
     }
     
-    console.log('📊 Estadísticas Estabilidad:');
-    console.log(`   Total registros: ${stats.total}`);
-    console.log(`   Válidos: ${stats.validos} (${((stats.validos/stats.total)*100).toFixed(1)}%)`);
-    console.log(`\n   Aceleraciones (mg):`);
-    console.log(`      ax: [${stats.ax.min.toFixed(2)}, ${stats.ax.max.toFixed(2)}] avg=${(stats.ax.sum/stats.validos).toFixed(2)}`);
-    console.log(`      ay: [${stats.ay.min.toFixed(2)}, ${stats.ay.max.toFixed(2)}] avg=${(stats.ay.sum/stats.validos).toFixed(2)}`);
-    console.log(`      az: [${stats.az.min.toFixed(2)}, ${stats.az.max.toFixed(2)}] avg=${(stats.az.sum/stats.validos).toFixed(2)}`);
-    console.log(`         ✅ az ≈ 1000 mg = 1g (gravedad) CORRECTO`);
-    console.log(`\n   Orientación (grados):`);
-    console.log(`      roll:  [${stats.roll.min.toFixed(2)}, ${stats.roll.max.toFixed(2)}]`);
-    console.log(`      pitch: [${stats.pitch.min.toFixed(2)}, ${stats.pitch.max.toFixed(2)}]`);
-    console.log(`      yaw:   [${stats.yaw.min.toFixed(2)}, ${stats.yaw.max.toFixed(2)}]`);
-    console.log(`\n   SI (Índice Estabilidad):`);
-    console.log(`      Rango: [${stats.si.min.toFixed(3)}, ${stats.si.max.toFixed(3)}]`);
-    console.log(`      Promedio: ${(stats.si.sum/stats.si.count).toFixed(3)}`);
-    console.log(`      Registros con SI: ${stats.si.count}`);
+    logger.info('📊 Estadísticas Estabilidad:');
+    logger.info(`   Total registros: ${stats.total}`);
+    logger.info(`   Válidos: ${stats.validos} (${((stats.validos/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`\n   Aceleraciones (mg):`);
+    logger.info(`      ax: [${stats.ax.min.toFixed(2)}, ${stats.ax.max.toFixed(2)}] avg=${(stats.ax.sum/stats.validos).toFixed(2)}`);
+    logger.info(`      ay: [${stats.ay.min.toFixed(2)}, ${stats.ay.max.toFixed(2)}] avg=${(stats.ay.sum/stats.validos).toFixed(2)}`);
+    logger.info(`      az: [${stats.az.min.toFixed(2)}, ${stats.az.max.toFixed(2)}] avg=${(stats.az.sum/stats.validos).toFixed(2)}`);
+    logger.info(`         ✅ az ≈ 1000 mg = 1g (gravedad) CORRECTO`);
+    logger.info(`\n   Orientación (grados):`);
+    logger.info(`      roll:  [${stats.roll.min.toFixed(2)}, ${stats.roll.max.toFixed(2)}]`);
+    logger.info(`      pitch: [${stats.pitch.min.toFixed(2)}, ${stats.pitch.max.toFixed(2)}]`);
+    logger.info(`      yaw:   [${stats.yaw.min.toFixed(2)}, ${stats.yaw.max.toFixed(2)}]`);
+    logger.info(`\n   SI (Índice Estabilidad):`);
+    logger.info(`      Rango: [${stats.si.min.toFixed(3)}, ${stats.si.max.toFixed(3)}]`);
+    logger.info(`      Promedio: ${(stats.si.sum/stats.si.count).toFixed(3)}`);
+    logger.info(`      Registros con SI: ${stats.si.count}`);
     
     // Verificar que az está alrededor de 1000 mg (gravedad)
     const azAvg = stats.az.sum / stats.validos;
     const azCorrecto = azAvg > 900 && azAvg < 1100;
     
-    console.log(`\n   ${azCorrecto ? '✅ Estabilidad Parser CORRECTO' : '❌ Estabilidad Parser NECESITA CORRECCIÓN'}\n`);
+    logger.info(`\n   ${azCorrecto ? '✅ Estabilidad Parser CORRECTO' : '❌ Estabilidad Parser NECESITA CORRECCIÓN'}\n`);
     
     return { estabilidad: stats };
 }
@@ -208,7 +209,7 @@ function verifyEstabilidadParser() {
 // VERIFICAR ROTATIVO PARSER
 // ============================================
 function verifyRotativoParser() {
-    console.log('\n🔄 VERIFICANDO ROTATIVO PARSER...\n');
+    logger.info('\n🔄 VERIFICANDO ROTATIVO PARSER...\n');
     
     const content = fs.readFileSync(TEST_FILES.ROTATIVO, 'utf-8');
     const lineas = content.split('\n').filter(l => l.trim());
@@ -246,20 +247,20 @@ function verifyRotativoParser() {
         stats.ultimaClave = clave;
     }
     
-    console.log('📊 Estadísticas Rotativo:');
-    console.log(`   Total registros: ${stats.total}`);
-    console.log(`\n   Distribución de claves:`);
-    console.log(`      Clave 0 (Taller):        ${stats.claves[0]} (${((stats.claves[0]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Clave 1 (Parque):        ${stats.claves[1]} (${((stats.claves[1]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Clave 2 (Circulación):   ${stats.claves[2]} (${((stats.claves[2]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Clave 3 (Despacho):      ${stats.claves[3]} (${((stats.claves[3]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Clave 4 (Parada):        ${stats.claves[4]} (${((stats.claves[4]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Clave 5 (Circulación+):  ${stats.claves[5]} (${((stats.claves[5]/stats.total)*100).toFixed(1)}%)`);
-    console.log(`      Otros:                   ${stats.claves.otros}`);
-    console.log(`\n   Transiciones de estado: ${stats.transiciones}`);
+    logger.info('📊 Estadísticas Rotativo:');
+    logger.info(`   Total registros: ${stats.total}`);
+    logger.info(`\n   Distribución de claves:`);
+    logger.info(`      Clave 0 (Taller):        ${stats.claves[0]} (${((stats.claves[0]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Clave 1 (Parque):        ${stats.claves[1]} (${((stats.claves[1]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Clave 2 (Circulación):   ${stats.claves[2]} (${((stats.claves[2]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Clave 3 (Despacho):      ${stats.claves[3]} (${((stats.claves[3]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Clave 4 (Parada):        ${stats.claves[4]} (${((stats.claves[4]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Clave 5 (Circulación+):  ${stats.claves[5]} (${((stats.claves[5]/stats.total)*100).toFixed(1)}%)`);
+    logger.info(`      Otros:                   ${stats.claves.otros}`);
+    logger.info(`\n   Transiciones de estado: ${stats.transiciones}`);
     
     const resultado = stats.claves.otros === 0 && stats.total > 0;
-    console.log(`\n   ${resultado ? '✅ Rotativo Parser CORRECTO' : '❌ Rotativo Parser NECESITA CORRECCIÓN'}\n`);
+    logger.info(`\n   ${resultado ? '✅ Rotativo Parser CORRECTO' : '❌ Rotativo Parser NECESITA CORRECCIÓN'}\n`);
     
     return { rotativo: stats };
 }
@@ -267,9 +268,9 @@ function verifyRotativoParser() {
 // ============================================
 // MAIN
 // ============================================
-console.log('═══════════════════════════════════════════════════════════');
-console.log('🔬 VERIFICACIÓN COMPLETA DE PARSERS CON DATOS REALES');
-console.log('═══════════════════════════════════════════════════════════');
+logger.info('═══════════════════════════════════════════════════════════');
+logger.info('🔬 VERIFICACIÓN COMPLETA DE PARSERS CON DATOS REALES');
+logger.info('═══════════════════════════════════════════════════════════');
 
 try {
     const resultados = {
@@ -278,9 +279,9 @@ try {
         ...verifyRotativoParser()
     };
     
-    console.log('\n═══════════════════════════════════════════════════════════');
-    console.log('✅ VERIFICACIÓN COMPLETADA');
-    console.log('═══════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════');
+    logger.info('✅ VERIFICACIÓN COMPLETADA');
+    logger.info('═══════════════════════════════════════════════════════════\n');
     
     // Guardar resultados
     fs.writeFileSync(
@@ -288,10 +289,10 @@ try {
         JSON.stringify(resultados, null, 2)
     );
     
-    console.log('📄 Resultados guardados en: temp/resultados-parsers.json\n');
+    logger.info('📄 Resultados guardados en: temp/resultados-parsers.json\n');
     
 } catch (error) {
-    console.error('\n❌ ERROR:', error.message);
+    logger.error('\n❌ ERROR:', error.message);
     process.exit(1);
 }
 

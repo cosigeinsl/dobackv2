@@ -14,7 +14,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { writeFileSync, mkdirSync, existsSync, readFileSync } from 'fs';
 import { config } from 'dotenv';
-import { logger } from '../../utils/logger.js';
+import { logger } from '../../utils/logger';
 
 // Cargar variables de entorno
 config();
@@ -37,7 +37,7 @@ async function getAuthToken(): Promise<string | null> {
     const baseUrl = process.env.API_BASE_URL || 'http://localhost:9998';
 
     if (!email || !password) {
-        console.warn('⚠️ Variables de entorno AUDIT_EMAIL y AUDIT_PASSWORD no configuradas. Continuando sin autenticación.');
+        logger.warn('⚠️ Variables de entorno AUDIT_EMAIL y AUDIT_PASSWORD no configuradas. Continuando sin autenticación.');
         return null;
     }
 
@@ -56,7 +56,7 @@ async function getAuthToken(): Promise<string | null> {
 
         if (!response.ok) {
             const errorText = await response.text();
-            console.warn(`⚠️ Error en login: HTTP ${response.status} - ${errorText}`);
+            logger.warn(`⚠️ Error en login: HTTP ${response.status} - ${errorText}`);
             return null;
         }
 
@@ -64,7 +64,7 @@ async function getAuthToken(): Promise<string | null> {
         // El endpoint devuelve access_token en data.data.access_token
         return data.data?.access_token || data.access_token || data.token || data.data?.token || null;
     } catch (error: any) {
-        console.warn(`⚠️ Error obteniendo token de autenticación: ${error.message}`);
+        logger.warn(`⚠️ Error obteniendo token de autenticación: ${error.message}`);
         return null;
     }
 }
@@ -258,7 +258,7 @@ async function callSessionsEndpoint(
 
         if (!response.ok) {
             if (response.status === 401) {
-                console.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde BBDD únicamente.`);
+                logger.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde BBDD únicamente.`);
                 return [];
             }
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -268,7 +268,7 @@ async function callSessionsEndpoint(
         // El endpoint devuelve { success: true, data: sessionsDTO[], pagination: {...} }
         return data.success && Array.isArray(data.data) ? data.data : [];
     } catch (error: any) {
-        console.warn(`⚠️ No se pudo llamar al endpoint de sesiones: ${error.message}`);
+        logger.warn(`⚠️ No se pudo llamar al endpoint de sesiones: ${error.message}`);
         return [];
     }
 }
@@ -299,7 +299,7 @@ async function validateSessions(
     });
 
     if (!vehicle) {
-        console.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
+        logger.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
         return [];
     }
 
@@ -466,7 +466,7 @@ async function callDailySummaryEndpoint(
 
         if (!response.ok) {
             if (response.status === 401) {
-                console.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde BBDD únicamente.`);
+                logger.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde BBDD únicamente.`);
                 return [];
             }
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -475,7 +475,7 @@ async function callDailySummaryEndpoint(
         const data = await response.json();
         return data.success && data.data?.summaries ? data.data.summaries : [];
     } catch (error: any) {
-        console.warn(`⚠️ No se pudo llamar al endpoint de daily summary: ${error.message}`);
+        logger.warn(`⚠️ No se pudo llamar al endpoint de daily summary: ${error.message}`);
         return [];
     }
 }
@@ -506,7 +506,7 @@ async function validateDailySummary(
     });
 
     if (!vehicle) {
-        console.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
+        logger.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
         return [];
     }
 
@@ -689,7 +689,7 @@ async function validateKPISummary(
     });
 
     if (!vehicle) {
-        console.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
+        logger.warn(`⚠️ Vehículo ${vehicleIdentifier} no encontrado en BBDD`);
         return {
             vehicleId: vehicleIdentifier,
             kpis: {}
@@ -822,7 +822,7 @@ async function callGeofencesReportEndpoint(
 
         if (!response.ok) {
             if (response.status === 401) {
-                console.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde JSON únicamente.`);
+                logger.warn(`⚠️ Endpoint requiere autenticación. Continuando con validación desde JSON únicamente.`);
                 return null;
             }
             throw new Error(`HTTP ${response.status}: ${response.statusText}`);
@@ -831,7 +831,7 @@ async function callGeofencesReportEndpoint(
         const data = await response.json();
         return data.success && data.data ? data.data : null;
     } catch (error: any) {
-        console.warn(`⚠️ No se pudo llamar al endpoint de geofences report: ${error.message}`);
+        logger.warn(`⚠️ No se pudo llamar al endpoint de geofences report: ${error.message}`);
         return null;
     }
 }
@@ -1039,8 +1039,8 @@ export async function validateEndToEnd(params: {
 }): Promise<EndToEndReport> {
     const startTime = Date.now();
 
-    console.log('🔍 Iniciando validación FASE 11 - End-to-End...');
-    console.log('Parámetros:', params);
+    logger.info('🔍 Iniciando validación FASE 11 - End-to-End...');
+    logger.info('Parámetros:', params);
 
     const from = new Date(params.from);
     const to = new Date(params.to);
@@ -1077,23 +1077,23 @@ export async function validateEndToEnd(params: {
     };
 
     for (const vehicleId of params.vehicles) {
-        console.log(`\n🔍 Validando vehículo: ${vehicleId}`);
+        logger.info(`\n🔍 Validando vehículo: ${vehicleId}`);
 
         // Validar sesiones
-        console.log('  📋 Validando sesiones...');
+        logger.info('  📋 Validando sesiones...');
         const sessions = await validateSessions(vehicleId, from, to, params.organizationId);
         report.summary.totalSessions += sessions.length;
         report.summary.sessionsOK += sessions.filter(s => s.status === 'OK').length;
         report.summary.sessionsWithDifferences += sessions.filter(s => s.status === 'DIFFERENCES').length;
 
         // Validar daily summaries
-        console.log('  📅 Validando resúmenes diarios...');
+        logger.info('  📅 Validando resúmenes diarios...');
         const dailySummaries = await validateDailySummary(vehicleId, from, to, params.organizationId);
         report.summary.dailySummariesOK += dailySummaries.filter(d => d.status === 'OK').length;
         report.summary.dailySummariesWithDifferences += dailySummaries.filter(d => d.status === 'DIFFERENCES').length;
 
         // Validar KPIs
-        console.log('  📊 Validando KPIs ejecutivos...');
+        logger.info('  📊 Validando KPIs ejecutivos...');
         const kpis = await validateKPISummary(vehicleId, from, to, params.organizationId);
         const kpiStatuses = Object.values(kpis.kpis).map(k => k?.status).filter(Boolean) as KPIStatus[];
         report.summary.kpisValidated += kpiStatuses.filter(s => s === 'KPI_100_VALIDADO').length;
@@ -1101,7 +1101,7 @@ export async function validateEndToEnd(params: {
         report.summary.kpisToReview += kpiStatuses.filter(s => s === 'KPI_A_REVISAR_CON_NEGOCIO').length;
 
         // Validar geofences
-        console.log('  🗺️ Validando geofences report...');
+        logger.info('  🗺️ Validando geofences report...');
         const geofences = await validateGeofences(vehicleId, params.organizationId);
         if (geofences.status === 'OK') {
             report.summary.geofencesOK++;
@@ -1118,7 +1118,7 @@ export async function validateEndToEnd(params: {
     }
 
     const duration = Date.now() - startTime;
-    console.log(`\n✅ Validación completada en ${duration}ms`);
+    logger.info(`\n✅ Validación completada en ${duration}ms`);
 
     return report;
 }
@@ -1129,14 +1129,14 @@ export async function validateEndToEnd(params: {
 async function main() {
     try {
         // Obtener token de autenticación al inicio
-        console.log('🔑 Obteniendo token de autenticación...');
+        logger.info('🔑 Obteniendo token de autenticación...');
         authToken = await getAuthToken();
         if (authToken) {
             authHeaders = { Authorization: `Bearer ${authToken}` };
-            console.log('✅ Autenticación exitosa\n');
+            logger.info('✅ Autenticación exitosa\n');
         } else {
             authHeaders = {};
-            console.log('⚠️ Continuando sin autenticación (endpoints pueden requerir auth)\n');
+            logger.warn('⚠️ Continuando sin autenticación (endpoints pueden requerir auth)\n');
         }
 
         const vehicles = process.argv[2]?.split(',') || ['doback023', 'doback027', 'doback028'];
@@ -1144,10 +1144,10 @@ async function main() {
         const to = process.argv[4] || '2025-10-31';
         const organizationId = process.argv[5] || 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26';
 
-        console.log('🚀 Iniciando validación FASE 11 - End-to-End...');
-        console.log(`Vehículos: ${vehicles.join(', ')}`);
-        console.log(`Desde: ${from}`);
-        console.log(`Hasta: ${to}`);
+        logger.info('🚀 Iniciando validación FASE 11 - End-to-End...');
+        logger.info(`Vehículos: ${vehicles.join(', ')}`);
+        logger.info(`Desde: ${from}`);
+        logger.info(`Hasta: ${to}`);
 
         const report = await validateEndToEnd({
             vehicles,
@@ -1165,7 +1165,7 @@ async function main() {
         const mdPath = join(reportDir, `RESUMEN_FASE11_END_TO_END_${reportDate}.md`);
 
         writeFileSync(jsonPath, JSON.stringify(report, null, 2), 'utf-8');
-        console.log(`✅ Reporte JSON guardado: ${jsonPath}`);
+        logger.info(`✅ Reporte JSON guardado: ${jsonPath}`);
 
         // Generar reporte Markdown
         let mdContent = `# 🔚 FASE 11 - VALIDACIÓN END-TO-END\n\n`;
@@ -1274,17 +1274,17 @@ async function main() {
         }
 
         writeFileSync(mdPath, mdContent, 'utf-8');
-        console.log(`✅ Reporte Markdown guardado: ${mdPath}`);
+        logger.info(`✅ Reporte Markdown guardado: ${mdPath}`);
 
-        console.log('\n📊 RESUMEN:');
-        console.log(`✅ Sesiones OK: ${report.summary.sessionsOK}/${report.summary.totalSessions}`);
-        console.log(`✅ Resúmenes diarios OK: ${report.summary.dailySummariesOK}`);
-        console.log(`✅ KPIs validados: ${report.summary.kpisValidated}`);
-        console.log(`⚠️ KPIs con dudas: ${report.summary.kpisWithDudas}`);
-        console.log(`❌ KPIs a revisar: ${report.summary.kpisToReview}`);
+        logger.info('\n📊 RESUMEN:');
+        logger.info(`✅ Sesiones OK: ${report.summary.sessionsOK}/${report.summary.totalSessions}`);
+        logger.info(`✅ Resúmenes diarios OK: ${report.summary.dailySummariesOK}`);
+        logger.info(`✅ KPIs validados: ${report.summary.kpisValidated}`);
+        logger.warn(`⚠️ KPIs con dudas: ${report.summary.kpisWithDudas}`);
+        logger.info(`❌ KPIs a revisar: ${report.summary.kpisToReview}`);
 
     } catch (error) {
-        console.error('❌ Error en validación end-to-end:', error);
+        logger.error('❌ Error en validación end-to-end:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();
@@ -1296,7 +1296,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('fase11-end-to-end-validation.ts');
 
 if (isMainModule || process.argv[1]?.includes('fase11-end-to-end-validation')) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 // validateEndToEnd ya está exportado en la línea 853

@@ -16,12 +16,13 @@ DobackSoft (StabilSafe V3) es una plataforma multi-tenant de análisis de estabi
 |-------|--------|--------|
 | Inicio único con `iniciar.ps1` (no arrancar backend/frontend a mano) | **OK** | Script libera puertos 9998/5174 e inicia ambos |
 | URLs/API desde `frontend/src/config/api.ts` (nunca hardcodear) | **OK** | API_BASE_URL, endpoints, timeouts centralizados |
-| Logging con `logger` (nunca `console.log` en código de producto) | **PARCIAL** | Algunos scripts de BD/CLI aún usan `console.log` |
+| Logging con `logger` (nunca `console.log` en código de producto) | **ROTA** | ~170 archivos frontend con `console.log` (auditoría 2026-03-11). Plan: [docs/BACKLOG-CONSOLE-LOG.md](docs/BACKLOG-CONSOLE-LOG.md) |
+| TypeScript estricto (no `any` sin justificación) | **ROTA** | ~170 archivos frontend con `: any`. Plan: reducir en componentes críticos; documentar excepciones |
 | Puertos fijos: backend 9998, frontend 5174 | **OK** | No cambiar |
 | Menú oficial V3 (módulos fijos; no añadir módulos fuera) | **OK** | Panel, Estabilidad, Telemetría, IA, Geofences, Operaciones, Reportes, Admin, Base Conocimiento, Mi Cuenta |
 | Roles ADMIN / MANAGER; filtro por organización | **OK** | MANAGER solo su org; ADMIN acceso total |
-| Auth: usar `authenticate` + `requireOrg` (no `requireAuth` legacy) | **PARCIAL** | Mayoría de rutas usan `authenticate`+`requireOrg`; `zones` migrado (2026-03-05). Pendientes: rutas solo authenticate (telemetry, mapRoutes, sessionsUpload, etc.). Ver [PROYECTO-REVISION-100.md](docs/00-GENERAL/PROYECTO-REVISION-100.md). |
-| Handlers usan solo `req.orgId`; prohibido `req.query.organizationId` en handlers | **PARCIAL** | Un endpoint mock deprecado en `routes/index.ts` sigue usando `req.query.organizationId` sin validación → considerar **ROTA**; resto usa `req.orgId` |
+| Auth: usar `authenticate` + `requireOrg` (no `requireAuth` legacy) | **OK** | Mayoría de rutas usan `authenticate`+`requireOrg`. Actualizado 2026-03-11: automaticUpload, sessionsUpload, geocoding, alertEscalation. Ver [PROYECTO-REVISION-100.md](docs/00-GENERAL/PROYECTO-REVISION-100.md). |
+| Handlers usan solo `req.orgId`; prohibido `req.query.organizationId` en handlers | **OK** | Endpoint mock executive-dashboard eliminado 2026-03-11. Resto usa `req.orgId`. |
 | Flujo Subida → Procesamiento → Visualización → Comparación → Exportación PDF | **OK** | — |
 | Documentar solo al cierre de fase (no documentar hasta cierre) | **OK** | Convención de proyecto |
 

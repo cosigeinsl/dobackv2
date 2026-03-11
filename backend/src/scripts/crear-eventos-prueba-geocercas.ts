@@ -5,10 +5,11 @@
  */
 
 import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 async function crearEventosPrueba() {
-    console.log('\n🧪 CREANDO EVENTOS DE PRUEBA');
-    console.log('='.repeat(80));
+    logger.info('\n🧪 CREANDO EVENTOS DE PRUEBA');
+    logger.info('='.repeat(80));
 
     try {
         // 1. Obtener geocercas activas
@@ -17,11 +18,11 @@ async function crearEventosPrueba() {
         });
 
         if (geofences.length === 0) {
-            console.log('❌ No hay geocercas activas');
+            logger.warn('❌ No hay geocercas activas');
             return;
         }
 
-        console.log(`\n✅ Geocercas encontradas: ${geofences.length}`);
+        logger.info(`✅ Geocercas encontradas: ${geofences.length}`);
 
         // 2. Obtener un vehículo
         const vehicle = await prisma.vehicle.findFirst({
@@ -29,11 +30,11 @@ async function crearEventosPrueba() {
         });
 
         if (!vehicle) {
-            console.log('❌ No se encontró vehículo');
+            logger.warn('❌ No se encontró vehículo');
             return;
         }
 
-        console.log(`✅ Vehículo: ${vehicle.licensePlate}`);
+        logger.info(`✅ Vehículo: ${vehicle.licensePlate}`);
 
         // 3. Crear eventos de prueba para cada geocerca
         let count = 0;
@@ -46,7 +47,7 @@ async function crearEventosPrueba() {
             const lat = center.coordinates[1];
             const lon = center.coordinates[0];
 
-            console.log(`\n📍 Creando eventos para: ${geofence.name}`);
+            logger.info(`📍 Creando eventos para: ${geofence.name}`);
 
             // Evento ENTER (hace 2 horas)
             const enterTime = new Date(now.getTime() - 2 * 60 * 60 * 1000);
@@ -67,7 +68,7 @@ async function crearEventosPrueba() {
                     NOW()
                 )
             `;
-            console.log(`   ✅ ENTER @ ${enterTime.toISOString()}`);
+            logger.info(`   ✅ ENTER @ ${enterTime.toISOString()}`);
             count++;
 
             // Evento EXIT (hace 1 hora)
@@ -89,19 +90,19 @@ async function crearEventosPrueba() {
                     NOW()
                 )
             `;
-            console.log(`   ✅ EXIT @ ${exitTime.toISOString()}`);
+            logger.info(`   ✅ EXIT @ ${exitTime.toISOString()}`);
             count++;
         }
 
-        console.log(`\n\n✅ EVENTOS CREADOS: ${count}`);
-        console.log(`\n🎉 Ahora ve a "Geofences" → "Eventos de Geocercas" para verlos!`);
+        logger.info(`✅ EVENTOS CREADOS: ${count}`);
+        logger.info('🎉 Ahora ve a "Geofences" → "Eventos de Geocercas" para verlos!');
 
         // Verificar
         const totalEvents = await prisma.geofenceEvent.count();
-        console.log(`\n📊 Total eventos en BD: ${totalEvents}`);
+        logger.info(`📊 Total eventos en BD: ${totalEvents}`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
         process.exit(0);

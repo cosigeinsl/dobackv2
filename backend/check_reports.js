@@ -1,10 +1,10 @@
 const { PrismaClient } = require('@prisma/client');
 
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function checkReports() {
   try {
-    console.log('🔍 Buscando reportes en la base de datos...');
+    logger.info('🔍 Buscando reportes en la base de datos...');
     
     const reports = await prisma.report.findMany({
       orderBy: { createdAt: 'desc' },
@@ -16,36 +16,36 @@ async function checkReports() {
       }
     });
     
-    console.log(`📊 Total reportes encontrados: ${reports.length}`);
+    logger.info(`📊 Total reportes encontrados: ${reports.length}`);
     
     reports.forEach((report, index) => {
-      console.log(`\n📄 Reporte ${index + 1}:`);
-      console.log(`   ID: ${report.id}`);
-      console.log(`   Tipo: ${report.reportType}`);
-      console.log(`   Archivo: ${report.filePath}`);
-      console.log(`   Tamaño: ${report.sizeBytes} bytes`);
-      console.log(`   Status: ${report.status}`);
-      console.log(`   Creado: ${report.createdAt}`);
-      console.log(`   Usuario: ${report.requestedBy?.email || 'N/A'}`);
+      logger.info(`\n📄 Reporte ${index + 1}:`);
+      logger.info(`   ID: ${report.id}`);
+      logger.info(`   Tipo: ${report.reportType}`);
+      logger.info(`   Archivo: ${report.filePath}`);
+      logger.info(`   Tamaño: ${report.sizeBytes} bytes`);
+      logger.info(`   Status: ${report.status}`);
+      logger.info(`   Creado: ${report.createdAt}`);
+      logger.info(`   Usuario: ${report.requestedBy?.email || 'N/A'}`);
     });
     
     if (reports.length > 0) {
       const latestReport = reports[0];
-      console.log(`\n✅ ID del reporte más reciente para descarga: ${latestReport.id}`);
+      logger.info(`\n✅ ID del reporte más reciente para descarga: ${latestReport.id}`);
       
       // Verificar si el archivo existe
       const fs = require('fs');
       const filePath = latestReport.filePath;
       if (fs.existsSync(filePath)) {
         const stats = fs.statSync(filePath);
-        console.log(`📁 Archivo existe: ${filePath} (${stats.size} bytes)`);
+        logger.info(`📁 Archivo existe: ${filePath} (${stats.size} bytes)`);
       } else {
-        console.log(`❌ Archivo no encontrado: ${filePath}`);
+        logger.info(`❌ Archivo no encontrado: ${filePath}`);
       }
     }
     
   } catch (error) {
-    console.error('❌ Error:', error.message);
+    logger.error('❌ Error:', error.message);
   } finally {
     await prisma.$disconnect();
   }

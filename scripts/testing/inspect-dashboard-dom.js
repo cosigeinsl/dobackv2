@@ -4,6 +4,7 @@
  */
 
 const { chromium } = require('playwright');
+const { logger } = require('../utils/logger');
 
 async function inspectDashboard() {
     const browser = await chromium.launch({ headless: false });
@@ -162,7 +163,7 @@ async function inspectDashboard() {
         await page.waitForTimeout(60000);
         
     } catch (error) {
-        console.error('❌ Error:', error.message);
+        logger.error('❌ Error:', error.message);
     } finally {
         await browser.close();
     }

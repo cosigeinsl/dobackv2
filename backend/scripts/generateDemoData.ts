@@ -1,5 +1,6 @@
 import { addDays, addHours, format, parse } from 'date-fns';
 import fs from 'fs/promises';
+const { logger } = require('./utils/logger');
 import path from 'path';
 
 const SOURCE_DIR = path.join(__dirname, '../data/cosigein/doback003/05032025');
@@ -143,12 +144,12 @@ async function generateDemoData() {
         for (const vehicle of VEHICLES) {
             for (let day = 0; day < DAYS_TO_GENERATE; day++) {
                 await generateDataForVehicle(vehicle, day);
-                console.log(`Generados datos para ${vehicle.id} - Día ${day + 1}`);
+                logger.info(`Generados datos para ${vehicle.id} - Día ${day + 1}`);
             }
         }
-        console.log('Generación de datos completada');
+        logger.info('Generación de datos completada');
     } catch (error) {
-        console.error('Error generando datos:', error);
+        logger.error('Error generando datos:', error);
     }
 }
 

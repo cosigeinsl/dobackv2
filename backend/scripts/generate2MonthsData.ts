@@ -1,8 +1,8 @@
 import { PrismaClient } from '@prisma/client';
 import { addDays, addHours, addMinutes, format, subDays } from 'date-fns';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 // Configuración para 2 meses de datos
 const DAYS_TO_GENERATE = 60; // 2 meses
 const SESSIONS_PER_DAY = 3; // 3 sesiones por día
@@ -262,15 +262,15 @@ async function generateGeofences() {
 }
 
 async function generate2MonthsData() {
-    console.log('🚀 Iniciando generación de 2 meses de datos simulados...');
+    logger.info('🚀 Iniciando generación de 2 meses de datos simulados...');
 
     try {
         // 1. Generar sesiones de telemetría
-        console.log('📊 Generando sesiones de telemetría...');
+        logger.info('📊 Generando sesiones de telemetría...');
         let sessionCounter = 1;
 
         for (const vehicleId of VEHICLE_IDS) {
-            console.log(`🚗 Procesando vehículo: ${vehicleId}`);
+            logger.info(`🚗 Procesando vehículo: ${vehicleId}`);
 
             for (let day = 0; day < DAYS_TO_GENERATE; day++) {
                 const currentDate = subDays(new Date(), day);
@@ -302,31 +302,31 @@ async function generate2MonthsData() {
                     const gpsData = await generateGPSData(sessionData.id, startTime, scenario);
                     const events = await generateTelemetryEvents(sessionData.id, startTime, scenario);
 
-                    console.log(`  ✅ Sesión ${sessionCounter}: ${format(startTime, 'dd/MM/yyyy HH:mm')} - ${scenario.name}`);
+                    logger.info(`  ✅ Sesión ${sessionCounter}: ${format(startTime, 'dd/MM/yyyy HH:mm')} - ${scenario.name}`);
                     sessionCounter++;
                 }
             }
         }
 
         // 2. Generar tareas de mantenimiento
-        console.log('🔧 Generando tareas de mantenimiento...');
+        logger.info('🔧 Generando tareas de mantenimiento...');
         const maintenanceTasks = await generateMaintenanceTasks();
-        console.log(`  ✅ ${maintenanceTasks.length} tareas de mantenimiento generadas`);
+        logger.info(`  ✅ ${maintenanceTasks.length} tareas de mantenimiento generadas`);
 
         // 3. Generar geofences
-        console.log('🗺️ Generando geofences...');
+        logger.info('🗺️ Generando geofences...');
         const geofences = await generateGeofences();
-        console.log(`  ✅ ${geofences.length} geofences generadas`);
+        logger.info(`  ✅ ${geofences.length} geofences generadas`);
 
-        console.log('\n🎉 Generación de datos completada exitosamente!');
-        console.log(`📈 Resumen:`);
-        console.log(`   - ${sessionCounter - 1} sesiones de telemetría`);
-        console.log(`   - ${maintenanceTasks.length} tareas de mantenimiento`);
-        console.log(`   - ${geofences.length} geofences`);
-        console.log(`   - Período: ${DAYS_TO_GENERATE} días (2 meses)`);
+        logger.info('\n🎉 Generación de datos completada exitosamente!');
+        logger.info(`📈 Resumen:`);
+        logger.info(`   - ${sessionCounter - 1} sesiones de telemetría`);
+        logger.info(`   - ${maintenanceTasks.length} tareas de mantenimiento`);
+        logger.info(`   - ${geofences.length} geofences`);
+        logger.info(`   - Período: ${DAYS_TO_GENERATE} días (2 meses)`);
 
     } catch (error) {
-        console.error('❌ Error generando datos:', error);
+        logger.error('❌ Error generando datos:', error);
     } finally {
         await prisma.$disconnect();
     }

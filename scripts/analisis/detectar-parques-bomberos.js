@@ -3,10 +3,11 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function detectarParques() {
-    console.log('\n🚒 DETECTANDO PARQUES DE BOMBEROS\n');
+    logger.info('\n🚒 DETECTANDO PARQUES DE BOMBEROS\n');
     
     try {
         // Obtener todos los puntos GPS
@@ -31,7 +32,7 @@ async function detectarParques() {
             }
         });
 
-        console.log(`📊 Total de puntos GPS válidos: ${gpsData.length}\n`);
+        logger.info(`📊 Total de puntos GPS válidos: ${gpsData.length}\n`);
 
         // Agrupar por vehículo
         const porVehiculo = {};
@@ -53,10 +54,10 @@ async function detectarParques() {
 
         // Encontrar clusters de puntos (parques)
         for (const [vehicleId, puntos] of Object.entries(porVehiculo)) {
-            console.log(`\n🚗 ${vehicleId}: ${puntos.length} puntos parados\n`);
+            logger.info(`\n🚗 ${vehicleId}: ${puntos.length} puntos parados\n`);
             
             if (puntos.length < 10) {
-                console.log('   ⚠️  Muy pocos puntos para detectar parque\n');
+                logger.info('   ⚠️  Muy pocos puntos para detectar parque\n');
                 continue;
             }
 
@@ -81,12 +82,12 @@ async function detectarParques() {
             const stdev = Math.sqrt(sumDistSq / puntos.length);
             const radioKm = stdev * 111; // Convertir grados a km aprox.
 
-            console.log(`   📍 Centro detectado: ${centroLat.toFixed(6)}, ${centroLon.toFixed(6)}`);
-            console.log(`   📏 Radio estimado: ${(radioKm * 1000).toFixed(0)} metros`);
+            logger.info(`   📍 Centro detectado: ${centroLat.toFixed(6)}, ${centroLon.toFixed(6)}`);
+            logger.info(`   📏 Radio estimado: ${(radioKm * 1000).toFixed(0)} metros`);
             
             // Buscar en Google Maps (enlace)
             const mapsUrl = `https://www.google.com/maps?q=${centroLat},${centroLon}`;
-            console.log(`   🗺️  Ver en Maps: ${mapsUrl}\n`);
+            logger.info(`   🗺️  Ver en Maps: ${mapsUrl}\n`);
 
             // Crear geocerca en BD
             try {
@@ -105,16 +106,16 @@ async function detectarParques() {
                     }
                 });
                 
-                console.log(`   ✅ Geocerca creada: "${geofence.name}" (ID: ${geofence.id})\n`);
+                logger.info(`   ✅ Geocerca creada: "${geofence.name}" (ID: ${geofence.id})\n`);
             } catch (error) {
-                console.log(`   ⚠️  Error creando geocerca: ${error.message}\n`);
+                logger.info(`   ⚠️  Error creando geocerca: ${error.message}\n`);
             }
         }
 
-        console.log('\n✅ DETECCIÓN COMPLETADA\n');
+        logger.info('\n✅ DETECCIÓN COMPLETADA\n');
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }

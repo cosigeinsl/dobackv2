@@ -1,4 +1,5 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -6,7 +7,7 @@ const prisma = new PrismaClient();
 
 async function processAllFilesComplete() {
     try {
-        console.log('🧠 PROCESANDO TODOS LOS ARCHIVOS DE TODOS LOS TIPOS...');
+        logger.info('🧠 PROCESANDO TODOS LOS ARCHIVOS DE TODOS LOS TIPOS...');
 
         // Buscar organización CMadrid
         const organization = await prisma.organization.findFirst({
@@ -16,11 +17,11 @@ async function processAllFilesComplete() {
         });
 
         if (!organization) {
-            console.log('❌ No se encontró la organización CMadrid');
+            logger.info('❌ No se encontró la organización CMadrid');
             return;
         }
 
-        console.log(`✅ Organización: ${organization.name}`);
+        logger.info(`✅ Organización: ${organization.name}`);
 
         const basePath = path.join(process.cwd(), 'data/datosDoback/CMadrid');
         const realVehicles = ['doback022', 'doback023', 'doback024', 'doback025', 'doback027', 'doback028'];
@@ -29,7 +30,7 @@ async function processAllFilesComplete() {
         let totalMeasurements = 0;
 
         for (const vehicleName of realVehicles) {
-            console.log(`\n🔧 Procesando vehículo: ${vehicleName}`);
+            logger.info(`\n🔧 Procesando vehículo: ${vehicleName}`);
             
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
@@ -39,13 +40,13 @@ async function processAllFilesComplete() {
             });
 
             if (!vehicle) {
-                console.log(`❌ No se encontró el vehículo ${vehicleName} en la BD`);
+                logger.info(`❌ No se encontró el vehículo ${vehicleName} en la BD`);
                 continue;
             }
 
             const vehiclePath = path.join(basePath, vehicleName);
             if (!fs.existsSync(vehiclePath)) {
-                console.log(`❌ No existe directorio para ${vehicleName}`);
+                logger.info(`❌ No existe directorio para ${vehicleName}`);
                 continue;
             }
 
@@ -53,8 +54,8 @@ async function processAllFilesComplete() {
             const sessionsByDate = await groupFilesByDateComplete(vehiclePath, vehicleName);
             
             for (const [date, files] of sessionsByDate) {
-                console.log(`  📅 Procesando fecha: ${date}`);
-                console.log(`    📊 Archivos: Estabilidad(${files.estabilidad.length}), CAN(${files.can.length}), GPS(${files.gps.length}), Rotativo(${files.rotativo.length})`);
+                logger.info(`  📅 Procesando fecha: ${date}`);
+                logger.info(`    📊 Archivos: Estabilidad(${files.estabilidad.length}), CAN(${files.can.length}), GPS(${files.gps.length}), Rotativo(${files.rotativo.length})`);
                 
                 // Solo crear sesión si hay al menos estabilidad (archivos principales)
                 if (files.estabilidad.length > 0) {
@@ -66,68 +67,68 @@ async function processAllFilesComplete() {
                         
                         // Procesar TODOS los archivos de ESTABILIDAD
                         if (files.estabilidad.length > 0) {
-                            console.log(`    🔄 Procesando ${files.estabilidad.length} archivos de estabilidad...`);
+                            logger.info(`    🔄 Procesando ${files.estabilidad.length} archivos de estabilidad...`);
                             for (const file of files.estabilidad) {
                                 const measurementsCount = await processStabilityFile(file.path, sessionId, file.name);
                                 measurementsInSession += measurementsCount;
                                 if (measurementsCount > 0) {
-                                    console.log(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
+                                    logger.info(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
                                 }
                             }
                         }
 
                         // Procesar TODOS los archivos CAN
                         if (files.can.length > 0) {
-                            console.log(`    🔄 Procesando ${files.can.length} archivos CAN...`);
+                            logger.info(`    🔄 Procesando ${files.can.length} archivos CAN...`);
                             for (const file of files.can) {
                                 const measurementsCount = await processCANFile(file.path, sessionId, file.name);
                                 measurementsInSession += measurementsCount;
                                 if (measurementsCount > 0) {
-                                    console.log(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
+                                    logger.info(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
                                 }
                             }
                         }
 
                         // Procesar TODOS los archivos GPS
                         if (files.gps.length > 0) {
-                            console.log(`    🔄 Procesando ${files.gps.length} archivos GPS...`);
+                            logger.info(`    🔄 Procesando ${files.gps.length} archivos GPS...`);
                             for (const file of files.gps) {
                                 const measurementsCount = await processGPSFile(file.path, sessionId, file.name);
                                 measurementsInSession += measurementsCount;
                                 if (measurementsCount > 0) {
-                                    console.log(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
+                                    logger.info(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
                                 }
                             }
                         }
 
                         // Procesar TODOS los archivos ROTATIVO
                         if (files.rotativo.length > 0) {
-                            console.log(`    🔄 Procesando ${files.rotativo.length} archivos ROTATIVO...`);
+                            logger.info(`    🔄 Procesando ${files.rotativo.length} archivos ROTATIVO...`);
                             for (const file of files.rotativo) {
                                 const measurementsCount = await processRotativoFile(file.path, sessionId, file.name);
                                 measurementsInSession += measurementsCount;
                                 if (measurementsCount > 0) {
-                                    console.log(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
+                                    logger.info(`      ✅ ${file.name}: ${measurementsCount} mediciones`);
                                 }
                             }
                         }
                         
                         totalMeasurements += measurementsInSession;
                         totalSessions++;
-                        console.log(`  📊 Sesión ${date}: ${measurementsInSession} mediciones totales`);
+                        logger.info(`  📊 Sesión ${date}: ${measurementsInSession} mediciones totales`);
                     }
                 } else {
-                    console.log(`    ⚠️ No hay archivos de estabilidad para ${date}, saltando sesión`);
+                    logger.info(`    ⚠️ No hay archivos de estabilidad para ${date}, saltando sesión`);
                 }
             }
         }
 
-        console.log(`\n🎉 PROCESAMIENTO COMPLETO FINALIZADO:`);
-        console.log(`  - Sesiones creadas: ${totalSessions}`);
-        console.log(`  - Mediciones totales: ${totalMeasurements}`);
+        logger.info(`\n🎉 PROCESAMIENTO COMPLETO FINALIZADO:`);
+        logger.info(`  - Sesiones creadas: ${totalSessions}`);
+        logger.info(`  - Mediciones totales: ${totalMeasurements}`);
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
     } finally {
         await prisma.$disconnect();
     }
@@ -195,7 +196,7 @@ async function createSessionForDate(vehicleId, organizationId, dateString) {
         });
 
         if (!user) {
-            console.log(`    ❌ No se encontró usuario para la organización`);
+            logger.info(`    ❌ No se encontró usuario para la organización`);
             return null;
         }
 
@@ -220,10 +221,10 @@ async function createSessionForDate(vehicleId, organizationId, dateString) {
             }
         });
 
-        console.log(`    ✅ Sesión creada para ${dateString}: ${session.id}`);
+        logger.info(`    ✅ Sesión creada para ${dateString}: ${session.id}`);
         return session.id;
     } catch (error) {
-        console.error(`    ❌ Error creando sesión para ${dateString}:`, error.message);
+        logger.error(`    ❌ Error creando sesión para ${dateString}:`, error.message);
         return null;
     }
 }
@@ -281,7 +282,7 @@ async function processStabilityFile(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando estabilidad ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando estabilidad ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -328,7 +329,7 @@ async function processCANFile(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando CAN ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando CAN ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -385,7 +386,7 @@ async function processGPSFile(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando GPS ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando GPS ${fileName}:`, error.message);
         return 0;
     }
 }
@@ -428,7 +429,7 @@ async function processRotativoFile(filePath, sessionId, fileName) {
 
         return measurements.length;
     } catch (error) {
-        console.error(`    ❌ Error procesando ROTATIVO ${fileName}:`, error.message);
+        logger.error(`    ❌ Error procesando ROTATIVO ${fileName}:`, error.message);
         return 0;
     }
 }

@@ -16,13 +16,14 @@ dotenv.config({ path: path.join(__dirname, '../../.env') });
 import { prisma } from '../src/lib/prisma';
 import { localSpeedLimitService } from '../src/services/LocalSpeedLimitService';
 
+const { logger } = require('./utils/logger');
 const SEARCH_RADIUS_M = 200; // Debe coincidir con LocalSpeedLimitService
 
 async function main() {
     const latArg = process.argv[2];
     const lonArg = process.argv[3];
 
-    console.log('\n=== DIAGNÓSTICO LÍMITES DE VELOCIDAD ===\n');
+    logger.info('\n=== DIAGNÓSTICO LÍMITES DE VELOCIDAD ===\n');
 
     // 1. Verificar que la tabla existe
     try {
@@ -30,13 +31,13 @@ async function main() {
             SELECT COUNT(*) as count FROM road_speed_limits
         `;
         const total = Number(countResult[0]?.count ?? 0);
-        console.log(`✅ Tabla road_speed_limits existe. Filas: ${total}`);
+        logger.info(`✅ Tabla road_speed_limits existe. Filas: ${total}`);
 
         if (total === 0) {
-            console.log('\n⚠️  La tabla está VACÍA. Ejecuta el import OSM:');
-            console.log('   1. Descarga: https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf');
-            console.log('   2. Guarda en: backend/scripts/data/madrid-latest.osm.pbf');
-            console.log('   3. npm run import:osm-madrid (desde backend)\n');
+            logger.info('\n⚠️  La tabla está VACÍA. Ejecuta el import OSM:');
+            logger.info('   1. Descarga: https://download.geofabrik.de/europe/spain/madrid-latest.osm.pbf');
+            logger.info('   2. Guarda en: backend/scripts/data/madrid-latest.osm.pbf');
+            logger.info('   3. npm run import:osm-madrid (desde backend)\n');
             await prisma.$disconnect();
             return;
         }
@@ -50,11 +51,11 @@ async function main() {
             ORDER BY maxspeed DESC
             LIMIT 15
         `;
-        console.log('\nDistribución (top 15 maxspeed + road_type):');
-        stats.forEach((r) => console.log(`   ${r.maxspeed} km/h | ${r.road_type} | ${r.cnt} segmentos`));
+        logger.info('\nDistribución (top 15 maxspeed + road_type):');
+        stats.forEach((r) => logger.info(`   ${r.maxspeed} km/h | ${r.road_type} | ${r.cnt} segmentos`));
     } catch (err) {
-        console.log('❌ Error accediendo a road_speed_limits:', err instanceof Error ? err.message : err);
-        console.log('\n   La tabla puede no existir. El import OSM la crea automáticamente.');
+        logger.info('❌ Error accediendo a road_speed_limits:', err instanceof Error ? err.message : err);
+        logger.info('\n   La tabla puede no existir. El import OSM la crea automáticamente.');
         await prisma.$disconnect();
         return;
     }
@@ -64,12 +65,12 @@ async function main() {
         const lat = parseFloat(latArg);
         const lon = parseFloat(lonArg);
         if (isNaN(lat) || isNaN(lon)) {
-            console.log('\n❌ Coordenadas inválidas. Uso: npx tsx scripts/diagnostico-limites-velocidad.ts 40.67 -3.61');
+            logger.info('\n❌ Coordenadas inválidas. Uso: npx tsx scripts/diagnostico-limites-velocidad.ts 40.67 -3.61');
             await prisma.$disconnect();
             return;
         }
 
-        console.log(`\n--- Prueba en punto (${lat}, ${lon}) ---\n`);
+        logger.info(`\n--- Prueba en punto (${lat}, ${lon}) ---\n`);
 
         // Consulta raw (igual que LocalSpeedLimitService)
         const rows = await prisma.$queryRaw<
@@ -88,29 +89,29 @@ async function main() {
         `;
 
         if (rows.length === 0) {
-            console.log(`   ⚠️  Ningún segmento dentro de ${SEARCH_RADIUS_M} m.`);
-            console.log('   Posibles causas: zona fuera del extracto Madrid, o sin datos OSM.');
+            logger.info(`   ⚠️  Ningún segmento dentro de ${SEARCH_RADIUS_M} m.`);
+            logger.info('   Posibles causas: zona fuera del extracto Madrid, o sin datos OSM.');
         } else {
-            console.log(`   Segmentos dentro de ${SEARCH_RADIUS_M} m (orden: maxspeed DESC, distancia):`);
+            logger.info(`   Segmentos dentro de ${SEARCH_RADIUS_M} m (orden: maxspeed DESC, distancia):`);
             rows.forEach((r, i) => {
                 const sel = i === 0 ? ' ← USADO' : '';
-                console.log(`   ${i + 1}. maxspeed=${r.maxspeed} road_type=${r.road_type} dist=${Math.round(Number(r.distance_m))}m${sel}`);
+                logger.info(`   ${i + 1}. maxspeed=${r.maxspeed} road_type=${r.road_type} dist=${Math.round(Number(r.distance_m))}m${sel}`);
             });
         }
 
         // Llamada real al servicio (con velocidad observada 55 para probar heurística)
         const result = await localSpeedLimitService.obtenerLimiteVelocidad(lat, lon, 55);
-        console.log(`\n   LocalSpeedLimitService.obtenerLimiteVelocidad(${lat}, ${lon}, 55):`);
-        console.log(`   → speedLimit: ${result.speedLimit} km/h`);
-        console.log(`   → roadType: ${result.roadType}`);
-        console.log(`   → source: ${result.source}`);
+        logger.info(`\n   LocalSpeedLimitService.obtenerLimiteVelocidad(${lat}, ${lon}, 55):`);
+        logger.info(`   → speedLimit: ${result.speedLimit} km/h`);
+        logger.info(`   → roadType: ${result.roadType}`);
+        logger.info(`   → source: ${result.source}`);
     }
 
-    console.log('\n=== FIN DIAGNÓSTICO ===\n');
+    logger.info('\n=== FIN DIAGNÓSTICO ===\n');
     await prisma.$disconnect();
 }
 
 main().catch((e) => {
-    console.error(e);
+    logger.error(e);
     process.exit(1);
 });

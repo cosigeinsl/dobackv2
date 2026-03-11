@@ -1,3 +1,5 @@
+const { logger } = require('./utils/logger');
+
 /**
  * Script para verificar la estructura real de la tabla Session en PostgreSQL
  */
@@ -6,7 +8,7 @@ import { prisma } from '../src/lib/prisma';
 
 async function checkSessionTable() {
     try {
-        console.log('🔍 Verificando estructura de la tabla Session...\n');
+        logger.info('🔍 Verificando estructura de la tabla Session...\n');
         
         // Conectar a Prisma
         await prisma.$connect();
@@ -27,19 +29,19 @@ async function checkSessionTable() {
             ORDER BY ordinal_position;
         `;
         
-        console.log('📊 Columnas encontradas en la tabla Session:');
-        console.log('='.repeat(60));
+        logger.info('📊 Columnas encontradas en la tabla Session:');
+        logger.info('='.repeat(60));
         columns.forEach(col => {
-            console.log(`  ${col.column_name.padEnd(30)} ${col.data_type.padEnd(20)} ${col.is_nullable}`);
+            logger.info(`  ${col.column_name.padEnd(30)} ${col.data_type.padEnd(20)} ${col.is_nullable}`);
         });
         
         // Verificar específicamente si existe la columna "existe"
         const existeColumn = columns.find(col => col.column_name.toLowerCase() === 'existe');
         if (existeColumn) {
-            console.log('\n⚠️  ADVERTENCIA: Se encontró la columna "existe" en la base de datos');
-            console.log('   Esta columna NO está en el schema de Prisma y debe eliminarse');
+            logger.info('\n⚠️  ADVERTENCIA: Se encontró la columna "existe" en la base de datos');
+            logger.info('   Esta columna NO está en el schema de Prisma y debe eliminarse');
         } else {
-            console.log('\n✅ No se encontró la columna "existe" en la base de datos');
+            logger.info('\n✅ No se encontró la columna "existe" en la base de datos');
         }
         
         // Verificar que todas las columnas del schema existen
@@ -51,7 +53,7 @@ async function checkSessionTable() {
             'matched_geometry', 'matched_confidence'
         ];
         
-        console.log('\n🔍 Verificando columnas del schema...');
+        logger.info('\n🔍 Verificando columnas del schema...');
         const missingColumns: string[] = [];
         schemaColumns.forEach(colName => {
             const found = columns.find(col => col.column_name === colName);
@@ -61,35 +63,35 @@ async function checkSessionTable() {
         });
         
         if (missingColumns.length > 0) {
-            console.log(`\n⚠️  Columnas del schema que NO existen en la BD: ${missingColumns.join(', ')}`);
+            logger.info(`\n⚠️  Columnas del schema que NO existen en la BD: ${missingColumns.join(', ')}`);
         } else {
-            console.log('\n✅ Todas las columnas del schema existen en la base de datos');
+            logger.info('\n✅ Todas las columnas del schema existen en la base de datos');
         }
         
         // Intentar una consulta simple
-        console.log('\n🧪 Probando consulta simple...');
+        logger.info('\n🧪 Probando consulta simple...');
         try {
             const testSession = await prisma.session.findFirst({
                 take: 1,
                 select: { id: true, vehicleId: true, createdAt: true }
             });
-            console.log('✅ Consulta exitosa');
+            logger.info('✅ Consulta exitosa');
             if (testSession) {
-                console.log(`   Sesión de prueba: ${testSession.id}`);
+                logger.info(`   Sesión de prueba: ${testSession.id}`);
             }
         } catch (error: any) {
-            console.log(`❌ Error en consulta: ${error.message}`);
+            logger.info(`❌ Error en consulta: ${error.message}`);
             if (error.message?.includes('existe')) {
-                console.log('\n🔧 SOLUCIÓN:');
-                console.log('   1. Regenerar Prisma Client: npx prisma generate');
-                console.log('   2. Si persiste, verificar migraciones pendientes');
-                console.log('   3. Verificar que no haya columnas extra en la BD');
+                logger.info('\n🔧 SOLUCIÓN:');
+                logger.info('   1. Regenerar Prisma Client: npx prisma generate');
+                logger.info('   2. Si persiste, verificar migraciones pendientes');
+                logger.info('   3. Verificar que no haya columnas extra en la BD');
             }
         }
         
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error);
+        logger.error('❌ Error:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
     }

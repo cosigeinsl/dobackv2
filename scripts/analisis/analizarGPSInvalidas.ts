@@ -15,6 +15,7 @@ const GPS_FILE = path.join(BACKEND_DIR, 'data/datosDoback/CMadrid/doback028/GPS/
 const FECHA_BASE = new Date('2025-12-04');
 
 const { parseGPSRobust } = require(path.join(BACKEND_DIR, 'src/services/parsers/RobustGPSParser'));
+const { logger } = require('../utils/logger');
 
 interface AnalisisResultado {
     totalLineas: number;
@@ -36,8 +37,8 @@ interface AnalisisResultado {
 }
 
 async function analizarGPS(): Promise<AnalisisResultado> {
-    console.log('🔍 Analizando archivo GPS...\n');
-    console.log(`📁 Archivo: ${GPS_FILE}\n`);
+    logger.info('🔍 Analizando archivo GPS...\n');
+    logger.info(`📁 Archivo: ${GPS_FILE}\n`);
 
     if (!fs.existsSync(GPS_FILE)) {
         throw new Error(`Archivo no encontrado: ${GPS_FILE}`);
@@ -83,48 +84,48 @@ async function analizarGPS(): Promise<AnalisisResultado> {
 }
 
 function mostrarReporte(resultado: AnalisisResultado): void {
-    console.log('='.repeat(80));
-    console.log('REPORTE DE ANÁLISIS GPS');
-    console.log('='.repeat(80));
-    console.log();
+    logger.info('='.repeat(80));
+    logger.info('REPORTE DE ANÁLISIS GPS');
+    logger.info('='.repeat(80));
+    logger.info();
 
-    console.log('📊 ESTADÍSTICAS GENERALES:');
-    console.log(`  Total líneas: ${resultado.totalLineas}`);
-    console.log(`  Líneas válidas: ${resultado.lineasValidas} (${((resultado.lineasValidas / resultado.totalLineas) * 100).toFixed(1)}%)`);
-    console.log(`  Líneas inválidas: ${resultado.lineasInvalidas} (${((resultado.lineasInvalidas / resultado.totalLineas) * 100).toFixed(1)}%)`);
-    console.log();
+    logger.info('📊 ESTADÍSTICAS GENERALES:');
+    logger.info(`  Total líneas: ${resultado.totalLineas}`);
+    logger.info(`  Líneas válidas: ${resultado.lineasValidas} (${((resultado.lineasValidas / resultado.totalLineas) * 100).toFixed(1)}%)`);
+    logger.info(`  Líneas inválidas: ${resultado.lineasInvalidas} (${((resultado.lineasInvalidas / resultado.totalLineas) * 100).toFixed(1)}%)`);
+    logger.info();
 
-    console.log('📋 DESGLOSE DE ERRORES:');
-    console.log(`  Sin señal GPS: ${resultado.estadisticas.sinSenal}`);
-    console.log(`  Coordenadas inválidas: ${resultado.estadisticas.coordenadasInvalidas}`);
-    console.log(`  Timestamps corruptos: ${resultado.estadisticas.timestampsCorruptos}`);
-    console.log(`  Saltos GPS: ${resultado.estadisticas.saltosGPS}`);
-    console.log();
+    logger.info('📋 DESGLOSE DE ERRORES:');
+    logger.info(`  Sin señal GPS: ${resultado.estadisticas.sinSenal}`);
+    logger.info(`  Coordenadas inválidas: ${resultado.estadisticas.coordenadasInvalidas}`);
+    logger.info(`  Timestamps corruptos: ${resultado.estadisticas.timestampsCorruptos}`);
+    logger.info(`  Saltos GPS: ${resultado.estadisticas.saltosGPS}`);
+    logger.info();
 
-    console.log('🔍 ERRORES POR TIPO:');
+    logger.info('🔍 ERRORES POR TIPO:');
     const tiposOrdenados = Object.entries(resultado.erroresPorTipo)
         .sort((a, b) => b[1] - a[1]);
     
     for (const [tipo, cantidad] of tiposOrdenados) {
         const porcentaje = ((cantidad / resultado.lineasInvalidas) * 100).toFixed(1);
-        console.log(`  ${tipo}: ${cantidad} (${porcentaje}%)`);
+        logger.info(`  ${tipo}: ${cantidad} (${porcentaje}%)`);
     }
-    console.log();
+    logger.info();
 
-    console.log('='.repeat(80));
-    console.log('EJEMPLOS DE ERRORES (primeros 20)');
-    console.log('='.repeat(80));
-    console.log();
+    logger.info('='.repeat(80));
+    logger.info('EJEMPLOS DE ERRORES (primeros 20)');
+    logger.info('='.repeat(80));
+    logger.info();
 
     for (const error of resultado.erroresDetallados.slice(0, 20)) {
-        console.log(`Línea ${error.linea}: ${error.tipo}`);
-        console.log(`  Descripción: ${error.descripcion}`);
-        console.log(`  Contenido: ${error.contenido.substring(0, 100)}${error.contenido.length > 100 ? '...' : ''}`);
-        console.log();
+        logger.info(`Línea ${error.linea}: ${error.tipo}`);
+        logger.info(`  Descripción: ${error.descripcion}`);
+        logger.info(`  Contenido: ${error.contenido.substring(0, 100)}${error.contenido.length > 100 ? '...' : ''}`);
+        logger.info();
     }
 
     if (resultado.erroresDetallados.length > 20) {
-        console.log(`... y ${resultado.erroresDetallados.length - 20} errores más\n`);
+        logger.info(`... y ${resultado.erroresDetallados.length - 20} errores más\n`);
     }
 
     // Análisis específico de líneas vacías
@@ -135,12 +136,12 @@ function mostrarReporte(resultado: AnalisisResultado): void {
     );
     
     if (lineasVacias.length > 0) {
-        console.log('='.repeat(80));
-        console.log(`⚠️ LÍNEAS VACÍAS O SIN DATOS: ${lineasVacias.length}`);
-        console.log('='.repeat(80));
-        console.log('Estas líneas tienen timestamp pero no tienen coordenadas GPS.');
-        console.log('Son válidas desde el punto de vista del formato, pero no tienen datos útiles.');
-        console.log();
+        logger.info('='.repeat(80));
+        logger.info(`⚠️ LÍNEAS VACÍAS O SIN DATOS: ${lineasVacias.length}`);
+        logger.info('='.repeat(80));
+        logger.info('Estas líneas tienen timestamp pero no tienen coordenadas GPS.');
+        logger.info('Son válidas desde el punto de vista del formato, pero no tienen datos útiles.');
+        logger.info();
     }
 }
 
@@ -149,8 +150,8 @@ async function main() {
         const resultado = await analizarGPS();
         mostrarReporte(resultado);
     } catch (error: any) {
-        console.error('❌ Error:', error.message);
-        console.error(error.stack);
+        logger.error('❌ Error:', error.message);
+        logger.error(error.stack);
         process.exit(1);
     }
 }

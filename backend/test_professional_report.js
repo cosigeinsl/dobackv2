@@ -1,8 +1,8 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
-
 async function testProfessionalReport() {
-    console.log('🚀 Iniciando prueba de reporte profesional...');
+    logger.info('🚀 Iniciando prueba de reporte profesional...');
     
     const prisma = new PrismaClient();
     
@@ -14,10 +14,10 @@ async function testProfessionalReport() {
             }
         });
         
-        console.log(`📊 Sesiones disponibles: ${sessionCount}`);
+        logger.info(`📊 Sesiones disponibles: ${sessionCount}`);
         
         if (sessionCount === 0) {
-            console.log('⚠️ No hay sesiones disponibles para generar reporte');
+            logger.info('⚠️ No hay sesiones disponibles para generar reporte');
             return;
         }
         
@@ -33,7 +33,7 @@ async function testProfessionalReport() {
             fuelReferenceBase: 7.5
         };
         
-        console.log('⚙️ Configuración del reporte:', config);
+        logger.info('⚙️ Configuración del reporte:', config);
         
         // Simular generación básica de PDF
         const REPORTS_DIR = './reports';
@@ -60,22 +60,22 @@ async function testProfessionalReport() {
             take: 3 // Solo 3 sesiones para prueba
         });
         
-        console.log(`✅ Sesiones encontradas en el período: ${sessions.length}`);
+        logger.info(`✅ Sesiones encontradas en el período: ${sessions.length}`);
         
         sessions.forEach((session, index) => {
-            console.log(`\n📋 Sesión ${index + 1}:`);
-            console.log(`  - ID: ${session.id}`);
-            console.log(`  - Vehículo: ${session.vehicle?.licensePlate || 'N/A'}`);
-            console.log(`  - Inicio: ${session.startTime.toLocaleString('es-ES')}`);
-            console.log(`  - Fin: ${session.endTime?.toLocaleString('es-ES') || 'En curso'}`);
-            console.log(`  - Número de sesión: ${session.sessionNumber}`);
-            console.log(`  - Puntos GPS: ${session.gpsMeasurements?.length || 0}`);
+            logger.info(`\n📋 Sesión ${index + 1}:`);
+            logger.info(`  - ID: ${session.id}`);
+            logger.info(`  - Vehículo: ${session.vehicle?.licensePlate || 'N/A'}`);
+            logger.info(`  - Inicio: ${session.startTime.toLocaleString('es-ES')}`);
+            logger.info(`  - Fin: ${session.endTime?.toLocaleString('es-ES') || 'En curso'}`);
+            logger.info(`  - Número de sesión: ${session.sessionNumber}`);
+            logger.info(`  - Puntos GPS: ${session.gpsMeasurements?.length || 0}`);
             
             if (session.gpsMeasurements && session.gpsMeasurements.length > 0) {
                 const firstGps = session.gpsMeasurements[0];
-                console.log(`  - Ubicación inicial: ${firstGps.latitude}, ${firstGps.longitude}`);
+                logger.info(`  - Ubicación inicial: ${firstGps.latitude}, ${firstGps.longitude}`);
                 if (firstGps.speed) {
-                    console.log(`  - Velocidad inicial: ${firstGps.speed} km/h`);
+                    logger.info(`  - Velocidad inicial: ${firstGps.speed} km/h`);
                 }
             }
         });
@@ -98,15 +98,15 @@ async function testProfessionalReport() {
                 }
             }
             
-            console.log(`\n📐 Distancia calculada (muestra): ${totalDistance.toFixed(3)} km`);
+            logger.info(`\n📐 Distancia calculada (muestra): ${totalDistance.toFixed(3)} km`);
         }
         
-        console.log('\n🎉 Prueba completada exitosamente');
-        console.log('📝 El servicio de reportes profesionales está listo para usar');
+        logger.info('\n🎉 Prueba completada exitosamente');
+        logger.info('📝 El servicio de reportes profesionales está listo para usar');
         
     } catch (error) {
-        console.error('❌ Error en la prueba:', error.message);
-        console.error('🔍 Stack trace:', error.stack);
+        logger.error('❌ Error en la prueba:', error.message);
+        logger.error('🔍 Stack trace:', error.stack);
     } finally {
         await prisma.$disconnect();
     }

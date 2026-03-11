@@ -1,8 +1,5 @@
 import { prisma } from '../lib/prisma';
-
-
-
-
+import { logger } from '../utils/logger';
 
 async function findDuplicates() {
     const result = await prisma.$queryRawUnsafe<any[]>(
@@ -13,11 +10,11 @@ async function findDuplicates() {
     );
 
     if (result.length === 0) {
-        console.log('No se encontraron duplicados.');
+        logger.info('No se encontraron duplicados.');
     } else {
-        console.log('Duplicados encontrados:');
+        logger.info('Duplicados encontrados:');
         result.forEach((row) => {
-            console.log(
+            logger.info(
                 `vehicleId: ${row.vehicleId}, startTime: ${row.startTime}, count: ${row.count}`
             );
         });
@@ -26,7 +23,7 @@ async function findDuplicates() {
 
 findDuplicates()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
     })
     .finally(async () => {
         await prisma.$disconnect();

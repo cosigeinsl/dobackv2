@@ -1,5 +1,6 @@
-
 import bcrypt from 'bcrypt';
+import { prisma } from '../lib/prisma';
+import { logger } from '../utils/logger';
 
 
 
@@ -23,11 +24,14 @@ async function createTestUser() {
                 password: hashedPassword,
                 role: 'ADMIN',
                 status: 'ACTIVE',
-                organizationId: organization.id
+                updatedAt: new Date(),
+                Organization: {
+                    connect: { id: organization.id }
+                }
             }
         });
 
-        console.log('Usuario de prueba creado:', {
+        logger.info('Usuario de prueba creado', {
             id: user.id,
             email: user.email,
             role: user.role,
@@ -36,7 +40,7 @@ async function createTestUser() {
 
         await prisma.$disconnect();
     } catch (error) {
-        console.error('Error creando usuario de prueba:', error);
+        logger.error('Error creando usuario de prueba:', error);
         await prisma.$disconnect();
         process.exit(1);
     }

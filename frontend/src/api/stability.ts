@@ -108,6 +108,10 @@ export class StabilityAPI {
                 throw new Error(response.data.error || 'Error obteniendo métricas de estabilidad');
             }
 
+            if (!response.data.data) {
+                throw new Error('No se recibieron métricas del servidor');
+            }
+
             return response.data.data;
         } catch (error) {
             logger.error('Error obteniendo métricas de estabilidad', { error, filters });
@@ -127,7 +131,7 @@ export class StabilityAPI {
                 throw new Error(response.data.error || 'Error obteniendo estadísticas de estabilidad');
             }
 
-            return response.data.data;
+            return response.data.data ?? {};
         } catch (error) {
             logger.error('Error obteniendo estadísticas de estabilidad', { error, filters });
             throw error;
@@ -237,7 +241,7 @@ export class StabilityAPI {
                 throw new Error(response.data.error || 'Error obteniendo datos en tiempo real');
             }
 
-            return response.data.data;
+            return response.data.data ?? {};
         } catch (error) {
             logger.error('Error obteniendo datos en tiempo real', { error, sessionId });
             throw error;

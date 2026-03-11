@@ -1,10 +1,11 @@
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 
-console.log('🚀 PROCESADOR ÓPTIMO BASADO EN SISTEMA EXISTENTE');
-console.log('================================================');
+logger.info('🚀 PROCESADOR ÓPTIMO BASADO EN SISTEMA EXISTENTE');
+logger.info('================================================');
 
 const prisma = new PrismaClient();
 
@@ -13,7 +14,7 @@ const logs = [];
 function log(message) {
     const timestamp = new Date().toISOString();
     const logMessage = `[${timestamp}] ${message}`;
-    console.log(logMessage);
+    logger.info(logMessage);
     logs.push(logMessage);
 }
 
@@ -22,7 +23,7 @@ function guardarLogs() {
     const logContent = logs.join('\n');
     const logFile = path.join(__dirname, `procesamiento-optimo-${new Date().toISOString().replace(/[:.]/g, '-')}.txt`);
     fs.writeFileSync(logFile, logContent);
-    console.log(`📄 Logs guardados en: ${logFile}`);
+    logger.info(`📄 Logs guardados en: ${logFile}`);
     return logFile;
 }
 

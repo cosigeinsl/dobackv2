@@ -1,10 +1,10 @@
-
 import { calculateVehicleKPI } from '../services/calculateVehicleKPI';
+import { logger } from '../utils/logger';
 
 
 
 (async () => {
-    console.info('🔄 Iniciando cálculo histórico de KPIs de todos los vehículos y fechas...');
+    logger.info('🔄 Iniciando cálculo histórico de KPIs de todos los vehículos y fechas...');
     try {
         // Obtener todas las fechas de sesiones y vehículos únicos
         const sesiones = await prisma.session.findMany({
@@ -31,15 +31,15 @@ import { calculateVehicleKPI } from '../services/calculateVehicleKPI';
             for (const { date, org } of fechas) {
                 try {
                     await calculateVehicleKPI(vehicleId, new Date(date), org);
-                    console.info(`✅ KPI calculado para vehículo ${vehicleId} en fecha ${date}`);
+                    logger.info(`✅ KPI calculado para vehículo ${vehicleId} en fecha ${date}`);
                 } catch (err) {
-                    console.error(`❌ Error calculando KPI para vehículo ${vehicleId} en fecha ${date}:`, err);
+                    logger.error(`❌ Error calculando KPI para vehículo ${vehicleId} en fecha ${date}:`, err);
                 }
             }
         }
-        console.info('✅ Cálculo histórico de KPIs finalizado.');
+        logger.info('✅ Cálculo histórico de KPIs finalizado.');
     } catch (err) {
-        console.error('❌ Error en el cálculo histórico de KPIs:', err);
+        logger.error('❌ Error en el cálculo histórico de KPIs:', err);
         process.exit(1);
     }
     process.exit(0);

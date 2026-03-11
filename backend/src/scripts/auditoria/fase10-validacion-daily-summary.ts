@@ -404,8 +404,8 @@ async function callDailySummaryEndpoint(params: {
         return [];
     } catch (error: any) {
         // Si falla (servidor no disponible, etc.), retornar array vacío
-        console.warn(`⚠️ No se pudo llamar al endpoint HTTP: ${error.message}`);
-        console.warn(`URL intentada: ${url.toString()}`);
+        logger.warn(`⚠️ No se pudo llamar al endpoint HTTP: ${error.message}`);
+        logger.warn(`URL intentada: ${url.toString()}`);
         return [];
     }
 }
@@ -423,8 +423,8 @@ export async function validateDailySummaryEndpoint(params: {
 }): Promise<ValidationReport> {
     const startTime = Date.now();
 
-    console.log('🔍 Iniciando validación del endpoint daily-summary...');
-    console.log('Parámetros:', params);
+    logger.info('🔍 Iniciando validación del endpoint daily-summary...');
+    logger.info('Parámetros:', params);
 
     // Intentar llamar al endpoint HTTP
     let endpointSummaries: any[] = [];
@@ -435,8 +435,8 @@ export async function validateDailySummaryEndpoint(params: {
         endpointSummaries = await callDailySummaryEndpoint(params);
         endpointTime = Date.now() - endpointStart;
     } catch (error) {
-        console.warn('⚠️ No se pudo llamar al endpoint HTTP. Usando cálculo directo desde BBDD.');
-        console.warn('Esto es normal si el servidor no está corriendo.');
+        logger.warn('⚠️ No se pudo llamar al endpoint HTTP. Usando cálculo directo desde BBDD.');
+        logger.warn('Esto es normal si el servidor no está corriendo.');
     }
 
     // Obtener sesiones del rango para validación desde BBDD
@@ -475,7 +475,7 @@ export async function validateDailySummaryEndpoint(params: {
         }
     });
 
-    console.log(`📊 Encontradas ${sessions.length} sesiones`);
+    logger.info(`📊 Encontradas ${sessions.length} sesiones`);
 
     // Agrupar por vehículo y día
     const dailyMap = new Map<string, { vehicleId: string; vehicleName: string; date: string }>();
@@ -493,14 +493,14 @@ export async function validateDailySummaryEndpoint(params: {
         }
     }
 
-    console.log(`📅 Encontrados ${dailyMap.size} días únicos`);
+    logger.info(`📅 Encontrados ${dailyMap.size} días únicos`);
 
     // Validar cada día
     const validations: DailySummaryValidation[] = [];
     const dbStartTime = Date.now();
 
     for (const [key, daily] of dailyMap.entries()) {
-        console.log(`🔍 Validando ${daily.date} - ${daily.vehicleName}...`);
+        logger.info(`🔍 Validando ${daily.date} - ${daily.vehicleName}...`);
 
         // Buscar resumen del endpoint si está disponible
         const endpointSummary = endpointSummaries.find(s => 
@@ -578,10 +578,10 @@ async function main() {
         const to = process.argv[4] || '2025-10-31';
         const organizationId = process.argv[5] || '1'; // Ajustar según tu organización
 
-        console.log('🚀 Iniciando validación FASE 10.3...');
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Desde: ${from}`);
-        console.log(`Hasta: ${to}`);
+        logger.info('🚀 Iniciando validación FASE 10.3...');
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Desde: ${from}`);
+        logger.info(`Hasta: ${to}`);
 
         const report = await validateDailySummaryEndpoint({
             vehicleId,
@@ -599,7 +599,7 @@ async function main() {
         const mdPath = join(reportDir, `INCONSISTENCIAS_DIARIAS_${reportDate}.md`);
 
         writeFileSync(jsonPath, JSON.stringify(report, null, 2), 'utf-8');
-        console.log(`✅ Reporte JSON guardado: ${jsonPath}`);
+        logger.info(`✅ Reporte JSON guardado: ${jsonPath}`);
 
         // Generar reporte Markdown
         let mdContent = `# 🔍 VALIDACIÓN ENDPOINT DAILY SUMMARY - FASE 10.3\n\n`;
@@ -647,16 +647,16 @@ async function main() {
         }
 
         writeFileSync(mdPath, mdContent, 'utf-8');
-        console.log(`✅ Reporte Markdown guardado: ${mdPath}`);
+        logger.info(`✅ Reporte Markdown guardado: ${mdPath}`);
 
-        console.log('\n📊 RESUMEN:');
-        console.log(`✅ Correctos: ${report.summary.correct}`);
-        console.log(`⚠️ Aceptables: ${report.summary.acceptable}`);
-        console.log(`❌ Críticos: ${report.summary.critical}`);
-        console.log(`🚨 Errores: ${report.summary.errors}`);
+        logger.info('\n📊 RESUMEN:');
+        logger.info(`✅ Correctos: ${report.summary.correct}`);
+        logger.info(`⚠️ Aceptables: ${report.summary.acceptable}`);
+        logger.info(`❌ Críticos: ${report.summary.critical}`);
+        logger.info(`🚨 Errores: ${report.summary.errors}`);
 
     } catch (error) {
-        console.error('❌ Error en validación:', error);
+        logger.error('❌ Error en validación:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();
@@ -668,6 +668,6 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('fase10-validacion-daily-summary.ts');
 
 if (isMainModule || process.argv[1]?.includes('fase10-validacion-daily-summary')) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 

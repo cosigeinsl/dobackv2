@@ -11,6 +11,7 @@ import { PrismaClient, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -68,8 +69,8 @@ class FrontendBackendComparator {
      * Simula EXACTAMENTE el cálculo de eventos del endpoint /api/kpis/summary
      */
     async simulateKPISummaryEndpoint(vehicleId: string, from: Date, to: Date) {
-        console.log('\n🔄 SIMULANDO: /api/kpis/summary');
-        console.log('='.repeat(80));
+        logger.info('\n🔄 SIMULANDO: /api/kpis/summary');
+        logger.info('='.repeat(80));
 
         // 1. Obtener sesiones (igual que el endpoint)
         const sessions = await prisma.session.findMany({
@@ -81,7 +82,7 @@ class FrontendBackendComparator {
         });
 
         const sessionIds = sessions.map(s => s.id);
-        console.log(`  ✓ Sesiones: ${sessionIds.length}`);
+        logger.info(`  ✓ Sesiones: ${sessionIds.length}`);
 
         // 2. Obtener eventos con deduplicación (igual que el endpoint)
         const dedupQuery = Prisma.sql`
@@ -130,7 +131,7 @@ class FrontendBackendComparator {
             raw_si: number | null;
         }>>(dedupQuery);
 
-        console.log(`  ✓ Eventos después de deduplicación: ${dedupEvents.length}`);
+        logger.info(`  ✓ Eventos después de deduplicación: ${dedupEvents.length}`);
 
         // 3. Clasificar por SI (igual que el endpoint)
         let critical = 0;
@@ -157,8 +158,8 @@ class FrontendBackendComparator {
             else light++;
         }
 
-        console.log(`  ✓ Clasificación: Critical: ${critical}, Moderate: ${moderate}, Light: ${light}`);
-        console.log(`  ✓ Omitidos (sin SI o SI>=0.50): ${skipped}`);
+        logger.info(`  ✓ Clasificación: Critical: ${critical}, Moderate: ${moderate}, Light: ${light}`);
+        logger.info(`  ✓ Omitidos (sin SI o SI>=0.50): ${skipped}`);
 
         return {
             critical,
@@ -229,10 +230,10 @@ class FrontendBackendComparator {
      * Compara valores
      */
     async compare(vehicleId: string, from: Date, to: Date) {
-        console.log('\n🔍 COMPARACIÓN FRONTEND vs BACKEND');
-        console.log(`Vehículo: ${vehicleId}`);
-        console.log(`Período: ${from.toISOString()} - ${to.toISOString()}`);
-        console.log('='.repeat(80));
+        logger.info('\n🔍 COMPARACIÓN FRONTEND vs BACKEND');
+        logger.info(`Vehículo: ${vehicleId}`);
+        logger.info(`Período: ${from.toISOString()} - ${to.toISOString()}`);
+        logger.info('='.repeat(80));
 
         // Simular endpoint
         const endpointResult = await this.simulateKPISummaryEndpoint(vehicleId, from, to);
@@ -240,19 +241,19 @@ class FrontendBackendComparator {
         // Obtener datos crudos
         const rawEvents = await this.getRawEvents(vehicleId, from, to);
 
-        console.log('\n📊 COMPARACIÓN:');
-        console.log(`  Endpoint /api/kpis/summary:`);
-        console.log(`    - Critical: ${endpointResult.critical}`);
-        console.log(`    - Moderate: ${endpointResult.moderate}`);
-        console.log(`    - Light: ${endpointResult.light}`);
-        console.log(`    - Total: ${endpointResult.total}`);
-        console.log(`    - Eventos después de dedup: ${endpointResult.dedupEvents}`);
+        logger.info('\n📊 COMPARACIÓN:');
+        logger.info(`  Endpoint /api/kpis/summary:`);
+        logger.info(`    - Critical: ${endpointResult.critical}`);
+        logger.info(`    - Moderate: ${endpointResult.moderate}`);
+        logger.info(`    - Light: ${endpointResult.light}`);
+        logger.info(`    - Total: ${endpointResult.total}`);
+        logger.info(`    - Eventos después de dedup: ${endpointResult.dedupEvents}`);
 
-        console.log(`\n  Datos crudos (sin deduplicación):`);
-        console.log(`    - Graves: ${rawEvents.graves}`);
-        console.log(`    - Moderadas: ${rawEvents.moderadas}`);
-        console.log(`    - Leves: ${rawEvents.leves}`);
-        console.log(`    - Total eventos: ${rawEvents.total}`);
+        logger.info(`\n  Datos crudos (sin deduplicación):`);
+        logger.info(`    - Graves: ${rawEvents.graves}`);
+        logger.info(`    - Moderadas: ${rawEvents.moderadas}`);
+        logger.info(`    - Leves: ${rawEvents.leves}`);
+        logger.info(`    - Total eventos: ${rawEvents.total}`);
 
         // Comparar
         const discrepancies: string[] = [];
@@ -274,12 +275,12 @@ class FrontendBackendComparator {
         }
 
         if (discrepancies.length > 0) {
-            console.log('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
+            logger.warn('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
             discrepancies.forEach((d, i) => {
-                console.log(`  ${i + 1}. ${d}`);
+                logger.warn(`  ${i + 1}. ${d}`);
             });
         } else {
-            console.log('\n✅ Sin discrepancias');
+            logger.info('\n✅ Sin discrepancias');
         }
 
         // Guardar reporte
@@ -300,7 +301,7 @@ class FrontendBackendComparator {
         const reportPath = join(reportDir, 'COMPARACION_FRONTEND_BACKEND.json');
         fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
-        console.log(`\n📄 Reporte guardado en: ${reportPath}`);
+        logger.info(`\n📄 Reporte guardado en: ${reportPath}`);
 
         return report;
     }
@@ -323,7 +324,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('comparacion-frontend-backend.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { FrontendBackendComparator };

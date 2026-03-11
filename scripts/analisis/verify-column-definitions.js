@@ -4,6 +4,7 @@
  */
 
 const fs = require('fs');
+const { logger } = require('../utils/logger');
 
 const FILE = 'C:/Users/Cosigein SL/Desktop/CMadrid/doback024/estabilidad/ESTABILIDAD_DOBACK024_20251001.txt';
 
@@ -22,12 +23,12 @@ const DOCUMENTED_DEFINITIONS = {
 };
 
 function analyzeColumns() {
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('🔬 VERIFICACIÓN DE DEFINICIONES DE COLUMNAS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('🔬 VERIFICACIÓN DE DEFINICIONES DE COLUMNAS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     if (!fs.existsSync(FILE)) {
-        console.error('❌ Archivo no encontrado');
+        logger.error('❌ Archivo no encontrado');
         return;
     }
 
@@ -38,13 +39,13 @@ function analyzeColumns() {
     const columnsLine = lines[1];
     const columns = columnsLine.split(';').map(c => c.trim()).filter(c => c);
 
-    console.log(`📋 COLUMNAS EN ARCHIVO (${columns.length} total):\n`);
+    logger.info(`📋 COLUMNAS EN ARCHIVO (${columns.length} total):\n`);
     columns.forEach((col, idx) => {
-        console.log(`  ${(idx+1).toString().padStart(2)}. ${col}`);
+        logger.info(`  ${(idx+1).toString().padStart(2)}. ${col}`);
     });
 
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('📊 ANÁLISIS DE VALORES REALES POR COLUMNA\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('📊 ANÁLISIS DE VALORES REALES POR COLUMNA\n');
 
     // Recopilar valores de cada columna (primeros 10000 registros)
     const columnValues = {};
@@ -72,12 +73,12 @@ function analyzeColumns() {
         dataCount++;
     }
 
-    console.log(`Analizados ${dataCount.toLocaleString()} registros\n`);
+    logger.info(`Analizados ${dataCount.toLocaleString()} registros\n`);
 
     // Analizar cada columna
     Object.keys(DOCUMENTED_DEFINITIONS).forEach(col => {
         if (!columnValues[col] || columnValues[col].length === 0) {
-            console.log(`⚠️  ${col}: NO ENCONTRADA en archivo\n`);
+            logger.info(`⚠️  ${col}: NO ENCONTRADA en archivo\n`);
             return;
         }
 
@@ -89,81 +90,81 @@ function analyzeColumns() {
         const avg = values.reduce((a,b) => a+b, 0) / values.length;
         const std = Math.sqrt(values.reduce((sum, val) => sum + Math.pow(val - avg, 2), 0) / values.length);
 
-        console.log(`📊 ${col.toUpperCase()} - ${doc.name}`);
-        console.log(`   Unidad documentada: ${doc.unit}`);
-        console.log(`   Rango documentado: [${doc.expectedRange[0]}, ${doc.expectedRange[1]}] ${doc.unit}`);
-        console.log(`   Rango REAL: [${min.toFixed(2)}, ${max.toFixed(2)}]`);
-        console.log(`   Promedio: ${avg.toFixed(2)}`);
-        console.log(`   Desv. Std: ${std.toFixed(2)}`);
+        logger.info(`📊 ${col.toUpperCase()} - ${doc.name}`);
+        logger.info(`   Unidad documentada: ${doc.unit}`);
+        logger.info(`   Rango documentado: [${doc.expectedRange[0]}, ${doc.expectedRange[1]}] ${doc.unit}`);
+        logger.info(`   Rango REAL: [${min.toFixed(2)}, ${max.toFixed(2)}]`);
+        logger.info(`   Promedio: ${avg.toFixed(2)}`);
+        logger.info(`   Desv. Std: ${std.toFixed(2)}`);
 
         // Detectar si valores están fuera del rango documentado
         const outOfRange = values.filter(v => v < doc.expectedRange[0] || v > doc.expectedRange[1]).length;
         const outOfRangePercent = (outOfRange / values.length * 100).toFixed(2);
 
         if (outOfRange > 0) {
-            console.log(`   ⚠️  FUERA DE RANGO: ${outOfRange} valores (${outOfRangePercent}%)`);
+            logger.info(`   ⚠️  FUERA DE RANGO: ${outOfRange} valores (${outOfRangePercent}%)`);
             
             // Sugerir posible error de definición
             if (outOfRangePercent > 20) {
-                console.log(`   🚨 POSIBLE ERROR EN DEFINICIÓN: >20% valores fuera de rango`);
+                logger.info(`   🚨 POSIBLE ERROR EN DEFINICIÓN: >20% valores fuera de rango`);
                 
                 // Analizar si parece otra unidad
                 if (doc.unit === 'mg' && max > 2000) {
-                    console.log(`      → Podría ser 'mdps' en lugar de 'mg'`);
+                    logger.info(`      → Podría ser 'mdps' en lugar de 'mg'`);
                 } else if (doc.unit === 'mdps' && max < 500) {
-                    console.log(`      → Podría ser 'mg' en lugar de 'mdps'`);
+                    logger.info(`      → Podría ser 'mg' en lugar de 'mdps'`);
                 } else if (doc.unit === 'grados' && max > 180) {
-                    console.log(`      → Podría ser 'mdps' o 'mg' en lugar de 'grados'`);
+                    logger.info(`      → Podría ser 'mdps' o 'mg' en lugar de 'grados'`);
                 }
             }
         } else {
-            console.log(`   ✅ Todos los valores dentro del rango`);
+            logger.info(`   ✅ Todos los valores dentro del rango`);
         }
 
-        console.log('');
+        logger.info('');
     });
 
     // Buscar posibles intercambios de columnas
-    console.log('═══════════════════════════════════════════════════════════════');
-    console.log('🔍 DETECCIÓN DE COLUMNAS POSIBLEMENTE INTERCAMBIADAS\n');
+    logger.info('═══════════════════════════════════════════════════════════════');
+    logger.info('🔍 DETECCIÓN DE COLUMNAS POSIBLEMENTE INTERCAMBIADAS\n');
 
     // Comparar rangos entre columnas similares
     const accelCols = ['ax', 'ay', 'az'];
     const gyroCols = ['gx', 'gy', 'gz'];
     const angleCols = ['roll', 'pitch', 'yaw'];
 
-    console.log('ACELERACIONES (ax, ay, az) - Deberían estar en rango similar:\n');
+    logger.info('ACELERACIONES (ax, ay, az) - Deberían estar en rango similar:\n');
     accelCols.forEach(col => {
         if (columnValues[col]) {
             const min = Math.min(...columnValues[col]);
             const max = Math.max(...columnValues[col]);
             const avg = Math.abs(columnValues[col].reduce((a,b) => a+b, 0) / columnValues[col].length);
-            console.log(`  ${col}: [${min.toFixed(0)}, ${max.toFixed(0)}] mg, |promedio|=${avg.toFixed(0)}`);
+            logger.info(`  ${col}: [${min.toFixed(0)}, ${max.toFixed(0)}] mg, |promedio|=${avg.toFixed(0)}`);
         }
     });
 
-    console.log('\nVELOCIDADES ANGULARES (gx, gy, gz) - Deberían estar en rango similar:\n');
+    logger.info('\nVELOCIDADES ANGULARES (gx, gy, gz) - Deberían estar en rango similar:\n');
     gyroCols.forEach(col => {
         if (columnValues[col]) {
             const min = Math.min(...columnValues[col]);
             const max = Math.max(...columnValues[col]);
             const avg = Math.abs(columnValues[col].reduce((a,b) => a+b, 0) / columnValues[col].length);
-            console.log(`  ${col}: [${min.toFixed(0)}, ${max.toFixed(0)}] mdps, |promedio|=${avg.toFixed(0)}`);
+            logger.info(`  ${col}: [${min.toFixed(0)}, ${max.toFixed(0)}] mdps, |promedio|=${avg.toFixed(0)}`);
         }
     });
 
-    console.log('\nÁNGULOS (roll, pitch, yaw) - Deberían estar en grados:\n');
+    logger.info('\nÁNGULOS (roll, pitch, yaw) - Deberían estar en grados:\n');
     angleCols.forEach(col => {
         if (columnValues[col]) {
             const min = Math.min(...columnValues[col]);
             const max = Math.max(...columnValues[col]);
             const avg = columnValues[col].reduce((a,b) => a+b, 0) / columnValues[col].length;
-            console.log(`  ${col}: [${min.toFixed(2)}, ${max.toFixed(2)}] grados, promedio=${avg.toFixed(2)}`);
+            logger.info(`  ${col}: [${min.toFixed(2)}, ${max.toFixed(2)}] grados, promedio=${avg.toFixed(2)}`);
         }
     });
 
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('✅ ANÁLISIS COMPLETADO\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('✅ ANÁLISIS COMPLETADO\n');
 }
 
 analyzeColumns();

@@ -3,17 +3,17 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const prisma = new PrismaClient();
-
 async function fixTriggerFunction() {
-    console.log('🔧 Corrigiendo función del trigger...\n');
+    logger.info('🔧 Corrigiendo función del trigger...\n');
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión establecida\n');
+        logger.info('✅ Conexión establecida\n');
 
         // Reemplazar la función problemática
-        console.log('🔄 Reemplazando función update_operational_key_type_name()...');
+        logger.info('🔄 Reemplazando función update_operational_key_type_name()...');
         await prisma.$executeRaw`
             CREATE OR REPLACE FUNCTION public.update_operational_key_type_name()
             RETURNS trigger
@@ -32,10 +32,10 @@ async function fixTriggerFunction() {
             END;
             $function$
         `;
-        console.log('✅ Función corregida exitosamente\n');
+        logger.info('✅ Función corregida exitosamente\n');
 
         // Verificar que el cambio se aplicó
-        console.log('📝 Nueva definición de la función:');
+        logger.info('📝 Nueva definición de la función:');
         const funcDef = await prisma.$queryRaw`
             SELECT 
                 pg_get_functiondef(oid) as function_definition
@@ -44,12 +44,12 @@ async function fixTriggerFunction() {
         `;
         
         if (funcDef.length > 0) {
-            console.log(funcDef[0].function_definition);
-            console.log('\n');
+            logger.info(funcDef[0].function_definition);
+            logger.info('\n');
         }
 
         // Probar un INSERT para verificar que funciona
-        console.log('🧪 Probando INSERT para verificar...');
+        logger.info('🧪 Probando INSERT para verificar...');
         const session = await prisma.session.findFirst({
             select: { id: true }
         });
@@ -63,25 +63,25 @@ async function fixTriggerFunction() {
                         startTime: new Date()
                     }
                 });
-                console.log('✅ INSERT exitoso! ID:', result.id.substring(0, 8) + '...');
-                console.log('✅ keyTypeName generado:', result.keyTypeName);
+                logger.info('✅ INSERT exitoso! ID:', result.id.substring(0, 8) + '...');
+                logger.info('✅ keyTypeName generado:', result.keyTypeName);
                 
                 // Limpiar
                 await prisma.operationalKey.delete({
                     where: { id: result.id }
                 });
-                console.log('✅ Limpieza completada\n');
+                logger.info('✅ Limpieza completada\n');
             } catch (insertError) {
-                console.log('❌ INSERT aún falla:', insertError.message);
-                console.log('');
+                logger.info('❌ INSERT aún falla:', insertError.message);
+                logger.info('');
             }
         }
 
-        console.log('✅ Corrección completada exitosamente\n');
+        logger.info('✅ Corrección completada exitosamente\n');
 
     } catch (error) {
-        console.error('\n❌ ERROR:', error.message);
-        console.error(error);
+        logger.error('\n❌ ERROR:', error.message);
+        logger.error(error);
     } finally {
         await prisma.$disconnect();
     }
@@ -89,11 +89,11 @@ async function fixTriggerFunction() {
 
 fixTriggerFunction()
     .then(() => {
-        console.log('🎉 Script finalizado exitosamente');
+        logger.info('🎉 Script finalizado exitosamente');
         process.exit(0);
     })
     .catch(() => {
-        console.error('💥 Error en el script');
+        logger.error('💥 Error en el script');
         process.exit(1);
     });
 

@@ -5,6 +5,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // Archivos a analizar (del mismo día para correlación)
 const FILES = {
@@ -14,40 +15,40 @@ const FILES = {
 };
 
 function analyzeEstabilidad(filePath) {
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('📊 ANÁLISIS COMPLETO: ESTABILIDAD');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('📊 ANÁLISIS COMPLETO: ESTABILIDAD');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     if (!fs.existsSync(filePath)) {
-        console.log('❌ Archivo no encontrado');
+        logger.info('❌ Archivo no encontrado');
         return;
     }
 
     const content = fs.readFileSync(filePath, 'utf8');
     const lines = content.split('\n').map(l => l.trim()).filter(l => l);
 
-    console.log(`📁 Archivo: ${path.basename(filePath)}`);
-    console.log(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
+    logger.info(`📁 Archivo: ${path.basename(filePath)}`);
+    logger.info(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
 
     // LÍNEA 1: Cabecera
-    console.log('🔍 LÍNEA 1 - CABECERA:');
-    console.log(`   "${lines[0]}"`);
+    logger.info('🔍 LÍNEA 1 - CABECERA:');
+    logger.info(`   "${lines[0]}"`);
     
     const headerMatch = lines[0].match(/^ESTABILIDAD;(.+?);(.+?);(.+?);$/);
     if (headerMatch) {
-        console.log(`   ✅ Fecha inicio: ${headerMatch[1]}`);
-        console.log(`   ✅ Vehículo: ${headerMatch[2]}`);
-        console.log(`   ✅ Sesión: ${headerMatch[3]}`);
+        logger.info(`   ✅ Fecha inicio: ${headerMatch[1]}`);
+        logger.info(`   ✅ Vehículo: ${headerMatch[2]}`);
+        logger.info(`   ✅ Sesión: ${headerMatch[3]}`);
     }
 
     // LÍNEA 2: Columnas
-    console.log('\n🔍 LÍNEA 2 - COLUMNAS:');
+    logger.info('\n🔍 LÍNEA 2 - COLUMNAS:');
     const columns = lines[1].split(';').map(c => c.trim()).filter(c => c);
-    console.log(`   Total: ${columns.length}`);
-    console.log(`   ${columns.join(', ')}`);
+    logger.info(`   Total: ${columns.length}`);
+    logger.info(`   ${columns.join(', ')}`);
 
     // LÍNEA 3+: Datos alternados con timestamps
-    console.log('\n🔍 LÍNEAS 3+ - PATRÓN DE DATOS:\n');
+    logger.info('\n🔍 LÍNEAS 3+ - PATRÓN DE DATOS:\n');
     
     let dataLines = 0;
     let timestampLines = 0;
@@ -98,23 +99,23 @@ function analyzeEstabilidad(filePath) {
         sessions.push(currentSession);
     }
 
-    console.log(`   Líneas de datos: ${dataLines.toLocaleString()}`);
-    console.log(`   Líneas de timestamp: ${timestampLines.toLocaleString()}`);
-    console.log(`   Frecuencia muestreo: ${(dataLines / timestampLines).toFixed(1)} registros/segundo`);
-    console.log(`   Sesiones detectadas: ${sessions.length}\n`);
+    logger.info(`   Líneas de datos: ${dataLines.toLocaleString()}`);
+    logger.info(`   Líneas de timestamp: ${timestampLines.toLocaleString()}`);
+    logger.info(`   Frecuencia muestreo: ${(dataLines / timestampLines).toFixed(1)} registros/segundo`);
+    logger.info(`   Sesiones detectadas: ${sessions.length}\n`);
 
     if (sessions.length > 0) {
-        console.log('   SESIONES:');
+        logger.info('   SESIONES:');
         sessions.forEach(s => {
             const duration = s.start && s.end ? 
                 `${s.start} → ${s.end}` : 
                 'Sin timestamps';
-            console.log(`     Sesión ${s.number}: ${s.dataCount.toLocaleString()} registros (${duration})`);
+            logger.info(`     Sesión ${s.number}: ${s.dataCount.toLocaleString()} registros (${duration})`);
         });
     }
 
     // Muestrear valores
-    console.log('\n📊 MUESTRA DE DATOS (primeros 3 registros):\n');
+    logger.info('\n📊 MUESTRA DE DATOS (primeros 3 registros):\n');
     let sampleCount = 0;
     for (let i = 2; i < lines.length && sampleCount < 3; i++) {
         const line = lines[i];
@@ -123,43 +124,43 @@ function analyzeEstabilidad(filePath) {
         const values = line.split(';').map(v => v.trim());
         if (values.length === columns.length) {
             sampleCount++;
-            console.log(`   Registro ${sampleCount}:`);
+            logger.info(`   Registro ${sampleCount}:`);
             columns.forEach((col, idx) => {
                 if (idx < 10) { // Solo primeras 10 columnas para brevedad
-                    console.log(`     ${col}: ${values[idx]}`);
+                    logger.info(`     ${col}: ${values[idx]}`);
                 }
             });
-            console.log('');
+            logger.info('');
         }
     }
 }
 
 function analyzeGPS(filePath) {
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('🛰️  ANÁLISIS COMPLETO: GPS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('🛰️  ANÁLISIS COMPLETO: GPS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     if (!fs.existsSync(filePath)) {
-        console.log('❌ Archivo no encontrado');
+        logger.info('❌ Archivo no encontrado');
         return;
     }
 
     const content = fs.readFileSync(filePath, 'utf8');
     const lines = content.split('\n').map(l => l.trim()).filter(l => l);
 
-    console.log(`📁 Archivo: ${path.basename(filePath)}`);
-    console.log(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
+    logger.info(`📁 Archivo: ${path.basename(filePath)}`);
+    logger.info(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
 
     // LÍNEA 1: Cabecera
-    console.log('🔍 LÍNEA 1 - CABECERA:');
-    console.log(`   "${lines[0]}"`);
+    logger.info('🔍 LÍNEA 1 - CABECERA:');
+    logger.info(`   "${lines[0]}"`);
 
     // LÍNEA 2: Columnas
-    console.log('\n🔍 LÍNEA 2 - COLUMNAS:');
-    console.log(`   "${lines[1]}"`);
+    logger.info('\n🔍 LÍNEA 2 - COLUMNAS:');
+    logger.info(`   "${lines[1]}"`);
 
     // Analizar datos
-    console.log('\n🔍 ANÁLISIS DE DATOS:\n');
+    logger.info('\n🔍 ANÁLISIS DE DATOS:\n');
 
     let totalLines = 0;
     let sinDatos = 0;
@@ -197,56 +198,56 @@ function analyzeGPS(filePath) {
         }
     }
 
-    console.log(`   Total líneas datos: ${totalLines.toLocaleString()}`);
-    console.log(`   Sin señal GPS: ${sinDatos.toLocaleString()} (${((sinDatos/totalLines)*100).toFixed(1)}%)`);
-    console.log(`   Con datos: ${conDatos.toLocaleString()} (${((conDatos/totalLines)*100).toFixed(1)}%)`);
-    console.log(`   Coordenadas válidas: ${validCoords.toLocaleString()}\n`);
+    logger.info(`   Total líneas datos: ${totalLines.toLocaleString()}`);
+    logger.info(`   Sin señal GPS: ${sinDatos.toLocaleString()} (${((sinDatos/totalLines)*100).toFixed(1)}%)`);
+    logger.info(`   Con datos: ${conDatos.toLocaleString()} (${((conDatos/totalLines)*100).toFixed(1)}%)`);
+    logger.info(`   Coordenadas válidas: ${validCoords.toLocaleString()}\n`);
 
     if (firstValid.length > 0) {
-        console.log('   PRIMEROS DATOS GPS VÁLIDOS:');
+        logger.info('   PRIMEROS DATOS GPS VÁLIDOS:');
         firstValid.forEach(v => {
-            console.log(`     Línea ${v.line}: [${v.lat}, ${v.lon}]`);
+            logger.info(`     Línea ${v.line}: [${v.lat}, ${v.lon}]`);
         });
     } else {
-        console.log('   ❌ NO SE ENCONTRARON DATOS GPS VÁLIDOS');
+        logger.info('   ❌ NO SE ENCONTRARON DATOS GPS VÁLIDOS');
     }
 
     if (validCoords > 0 && lastValid.length > 3) {
-        console.log('\n   ÚLTIMOS DATOS GPS VÁLIDOS:');
+        logger.info('\n   ÚLTIMOS DATOS GPS VÁLIDOS:');
         lastValid.slice(-3).forEach(v => {
-            console.log(`     Línea ${v.line}: [${v.lat}, ${v.lon}]`);
+            logger.info(`     Línea ${v.line}: [${v.lat}, ${v.lon}]`);
         });
     }
 
-    console.log('');
+    logger.info('');
 }
 
 function analyzeRotativo(filePath) {
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('🚨 ANÁLISIS COMPLETO: ROTATIVO');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('🚨 ANÁLISIS COMPLETO: ROTATIVO');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     if (!fs.existsSync(filePath)) {
-        console.log('❌ Archivo no encontrado');
+        logger.info('❌ Archivo no encontrado');
         return;
     }
 
     const content = fs.readFileSync(filePath, 'utf8');
     const lines = content.split('\n').map(l => l.trim()).filter(l => l);
 
-    console.log(`📁 Archivo: ${path.basename(filePath)}`);
-    console.log(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
+    logger.info(`📁 Archivo: ${path.basename(filePath)}`);
+    logger.info(`📏 Total líneas: ${lines.length.toLocaleString()}\n`);
 
     // LÍNEA 1: Cabecera
-    console.log('🔍 LÍNEA 1 - CABECERA:');
-    console.log(`   "${lines[0]}"`);
+    logger.info('🔍 LÍNEA 1 - CABECERA:');
+    logger.info(`   "${lines[0]}"`);
 
     // LÍNEA 2: Columnas
-    console.log('\n🔍 LÍNEA 2 - COLUMNAS:');
-    console.log(`   "${lines[1]}"`);
+    logger.info('\n🔍 LÍNEA 2 - COLUMNAS:');
+    logger.info(`   "${lines[1]}"`);
 
     // Analizar estado del rotativo
-    console.log('\n🔍 ANÁLISIS DE ESTADO ROTATIVO:\n');
+    logger.info('\n🔍 ANÁLISIS DE ESTADO ROTATIVO:\n');
 
     let estadoON = 0;
     let estadoOFF = 0;
@@ -277,43 +278,43 @@ function analyzeRotativo(filePath) {
     }
 
     const total = estadoON + estadoOFF;
-    console.log(`   Total registros: ${total.toLocaleString()}`);
-    console.log(`   Estado ON (emergencia): ${estadoON.toLocaleString()} (${((estadoON/total)*100).toFixed(1)}%)`);
-    console.log(`   Estado OFF (normal): ${estadoOFF.toLocaleString()} (${((estadoOFF/total)*100).toFixed(1)}%)`);
-    console.log(`   Transiciones: ${transitions.length}\n`);
+    logger.info(`   Total registros: ${total.toLocaleString()}`);
+    logger.info(`   Estado ON (emergencia): ${estadoON.toLocaleString()} (${((estadoON/total)*100).toFixed(1)}%)`);
+    logger.info(`   Estado OFF (normal): ${estadoOFF.toLocaleString()} (${((estadoOFF/total)*100).toFixed(1)}%)`);
+    logger.info(`   Transiciones: ${transitions.length}\n`);
 
     if (transitions.length > 0 && transitions.length <= 20) {
-        console.log('   TRANSICIONES DETECTADAS:');
+        logger.info('   TRANSICIONES DETECTADAS:');
         transitions.forEach(t => {
-            console.log(`     Línea ${t.line}: ${t.from || 'inicio'} → ${t.to}`);
+            logger.info(`     Línea ${t.line}: ${t.from || 'inicio'} → ${t.to}`);
         });
     } else if (transitions.length > 20) {
-        console.log(`   Primeras 10 transiciones:`);
+        logger.info(`   Primeras 10 transiciones:`);
         transitions.slice(0, 10).forEach(t => {
-            console.log(`     Línea ${t.line}: ${t.from || 'inicio'} → ${t.to}`);
+            logger.info(`     Línea ${t.line}: ${t.from || 'inicio'} → ${t.to}`);
         });
     }
 
     // Muestra de datos
-    console.log('\n📊 MUESTRA DE DATOS (primeras 5 líneas):\n');
+    logger.info('\n📊 MUESTRA DE DATOS (primeras 5 líneas):\n');
     for (let i = 2; i < Math.min(lines.length, 7); i++) {
-        console.log(`   ${lines[i]}`);
+        logger.info(`   ${lines[i]}`);
     }
 
-    console.log('');
+    logger.info('');
 }
 
 function compareFiles() {
-    console.log('\n═══════════════════════════════════════════════════════════════');
-    console.log('🔀 COMPARACIÓN TEMPORAL ENTRE ARCHIVOS');
-    console.log('═══════════════════════════════════════════════════════════════\n');
+    logger.info('\n═══════════════════════════════════════════════════════════════');
+    logger.info('🔀 COMPARACIÓN TEMPORAL ENTRE ARCHIVOS');
+    logger.info('═══════════════════════════════════════════════════════════════\n');
 
     const allExist = Object.values(FILES).every(f => fs.existsSync(f));
     
     if (!allExist) {
-        console.log('⚠️  No todos los archivos existen\n');
+        logger.info('⚠️  No todos los archivos existen\n');
         Object.entries(FILES).forEach(([tipo, path]) => {
-            console.log(`   ${tipo}: ${fs.existsSync(path) ? '✅' : '❌'}`);
+            logger.info(`   ${tipo}: ${fs.existsSync(path) ? '✅' : '❌'}`);
         });
         return;
     }
@@ -333,36 +334,36 @@ function compareFiles() {
         }
     });
 
-    console.log('⏱️  TIEMPOS DE INICIO:\n');
+    logger.info('⏱️  TIEMPOS DE INICIO:\n');
     Object.entries(startTimes).forEach(([tipo, time]) => {
-        console.log(`   ${tipo.toUpperCase().padEnd(15)}: ${time}`);
+        logger.info(`   ${tipo.toUpperCase().padEnd(15)}: ${time}`);
     });
 
-    console.log('\n');
+    logger.info('\n');
 
     // Contar líneas efectivas
-    console.log('📏 LÍNEAS EFECTIVAS:\n');
+    logger.info('📏 LÍNEAS EFECTIVAS:\n');
     Object.entries(FILES).forEach(([tipo, filePath]) => {
         const content = fs.readFileSync(filePath, 'utf8');
         const lines = content.split('\n').filter(l => l.trim());
         const dataLines = lines.length - 2; // Sin cabecera ni columnas
-        console.log(`   ${tipo.toUpperCase().padEnd(15)}: ${dataLines.toLocaleString()} líneas`);
+        logger.info(`   ${tipo.toUpperCase().padEnd(15)}: ${dataLines.toLocaleString()} líneas`);
     });
 
-    console.log('');
+    logger.info('');
 }
 
 // EJECUTAR ANÁLISIS
-console.log('\n🔬 ANÁLISIS EXHAUSTIVO DE ARCHIVOS DOBACKSOFT');
-console.log('   Vehículo: DOBACK024');
-console.log('   Fecha: 01/10/2025\n');
+logger.info('\n🔬 ANÁLISIS EXHAUSTIVO DE ARCHIVOS DOBACKSOFT');
+logger.info('   Vehículo: DOBACK024');
+logger.info('   Fecha: 01/10/2025\n');
 
 analyzeEstabilidad(FILES.estabilidad);
 analyzeGPS(FILES.gps);
 analyzeRotativo(FILES.rotativo);
 compareFiles();
 
-console.log('═══════════════════════════════════════════════════════════════');
-console.log('✅ ANÁLISIS COMPLETO FINALIZADO');
-console.log('═══════════════════════════════════════════════════════════════\n');
+logger.info('═══════════════════════════════════════════════════════════════');
+logger.info('✅ ANÁLISIS COMPLETO FINALIZADO');
+logger.info('═══════════════════════════════════════════════════════════════\n');
 

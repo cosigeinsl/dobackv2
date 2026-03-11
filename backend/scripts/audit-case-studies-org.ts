@@ -13,6 +13,7 @@
 
 import * as dotenv from 'dotenv';
 import path from 'path';
+const { logger } = require('./utils/logger');
 
 dotenv.config({ path: path.join(__dirname, '../.env') });
 dotenv.config({ path: path.join(__dirname, '../../.env') });
@@ -30,7 +31,7 @@ interface CaseStudyOrphan {
 }
 
 async function main() {
-    console.log('=== Auditoría: case_studies sin organization_id ===\n');
+    logger.info('=== Auditoría: case_studies sin organization_id ===\n');
 
     // 1. Buscar case_studies con organization_id NULL
     const orphanCases = await prisma.$queryRaw<CaseStudyOrphan[]>`
@@ -40,10 +41,10 @@ async function main() {
     `;
 
     const count = orphanCases.length;
-    console.log(`Encontrados: ${count} caso(s) de estudio sin organization_id\n`);
+    logger.info(`Encontrados: ${count} caso(s) de estudio sin organization_id\n`);
 
     if (count === 0) {
-        console.log('✅ No hay casos huérfanos. Es seguro aplicar migración NOT NULL.');
+        logger.info('✅ No hay casos huérfanos. Es seguro aplicar migración NOT NULL.');
         return;
     }
 
@@ -82,51 +83,51 @@ async function main() {
     }
 
     // 3. Reportar
-    console.log('--- Casos corregibles (tienen session_id con org) ---');
+    logger.info('--- Casos corregibles (tienen session_id con org) ---');
     if (fixable.length > 0) {
         fixable.forEach((f) => {
-            console.log(`  - ${f.id}: "${f.title}" → org ${f.orgId}`);
+            logger.info(`  - ${f.id}: "${f.title}" → org ${f.orgId}`);
         });
-        console.log('\nPara corregir automáticamente, ejecute con --fix');
+        logger.info('\nPara corregir automáticamente, ejecute con --fix');
     } else if (unfixable.length > 0) {
-        console.log('  (ninguno)\n');
+        logger.info('  (ninguno)\n');
     } else {
-        console.log('  (ninguno)\n');
+        logger.info('  (ninguno)\n');
     }
 
-    console.log('--- Casos no corregibles ---');
+    logger.info('--- Casos no corregibles ---');
     if (unfixable.length > 0) {
         unfixable.forEach((u) => {
-            console.log(`  - ${u.id}: "${u.title}" | ${u.reason}`);
+            logger.info(`  - ${u.id}: "${u.title}" | ${u.reason}`);
         });
     } else {
-        console.log('  (ninguno)');
+        logger.info('  (ninguno)');
     }
 
     // 4. Si --fix, aplicar correcciones
     if (process.argv.includes('--fix') && fixable.length > 0) {
-        console.log('\n--- Aplicando correcciones ---');
+        logger.info('\n--- Aplicando correcciones ---');
         for (const f of fixable) {
             await prisma.$executeRaw`
                 UPDATE case_studies
                 SET organization_id = ${f.orgId}, updated_at = NOW()
                 WHERE id = ${f.id}
             `;
-            console.log(`  ✓ ${f.id} actualizado`);
+            logger.info(`  ✓ ${f.id} actualizado`);
         }
-        console.log('\n✅ Correcciones aplicadas.');
+        logger.info('\n✅ Correcciones aplicadas.');
     } else if (fixable.length > 0) {
-        console.log('\n⚠️ Ejecute con --fix para aplicar correcciones automáticas.');
+        logger.info('\n⚠️ Ejecute con --fix para aplicar correcciones automáticas.');
     }
 
     if (unfixable.length > 0) {
-        console.log('\n⚠️ Quedan casos sin corregir. Revise manualmente antes de migración NOT NULL.');
+        logger.info('\n⚠️ Quedan casos sin corregir. Revise manualmente antes de migración NOT NULL.');
     }
 }
 
 main()
     .catch((e) => {
-        console.error(e);
+        logger.error(e);
         process.exit(1);
     })
     .finally(() => prisma.$disconnect());

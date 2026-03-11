@@ -1,7 +1,9 @@
+const { logger } = require('./utils/logger');
+
 const { PrismaClient } = require('@prisma/client');
 
 async function testGeofenceDetection() {
-    console.log('🧪 PRUEBA DE DETECCIÓN DE GEOCERCAS\n');
+    logger.info('🧪 PRUEBA DE DETECCIÓN DE GEOCERCAS\n');
     
     const prisma = new PrismaClient({
         datasources: {
@@ -13,10 +15,10 @@ async function testGeofenceDetection() {
 
     try {
         await prisma.$connect();
-        console.log('✅ Conexión a base de datos establecida\n');
+        logger.info('✅ Conexión a base de datos establecida\n');
 
         // Obtener zonas y parques con sus geometrías
-        console.log('1. Obteniendo geometrías de zonas y parques...');
+        logger.info('1. Obteniendo geometrías de zonas y parques...');
         
         const zones = await prisma.$queryRaw`
             SELECT id, name, type, ST_AsText(geometry_postgis) as geometry_text
@@ -30,36 +32,36 @@ async function testGeofenceDetection() {
             WHERE geometry_postgis IS NOT NULL
         `;
 
-        console.log(`✅ Zonas encontradas: ${zones.length}`);
-        console.log(`✅ Parques encontrados: ${parks.length}\n`);
+        logger.info(`✅ Zonas encontradas: ${zones.length}`);
+        logger.info(`✅ Parques encontrados: ${parks.length}\n`);
 
         // Mostrar información de zonas
         if (zones.length > 0) {
-            console.log('🗺️  ZONAS:');
+            logger.info('🗺️  ZONAS:');
             zones.forEach((zone, index) => {
-                console.log(`   ${index + 1}. ${zone.name} (${zone.type})`);
-                console.log(`      ID: ${zone.id}`);
-                console.log(`      Geometría: ${zone.geometry_text}`);
-                console.log('');
+                logger.info(`   ${index + 1}. ${zone.name} (${zone.type})`);
+                logger.info(`      ID: ${zone.id}`);
+                logger.info(`      Geometría: ${zone.geometry_text}`);
+                logger.info('');
             });
         }
 
         // Mostrar información de parques
         if (parks.length > 0) {
-            console.log('🏢 PARQUES:');
+            logger.info('🏢 PARQUES:');
             parks.forEach((park, index) => {
-                console.log(`   ${index + 1}. ${park.name}`);
-                console.log(`      ID: ${park.id}`);
-                console.log(`      Geometría: ${park.geometry_text}`);
-                console.log('');
+                logger.info(`   ${index + 1}. ${park.name}`);
+                logger.info(`      ID: ${park.id}`);
+                logger.info(`      Geometría: ${park.geometry_text}`);
+                logger.info('');
             });
         }
 
         // Probar coordenadas dentro de las geometrías
-        console.log('2. Probando detección de geocercas...\n');
+        logger.info('2. Probando detección de geocercas...\n');
 
         // Probar con coordenadas conocidas de Madrid
-        console.log('3. Probando con coordenadas de Madrid...\n');
+        logger.info('3. Probando con coordenadas de Madrid...\n');
         
         const madridCoords = [
             { lat: 40.4168, lon: -3.7038, description: 'Puerta del Sol' },
@@ -68,7 +70,7 @@ async function testGeofenceDetection() {
         ];
 
         for (const coord of madridCoords) {
-            console.log(`📍 Probando: ${coord.description} (${coord.lat}, ${coord.lon})`);
+            logger.info(`📍 Probando: ${coord.description} (${coord.lat}, ${coord.lon})`);
             
             // Verificar zonas
             const zonesResult = await prisma.$queryRaw`
@@ -84,9 +86,9 @@ async function testGeofenceDetection() {
                 AND z.geometry_postgis IS NOT NULL
             `;
             
-            console.log(`   🗺️  Zonas que contienen el punto: ${zonesResult.length}`);
+            logger.info(`   🗺️  Zonas que contienen el punto: ${zonesResult.length}`);
             zonesResult.forEach(zone => {
-                console.log(`      - ${zone.name} (${zone.type})`);
+                logger.info(`      - ${zone.name} (${zone.type})`);
             });
 
             // Verificar parques
@@ -102,27 +104,27 @@ async function testGeofenceDetection() {
                 AND p.geometry_postgis IS NOT NULL
             `;
             
-            console.log(`   🏢 Parques que contienen el punto: ${parksResult.length}`);
+            logger.info(`   🏢 Parques que contienen el punto: ${parksResult.length}`);
             parksResult.forEach(park => {
-                console.log(`      - ${park.name}`);
+                logger.info(`      - ${park.name}`);
             });
             
-            console.log('');
+            logger.info('');
         }
 
-        console.log('🎯 RESUMEN DE LA PRUEBA:');
-        console.log('✅ PostGIS funcionando correctamente');
-        console.log('✅ Geometrías cargadas y accesibles');
-        console.log('✅ Consultas espaciales operativas');
-        console.log('✅ Sistema de detección listo');
+        logger.info('🎯 RESUMEN DE LA PRUEBA:');
+        logger.info('✅ PostGIS funcionando correctamente');
+        logger.info('✅ Geometrías cargadas y accesibles');
+        logger.info('✅ Consultas espaciales operativas');
+        logger.info('✅ Sistema de detección listo');
 
     } catch (error) {
-        console.error('❌ ERROR:', error.message);
+        logger.error('❌ ERROR:', error.message);
     } finally {
         await prisma.$disconnect();
-        console.log('\n🔌 Conexión cerrada');
+        logger.info('\n🔌 Conexión cerrada');
     }
 }
 
 // Ejecutar prueba
-testGeofenceDetection().catch(console.error);
+testGeofenceDetection().catch((e) => logger.error(e));

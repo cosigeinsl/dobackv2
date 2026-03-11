@@ -1,4 +1,5 @@
 // Servidor Express minimalista enfocado en autenticación y CORS
+const { logger } = require('./scripts/utils/logger');
 const express = require('express');
 const cors = require('cors');
 
@@ -23,12 +24,12 @@ app.use((req, res, next) => {
     
     // Responder directamente a solicitudes preflight OPTIONS
     if (req.method === 'OPTIONS') {
-        console.log('Recibida solicitud preflight OPTIONS, respondiendo OK');
+        logger.info('Recibida solicitud preflight OPTIONS, respondiendo OK');
         return res.status(200).end();
     }
     
     // Log de solicitudes
-    console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} - Origin: ${req.headers.origin || 'N/A'}`);
+    logger.info(`[${new Date().toISOString()}] ${req.method} ${req.url} - Origin: ${req.headers.origin || 'N/A'}`);
     next();
 });
 
@@ -48,14 +49,14 @@ app.get('/health', (req, res) => {
 app.post('/direct-login', (req, res) => {
     const { email, password } = req.body;
 
-    console.log(`Intento de login directo con: ${email}`);
+    logger.info(`Intento de login directo con: ${email}`);
 
     // Verificar credenciales hardcodeadas para pruebas
     if (email === 'admin@cosigein.com' && password === 'Cosigein25!') {
         // Generar un token simple para pruebas (en producción usar JWT)
         const token = 'test-token-' + Date.now();
 
-        console.log(`Login exitoso para: ${email}`);
+        logger.info(`Login exitoso para: ${email}`);
 
         return res.json({
             success: true,
@@ -70,7 +71,7 @@ app.post('/direct-login', (req, res) => {
             }
         });
     } else {
-        console.log(`Credenciales inválidas para: ${email}`);
+        logger.info(`Credenciales inválidas para: ${email}`);
         return res.status(401).json({
             success: false,
             message: 'Credenciales inválidas'
@@ -82,14 +83,14 @@ app.post('/direct-login', (req, res) => {
 app.post('/api/auth/login', (req, res) => {
     const { email, password } = req.body;
 
-    console.log(`Intento de login API tradicional con: ${email}`);
+    logger.info(`Intento de login API tradicional con: ${email}`);
 
     // Verificar credenciales hardcodeadas para pruebas
     if (email === 'admin@cosigein.com' && password === 'Cosigein25!') {
         // Generar un token simple para pruebas (en producción usar JWT)
         const token = 'test-token-' + Date.now();
 
-        console.log(`Login exitoso para: ${email}`);
+        logger.info(`Login exitoso para: ${email}`);
 
         return res.json({
             success: true,
@@ -104,7 +105,7 @@ app.post('/api/auth/login', (req, res) => {
             }
         });
     } else {
-        console.log(`Credenciales inválidas para: ${email}`);
+        logger.info(`Credenciales inválidas para: ${email}`);
         return res.status(401).json({
             success: false,
             message: 'Credenciales inválidas'
@@ -145,14 +146,14 @@ app.get('/', (req, res) => {
 
 // Iniciar el servidor
 app.listen(PORT, () => {
-    console.log(`======================================================`);
-    console.log(`  Servidor minimalista iniciado en puerto ${PORT}`);
-    console.log(`  http://localhost:${PORT}`);
-    console.log(`======================================================`);
-    console.log("Configuración CORS:");
-    console.log("- Origen permitido: * (todos los orígenes)");
-    console.log("- Credenciales permitidas: false");
-    console.log("\nCredenciales de prueba:");
-    console.log("- Email: admin@cosigein.com");
-    console.log("- Contraseña: Cosigein25!");
+    logger.info(`======================================================`);
+    logger.info(`  Servidor minimalista iniciado en puerto ${PORT}`);
+    logger.info(`  http://localhost:${PORT}`);
+    logger.info(`======================================================`);
+    logger.info("Configuración CORS:");
+    logger.info("- Origen permitido: * (todos los orígenes)");
+    logger.info("- Credenciales permitidas: false");
+    logger.info("\nCredenciales de prueba:");
+    logger.info("- Email: admin@cosigein.com");
+    logger.info("- Contraseña: Cosigein25!");
 }); 

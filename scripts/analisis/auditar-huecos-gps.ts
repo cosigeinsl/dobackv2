@@ -1,6 +1,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
+const { logger } = require('../utils/logger');
+
 interface GpsInterval {
     gapMs: number;
     start: string;
@@ -23,7 +25,7 @@ const REPORT_ROOT = path.join(
 const VEHICLES = process.argv.slice(2);
 
 if (VEHICLES.length === 0) {
-    console.error('Uso: npx ts-node scripts/analisis/auditar-huecos-gps.ts <vehiculo1> [vehiculo2 ...]');
+    logger.error('Uso: npx ts-node scripts/analisis/auditar-huecos-gps.ts <vehiculo1> [vehiculo2 ...]');
     process.exit(1);
 }
 
@@ -46,9 +48,9 @@ function analyzeVehicle(vehicleId: string): void {
     const report = loadReport(vehicleId);
     const intervals = report.gpsIntervals ?? [];
     if (intervals.length === 0) {
-        console.log('='.repeat(80));
-        console.log(`📡 Vehículo ${vehicleId}: sin intervalos GPS`);
-        console.log('='.repeat(80));
+        logger.info('='.repeat(80));
+        logger.info(`📡 Vehículo ${vehicleId}: sin intervalos GPS`);
+        logger.info('='.repeat(80));
         return;
     }
 
@@ -65,21 +67,21 @@ function analyzeVehicle(vehicleId: string): void {
     const criticalGaps = gaps.filter((gap) => gap.gapMinutes >= CRITICAL_THRESHOLD_MIN).length;
     const maxGap = gaps[0]?.gapMinutes ?? 0;
 
-    console.log('='.repeat(80));
-    console.log(`📡 Auditoría GPS – ${vehicleId}`);
-    console.log('='.repeat(80));
-    console.log(`Intervalos analizados: ${intervals.length.toLocaleString('es-ES')}`);
-    console.log(`Gaps totales (>0): ${totalGaps.toLocaleString('es-ES')}`);
-    console.log(
+    logger.info('='.repeat(80));
+    logger.info(`📡 Auditoría GPS – ${vehicleId}`);
+    logger.info('='.repeat(80));
+    logger.info(`Intervalos analizados: ${intervals.length.toLocaleString('es-ES')}`);
+    logger.info(`Gaps totales (>0): ${totalGaps.toLocaleString('es-ES')}`);
+    logger.info(
         `Gaps ≥ ${WARN_THRESHOLD_MIN} min: ${warnGaps.toLocaleString('es-ES')} · Gaps ≥ ${CRITICAL_THRESHOLD_MIN} min: ${criticalGaps.toLocaleString(
             'es-ES'
         )}`
     );
-    console.log(`Hueco máximo: ${maxGap.toFixed(2)} minutos`);
+    logger.info(`Hueco máximo: ${maxGap.toFixed(2)} minutos`);
 
-    console.log('\nTop 5 huecos:');
+    logger.info('\nTop 5 huecos:');
     for (const gap of gaps.slice(0, 5)) {
-        console.log(
+        logger.info(
             `  ${gap.gapMinutes.toFixed(2)} min · sesión ${gap.sessionId} · ${gap.start} → ${gap.end} · archivo ${gap.sourceFile}`
         );
     }
@@ -90,7 +92,7 @@ try {
         analyzeVehicle(vehicleId);
     }
 } catch (error) {
-    console.error('Error en la auditoría:', (error as Error).message);
+    logger.error('Error en la auditoría:', (error as Error).message);
     process.exit(1);
 }
 

@@ -8,6 +8,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('./scripts/utils/logger');
 const fs = require('fs');
 const path = require('path');
 
@@ -34,12 +35,12 @@ const prisma = new PrismaClient({
 
 async function checkGeofence(geofenceId, pointLat, pointLon) {
   try {
-    console.log(`\n🔍 Verificando geocerca: ${geofenceId}`);
-    console.log(`📍 Punto de prueba: lat=${pointLat}, lon=${pointLon}\n`);
+    logger.info(`\n🔍 Verificando geocerca: ${geofenceId}`);
+    logger.info(`📍 Punto de prueba: lat=${pointLat}, lon=${pointLon}\n`);
 
     // Conectar Prisma
     await prisma.$connect();
-    console.log('✅ Conectado a base de datos\n');
+    logger.info('✅ Conectado a base de datos\n');
 
     // Consultar geocerca con ST_Contains
     const rows = await prisma.$queryRawUnsafe(`
@@ -65,29 +66,29 @@ async function checkGeofence(geofenceId, pointLat, pointLon) {
     `);
 
     if (!rows || rows.length === 0) {
-      console.error(`❌ No se encontró geocerca con id: ${geofenceId}`);
+      logger.error(`❌ No se encontró geocerca con id: ${geofenceId}`);
       return;
     }
 
     const geo = rows[0];
-    console.log('📊 Resultados:');
-    console.log(`  ID: ${geo.id}`);
-    console.log(`  Nombre: ${geo.name}`);
-    console.log(`  Tag: ${geo.tag}`);
-    console.log(`  SRID: ${geo.srid}`);
-    console.log(`  Contiene punto (geometry_postgis): ${geo.contains_postgis}`);
-    console.log(`  Contiene punto (COALESCE): ${geo.contains_coalesce}`);
-    console.log(`  Distancia al punto: ${geo.distance_meters?.toFixed(2)} metros`);
-    console.log(`\n  WKT (primeros 200 chars): ${geo.wkt_postgis?.substring(0, 200)}...`);
+    logger.info('📊 Resultados:');
+    logger.info(`  ID: ${geo.id}`);
+    logger.info(`  Nombre: ${geo.name}`);
+    logger.info(`  Tag: ${geo.tag}`);
+    logger.info(`  SRID: ${geo.srid}`);
+    logger.info(`  Contiene punto (geometry_postgis): ${geo.contains_postgis}`);
+    logger.info(`  Contiene punto (COALESCE): ${geo.contains_coalesce}`);
+    logger.info(`  Distancia al punto: ${geo.distance_meters?.toFixed(2)} metros`);
+    logger.info(`\n  WKT (primeros 200 chars): ${geo.wkt_postgis?.substring(0, 200)}...`);
 
     // Mostrar coordenadas del polígono (primeros puntos)
     if (geo.geojson_postgis) {
       const geojson = JSON.parse(geo.geojson_postgis);
       if (geojson.coordinates && geojson.coordinates[0] && geojson.coordinates[0][0]) {
         const firstRing = geojson.coordinates[0];
-        console.log(`\n  Primeros 3 puntos del polígono (GeoJSON):`);
+        logger.info(`\n  Primeros 3 puntos del polígono (GeoJSON):`);
         firstRing.slice(0, 3).forEach((pt, i) => {
-          console.log(`    [${i}]: [${pt[0]}, ${pt[1]}] (lon, lat)`);
+          logger.info(`    [${i}]: [${pt[0]}, ${pt[1]}] (lon, lat)`);
         });
       }
     }
@@ -95,7 +96,7 @@ async function checkGeofence(geofenceId, pointLat, pointLon) {
     // Probar pointInPolygonDebug con un punto conocido
     const testLat = 40.52135;
     const testLon = -3.88385;
-    console.log(`\n🧪 Probando pointInPolygonDebug con punto (${testLat}, ${testLon}):`);
+    logger.info(`\n🧪 Probando pointInPolygonDebug con punto (${testLat}, ${testLon}):`);
     
     // Obtener polígono de la geocerca
     const geoPolygon = await prisma.$queryRawUnsafe(`
@@ -125,9 +126,9 @@ async function checkGeofence(geofenceId, pointLat, pointLon) {
         }
         
         const result = pointInPolygonDebug(testLat, testLon, polygonLatLon);
-        console.log(`  - Resultado: ${result ? '✅ DENTRO' : '❌ FUERA'}`);
-        console.log(`  - Polígono tiene ${polygonLatLon.length} puntos`);
-        console.log(`  - Primeros 3 puntos: [${polygonLatLon[0][0]}, ${polygonLatLon[0][1]}], [${polygonLatLon[1][0]}, ${polygonLatLon[1][1]}], [${polygonLatLon[2][0]}, ${polygonLatLon[2][1]}]`);
+        logger.info(`  - Resultado: ${result ? '✅ DENTRO' : '❌ FUERA'}`);
+        logger.info(`  - Polígono tiene ${polygonLatLon.length} puntos`);
+        logger.info(`  - Primeros 3 puntos: [${polygonLatLon[0][0]}, ${polygonLatLon[0][1]}], [${polygonLatLon[1][0]}, ${polygonLatLon[1][1]}], [${polygonLatLon[2][0]}, ${polygonLatLon[2][1]}]`);
       }
     }
     
@@ -139,18 +140,18 @@ async function checkGeofence(geofenceId, pointLat, pointLon) {
       WHERE "organizationId" = '${orgId}'
       ORDER BY tag, name;
     `);
-    console.log('\n📋 Todas las geocercas de la organización:');
+    logger.info('\n📋 Todas las geocercas de la organización:');
     allGeofences.forEach((g) => {
-      console.log(`  - ${g.name}: tag="${g.tag}", enabled=${g.enabled}`);
+      logger.info(`  - ${g.name}: tag="${g.tag}", enabled=${g.enabled}`);
     });
 
     // Probar con varios puntos del timeline si se proporciona un archivo de respuesta
-    console.log('\n💡 Para probar con puntos del timeline, usa:');
-    console.log('   node backend/tmp-check-geo.js <id> <lat> <lon>');
+    logger.info('\n💡 Para probar con puntos del timeline, usa:');
+    logger.info('   node backend/tmp-check-geo.js <id> <lat> <lon>');
 
   } catch (error) {
-    console.error('❌ Error:', error.message);
-    console.error(error.stack);
+    logger.error('❌ Error:', error.message);
+    logger.error(error.stack);
   } finally {
     await prisma.$disconnect();
   }
@@ -165,7 +166,7 @@ const pointLon = parseFloat(args[2]) || -3.88385;
 checkGeofence(geofenceId, pointLat, pointLon)
   .then(() => process.exit(0))
   .catch((err) => {
-    console.error('Fatal error:', err);
+    logger.error('Fatal error:', err);
     process.exit(1);
   });
 

@@ -5,7 +5,7 @@
  * 
  * Script automático para detectar violaciones de las reglas de arquitectura:
  * - URLs hardcodeadas (excepto en tests y scripts de desarrollo)
- * - console.log en código core (excepto en tests y scripts)
+ * - logger.info en código core (excepto en tests y scripts)
  * - Falta de logger imports
  * - organizationId no filtrado (TODO)
  * 
@@ -17,6 +17,7 @@
 
 const fs = require('fs');
 const path = require('path');
+const { logger } = require('../utils/logger');
 
 // ============================================================================
 // CONFIGURACIÓN
@@ -263,7 +264,7 @@ function scanFile(filePath) {
         }
         
     } catch (error) {
-        console.error(`Error escaneando ${filePath}:`, error.message);
+        logger.error(`Error escaneando ${filePath}:`, error.message);
     }
 }
 
@@ -272,7 +273,7 @@ function scanFile(filePath) {
  */
 function scanDirectory(dirPath) {
     if (!fs.existsSync(dirPath)) {
-        console.error(`Directorio no existe: ${dirPath}`);
+        logger.error(`Directorio no existe: ${dirPath}`);
         return;
     }
     
@@ -295,23 +296,23 @@ function scanDirectory(dirPath) {
  * Genera reporte en formato texto
  */
 function generateTextReport() {
-    console.log('\n' + '='.repeat(80));
-    console.log('🔍 REPORTE DE VIOLACIONES DE ARQUITECTURA - DOBACKSOFT');
-    console.log('='.repeat(80) + '\n');
+    logger.info('\n' + '='.repeat(80));
+    logger.info('🔍 REPORTE DE VIOLACIONES DE ARQUITECTURA - DOBACKSOFT');
+    logger.info('='.repeat(80) + '\n');
     
     // Resumen
-    console.log('📊 RESUMEN:');
-    console.log(`   Archivos totales:         ${violations.summary.totalFiles}`);
-    console.log(`   Archivos escaneados:      ${violations.summary.scannedFiles}`);
-    console.log(`   Archivos con violaciones: ${violations.summary.filesWithViolations}`);
-    console.log(`   URLs hardcodeadas:        ${violations.hardcodedUrls.length}`);
-    console.log(`   Uso de console:           ${violations.consoleUsage.length}`);
-    console.log(`   Sin import de logger:     ${violations.missingLogger.length}`);
-    console.log('');
+    logger.info('📊 RESUMEN:');
+    logger.info(`   Archivos totales:         ${violations.summary.totalFiles}`);
+    logger.info(`   Archivos escaneados:      ${violations.summary.scannedFiles}`);
+    logger.info(`   Archivos con violaciones: ${violations.summary.filesWithViolations}`);
+    logger.info(`   URLs hardcodeadas:        ${violations.hardcodedUrls.length}`);
+    logger.info(`   Uso de console:           ${violations.consoleUsage.length}`);
+    logger.info(`   Sin import de logger:     ${violations.missingLogger.length}`);
+    logger.info('');
     
     // URLs hardcodeadas
     if (violations.hardcodedUrls.length > 0) {
-        console.log('🚨 URLs HARDCODEADAS:\n');
+        logger.info('🚨 URLs HARDCODEADAS:\n');
         
         const byFile = {};
         violations.hardcodedUrls.forEach(v => {
@@ -320,17 +321,17 @@ function generateTextReport() {
         });
         
         Object.entries(byFile).forEach(([file, items]) => {
-            console.log(`   📄 ${file}:`);
+            logger.info(`   📄 ${file}:`);
             items.forEach(item => {
-                console.log(`      Línea ${item.line}: ${item.url}`);
+                logger.info(`      Línea ${item.line}: ${item.url}`);
             });
-            console.log('');
+            logger.info('');
         });
     }
     
     // Console usage
     if (violations.consoleUsage.length > 0) {
-        console.log('⚠️  USO DE CONSOLE (primeros 20):\n');
+        logger.info('⚠️  USO DE CONSOLE (primeros 20):\n');
         
         const byFile = {};
         violations.consoleUsage.slice(0, 20).forEach(v => {
@@ -339,48 +340,48 @@ function generateTextReport() {
         });
         
         Object.entries(byFile).forEach(([file, items]) => {
-            console.log(`   📄 ${file}:`);
+            logger.info(`   📄 ${file}:`);
             items.forEach(item => {
-                console.log(`      Línea ${item.line}`);
+                logger.info(`      Línea ${item.line}`);
             });
-            console.log('');
+            logger.info('');
         });
         
         if (violations.consoleUsage.length > 20) {
-            console.log(`   ... y ${violations.consoleUsage.length - 20} más\n`);
+            logger.info(`   ... y ${violations.consoleUsage.length - 20} más\n`);
         }
     }
     
     // Missing logger
     if (violations.missingLogger.length > 0) {
-        console.log('📝 ARCHIVOS SIN IMPORT DE LOGGER:\n');
+        logger.info('📝 ARCHIVOS SIN IMPORT DE LOGGER:\n');
         violations.missingLogger.forEach(v => {
-            console.log(`   - ${v.file}`);
+            logger.info(`   - ${v.file}`);
         });
-        console.log('');
+        logger.info('');
     }
     
-    console.log('='.repeat(80));
-    console.log('');
+    logger.info('='.repeat(80));
+    logger.info('');
     
     // Conclusión
     if (violations.summary.filesWithViolations === 0) {
-        console.log('✅ No se encontraron violaciones. ¡Excelente trabajo!');
+        logger.info('✅ No se encontraron violaciones. ¡Excelente trabajo!');
     } else {
-        console.log('❌ Se encontraron violaciones. Revisa el reporte anterior.');
-        console.log('');
-        console.log('💡 Para corregir automáticamente (próximamente):');
-        console.log('   node scripts/analisis/detectar-violaciones-arquitectura.js --fix');
+        logger.info('❌ Se encontraron violaciones. Revisa el reporte anterior.');
+        logger.info('');
+        logger.info('💡 Para corregir automáticamente (próximamente):');
+        logger.info('   node scripts/analisis/detectar-violaciones-arquitectura.js --fix');
     }
     
-    console.log('');
+    logger.info('');
 }
 
 /**
  * Genera reporte en formato JSON
  */
 function generateJsonReport() {
-    console.log(JSON.stringify(violations, null, 2));
+    logger.info(JSON.stringify(violations, null, 2));
 }
 
 // ============================================================================
@@ -393,8 +394,8 @@ function main() {
     const fixMode = args.includes('--fix');
     
     if (fixMode) {
-        console.log('❌ Modo --fix aún no implementado');
-        console.log('💡 Usa el script manual por ahora');
+        logger.info('❌ Modo --fix aún no implementado');
+        logger.info('💡 Usa el script manual por ahora');
         process.exit(1);
     }
     

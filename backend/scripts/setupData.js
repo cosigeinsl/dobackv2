@@ -1,3 +1,4 @@
+const { logger } = require('./utils/logger');
 const fs = require('fs').promises;
 const path = require('path');
 
@@ -22,15 +23,15 @@ async function copyFiles() {
 
       try {
         await fs.copyFile(sourcePath, targetPath);
-        console.log(`Archivo copiado: ${file}`);
+        logger.info(`Archivo copiado: ${file}`);
       } catch (error) {
-        console.error(`Error al copiar ${file}:`, error.message);
+        logger.error(`Error al copiar ${file}:`, error.message);
       }
     }
 
-    console.log('Archivos copiados exitosamente');
+    logger.info('Archivos copiados exitosamente');
   } catch (error) {
-    console.error('Error al configurar los datos:', error);
+    logger.error('Error al configurar los datos:', error);
   }
 }
 

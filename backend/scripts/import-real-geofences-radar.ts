@@ -5,8 +5,8 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 // Geocercas reales de Radar.com
 const radarGeofences = [
     {
@@ -72,7 +72,7 @@ const radarGeofences = [
 
 async function main() {
     try {
-        console.log('🚨 Importando geocercas REALES desde Radar.com...\n');
+        logger.info('🚨 Importando geocercas REALES desde Radar.com...\n');
 
         // 1. Obtener organización de Bomberos Madrid
         let organization = await prisma.organization.findFirst({
@@ -85,7 +85,7 @@ async function main() {
         });
 
         if (!organization) {
-            console.log('❌ Organización Bomberos Madrid no encontrada');
+            logger.info('❌ Organización Bomberos Madrid no encontrada');
             const apiKey = `bmad_${Date.now()}_${Math.random().toString(36).substring(7)}`;
             organization = await prisma.organization.create({
                 data: {
@@ -93,21 +93,21 @@ async function main() {
                     apiKey: apiKey
                 }
             });
-            console.log(`✅ Organización creada: ${organization.id}`);
+            logger.info(`✅ Organización creada: ${organization.id}`);
         } else {
-            console.log(`✅ Organización encontrada: ${organization.name} (${organization.id})\n`);
+            logger.info(`✅ Organización encontrada: ${organization.name} (${organization.id})\n`);
         }
 
         // 2. Eliminar geocercas antiguas (las de prueba)
-        console.log('🗑️  Eliminando geocercas de prueba antiguas...');
+        logger.info('🗑️  Eliminando geocercas de prueba antiguas...');
         const existingGeofences = await prisma.geofence.findMany({
             where: { organizationId: organization.id },
             select: { id: true, name: true }
         });
 
         if (existingGeofences.length > 0) {
-            console.log(`   Encontradas ${existingGeofences.length} geocercas antiguas:`);
-            existingGeofences.forEach(g => console.log(`   - ${g.name}`));
+            logger.info(`   Encontradas ${existingGeofences.length} geocercas antiguas:`);
+            existingGeofences.forEach(g => logger.info(`   - ${g.name}`));
 
             const existingGeofenceIds = existingGeofences.map(g => g.id);
 
@@ -123,13 +123,13 @@ async function main() {
             const deleted = await prisma.geofence.deleteMany({
                 where: { organizationId: organization.id }
             });
-            console.log(`✅ Eliminadas ${deleted.count} geocercas antiguas\n`);
+            logger.info(`✅ Eliminadas ${deleted.count} geocercas antiguas\n`);
         } else {
-            console.log('   No hay geocercas antiguas\n');
+            logger.info('   No hay geocercas antiguas\n');
         }
 
         // 3. Crear o encontrar parques
-        console.log('🏢 Verificando parques...');
+        logger.info('🏢 Verificando parques...');
         const parks = [];
 
         // Parque Alcobendas
@@ -156,9 +156,9 @@ async function main() {
                     })
                 }
             });
-            console.log(`   ✅ Parque Alcobendas creado: ${parkAlcobendas.id}`);
+            logger.info(`   ✅ Parque Alcobendas creado: ${parkAlcobendas.id}`);
         } else {
-            console.log(`   ✅ Parque Alcobendas encontrado: ${parkAlcobendas.id}`);
+            logger.info(`   ✅ Parque Alcobendas encontrado: ${parkAlcobendas.id}`);
         }
         parks.push(parkAlcobendas);
 
@@ -189,16 +189,16 @@ async function main() {
                     })
                 }
             });
-            console.log(`   ✅ Parque Las Rozas creado: ${parkRozas.id}`);
+            logger.info(`   ✅ Parque Las Rozas creado: ${parkRozas.id}`);
         } else {
-            console.log(`   ✅ Parque Las Rozas encontrado: ${parkRozas.id}`);
+            logger.info(`   ✅ Parque Las Rozas encontrado: ${parkRozas.id}`);
         }
         parks.push(parkRozas);
 
-        console.log('');
+        logger.info('');
 
         // 4. Importar geocercas reales desde Radar.com
-        console.log('📡 Importando geocercas desde Radar.com...');
+        logger.info('📡 Importando geocercas desde Radar.com...');
         const createdGeofences = [];
 
         for (const radarGeofence of radarGeofences) {
@@ -240,17 +240,17 @@ async function main() {
                 park: radarGeofence.externalId === 'alcobendas' ? parkAlcobendas : parkRozas
             });
 
-            console.log(`   ✅ ${radarGeofence.description}`);
-            console.log(`      - Geocerca ID: ${geofence.id}`);
-            console.log(`      - Zona ID: ${zone.id}`);
-            console.log(`      - Parque: ${parkName}`);
-            console.log(`      - Radar.com ID: ${radarGeofence._id}`);
+            logger.info(`   ✅ ${radarGeofence.description}`);
+            logger.info(`      - Geocerca ID: ${geofence.id}`);
+            logger.info(`      - Zona ID: ${zone.id}`);
+            logger.info(`      - Parque: ${parkName}`);
+            logger.info(`      - Radar.com ID: ${radarGeofence._id}`);
         }
 
-        console.log('');
+        logger.info('');
 
         // 5. Vincular vehículos a parques
-        console.log('🚗 Vinculando vehículos a parques...');
+        logger.info('🚗 Vinculando vehículos a parques...');
 
         // Vehículos de Alcobendas
         const vehiculosAlcobendas = ['DOBACK023', 'DOBACK024', 'DOBACK027'];
@@ -270,9 +270,9 @@ async function main() {
                     where: { id: vehicle.id },
                     data: { parkId: parkAlcobendas.id }
                 });
-                console.log(`   ✅ ${vehicleId} → Parque Alcobendas`);
+                logger.info(`   ✅ ${vehicleId} → Parque Alcobendas`);
             } else {
-                console.log(`   ⚠️  Vehículo ${vehicleId} no encontrado en BD`);
+                logger.info(`   ⚠️  Vehículo ${vehicleId} no encontrado en BD`);
             }
         }
 
@@ -294,42 +294,42 @@ async function main() {
                     where: { id: vehicle.id },
                     data: { parkId: parkRozas.id }
                 });
-                console.log(`   ✅ ${vehicleId} → Parque Las Rozas`);
+                logger.info(`   ✅ ${vehicleId} → Parque Las Rozas`);
             } else {
-                console.log(`   ⚠️  Vehículo ${vehicleId} no encontrado en BD`);
+                logger.info(`   ⚠️  Vehículo ${vehicleId} no encontrado en BD`);
             }
         }
 
-        console.log('');
+        logger.info('');
 
         // 6. Resumen final
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('🎉 IMPORTACIÓN COMPLETA');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
-        console.log('');
-        console.log('📊 Resumen:');
-        console.log(`   ✅ Organización: ${organization.name}`);
-        console.log(`   ✅ Parques: ${parks.length}`);
-        console.log(`   ✅ Geocercas: ${createdGeofences.length}`);
-        console.log(`   ✅ Zonas: ${createdGeofences.length}`);
-        console.log('');
-        console.log('🗺️  Geocercas importadas:');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('🎉 IMPORTACIÓN COMPLETA');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('');
+        logger.info('📊 Resumen:');
+        logger.info(`   ✅ Organización: ${organization.name}`);
+        logger.info(`   ✅ Parques: ${parks.length}`);
+        logger.info(`   ✅ Geocercas: ${createdGeofences.length}`);
+        logger.info(`   ✅ Zonas: ${createdGeofences.length}`);
+        logger.info('');
+        logger.info('🗺️  Geocercas importadas:');
         createdGeofences.forEach((item, index) => {
-            console.log(`   ${index + 1}. ${item.geofence.name}`);
-            console.log(`      - Tipo: ${item.geofence.type}`);
-            console.log(`      - Parque: ${item.park.name}`);
-            console.log(`      - Radio: ${item.geofence.geometryRadius}m`);
-            console.log(`      - Radar ID: ${item.geofence.externalId}`);
+            logger.info(`   ${index + 1}. ${item.geofence.name}`);
+            logger.info(`      - Tipo: ${item.geofence.type}`);
+            logger.info(`      - Parque: ${item.park.name}`);
+            logger.info(`      - Radio: ${item.geofence.geometryRadius}m`);
+            logger.info(`      - Radar ID: ${item.geofence.externalId}`);
         });
-        console.log('');
-        console.log('🔗 Vinculaciones:');
-        console.log('   Geocerca → Zona → Parque → Vehículos');
-        console.log('');
-        console.log('✅ Sistema listo para detectar entradas/salidas de parques');
-        console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+        logger.info('');
+        logger.info('🔗 Vinculaciones:');
+        logger.info('   Geocerca → Zona → Parque → Vehículos');
+        logger.info('');
+        logger.info('✅ Sistema listo para detectar entradas/salidas de parques');
+        logger.info('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
 
     } catch (error) {
-        console.error('❌ Error importando geocercas:', error);
+        logger.error('❌ Error importando geocercas:', error);
         process.exit(1);
     } finally {
         await prisma.$disconnect();

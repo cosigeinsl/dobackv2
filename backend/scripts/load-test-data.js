@@ -1,11 +1,12 @@
 const { PrismaClient } = require('@prisma/client');
 const bcrypt = require('bcrypt');
+const { logger } = require('./utils/logger');
 
 const prisma = new PrismaClient();
 
 async function loadTestData() {
     try {
-        console.log('🚀 Iniciando carga de datos de prueba...');
+        logger.info('🚀 Iniciando carga de datos de prueba...');
 
         // 1. Crear organización de prueba
         const organization = await prisma.organization.upsert({
@@ -17,7 +18,7 @@ async function loadTestData() {
                 apiKey: 'demo-api-key-123'
             }
         });
-        console.log('✅ Organización creada:', organization.name);
+        logger.info('✅ Organización creada:', organization.name);
 
         // 2. Crear usuario superadmin si no existe
         const hashedPassword = await bcrypt.hash('superadmin123', 10);
@@ -34,7 +35,7 @@ async function loadTestData() {
                 organizationId: null // Superadmin sin organización
             }
         });
-        console.log('✅ Superadmin creado:', superadmin.email);
+        logger.info('✅ Superadmin creado:', superadmin.email);
 
         // 3. Crear usuario manager de prueba
         const managerPassword = await bcrypt.hash('manager123', 10);
@@ -51,7 +52,7 @@ async function loadTestData() {
                 organizationId: organization.id
             }
         });
-        console.log('✅ Manager creado:', manager.email);
+        logger.info('✅ Manager creado:', manager.email);
 
         // 4. Crear vehículos de prueba
         const vehicles = [
@@ -96,7 +97,7 @@ async function loadTestData() {
                 update: {},
                 create: vehicleData
             });
-            console.log('✅ Vehículo creado:', vehicle.name);
+            logger.info('✅ Vehículo creado:', vehicle.name);
         }
 
         // 5. Crear parques de prueba
@@ -123,7 +124,7 @@ async function loadTestData() {
                 update: {},
                 create: parkData
             });
-            console.log('✅ Parque creado:', park.name);
+            logger.info('✅ Parque creado:', park.name);
         }
 
         // 6. Crear zonas de prueba
@@ -152,7 +153,7 @@ async function loadTestData() {
                 update: {},
                 create: zoneData
             });
-            console.log('✅ Zona creada:', zone.name);
+            logger.info('✅ Zona creada:', zone.name);
         }
 
         // 7. Crear sesiones de prueba
@@ -191,7 +192,7 @@ async function loadTestData() {
                 update: {},
                 create: sessionData
             });
-            console.log('✅ Sesión creada:', session.id);
+            logger.info('✅ Sesión creada:', session.id);
         }
 
         // 8. Crear eventos de prueba
@@ -240,21 +241,21 @@ async function loadTestData() {
                 update: {},
                 create: eventData
             });
-            console.log('✅ Evento creado:', event.type);
+            logger.info('✅ Evento creado:', event.type);
         }
 
-        console.log('🎉 Datos de prueba cargados exitosamente!');
-        console.log('\n📋 Resumen:');
-        console.log('- 1 Organización');
-        console.log('- 2 Usuarios (1 Superadmin, 1 Manager)');
-        console.log('- 3 Vehículos');
-        console.log('- 2 Parques');
-        console.log('- 2 Zonas');
-        console.log('- 2 Sesiones de estabilidad');
-        console.log('- 2 Eventos');
+        logger.info('🎉 Datos de prueba cargados exitosamente!');
+        logger.info('\n📋 Resumen:');
+        logger.info('- 1 Organización');
+        logger.info('- 2 Usuarios (1 Superadmin, 1 Manager)');
+        logger.info('- 3 Vehículos');
+        logger.info('- 2 Parques');
+        logger.info('- 2 Zonas');
+        logger.info('- 2 Sesiones de estabilidad');
+        logger.info('- 2 Eventos');
 
     } catch (error) {
-        console.error('❌ Error cargando datos de prueba:', error);
+        logger.error('❌ Error cargando datos de prueba:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -265,11 +266,11 @@ async function loadTestData() {
 if (require.main === module) {
     loadTestData()
         .then(() => {
-            console.log('✅ Script completado exitosamente');
+            logger.info('✅ Script completado exitosamente');
             process.exit(0);
         })
         .catch((error) => {
-            console.error('❌ Script falló:', error);
+            logger.error('❌ Script falló:', error);
             process.exit(1);
         });
 }

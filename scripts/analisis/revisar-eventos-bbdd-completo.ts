@@ -10,12 +10,13 @@
 
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('../utils/logger');
 const prisma = new PrismaClient();
 
 async function revisarEventos() {
-    console.log('='.repeat(80));
-    console.log('🔍 REVISIÓN COMPLETA DE EVENTOS EN BASE DE DATOS');
-    console.log('='.repeat(80));
+    logger.info('='.repeat(80));
+    logger.info('🔍 REVISIÓN COMPLETA DE EVENTOS EN BASE DE DATOS');
+    logger.info('='.repeat(80));
 
     // 1. Obtener eventos recientes
     const eventos = await prisma.stability_events.findMany({
@@ -43,11 +44,11 @@ async function revisarEventos() {
         take: 100
     });
 
-    console.log(`\n📊 Total de eventos analizados: ${eventos.length}`);
+    logger.info(`\n📊 Total de eventos analizados: ${eventos.length}`);
 
     // 2. Análisis de campos nuevos
-    console.log(`\n📊 ANÁLISIS DE CAMPOS NUEVOS:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 ANÁLISIS DE CAMPOS NUEVOS:`);
+    logger.info('─'.repeat(80));
     
     const conTurnDirection = eventos.filter(e => e.turn_direction !== null).length;
     const conLateralAccel = eventos.filter(e => e.lateral_accel !== null).length;
@@ -55,15 +56,15 @@ async function revisarEventos() {
     const conVerticalAccel = eventos.filter(e => e.vertical_accel !== null).length;
     const conAngularVelocity = eventos.filter(e => e.angular_velocity !== null).length;
 
-    console.log(`  turn_direction: ${conTurnDirection}/${eventos.length} (${((conTurnDirection/eventos.length)*100).toFixed(1)}%)`);
-    console.log(`  lateral_accel: ${conLateralAccel}/${eventos.length} (${((conLateralAccel/eventos.length)*100).toFixed(1)}%)`);
-    console.log(`  longitudinal_accel: ${conLongitudinalAccel}/${eventos.length} (${((conLongitudinalAccel/eventos.length)*100).toFixed(1)}%)`);
-    console.log(`  vertical_accel: ${conVerticalAccel}/${eventos.length} (${((conVerticalAccel/eventos.length)*100).toFixed(1)}%)`);
-    console.log(`  angular_velocity: ${conAngularVelocity}/${eventos.length} (${((conAngularVelocity/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  turn_direction: ${conTurnDirection}/${eventos.length} (${((conTurnDirection/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  lateral_accel: ${conLateralAccel}/${eventos.length} (${((conLateralAccel/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  longitudinal_accel: ${conLongitudinalAccel}/${eventos.length} (${((conLongitudinalAccel/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  vertical_accel: ${conVerticalAccel}/${eventos.length} (${((conVerticalAccel/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  angular_velocity: ${conAngularVelocity}/${eventos.length} (${((conAngularVelocity/eventos.length)*100).toFixed(1)}%)`);
 
     // 3. Análisis de turn_direction
     if (conTurnDirection > 0) {
-        console.log(`\n📊 DISTRIBUCIÓN DE turn_direction:`);
+        logger.info(`\n📊 DISTRIBUCIÓN DE turn_direction:`);
         const distribucion = eventos
             .filter(e => e.turn_direction !== null)
             .reduce((acc, e) => {
@@ -72,13 +73,13 @@ async function revisarEventos() {
             }, {} as Record<string, number>);
         
         Object.entries(distribucion).forEach(([dir, count]) => {
-            console.log(`  ${dir}: ${count} (${((count/conTurnDirection)*100).toFixed(1)}%)`);
+            logger.info(`  ${dir}: ${count} (${((count/conTurnDirection)*100).toFixed(1)}%)`);
         });
     }
 
     // 4. Análisis de tipos de eventos
-    console.log(`\n📊 ANÁLISIS DE TIPOS DE EVENTOS:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 ANÁLISIS DE TIPOS DE EVENTOS:`);
+    logger.info('─'.repeat(80));
     
     const tipos = new Map<string, number>();
     eventos.forEach(e => {
@@ -86,73 +87,73 @@ async function revisarEventos() {
         tipos.set(tipo, (tipos.get(tipo) || 0) + 1);
     });
 
-    console.log(`  Tipos únicos: ${tipos.size}`);
-    console.log(`\n  Distribución (top 10):`);
+    logger.info(`  Tipos únicos: ${tipos.size}`);
+    logger.info(`\n  Distribución (top 10):`);
     Array.from(tipos.entries())
         .sort((a, b) => b[1] - a[1])
         .slice(0, 10)
         .forEach(([tipo, count]) => {
-            console.log(`    ${tipo}: ${count} (${((count/eventos.length)*100).toFixed(1)}%)`);
+            logger.info(`    ${tipo}: ${count} (${((count/eventos.length)*100).toFixed(1)}%)`);
         });
 
     // 5. Análisis de detalles descriptivos
-    console.log(`\n📊 ANÁLISIS DE DETALLES DESCRIPTIVOS:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 ANÁLISIS DE DETALLES DESCRIPTIVOS:`);
+    logger.info('─'.repeat(80));
     
     const conDescriptiveClassification = eventos.filter(e => {
         const details = e.details as any;
         return details?.descriptiveClassification !== undefined;
     }).length;
 
-    console.log(`  Con descriptiveClassification: ${conDescriptiveClassification}/${eventos.length} (${((conDescriptiveClassification/eventos.length)*100).toFixed(1)}%)`);
+    logger.info(`  Con descriptiveClassification: ${conDescriptiveClassification}/${eventos.length} (${((conDescriptiveClassification/eventos.length)*100).toFixed(1)}%)`);
 
     // 6. Análisis de eventos específicos (DERIVA_PELIGROSA, etc.)
-    console.log(`\n📊 ANÁLISIS DE EVENTOS ESPECÍFICOS:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 ANÁLISIS DE EVENTOS ESPECÍFICOS:`);
+    logger.info('─'.repeat(80));
     
     const eventosDeriva = eventos.filter(e => e.type?.includes('DERIVA_PELIGROSA'));
     const eventosVuelco = eventos.filter(e => e.type?.includes('VUELCO'));
     const eventosAceleracion = eventos.filter(e => e.type?.includes('ACELERACION'));
     const eventosFrenada = eventos.filter(e => e.type?.includes('FRENADA'));
 
-    console.log(`  DERIVA_PELIGROSA: ${eventosDeriva.length}`);
+    logger.info(`  DERIVA_PELIGROSA: ${eventosDeriva.length}`);
     if (eventosDeriva.length > 0) {
         const muestra = eventosDeriva[0];
-        console.log(`    Ejemplo:`);
-        console.log(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
-        console.log(`      lateral_accel: ${muestra.lateral_accel || 'NULL'}`);
-        console.log(`      angular_velocity: ${muestra.angular_velocity || 'NULL'}`);
-        console.log(`      details: ${JSON.stringify(muestra.details, null, 2).substring(0, 200)}...`);
+        logger.info(`    Ejemplo:`);
+        logger.info(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
+        logger.info(`      lateral_accel: ${muestra.lateral_accel || 'NULL'}`);
+        logger.info(`      angular_velocity: ${muestra.angular_velocity || 'NULL'}`);
+        logger.info(`      details: ${JSON.stringify(muestra.details, null, 2).substring(0, 200)}...`);
     }
 
-    console.log(`  VUELCO: ${eventosVuelco.length}`);
+    logger.info(`  VUELCO: ${eventosVuelco.length}`);
     if (eventosVuelco.length > 0) {
         const muestra = eventosVuelco[0];
-        console.log(`    Ejemplo:`);
-        console.log(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
-        console.log(`      lateral_accel: ${muestra.lateral_accel || 'NULL'}`);
-        console.log(`      vertical_accel: ${muestra.vertical_accel || 'NULL'}`);
+        logger.info(`    Ejemplo:`);
+        logger.info(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
+        logger.info(`      lateral_accel: ${muestra.lateral_accel || 'NULL'}`);
+        logger.info(`      vertical_accel: ${muestra.vertical_accel || 'NULL'}`);
     }
 
-    console.log(`  ACELERACION: ${eventosAceleracion.length}`);
+    logger.info(`  ACELERACION: ${eventosAceleracion.length}`);
     if (eventosAceleracion.length > 0) {
         const muestra = eventosAceleracion[0];
-        console.log(`    Ejemplo:`);
-        console.log(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
-        console.log(`      longitudinal_accel: ${muestra.longitudinal_accel || 'NULL'}`);
+        logger.info(`    Ejemplo:`);
+        logger.info(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
+        logger.info(`      longitudinal_accel: ${muestra.longitudinal_accel || 'NULL'}`);
     }
 
-    console.log(`  FRENADA: ${eventosFrenada.length}`);
+    logger.info(`  FRENADA: ${eventosFrenada.length}`);
     if (eventosFrenada.length > 0) {
         const muestra = eventosFrenada[0];
-        console.log(`    Ejemplo:`);
-        console.log(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
-        console.log(`      longitudinal_accel: ${muestra.longitudinal_accel || 'NULL'}`);
+        logger.info(`    Ejemplo:`);
+        logger.info(`      turn_direction: ${muestra.turn_direction || 'NULL'}`);
+        logger.info(`      longitudinal_accel: ${muestra.longitudinal_accel || 'NULL'}`);
     }
 
     // 7. Verificar qué información falta
-    console.log(`\n📊 INFORMACIÓN FALTANTE:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 INFORMACIÓN FALTANTE:`);
+    logger.info('─'.repeat(80));
     
     const problemas: string[] = [];
     
@@ -169,17 +170,17 @@ async function revisarEventos() {
     }
 
     if (problemas.length > 0) {
-        problemas.forEach(p => console.log(`  ${p}`));
+        problemas.forEach(p => logger.info(`  ${p}`));
     } else {
-        console.log(`  ✅ Todos los campos están presentes en >90% de los eventos`);
+        logger.info(`  ✅ Todos los campos están presentes en >90% de los eventos`);
     }
 
     // 8. Análisis de detalles JSON
-    console.log(`\n📊 ANÁLISIS DE DETALLES JSON:`);
-    console.log('─'.repeat(80));
+    logger.info(`\n📊 ANÁLISIS DE DETALLES JSON:`);
+    logger.info('─'.repeat(80));
     
     const eventosConDetails = eventos.filter(e => e.details !== null);
-    console.log(`  Eventos con details: ${eventosConDetails.length}/${eventos.length}`);
+    logger.info(`  Eventos con details: ${eventosConDetails.length}/${eventos.length}`);
     
     if (eventosConDetails.length > 0) {
         const detalles = eventosConDetails.map(e => e.details as any);
@@ -190,19 +191,19 @@ async function revisarEventos() {
             }
         });
         
-        console.log(`  Campos encontrados en details:`);
+        logger.info(`  Campos encontrados en details:`);
         Array.from(camposEnDetails).sort().forEach(campo => {
             const conCampo = detalles.filter(d => d && d[campo] !== undefined).length;
-            console.log(`    ${campo}: ${conCampo}/${eventosConDetails.length} (${((conCampo/eventosConDetails.length)*100).toFixed(1)}%)`);
+            logger.info(`    ${campo}: ${conCampo}/${eventosConDetails.length} (${((conCampo/eventosConDetails.length)*100).toFixed(1)}%)`);
         });
     }
 
     // 9. Muestra de evento completo
     if (eventos.length > 0) {
-        console.log(`\n📊 MUESTRA DE EVENTO COMPLETO:`);
-        console.log('─'.repeat(80));
+        logger.info(`\n📊 MUESTRA DE EVENTO COMPLETO:`);
+        logger.info('─'.repeat(80));
         const evento = eventos[0];
-        console.log(JSON.stringify({
+        logger.info(JSON.stringify({
             id: evento.id,
             timestamp: evento.timestamp,
             type: evento.type,
@@ -219,4 +220,4 @@ async function revisarEventos() {
     await prisma.$disconnect();
 }
 
-revisarEventos().catch(console.error);
+revisarEventos().catch(logger.error);

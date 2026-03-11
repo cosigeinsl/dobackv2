@@ -20,6 +20,8 @@ import { readFileSync, existsSync } from 'fs';
 import { join } from 'path';
 import { Client } from 'pg';
 
+const { logger } = require('./utils/logger');
+
 // Cargar .env de la raíz del proyecto si DATABASE_URL no está definido (ejecutar desde raíz)
 if (!process.env.DATABASE_URL) {
   const envPath = join(process.cwd(), '.env');
@@ -39,7 +41,7 @@ function escapeIdent(str: string): string {
 async function main() {
   const dbUrl = process.env.DATABASE_URL;
   if (!dbUrl) {
-    console.error('DATABASE_URL no configurado');
+    logger.error('DATABASE_URL no configurado');
     process.exit(1);
   }
 
@@ -60,20 +62,20 @@ async function main() {
     const serverAddr = dbInfo.rows[0].inet_server_addr ?? 'localhost';
 
     // Cabecera del reporte (una línea por dato para poder diff)
-    console.log('# REPORTE COMPARACION BBDD');
-    console.log('# Ejecutado:', new Date().toISOString());
-    console.log('# Origen:', label);
-    console.log('# URL:', urlOculta);
-    console.log('# Base de datos:', dbName);
-    console.log('# Servidor:', serverAddr);
+    logger.info('# REPORTE COMPARACION BBDD');
+    logger.info('# Ejecutado:', new Date().toISOString());
+    logger.info('# Origen:', label);
+    logger.info('# URL:', urlOculta);
+    logger.info('# Base de datos:', dbName);
+    logger.info('# Servidor:', serverAddr);
 
     const tablesResult = await client.query<{ tablename: string }>(
       `SELECT tablename FROM pg_tables WHERE schemaname = 'public' ORDER BY tablename`
     );
     const tables = tablesResult.rows;
 
-    console.log('# Total tablas:', tables.length);
-    console.log('# --- CONTEOS (tabla\\tcount) ---');
+    logger.info('# Total tablas:', tables.length);
+    logger.info('# --- CONTEOS (tabla\\tcount) ---');
 
     let totalRows = 0;
     const lines: Array<{ tablename: string; count: string }> = [];
@@ -93,13 +95,13 @@ async function main() {
     }
 
     for (const { tablename, count } of lines) {
-      console.log(`${tablename}\t${count}`);
+      logger.info(`${tablename}\t${count}`);
     }
 
-    console.log('# --- TOTAL FILAS ---');
-    console.log('TOTAL_FILAS\t' + totalRows);
+    logger.info('# --- TOTAL FILAS ---');
+    logger.info('TOTAL_FILAS\t' + totalRows);
   } catch (error) {
-    console.error('# Error:', error);
+    logger.error('# Error:', error);
     process.exit(1);
   } finally {
     await client.end();

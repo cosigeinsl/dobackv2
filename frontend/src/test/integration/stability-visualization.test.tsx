@@ -9,6 +9,7 @@
 import { render, screen, waitFor } from '@testing-library/react';
 import React from 'react';
 import EventDetailsModal from '../../components/EventDetailsModal';
+import { logger } from '../../../utils/logger';
 
 describe('Stability Visualization', () => {
     const mockCoordinates = { lat: 40.4168, lng: -3.7038 };
@@ -137,7 +138,7 @@ describe('Stability Visualization', () => {
         expect(container.textContent).toContain('Acel. Longitud.: -2.80 m/s²');
         expect(container.textContent).toContain('Vel. Angular: 15.2 °/s');
 
-        console.log('✅ All new fields displayed correctly');
+        logger.info('✅ All new fields displayed correctly');
     });
 
     it('should handle missing fields gracefully', async () => {
@@ -186,7 +187,7 @@ describe('Stability Visualization', () => {
         expect(container.textContent).not.toContain('Acel. Lateral: 0.10');
         expect(container.textContent).not.toContain('Acel. Longitud.: 0.05');
 
-        console.log('✅ Missing fields handled gracefully');
+        logger.info('✅ Missing fields handled gracefully');
     });
 
     it('should format turn_direction correctly', () => {
@@ -236,7 +237,7 @@ describe('Stability Visualization', () => {
             unmount();
         });
 
-        console.log('✅ turn_direction formatting verified');
+        logger.info('✅ turn_direction formatting verified');
     });
 
     it('should validate field ranges', () => {
@@ -268,6 +269,6 @@ describe('Stability Visualization', () => {
         expect(container.textContent).toContain('Acel. Lateral: 45.00');
         expect(container.textContent).toContain('Vel. Angular: 150.0');
 
-        console.log('✅ Out-of-range fields displayed (validation should be server-side)');
+        logger.info('✅ Out-of-range fields displayed (validation should be server-side)');
     });
 });

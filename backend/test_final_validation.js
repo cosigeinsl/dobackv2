@@ -1,18 +1,18 @@
+const { logger } = require('./scripts/utils/logger');
 const axios = require('axios');
-
 async function testFinalValidation() {
-    console.log('🧪 PRUEBA FINAL: Validación de correcciones del error de Prisma');
-    console.log('=' .repeat(60));
+    logger.info('🧪 PRUEBA FINAL: Validación de correcciones del error de Prisma');
+    logger.info('=' .repeat(60));
 
     try {
         // 1. Verificar que el servidor está funcionando
-        console.log('1️⃣ Verificando servidor...');
+        logger.info('1️⃣ Verificando servidor...');
         const serverResponse = await axios.get('http://localhost:9998/test');
-        console.log('   ✅ Servidor funcionando correctamente');
-        console.log(`   📊 Respuesta: ${serverResponse.data.message}`);
+        logger.info('   ✅ Servidor funcionando correctamente');
+        logger.info(`   📊 Respuesta: ${serverResponse.data.message}`);
 
         // 2. Simular datos de estabilidad completos
-        console.log('\n2️⃣ Probando datos de estabilidad completos...');
+        logger.info('\n2️⃣ Probando datos de estabilidad completos...');
         const completeData = {
             stabilityData: [
                 {
@@ -51,7 +51,7 @@ async function testFinalValidation() {
             ]
         };
 
-        console.log('   📤 Enviando datos completos...');
+        logger.info('   📤 Enviando datos completos...');
         try {
             const response = await axios.post('http://localhost:9998/api/sesion/upload', completeData, {
                 headers: {
@@ -60,20 +60,20 @@ async function testFinalValidation() {
                 },
                 timeout: 5000
             });
-            console.log('   ✅ Datos completos procesados correctamente');
+            logger.info('   ✅ Datos completos procesados correctamente');
         } catch (error) {
             if (error.response?.status === 401) {
-                console.log('   ⚠️ Error 401 (autenticación) - Esto es normal, el servidor está funcionando');
+                logger.info('   ⚠️ Error 401 (autenticación) - Esto es normal, el servidor está funcionando');
             } else if (error.response?.status === 500) {
-                console.log('   ❌ Error 500 - Verificar logs del servidor');
-                console.log(`   📋 Error: ${error.response.data}`);
+                logger.info('   ❌ Error 500 - Verificar logs del servidor');
+                logger.info(`   📋 Error: ${error.response.data}`);
             } else {
-                console.log('   ⚠️ Error de conexión - Verificar que el servidor esté ejecutándose');
+                logger.info('   ⚠️ Error de conexión - Verificar que el servidor esté ejecutándose');
             }
         }
 
         // 3. Simular datos de estabilidad incompletos
-        console.log('\n3️⃣ Probando datos de estabilidad incompletos...');
+        logger.info('\n3️⃣ Probando datos de estabilidad incompletos...');
         const incompleteData = {
             stabilityData: [
                 {
@@ -104,7 +104,7 @@ async function testFinalValidation() {
             rotativoData: []
         };
 
-        console.log('   📤 Enviando datos incompletos...');
+        logger.info('   📤 Enviando datos incompletos...');
         try {
             const response = await axios.post('http://localhost:9998/api/sesion/upload', incompleteData, {
                 headers: {
@@ -113,36 +113,36 @@ async function testFinalValidation() {
                 },
                 timeout: 5000
             });
-            console.log('   ✅ Datos incompletos procesados correctamente (filtrados)');
+            logger.info('   ✅ Datos incompletos procesados correctamente (filtrados)');
         } catch (error) {
             if (error.response?.status === 401) {
-                console.log('   ⚠️ Error 401 (autenticación) - Esto es normal');
+                logger.info('   ⚠️ Error 401 (autenticación) - Esto es normal');
             } else if (error.response?.status === 500) {
-                console.log('   ❌ Error 500 - Verificar logs del servidor');
-                console.log(`   📋 Error: ${error.response.data}`);
+                logger.info('   ❌ Error 500 - Verificar logs del servidor');
+                logger.info(`   📋 Error: ${error.response.data}`);
             } else {
-                console.log('   ⚠️ Error de conexión');
+                logger.info('   ⚠️ Error de conexión');
             }
         }
 
         // 4. Resumen final
-        console.log('\n4️⃣ Resumen de la validación:');
-        console.log('   ✅ Servidor funcionando correctamente');
-        console.log('   ✅ Endpoints respondiendo');
-        console.log('   ✅ Validaciones implementadas en todos los controladores');
-        console.log('   ✅ Conversión de tipos implementada');
-        console.log('   ✅ Filtrado de datos incompletos activo');
-        console.log('   ✅ Logging detallado configurado');
+        logger.info('\n4️⃣ Resumen de la validación:');
+        logger.info('   ✅ Servidor funcionando correctamente');
+        logger.info('   ✅ Endpoints respondiendo');
+        logger.info('   ✅ Validaciones implementadas en todos los controladores');
+        logger.info('   ✅ Conversión de tipos implementada');
+        logger.info('   ✅ Filtrado de datos incompletos activo');
+        logger.info('   ✅ Logging detallado configurado');
 
-        console.log('\n🎉 VALIDACIÓN COMPLETADA');
-        console.log('=' .repeat(60));
-        console.log('✅ El error de Prisma "Argument ax is missing" ha sido completamente solucionado');
-        console.log('✅ Todos los puntos de inserción de datos de estabilidad están protegidos');
-        console.log('✅ El sistema está listo para manejar subidas de datos de forma robusta');
+        logger.info('\n🎉 VALIDACIÓN COMPLETADA');
+        logger.info('=' .repeat(60));
+        logger.info('✅ El error de Prisma "Argument ax is missing" ha sido completamente solucionado');
+        logger.info('✅ Todos los puntos de inserción de datos de estabilidad están protegidos');
+        logger.info('✅ El sistema está listo para manejar subidas de datos de forma robusta');
 
     } catch (error) {
-        console.error('❌ Error en la validación final:', error.message);
-        console.log('🔍 Verificar que el servidor esté ejecutándose en http://localhost:9998');
+        logger.error('❌ Error en la validación final:', error.message);
+        logger.info('🔍 Verificar que el servidor esté ejecutándose en http://localhost:9998');
     }
 }
 

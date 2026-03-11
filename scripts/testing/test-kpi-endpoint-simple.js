@@ -1,5 +1,6 @@
 // Test simple del endpoint de KPIs
 const http = require('http');
+const { logger } = require('../utils/logger');
 
 const options = {
     hostname: 'localhost',
@@ -11,7 +12,7 @@ const options = {
     }
 };
 
-console.log('\n🔍 Consultando endpoint: http://localhost:9998/api/kpis/summary\n');
+logger.info('\n🔍 Consultando endpoint: http://localhost:9998/api/kpis/summary\n');
 
 const req = http.request(options, (res) => {
     let data = '';
@@ -21,22 +22,22 @@ const req = http.request(options, (res) => {
     });
 
     res.on('end', () => {
-        console.log(`Status: ${res.statusCode}\n`);
+        logger.info(`Status: ${res.statusCode}\n`);
         
         try {
             const json = JSON.parse(data);
-            console.log('📊 RESPUESTA DEL BACKEND:\n');
-            console.log(JSON.stringify(json, null, 2));
+            logger.info('📊 RESPUESTA DEL BACKEND:\n');
+            logger.info(JSON.stringify(json, null, 2));
         } catch (error) {
-            console.log('Raw response:', data);
+            logger.info('Raw response:', data);
         }
     });
 });
 
 req.on('error', (error) => {
-    console.error('❌ Error:', error.message);
-    console.log('\n⚠️  El backend NO está corriendo en puerto 9998');
-    console.log('   Ejecuta: .\\iniciar.ps1\n');
+    logger.error('❌ Error:', error.message);
+    logger.info('\n⚠️  El backend NO está corriendo en puerto 9998');
+    logger.info('   Ejecuta: .\\iniciar.ps1\n');
 });
 
 req.end();

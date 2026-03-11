@@ -1,19 +1,20 @@
 import { PrismaClient } from '@prisma/client';
+import { logger } from './src/utils/logger';
 
 const prisma = new PrismaClient();
 
 async function testEventCreation() {
     try {
-        console.log('🔍 Probando creación de evento...');
+        logger.info('🔍 Probando creación de evento...');
 
         // Primero, obtener un usuario existente
         const user = await prisma.user.findFirst();
         if (!user) {
-            console.error('❌ No hay usuarios en la base de datos');
+            logger.error('❌ No hay usuarios en la base de datos');
             return;
         }
 
-        console.log('✅ Usuario encontrado:', user.email);
+        logger.info('✅ Usuario encontrado:', user.email);
 
         // Datos de prueba
         const eventData = {
@@ -24,7 +25,7 @@ async function testEventCreation() {
             createdById: user.id
         };
 
-        console.log('📤 Datos del evento:', eventData);
+        logger.info('📤 Datos del evento:', eventData);
 
         // Crear el evento
         const evento = await prisma.gestorDeEvento.create({
@@ -43,21 +44,21 @@ async function testEventCreation() {
             }
         });
 
-        console.log('✅ Evento creado exitosamente:');
-        console.log('   ID:', evento.id);
-        console.log('   Nombre:', evento.name);
-        console.log('   AutoEvaluate:', evento.autoEvaluate);
-        console.log('   Creado por:', evento.createdBy.email);
+        logger.info('✅ Evento creado exitosamente:');
+        logger.info('   ID:', evento.id);
+        logger.info('   Nombre:', evento.name);
+        logger.info('   AutoEvaluate:', evento.autoEvaluate);
+        logger.info('   Creado por:', evento.createdBy.email);
 
         // Eliminar el evento de prueba
         await prisma.gestorDeEvento.delete({
             where: { id: evento.id }
         });
 
-        console.log('🗑️ Evento de prueba eliminado');
-        console.log('🎉 ¡Prueba exitosa!');
+        logger.info('🗑️ Evento de prueba eliminado');
+        logger.info('🎉 ¡Prueba exitosa!');
     } catch (error) {
-        console.error('❌ Error en la prueba:', error);
+        logger.error('❌ Error en la prueba:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -1,10 +1,10 @@
 import { PrismaClient } from '@prisma/client';
 
+const { logger } = require('./utils/logger');
 const prisma = new PrismaClient();
-
 async function populateGeofences() {
     try {
-        console.log('🚒 Poblando geofences para Bomberos Madrid...\n');
+        logger.info('🚒 Poblando geofences para Bomberos Madrid...\n');
 
         // Buscar organización de Bomberos Madrid
         let organization = await prisma.organization.findFirst({
@@ -17,23 +17,23 @@ async function populateGeofences() {
         });
 
         if (!organization) {
-            console.log('⚠️  No se encontró la organización de Bomberos Madrid. Creándola...');
+            logger.info('⚠️  No se encontró la organización de Bomberos Madrid. Creándola...');
             organization = await prisma.organization.create({
                 data: {
                     name: 'Bomberos Madrid',
                     apiKey: 'bomberos-madrid-' + Date.now(),
                 }
             });
-            console.log(`✅ Organización creada: ${organization.name}`);
+            logger.info(`✅ Organización creada: ${organization.name}`);
         } else {
-            console.log(`✅ Organización encontrada: ${organization.name}`);
+            logger.info(`✅ Organización encontrada: ${organization.name}`);
         }
 
         // Eliminar geofences existentes para evitar duplicados
         const deleted = await prisma.geofence.deleteMany({
             where: { organizationId: organization.id }
         });
-        console.log(`🗑️  Eliminadas ${deleted.count} geofences existentes\n`);
+        logger.info(`🗑️  Eliminadas ${deleted.count} geofences existentes\n`);
 
         // Datos reales de Parques de Bomberos de Madrid
         const geofencesData = [
@@ -316,7 +316,7 @@ async function populateGeofences() {
             }
         ];
 
-        console.log(`📝 Creando ${geofencesData.length} geofences...\n`);
+        logger.info(`📝 Creando ${geofencesData.length} geofences...\n`);
 
         // Crear todas las geofences
         const createdGeofences = [];
@@ -328,19 +328,19 @@ async function populateGeofences() {
                 }
             });
             createdGeofences.push(geofence);
-            console.log(`✅ ${geofence.name} (${geofence.type})`);
+            logger.info(`✅ ${geofence.name} (${geofence.type})`);
         }
 
-        console.log(`\n✨ ¡Proceso completado! Se crearon ${createdGeofences.length} geofences para ${organization.name}`);
-        console.log(`\n📊 Resumen:`);
-        console.log(`   - Círculos: ${createdGeofences.filter(g => g.type === 'CIRCLE').length}`);
-        console.log(`   - Polígonos: ${createdGeofences.filter(g => g.type === 'POLYGON').length}`);
-        console.log(`   - Rectángulos: ${createdGeofences.filter(g => g.type === 'RECTANGLE').length}`);
-        console.log(`   - Activas: ${createdGeofences.filter(g => g.enabled).length}`);
-        console.log(`   - En vivo: ${createdGeofences.filter(g => g.live).length}`);
+        logger.info(`\n✨ ¡Proceso completado! Se crearon ${createdGeofences.length} geofences para ${organization.name}`);
+        logger.info(`\n📊 Resumen:`);
+        logger.info(`   - Círculos: ${createdGeofences.filter(g => g.type === 'CIRCLE').length}`);
+        logger.info(`   - Polígonos: ${createdGeofences.filter(g => g.type === 'POLYGON').length}`);
+        logger.info(`   - Rectángulos: ${createdGeofences.filter(g => g.type === 'RECTANGLE').length}`);
+        logger.info(`   - Activas: ${createdGeofences.filter(g => g.enabled).length}`);
+        logger.info(`   - En vivo: ${createdGeofences.filter(g => g.live).length}`);
 
     } catch (error) {
-        console.error('❌ Error poblando geofences:', error);
+        logger.error('❌ Error poblando geofences:', error);
     } finally {
         await prisma.$disconnect();
     }

@@ -16,6 +16,7 @@ import { PrismaClient } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import { dirname, join } from 'path';
 import * as fs from 'fs';
+import { logger } from '../../utils/logger';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -676,12 +677,12 @@ class SubidaMasivaValidator {
      * Ejecuta todas las validaciones
      */
     async runFullValidation(organizationId: string, vehicleId?: string) {
-        console.log('🔍 VALIDACIÓN: SUBIDA MASIVA Y CÁLCULOS COMPLETOS');
-        console.log(`Organización: ${organizationId}`);
+        logger.info('🔍 VALIDACIÓN: SUBIDA MASIVA Y CÁLCULOS COMPLETOS');
+        logger.info(`Organización: ${organizationId}`);
         if (vehicleId) {
-            console.log(`Vehículo: ${vehicleId}`);
+            logger.info(`Vehículo: ${vehicleId}`);
         }
-        console.log('='.repeat(80));
+        logger.info('='.repeat(80));
 
         this.results.push(await this.validateSessions(organizationId));
         this.results.push(await this.validateGPS(organizationId));
@@ -698,9 +699,9 @@ class SubidaMasivaValidator {
      * Genera reporte
      */
     private generateReport() {
-        console.log('\n' + '='.repeat(80));
-        console.log('📊 REPORTE DE VALIDACIÓN');
-        console.log('='.repeat(80));
+        logger.info('\n' + '='.repeat(80));
+        logger.info('📊 REPORTE DE VALIDACIÓN');
+        logger.info('='.repeat(80));
 
         const report = {
             timestamp: new Date().toISOString(),
@@ -722,20 +723,20 @@ class SubidaMasivaValidator {
         fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 
         // Mostrar resumen
-        console.log('\n📋 RESUMEN:');
-        console.log(`  Validaciones: ${report.summary.total}`);
-        console.log(`  ✅ OK: ${report.summary.ok}`);
-        console.log(`  ⚠️  WARNING: ${report.summary.warning}`);
-        console.log(`  ❌ ERROR: ${report.summary.error}`);
+        logger.info('\n📋 RESUMEN:');
+        logger.info(`  Validaciones: ${report.summary.total}`);
+        logger.info(`  ✅ OK: ${report.summary.ok}`);
+        logger.warn(`  ⚠️  WARNING: ${report.summary.warning}`);
+        logger.info(`  ❌ ERROR: ${report.summary.error}`);
 
         // Mostrar detalles
-        console.log('\n📝 DETALLES:');
+        logger.info('\n📝 DETALLES:');
         this.results.forEach((r, i) => {
             const icon = r.status === 'OK' ? '✅' : r.status === 'WARNING' ? '⚠️' : '❌';
-            console.log(`  ${i + 1}. ${icon} ${r.step}: ${r.details}`);
+            logger.info(`  ${i + 1}. ${icon} ${r.step}: ${r.details}`);
             if (r.discrepancies.length > 0) {
                 r.discrepancies.forEach(d => {
-                    console.log(`     - ${d}`);
+                    logger.info(`     - ${d}`);
                 });
             }
         });
@@ -743,15 +744,15 @@ class SubidaMasivaValidator {
         // Mostrar discrepancias
         const allDiscrepancies = this.results.flatMap(r => r.discrepancies);
         if (allDiscrepancies.length > 0) {
-            console.log('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
+            logger.warn('\n⚠️  DISCREPANCIAS ENCONTRADAS:');
             allDiscrepancies.forEach((d, i) => {
-                console.log(`  ${i + 1}. ${d}`);
+                logger.warn(`  ${i + 1}. ${d}`);
             });
         } else {
-            console.log('\n✅ Sin discrepancias - Todo calculado correctamente');
+            logger.info('\n✅ Sin discrepancias - Todo calculado correctamente');
         }
 
-        console.log(`\n📄 Reporte completo guardado en: ${reportPath}`);
+        logger.info(`\n📄 Reporte completo guardado en: ${reportPath}`);
     }
 }
 
@@ -776,7 +777,7 @@ const isMainModule = import.meta.url === `file://${process.argv[1]}` ||
                      process.argv[1]?.endsWith('validacion-subida-masiva.ts');
 
 if (isMainModule) {
-    main().catch(console.error);
+    main().catch((err) => logger.error(err));
 }
 
 export { SubidaMasivaValidator };

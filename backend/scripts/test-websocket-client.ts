@@ -1,6 +1,7 @@
 #!/usr/bin/env ts-node
 
 import WebSocket from 'ws';
+const { logger } = require('./utils/logger');
 
 interface GeofenceEvent {
     type: 'geofence_event';
@@ -32,12 +33,12 @@ class GeofenceWebSocketClient {
 
     async connect(): Promise<void> {
         return new Promise((resolve, reject) => {
-            console.log(`🔌 Conectando a WebSocket: ${this.url}`);
+            logger.info(`🔌 Conectando a WebSocket: ${this.url}`);
 
             this.ws = new WebSocket(this.url);
 
             this.ws.on('open', () => {
-                console.log('✅ Conexión WebSocket establecida');
+                logger.info('✅ Conexión WebSocket establecida');
                 this.isConnected = true;
 
                 // Autenticar
@@ -64,18 +65,18 @@ class GeofenceWebSocketClient {
                     const message = JSON.parse(data.toString());
                     this.handleMessage(message);
                 } catch (error) {
-                    console.error('❌ Error parseando mensaje:', error);
+                    logger.error('❌ Error parseando mensaje:', error);
                 }
             });
 
             this.ws.on('close', (code: number, reason: string) => {
-                console.log(`🔌 Conexión cerrada: ${code} - ${reason}`);
+                logger.info(`🔌 Conexión cerrada: ${code} - ${reason}`);
                 this.isConnected = false;
                 this.stopHeartbeat();
             });
 
             this.ws.on('error', (error: Error) => {
-                console.error('❌ Error WebSocket:', error);
+                logger.error('❌ Error WebSocket:', error);
                 reject(error);
             });
         });
@@ -84,24 +85,24 @@ class GeofenceWebSocketClient {
     private send(message: WebSocketMessage): void {
         if (this.ws && this.isConnected) {
             this.ws.send(JSON.stringify(message));
-            console.log(`📤 Enviado: ${message.type}`);
+            logger.info(`📤 Enviado: ${message.type}`);
         }
     }
 
     private handleMessage(message: any): void {
-        console.log(`📥 Recibido: ${message.type}`);
+        logger.info(`📥 Recibido: ${message.type}`);
 
         switch (message.type) {
             case 'auth_success':
-                console.log('✅ Autenticación exitosa');
+                logger.info('✅ Autenticación exitosa');
                 break;
 
             case 'auth_error':
-                console.log('❌ Error de autenticación:', message.error);
+                logger.info('❌ Error de autenticación:', message.error);
                 break;
 
             case 'subscription_success':
-                console.log('✅ Suscripción exitosa');
+                logger.info('✅ Suscripción exitosa');
                 break;
 
             case 'geofence_event':
@@ -109,24 +110,24 @@ class GeofenceWebSocketClient {
                 break;
 
             case 'heartbeat_response':
-                console.log('💓 Heartbeat recibido');
+                logger.info('💓 Heartbeat recibido');
                 break;
 
             default:
-                console.log('📨 Mensaje no reconocido:', message);
+                logger.info('📨 Mensaje no reconocido:', message);
         }
     }
 
     private handleGeofenceEvent(event: GeofenceEvent['data']): void {
-        console.log('\n🚨 EVENTO DE GEOCERCA DETECTADO:');
-        console.log(`   🚗 Vehículo: ${event.vehicleId}`);
-        console.log(`   📍 Tipo: ${event.eventType}`);
-        console.log(`   🗺️  Zona: ${event.zoneId || 'N/A'}`);
-        console.log(`   🏢 Parque: ${event.parkId || 'N/A'}`);
-        console.log(`   📍 Coordenadas: ${event.latitude}, ${event.longitude}`);
-        console.log(`   ⏰ Timestamp: ${event.timestamp}`);
-        console.log(`   📋 Regla: ${event.ruleId || 'N/A'}`);
-        console.log('');
+        logger.info('\n🚨 EVENTO DE GEOCERCA DETECTADO:');
+        logger.info(`   🚗 Vehículo: ${event.vehicleId}`);
+        logger.info(`   📍 Tipo: ${event.eventType}`);
+        logger.info(`   🗺️  Zona: ${event.zoneId || 'N/A'}`);
+        logger.info(`   🏢 Parque: ${event.parkId || 'N/A'}`);
+        logger.info(`   📍 Coordenadas: ${event.latitude}, ${event.longitude}`);
+        logger.info(`   ⏰ Timestamp: ${event.timestamp}`);
+        logger.info(`   📋 Regla: ${event.ruleId || 'N/A'}`);
+        logger.info('');
     }
 
     private startHeartbeat(): void {
@@ -151,7 +152,7 @@ class GeofenceWebSocketClient {
 }
 
 async function testWebSocketClient() {
-    console.log('🧪 Iniciando prueba de cliente WebSocket...\n');
+    logger.info('🧪 Iniciando prueba de cliente WebSocket...\n');
 
     // Configuración (usar token real en producción)
     const url = 'ws://localhost:3001/ws/geofence';
@@ -163,30 +164,30 @@ async function testWebSocketClient() {
     try {
         await client.connect();
 
-        console.log('\n⏳ Cliente conectado. Esperando eventos...');
-        console.log('   (Presiona Ctrl+C para salir)\n');
+        logger.info('\n⏳ Cliente conectado. Esperando eventos...');
+        logger.info('   (Presiona Ctrl+C para salir)\n');
 
         // Mantener el cliente activo
         process.on('SIGINT', () => {
-            console.log('\n🛑 Cerrando cliente...');
+            logger.info('\n🛑 Cerrando cliente...');
             client.disconnect();
             process.exit(0);
         });
 
         // Simular eventos de prueba cada 10 segundos
         setInterval(() => {
-            console.log('⏰ Cliente activo - esperando eventos de geocercas...');
+            logger.info('⏰ Cliente activo - esperando eventos de geocercas...');
         }, 10000);
 
     } catch (error) {
-        console.error('❌ Error en cliente WebSocket:', error);
+        logger.error('❌ Error en cliente WebSocket:', error);
         process.exit(1);
     }
 }
 
 // Ejecutar si se llama directamente
 if (require.main === module) {
-    testWebSocketClient().catch(console.error);
+    testWebSocketClient().catch((e) => logger.error(e));
 }
 
 export { GeofenceWebSocketClient };

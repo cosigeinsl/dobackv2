@@ -1,11 +1,13 @@
 import express from 'express';
 import { getVehicleData } from '../controllers/vehicleDataController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = express.Router();
 
-// Aplicar middleware de autenticación a todas las rutas
+// Aplicar middleware de autenticación y organización a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Ruta para obtener todos los tipos de datos
 router.get('/:vehicleId/:date', getVehicleData);

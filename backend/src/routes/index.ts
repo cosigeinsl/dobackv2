@@ -702,7 +702,7 @@ router.get('/sessions/summary-by-session', authenticate, requireOrg, unifiedCach
 // ✅ OPTIMIZACIÓN 2026-01-08: Añadido cache de 30 minutos para timelines
 router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
     try {
-        const { sessionIds } = req.query;
+        const { sessionIds, minSeverity = 'all' } = req.query;
         const orgId = (req as any).orgId;
 
         if (!sessionIds || typeof sessionIds !== 'string') {
@@ -721,8 +721,9 @@ router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
             });
         }
 
-        // ✅ OPTIMIZACIÓN: Verificar cache primero (30 minutos para 2 usuarios)
-        const cacheKey = `timeline:${sessionIdArray.sort().join(',')}`;
+        // ✅ OPTIMIZACIÓN: Verificar cache primero (30 minutos). Incluir minSeverity en clave.
+        const minSev = String(minSeverity || 'all').toLowerCase();
+        const cacheKey = `timeline:${sessionIdArray.sort().join(',')}:${minSev}`;
         const cached = cacheService.get<any>(cacheKey);
 
         if (cached) {
@@ -770,7 +771,9 @@ router.get('/sessions/timeline', authenticate, requireOrg, async (req, res) => {
         });
 
         // ✅ Usar servicio compartido para generar timeline (ya carga speed_violations internamente)
-        const timelineData = await generateTimelineFromSessions(validSessionIds, orgId);
+        const timelineData = await generateTimelineFromSessions(validSessionIds, orgId, {
+            minSeverity: minSev as 'grave' | 'moderada' | 'leve' | 'all'
+        });
 
         logger.info(`✅ Timeline generado exitosamente`, {
             timelinePoints: timelineData.timeline.length,
@@ -2818,99 +2821,8 @@ router.use('/park-kpi', parkKPIRoutes);
 // Rutas de KPIs avanzados
 // router.use('/advanced-kpi', advancedKPIRoutes);
 
-/**
- * ⚠️ DEPRECATED: Endpoint MOCK no usado por el frontend actual.
- * Genera datos mock para pruebas o desarrollo.
- * 
- * ✅ CORRECCIÓN 2026-01-05: Endpoint deshabilitado por seguridad
- * - Usaba req.query.organizationId sin validación
- * - No tenía autenticación
- * - No usado por frontend
- * 
- * Si se necesita en el futuro, mover a /api/dev/mock/executive-dashboard con requireOrg
- */
-/*
-router.get('/executive-dashboard', unifiedCacheMiddleware, (req, res) => {
-    logger.info('🎯 Ejecutando endpoint executive-dashboard desde index');
-
-    // ⚠️ DEPRECATED: Endpoint mock - usa req.query.organizationId sin validación
-    // Extraer filtros globales
-    const filters = {
-        vehicles: req.query.vehicles ? (req.query.vehicles as string).split(',') : [],
-        startDate: req.query.startDate as string,
-        endDate: req.query.endDate as string,
-        rotativo: req.query.rotativo as string,
-        clave: req.query.clave ? (req.query.clave as string).split(',') : [],
-        severity: req.query.severity ? (req.query.severity as string).split(',') : [],
-        roadType: req.query.roadType ? (req.query.roadType as string).split(',') : [],
-        sessionType: req.query.sessionType as string,
-        organizationId: req.query.organizationId as string // ⚠️ DEPRECATED: Sin validación
-    };
-
-    logger.info('📊 Filtros aplicados al dashboard:', filters);
-
-    // Datos mock con variación basada en filtros
-    const baseData = {
-        period: req.query.period || 'day',
-        lastUpdate: new Date().toISOString(),
-        organizationId: filters.organizationId || 'test-org',
-        filtersApplied: filters,
-
-        // Tiempos operativos (variar según filtros)
-        timeInPark: 156.5 + (filters.vehicles.length * 10),
-        timeOutOfPark: 43.2 + (filters.vehicles.length * 5),
-        timeInParkWithRotary: filters.rotativo === 'on' ? 12.8 : (filters.rotativo === 'off' ? 0 : 12.8),
-        timeInWorkshopWithRotary: 3.2,
-        timeInEnclave5: filters.clave.includes('5') ? 8.5 : 0,
-        timeInEnclave2: filters.clave.includes('2') ? 15.3 : 0,
-        timeOutOfParkWithRotary: filters.rotativo === 'on' ? 28.7 : (filters.rotativo === 'off' ? 0 : 28.7),
-
-        // Estados operativos
-        vehiclesInPark: 12 + (filters.vehicles.length || 0),
-        vehiclesOutOfPark: 8,
-        vehiclesWithRotaryOn: filters.rotativo === 'on' ? 15 : (filters.rotativo === 'off' ? 0 : 15),
-        vehiclesWithRotaryOff: filters.rotativo === 'off' ? 5 : (filters.rotativo === 'on' ? 0 : 5),
-        vehiclesInWorkshop: 2,
-
-        // Eventos e incidencias (filtrar por severidad)
-        totalEvents: 47,
-        criticalEvents: filters.severity.includes('G') ? 3 : 0,
-        severeEvents: filters.severity.includes('M') ? 8 : 0,
-        lightEvents: filters.severity.includes('L') ? 36 : 0,
-
-        // Excesos y cumplimiento
-        timeExcesses: 4,
-        speedExcesses: 12,
-        complianceRate: 94.2,
-
-        // Métricas de estabilidad
-        ltrScore: 8.7,
-        ssfScore: 7.9,
-        drsScore: 8.2,
-
-        // Metadatos
-        totalVehicles: 20,
-        activeVehicles: 18,
-        totalSessions: 25,
-
-        // Información de filtros aplicados
-        filtersInfo: {
-            hasVehicleFilter: filters.vehicles.length > 0,
-            hasDateFilter: !!(filters.startDate || filters.endDate),
-            hasRotativoFilter: filters.rotativo !== 'all',
-            hasClaveFilter: filters.clave.length < 4,
-            hasSeverityFilter: filters.severity.length < 3,
-            hasRoadTypeFilter: filters.roadType.length > 0
-        }
-    };
-
-    res.json({
-        success: true,
-        data: baseData,
-        message: 'Dashboard ejecutivo cargado exitosamente con filtros aplicados'
-    });
-});
-*/
+// executive-dashboard: eliminado 2026-03; usaba req.query.organizationId sin validación.
+// Si se necesita mock, crear /api/dev/mock/executive-dashboard con requireOrg.
 
 // Endpoint para obtener tipos de vía (filtro del dashboard)
 // ✅ CORRECCIÓN 2026-01-05: Añadido authenticate y requireOrg por seguridad

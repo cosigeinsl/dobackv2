@@ -1,5 +1,5 @@
-
 import bcrypt from 'bcrypt';
+import { logger } from '../utils/logger';
 
 
 
@@ -15,9 +15,9 @@ async function createAdminUser() {
                 status: 'ACTIVE'
             }
         });
-        console.log('Usuario administrador creado:', user);
+        logger.info('Usuario administrador creado:', user);
     } catch (error) {
-        console.error('Error al crear usuario administrador:', error);
+        logger.error('Error al crear usuario administrador:', error);
     } finally {
         await prisma.$disconnect();
     }

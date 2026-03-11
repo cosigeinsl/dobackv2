@@ -4,6 +4,7 @@
  */
 
 const { PrismaClient } = require('@prisma/client');
+const { logger } = require('../../utils/logger');
 const prisma = new PrismaClient();
 
 function normalizeSI(rawSi) {
@@ -33,10 +34,10 @@ async function checkStabilityEventsSI() {
         const dateFrom = new Date('2025-12-07T00:00:00Z');
         const dateTo = new Date('2025-12-08T00:00:00Z');
 
-        console.log('\n🔍 Consultando eventos de estabilidad...');
-        console.log(`   Organization: ${organizationId}`);
-        console.log(`   Vehicle: ${vehicleId}`);
-        console.log(`   Date: ${dateFrom.toISOString()} - ${dateTo.toISOString()}\n`);
+        logger.info('\n🔍 Consultando eventos de estabilidad...');
+        logger.info(`   Organization: ${organizationId}`);
+        logger.info(`   Vehicle: ${vehicleId}`);
+        logger.info(`   Date: ${dateFrom.toISOString()} - ${dateTo.toISOString()}\n`);
 
         // Obtener sesiones
         const sessions = await prisma.session.findMany({
@@ -55,14 +56,14 @@ async function checkStabilityEventsSI() {
             }
         });
 
-        console.log(`📊 Sesiones encontradas: ${sessions.length}`);
+        logger.info(`📊 Sesiones encontradas: ${sessions.length}`);
         if (sessions.length === 0) {
-            console.log('⚠️ No se encontraron sesiones');
+            logger.info('⚠️ No se encontraron sesiones');
             return;
         }
 
         const sessionIds = sessions.map(s => s.id);
-        console.log(`   Session IDs: ${sessionIds.join(', ')}\n`);
+        logger.info(`   Session IDs: ${sessionIds.join(', ')}\n`);
 
         // Obtener eventos
         const events = await prisma.$queryRaw`
@@ -85,7 +86,7 @@ async function checkStabilityEventsSI() {
             LIMIT 100
         `;
 
-        console.log(`📊 Eventos encontrados: ${events.length}\n`);
+        logger.info(`📊 Eventos encontrados: ${events.length}\n`);
 
         // Analizar eventos
         let criticalCount = 0;
@@ -149,33 +150,33 @@ async function checkStabilityEventsSI() {
         }
 
         // Mostrar resumen
-        console.log('📊 RESUMEN DE CLASIFICACIÓN:');
-        console.log(`   Total: ${events.length}`);
-        console.log(`   🔴 Críticos (SI < 0.20): ${criticalCount}`);
-        console.log(`   🟠 Moderados (0.20 ≤ SI < 0.35): ${moderateCount}`);
-        console.log(`   🟡 Leves (0.35 ≤ SI < 0.50): ${lightCount}`);
-        console.log(`   ⏭️  Saltados: ${skippedCount}\n`);
+        logger.info('📊 RESUMEN DE CLASIFICACIÓN:');
+        logger.info(`   Total: ${events.length}`);
+        logger.info(`   🔴 Críticos (SI < 0.20): ${criticalCount}`);
+        logger.info(`   🟠 Moderados (0.20 ≤ SI < 0.35): ${moderateCount}`);
+        logger.info(`   🟡 Leves (0.35 ≤ SI < 0.50): ${lightCount}`);
+        logger.info(`   ⏭️  Saltados: ${skippedCount}\n`);
 
         // Mostrar ejemplos de eventos críticos
         if (criticalEvents.length > 0) {
-            console.log('🔴 EVENTOS CRÍTICOS (primeros 10):');
+            logger.info('🔴 EVENTOS CRÍTICOS (primeros 10):');
             criticalEvents.slice(0, 10).forEach((e, i) => {
-                console.log(`   ${i + 1}. ID: ${e.id}`);
-                console.log(`      Raw SI: ${e.rawSi}, Normalized: ${e.normalizedSi}`);
-                console.log(`      SI direct: ${e.si_direct}, SI valores: ${e.si_valores}`);
+                logger.info(`   ${i + 1}. ID: ${e.id}`);
+                logger.info(`      Raw SI: ${e.rawSi}, Normalized: ${e.normalizedSi}`);
+                logger.info(`      SI direct: ${e.si_direct}, SI valores: ${e.si_valores}`);
             });
-            console.log('');
+            logger.info('');
         } else {
-            console.log('⚠️ NO HAY EVENTOS CRÍTICOS - Esto es el problema!\n');
+            logger.info('⚠️ NO HAY EVENTOS CRÍTICOS - Esto es el problema!\n');
         }
 
         // Mostrar ejemplos de eventos moderados
         if (moderateEvents.length > 0) {
-            console.log('🟠 EVENTOS MODERADOS (primeros 5):');
+            logger.info('🟠 EVENTOS MODERADOS (primeros 5):');
             moderateEvents.slice(0, 5).forEach((e, i) => {
-                console.log(`   ${i + 1}. Raw SI: ${e.rawSi}, Normalized: ${e.normalizedSi}`);
+                logger.info(`   ${i + 1}. Raw SI: ${e.rawSi}, Normalized: ${e.normalizedSi}`);
             });
-            console.log('');
+            logger.info('');
         }
 
         // Verificar si hay eventos con SI raw < 0.20 que no se están clasificando como críticos
@@ -187,16 +188,16 @@ async function checkStabilityEventsSI() {
         });
 
         if (eventsWithLowRawSi.length > 0) {
-            console.log('🚨 PROBLEMA DETECTADO: Eventos con SI raw < 0.20 que NO se clasifican como críticos:');
+            logger.info('🚨 PROBLEMA DETECTADO: Eventos con SI raw < 0.20 que NO se clasifican como críticos:');
             eventsWithLowRawSi.slice(0, 5).forEach((e, i) => {
-                console.log(`   ${i + 1}. ID: ${e.id}`);
-                console.log(`      Raw SI: ${e.raw_si}, Normalized: ${normalizeSI(e.raw_si)}`);
-                console.log(`      SI direct: ${e.si_direct}, SI valores: ${e.si_valores}`);
+                logger.info(`   ${i + 1}. ID: ${e.id}`);
+                logger.info(`      Raw SI: ${e.raw_si}, Normalized: ${normalizeSI(e.raw_si)}`);
+                logger.info(`      SI direct: ${e.si_direct}, SI valores: ${e.si_valores}`);
             });
         }
 
     } catch (error) {
-        console.error('❌ Error:', error);
+        logger.error('❌ Error:', error);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -205,10 +206,10 @@ async function checkStabilityEventsSI() {
 
 checkStabilityEventsSI()
     .then(() => {
-        console.log('\n✅ Verificación completada\n');
+        logger.info('\n✅ Verificación completada\n');
         process.exit(0);
     })
     .catch((error) => {
-        console.error('\n❌ Error en verificación:', error);
+        logger.error('\n❌ Error en verificación:', error);
         process.exit(1);
     });

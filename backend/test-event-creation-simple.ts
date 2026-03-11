@@ -1,8 +1,10 @@
+const { logger } = require('./scripts/utils/logger');
+
 import { GestorDeEventoService } from './src/services/GestorDeEventoService';
 
 async function testEventCreation() {
     try {
-        console.log('🚀 Iniciando prueba de creación de eventos...');
+        logger.info('🚀 Iniciando prueba de creación de eventos...');
 
         const service = new GestorDeEventoService();
 
@@ -23,14 +25,14 @@ async function testEventCreation() {
             createdById: 'test-user-123'
         };
 
-        console.log('📤 Datos de prueba:', JSON.stringify(testData, null, 2));
+        logger.info('📤 Datos de prueba:', JSON.stringify(testData, null, 2));
 
         const result = await service.crearEvento(testData);
 
-        console.log('✅ Evento creado exitosamente:', JSON.stringify(result, null, 2));
+        logger.info('✅ Evento creado exitosamente:', JSON.stringify(result, null, 2));
     } catch (error) {
-        console.error('❌ Error creando evento:', error);
-        console.error('Stack:', error.stack);
+        logger.error('❌ Error creando evento:', error);
+        logger.error('Stack:', error.stack);
     }
 }
 
