@@ -964,42 +964,6 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         );
     }
 
-    if (violations.length === 0) {
-        const hasFilters = vehicleIds && vehicleIds.length > 0 && (startDate || endDate);
-        const emptyMsg = !hasFilters
-            ? 'Selecciona al menos un vehículo y un rango de fechas para ver excesos de velocidad.'
-            : 'No hay excesos de velocidad para los filtros seleccionados. Prueba otro rango de fechas o vehículos.';
-        if (tvWallMode) {
-            return (
-                <div className="flex h-full w-full items-center justify-center bg-slate-900 text-slate-400">
-                    {!hasFilters ? 'Selecciona vehículo y fechas para ver excesos de velocidad' : 'No hay excesos de velocidad para mostrar'}
-                </div>
-            );
-        }
-        return (
-            <div className="min-h-0 bg-slate-50 p-3">
-                <div className="mb-2">
-                    <SelectedFiltersBar
-                        emptyStateMessage={emptyMsg}
-                    />
-                </div>
-                {hasFilters && (
-                    <EmptyStateWithClearCache
-                        onClearCacheAndRefetch={async () => {
-                            try {
-                                await apiService.get(SPEED_ENDPOINTS.CLEAR_CACHE);
-                                toast.success('Caché limpiada. Recargando...');
-                                await refetchSpeedData();
-                            } catch (err) {
-                                toast.error(err instanceof Error ? err.message : 'Error al limpiar caché');
-                            }
-                        }}
-                    />
-                )}
-            </div>
-        );
-    }
-
     if (tvWallMode) {
         return (
             <div className="h-full w-full" data-tour="velocidad-mapa">
@@ -1038,12 +1002,36 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         );
     }
 
+    const hasFilters = vehicleIds && vehicleIds.length > 0 && (startDate || endDate);
+    const emptyMsg = violations.length === 0
+        ? (!hasFilters
+            ? 'Selecciona al menos un vehículo y un rango de fechas para ver excesos de velocidad.'
+            : 'No hay excesos de velocidad para los filtros seleccionados. Prueba otro rango de fechas o vehículos.')
+        : undefined;
+
     return (
         <div className="min-h-0 bg-slate-50 p-3">
             {/* Barra de vehículos y filtros seleccionados */}
             <div className="mb-2">
-                <SelectedFiltersBar />
+                <SelectedFiltersBar emptyStateMessage={emptyMsg} />
             </div>
+
+            {/* Alerta para limpiar caché cuando no hay datos pero sí filtros (igual que antes) */}
+            {violations.length === 0 && hasFilters && (
+                <div className="mb-2">
+                    <EmptyStateWithClearCache
+                        onClearCacheAndRefetch={async () => {
+                            try {
+                                await apiService.get(SPEED_ENDPOINTS.CLEAR_CACHE);
+                                toast.success('Caché limpiada. Recargando...');
+                                await refetchSpeedData();
+                            } catch (err) {
+                                toast.error(err instanceof Error ? err.message : 'Error al limpiar caché');
+                            }
+                        }}
+                    />
+                </div>
+            )}
 
             {/* Filtros (mismo lenguaje visual que Panel de Control y Puntos Negros) */}
             <div className="rounded-lg border border-slate-100 bg-white p-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] mb-2" data-tour="velocidad-filters">
@@ -1305,12 +1293,19 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                         </div>
 
                         {criticalZones.length === 0 ? (
-                            <div className="rounded-lg border border-slate-100 bg-white p-6 shadow-[0_1px_3px_rgba(0,0,0,0.06)] mx-2 text-center">
-                                <ExclamationTriangleIcon className="h-10 w-10 text-slate-400 mx-auto mb-3" />
-                                <p className="font-semibold text-slate-700 text-sm">Sin tramos críticos</p>
-                                <p className="text-slate-500 text-xs mt-1">
-                                    {violations.length > 0 ? `${violations.length} exceso(s) sin clusters con los filtros actuales.` : 'Ajusta los filtros para ver resultados.'}
-                                </p>
+                            <div className="text-center py-8 text-slate-500">
+                                {violations.length > 0 ? (
+                                    <p className="text-sm">
+                                        {violations.length} exceso{violations.length !== 1 ? 's' : ''} sin clusters con los filtros actuales. Ajusta los filtros para ver más resultados.
+                                    </p>
+                                ) : (
+                                    <div className="text-sm">
+                                        <p>No hay excesos de velocidad para mostrar</p>
+                                        {(!startDate || !endDate) && (
+                                            <p className="text-xs mt-1 text-amber-600">⚠️ Selecciona un rango de fechas</p>
+                                        )}
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <div style={{ flex: '1 1 auto', minHeight: 0 }}>

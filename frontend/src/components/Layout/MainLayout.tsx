@@ -126,9 +126,9 @@ export const MainLayout: React.FC = () => {
                         position: 'sticky',
                         top: 0,
                         left: 0,
-                        right: 0,
-                        width: '100%',
                         zIndex: 999,
+                        width: 'fit-content',
+                        maxWidth: '100%',
                         flexShrink: 0,
                         height: 'fit-content',
                         backgroundColor: '#ffffff',
@@ -138,9 +138,8 @@ export const MainLayout: React.FC = () => {
                         margin: 0
                     }}
                 >
-                    <Box sx={{ display: 'flex', alignItems: 'center', px: 0, py: 0, gap: 0, width: '100%', flexShrink: 0, padding: 0, margin: 0, minHeight: 0 }}>
-                        <Box sx={{ flex: 1, minWidth: 0, minHeight: 0, padding: 0, margin: 0 }}>
-                            <GlobalFiltersBar
+                    <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'flex-start', px: 0, py: 0, gap: 0, width: 'fit-content', maxWidth: '100%', flexShrink: 0, padding: 0, margin: 0, minHeight: 0 }}>
+                        <GlobalFiltersBar
                                 hideVehicles={false}
                                 hideVehiclesInfo={location.pathname === '/dashboard/sesiones' ||
                                     location.pathname === '/formacion/visor-operativo' ||
@@ -152,7 +151,6 @@ export const MainLayout: React.FC = () => {
                                     location.pathname === '/formacion/visor-operativo' ||
                                     location.pathname === '/formacion/visor'}
                             />
-                        </Box>
                     </Box>
                 </Box>
                 )}
