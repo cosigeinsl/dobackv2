@@ -264,7 +264,7 @@ div[class*=MuiGrid-root][class*="MuiGrid-grid-md-8"] {
 
 /* Layout Containers - densidad 8px */
 .MuiContainer-root,
-.MuiBox-root:not(.timeline-compact-box):not(.filter-bar-section),
+.MuiBox-root:not(.timeline-compact-box):not(.filter-bar-section):not(.global-filters-bar),
 .MuiPaper-root,
 .MuiCard-root,
 .MuiCardContent-root {

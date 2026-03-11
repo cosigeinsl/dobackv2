@@ -81,14 +81,12 @@ html.training-no-scroll {
     margin-bottom: 0 !important;
 }
 
-/* Barra de filtros global - compacta, sin espacio inferior */
+/* Barra de filtros global - compacta, solo ancho del contenido */
 .filter-bar-section {
     background: #ffffff !important;
     background-color: #ffffff !important;
-    width: 100% !important;
-    max-width: none !important;
-    left: 0 !important;
-    right: 0 !important;
+    width: fit-content !important;
+    max-width: 100% !important;
     margin: 0 !important;
     margin-bottom: 0 !important;
     padding: 0 !important;
@@ -102,12 +100,26 @@ html.training-no-scroll {
     background: #ffffff !important;
     background-color: #ffffff !important;
     margin: 0 !important;
-    padding: 0 2px !important;
-    padding-bottom: 0 !important;
-    width: 100% !important;
-    max-width: none !important;
+    padding: 4px 8px !important;
+    padding-bottom: 4px !important;
+    width: fit-content !important;
+    max-width: 100% !important;
     min-height: 26px !important;
     height: fit-content !important;
+}
+
+/* Eliminar espacio entre barra de filtros y contenido de la página */
+.main-content > .filter-bar-section + *,
+.main-content > .filter-bar-section ~ * {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
+}
+
+/* Dashboard y páginas filtradas: sin espacio superior */
+.main-content .filtered-page-content,
+.main-content .filtered-page-content > * {
+    padding-top: 0 !important;
+    margin-top: 0 !important;
 }
 
 /* .filters-container - DEPRECADO: La barra ahora está en MainLayout */

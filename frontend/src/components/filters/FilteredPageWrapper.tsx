@@ -15,7 +15,7 @@ const FilteredPageWrapper: React.FC<FilteredPageWrapperProps> = ({
     showFilters: _showFilters = true // Mantenido para compatibilidad pero no se usa
 }) => {
     return (
-        <div className="relative w-full" style={{ minHeight: 'auto', height: 'auto', margin: 0, padding: 0, backgroundColor: '#ffffff', position: 'relative' }}>
+        <div className="filtered-page-content relative w-full" style={{ minHeight: 'auto', height: 'auto', margin: 0, padding: 0, backgroundColor: '#ffffff', position: 'relative' }}>
             {/* Contenido de la página */}
             <div
                 className="w-full"

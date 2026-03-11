@@ -348,7 +348,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                 aria-label="Controles de filtros"
                 data-tour="filters-bar"
                 sx={{
-                    width: '100%',
+                    width: 'fit-content',
+                    maxWidth: '100%',
                     minHeight: '26px',
                     height: 'fit-content',
                     background: '#ffffff',
@@ -356,17 +357,16 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     borderBottom: 'none',
                     boxShadow: 'none',
                     display: 'flex',
-                    flexDirection: { xs: 'column', md: 'row' },
-                    alignItems: { xs: 'stretch', md: 'center' },
-                    justifyContent: 'space-between',
-                    padding: '0 2px',
-                    paddingBottom: 0,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'flex-start',
+                    padding: '4px 8px',
+                    paddingBottom: 4,
                     boxSizing: 'border-box',
-                    gap: '1px',
-                    flexWrap: { xs: 'wrap', md: 'nowrap' },
-                    overflowX: { xs: 'visible', md: 'auto' },
-                    overflowY: { xs: 'visible', md: 'hidden' },
-                    margin: 0,
+                    gap: '6px',
+                    flexWrap: 'wrap',
+                    overflowX: 'visible',
+                    overflowY: 'visible',
                     '& .MuiFormControl-root': {
                         margin: 0,
                         padding: 0
@@ -379,8 +379,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                         display: 'flex',
                         alignItems: 'center',
                         gap: '4px',
-                        flexShrink: 0,
-                        width: { xs: '100%', md: 'auto' }
+                        flexShrink: 0
                     }}>
                         <FormControl
                             size="small"
@@ -490,16 +489,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     </Box>
                 )}
 
-                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) - anchos y estilos unificados */}
+                {/* ✅ GRUPO 2: Filtros principales (Parque, Vehículos, Fechas) - se reordena al redimensionar */}
                 <Box sx={{
                     display: 'flex',
                     alignItems: 'center',
-                    gap: '8px',
+                    gap: '6px',
                     flexShrink: 1,
-                    flex: 1,
                     minWidth: 0,
-                    flexWrap: { xs: 'wrap', md: 'nowrap' },
-                    width: { xs: '100%', md: 'auto' }
+                    flexWrap: 'wrap'
                 }}>
                     {/* Autocomplete Parque - ancho fijo, mismo estilo que vehículos */}
                     {!hideParks && (
@@ -511,8 +508,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                             onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
                             size="small"
                             sx={{
-                                minWidth: { xs: '100%', md: '180px' },
-                                width: { xs: '100%', md: '180px' },
+                                minWidth: { xs: '100%', sm: '160px', md: '180px' },
                                 flexShrink: 0,
                                 ...commonInputStyles,
                                 '& .MuiOutlinedInput-root': {
@@ -553,7 +549,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     {!hideVehicles && (
                         <FormControl
                             size="small"
-                            sx={{ minWidth: { xs: '100%', md: '220px' }, flexShrink: 0 }}
+                            sx={{ minWidth: { xs: '100%', sm: '180px', md: '220px' }, flexShrink: 0 }}
                         >
                             <Autocomplete
                                 className="global-filters-vehicles-autocomplete"
@@ -586,8 +582,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 disableClearable
                                 size="small"
                                 sx={{
-                                    minWidth: { xs: '100%', md: '220px' },
-                                    width: { xs: '100%', md: '220px' },
+                                    minWidth: { xs: '100%', sm: '180px', md: '220px' },
                                     flexShrink: 0,
                                     ...commonInputStyles,
                                     '& .MuiOutlinedInput-root': {
@@ -675,7 +670,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 size: 'small',
                                 sx: {
                                     ...commonInputStyles,
-                                    minWidth: { xs: 'calc(50% - 4px)', md: '118px' },
+                                    minWidth: { xs: 'calc(50% - 4px)', sm: '110px', md: '118px' },
                                     flexShrink: 0
                                 }
                             },
@@ -731,7 +726,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     size: 'small',
                                     sx: {
                                         ...commonInputStyles,
-                                        minWidth: { xs: 'calc(50% - 4px)', md: '118px' },
+                                        minWidth: { xs: 'calc(50% - 4px)', sm: '110px', md: '118px' },
                                         flexShrink: 0
                                     }
                                 },
@@ -770,15 +765,14 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     )}
                 </Box>
 
-                {/* ✅ GRUPO 3: Acciones (TV Wall, Vista Básica/Avanzada, Limpiar, PDF) - tamaños uniformes */}
+                {/* ✅ GRUPO 3: Acciones (TV Wall, Vista Básica/Avanzada, Limpiar, PDF) - siempre a la derecha */}
                 {(!hidePDFButton || showVistaToggle) && (
                     <Box sx={{
                         display: 'flex',
                         gap: '4px',
                         alignItems: 'center',
                         flexShrink: 0,
-                        flexWrap: { xs: 'wrap', md: 'nowrap' },
-                        width: { xs: '100%', md: 'auto' }
+                        marginLeft: 'auto'
                     }}>
                         {/* Botón Vista Básica/Avanzada */}
                         {showVistaToggle && (
@@ -853,11 +847,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 </Button>
                             </Tooltip>
                         )}
-                        {/* Botón Limpiar todo */}
+                        {/* Botón Limpiar todo - solo icono */}
                         {!hidePDFButton && (
-                            <Tooltip title="Borrar vehículos y fechas seleccionados">
-                                <Button
-                                    variant="outlined"
+                            <Tooltip title="Limpiar todo">
+                                <IconButton
                                     size="small"
                                     onClick={(e) => {
                                         e.preventDefault();
@@ -868,49 +861,44 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                             dateRange: { start: '', end: '' }
                                         });
                                     }}
-                                    startIcon={<DeleteIcon sx={{ fontSize: '1rem' }} />}
                                     sx={{
-                                        ...commonButtonStyles,
-                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                        minWidth: isVisorBar ? 'auto' : undefined,
-                                        px: isVisorBar ? 1 : 2,
-                                        borderColor: '#ef4444',
+                                        width: 36,
+                                        height: 36,
+                                        border: '1px solid #ef4444',
                                         color: '#ef4444',
                                         '&:hover': { borderColor: '#dc2626', backgroundColor: '#fef2f2' }
                                     }}
                                 >
-                                    Limpiar todo
-                                </Button>
+                                    <DeleteIcon sx={{ fontSize: '1.25rem' }} />
+                                </IconButton>
                             </Tooltip>
                         )}
-                        {/* Botón PDF */}
+                        {/* Botón PDF - solo icono */}
                         {!hidePDFButton && (
-                            <Tooltip title="Exportar reporte en PDF">
-                                <Button
-                                    data-tour="export-button"
-                                    variant="outlined"
-                                    size="small"
-                                    onClick={(e) => {
-                                        e.preventDefault();
-                                        e.stopPropagation();
-                                        logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
-                                        setShowAdvancedExportModal(true);
-                                    }}
-                                    disabled={isExporting}
-                                    startIcon={<PdfIcon sx={{ fontSize: '1rem' }} />}
-                                    sx={{
-                                        ...commonButtonStyles,
-                                        fontSize: isVisorBar ? '0.7rem' : '0.75rem',
-                                        minWidth: isVisorBar ? 'auto' : '48px',
-                                        px: isVisorBar ? 1 : 1.5,
-                                        borderColor: '#3b82f6',
-                                        color: '#3b82f6',
-                                        '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
-                                        '&:disabled': { opacity: 0.5 }
-                                    }}
-                                >
-                                    {isExporting ? '...' : 'PDF'}
-                                </Button>
+                            <Tooltip title={isExporting ? 'Exportando...' : 'Exportar PDF'}>
+                                <span>
+                                    <IconButton
+                                        data-tour="export-button"
+                                        size="small"
+                                        onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            logger.info('🔵 Botón PDF clickeado, abriendo modal de exportación');
+                                            setShowAdvancedExportModal(true);
+                                        }}
+                                        disabled={isExporting}
+                                        sx={{
+                                            width: 36,
+                                            height: 36,
+                                            border: '1px solid #3b82f6',
+                                            color: '#3b82f6',
+                                            '&:hover': { borderColor: '#2563eb', backgroundColor: '#eff6ff' },
+                                            '&:disabled': { opacity: 0.5 }
+                                        }}
+                                    >
+                                        <PdfIcon sx={{ fontSize: '1.25rem' }} />
+                                    </IconButton>
+                                </span>
                             </Tooltip>
                         )}
 

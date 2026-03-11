@@ -934,7 +934,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
                 return (
                     <div
-                        className={`${PANEL_UI.barBorder} ${PANEL_UI.barRadius} ${PANEL_UI.barBg} ${PANEL_UI.barShadow} mx-1 mt-0.5 flex flex-wrap items-center py-0 px-1.5 gap-x-3 gap-y-0 text-xs leading-normal`}
+                        className={`${PANEL_UI.barBorder} ${PANEL_UI.barRadius} ${PANEL_UI.barBg} ${PANEL_UI.barShadow} mx-1 mt-0 flex flex-wrap items-center py-0 px-1.5 gap-x-3 gap-y-0 text-xs leading-normal`}
                     >
                         {/* Vehículos */}
                         {vehicleCount > 0 && (
