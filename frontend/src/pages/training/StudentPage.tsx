@@ -14,6 +14,8 @@ import Typography from '@mui/material/Typography';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import PlayCircleIcon from '@mui/icons-material/PlayCircle';
 import ScheduleIcon from '@mui/icons-material/Schedule';
+import ErrorIcon from '@mui/icons-material/Error';
+import BlockIcon from '@mui/icons-material/Block';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../../config/api';
@@ -276,9 +278,9 @@ export const StudentPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
+            <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', px: 1, py: 0.5 }}>
             {fetchError ? (
-                <Typography variant="body2" color="error" sx={{ mb: 1.5 }}>
+                <Typography variant="body2" color="error" sx={{ mb: 0.5, flexShrink: 0 }}>
                     {fetchError}
                 </Typography>
             ) : null}
@@ -298,40 +300,46 @@ export const StudentPage: React.FC = () => {
                 </Typography>
             ) : null}
             {hasRunning ? (
-                <Typography variant="body2" color="primary.main" sx={{ mb: 1, fontWeight: 500 }}>
+                <Typography variant="body2" color="primary.main" sx={{ mb: 0.5, fontWeight: 500, flexShrink: 0 }}>
                     Ruta en curso — finaliza antes de iniciar otra
                 </Typography>
             ) : null}
             <Box
                 sx={{
+                    flex: 1,
+                    minHeight: 0,
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(2, 1fr)',
-                    gap: 1.5,
-                    '@media (min-width: 480px)': { gridTemplateColumns: 'repeat(3, 1fr)' },
-                    '@media (min-width: 768px)': { gridTemplateColumns: 'repeat(4, 1fr)' },
-                    '@media (min-width: 1024px)': { gridTemplateColumns: 'repeat(5, 1fr)' },
-                    '@media (min-width: 1280px)': { gridTemplateColumns: 'repeat(6, 1fr)' },
+                    gridTemplateColumns: 'repeat(5, 1fr)',
+                    gridAutoRows: 'minmax(32px, 1fr)',
+                    gap: 0.5,
+                    width: '100%',
                 }}
             >
                 {routes.map((r) => {
-                    const statusColor =
-                        r.status === 'DONE' ? 'success.main' :
-                        r.status === 'RUNNING' ? 'warning.main' :
-                        'grey.600';
-                    const statusBg =
-                        r.status === 'DONE' ? 'success.50' :
-                        r.status === 'RUNNING' ? 'warning.50' :
-                        'grey.100';
+                    const statusConfig =
+                        r.status === 'DONE'
+                            ? { bg: '#81c784', border: '#2e7d32' }
+                            : r.status === 'PENDING'
+                            ? { bg: '#bdbdbd', border: '#424242' }
+                            : r.status === 'RUNNING'
+                            ? { bg: '#ffb74d', border: '#e65100' }
+                            : r.status === 'FINISHED'
+                            ? { bg: '#4fc3f7', border: '#0277bd' }
+                            : r.status === 'ERROR'
+                            ? { bg: '#e57373', border: '#c62828' }
+                            : { bg: '#9e9e9e', border: '#616161' };
                     return (
                         <Card
                             key={r.id}
+                            className="training-route-card"
                             sx={{
-                                minHeight: 72,
+                                '--route-card-bg': statusConfig.bg,
+                                minHeight: 0,
+                                height: '100%',
                                 cursor: r.status === 'PENDING' && !hasRunning ? 'pointer' : 'default',
-                                opacity: r.status === 'PENDING' && !hasRunning ? 1 : 0.92,
+                                opacity: r.status === 'PENDING' && !hasRunning ? 1 : 0.95,
                                 borderLeft: 4,
-                                borderColor: statusColor,
-                                bgcolor: statusBg,
+                                borderColor: statusConfig.border,
                                 ...designTokens.card,
                                 borderRadius: 0,
                                 '&:hover': r.status === 'PENDING' && !hasRunning
@@ -342,36 +350,51 @@ export const StudentPage: React.FC = () => {
                                 r.status === 'PENDING' && !hasRunning && !startingRouteId && handleStart(r.id, r.code, r.routeUrl)
                             }
                         >
-                            <CardContent sx={{ textAlign: 'center', py: 1, px: 1.5, '&:last-child': { pb: 1 } }}>
-                                <Typography variant="subtitle1" fontWeight="bold">
+                            <CardContent sx={{ textAlign: 'center', py: 0.25, px: 0.5, '&:last-child': { pb: 0.25 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', boxSizing: 'border-box', bgcolor: 'transparent' }}>
+                                <Typography variant="body2" fontWeight="bold" sx={{ fontSize: '0.75rem' }}>
                                     {r.code}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary" display="block">
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ fontSize: '0.6rem', lineHeight: 1.1 }}>
                                     {r.name}
                                 </Typography>
-                                <Box sx={{ mt: 0.5, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.5 }}>
+                                <Box sx={{ mt: 0.25, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.25 }}>
                                     {r.status === 'DONE' && (
                                         <>
-                                            <CheckCircleIcon sx={{ color: 'success.main', fontSize: 20 }} />
-                                            <Typography variant="caption" color="success.main">Completado</Typography>
+                                            <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#1b5e20' }}>Completado</Typography>
                                         </>
                                     )}
                                     {r.status === 'PENDING' && (
                                         <>
-                                            <ScheduleIcon sx={{ color: 'grey.600', fontSize: 20 }} />
-                                            <Typography variant="caption" color="text.secondary">
+                                            <ScheduleIcon sx={{ color: '#424242', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#424242' }}>
                                                 {startingRouteId === r.id ? 'Iniciando...' : 'Pendiente'}
                                             </Typography>
                                         </>
                                     )}
                                     {r.status === 'RUNNING' && (
                                         <>
-                                            <PlayCircleIcon sx={{ color: 'warning.main', fontSize: 20 }} />
-                                            <Typography variant="caption" color="warning.dark">En curso</Typography>
+                                            <PlayCircleIcon sx={{ color: '#e65100', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#bf360c' }}>En curso</Typography>
                                         </>
                                     )}
-                                    {['FINISHED', 'ERROR', 'INVALIDATED'].includes(r.status) && (
-                                        <Typography variant="caption" color="text.secondary">{r.status}</Typography>
+                                    {r.status === 'FINISHED' && (
+                                        <>
+                                            <CheckCircleIcon sx={{ color: '#0277bd', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#01579b' }}>Finalizada</Typography>
+                                        </>
+                                    )}
+                                    {r.status === 'ERROR' && (
+                                        <>
+                                            <ErrorIcon sx={{ color: '#c62828', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#b71c1c' }}>Error</Typography>
+                                        </>
+                                    )}
+                                    {r.status === 'INVALIDATED' && (
+                                        <>
+                                            <BlockIcon sx={{ color: '#616161', fontSize: 14 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#424242' }}>Anulada</Typography>
+                                        </>
                                     )}
                                 </Box>
                             </CardContent>
