@@ -772,13 +772,24 @@ export class PDFExportService {
         let speedModeradoSeconds = 0;
         let speedGraveSeconds = 0;
         for (const v of vehicles) {
-            drivingTotalSeconds += v.drivingTimeSeconds ?? 0;
-            stabilityLeves += v.stability?.leves ?? 0;
-            stabilityModeradas += v.stability?.moderadas ?? 0;
-            stabilityGraves += v.stability?.graves ?? 0;
-            speedLeveSeconds += v.speedLeveSeconds ?? 0;
-            speedModeradoSeconds += v.speedModeradoSeconds ?? 0;
-            speedGraveSeconds += v.speedGraveSeconds ?? 0;
+            drivingTotalSeconds += Number(v.drivingTimeSeconds) || 0;
+            stabilityLeves += Number(v.stability?.leves) || 0;
+            stabilityModeradas += Number(v.stability?.moderadas) || 0;
+            stabilityGraves += Number(v.stability?.graves) || 0;
+            // Velocidad: usar top-level; si son 0 pero hay speedByRoadType, sumar desde ahí (fallback por inconsistencia)
+            let leve = Number(v.speedLeveSeconds) || 0;
+            let moderado = Number(v.speedModeradoSeconds) || 0;
+            let grave = Number(v.speedGraveSeconds) || 0;
+            if (leve === 0 && moderado === 0 && grave === 0 && Array.isArray(v.speedByRoadType) && v.speedByRoadType.length > 0) {
+                for (const row of v.speedByRoadType) {
+                    leve += Number(row.leveSeconds) || 0;
+                    moderado += Number(row.moderadoSeconds) || 0;
+                    grave += Number(row.graveSeconds) || 0;
+                }
+            }
+            speedLeveSeconds += leve;
+            speedModeradoSeconds += moderado;
+            speedGraveSeconds += grave;
         }
         return {
             drivingTotalSeconds,
