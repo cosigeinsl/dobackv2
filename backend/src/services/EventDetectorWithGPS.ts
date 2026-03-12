@@ -314,6 +314,8 @@ const DEFAULT_SI_THRESHOLD = 0.50;
 const DEFAULT_END_GAP_MS = 700;
 const DEFAULT_MAX_EPISODE_MS = 30000; // 30s por defecto
 const DETECTOR_VERSION = 'EDWGPS_v2.0';
+/** Ventana para priorizar con GPS: no guardar evento sin GPS si hay uno con GPS en ±30s */
+const OVERLAP_PRIORITIZE_GPS_MS = 30 * 1000;
 
 /**
  * Interfaz para representar un episodio de inestabilidad
@@ -469,7 +471,7 @@ function buildEpisodes(measurements: any[], lensConfig: any): Episode[] {
  * EPISODIOS (Event-Based):
  * - Se abre cuando SI < 0.50
  * - Se cierra cuando SI ≥ 0.50 durante 700ms (END_GAP_MS)
- * - Máximo 10s de duración (MAX_EPISODE_MS)
+ * - Máximo 30s de duración (MAX_EPISODE_MS)
  * - Un evento por episodio con múltiples tipos canónicos
  * - Timestamp = inicio del episodio (episodeStartTs)
  */
@@ -1193,6 +1195,21 @@ export class EventDetectorWithGPS {
                     null,
                     null
                 );
+
+                // ✅ OPCIÓN A: Priorizar con GPS — no guardar evento sin GPS si ya existe uno con GPS en ±30s
+                const tsEvento = episodio.startTs.getTime();
+                const tieneEventoConGPSCercano = eventos.some(
+                    (e) =>
+                        e.lat != null &&
+                        e.lon != null &&
+                        Math.abs((e.timestamp?.getTime() ?? 0) - tsEvento) <= OVERLAP_PRIORITIZE_GPS_MS
+                );
+                if (tieneEventoConGPSCercano) {
+                    logger.debug(
+                        `[PRIORIZAR GPS] Omitiendo evento sin GPS (${episodio.startTs.toISOString()}) — ya existe evento con coordenadas en ±30s`
+                    );
+                    continue; // Omitir evento sin GPS: ya hay uno con coordenadas en ventana
+                }
 
                 // Crear evento sin GPS (lat/lon/speed = null)
                 eventos.push({
