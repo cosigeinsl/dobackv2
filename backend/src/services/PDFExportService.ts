@@ -776,9 +776,20 @@ export class PDFExportService {
             stabilityLeves += v.stability?.leves ?? 0;
             stabilityModeradas += v.stability?.moderadas ?? 0;
             stabilityGraves += v.stability?.graves ?? 0;
-            speedLeveSeconds += v.speedLeveSeconds ?? 0;
-            speedModeradoSeconds += v.speedModeradoSeconds ?? 0;
-            speedGraveSeconds += v.speedGraveSeconds ?? 0;
+            // Velocidad: priorizar top-level; si 0 pero hay speedByRoadType, sumar desde ahí (evita resumen a 0 cuando individual sí tiene datos)
+            let leve = Number(v.speedLeveSeconds) || 0;
+            let moderado = Number(v.speedModeradoSeconds) || 0;
+            let grave = Number(v.speedGraveSeconds) || 0;
+            if (leve === 0 && moderado === 0 && grave === 0 && Array.isArray(v.speedByRoadType) && v.speedByRoadType.length > 0) {
+                for (const row of v.speedByRoadType) {
+                    leve += Number(row.leveSeconds) || 0;
+                    moderado += Number(row.moderadoSeconds) || 0;
+                    grave += Number(row.graveSeconds) || 0;
+                }
+            }
+            speedLeveSeconds += leve;
+            speedModeradoSeconds += moderado;
+            speedGraveSeconds += grave;
         }
         return {
             drivingTotalSeconds,
