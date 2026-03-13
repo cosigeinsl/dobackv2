@@ -36,13 +36,19 @@ export interface ProcessResult {
     errors: string[];
 }
 
+export interface ProcessOptions {
+    skipSpatial?: boolean;
+    minDurationSeconds?: number;
+    minPoints?: number;
+}
+
 /**
  * Procesa violaciones de velocidad con motor avanzado para las sesiones indicadas.
  * Sobrescribe las violaciones básicas existentes.
  */
 export async function processSessionsWithAdvancedViolations(
     sessionIds: string[],
-    options?: { skipSpatial?: boolean }
+    options?: ProcessOptions
 ): Promise<ProcessResult> {
     const result: ProcessResult = {
         totalViolations: 0,
@@ -68,7 +74,9 @@ export async function processSessionsWithAdvancedViolations(
     for (const session of sessions) {
         try {
             const { episodios, noEvidencePoints, valhallaFailed } = await detectarEpisodiosSesion(session.id, undefined, undefined, {
-                skipSpatialFetch: options?.skipSpatial ?? false
+                skipSpatialFetch: options?.skipSpatial ?? false,
+                minDurationSeconds: options?.minDurationSeconds,
+                minPoints: options?.minPoints
             });
 
             if (valhallaFailed && episodios.length === 0 && noEvidencePoints.length === 0) {

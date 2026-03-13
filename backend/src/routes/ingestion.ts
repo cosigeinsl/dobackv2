@@ -21,6 +21,7 @@ import { requireOrg } from '../middleware/requireOrg';
 import { ingestionService } from '../services/IngestionService';
 import { deleteAllVehicleData } from '../services/VehicleDataDeletionService';
 import { logger } from '../utils/logger';
+import { acquireRegenerationLock, releaseRegenerationLock } from '../utils/regenerationLock';
 
 const router = Router();
 
@@ -726,12 +727,27 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
             });
         }
 
-        const { fromDate } = req.body || {};
+        if (!acquireRegenerationLock(orgId)) {
+            return res.status(409).json({
+                success: false,
+                error: 'Ya hay una regeneración en curso para esta organización. Espera a que termine.'
+            });
+        }
+
+        const { fromDate, verbose } = req.body || {};
+
+        let runRegeneration: (orgId: string, opts?: { fromDate?: string; verbose?: boolean }) => Promise<{ success: boolean; steps: Array<{ name: string; success: boolean; error?: string }> }>;
+        try {
+            const mod = await import('../scripts/run-regeneration');
+            runRegeneration = mod.runRegeneration;
+        } catch (err) {
+            releaseRegenerationLock(orgId);
+            throw err;
+        }
 
         // Ejecutar en segundo plano (no bloquear la respuesta)
-        const { runRegeneration } = await import('../scripts/run-regeneration');
         setImmediate(() => {
-            runRegeneration(orgId, { fromDate: fromDate || undefined })
+            runRegeneration(orgId, { fromDate: fromDate || undefined, verbose: Boolean(verbose) })
                 .then((result) => {
                     if (result.success) {
                         logger.info('✅ Regeneración completada', { orgId, steps: result.steps.map((s) => s.name) });
@@ -740,7 +756,10 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
                         logger.error('❌ Regeneración falló', { orgId, failedStep: failedStep?.name, error: failedStep?.error });
                     }
                 })
-                .catch((err) => logger.error('❌ Error en regeneración en segundo plano', { orgId, error: err }));
+                .catch((err) => logger.error('❌ Error en regeneración en segundo plano', { orgId, error: err }))
+                .finally(() => {
+                    releaseRegenerationLock(orgId);
+                });
         });
 
         res.json({
@@ -788,6 +807,13 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
             });
         }
 
+        if (!acquireRegenerationLock(orgId)) {
+            return res.status(409).json({
+                success: false,
+                error: 'Ya hay una regeneración en curso para esta organización. Espera a que termine.'
+            });
+        }
+
         setImmediate(async () => {
             try {
                 const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
@@ -818,6 +844,8 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
                 });
             } catch (err: any) {
                 logger.error('❌ Error en regeneración de eventos', { orgId, error: err?.message });
+            } finally {
+                releaseRegenerationLock(orgId);
             }
         });
 

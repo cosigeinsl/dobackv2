@@ -205,6 +205,7 @@ const IngestionDashboard: React.FC = () => {
     const [deleteVehicleConfirmOpen, setDeleteVehicleConfirmOpen] = useState(false);
     const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
     const [regenerateFromDate, setRegenerateFromDate] = useState<string>('');
+    const [regenerateVerbose, setRegenerateVerbose] = useState(true);
     const [regenerating, setRegenerating] = useState(false);
     const [regenerateEventsDialogOpen, setRegenerateEventsDialogOpen] = useState(false);
     const [regeneratingEvents, setRegeneratingEvents] = useState(false);
@@ -407,7 +408,8 @@ const IngestionDashboard: React.FC = () => {
     const handleRegenerateAll = async () => {
         try {
             setRegenerating(true);
-            const body = regenerateFromDate ? { fromDate: regenerateFromDate } : {};
+            const body: { fromDate?: string; verbose?: boolean } = regenerateFromDate ? { fromDate: regenerateFromDate } : {};
+            body.verbose = regenerateVerbose;
             const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
                 INGESTION_ENDPOINTS.REGENERATE_ALL,
                 body,
@@ -430,10 +432,11 @@ const IngestionDashboard: React.FC = () => {
             }
         } catch (err: any) {
             logger.error('Error iniciando regeneración', err);
+            const msg = err?.response?.data?.error || err?.message || 'Error al iniciar regeneración.';
             setSnackbar({
                 open: true,
-                message: err?.message || 'Error al iniciar regeneración.',
-                severity: 'error'
+                message: msg,
+                severity: err?.response?.status === 409 ? 'warning' : 'error'
             });
         } finally {
             setRegenerating(false);
@@ -464,10 +467,11 @@ const IngestionDashboard: React.FC = () => {
             }
         } catch (err: any) {
             logger.error('Error iniciando regeneración de eventos', err);
+            const msg = err?.response?.data?.error || err?.message || 'Error al iniciar regeneración de eventos.';
             setSnackbar({
                 open: true,
-                message: err?.message || 'Error al iniciar regeneración de eventos.',
-                severity: 'error'
+                message: msg,
+                severity: err?.response?.status === 409 ? 'warning' : 'error'
             });
         } finally {
             setRegeneratingEvents(false);
@@ -2330,6 +2334,17 @@ const IngestionDashboard: React.FC = () => {
                         fullWidth
                         size="small"
                         sx={{ mt: 1 }}
+                    />
+                    <FormControlLabel
+                        control={
+                            <Checkbox
+                                checked={regenerateVerbose}
+                                onChange={(e) => setRegenerateVerbose(e.target.checked)}
+                                color="primary"
+                            />
+                        }
+                        label="Log máximo (verbose): cada sesión, sessionId completo, reporte detallado de errores"
+                        sx={{ mt: 2, display: 'block' }}
                     />
                 </DialogContent>
                 <DialogActions>
