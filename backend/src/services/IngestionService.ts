@@ -15,6 +15,7 @@ import { config } from '../config/env';
 import { getIngestionDataFolder } from '../config/paths';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { isRegenerationInProgress } from '../utils/regenerationLock';
 import { emailService } from './EmailService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { IngestionHistoryService } from './IngestionHistoryService';
@@ -776,14 +777,29 @@ export class IngestionService {
                 hasLimit
             });
 
+            let gruposRaw: Array<[string, Array<{ job: (typeof pendingJobs)[0]; parsed: NonNullable<ReturnType<typeof this.parseFileName>> }>]>;
             if (hasLimit) {
-                // Hay un límite explícito
-                gruposAProcesar = Array.from(groupedJobs.entries()).slice(0, limit);
-                logger.warn(`⚠️⚠️⚠️ LÍMITE APLICADO: Procesando ${gruposAProcesar.length} de ${groupedJobs.size} grupos (límite: ${limit}) ⚠️⚠️⚠️`);
+                gruposRaw = Array.from(groupedJobs.entries()).slice(0, limit);
+                logger.warn(`⚠️⚠️⚠️ LÍMITE APLICADO: ${gruposRaw.length} de ${groupedJobs.size} grupos (límite: ${limit}) ⚠️⚠️⚠️`);
             } else {
-                // NO hay límite - procesar TODOS
-                gruposAProcesar = Array.from(groupedJobs.entries());
-                logger.info(`✅✅✅ SIN LÍMITE: Procesando TODOS los ${gruposAProcesar.length} grupos encontrados ✅✅✅`);
+                gruposRaw = Array.from(groupedJobs.entries());
+                logger.info(`✅✅✅ SIN LÍMITE: ${gruposRaw.length} grupos encontrados ✅✅✅`);
+            }
+
+            // Excluir grupos de orgs con regeneración en curso (evita solapamiento en tablas derivadas)
+            const gruposExcluidosRegeneracion: string[] = [];
+            gruposAProcesar = gruposRaw.filter(([, jobsWithParsed]) => {
+                const orgId = jobsWithParsed[0].job.organizationId;
+                if (isRegenerationInProgress(orgId)) {
+                    gruposExcluidosRegeneracion.push(orgId);
+                    return false;
+                }
+                return true;
+            });
+            if (gruposExcluidosRegeneracion.length > 0) {
+                const orgsUnicas = [...new Set(gruposExcluidosRegeneracion)];
+                logger.info(`⏸️ Omitiendo ${gruposExcluidosRegeneracion.length} grupos: regeneración en curso para org(s) ${orgsUnicas.join(', ')}`);
+                addLog(`⏸️ Grupos omitidos por regeneración activa`, { count: gruposExcluidosRegeneracion.length, orgIds: orgsUnicas });
             }
 
             // ✅ MEJORA: Cachear admin users por organización para evitar queries repetidas

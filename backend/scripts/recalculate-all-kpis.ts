@@ -12,18 +12,37 @@ import { logger } from '../src/utils/logger';
 const prisma = new PrismaClient();
 const kpiService = new AdvancedKPICalculationService(prisma);
 
-// Org ID opcional: process.argv[2] o variable ORG_ID
-const orgIdFilter = process.argv[2] || process.env.ORG_ID;
+// Org ID: process.argv[2] o variable ORG_ID
+// --from-date YYYY-MM-DD: solo recalcular KPIs desde esa fecha (opcional)
+const args = process.argv.slice(2);
+const orgIdFilter = args.find((a) => !a.startsWith('--') && a !== fromDateStr) || process.env.ORG_ID;
+const fromDateIdx = args.indexOf('--from-date');
+const fromDateStr = fromDateIdx >= 0 && args[fromDateIdx + 1] ? args[fromDateIdx + 1] : undefined;
+const fromDate = fromDateStr
+    ? (() => {
+          const d = new Date(fromDateStr + 'T00:00:00.000Z');
+          return isNaN(d.getTime()) ? undefined : d;
+      })()
+    : undefined;
 
 async function recalculateAllKPIs() {
     try {
         logger.info(orgIdFilter
-            ? `🔄 Iniciando recálculo de KPIs para org ${orgIdFilter}...`
+            ? `🔄 Iniciando recálculo de KPIs para org ${orgIdFilter}${fromDate ? ` desde ${fromDateStr}` : ''}...`
             : '🔄 Iniciando recálculo completo de KPIs...');
 
-        // 1. Eliminar KPIs existentes (solo de la org si se especificó)
-        const deleteWhere = orgIdFilter ? { organizationId: orgIdFilter } : {};
-        logger.info(orgIdFilter ? '🗑️ Eliminando KPIs existentes de la organización...' : '🗑️ Eliminando KPIs existentes...');
+        // 1. Eliminar KPIs existentes (solo de la org si se especificó; si fromDate, solo fechas >= fromDate)
+        const deleteWhere: { organizationId?: string; date?: { gte: Date } } = orgIdFilter ? { organizationId: orgIdFilter } : {};
+        if (fromDate) {
+            deleteWhere.date = { gte: fromDate };
+        }
+        logger.info(
+            orgIdFilter
+                ? fromDate
+                    ? `🗑️ Eliminando KPIs existentes de la organización desde ${fromDateStr}...`
+                    : '🗑️ Eliminando KPIs existentes de la organización...'
+                : '🗑️ Eliminando KPIs existentes...'
+        );
         const deletedCount = await prisma.advancedVehicleKPI.deleteMany({ where: deleteWhere });
         logger.info(`✅ Eliminados ${deletedCount.count} KPIs existentes`);
 
@@ -69,12 +88,14 @@ async function recalculateAllKPIs() {
                     continue;
                 }
 
-                // 5. Agrupar sesiones por fecha
+                // 5. Agrupar sesiones por fecha (filtrar por fromDate si aplica)
                 const datesByDay = new Map<string, Date>();
                 for (const session of sessions) {
                     const dateKey = session.startTime.toISOString().split('T')[0];
+                    const sessionDate = new Date(session.startTime);
+                    if (fromDate && sessionDate < fromDate) continue;
                     if (!datesByDay.has(dateKey)) {
-                        datesByDay.set(dateKey, new Date(session.startTime));
+                        datesByDay.set(dateKey, sessionDate);
                     }
                 }
 

@@ -16,6 +16,21 @@ import { logger } from '../utils/logger';
 
 // __dirname en prod = .../backend/dist/src/scripts → ../../.. = backend
 const BACKEND_DIR = path.resolve(__dirname, '../../..');
+
+/** Si REGENERATION_LOG_FILE está definido, se escribe todo el output ahí (ruta relativa a backend/) */
+const REGENERATION_LOG_FILE = process.env.REGENERATION_LOG_FILE;
+
+function appendToRegenerationLog(line: string): void {
+    if (!REGENERATION_LOG_FILE) return;
+    try {
+        const logPath = path.isAbsolute(REGENERATION_LOG_FILE)
+            ? REGENERATION_LOG_FILE
+            : path.join(BACKEND_DIR, REGENERATION_LOG_FILE);
+        const dir = path.dirname(logPath);
+        if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+        fs.appendFileSync(logPath, `${new Date().toISOString()} ${line}\n`, 'utf-8');
+    } catch (_) {}
+}
 const DIST_SCRIPTS = path.join(BACKEND_DIR, 'dist', 'src', 'scripts');
 const DIST_SCRIPTS_ROOT = path.join(BACKEND_DIR, 'dist', 'scripts');
 
@@ -40,7 +55,9 @@ function runNodeScript(
             const lines = s.split(/\r?\n/).filter(Boolean);
             for (const line of lines) {
                 if (line.trim().length > 0) {
-                    (isErr ? logger.warn : logger.info)(`[${description}] ${line}`);
+                    const prefixed = `[${description}] ${line}`;
+                    (isErr ? logger.warn : logger.info)(prefixed);
+                    appendToRegenerationLog(prefixed);
                 }
             }
         };
@@ -74,14 +91,6 @@ function runNodeScript(
     });
 }
 
-const NPM_SCRIPT_MAP: Record<string, string> = {
-    'preflight-org': 'preflight:org',
-    'postcheck-org': 'postcheck:org',
-    'regenerar-datos-sesiones': 'regenerar:datos-sesiones',
-    'regenerar-violaciones-velocidad': 'regenerar:violaciones',
-    'recalculate-all-kpis': 'recalcular:kpis'
-};
-
 function runStep(
     scriptPath: string,
     args: string[],
@@ -96,40 +105,6 @@ function runStep(
         });
     }
     return runNodeScript(absPath, args, description);
-    // Fallback: npm run (solo en dev con ts-node, cuando dist no existe)
-    const baseName = path.basename(scriptPath, '.js');
-    const npmName = NPM_SCRIPT_MAP[baseName];
-    if (!npmName) {
-        return Promise.resolve({
-            success: false,
-            error: `Script no encontrado: ${scriptPath} y sin mapeo npm para ${baseName}`
-        });
-    }
-    return new Promise((resolve) => {
-        const fullArgs = ['run', npmName, '--', ...args];
-        const proc = spawn('npm', fullArgs, {
-            cwd: BACKEND_DIR,
-            shell: true,
-            stdio: ['ignore', 'pipe', 'pipe']
-        });
-        let stdout = '';
-        let stderr = '';
-        proc.stdout?.on('data', (chunk) => { stdout += chunk.toString(); });
-        proc.stderr?.on('data', (chunk) => { stderr += chunk.toString(); });
-        proc.on('close', (code) => {
-            if (code === 0) {
-                logger.info(`✅ ${description} completado`);
-                resolve({ success: true, output: stdout });
-            } else {
-                logger.error(`❌ ${description} falló (exit ${code})`, { stderr });
-                resolve({ success: false, error: stderr || stdout });
-            }
-        });
-        proc.on('error', (err) => {
-            logger.error(`❌ Error ejecutando ${description}:`, err);
-            resolve({ success: false, error: err.message });
-        });
-    });
 }
 
 export async function runRegeneration(
@@ -139,15 +114,19 @@ export async function runRegeneration(
         concurrency?: number;
         skipPreflight?: boolean;
         skipDatos?: boolean;
+        skipViolations?: boolean;
+        verbose?: boolean;
     } = {}
 ): Promise<{ success: boolean; steps: Array<{ name: string; success: boolean; error?: string }> }> {
-    const { fromDate, concurrency = 2, skipPreflight = false, skipDatos = false } = options;
+    const { fromDate, concurrency = 2, skipPreflight = false, skipDatos = false, skipViolations = false, verbose = false } = options;
     const steps: Array<{ name: string; success: boolean; error?: string }> = [];
 
     const baseArgs = [organizationId];
     const fromDateArgs = fromDate ? ['--from-date', fromDate] : [];
+    const verboseArgs = verbose ? ['--verbose'] : [];
 
-    logger.info('🔄 Iniciando regeneración completa', { organizationId, fromDate, skipPreflight, skipDatos });
+    logger.info('🔄 Iniciando regeneración completa', { organizationId, fromDate, skipPreflight, skipDatos, skipViolations, verbose });
+    appendToRegenerationLog(`\n=== REGENERACIÓN INICIADA orgId=${organizationId} fromDate=${fromDate ?? 'todas'} verbose=${verbose} ===\n`);
 
     // 1. Preflight (omitible si ya se validó, p. ej. desde regenerar-datos-sesiones --full)
     if (!skipPreflight) {
@@ -156,6 +135,7 @@ export async function runRegeneration(
         const preflight = await runStep(preflightPath, [organizationId], 'Preflight');
         steps.push({ name: 'Preflight', success: preflight.success, error: preflight.error });
         if (!preflight.success) {
+            appendToRegenerationLog(`\n=== REGENERACIÓN FALLÓ (Preflight) ===\n`);
             return { success: false, steps };
         }
     } else {
@@ -165,33 +145,41 @@ export async function runRegeneration(
     // 2. Regenerar datos sesiones (omitible si ya se ejecutó, p. ej. desde regenerar-datos-sesiones --full)
     if (!skipDatos) {
         logger.info('▶️ Paso 2/5: Regenerar datos sesiones (segmentos, eventos, geocercas)...');
-        const datosArgs = [...baseArgs, '--force', '--skip-violations', ...fromDateArgs];
+        const datosArgs = [...baseArgs, '--force', '--skip-violations', ...fromDateArgs, ...verboseArgs];
         const datosPath = path.resolve(DIST_SCRIPTS, 'regenerar-datos-sesiones.js');
         const datos = await runStep(datosPath, datosArgs, 'Regenerar datos sesiones');
         steps.push({ name: 'Regenerar datos sesiones', success: datos.success, error: datos.error });
         if (!datos.success) {
+            appendToRegenerationLog(`\n=== REGENERACIÓN FALLÓ (Regenerar datos sesiones) ===\n`);
             return { success: false, steps };
         }
     } else {
         steps.push({ name: 'Regenerar datos sesiones', success: true });
     }
 
-    // 3. Regenerar violaciones
-    logger.info('▶️ Paso 3/5: Regenerar violaciones de velocidad...');
-    const violArgs = [...baseArgs, '--concurrency', String(concurrency), ...fromDateArgs];
-    const violPath = path.resolve(DIST_SCRIPTS, 'regenerar-violaciones-velocidad.js');
-    const viol = await runStep(violPath, violArgs, 'Regenerar violaciones');
-    steps.push({ name: 'Regenerar violaciones', success: viol.success, error: viol.error });
-    if (!viol.success) {
-        return { success: false, steps };
+    // 3. Regenerar violaciones (omitible si ya se ejecutaron en regenerar-datos-sesiones sin --skip-violations)
+    if (!skipViolations) {
+        logger.info('▶️ Paso 3/5: Regenerar violaciones de velocidad...');
+        const violArgs = [...baseArgs, '--concurrency', String(concurrency), ...fromDateArgs, ...verboseArgs];
+        const violPath = path.resolve(DIST_SCRIPTS, 'regenerar-violaciones-velocidad.js');
+        const viol = await runStep(violPath, violArgs, 'Regenerar violaciones');
+        steps.push({ name: 'Regenerar violaciones', success: viol.success, error: viol.error });
+        if (!viol.success) {
+            appendToRegenerationLog(`\n=== REGENERACIÓN FALLÓ (Regenerar violaciones) ===\n`);
+            return { success: false, steps };
+        }
+    } else {
+        steps.push({ name: 'Regenerar violaciones', success: true });
     }
 
     // 4. Recalcular KPIs
     logger.info('▶️ Paso 4/5: Recalcular KPIs...');
     const kpisPath = path.resolve(DIST_SCRIPTS_ROOT, 'recalculate-all-kpis.js');
-    const kpis = await runStep(kpisPath, [organizationId], 'Recalcular KPIs');
+    const kpisArgs = [organizationId, ...(fromDate ? ['--from-date', fromDate] : [])];
+    const kpis = await runStep(kpisPath, kpisArgs, 'Recalcular KPIs');
     steps.push({ name: 'Recalcular KPIs', success: kpis.success, error: kpis.error });
     if (!kpis.success) {
+        appendToRegenerationLog(`\n=== REGENERACIÓN FALLÓ (Recalcular KPIs) ===\n`);
         return { success: false, steps };
     }
 
@@ -201,8 +189,10 @@ export async function runRegeneration(
     const postcheck = await runStep(postcheckPath, [organizationId], 'Postcheck');
     steps.push({ name: 'Postcheck', success: postcheck.success, error: postcheck.error });
 
+    const success = steps.every((s) => s.success);
+    appendToRegenerationLog(`\n=== REGENERACIÓN ${success ? 'COMPLETADA' : 'FALLÓ'} ===\n`);
     return {
-        success: steps.every((s) => s.success),
+        success,
         steps
     };
 }
@@ -212,13 +202,14 @@ if (require.main === module) {
     const orgId = process.argv[2];
     const fromDateIdx = process.argv.indexOf('--from-date');
     const fromDate = fromDateIdx >= 0 ? process.argv[fromDateIdx + 1] : undefined;
+    const verbose = process.argv.includes('--verbose') || process.argv.includes('-v') || process.env.REGENERATION_VERBOSE === '1';
 
     if (!orgId) {
-        logger.error('Uso: npx ts-node run-regeneration.ts <orgId> [--from-date YYYY-MM-DD]');
+        logger.error('Uso: npx ts-node run-regeneration.ts <orgId> [--from-date YYYY-MM-DD] [--verbose]');
         process.exit(1);
     }
 
-    runRegeneration(orgId, { fromDate })
+    runRegeneration(orgId, { fromDate, verbose })
         .then((r) => {
             if (r.success) {
                 logger.info('✅ Regeneración completada');

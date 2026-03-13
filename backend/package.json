@@ -56,6 +56,8 @@
     "export:to-production": "ts-node --transpile-only src/scripts/export-to-production.ts",
     "export:to-production:sql": "ts-node --transpile-only src/scripts/export-to-production-sql.ts",
     "compare:bbdd": "ts-node --transpile-only scripts/comparar-bbdd-exhaustivo.ts",
+    "snapshot:cmadrid": "ts-node --transpile-only scripts/snapshot-org-cmadrid.ts",
+    "compare:snapshots": "ts-node --transpile-only scripts/compare-snapshots.ts",
     "migrate:sync-prod": "prisma db execute --file ../prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema ../prisma/schema.prisma",
     "verificar:migracion-sync": "node scripts/verificar-migracion-sync.js"
   },
