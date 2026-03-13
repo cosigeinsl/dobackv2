@@ -62,9 +62,9 @@ export const STABILITY_ENDPOINTS = {
 export const REPORTS_ENDPOINTS = {
     GENERATE_PDF: `${API_BASE_URL}/api/reports/generate-pdf`,
     DOWNLOAD_PDF: `${API_BASE_URL}/api/reports/download-pdf`,
-    /** Reporte organizacional: vehículos con incidencias de estabilidad y velocidad (from/to: YYYY-MM-DD) */
-    ORG_VEHICLES_INCIDENTS: (from: string, to: string) =>
-        `${API_BASE_URL}/api/reports/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`,
+    /** Reporte organizacional: vehículos con incidencias de estabilidad y velocidad (from/to: YYYY-MM-DD, severity: all|moderada_grave|grave) */
+    ORG_VEHICLES_INCIDENTS: (from: string, to: string, severity?: 'all' | 'moderada_grave' | 'grave') =>
+        `${API_BASE_URL}/api/reports/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${severity && severity !== 'all' ? `&severity=${encodeURIComponent(severity)}` : ''}`,
     /** Laboratorio: comparar métodos de cálculo de duración de velocidad (pointByPoint=true incluye Método F desde GPS) */
     ORG_VEHICLES_INCIDENTS_LAB: (from: string, to: string, pointByPoint?: boolean) =>
         `${API_BASE_URL}/api/reports-lab/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${pointByPoint ? '&pointByPoint=true' : ''}`,
@@ -174,6 +174,9 @@ export const INGESTION_ENDPOINTS = {
     FORCE_RESCAN: `${API_BASE_URL}/api/ingestion/force-rescan`,
     FIX_PENDING: `${API_BASE_URL}/api/ingestion/fix-pending`,
     REGENERATE_ALL: `${API_BASE_URL}/api/ingestion/regenerate-all`,
+    REGENERATE_EVENTS: `${API_BASE_URL}/api/ingestion/regenerate-events`,
+    /** Regenerar eventos de estabilidad de una sesión (force=true para sobrescribir) */
+    REGENERATE_SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/generate-events/session/${sessionId}`,
     BACKUP_DB: `${API_BASE_URL}/api/ingestion/backup-db`,
 } as const;
 

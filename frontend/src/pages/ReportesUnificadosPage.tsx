@@ -186,10 +186,12 @@ const ReportesUnificadosPage: React.FC = () => {
     const [showOrgIncidentsDialog, setShowOrgIncidentsDialog] = useState(false);
     const [orgIncidentsFrom, setOrgIncidentsFrom] = useState('2025-10-01');
     const [orgIncidentsTo, setOrgIncidentsTo] = useState('2026-03-01');
+    const [orgIncidentsSeverity, setOrgIncidentsSeverity] = useState<'all' | 'moderada_grave' | 'grave'>('all');
     const [orgIncidentsVehicleIds, setOrgIncidentsVehicleIds] = useState<string[]>([]);
     const [orgIncidentsLoading, setOrgIncidentsLoading] = useState(false);
     const [orgIncidentsResult, setOrgIncidentsResult] = useState<{ vehiclesCount?: number } | null>(null);
     const [orgIncidentsError, setOrgIncidentsError] = useState<string | null>(null);
+    const [orgIncidentsPreview, setOrgIncidentsPreview] = useState<{ vehicles: number; severityFilter: string } | null>(null);
     const [showLabDialog, setShowLabDialog] = useState(false);
     const [labReport, setLabReport] = useState<{ from: string; to: string; vehicles: Array<{ vehicleName: string; speedingLab: Array<Record<string, unknown>> }> } | null>(null);
     const [labLoading, setLabLoading] = useState(false);
@@ -362,9 +364,11 @@ const ReportesUnificadosPage: React.FC = () => {
         if (template.id === 'org-vehicles-incidents') {
             setOrgIncidentsFrom('2025-10-01');
             setOrgIncidentsTo('2026-03-01');
+            setOrgIncidentsSeverity('all');
             setOrgIncidentsVehicleIds([]);
             setOrgIncidentsResult(null);
             setOrgIncidentsError(null);
+            setOrgIncidentsPreview(null);
             setShowOrgIncidentsDialog(true);
             return;
         }
@@ -378,13 +382,16 @@ const ReportesUnificadosPage: React.FC = () => {
         setOrgIncidentsError(null);
         setOrgIncidentsResult(null);
         try {
-            const body: { from: string; to: string; vehicleIds?: string[]; skipRecalculation?: boolean } = {
+            const body: { from: string; to: string; vehicleIds?: string[]; skipRecalculation?: boolean; severity?: string } = {
                 from: orgIncidentsFrom,
                 to: orgIncidentsTo,
                 skipRecalculation: !withRecalculation,
             };
             if (orgIncidentsVehicleIds.length > 0) {
                 body.vehicleIds = orgIncidentsVehicleIds;
+            }
+            if (orgIncidentsSeverity !== 'all') {
+                body.severity = orgIncidentsSeverity;
             }
             const response = await api.post(
                 '/api/reports/org-vehicles-incidents-pdf',
@@ -434,6 +441,23 @@ const ReportesUnificadosPage: React.FC = () => {
             setOrgIncidentsError(msg);
         } finally {
             setOrgIncidentsLoading(false);
+        }
+    };
+
+    const handleOrgIncidentsPreview = async () => {
+        setOrgIncidentsError(null);
+        setOrgIncidentsPreview(null);
+        try {
+            const url = REPORTS_ENDPOINTS.ORG_VEHICLES_INCIDENTS(orgIncidentsFrom, orgIncidentsTo, orgIncidentsSeverity);
+            const res = await api.get(url);
+            const data = res.data as { vehicles?: Array<unknown>; severityFilter?: string };
+            setOrgIncidentsPreview({
+                vehicles: Array.isArray(data?.vehicles) ? data.vehicles.length : 0,
+                severityFilter: data?.severityFilter ?? orgIncidentsSeverity,
+            });
+        } catch (err: unknown) {
+            logger.error('Error cargando vista previa org-vehicles-incidents', err);
+            setOrgIncidentsError((err as { message?: string })?.message ?? 'Error al cargar vista previa');
         }
     };
 
@@ -1204,6 +1228,18 @@ const ReportesUnificadosPage: React.FC = () => {
                         InputLabelProps={{ shrink: true }}
                         sx={{ mb: 2 }}
                     />
+                    <FormControl fullWidth sx={{ mb: 2 }}>
+                        <InputLabel>Filtro severidad (vista previa)</InputLabel>
+                        <Select
+                            value={orgIncidentsSeverity}
+                            label="Filtro severidad (vista previa)"
+                            onChange={(e) => setOrgIncidentsSeverity(e.target.value as 'all' | 'moderada_grave' | 'grave')}
+                        >
+                            <MenuItem value="all">Todas</MenuItem>
+                            <MenuItem value="moderada_grave">Moderada y grave</MenuItem>
+                            <MenuItem value="grave">Solo grave</MenuItem>
+                        </Select>
+                    </FormControl>
                     <Typography variant="subtitle2" sx={{ mb: 1 }}>
                         Vehículos a incluir (opcional)
                     </Typography>
@@ -1232,6 +1268,20 @@ const ReportesUnificadosPage: React.FC = () => {
                             </Typography>
                         )}
                     </FormGroup>
+                    <Box sx={{ mt: 2, mb: 2 }}>
+                        <Button
+                            size="small"
+                            variant="outlined"
+                            onClick={handleOrgIncidentsPreview}
+                        >
+                            Vista previa
+                        </Button>
+                        {orgIncidentsPreview && (
+                            <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                                {orgIncidentsPreview.vehicles} vehículos con incidencias (severidad: {orgIncidentsPreview.severityFilter})
+                            </Typography>
+                        )}
+                    </Box>
                     {orgIncidentsError && (
                         <Alert severity="error" sx={{ mb: 2 }}>
                             {orgIncidentsError}

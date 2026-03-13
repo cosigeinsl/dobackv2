@@ -861,7 +861,11 @@ export class IngestionService {
                         try {
                             await prisma.ingestionJob.updateMany({
                                 where: { id: { in: canJobIds } },
-                                data: { status: 'COMPLETED', completedAt: new Date() }
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: new Date(),
+                                    errorDetails: { skippedReason: 'CAN_FILE', updatedAt: new Date().toISOString() } as object
+                                }
                             });
                             logger.debug(`Marcados ${canJobs.length} jobs CAN como COMPLETED (ignorados)`);
                         } catch (err: any) {
@@ -920,6 +924,21 @@ export class IngestionService {
                         // Los jobs permanecerán en estado PENDING hasta que llegue el grupo completo
                         collector.result.errors.push(`[${vehicleId}] [${dateFormatted}] Sesión rechazada por archivos faltantes: ${missing.join(', ')}`);
                         collector.failed++;
+
+                        // ✅ Observabilidad: registrar motivo de no-procesado en errorDetails
+                        const jobIds = jobsWithoutCAN.map((item) => item.job.id);
+                        await prisma.ingestionJob.updateMany({
+                            where: { id: { in: jobIds } },
+                            data: {
+                                errorDetails: {
+                                    blockedReason: 'INCOMPLETE_GROUP',
+                                    missingTypes: missing,
+                                    updatedAt: new Date().toISOString()
+                                } as object,
+                                updatedAt: new Date()
+                            }
+                        });
+
                         return; // Saltar al siguiente grupo
                     }
 
@@ -1072,7 +1091,13 @@ export class IngestionService {
                                     status: 'COMPLETED',
                                     completedAt: new Date(),
                                     sessionIds: [existingTrainingSession!.id],
-                                    updatedAt: new Date()
+                                    updatedAt: new Date(),
+                                    errorDetails: {
+                                        completedReason: 'TRAINING_MERGED',
+                                        existingTrainingSessionId: existingTrainingSession!.id,
+                                        processingNote: 'Org mismatch; marcado COMPLETED con sessionIds',
+                                        updatedAt: new Date().toISOString()
+                                    } as object
                                 }
                             });
                             await IngestionHistoryService.logError(
@@ -1130,7 +1155,13 @@ export class IngestionService {
                                     status: 'COMPLETED',
                                     completedAt: new Date(),
                                     sessionIds: [existingTrainingSession!.id],
-                                    updatedAt: new Date()
+                                    updatedAt: new Date(),
+                                    errorDetails: {
+                                        completedReason: 'TRAINING_MERGED',
+                                        existingTrainingSessionId: existingTrainingSession!.id,
+                                        processingNote: 'Sesión ya tenía métricas; heredó sessionIds',
+                                        updatedAt: new Date().toISOString()
+                                    } as object
                                 }
                             });
                             await IngestionHistoryService.logProcessOperation(
@@ -1284,7 +1315,12 @@ export class IngestionService {
                                     status: 'COMPLETED',
                                     completedAt: new Date(),
                                     sessionIds: [existingTrainingSession!.id],
-                                    updatedAt: new Date()
+                                    updatedAt: new Date(),
+                                    errorDetails: {
+                                        completedReason: 'TRAINING_MERGED',
+                                        existingTrainingSessionId: existingTrainingSession!.id,
+                                        updatedAt: new Date().toISOString()
+                                    } as object
                                 }
                             });
                             await IngestionHistoryService.logProcessOperation(
@@ -1335,7 +1371,13 @@ export class IngestionService {
                                     status: 'COMPLETED',
                                     completedAt: new Date(),
                                     sessionIds: [existingTrainingSession!.id],
-                                    updatedAt: new Date()
+                                    updatedAt: new Date(),
+                                    errorDetails: {
+                                        completedReason: 'TRAINING_MERGED',
+                                        existingTrainingSessionId: existingTrainingSession!.id,
+                                        processingNote: 'Error en post-procesamiento; heredó sessionIds',
+                                        updatedAt: new Date().toISOString()
+                                    } as object
                                 }
                             });
                             await IngestionHistoryService.logError(
@@ -1372,6 +1414,11 @@ export class IngestionService {
                                 status: 'COMPLETED',
                                 completedAt: new Date(),
                                 sessionIds: [existingSessionAny.id],
+                                errorDetails: {
+                                    completedReason: 'DUPLICATE_SESSION',
+                                    existingSessionId: existingSessionAny.id,
+                                    updatedAt: new Date().toISOString()
+                                } as object,
                                 updatedAt: new Date()
                             }
                         });
@@ -1464,7 +1511,12 @@ export class IngestionService {
                                     status: 'COMPLETED',
                                     completedAt: new Date(),
                                     sessionIds: [unassignedSession.id],
-                                    updatedAt: new Date()
+                                    updatedAt: new Date(),
+                                    errorDetails: {
+                                        completedReason: 'PROCESSED_OK',
+                                        processingNote: 'TRAINING unassigned procesado correctamente',
+                                        updatedAt: new Date().toISOString()
+                                    } as object
                                 }
                             });
                             await IngestionHistoryService.logProcessOperation(
@@ -1791,7 +1843,9 @@ export class IngestionService {
                         data: {
                             status: 'COMPLETED',
                             completedAt: new Date(),
-                            sessionIds: processingResult.sessionIds
+                            sessionIds: processingResult.sessionIds,
+                            errorDetails: null, // Limpiar motivo previo; procesamiento exitoso
+                            errorMessage: null
                         }
                     });
 
@@ -3170,18 +3224,29 @@ export class IngestionService {
                         const firstCompleted = completedInSameGroup[0];
                         const sessionIds = firstCompleted.sessionIds || [];
 
-                        // Marcar todos los PENDING del grupo como COMPLETED
-                        await prisma.ingestionJob.updateMany({
-                            where: {
-                                id: { in: pendingJobsInGroup.map(j => j.id) }
-                            },
-                            data: {
-                                status: 'COMPLETED',
-                                completedAt: firstCompleted.completedAt || new Date(),
-                                sessionIds: sessionIds,
-                                startedAt: firstCompleted.startedAt || new Date()
-                            }
-                        });
+                        // Marcar todos los PENDING del grupo como COMPLETED con trazabilidad
+                        const fixedAt = new Date().toISOString();
+                        for (const job of pendingJobsInGroup) {
+                            const existingDetails = (job.errorDetails as Record<string, unknown>) ?? {};
+                            const mergedDetails = {
+                                ...existingDetails,
+                                completedReason: 'FIX_PENDING_RECONCILED' as const,
+                                fixedBy: 'fix-pending',
+                                fixedAt,
+                                note: 'Marcado COMPLETED sin procesar; heredó sessionIds del grupo',
+                                updatedAt: fixedAt
+                            };
+                            await prisma.ingestionJob.update({
+                                where: { id: job.id },
+                                data: {
+                                    status: 'COMPLETED',
+                                    completedAt: firstCompleted.completedAt || new Date(),
+                                    sessionIds: sessionIds,
+                                    startedAt: firstCompleted.startedAt || new Date(),
+                                    errorDetails: mergedDetails as object
+                                }
+                            });
+                        }
 
                         result.fixed += pendingJobsInGroup.length;
                         for (const job of pendingJobsInGroup) {

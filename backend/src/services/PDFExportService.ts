@@ -17,6 +17,7 @@ import { PDF_BRANDING, applyCoverBranding, applyFooter, applyPageHeader, applyTa
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
 import fetch from 'node-fetch';
+import { generateEventComment } from './ReportCommentService';
 
 export interface PDFExportConfig {
     type: string;
@@ -42,6 +43,8 @@ export interface EventsConfig {
     events: any[];
     includeMaps?: boolean;
     includeCharts?: boolean;
+    /** Incluir comentarios didácticos (6 secciones) por evento de estabilidad. Basado en GENERADOR INFORMES. */
+    includeDidacticComments?: boolean;
     filters?: Record<string, any>;
     organizationId?: string;
 }
@@ -76,6 +79,8 @@ export interface OrgVehiclesFichaPDFConfig {
     to: string;
     vehicles: import('./VehicleReportFichaService').VehicleFichaData[];
     organizationName?: string;
+    /** Filtro de severidad aplicado a eventos de estabilidad */
+    severityFilter?: 'all' | 'moderada_grave' | 'grave';
 }
 
 // ✅ CORRECCIÓN P0: Funciones auxiliares para generar gráficas reales
@@ -497,6 +502,10 @@ export class PDFExportService {
      * Genera PDF de eventos
      */
     static async generateEventsPDF(config: EventsConfig): Promise<Buffer> {
+        const effectiveConfig: EventsConfig = {
+            ...config,
+            includeDidacticComments: config.includeDidacticComments !== false
+        };
         try {
             logger.info('Generando PDF de eventos', { eventsCount: config.events.length });
 
@@ -522,16 +531,16 @@ export class PDFExportService {
             doc.on('data', buffers.push.bind(buffers));
 
             // Construir contenido del PDF
-            this.buildEventsCover(doc, config);
-            this.buildEventsSummary(doc, config);
-            this.buildEventsTable(doc, config);
+            this.buildEventsCover(doc, effectiveConfig);
+            this.buildEventsSummary(doc, effectiveConfig);
+            this.buildEventsTable(doc, effectiveConfig);
 
-            if (config.includeMaps) {
-                await this.buildEventsMaps(doc, config);
+            if (effectiveConfig.includeMaps) {
+                await this.buildEventsMaps(doc, effectiveConfig);
             }
 
-            if (config.includeCharts) {
-                await this.buildEventsCharts(doc, config);
+            if (effectiveConfig.includeCharts) {
+                await this.buildEventsCharts(doc, effectiveConfig);
             }
 
             doc.end();
@@ -791,6 +800,17 @@ export class PDFExportService {
             speedModeradoSeconds += moderado;
             speedGraveSeconds += grave;
         }
+        if (speedLeveSeconds === 0 && speedModeradoSeconds === 0 && speedGraveSeconds === 0 && vehicles.length > 0) {
+            const sample = vehicles[0];
+            logger.info('computeOrgSummary: resumen velocidad=0', {
+                vehicleCount: vehicles.length,
+                sampleVehicle: sample.vehicleName,
+                sampleSpeedLeve: sample.speedLeveSeconds,
+                sampleSpeedModerado: sample.speedModeradoSeconds,
+                sampleSpeedGrave: sample.speedGraveSeconds,
+                sampleSpeedByRoadTypeLen: sample.speedByRoadType?.length ?? 0,
+            });
+        }
         return {
             drivingTotalSeconds,
             stabilityLeves,
@@ -842,12 +862,18 @@ export class PDFExportService {
 
         doc.fontSize(10).fillColor('#64748b').font('Helvetica');
         doc.text(`Vehículos incluidos: ${config.vehicles.length}`, m, y, { width: w, height: 14 });
+        y += 12;
         if (config.organizationName) {
-            doc.text(`Organización: ${config.organizationName}`, m, y + 12, { width: w, height: 14 });
-            y += 28;
-        } else {
-            y += 24;
+            doc.text(`Organización: ${config.organizationName}`, m, y, { width: w, height: 14 });
+            y += 12;
         }
+        if (config.severityFilter && config.severityFilter !== 'all') {
+            const filterLabel =
+                config.severityFilter === 'grave' ? 'Solo grave' : 'Moderada y grave';
+            doc.text(`Filtro estabilidad: ${filterLabel}`, m, y, { width: w, height: 14 });
+            y += 12;
+        }
+        y += 12;
 
         // Metodología y definiciones (leyenda completa)
         const pageBreakY = 800;
@@ -1389,14 +1415,13 @@ export class PDFExportService {
         // Eventos de ejemplo
         // ✅ CORRECCIÓN P1: Usar límite unificado
         const sampleEvents = config.events.slice(0, PDF_EVENT_LIMITS.MAX_SAMPLE_EVENTS);
-        sampleEvents.forEach((event, index) => {
-            if (doc.y > 700) { // Nueva página si se acerca al final
+        sampleEvents.forEach((event) => {
+            if (doc.y > 700) {
                 doc.addPage();
             }
 
             doc.text(formatDate(event.timestamp || Date.now()), 50, doc.y);
             doc.text(event.type || 'Estabilidad', 150, doc.y);
-            // ✅ CORRECCIÓN: Formatear severidad consistentemente
             const severity = (event.severity || '').toString().toLowerCase();
             const severityLabel = severity === 'grave' ? 'Grave' :
                 severity === 'moderada' ? 'Moderada' :
@@ -1406,6 +1431,69 @@ export class PDFExportService {
             doc.moveDown();
         });
 
+        doc.moveDown(2);
+
+        // Comentarios didácticos (6 secciones) para eventos de estabilidad con details
+        if (config.includeDidacticComments) {
+            this.buildEventDidacticComments(doc, config);
+        }
+    }
+
+    /**
+     * Construye comentarios didácticos por evento (6 secciones, basado en GENERADOR INFORMES).
+     * Solo para eventos de estabilidad con details (si, roll, ay, etc.).
+     */
+    private static buildEventDidacticComments(doc: PDFKit.PDFDocument, config: EventsConfig): void {
+        const stabilityEvents = config.events.filter((e: any) => {
+            const t = (e.type || '').toString().toLowerCase();
+            return !t.includes('speed') && !t.includes('velocidad') && !t.includes('violation') && e.details;
+        }).slice(0, 5);
+
+        if (stabilityEvents.length === 0) return;
+
+        doc.fontSize(16).text('Comentarios didácticos por evento', { underline: true });
+        doc.moveDown();
+
+        for (const event of stabilityEvents) {
+            if (doc.y > 720) doc.addPage();
+
+            const details = typeof event.details === 'object' ? event.details : {};
+            const siMin = Number(details.siMin ?? details.si ?? 0.5);
+            const roll = Number(details.roll ?? 0);
+            const ay = Number(details.ay ?? details.lateralAccel ?? 0);
+            const gx = Number(details.gx ?? 0);
+
+            const category = (event.severity || '').toString().toLowerCase() === 'grave' ? '🔴 Grave' :
+                (event.severity || '').toString().toLowerCase() === 'moderada' ? '🟡 Moderado' : '🟢 Leve';
+            const eventType = event.type || 'Evento de estabilidad';
+            const probableCause = details.descriptiveClassification || 'Maniobra o irregularidad del firme';
+
+            const comment = generateEventComment(
+                category,
+                eventType,
+                probableCause,
+                siMin,
+                {
+                    roll_max_abs: Math.abs(roll),
+                    roll_max_signed: roll,
+                    ay_max_abs_g: ay / 9.81,
+                    roll_rate_max_abs: Math.abs(gx)
+                },
+                {}
+            );
+
+            doc.fontSize(11).fillColor('#0f172a').text(`${formatDate(event.timestamp)} - ${eventType}`, { continued: false });
+            doc.moveDown(0.3);
+            doc.fontSize(9).fillColor('#475569');
+            const lines = comment.split('\n').filter((l: string) => l.trim());
+            for (const line of lines) {
+                if (doc.y > 750) doc.addPage();
+                doc.text(line.replace(/\*\*/g, '').trim(), 50, doc.y, { width: 500, lineGap: 2 });
+                doc.moveDown(0.5);
+            }
+            doc.fillColor('black');
+            doc.moveDown(1);
+        }
         doc.moveDown(2);
     }
 

@@ -35,6 +35,7 @@
     "diagnostico:limites": "ts-node --transpile-only scripts/diagnostico-limites-velocidad.ts",
     "diagnostico:speedlimit20": "ts-node --transpile-only scripts/diagnostico-speedlimit-20.ts",
     "diagnostico:forense": "ts-node --transpile-only scripts/diagnostico-forense-autopista-20.ts",
+    "diagnostico:episodios": "ts-node --transpile-only scripts/diagnostico-episodios-incidencias.ts",
     "regenerar:violaciones": "ts-node --transpile-only src/scripts/regenerar-violaciones-velocidad.ts",
     "validacion:motor-velocidad": "ts-node --transpile-only src/scripts/validacion-motor-velocidad.ts",
     "sanity:report-motor-velocidad": "ts-node --transpile-only src/scripts/sanity-report-motor-velocidad.ts",

@@ -47,7 +47,8 @@ async function main() {
                 },
                 rules: {
                     episodeGapMs: 700,      // Cerrar episodio si SI ≥ 0.50 durante 700ms
-                    maxEpisodeMs: 30000     // Máximo 30s de duración de episodio
+                    maxEpisodeMs: 30000,    // Máximo 30s de duración de episodio
+                    minSamples: 3           // Mínimo 3 muestras (~300ms) para evento válido (evita micro-dips/ruido)
                 },
                 metadata: {
                     description: 'Lente por defecto con valores actuales del sistema',

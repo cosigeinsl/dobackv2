@@ -760,6 +760,81 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
 });
 
 /**
+ * POST /api/ingestion/regenerate-events
+ * Regenera SOLO eventos de estabilidad (aplica filtro minSamples).
+ * Elimina eventos existentes y los regenera con EventDetectorWithGPS.
+ * Ejecuta en segundo plano; la respuesta es inmediata.
+ */
+router.post('/regenerate-events', async (req: Request, res: Response) => {
+    try {
+        const user = (req as any).user;
+        const orgId = (req as any).orgId;
+
+        const isAdmin = user.role === 'ADMIN';
+        const isManager = user.role === 'MANAGER';
+        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+
+        if (!isAdmin && !(isManager && isAllowedEmail)) {
+            return res.status(403).json({
+                success: false,
+                error: 'No tienes permisos para ejecutar regeneración de eventos'
+            });
+        }
+
+        if (!orgId) {
+            return res.status(400).json({
+                success: false,
+                error: 'Organization ID requerido'
+            });
+        }
+
+        setImmediate(async () => {
+            try {
+                const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
+                const sessions = await prisma.session.findMany({
+                    where: { organizationId: orgId },
+                    select: { id: true }
+                });
+                let totalGuardados = 0;
+                let sesionesProcesadas = 0;
+                let errores = 0;
+                for (const s of sessions) {
+                    try {
+                        await prisma.stability_events.deleteMany({ where: { session_id: s.id } });
+                        const detector = new EventDetectorWithGPS();
+                        const r = await detector.detectarYGuardarEventos(s.id);
+                        totalGuardados += r.guardados;
+                        sesionesProcesadas++;
+                    } catch (err: any) {
+                        errores++;
+                        logger.error(`Error regenerando eventos sesión ${s.id}: ${err?.message}`);
+                    }
+                }
+                logger.info('✅ Regeneración de eventos completada', {
+                    orgId,
+                    sesionesProcesadas,
+                    totalGuardados,
+                    errores
+                });
+            } catch (err: any) {
+                logger.error('❌ Error en regeneración de eventos', { orgId, error: err?.message });
+            }
+        });
+
+        res.json({
+            success: true,
+            message: 'Regeneración de eventos iniciada en segundo plano. Aplica filtro minSamples (episodios <3 muestras se descartan). Revisa los logs del backend.'
+        });
+    } catch (error: any) {
+        logger.error('Error iniciando regeneración de eventos', error);
+        res.status(500).json({
+            success: false,
+            error: error.message
+        });
+    }
+});
+
+/**
  * POST /api/ingestion/backup-db
  * Ejecuta backup de la base de datos (pg_dump).
  * El archivo se guarda en backups/dobacksoft_backup_YYYYMMDD_HHMMSS.sql

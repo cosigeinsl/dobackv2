@@ -96,6 +96,19 @@ interface IngestionSummary {
     };
 }
 
+interface IngestionJobErrorDetails {
+    blockedReason?: string;
+    skippedReason?: string;
+    completedReason?: string;
+    processingNote?: string;
+    missingTypes?: string[];
+    existingSessionId?: string;
+    existingTrainingSessionId?: string;
+    fixedBy?: string;
+    fixedAt?: string;
+    note?: string;
+}
+
 interface IngestionJob {
     id: string;
     fileName: string;
@@ -105,6 +118,7 @@ interface IngestionJob {
     startedAt: string | null;
     completedAt: string | null;
     errorMessage: string | null;
+    errorDetails?: IngestionJobErrorDetails | null;
     sessionIds: string[];
     Vehicle: {
         id: string;
@@ -192,6 +206,8 @@ const IngestionDashboard: React.FC = () => {
     const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
     const [regenerateFromDate, setRegenerateFromDate] = useState<string>('');
     const [regenerating, setRegenerating] = useState(false);
+    const [regenerateEventsDialogOpen, setRegenerateEventsDialogOpen] = useState(false);
+    const [regeneratingEvents, setRegeneratingEvents] = useState(false);
     const [backingUp, setBackingUp] = useState(false);
     const [organizations, setOrganizations] = useState<OrgOption[]>([]);
     const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null);
@@ -421,6 +437,40 @@ const IngestionDashboard: React.FC = () => {
             });
         } finally {
             setRegenerating(false);
+        }
+    };
+
+    const handleRegenerateEvents = async () => {
+        try {
+            setRegeneratingEvents(true);
+            const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
+                INGESTION_ENDPOINTS.REGENERATE_EVENTS,
+                {},
+                getOrgConfig()
+            );
+            if (response?.success) {
+                setSnackbar({
+                    open: true,
+                    message: response.message || 'Regeneración de eventos iniciada en segundo plano.',
+                    severity: 'success'
+                });
+                setRegenerateEventsDialogOpen(false);
+            } else {
+                setSnackbar({
+                    open: true,
+                    message: response?.error || 'Error al iniciar regeneración de eventos.',
+                    severity: 'error'
+                });
+            }
+        } catch (err: any) {
+            logger.error('Error iniciando regeneración de eventos', err);
+            setSnackbar({
+                open: true,
+                message: err?.message || 'Error al iniciar regeneración de eventos.',
+                severity: 'error'
+            });
+        } finally {
+            setRegeneratingEvents(false);
         }
     };
 
@@ -875,7 +925,10 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
-    const getStatusColor = (status: string) => {
+    const getStatusColor = (status: string, job?: IngestionJob) => {
+        if (job?.status === 'COMPLETED' && job?.errorDetails?.completedReason === 'FIX_PENDING_RECONCILED') {
+            return 'default';
+        }
         switch (status) {
             case 'COMPLETED': return 'success';
             case 'FAILED': return 'error';
@@ -893,6 +946,38 @@ const IngestionDashboard: React.FC = () => {
             case 'PENDING': return <ScheduleIcon fontSize="small" />;
             default: return null;
         }
+    };
+
+    const getStatusLabel = (job: IngestionJob): string => {
+        const ed = job.errorDetails;
+        if (job.status === 'PENDING' && ed) {
+            if (ed.blockedReason === 'INCOMPLETE_GROUP') {
+                const missing = ed.missingTypes?.length ? ed.missingTypes.join(', ') : 'archivos';
+                return `Pendiente: falta ${missing}`;
+            }
+            if (ed.blockedReason === 'DUPLICATE_SESSION') {
+                return 'Bloqueado: ya existe sesión';
+            }
+            if (ed.blockedReason === 'TRAINING_ALREADY_FINISHED') {
+                return 'Bloqueado: training ya finalizado';
+            }
+        }
+        if (job.status === 'COMPLETED' && ed) {
+            if (ed.completedReason === 'FIX_PENDING_RECONCILED') {
+                return 'Completado por reconciliación';
+            }
+            if (ed.completedReason === 'TRAINING_MERGED') {
+                return 'Completado: merge con TRAINING';
+            }
+            if (ed.completedReason === 'DUPLICATE_SESSION') {
+                return 'Completado: sesión existente';
+            }
+            if (ed.skippedReason === 'CAN_FILE' || ed.skippedReason === 'SKIPPED_CAN') {
+                return 'Archivo CAN (omitido)';
+            }
+        }
+        if (job.status === 'PROCESSING') return 'En cola de procesamiento';
+        return job.status;
     };
 
     if (loading && !summary && !multiOrgData.length) {
@@ -1138,7 +1223,7 @@ const IngestionDashboard: React.FC = () => {
                                     size="medium"
                                     startIcon={regenerating ? <CircularProgress size={20} color="inherit" /> : <StorageIcon />}
                                     onClick={() => setRegenerateDialogOpen(true)}
-                                    disabled={scanning || processing || forceRescanning || regenerating || deletingSessions}
+                                    disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions}
                                     sx={{
                                         background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
                                         '&:hover': { background: 'linear-gradient(135deg, #1565c0 0%, #0d47a1 100%)' }
@@ -1149,11 +1234,24 @@ const IngestionDashboard: React.FC = () => {
                                 <Typography variant="caption" color="text.secondary" sx={{ ml: 1, display: 'inline-block' }}>
                                     Segmentos, eventos, violaciones y KPIs
                                 </Typography>
+                                <Button
+                                    variant="outlined"
+                                    size="medium"
+                                    startIcon={regeneratingEvents ? <CircularProgress size={20} color="inherit" /> : <TimelineIcon />}
+                                    onClick={() => setRegenerateEventsDialogOpen(true)}
+                                    disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions}
+                                    sx={{ ml: 1.5, borderWidth: 2 }}
+                                >
+                                    {regeneratingEvents ? 'Iniciando...' : 'Regenerar eventos (minSamples)'}
+                                </Button>
+                                <Typography variant="caption" color="text.secondary" sx={{ ml: 1, display: 'block', mt: 0.5 }}>
+                                    Solo eventos de estabilidad. Descarta episodios &lt;3 muestras.
+                                </Typography>
                             </Box>
                         )}
-                        {/* Fila 1: Escaneo + Procesar (25) + Procesar todos sin límite - siempre visible */}
+                        {/* Fila 1: Escaneo + Procesar (25) + Procesar todos + Reprocesar eventos - siempre visible */}
                         <Grid container spacing={1.5}>
-                            <Grid item xs={12} sm={4}>
+                            <Grid item xs={12} sm={3}>
                                 <Button
                                     variant="contained"
                                     fullWidth
@@ -1171,7 +1269,7 @@ const IngestionDashboard: React.FC = () => {
                                     {scanning ? 'Escaneando...' : 'Escaneo Manual'}
                                 </Button>
                             </Grid>
-                            <Grid item xs={12} sm={4}>
+                            <Grid item xs={12} sm={3}>
                                 <Button
                                     variant="contained"
                                     fullWidth
@@ -1190,7 +1288,7 @@ const IngestionDashboard: React.FC = () => {
                                     {processing ? 'Procesando...' : 'Procesar (25 grupos)'}
                                 </Button>
                             </Grid>
-                            <Grid item xs={12} sm={4}>
+                            <Grid item xs={12} sm={3}>
                                 <Button
                                     variant="contained"
                                     fullWidth
@@ -1207,6 +1305,20 @@ const IngestionDashboard: React.FC = () => {
                                     }}
                                 >
                                     {processing ? 'Procesando...' : 'Procesar todos sin límite'}
+                                </Button>
+                            </Grid>
+                            <Grid item xs={12} sm={3}>
+                                <Button
+                                    variant="outlined"
+                                    fullWidth
+                                    size="small"
+                                    color="secondary"
+                                    startIcon={regeneratingEvents ? <CircularProgress size={16} /> : <TimelineIcon />}
+                                    onClick={() => setRegenerateEventsDialogOpen(true)}
+                                    disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions || isViewingAllOrgs}
+                                    title={isViewingAllOrgs ? 'Selecciona una organización' : 'Regenera solo eventos de estabilidad (minSamples)'}
+                                >
+                                    {regeneratingEvents ? 'Iniciando...' : 'Reprocesar eventos estabilidad'}
                                 </Button>
                             </Grid>
                             <Grid item xs={12} sm={6} md={4}>
@@ -1250,7 +1362,7 @@ const IngestionDashboard: React.FC = () => {
                                     color="secondary"
                                     startIcon={regenerating ? <CircularProgress size={16} /> : <BuildIcon />}
                                     onClick={() => setRegenerateDialogOpen(true)}
-                                    disabled={scanning || processing || forceRescanning || regenerating || deletingSessions || isViewingAllOrgs}
+                                    disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions || isViewingAllOrgs}
                                     sx={{ borderWidth: 2 }}
                                     title={isViewingAllOrgs ? 'Selecciona una organización' : 'Regenera segmentos, eventos, violaciones y KPIs'}
                                 >
@@ -1464,11 +1576,18 @@ const IngestionDashboard: React.FC = () => {
                                                                     </TableCell>
                                                                     <TableCell>{job.Vehicle?.name || '-'}</TableCell>
                                                                     <TableCell>
-                                                                        <Chip
-                                                                            label={job.status}
-                                                                            size="small"
-                                                                            color={getStatusColor(job.status) as any}
-                                                                        />
+                                                                        <Box>
+                                                                            <Chip
+                                                                                label={getStatusLabel(job)}
+                                                                                size="small"
+                                                                                color={getStatusColor(job.status, job) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
+                                                                            />
+                                                                            {job.errorDetails?.completedReason === 'FIX_PENDING_RECONCILED' && (
+                                                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                                                                                    No se procesó directamente; heredó la sesión del grupo
+                                                                                </Typography>
+                                                                            )}
+                                                                        </Box>
                                                                     </TableCell>
                                                                 </TableRow>
                                                             ))}
@@ -1727,16 +1846,23 @@ const IngestionDashboard: React.FC = () => {
                                                                         </Box>
                                                                     </TableCell>
                                                                     <TableCell>
-                                                                        <Chip
-                                                                            label={job.status}
-                                                                            size="small"
-                                                                            color={getStatusColor(job.status) as any}
-                                                                        />
-                                                                        {job.errorMessage && (
-                                                                            <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
-                                                                                {job.errorMessage}
-                                                                            </Typography>
-                                                                        )}
+                                                                        <Box>
+                                                                            <Chip
+                                                                                label={getStatusLabel(job)}
+                                                                                size="small"
+                                                                                color={getStatusColor(job.status, job) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
+                                                                            />
+                                                                            {job.errorDetails?.completedReason === 'FIX_PENDING_RECONCILED' && (
+                                                                                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                                                                                    No se procesó directamente; heredó la sesión del grupo
+                                                                                </Typography>
+                                                                            )}
+                                                                            {job.errorMessage && (
+                                                                                <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>
+                                                                                    {job.errorMessage}
+                                                                                </Typography>
+                                                                            )}
+                                                                        </Box>
                                                                     </TableCell>
                                                                     <TableCell>
                                                                         {new Date(job.detectedAt).toLocaleString('es-ES')}
@@ -1982,12 +2108,19 @@ const IngestionDashboard: React.FC = () => {
                                                                                     </Typography>
                                                                                 </TableCell>
                                                                                 <TableCell sx={{ py: 0.5 }}>
-                                                                                    <Chip
-                                                                                        icon={getStatusIcon(job.status) ?? undefined}
-                                                                                        label={job.status}
-                                                                                        color={getStatusColor(job.status) as any}
-                                                                                        size="small"
-                                                                                    />
+                                                                                    <Box>
+                                                                                        <Chip
+                                                                                            icon={getStatusIcon(job.status) ?? undefined}
+                                                                                            label={getStatusLabel(job)}
+                                                                                            color={getStatusColor(job.status, job) as 'default' | 'primary' | 'secondary' | 'error' | 'info' | 'success' | 'warning'}
+                                                                                            size="small"
+                                                                                        />
+                                                                                        {job.errorDetails?.completedReason === 'FIX_PENDING_RECONCILED' && (
+                                                                                            <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.25 }}>
+                                                                                                No se procesó directamente; heredó la sesión del grupo
+                                                                                            </Typography>
+                                                                                        )}
+                                                                                    </Box>
                                                                                 </TableCell>
                                                                                 <TableCell sx={{ py: 0.5 }}>
                                                                                     <Typography variant="caption">
@@ -2211,6 +2344,41 @@ const IngestionDashboard: React.FC = () => {
                         startIcon={regenerating ? <CircularProgress size={20} /> : <BuildIcon />}
                     >
                         {regenerating ? 'Iniciando...' : 'Regenerar'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            {/* Dialog Regenerar eventos (minSamples) */}
+            <Dialog
+                open={regenerateEventsDialogOpen}
+                onClose={() => !regeneratingEvents && setRegenerateEventsDialogOpen(false)}
+                maxWidth="sm"
+                fullWidth
+            >
+                <DialogTitle>
+                    Regenerar eventos de estabilidad
+                </DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                        Elimina los eventos existentes y los regenera aplicando el filtro <strong>minSamples</strong>.
+                        Los episodios con menos de 3 muestras (~300 ms) se descartan, reduciendo falsos positivos por ruido.
+                    </Typography>
+                    <Alert severity="info" sx={{ mt: 1 }}>
+                        Solo afecta a la organización actual. La operación se ejecuta en segundo plano.
+                    </Alert>
+                </DialogContent>
+                <DialogActions>
+                    <Button onClick={() => setRegenerateEventsDialogOpen(false)} disabled={regeneratingEvents}>
+                        Cancelar
+                    </Button>
+                    <Button
+                        variant="contained"
+                        color="primary"
+                        onClick={handleRegenerateEvents}
+                        disabled={regeneratingEvents}
+                        startIcon={regeneratingEvents ? <CircularProgress size={20} /> : <TimelineIcon />}
+                    >
+                        {regeneratingEvents ? 'Iniciando...' : 'Regenerar eventos'}
                     </Button>
                 </DialogActions>
             </Dialog>
