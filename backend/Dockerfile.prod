@@ -21,9 +21,9 @@ COPY backend/package*.json ./backend/
 # 2) Copiamos Prisma schema y migraciones (requerido para migrate deploy en runtime)
 COPY prisma/ ./prisma/
 
-# 3) Instalamos deps del backend en su carpeta real
+# 3) Instalamos deps del backend (retry ante ECONNRESET en CI)
 WORKDIR /app/backend
-RUN npm ci && npm cache clean --force
+RUN for i in 1 2 3; do npm ci && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
 
 # 4) Copiamos el código del backend
 COPY backend/ ./
@@ -63,10 +63,10 @@ RUN addgroup -g 1001 -S nodejs && \
 
 WORKDIR /app
 
-# instalamos solo prod deps del backend
+# instalamos solo prod deps del backend (retry ante ECONNRESET en CI)
 COPY backend/package*.json ./backend/
 WORKDIR /app/backend
-RUN npm ci --omit=dev && npm cache clean --force
+RUN for i in 1 2 3; do npm ci --omit=dev && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
 
 # copiamos dist + prisma client generado + scripts (import OSM road_speed_limits)
 COPY --from=builder /app/backend/dist ./dist
