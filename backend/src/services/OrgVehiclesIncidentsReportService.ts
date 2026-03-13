@@ -39,6 +39,7 @@ export interface VehicleReportEntry {
 export interface OrgVehiclesIncidentsReport {
     from: string;
     to: string;
+    severityFilter?: StabilitySeverityFilter;
     vehicles: VehicleReportEntry[];
 }
 
@@ -55,13 +56,18 @@ function normalizeViolationType(vt: string): string {
     return map[vt?.toLowerCase()] ?? vt?.toUpperCase() ?? 'LEVE';
 }
 
+/** Filtro opcional de severidad para eventos de estabilidad */
+export type StabilitySeverityFilter = 'all' | 'moderada_grave' | 'grave';
+
 /**
  * Genera el reporte organizacional de vehículos e incidencias
+ * @param severityFilter 'all' = todos; 'moderada_grave' = MODERADA y GRAVE; 'grave' = solo GRAVE
  */
 export async function generateOrgVehiclesIncidentsReport(
     organizationId: string,
     from: string,
-    to: string
+    to: string,
+    severityFilter: StabilitySeverityFilter = 'all'
 ): Promise<OrgVehiclesIncidentsReport> {
     const fromDate = new Date(from);
     const toDate = new Date(to);
@@ -85,15 +91,17 @@ export async function generateOrgVehiclesIncidentsReport(
 
     const [vehicles, stabilityRows, speedRows] = await Promise.all([
         getVehicles(organizationId),
-        queryStabilityAggregation(organizationId, rangeStart, rangeEnd),
+        queryStabilityAggregation(organizationId, rangeStart, rangeEnd, severityFilter),
         querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd),
     ]);
 
     const report = mergeResults(vehicles, stabilityRows, speedRows, from, to);
+    report.severityFilter = severityFilter;
 
     logger.info('Reporte org-vehicles-incidents generado', {
         organizationId,
         vehicleCount: report.vehicles.length,
+        severityFilter,
     });
 
     return report;
@@ -110,8 +118,16 @@ async function getVehicles(organizationId: string): Promise<Array<{ id: string; 
 async function queryStabilityAggregation(
     organizationId: string,
     fromDate: Date,
-    toDate: Date
+    toDate: Date,
+    severityFilter: StabilitySeverityFilter = 'all'
 ): Promise<StabilityRow[]> {
+    const severityClause =
+        severityFilter === 'grave'
+            ? Prisma.sql`AND se.severity = 'GRAVE'`
+            : severityFilter === 'moderada_grave'
+              ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
+              : Prisma.empty;
+
     const rows = await prisma.$queryRaw<StabilityRow[]>(Prisma.sql`
         SELECT v.id AS vehicle_id, se.type AS stability_event_type, COUNT(se.id)::bigint AS count
         FROM "Vehicle" v
@@ -119,6 +135,7 @@ async function queryStabilityAggregation(
         LEFT JOIN stability_events se ON se.session_id = s.id
           AND se.timestamp >= ${fromDate}::timestamptz
           AND se.timestamp < ${toDate}::timestamptz
+          ${severityClause}
         WHERE v."organizationId" = ${organizationId}
         GROUP BY v.id, se.type
     `);

@@ -91,9 +91,13 @@ function normalizeStabilitySeverity(sev: string): 'leves' | 'moderadas' | 'grave
     return 'leves';
 }
 
+export type StabilitySeverityFilter = 'all' | 'moderada_grave' | 'grave';
+
 export interface VehicleFichaReportOptions {
     /** Si false, recalcula sesiones legacy sin duration (más lento, para comparar con datos persistidos) */
     skipRecalculation?: boolean;
+    /** Filtro de severidad para eventos de estabilidad: 'all' | 'moderada_grave' | 'grave' */
+    severityFilter?: StabilitySeverityFilter;
 }
 
 /**
@@ -129,10 +133,11 @@ export async function generateVehicleFichaReport(
     const vIds = vehicles.map((v) => v.id);
 
     const skipRecalc = options?.skipRecalculation !== false;
+    const severityFilter = options?.severityFilter ?? 'all';
     const [drivingRows, speedRows, stabilityRows, claveRows] = await Promise.all([
         queryDrivingTime(vIds, rangeStart, rangeEnd),
         querySpeedDurationMethodG(organizationId, rangeStart, rangeEnd, vIds, { skipRecalculation: skipRecalc }),
-        queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds),
+        queryStabilityBySeverity(organizationId, rangeStart, rangeEnd, vIds, severityFilter),
         queryOperationalKeys(vIds, rangeStart, rangeEnd),
     ]);
 
@@ -285,9 +290,17 @@ async function queryStabilityBySeverity(
     organizationId: string,
     fromDate: Date,
     toDate: Date,
-    vehicleIds: string[]
+    vehicleIds: string[],
+    severityFilter: StabilitySeverityFilter = 'all'
 ): Promise<Array<{ vehicle_id: string; severity: string | null; count: bigint }>> {
     if (vehicleIds.length === 0) return [];
+
+    const severityClause =
+        severityFilter === 'grave'
+            ? Prisma.sql`AND se.severity = 'GRAVE'`
+            : severityFilter === 'moderada_grave'
+              ? Prisma.sql`AND se.severity IN ('MODERADA', 'GRAVE')`
+              : Prisma.empty;
 
     const rows = await prisma.$queryRaw<Array<{ vehicle_id: string; severity: string | null; count: bigint }>>(Prisma.sql`
         SELECT s."vehicleId" AS vehicle_id, se.severity, COUNT(se.id)::bigint AS count
@@ -297,6 +310,7 @@ async function queryStabilityBySeverity(
           AND s."vehicleId" = ANY(${vehicleIds}::text[])
           AND se.timestamp >= ${fromDate}::timestamptz
           AND se.timestamp < ${toDate}::timestamptz
+          ${severityClause}
         GROUP BY s."vehicleId", se.severity
     `);
     return rows;

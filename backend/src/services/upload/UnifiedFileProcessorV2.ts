@@ -1632,9 +1632,26 @@ export class UnifiedFileProcessorV2 {
         if (session.estabilidad && grupo.archivos.estabilidad) {
             try {
                 const result = parseEstabilidadRobust(grupo.archivos.estabilidad, baseDate);
-                const medicionesSesion = result.mediciones.filter(m =>
+                let medicionesSesion = result.mediciones.filter(m =>
                     m.timestamp >= session.startTime && m.timestamp <= session.endTime
                 );
+                // Corrección de drift de roll (opcional, basado en GENERADOR INFORMES)
+                if (medicionesSesion.length >= 10 && process.env.DRIFT_CORRECTION_ENABLED === 'true') {
+                    const { analyzeRollDrift, applyDriftCorrection } = await import('../../utils/driftCorrection');
+                    const rollSamples = medicionesSesion.map(m => ({
+                        timestamp: m.timestamp.getTime(),
+                        roll: m.roll
+                    }));
+                    const analysis = analyzeRollDrift(rollSamples, 10);
+                    if (analysis.hasDrift) {
+                        const corrected = applyDriftCorrection(rollSamples, analysis, false);
+                        medicionesSesion = medicionesSesion.map((m, i) => ({
+                            ...m,
+                            roll: corrected[i]?.roll ?? m.roll
+                        }));
+                        logger.debug(`   📐 Drift corregido en sesión ${session.sessionNumber}: ${analysis.driftDegrees.toFixed(1)}°`);
+                    }
+                }
                 if (medicionesSesion.length > 0) {
                     medicionesEstabilidad.push(...medicionesSesion);
                 }

@@ -30,8 +30,8 @@ export function getMadridDayBounds(dateStr: string): { start: Date; end: Date } 
 
 /**
  * Parsea from/to para filtrado de sesiones/eventos.
- * Un solo día (from === to, sin 'T') → Europe/Madrid.
- * Rango multi-día o con hora → UTC.
+ * - Fechas sin hora (YYYY-MM-DD): siempre Europe/Madrid (inicio día from → fin día to exclusivo).
+ * - Fechas con hora: timestamps exactos.
  * Usar en todos los endpoints que filtran por fecha para consistencia Panel/Visor.
  */
 export function parseDateRangeForFilter(from?: string, to?: string): { dateFrom?: Date; dateToExclusive?: Date } {
@@ -43,6 +43,14 @@ export function parseDateRangeForFilter(from?: string, to?: string): { dateFrom?
             const { start, end } = getMadridDayBounds(from);
             dateFrom = start;
             dateToExclusive = new Date(end.getTime() + 1);
+            return { dateFrom, dateToExclusive };
+        }
+
+        if (!from.includes('T') && !to.includes('T')) {
+            const { start: fromStart } = getMadridDayBounds(from);
+            const { end: toEnd } = getMadridDayBounds(to);
+            dateFrom = fromStart;
+            dateToExclusive = new Date(toEnd.getTime() + 1);
             return { dateFrom, dateToExclusive };
         }
 

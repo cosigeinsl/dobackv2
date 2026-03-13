@@ -21,6 +21,7 @@
 
 import { createLogger } from '../../utils/logger';
 import { calculateSIF } from '../../utils/sifCalculator';
+import { detectRawValues } from '../../utils/rawValueDetection';
 
 const logger = createLogger('RobustStabilityParser');
 
@@ -89,6 +90,8 @@ export interface StabilityParsingResult {
         accmagFueraRango?: number;  // ✅ NUEVO: Contador de accmag fuera de rango
         porcentajeValido: number;
     };
+    /** Detección de valores RAW (LSB sin convertir). Basado en GENERADOR INFORMES. */
+    rawDetection?: import('../../utils/rawValueDetection').RawDetectionResult;
 }
 
 /**
@@ -381,13 +384,38 @@ function parseEstabilidadRobustStreaming(buffer: Buffer, fechaSesion?: Date): St
         medicionesIndex: medicionesIndex
     });
 
+    // Detección de valores RAW (muestreo para rendimiento en archivos grandes)
+    const sampleForRaw = mediciones.length > 5000
+        ? mediciones.filter((_, i) => i % Math.ceil(mediciones.length / 2000) === 0)
+        : mediciones;
+    const rawDetection = detectRawValues(
+        sampleForRaw.map(m => ({
+            ax: m.ax, ay: m.ay, az: m.az,
+            gx: m.gx, gy: m.gy, gz: m.gz,
+            roll: m.roll, pitch: m.pitch, yaw: m.yaw,
+            si: m.si
+        }))
+    );
+    if (rawDetection.hasRawValues) {
+        logger.warn('Valores RAW detectados en archivo ESTABILIDAD', {
+            rawColumns: rawDetection.rawColumns,
+            outOfRangeCount: rawDetection.outOfRangeCount
+        });
+        problemas.push({
+            tipo: 'VALORES_RAW_DETECTADOS',
+            linea: 0,
+            descripcion: `Columnas con valores fuera de rango físico (posible formato RAW/LSB): ${rawDetection.rawColumns.join(', ')}. ${rawDetection.outOfRangeCount} muestras afectadas.`
+        });
+    }
+
     return {
         mediciones,
         problemas,
         estadisticas: {
             ...contadores,
             porcentajeValido
-        }
+        },
+        rawDetection
     };
 }
 
@@ -639,13 +667,38 @@ export function parseEstabilidadRobust(buffer: Buffer, fechaSesion?: Date): Stab
         logger.warn(`⚠️ Calidad de datos ESTABILIDAD baja: ${porcentajeValido.toFixed(2)}%`);
     }
 
+    // Detección de valores RAW (basado en GENERADOR INFORMES)
+    const sampleForRaw = mediciones.length > 5000
+        ? mediciones.filter((_, i) => i % Math.ceil(mediciones.length / 2000) === 0)
+        : mediciones;
+    const rawDetection = detectRawValues(
+        sampleForRaw.map(m => ({
+            ax: m.ax, ay: m.ay, az: m.az,
+            gx: m.gx, gy: m.gy, gz: m.gz,
+            roll: m.roll, pitch: m.pitch, yaw: m.yaw,
+            si: m.si
+        }))
+    );
+    if (rawDetection.hasRawValues) {
+        logger.warn('Valores RAW detectados en archivo ESTABILIDAD', {
+            rawColumns: rawDetection.rawColumns,
+            outOfRangeCount: rawDetection.outOfRangeCount
+        });
+        problemas.push({
+            tipo: 'VALORES_RAW_DETECTADOS',
+            linea: 0,
+            descripcion: `Columnas con valores fuera de rango físico (posible formato RAW/LSB): ${rawDetection.rawColumns.join(', ')}. ${rawDetection.outOfRangeCount} muestras afectadas.`
+        });
+    }
+
     return {
         mediciones,
         problemas,
         estadisticas: {
             ...contadores,
             porcentajeValido
-        }
+        },
+        rawDetection
     };
 }
 

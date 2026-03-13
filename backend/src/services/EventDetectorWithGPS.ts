@@ -313,6 +313,8 @@ function detectarTiposEvento(
 const DEFAULT_SI_THRESHOLD = 0.50;
 const DEFAULT_END_GAP_MS = 700;
 const DEFAULT_MAX_EPISODE_MS = 30000; // 30s por defecto
+/** Mínimo de muestras para considerar episodio válido. Evita falsos positivos por micro-dips/ruido. Generador INFORMES usa 3. */
+const DEFAULT_MIN_SAMPLES = 3;
 const DETECTOR_VERSION = 'EDWGPS_v2.0';
 /** Ventana para priorizar con GPS: no guardar evento sin GPS si hay uno con GPS en ±30s */
 const OVERLAP_PRIORITIZE_GPS_MS = 30 * 1000;
@@ -720,10 +722,17 @@ export class EventDetectorWithGPS {
             // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
             const episodios = buildEpisodes(estabilidadConGPS, lens);
 
-            logger.info(`📊 Episodios detectados: ${episodios.length} episodios de ${estabilidadConGPS.length} muestras totales`);
+            const minSamples = (lensConfig?.rules?.minSamples ?? DEFAULT_MIN_SAMPLES) as number;
+            const episodiosFiltrados = episodios.filter(e => e.samples.length >= minSamples);
+            const descartados = episodios.length - episodiosFiltrados.length;
+            if (descartados > 0) {
+                logger.debug(`Episodios filtrados por minSamples (${minSamples}): ${descartados} descartados (${episodios.length} → ${episodiosFiltrados.length})`);
+            }
+
+            logger.info(`📊 Episodios detectados: ${episodiosFiltrados.length} episodios válidos (${episodios.length} total, ${descartados} descartados por <${minSamples} muestras)`);
 
             // Procesar cada episodio (generar un solo evento por episodio)
-            for (const episodio of episodios) {
+            for (const episodio of episodiosFiltrados) {
                 if (episodio.samples.length === 0) continue;
 
                 // Seleccionar la muestra representativa (la que tiene el SI mínimo)
@@ -1105,9 +1114,10 @@ export class EventDetectorWithGPS {
             }
 
             // ✅ FASE 2: Procesar muestras sin GPS con episodios (misma lógica pero sin coordenadas) usando lente
-            const episodiosSinGPS = buildEpisodes(estabilidadSinGPS, lens);
+            const episodiosSinGPSRaw = buildEpisodes(estabilidadSinGPS, lens);
+            const episodiosSinGPS = episodiosSinGPSRaw.filter(e => e.samples.length >= minSamples);
             
-            logger.info(`📊 Episodios sin GPS detectados: ${episodiosSinGPS.length} episodios de ${estabilidadSinGPS.length} muestras totales`);
+            logger.info(`📊 Episodios sin GPS detectados: ${episodiosSinGPS.length} episodios válidos (${episodiosSinGPSRaw.length} total, ${episodiosSinGPSRaw.length - episodiosSinGPS.length} descartados por <${minSamples} muestras)`);
 
             // Procesar cada episodio sin GPS
             for (const episodio of episodiosSinGPS) {

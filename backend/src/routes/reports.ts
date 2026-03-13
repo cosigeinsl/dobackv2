@@ -56,7 +56,7 @@ router.get('/org-vehicles-ficha', async (req, res) => {
 });
 
 // Reporte organizacional: vehículos con incidencias de estabilidad y velocidad
-// GET /api/reports/org-vehicles-incidents?from=2025-10-01&to=2026-03-01
+// GET /api/reports/org-vehicles-incidents?from=2025-10-01&to=2026-03-01&severity=all|moderada_grave|grave
 router.get('/org-vehicles-incidents', async (req, res) => {
     try {
         const orgId = (req as any).orgId;
@@ -66,14 +66,16 @@ router.get('/org-vehicles-incidents', async (req, res) => {
                 error: 'Organización no especificada',
             });
         }
-        const { from, to } = req.query;
+        const { from, to, severity } = req.query;
         if (!from || !to || typeof from !== 'string' || typeof to !== 'string') {
             return res.status(400).json({
                 success: false,
                 error: 'Los parámetros from y to son obligatorios (formato YYYY-MM-DD)',
             });
         }
-        const report = await generateOrgVehiclesIncidentsReport(orgId, from, to);
+        const severityFilter =
+            severity === 'grave' || severity === 'moderada_grave' ? (severity as 'grave' | 'moderada_grave') : 'all';
+        const report = await generateOrgVehiclesIncidentsReport(orgId, from, to, severityFilter);
         res.json(report);
     } catch (error: any) {
         if (error.message?.includes('from') || error.message?.includes('to')) {
@@ -111,8 +113,20 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
         }
         const vehicleIds = Array.isArray(req.body?.vehicleIds) ? req.body.vehicleIds.filter((id: unknown) => typeof id === 'string') : undefined;
         const skipRecalculation = req.body?.skipRecalculation !== false; // true = solo datos persistidos; false = recalcular sesiones legacy
-        logger.info('Reporte org-vehicles-incidents-pdf: request', { from, to, vehicleIds, vehicleCount: vehicleIds?.length ?? 'all', skipRecalculation });
-        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds, { skipRecalculation });
+        const severityFilter =
+            req.body?.severity === 'grave' || req.body?.severity === 'moderada_grave' ? (req.body.severity as 'grave' | 'moderada_grave') : 'all';
+        logger.info('Reporte org-vehicles-incidents-pdf: request', {
+            from,
+            to,
+            vehicleIds,
+            vehicleCount: vehicleIds?.length ?? 'all',
+            skipRecalculation,
+            severityFilter,
+        });
+        const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds, {
+            skipRecalculation,
+            severityFilter,
+        });
         if (report.vehicles.length === 0) {
             return res.status(400).json({
                 success: false,
@@ -134,6 +148,7 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
             to: report.to,
             vehicles: report.vehicles,
             organizationName: org?.name ?? undefined,
+            severityFilter,
         });
         if (!Buffer.isBuffer(pdfBuffer) || pdfBuffer.length === 0) {
             logger.error('PDF buffer inválido o vacío');
