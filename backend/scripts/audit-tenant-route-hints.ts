@@ -28,10 +28,15 @@ function main(): void {
     const files = walkTsFiles(ROUTES_DIR);
     const hits: { file: string; matches: number }[] = [];
     for (const file of files) {
-        const text = fs.readFileSync(file, 'utf8');
-        const m = text.match(PATTERN);
-        if (m && m.length > 0) {
-            hits.push({ file: path.relative(path.join(__dirname, '..'), file), matches: m.length });
+        const lines = fs.readFileSync(file, 'utf8').split(/\r?\n/);
+        let matches = 0;
+        for (const line of lines) {
+            const codeOnly = line.includes('//') ? line.slice(0, line.indexOf('//')) : line;
+            const m = codeOnly.match(PATTERN);
+            if (m) matches += m.length;
+        }
+        if (matches > 0) {
+            hits.push({ file: path.relative(path.join(__dirname, '..'), file), matches });
         }
     }
     console.log('--- audit-tenant-route-hints ---');

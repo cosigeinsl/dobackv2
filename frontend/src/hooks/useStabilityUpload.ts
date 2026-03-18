@@ -1,18 +1,23 @@
 import { useMutation } from '@tanstack/react-query';
+import { API_CONFIG } from '../config/api';
 import { api } from '../services/api';
-import { StabilityApiResponse as _StabilityApiResponse } from '../types/stability';
 import { logger } from '../utils/logger';
 
 interface StabilityUploadParams {
+    /** Referencia de UI; el backend identifica vehículo por nombre de archivo Doback */
     vehicleId: string;
     file: File;
     sessionId?: string;
 }
 
+/**
+ * Subida al pipeline canónico POST /api/upload-unified/unified (mismo que FileUploadManager).
+ * El fichero debe cumplir el formato ESTABILIDAD_DOBACK###_YYYYMMDD[_###].txt.
+ */
 export const useStabilityUpload = () => {
     return useMutation({
         mutationFn: async ({ vehicleId, file, sessionId }: StabilityUploadParams) => {
-            logger.info('Iniciando subida de archivo de estabilidad', {
+            logger.info('Iniciando subida de estabilidad vía upload-unified', {
                 vehicleId,
                 fileName: file.name,
                 fileSize: file.size,
@@ -20,20 +25,14 @@ export const useStabilityUpload = () => {
             });
 
             const formData = new FormData();
-            formData.append('vehicleId', vehicleId);
-            formData.append('file', file);
-            if (sessionId) {
-                formData.append('sessionId', sessionId);
-            }
+            formData.append('files', file);
 
             try {
-                const response = await api.post<{ data: unknown }>(
-                    '/api/stability/upload',
+                const response = await api.post<{ success?: boolean; data?: unknown }>(
+                    '/api/upload-unified/unified',
                     formData,
                     {
-                        headers: {
-                            'Content-Type': 'multipart/form-data',
-                        },
+                        timeout: API_CONFIG.TIMEOUTS.UPLOAD,
                     }
                 );
 

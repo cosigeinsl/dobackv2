@@ -8,7 +8,7 @@ Este documento sustituye el uso de dos planes separados en Cursor; es la **refer
 
 **Ejecución paso a paso:** [Guía de ejecución](../plans/2026-03-18-ejecucion-plan-auditoria-v3.md). **Pipeline/capas:** [2026-03-18-pipeline-capas-datos-stabilsafe.md](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md). **KPI (borrador):** [fuente-verdad-kpi](../plans/2026-03-18-fuente-verdad-kpi-borrador.md). **Fase 2.1 subida:** [mapa consumidores](../plans/2026-03-18-fase2-map-consumidores-subida.md).
 
-**Gobierno de dominio (SSOT, 2026-03-18):** [Invariantes](SSOT-INVARIANTES-DOMINIO-V3.md) · [Mapa dominios](MAPA-DOMINIOS-OWNERSHIP-V3.md) · [Matriz KPI consumidores](MATRIZ-KPI-CONSUMIDORES-V3.md) · [Estrategia Python](ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md) · [Taxonomía API](TAXONOMIA-API-V3.md) · [Auditoría tenant](GUIA-AUDITORIA-TENANT-V3.md) · [Health funcional](HEALTH-FUNCIONAL-CHECKLIST-V3.md).
+**Gobierno de dominio (SSOT, 2026-03-18):** [Invariantes](SSOT-INVARIANTES-DOMINIO-V3.md) · [Mapa dominios](MAPA-DOMINIOS-OWNERSHIP-V3.md) · [Matriz KPI consumidores](MATRIZ-KPI-CONSUMIDORES-V3.md) · [Estrategia Python](ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md) · [Taxonomía API](TAXONOMIA-API-V3.md) · [Auditoría tenant](GUIA-AUDITORIA-TENANT-V3.md) · [Health funcional](HEALTH-FUNCIONAL-CHECKLIST-V3.md) · [Inventario PDF](INVENTARIO-PDF-FUENTES-V3.md).
 
 ---
 
@@ -182,7 +182,7 @@ Usar como seguimiento (marcar al cerrar cada ítem).
 - [x] **Fase 0 (parcial):** Rutas Python + Docker con `psycopg2-binary` para procesador org. *Pendiente:* probar imagen completa en VPS.
 - [x] **Mini-sprint:** [Pipeline + reprocess §3](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md).
 - [ ] **Fase 1:** Hecho: `PDFExportButton`, `EventsSummaryTab`, `SessionsSimpleView`, `BlackSpotsTab`, **`SessionsAndRoutesView`** (sin `any` en ese archivo). Siguiente: otros TS con más `any` (priorizar por `rg ": any"`).
-- [ ] **Fase 2:** Flujo subida canónico + deprecación planificada + validación/errores homogéneos upload/processing. *Avance:* [mapa consumidores subida](../plans/2026-03-18-fase2-map-consumidores-subida.md) (pendiente montaje/decisión `mass-upload`).
+- [ ] **Fase 2:** Flujo subida canónico + deprecación planificada + validación/errores homogéneos upload/processing. *Avance:* [mapa consumidores](../plans/2026-03-18-fase2-map-consumidores-subida.md); **`/api/mass-upload` montado** en backend; `useStabilityUpload` → `upload-unified`.
 - [ ] **Fase 3:** [Borrador KPI](../plans/2026-03-18-fuente-verdad-kpi-borrador.md) + ProcessingLog + auditoría BBDD.
 - [ ] **Fase 4:** Sentry/APM (opcional), CI endurecido, Socket.IO resuelto.
 - [ ] **UI:** 3–5 pantallas críticas alineadas con `errorDetails` / `blockedReason` donde exista API.

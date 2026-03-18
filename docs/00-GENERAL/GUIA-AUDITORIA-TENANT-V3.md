@@ -14,6 +14,14 @@ Todo listado de datos de negocio debe estar acotado por la organización del con
 
 ## 2. Búsquedas automáticas (desde raíz del repo)
 
+**Script integrado (routes):** desde `backend`:
+
+```bash
+npm run audit:tenant-routes-hints
+```
+
+(Ignora apariciones en comentarios `//` en la misma línea; revisar bloques `/* */` y archivos fuera de `routes/` a mano.)
+
 Ejecutar en PowerShell o bash y **revisar manualmente** cada hallazgo (falsos positivos frecuentes en migraciones y tests).
 
 ### 2.1 SQL crudo sin filtro obvio

@@ -1,5 +1,6 @@
+import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
-import { ZodError } from 'zod';
+import { ZodError, z } from 'zod';
 import { config } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
@@ -175,7 +176,7 @@ export async function validateSession(req: Request, res: Response) {
 
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
+
                 action: 'SESSION_VALIDATED',
                 actorTrainingUserId: actorId,
                 sessionId: id,
@@ -314,9 +315,17 @@ export async function createKiosk(req: Request, res: Response) {
 export async function updateKiosk(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        const { active } = req.body;
-        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        let active: boolean | undefined;
+        try {
+            const parsed = updateKioskSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            active = parsed.body.active;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         const r = await prisma.trainingKiosk.updateMany({
             where: { id, organizationId: orgId },
             data: { active: active !== false },
@@ -337,10 +346,19 @@ export async function repairKiosk(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         const actorId = req.trainingUser?.id;
-        const { id } = req.params;
-        const { vehicleId, pin } = req.body;
-        if (!orgId || !actorId || !id) return res.status(400).json({ error: 'id requerido' });
-        if (!vehicleId) return res.status(400).json({ error: 'vehicleId requerido' });
+        if (!orgId || !actorId) return res.status(400).json({ error: 'No autenticado' });
+        let id: string;
+        let vehicleId: string;
+        let pin: string;
+        try {
+            const parsed = repairKioskSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            vehicleId = parsed.body.vehicleId;
+            pin = parsed.body.pin;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         const expectedPin = config.training.adminPin;
         if (!expectedPin || pin !== expectedPin) {
             return res.status(403).json({ error: 'PIN incorrecto' });
@@ -360,7 +378,7 @@ export async function repairKiosk(req: Request, res: Response) {
         });
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
+
                 action: 'KIOSK_REPAIRED',
                 actorTrainingUserId: actorId,
                 sessionId: null,
@@ -411,8 +429,15 @@ export async function createRoute(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const { code, name, description, order, kmzBase64, routeUrl, vehicleId } = req.body;
-        if (!code || !name) return res.status(400).json({ error: 'code y name requeridos' });
+        let code: string, name: string, description: string | undefined, order: number,
+            kmzBase64: string | undefined, routeUrl: string | null | undefined, vehicleId: string | null | undefined;
+        try {
+            const parsed = createRouteSchema.parse({ body: req.body });
+            ({ code, name, description, order, kmzBase64, routeUrl, vehicleId } = parsed.body);
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         let geometry: object | null = null;
         if (kmzBase64 && typeof kmzBase64 === 'string') {
             geometry = await parseKmzBase64ToGeometry(kmzBase64);
@@ -449,9 +474,19 @@ export async function createRoute(req: Request, res: Response) {
 export async function updateRoute(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
-        const { code, name, description, order, kmzBase64, routeUrl, vehicleId } = req.body;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        let code: string | undefined, name: string | undefined, description: string | null | undefined,
+            order: number | undefined, kmzBase64: string | null | undefined,
+            routeUrl: string | null | undefined, vehicleId: string | null | undefined;
+        try {
+            const parsed = updateRouteSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            ({ code, name, description, order, kmzBase64, routeUrl, vehicleId } = parsed.body);
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         const data: Record<string, unknown> = {};
         if (code !== undefined) data.code = String(code).trim();
         if (name !== undefined) data.name = String(name).trim();
@@ -542,12 +577,20 @@ export async function getUsers(req: Request, res: Response) {
 export async function updateUserVehicle(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        const { vehicleId } = req.body;
-        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        let vehicleId: string | null | undefined;
+        try {
+            const parsed = updateUserVehicleSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            vehicleId = parsed.body.vehicleId;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         const r = await prisma.trainingUser.updateMany({
             where: { id, organizationId: orgId },
-            data: { defaultVehicleId: vehicleId ? String(vehicleId) : null },
+            data: { defaultVehicleId: vehicleId || null },
         });
         if (r.count === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
         res.json({ success: true });
@@ -605,7 +648,7 @@ export async function createRfid(req: Request, res: Response) {
         if (!user) return res.status(404).json({ error: 'Usuario no encontrado' });
         const card = await prisma.trainingRfidCard.create({
             data: {
-                id: randomUUID(),
+
                 uid,
                 trainingUserId: user.id,
                 active: true,
@@ -732,7 +775,7 @@ export async function assignSession(req: Request, res: Response) {
         if (r.count === 0) return res.status(404).json({ error: 'Sesión no encontrada' });
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
+
                 action: 'SESSION_ASSIGNED',
                 actorTrainingUserId: actorId,
                 sessionId: id,
@@ -774,19 +817,15 @@ export async function upsertExamConfig(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const body = req.body as {
-            trainingRouteId?: string | null;
-            maxStabilityLeve?: number;
-            maxStabilityModerada?: number;
-            maxStabilityGrave?: number;
-            maxSpeedLeveSeconds?: number;
-            maxSpeedModeradaSeconds?: number;
-            maxSpeedGraveSeconds?: number;
-        };
-        const routeId =
-            body.trainingRouteId === '' || body.trainingRouteId === undefined || body.trainingRouteId === null
-                ? null
-                : String(body.trainingRouteId).trim() || null;
+        let body: z.infer<typeof upsertExamConfigSchema>['body'];
+        try {
+            const parsed = upsertExamConfigSchema.parse({ body: req.body });
+            body = parsed.body;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
+        const routeId = body.trainingRouteId || null;
         if (routeId) {
             const route = await prisma.trainingRoute.findFirst({
                 where: { id: routeId, organizationId: orgId, active: true },

@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { prisma } from '../../lib/prisma';
@@ -16,7 +15,6 @@ async function writeAuditLog(
 ) {
     await prisma.trainingAuditLog.create({
         data: {
-            id: randomUUID(),
             action,
             actorTrainingUserId,
             sessionId,

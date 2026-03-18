@@ -170,10 +170,11 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
         try {
             const body: { uid: string; kioskCode?: string } = { uid: uid.trim() };
             if (kioskCode) body.kioskCode = kioskCode.trim();
-            const res = await fetch(TRAINING_ENDPOINTS.AUTH_RFID, {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.AUTH_RFID, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
+                timeout: API_CONFIG.TIMEOUTS.AUTH,
             });
             const data = await res.json();
             if (!res.ok) {

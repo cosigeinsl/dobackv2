@@ -106,6 +106,7 @@ import conductorExercisesRoutes from './conductorExercises';
 import conductoresRoutes from './conductores';
 import telemetryRoutes from './telemetry';
 import telemetryV2Routes from './telemetry-v2';
+import massUploadRoutes from './massUpload';
 import uploadRoutes from './upload';
 import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
@@ -2785,6 +2786,7 @@ router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
 router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
+router.use('/mass-upload', massUploadRoutes); // MassUpload / UploadData / SubidaManual (UnifiedFileProcessorV2)
 router.use('/ai', unifiedCacheMiddleware, aiRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/trends', trendsRoutes);
