@@ -30,7 +30,7 @@
   outline-offset: 2px !important;
 }
 
-/* Contenedor principal: 100% viewport, ancho completo, sin padding */
+/* Contenedor principal: 100% viewport, ancho completo, sin padding, sin scroll horizontal */
 .training-root,
 .training-root.MuiBox-root {
   position: fixed !important;
@@ -46,6 +46,7 @@
   padding-left: 0 !important;
   padding-right: 0 !important;
   overflow: hidden !important;
+  overflow-x: hidden !important;
   box-sizing: border-box !important;
 }
 
@@ -129,23 +130,21 @@
   font-size: 0.85rem !important;
 }
 
-/* Filtros: una sola línea, 36px barra, todos los items 30px altura, centrados */
+/* Filtros: 44px barra (touch-friendly), items 44px altura */
 .training-filters-bar {
   flex-shrink: 0 !important;
-  height: 36px !important;
-  min-height: 36px !important;
-  max-height: 36px !important;
+  min-height: 44px !important;
   overflow: visible !important;
   box-sizing: border-box !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
+  flex-wrap: wrap !important;
+  gap: 8px !important;
 }
 
 .training-filters-bar .training-filter-row-item {
-  height: 30px !important;
-  min-height: 30px !important;
-  max-height: 30px !important;
+  min-height: 44px !important;
   align-self: center !important;
   display: flex !important;
   align-items: center !important;
@@ -153,24 +152,18 @@
 
 .training-filters-bar .MuiTextField-root {
   margin: 0 !important;
-  height: 30px !important;
-  min-height: 30px !important;
+  min-height: 44px !important;
 }
 
 .training-filters-bar .MuiOutlinedInput-root {
-  min-height: 30px !important;
-  height: 30px !important;
-  max-height: 30px !important;
+  min-height: 44px !important;
   display: flex !important;
   align-items: center !important;
 }
 
-/* Wrappers de filtros: mismo ancho fijo (180px) para búsqueda y Estado */
+/* Wrappers de filtros: ancho flexible para búsqueda y Estado */
 .training-filters-bar .training-filter-input-wrap {
-  width: 180px !important;
-  min-width: 180px !important;
-  max-width: 180px !important;
-  flex: 0 0 180px !important;
+  min-width: 120px !important;
   box-sizing: border-box !important;
 }
 
@@ -227,20 +220,22 @@
   font-size: 0.7rem !important;
 }
 
-/* Tabla: ocupa espacio restante */
+/* Tabla: ocupa espacio restante, sin scroll horizontal */
 .training-table-container {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   overflow: auto !important;
+  overflow-x: hidden !important;
   width: 100% !important;
   max-width: 100% !important;
 }
 
-/* Cuerpo de página: flex para ocupar espacio restante */
+/* Cuerpo de página: flex para ocupar espacio restante, sin scroll horizontal */
 .training-body-full {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   overflow: auto !important;
+  overflow-x: hidden !important;
   width: 100% !important;
   max-width: 100% !important;
   box-sizing: border-box !important;
@@ -256,11 +251,12 @@
   max-width: 100% !important;
 }
 
-/* Área de contenido scrollable */
+/* Área de contenido scrollable (sin scroll horizontal) */
 .training-content-area {
   flex: 1 1 0 !important;
   min-height: 0 !important;
   overflow: auto !important;
+  overflow-x: hidden !important;
   width: 100% !important;
 }
 

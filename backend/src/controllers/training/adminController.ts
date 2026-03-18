@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { config } from '../../config/env';
@@ -6,7 +5,17 @@ import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
 import { parseKmzBase64ToGeometry } from '../../utils/kmzParser';
-import { assignSessionSchema, createRfidSchema } from '../../schemas/training';
+import {
+    assignSessionSchema,
+    createRfidSchema,
+    createKioskSchema,
+    updateKioskSchema,
+    repairKioskSchema,
+    createRouteSchema,
+    updateRouteSchema,
+    updateUserVehicleSchema,
+    upsertExamConfigSchema,
+} from '../../schemas/training';
 
 /**
  * POST /api/training/admin/sessions/:id/reprocess
@@ -65,7 +74,6 @@ export async function reprocessSession(req: Request, res: Response) {
                 if (r.count === 1) {
                     await prisma.trainingAuditLog.create({
                         data: {
-                            id: randomUUID(),
                             action: 'SESSION_PROCESSED',
                             actorTrainingUserId: actorId,
                             sessionId: id,
@@ -77,7 +85,7 @@ export async function reprocessSession(req: Request, res: Response) {
             }
             await prisma.trainingAuditLog.create({
                 data: {
-                    id: randomUUID(),
+
                     action: 'REPROCESS_REQUESTED',
                     actorTrainingUserId: actorId,
                     sessionId: id,
@@ -99,7 +107,7 @@ export async function reprocessSession(req: Request, res: Response) {
             });
             await prisma.trainingAuditLog.create({
                 data: {
-                    id: randomUUID(),
+
                     action: 'REPROCESS_REQUESTED',
                     actorTrainingUserId: actorId,
                     sessionId: id,
@@ -272,16 +280,23 @@ export async function createKiosk(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const { kioskCode, vehicleId } = req.body;
-        if (!kioskCode || !vehicleId) return res.status(400).json({ error: 'kioskCode y vehicleId requeridos' });
+        let kioskCode: string;
+        let vehicleId: string;
+        try {
+            const parsed = createKioskSchema.parse({ body: req.body });
+            kioskCode = parsed.body.kioskCode;
+            vehicleId = parsed.body.vehicleId;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
         const vehicle = await prisma.vehicle.findFirst({
             where: { id: vehicleId, organizationId: orgId, active: true },
         });
         if (!vehicle) return res.status(404).json({ error: 'Vehículo no encontrado o no pertenece a la organización' });
         const kiosk = await prisma.trainingKiosk.create({
             data: {
-                id: randomUUID(),
-                kioskCode: String(kioskCode).trim(),
+                kioskCode,
                 vehicleId: vehicle.id,
                 organizationId: orgId,
                 active: true,
@@ -801,7 +816,7 @@ export async function upsertExamConfig(req: Request, res: Response) {
         } else {
             await prisma.trainingExamConfig.create({
                 data: {
-                    id: randomUUID(),
+
                     organizationId: orgId,
                     trainingRouteId: routeId,
                     ...data,

@@ -752,21 +752,24 @@ async function handleFullRegenerationStart(
 
         logger.info(`Iniciando regeneración completa (${routeLabel})`, { orgId, fromDate: fromDate || null });
 
-        setImmediate(() => {
-            runRegeneration(orgId, { fromDate: fromDate || undefined, verbose: Boolean(verbose) })
-                .then((result) => {
-                    if (result.success) {
-                        logger.info(`✅ Regeneración completada (${routeLabel})`, { orgId, steps: result.steps.map((s) => s.name) });
-                    } else {
-                        const failedStep = result.steps.find((s) => !s.success);
-                        logger.error(`❌ Regeneración falló (${routeLabel})`, { orgId, failedStep: failedStep?.name, error: failedStep?.error });
-                    }
-                })
-                .catch((err) => logger.error(`❌ Error regeneración segundo plano (${routeLabel})`, { orgId, error: err }))
-                .finally(() => {
-                    releaseRegenerationLock(orgId);
-                });
-        });
+        // No usar setImmediate: en algunos hosts el trabajo diferido no llega a ejecutarse tras res.json.
+        // runRegeneration() arranca de inmediato (log + spawn del preflight) y devuelve la promesa sin bloquear.
+        const regenOpts = { fromDate: fromDate || undefined, verbose: Boolean(verbose) };
+        void runRegeneration(orgId, regenOpts)
+            .then((result) => {
+                if (result.success) {
+                    logger.info(`✅ Regeneración completada (${routeLabel})`, { orgId, steps: result.steps.map((s) => s.name) });
+                } else {
+                    const failedStep = result.steps.find((s) => !s.success);
+                    logger.error(`❌ Regeneración falló (${routeLabel})`, { orgId, failedStep: failedStep?.name, error: failedStep?.error });
+                }
+            })
+            .catch((err) => {
+                logger.error(`❌ Error regeneración segundo plano (${routeLabel})`, { orgId, error: err });
+            })
+            .finally(() => {
+                releaseRegenerationLock(orgId);
+            });
 
         const baseStability =
             routeLabel === 'regenerate-stability-full'
@@ -841,7 +844,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
             });
         }
 
-        setImmediate(async () => {
+        void (async () => {
             try {
                 const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
                 const sessions = await prisma.session.findMany({
@@ -874,7 +877,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
             } finally {
                 releaseRegenerationLock(orgId);
             }
-        });
+        })();
 
         res.json({
             success: true,

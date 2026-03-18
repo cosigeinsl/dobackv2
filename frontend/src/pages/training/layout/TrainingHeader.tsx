@@ -80,8 +80,8 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
             sx={{
               display: 'inline-flex',
               alignItems: 'center',
-              minHeight: 36,
-              height: 36,
+              minHeight: 44,
+              height: 44,
               py: 0,
               px: 0.75,
               borderRadius: 0,
@@ -138,10 +138,10 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
                 sx={{
                   color: isActive(to) ? primary : 'rgba(13,71,161,0.6)',
                   bgcolor: isActive(to) ? 'rgba(13,71,161,0.12)' : 'transparent',
-                  width: 36,
-                  height: 36,
-                  minWidth: 36,
-                  minHeight: 36,
+                  width: 44,
+                  height: 44,
+                  minWidth: 44,
+                  minHeight: 44,
                   p: 0,
                   '& .MuiSvgIcon-root': { fontSize: 20 },
                   '&:hover': { bgcolor: 'rgba(13,71,161,0.08)', color: primary },
@@ -162,11 +162,11 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
           variant="outlined"
           onClick={onLogout}
           sx={{
-            display: 'inline-flex',
+              display: 'inline-flex',
             alignItems: 'center',
             justifyContent: 'center',
-            minHeight: 36,
-            height: 36,
+            minHeight: 44,
+            height: 44,
             py: 0,
             px: 0.75,
             fontSize: '0.75rem',

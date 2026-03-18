@@ -69,6 +69,7 @@ export const TrainingSidebar: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => 
             sx={{
               borderRadius: 0,
               mb: 0.5,
+              minHeight: 44,
               '&.Mui-selected': {
                 bgcolor: 'rgba(13,71,161,0.08)',
                 color: 'primary.main',
@@ -87,6 +88,7 @@ export const TrainingSidebar: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => 
               sx={{
                 borderRadius: 0,
                 mb: 0.5,
+                minHeight: 44,
               }}
             >
               <ListItemIcon sx={{ minWidth: 36 }}>
@@ -107,6 +109,7 @@ export const TrainingSidebar: React.FC<{ isAdmin: boolean }> = ({ isAdmin }) => 
                       pl: 4,
                       borderRadius: 0,
                       mb: 0.5,
+                      minHeight: 44,
                       '&.Mui-selected': {
                         bgcolor: 'rgba(13,71,161,0.08)',
                         color: 'primary.main',

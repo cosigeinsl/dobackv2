@@ -19,7 +19,8 @@
 9. [Despliegue e infraestructura](#9-despliegue-e-infraestructura)
 10. [Desarrollo local y comandos](#10-desarrollo-local-y-comandos)
 11. [Métricas del proyecto](#11-métricas-del-proyecto)
-12. [Referencias y documentación](#12-referencias-y-documentación)
+12. [Documentación de gobierno](#12-documentación-de-gobierno-arquitectura-real)
+13. [Referencias y documentación](#13-referencias-y-documentación)
 
 ---
 
@@ -386,7 +387,23 @@ A título orientativo (las cifras pueden variar con el tiempo):
 
 ---
 
-## 12. Referencias y documentación
+## 12. Documentación de gobierno (arquitectura real)
+
+Además del posicionamiento de este resumen, el equipo mantiene fuentes de verdad sobre invariantes, dominios, KPIs, Python y API:
+
+| Documento | Contenido |
+|-----------|-----------|
+| [SSOT-INVARIANTES-DOMINIO-V3.md](SSOT-INVARIANTES-DOMINIO-V3.md) | Sesión, multi-tenant, capas fuente/derivado, reproceso, ingesta. |
+| [MAPA-DOMINIOS-OWNERSHIP-V3.md](MAPA-DOMINIOS-OWNERSHIP-V3.md) | Dominios, tablas, APIs y jobs por área. |
+| [MATRIZ-KPI-CONSUMIDORES-V3.md](MATRIZ-KPI-CONSUMIDORES-V3.md) | Qué pantalla/endpoint lee qué tabla KPI. |
+| [ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md](ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md) | Decisión A/B/C y criterios Docker. |
+| [TAXONOMIA-API-V3.md](TAXONOMIA-API-V3.md) | Prefijos API: oficial / deprecated / legacy / interno. |
+| [GUIA-AUDITORIA-TENANT-V3.md](GUIA-AUDITORIA-TENANT-V3.md) | Grep y checklist para fugas multi-tenant (raw SQL, workers). |
+| [HEALTH-FUNCIONAL-CHECKLIST-V3.md](HEALTH-FUNCIONAL-CHECKLIST-V3.md) | Más allá de `/api/health`: colas, ingesta, drift KPI. |
+
+---
+
+## 13. Referencias y documentación
 
 | Documento | Contenido |
 |-----------|-----------|
@@ -400,4 +417,4 @@ A título orientativo (las cifras pueden variar con el tiempo):
 
 ---
 
-*Documento generado como resumen único del proyecto StabilSafe V3 para dirección, cliente y desarrolladores. Actualizar cuando cambien arquitectura, módulos o stack de forma relevante.*
+*Documento generado como resumen único del proyecto StabilSafe V3 para dirección, cliente y desarrolladores. La sección 12 enlaza documentos de gobierno para auditoría de arquitectura real.*
