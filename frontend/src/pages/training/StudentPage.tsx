@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import { designTokens } from './designTokens';
 import CardContent from '@mui/material/CardContent';
 import CircularProgress from '@mui/material/CircularProgress';
@@ -39,6 +41,12 @@ function toRouteStatus(trainingStatus: string | null): RouteStatus {
 }
 
 export const StudentPage: React.FC = () => {
+    const theme = useTheme();
+    const isSm = useMediaQuery(theme.breakpoints.up('sm'));
+    const isMd = useMediaQuery(theme.breakpoints.up('md'));
+    const isLg = useMediaQuery(theme.breakpoints.up('lg'));
+    const gridCols = isLg ? 5 : isMd ? 4 : isSm ? 3 : 2;
+
     const { token, kioskVehicleId, kioskCode } = useTrainingAuth();
     const [routes, setRoutes] = useState<RouteWithStatus[]>([]);
     const [loading, setLoading] = useState(true);
@@ -278,9 +286,9 @@ export const StudentPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
-            <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', px: 1, py: 0.5 }}>
+            <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', px: { xs: 1.5, sm: 2 }, py: 1.5 }}>
             {fetchError ? (
-                <Typography variant="body2" color="error" sx={{ mb: 0.5, flexShrink: 0 }}>
+                <Typography variant="body2" color="error" sx={{ mb: 1, flexShrink: 0 }}>
                     {fetchError}
                 </Typography>
             ) : null}
@@ -300,7 +308,7 @@ export const StudentPage: React.FC = () => {
                 </Typography>
             ) : null}
             {hasRunning ? (
-                <Typography variant="body2" color="primary.main" sx={{ mb: 0.5, fontWeight: 500, flexShrink: 0 }}>
+                <Typography variant="body2" color="primary.main" sx={{ mb: 1, fontWeight: 500, flexShrink: 0 }}>
                     Ruta en curso — finaliza antes de iniciar otra
                 </Typography>
             ) : null}
@@ -309,9 +317,9 @@ export const StudentPage: React.FC = () => {
                     flex: 1,
                     minHeight: 0,
                     display: 'grid',
-                    gridTemplateColumns: 'repeat(5, 1fr)',
-                    gridAutoRows: 'minmax(32px, 1fr)',
-                    gap: 0.5,
+                    gridTemplateColumns: `repeat(${gridCols}, 1fr)`,
+                    gridAutoRows: 'minmax(72px, 1fr)',
+                    gap: { xs: 1, sm: 1.25 },
                     width: '100%',
                 }}
             >
@@ -350,50 +358,50 @@ export const StudentPage: React.FC = () => {
                                 r.status === 'PENDING' && !hasRunning && !startingRouteId && handleStart(r.id, r.code, r.routeUrl)
                             }
                         >
-                            <CardContent sx={{ textAlign: 'center', py: 0.25, px: 0.5, '&:last-child': { pb: 0.25 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', boxSizing: 'border-box', bgcolor: 'transparent' }}>
-                                <Typography variant="body2" fontWeight="bold" sx={{ fontSize: '0.75rem' }}>
+                            <CardContent sx={{ textAlign: 'center', py: 1, px: 1, '&:last-child': { pb: 1 }, display: 'flex', flexDirection: 'column', justifyContent: 'center', height: '100%', boxSizing: 'border-box', bgcolor: 'transparent', minHeight: 72 }}>
+                                <Typography variant="body2" fontWeight="bold" sx={{ fontSize: { xs: '0.875rem', sm: '0.8rem' }, lineHeight: 1.2 }}>
                                     {r.code}
                                 </Typography>
-                                <Typography variant="caption" color="text.secondary" display="block" sx={{ fontSize: '0.6rem', lineHeight: 1.1 }}>
+                                <Typography variant="caption" color="text.secondary" display="block" sx={{ fontSize: { xs: '0.7rem', sm: '0.65rem' }, lineHeight: 1.2, mt: 0.25 }}>
                                     {r.name}
                                 </Typography>
-                                <Box sx={{ mt: 0.25, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.25 }}>
+                                <Box sx={{ mt: 0.5, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.25 }}>
                                     {r.status === 'DONE' && (
                                         <>
-                                            <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#1b5e20' }}>Completado</Typography>
+                                            <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#1b5e20' }}>Completado</Typography>
                                         </>
                                     )}
                                     {r.status === 'PENDING' && (
                                         <>
-                                            <ScheduleIcon sx={{ color: '#424242', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#424242' }}>
+                                            <ScheduleIcon sx={{ color: '#424242', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#424242' }}>
                                                 {startingRouteId === r.id ? 'Iniciando...' : 'Pendiente'}
                                             </Typography>
                                         </>
                                     )}
                                     {r.status === 'RUNNING' && (
                                         <>
-                                            <PlayCircleIcon sx={{ color: '#e65100', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#bf360c' }}>En curso</Typography>
+                                            <PlayCircleIcon sx={{ color: '#e65100', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#bf360c' }}>En curso</Typography>
                                         </>
                                     )}
                                     {r.status === 'FINISHED' && (
                                         <>
-                                            <CheckCircleIcon sx={{ color: '#0277bd', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#01579b' }}>Finalizada</Typography>
+                                            <CheckCircleIcon sx={{ color: '#0277bd', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#01579b' }}>Finalizada</Typography>
                                         </>
                                     )}
                                     {r.status === 'ERROR' && (
                                         <>
-                                            <ErrorIcon sx={{ color: '#c62828', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#b71c1c' }}>Error</Typography>
+                                            <ErrorIcon sx={{ color: '#c62828', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#b71c1c' }}>Error</Typography>
                                         </>
                                     )}
                                     {r.status === 'INVALIDATED' && (
                                         <>
-                                            <BlockIcon sx={{ color: '#616161', fontSize: 14 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.6rem', fontWeight: 600, color: '#424242' }}>Anulada</Typography>
+                                            <BlockIcon sx={{ color: '#616161', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#424242' }}>Anulada</Typography>
                                         </>
                                     )}
                                 </Box>

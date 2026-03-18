@@ -2,6 +2,44 @@
  * Tipos compartidos para SessionsAndRoutesView y componentes relacionados
  */
 
+export interface RoutePoint {
+    lat: number;
+    lng: number;
+    speed?: number;
+    timestamp?: string | Date;
+}
+
+export interface SessionMapEvent {
+    id?: string;
+    lat?: number;
+    lng?: number;
+    type?: string;
+    severity?: string;
+    timestamp?: string | Date;
+    eventType?: string;
+    [key: string]: unknown;
+}
+
+/** Payload de ruta/sesión cargado desde API session-route */
+export interface SessionRoutePayloadState {
+    route: RoutePoint[];
+    events: SessionMapEvent[];
+    session?: Record<string, unknown>;
+    stats?: Record<string, unknown>;
+}
+
+/** Fila mínima de lista de sesiones (API) */
+export interface SessionListApiRow {
+    id: string;
+    vehicleId?: string;
+    startTime?: string;
+    startedAt?: string;
+    endTime?: string;
+    endedAt?: string;
+    status?: 'completed' | 'active' | 'interrupted';
+    summary?: { km?: number; durationMinutes?: number };
+}
+
 export interface Session {
     id: string;
     vehicleId: string;
@@ -15,8 +53,8 @@ export interface Session {
     durationSeconds: number;
     distance: number;
     status: 'completed' | 'active' | 'interrupted';
-    route: any[];
-    events: any[];
+    route: RoutePoint[];
+    events: SessionMapEvent[];
     avgSpeed: number;
     maxSpeed: number;
 }

@@ -1,6 +1,7 @@
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity';
 
 
 
@@ -572,54 +573,45 @@ export class AdvancedKPIService {
         let eventosPeligrososEnParque = 0, eventosPeligrososFueraParque = 0, eventosPeligrososEnTaller = 0;
 
         for (const event of stabilityEvents) {
-            const type = (event.type || '').toString().toLowerCase();
-            const severity = this.getEventSeverity(type);
+            const d = event.details as { si?: number; valores?: { si?: number } } | undefined;
+            const rawFromDetails = d?.valores?.si ?? d?.si;
+            const rawSi =
+                rawFromDetails != null && typeof rawFromDetails === 'number'
+                    ? normalizeSI(rawFromDetails)
+                    : event.raw_si != null
+                      ? normalizeSI(event.raw_si)
+                      : null;
+            const sev = resolveStabilitySeverityForEvent({
+                severity: event.severity,
+                type: event.type,
+                raw_si: rawSi ?? undefined,
+                details: event.details
+            });
 
-            // Contar por severidad
-            switch (severity) {
-                case 'critico':
+            switch (sev) {
+                case 'grave':
                     eventosCriticos++;
                     break;
-                case 'peligroso':
-                    eventosPeligrosos++;
-                    break;
-                case 'moderado':
+                case 'moderada':
                     eventosModerados++;
                     break;
                 case 'leve':
+                default:
                     eventosLeves++;
                     break;
             }
 
-            // Contar por ubicación
             const eventState = this.getVehicleStateAtTime(event.timestamp, vehicleStates);
-            if (eventState) {
-                switch (severity) {
-                    case 'critico':
-                        switch (eventState.zone) {
-                            case 'parque':
-                                eventosCriticosEnParque++;
-                                break;
-                            case 'taller':
-                                eventosCriticosEnTaller++;
-                                break;
-                            default:
-                                eventosCriticosFueraParque++;
-                                break;
-                        }
+            if (eventState && sev === 'grave') {
+                switch (eventState.zone) {
+                    case 'parque':
+                        eventosCriticosEnParque++;
                         break;
-                    case 'peligroso':
-                        switch (eventState.zone) {
-                            case 'parque':
-                                eventosPeligrososEnParque++;
-                                break;
-                            case 'taller':
-                                eventosPeligrososEnTaller++;
-                                break;
-                            default:
-                                eventosPeligrososFueraParque++;
-                                break;
-                        }
+                    case 'taller':
+                        eventosCriticosEnTaller++;
+                        break;
+                    default:
+                        eventosCriticosFueraParque++;
                         break;
                 }
             }
@@ -637,21 +629,6 @@ export class AdvancedKPIService {
             eventosPeligrososFueraParque,
             eventosPeligrososEnTaller
         };
-    }
-
-    /**
-     * Determina la severidad de un evento
-     */
-    private getEventSeverity(type: string): 'critico' | 'peligroso' | 'moderado' | 'leve' {
-        if (type.includes('curva_brusca') || type.includes('punto_interes') || type.includes('critico')) {
-            return 'critico';
-        } else if (type.includes('peligroso') || type.includes('danger') || type.includes('high')) {
-            return 'peligroso';
-        } else if (type.includes('moderado') || type.includes('warning') || type.includes('moderate')) {
-            return 'moderado';
-        } else {
-            return 'leve';
-        }
     }
 
     /**

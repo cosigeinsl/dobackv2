@@ -22,7 +22,8 @@ export interface PDFExportButtonProps {
 
     // Datos específicos según el tipo
     sessionId?: string;
-    events?: any[];
+    /** Lista mínima para habilitar export (p. ej. velocidad); solo se usa .length */
+    events?: readonly unknown[];
 
     // Opciones de exportación
     exportOptions?: PDFExportOptions;
@@ -74,17 +75,21 @@ export const PDFExportButton: React.FC<PDFExportButtonProps> = ({
         exportTabToPDF
     } = usePDFExport();
 
+    const runExportForType = async (t: PDFExportButtonProps['exportType']) => {
+        switch (t) {
+            case 'dashboard':
+                await exportFullDashboard([]);
+                break;
+            default:
+                await exportTabToPDF({ tabName: t, tabIndex: 0, kpis: [], filters: {} });
+                break;
+        }
+    };
+
     const handleExport = async () => {
         onExportStart?.();
         try {
-            switch (exportType) {
-                case 'dashboard':
-                    await exportFullDashboard([]);
-                    break;
-                default:
-                    await exportTabToPDF({ tabName: exportType, tabIndex: 0, kpis: [], filters: {} });
-                    break;
-            }
+            await runExportForType(exportType);
             onExportComplete?.('export.pdf');
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error en la exportación';
@@ -102,15 +107,14 @@ export const PDFExportButton: React.FC<PDFExportButtonProps> = ({
 
     const handleMenuExport = async (type: PDFExportButtonProps['exportType']) => {
         handleMenuClose();
-
-        // Actualizar el tipo de exportación y ejecutar
-        const originalType = exportType;
-        (exportType as any) = type;
-
-        await handleExport();
-
-        // Restaurar tipo original
-        (exportType as any) = originalType;
+        onExportStart?.();
+        try {
+            await runExportForType(type);
+            onExportComplete?.('export.pdf');
+        } catch (err) {
+            const errorMessage = err instanceof Error ? err.message : 'Error en la exportación';
+            onExportError?.(errorMessage);
+        }
     };
 
     const getIcon = () => {

@@ -14,8 +14,10 @@ import * as fs from 'fs';
 import { spawn } from 'child_process';
 import { logger } from '../utils/logger';
 
-// __dirname en prod = .../backend/dist/src/scripts → ../../.. = backend
-const BACKEND_DIR = path.resolve(__dirname, '../../..');
+// __dirname: dev = backend/src/scripts → ../.. = backend; prod = backend/dist/src/scripts → ../../.. = backend
+const BACKEND_DIR = __dirname.includes(path.sep + 'dist' + path.sep)
+    ? path.resolve(__dirname, '../../..')
+    : path.resolve(__dirname, '../..');
 
 /** Si REGENERATION_LOG_FILE está definido, se escribe todo el output ahí (ruta relativa a backend/) */
 const REGENERATION_LOG_FILE = process.env.REGENERATION_LOG_FILE;

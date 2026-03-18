@@ -24,7 +24,7 @@ import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { useBlackSpotsData } from '../../hooks/useUnifiedDataLoader';
-import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
+import { ChartData, EnhancedKPIData, EnhancedTabExportData, EnhancedTableData } from '../../services/enhancedPDFExportService';
 import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
 import { getSeverityColor } from '../../utils/formatters';
@@ -57,8 +57,46 @@ const isValidCoordinate = (lat: number, lng: number): boolean =>
     lat >= -90 && lat <= 90 &&
     lng >= -180 && lng <= 180;
 
+/** Ítem del ranking de puntos negros (API hotspots/summary) */
+export interface BlackSpotRankingItem {
+    id?: string;
+    rank?: number;
+    lat: number;
+    lng: number;
+    location?: string;
+    totalEvents?: number;
+    grave?: number;
+    moderada?: number;
+    leve?: number;
+    dominantSeverity?: string;
+    severity_counts?: Record<string, number>;
+    frequency?: number;
+}
+
+/** Cluster de eventos para el mapa */
+export interface BlackSpotCluster {
+    id?: string;
+    lat: number;
+    lng: number;
+    events?: BlackSpotMapEvent[];
+    dominantSeverity?: string;
+    severity_counts?: Record<string, number>;
+    frequency?: number;
+    location?: string;
+}
+
+/** Evento individual en cluster (mapa/popup) */
+export interface BlackSpotMapEvent {
+    id?: string;
+    lat: number;
+    lng?: number;
+    severity?: string;
+    eventType?: string;
+    [key: string]: unknown;
+}
+
 interface BlackSpotsTabProps {
-    onDataLoaded?: (data: { clusters: any[]; ranking: any[] }) => void; // Callback para compartir datos
+    onDataLoaded?: (data: { clusters: BlackSpotCluster[]; ranking: BlackSpotRankingItem[] }) => void;
     /** Modo TV Wall: solo mapa fullscreen */
     tvWallMode?: boolean;
 }
@@ -171,19 +209,19 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const [initialZoom] = useState(12);
     const mapRef = useRef<L.Map | null>(null);
     const mapContainerRef = useRef<HTMLDivElement | null>(null);
-    const clustersRef = useRef<any[]>([]);
+    const clustersRef = useRef<BlackSpotCluster[]>([]);
     const [expandedClusterId, setExpandedClusterId] = useState<string | null>(null);
     const [isFullscreen, setIsFullscreen] = useState(false);
 
     // Estados para modal de detalles
-    const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
+    const [selectedCluster, setSelectedCluster] = useState<BlackSpotCluster | null>(null);
     const [selectedZoneRank, setSelectedZoneRank] = useState<number | null>(null);
     type BlackSpotsRankingSort = 'default' | 'total' | 'grave' | 'moderada' | 'leve';
     const [blackSpotsRankingSort, setBlackSpotsRankingSort] = useState<BlackSpotsRankingSort>('default');
     const [showEventDetails, setShowEventDetails] = useState(false);
-    const [_selectedEvent, setSelectedEvent] = useState<any | null>(null);
+    const [_selectedEvent, setSelectedEvent] = useState<BlackSpotMapEvent | null>(null);
     // ✅ CORRECCIÓN: Estado para modal de detalle individual
-    const [selectedIndividualEvent, setSelectedIndividualEvent] = useState<any | null>(null);
+    const [selectedIndividualEvent, setSelectedIndividualEvent] = useState<BlackSpotMapEvent | null>(null);
     const [showIndividualEventDetail, setShowIndividualEventDetail] = useState(false);
 
     // Estados para desglose de incidencias
@@ -295,7 +333,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
 
     // Manejar click en ranking (misma UX que Sesiones: resaltar ítem seleccionado)
-    const handleRankingClick = (location: any) => {
+    const handleRankingClick = (location: BlackSpotRankingItem | { lat: number; lng: number; rank?: number } | null) => {
         if (location?.rank != null) setSelectedZoneRank(location.rank);
         // Verificar que las coordenadas existan
         if (!location || (location.lat === undefined || location.lat === null) || (location.lng === undefined || location.lng === null)) {
@@ -328,7 +366,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     };
 
     // Manejar mostrar detalles de eventos
-    const handleShowEventDetails = useCallback((cluster: any) => {
+    const handleShowEventDetails = useCallback((cluster: BlackSpotCluster) => {
         setSelectedCluster(cluster);
         setShowEventDetails(true);
     }, []);
@@ -341,7 +379,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }, []);
 
     // Manejar click en cluster para hacer zoom y expandir
-    const handleClusterClick = useCallback((cluster: any) => {
+    const handleClusterClick = useCallback((cluster: BlackSpotCluster) => {
         if (cluster && cluster.lat && cluster.lng) {
             try {
                 const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
@@ -358,14 +396,14 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     }, []);
 
     // Manejar cuando se abre el popup del cluster (para expandir automáticamente)
-    const _handleClusterPopupOpen = useCallback((cluster: any) => {
+    const _handleClusterPopupOpen = useCallback((cluster: BlackSpotCluster) => {
         const clusterId = cluster.id || `cluster-${cluster.lat}-${cluster.lng}`;
         setExpandedClusterId(clusterId);
         logger.info('Popup de cluster abierto, expandiendo', { clusterId });
     }, []);
 
     // Manejar click en evento individual - solo abrir popup del mapa, NO el modal
-    const handleEventClick = useCallback((event: any, e?: L.LeafletMouseEvent) => {
+    const handleEventClick = useCallback((event: BlackSpotMapEvent, e?: L.LeafletMouseEvent) => {
         if (e) {
             e.originalEvent.stopPropagation();
         }
@@ -476,7 +514,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     };
 
     // Manejar click en incidencia específica
-    const handleIncidentClick = (incident: any) => {
+    const handleIncidentClick = (incident: { lat?: number; lng?: number }) => {
         if (incident.lat && incident.lng) {
             setMapCenter([incident.lat, incident.lng]);
             setMapZoom(16);
@@ -489,8 +527,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     const getIncidentsByCategory = (category: 'grave' | 'moderada' | 'leve') => {
         // Si hay ranking, usarlo como fuente principal (más preciso)
         if (ranking && ranking.length > 0) {
-            const countFor = (spot: any, key: 'grave' | 'moderada' | 'leve') =>
-                (spot[key] ?? spot.severity_counts?.[key] ?? 0) as number;
+            const countFor = (spot: BlackSpotRankingItem, key: 'grave' | 'moderada' | 'leve') =>
+                (spot[key as keyof BlackSpotRankingItem] ?? spot.severity_counts?.[key] ?? 0) as number;
             return ranking.filter(spot => {
                 const n = countFor(spot, category);
                 return n > 0;
@@ -575,8 +613,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
             const blackSpotsDetails = spotsToInclude.map(spot => {
                 // ✅ CORRECCIÓN: Validar coordenadas antes de usar toFixed
-                const formatCoordinate = (coord: any): string => {
-                    if (coord == null || isNaN(coord)) return 'N/A';
+                const formatCoordinate = (coord: number | string | null | undefined): string => {
+                    if (coord == null || (typeof coord === 'number' && isNaN(coord))) return 'N/A';
                     return Number(coord).toFixed(4);
                 };
                 // ✅ CORRECCIÓN: Si location es solo coordenadas, forzar geocodificación después
@@ -695,7 +733,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             }
 
             // Incluir gráficas si la opción no está desactivada (por defecto sí)
-            const charts: any[] = [];
+            const charts: ChartData[] = [];
             if (exportOptions?.includeCharts !== false && ranking.length > 0) {
                 try {
                     const graveCount = stats.graveCount;
@@ -851,11 +889,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             // Capturar mapa si se solicita: primero mapa estático (backend), luego html2canvas como fallback
             let mapImage: string | null = null;
             const mapZoomForExport = ranking.length > 0 ? 13 : 12;
-            const validSpotsForMap = ranking.filter((s: any) => s.lat && s.lng && !isNaN(s.lat) && !isNaN(s.lng) && isValidCoordinate(s.lat, s.lng));
+            const validSpotsForMap = ranking.filter((s) => s.lat != null && s.lng != null && !isNaN(Number(s.lat)) && !isNaN(Number(s.lng)) && isValidCoordinate(Number(s.lat), Number(s.lng)));
             const mapCenter: [number, number] = validSpotsForMap.length > 0
                 ? [
-                    validSpotsForMap.reduce((a: number, s: any) => a + s.lat, 0) / validSpotsForMap.length,
-                    validSpotsForMap.reduce((a: number, s: any) => a + s.lng, 0) / validSpotsForMap.length
+                    validSpotsForMap.reduce((a, s) => a + Number(s.lat), 0) / validSpotsForMap.length,
+                    validSpotsForMap.reduce((a, s) => a + Number(s.lng), 0) / validSpotsForMap.length
                 ]
                 : (getVehicleParkCenter(vehicles, vehicleIds) || [40.5149, -3.7578]);
             if (exportOptions?.includeMaps) {
@@ -865,8 +903,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 const maxMarkersForStaticMap = 150;
                 let mapZoom = ranking.length > 0 ? 13 : 12;
                 if (validSpots.length >= 2) {
-                    const lats = validSpots.map((s: any) => s.lat);
-                    const lngs = validSpots.map((s: any) => s.lng);
+                    const lats = validSpots.map((s) => Number(s.lat));
+                    const lngs = validSpots.map((s) => Number(s.lng));
                     const latSpan = Math.max(...lats) - Math.min(...lats);
                     const lonSpan = Math.max(...lngs) - Math.min(...lngs);
                     const [centerLat] = mapCenter;
@@ -890,7 +928,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     zoom: mapZoom,
                     width: mapWidth,
                     height: mapHeight,
-                    markers: validSpots.slice(0, maxMarkersForStaticMap).map((s: any) => ({
+                    markers: validSpots.slice(0, maxMarkersForStaticMap).map((s) => ({
                         lat: s.lat,
                         lng: s.lng,
                         label: s.totalEvents != null ? s.totalEvents : ''
@@ -908,7 +946,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 if (!mapImage) {
                     if (mapRef.current && ranking.length > 0 && validSpots.length > 0) {
                         const bounds = L.latLngBounds(
-                            validSpots.map((spot: any) => [spot.lat, spot.lng] as [number, number])
+                            validSpots.map((spot) => [Number(spot.lat), Number(spot.lng)] as [number, number])
                         );
                         const expandedBounds = bounds.pad(0.15);
                         if (bounds.isValid()) {
@@ -933,10 +971,10 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             const _calculateMapCenterFromHotspots = (): [number, number] => {
                 // 1. Si hay puntos negros, calcular centro basado en ellos
                 if (ranking.length > 0) {
-                    const validSpots = ranking.filter((spot: any) => spot.lat && spot.lng && !isNaN(spot.lat) && !isNaN(spot.lng) && isValidCoordinate(spot.lat, spot.lng));
+                    const validSpots = ranking.filter((spot) => spot.lat != null && spot.lng != null && !isNaN(Number(spot.lat)) && !isNaN(Number(spot.lng)) && isValidCoordinate(Number(spot.lat), Number(spot.lng)));
                     if (validSpots.length > 0) {
-                        const avgLat = validSpots.reduce((sum: number, spot: any) => sum + spot.lat, 0) / validSpots.length;
-                        const avgLng = validSpots.reduce((sum: number, spot: any) => sum + spot.lng, 0) / validSpots.length;
+                        const avgLat = validSpots.reduce((sum, spot) => sum + Number(spot.lat), 0) / validSpots.length;
+                        const avgLng = validSpots.reduce((sum, spot) => sum + Number(spot.lng), 0) / validSpots.length;
                         logger.info('Centro del mapa calculado desde puntos negros', {
                             avgLat,
                             avgLng,
@@ -1031,11 +1069,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             // ✅ CORRECCIÓN: Las opciones de exportación ahora se pasan en exportData.exportOptions
             await exportEnhancedTabToPDF(exportData);
             logger.info('PDF de puntos negros exportado exitosamente');
-        } catch (error: any) {
-            const errorMessage = error?.message || String(error);
+        } catch (error: unknown) {
+            const errorMessage = error instanceof Error ? error.message : String(error);
+            const errorStack = error instanceof Error ? error.stack : undefined;
             logger.error('Error exportando PDF de puntos negros', {
                 error: errorMessage,
-                stack: error?.stack,
+                stack: errorStack,
                 rankingLength: ranking?.length,
                 hasExportEnhancedTabToPDF: !!exportEnhancedTabToPDF
             });
@@ -1134,7 +1173,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         const filteredClusters = clusters.filter((cluster: { lat?: number; lng?: number }) => cluster.lat != null && cluster.lng != null && isValidCoordinate(cluster.lat, cluster.lng));
 
         if (filteredClusters.length > 0 && filteredClusters[0].events) {
-            let firstClusterEvents: any[] = [];
+            let firstClusterEvents: BlackSpotMapEvent[] = [];
             try {
                 firstClusterEvents = Array.isArray(filteredClusters[0].events)
                     ? filteredClusters[0].events
@@ -1154,7 +1193,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         type ClusterMarker = { id?: string; lat?: number; lng?: number; events?: unknown; frequency?: number; dominantSeverity?: string; location?: string };
         const allMarkers = filteredClusters.flatMap((cluster: ClusterMarker, clusterIndex: number) => {
             // Parsear eventos si vienen como string JSON
-            let clusterEvents: any[] = [];
+            let clusterEvents: BlackSpotMapEvent[] = [];
             if (cluster.events) {
                 if (typeof cluster.events === 'string') {
                     try {
@@ -1211,12 +1250,12 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             // Crear un marcador para cada evento individual (igual que velocidad)
             // ✅ VALIDACIÓN: Filtrar eventos con coordenadas válidas (dentro de España)
             return clusterEvents
-                .filter((event: any) => {
-                    const lat = event.lat || cluster.lat;
-                    const lng = event.lng || event.lon || cluster.lng;
-                    return isValidCoordinate(lat, lng);
+                .filter((event) => {
+                    const lat = event.lat ?? cluster.lat ?? 0;
+                    const lng = (event.lng ?? (event as { lon?: number }).lon ?? cluster.lng) ?? 0;
+                    return isValidCoordinate(Number(lat), Number(lng));
                 })
-                .map((event: any, eventIndex: number) => {
+                .map((event, eventIndex) => {
                     const eventLng = event.lng || event.lon || cluster.lng;
                     const eventLat = event.lat || cluster.lat;
                     const popupContent = React.createElement(StabilityEventPopup, { event: event as Record<string, unknown> });
@@ -1233,8 +1272,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                             }}
                             eventHandlers={{
                                 click: (e) => {
-                                    const marker = e.target as any;
-                                    if (marker && typeof marker.openPopup === 'function') {
+                                    const marker = e.target as L.CircleMarker;
+                                    if (marker?.openPopup) {
                                         marker.openPopup();
                                     }
                                     handleEventClick({ ...event, cluster }, e);
@@ -1832,8 +1871,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                                         <span>Coordenadas:</span>
                                                         <span className="text-xs font-mono">
                                                             {(() => {
-                                                                const formatCoord = (coord: any): string => {
-                                                                    if (coord == null || isNaN(coord)) return 'N/A';
+                                                                const formatCoord = (coord: number | string | null | undefined): string => {
+                                                                    if (coord == null || isNaN(Number(coord))) return 'N/A';
                                                                     return Number(coord).toFixed(6);
                                                                 };
                                                                 return `${formatCoord(incident.lat)}, ${formatCoord(incident.lng)}`;
@@ -1867,8 +1906,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         onClose={handleCloseEventDetails}
                         events={selectedCluster.events || []}
                         location={selectedCluster.location || (() => {
-                            const formatCoord = (coord: any): string => {
-                                if (coord == null || isNaN(coord)) return 'N/A';
+                            const formatCoord = (coord: number | string | null | undefined): string => {
+                                if (coord == null || isNaN(Number(coord))) return 'N/A';
                                 return Number(coord).toFixed(4);
                             };
                             return `${formatCoord(selectedCluster.lat)}, ${formatCoord(selectedCluster.lng)}`;

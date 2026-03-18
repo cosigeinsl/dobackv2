@@ -57,6 +57,95 @@ type SortOption = 'default' | 'duration' | 'distance' | 'stability' | 'speed';
 
 const SESSIONS_PAGE_LIMIT = 50;
 
+/** Ítem de lista devuelto por GET /api/sessions */
+interface SessionListApiItem {
+    id: string;
+    vehicleId: string;
+    startedAt?: string;
+    startTime?: string;
+    endedAt?: string;
+    endTime?: string;
+    status?: Session['status'];
+    summary?: { durationMinutes?: number; km?: number };
+}
+
+interface SummaryBySessionRow {
+    sessionId: string;
+    vehicleId: string;
+    stability: { totalEvents: number; grave: number; moderada: number; leve: number };
+    speed: { total: number; grave: number; moderada: number; leve: number };
+}
+
+interface SessionsListApiEnvelope {
+    success: boolean;
+    data?: SessionListApiItem[];
+    pagination?: { total: number };
+}
+
+interface StabilityEventRaw {
+    id?: string;
+    lat?: unknown;
+    lng?: unknown;
+    lon?: unknown;
+    type?: string;
+    severity?: string;
+    timestamp?: string | Date;
+}
+
+interface SpeedViolationApiRow {
+    id?: string;
+    sessionId?: string;
+    lat?: string | number;
+    lng?: string | number;
+    timestamp?: string;
+    violationType?: string;
+    severity?: string;
+    speed?: number;
+    speedLimit?: number;
+    excess?: number;
+    rotativoOn?: boolean;
+    inPark?: boolean;
+    roadType?: string;
+}
+
+interface RoutePointRow {
+    lat: number;
+    lng: number;
+    speed?: number;
+    timestamp?: Date | string;
+}
+
+interface SessionRoutePayload {
+    route?: RoutePointRow[];
+    events?: StabilityEventRaw[];
+    stabilityEvents?: StabilityEventRaw[];
+    session?: Record<string, unknown>;
+    stats?: {
+        validRoutePoints: number;
+        validEvents: number;
+        totalGpsPoints: number;
+        totalEvents: number;
+    };
+}
+
+type RouteMapEvent = {
+    id: string;
+    lat?: number;
+    lng?: number;
+    type: string;
+    severity: string;
+    timestamp: Date | string;
+    eventType?: 'stability' | 'speed';
+    speed?: number;
+    speedLimit?: number;
+    excess?: number;
+    rotativoOn?: boolean;
+    inPark?: boolean;
+    roadType?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+} & Record<string, unknown>;
+
 interface SessionsSimpleViewProps {
     /** Modo TV Wall: solo mapa fullscreen */
     tvWallMode?: boolean;
@@ -73,8 +162,8 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
     const [sortBy, setSortBy] = useState<SortOption>('default');
     const [routeData, setRouteData] = useState<{
         route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
-        events: Array<{ id: string; lat: number; lng: number; type: string; severity: string; timestamp: Date; eventType?: 'stability' | 'speed' }>;
-        session: any;
+        events: RouteMapEvent[];
+        session: Record<string, unknown>;
         stats: {
             validRoutePoints: number;
             validEvents: number;
@@ -126,8 +215,8 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                 return { sessions: [], paginationTotal: 0 };
             }
 
-            const rawSessions = response.data as any[];
-            const listSessionIds = rawSessions.map((s: any) => s.id).filter(Boolean);
+            const rawSessions = response.data as SessionListApiItem[];
+            const listSessionIds = rawSessions.map((s) => s.id).filter(Boolean);
 
             let summaryBySession: Array<{ sessionId: string; vehicleId: string; stability: { totalEvents: number; grave: number; moderada: number; leve: number }; speed: { total: number; grave: number; moderada: number; leve: number } }> = [];
             if (listSessionIds.length > 0) {
@@ -135,8 +224,8 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                 let to = end;
                 if (!from || !to) {
                     const dates = rawSessions
-                        .map((s: any) => (s.startedAt || s.startTime) ? new Date(s.startedAt || s.startTime) : null)
-                        .filter(Boolean) as Date[];
+                        .map((s) => (s.startedAt || s.startTime) ? new Date(s.startedAt || s.startTime as string) : null)
+                        .filter((d): d is Date => d != null && !isNaN(d.getTime()));
                     if (dates.length > 0) {
                         const min = new Date(Math.min(...dates.map(d => d.getTime())));
                         const max = new Date(Math.max(...dates.map(d => d.getTime())));
@@ -151,8 +240,12 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                     else if (vehicleIds.length > 1) summaryParams.set('vehicleIds', vehicleIds.join(','));
                     summaryParams.set('startDate', from);
                     summaryParams.set('endDate', to);
-                    const summaryRes: any = await apiService.get(`/api/sessions/summary-by-session?${summaryParams.toString()}`).catch(() => ({ success: false, data: null }));
-                    if (summaryRes?.success && summaryRes?.data?.bySession) {
+                    const summaryRes = await apiService
+                        .get<{ success: boolean; data?: { bySession: SummaryBySessionRow[] } }>(
+                            `/api/sessions/summary-by-session?${summaryParams.toString()}`
+                        )
+                        .catch(() => ({ success: false as const, data: undefined }));
+                    if (summaryRes.success && summaryRes.data?.bySession) {
                         summaryBySession = summaryRes.data.bySession;
                     }
                 }
@@ -161,7 +254,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
             const summaryMap = new Map(summaryBySession.map(s => [s.sessionId, s]));
             logger.info('📊 Resumen por sesión (estabilidad + velocidad):', { sessions: rawSessions.length, summaryEntries: summaryBySession.length });
 
-            const sessionsWithEvents: Session[] = rawSessions.map((session: any) => {
+            const sessionsWithEvents: Session[] = rawSessions.map((session) => {
                 const startTime = session.startedAt || session.startTime;
                 const endTime = session.endedAt || session.endTime;
                 let durationSeconds = 0;
@@ -193,7 +286,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                 };
             });
 
-            const pagination = (response as any).pagination;
+            const pagination = (response as SessionsListApiEnvelope).pagination;
             const paginationTotal = pagination ? Number(pagination.total) || 0 : sessionsWithEvents.length;
             return { sessions: sessionsWithEvents, paginationTotal };
         },
@@ -233,23 +326,35 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                 const sessionDate = new Date(session.startTime).toISOString().split('T')[0];
 
                 const [routeResponse, speedViolationsResponse] = await Promise.all([
-                    apiService.get<{ success: boolean; data: any }>(`/api/session-route/${selectedSessionId}`),
-                    apiService.get<any>(`/api/speed/violations?vehicleIds=${session.vehicleId}&startDate=${sessionDate}&endDate=${sessionDate}&limit=1000`)
-                        .catch(() => ({ success: false, data: null }))
+                    apiService.get<{ success?: boolean; data?: SessionRoutePayload | { data?: SessionRoutePayload } }>(
+                        `/api/session-route/${selectedSessionId}`
+                    ),
+                    apiService
+                        .get<{ success: boolean; data?: { violations?: SpeedViolationApiRow[] } }>(
+                            `/api/speed/violations?vehicleIds=${session.vehicleId}&startDate=${sessionDate}&endDate=${sessionDate}&limit=1000`
+                        )
+                        .catch(() => ({ success: false as const, data: undefined }))
                 ]);
 
-                // Soportar respuesta { success, data } o payload directo { route, events, ... }
-                const routePayload: any = (routeResponse as any)?.data ?? routeResponse;
-                const routeData: any = routePayload?.data ?? routePayload;
+                const rr = routeResponse as {
+                    success?: boolean;
+                    data?: SessionRoutePayload | { data?: SessionRoutePayload } | null;
+                };
+                const outer = rr?.data ?? rr;
+                const routeData: SessionRoutePayload =
+                    outer && typeof outer === 'object' && 'data' in outer && (outer as { data?: SessionRoutePayload }).data != null
+                        ? (outer as { data: SessionRoutePayload }).data
+                        : (outer as SessionRoutePayload);
                 const hasRouteData = routeData && (routeData.route || routeData.events);
+                const payloadTop = outer as SessionRoutePayload;
 
-                // Eventos de estabilidad: leer de events o stabilityEvents (backend envía "events")
-                const rawStability = Array.isArray(routeData?.events)
+                // Eventos: primero en nodo interno; si faltan, en el wrapper (API a veces pone events junto a data)
+                const rawStability: StabilityEventRaw[] = Array.isArray(routeData?.events)
                     ? routeData.events
                     : Array.isArray(routeData?.stabilityEvents)
                         ? routeData.stabilityEvents
-                        : Array.isArray(routePayload?.events)
-                            ? routePayload.events
+                        : Array.isArray(payloadTop?.events)
+                            ? payloadTop.events
                             : [];
 
                 logger.info('📊 session-route respuesta (estabilidad):', {
@@ -262,13 +367,22 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
 
                 if (routeResponse?.success !== false && hasRouteData) {
                     // Incluir todos los eventos (con o sin coordenadas); el mapa solo dibuja los que tienen lat/lng
-                    const allStabilityEvents = rawStability.map((e: any) => ({
+                    const allStabilityEvents: RouteMapEvent[] = rawStability.map((e: StabilityEventRaw) => ({
                         ...e,
+                        id: String(e.id ?? ''),
+                        type: e.type ?? 'STABILITY',
+                        severity: e.severity ?? 'leve',
+                        timestamp: e.timestamp ?? session.startTime,
                         lat: e.lat != null && !isNaN(Number(e.lat)) ? Number(e.lat) : undefined,
-                        lng: (e.lng != null && !isNaN(Number(e.lng)) ? Number(e.lng) : (e.lon != null && !isNaN(Number(e.lon)) ? Number(e.lon) : undefined)),
+                        lng:
+                            e.lng != null && !isNaN(Number(e.lng))
+                                ? Number(e.lng)
+                                : e.lon != null && !isNaN(Number(e.lon))
+                                  ? Number(e.lon)
+                                  : undefined,
                         eventType: 'stability' as const
                     }));
-                    const stabilityEventsWithCoords = allStabilityEvents.filter((e: any) => e.lat != null && e.lng != null);
+                    const stabilityEventsWithCoords = allStabilityEvents.filter((e) => e.lat != null && e.lng != null);
 
                     if (rawStability.length > 0 && stabilityEventsWithCoords.length === 0) {
                         logger.warn('⚠️ Eventos de estabilidad sin coordenadas válidas (no se mostrarán en el mapa):', {
@@ -279,19 +393,22 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                     }
 
                     // Procesar eventos de velocidad
-                    let speedEvents: any[] = [];
-                    if (speedViolationsResponse.success) {
-                        const violations = speedViolationsResponse.data?.violations ||
-                            speedViolationsResponse.data?.data?.violations || [];
+                    let speedEvents: RouteMapEvent[] = [];
+                    if (speedViolationsResponse.success && speedViolationsResponse.data) {
+                        const d = speedViolationsResponse.data as {
+                            violations?: SpeedViolationApiRow[];
+                            data?: { violations?: SpeedViolationApiRow[] };
+                        };
+                        const violations = d.violations ?? d.data?.violations ?? [];
 
                         logger.info('🔍 Excesos de velocidad recibidos:', {
                             total: violations.length,
-                            conSessionId: violations.filter((v: any) => v.sessionId).length,
+                            conSessionId: violations.filter((v) => v.sessionId).length,
                             selectedSessionId
                         });
 
                         speedEvents = violations
-                            .filter((v: any) => {
+                            .filter((v) => {
                                 // Validar coordenadas
                                 const hasValidCoords = v.lat && v.lng && !isNaN(parseFloat(v.lat)) && !isNaN(parseFloat(v.lng));
                                 if (!hasValidCoords) return false;
@@ -322,10 +439,10 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                 // Si no tenemos tiempos de sesión, incluir todas (el backend ya filtró por fecha/vehículo)
                                 return true;
                             })
-                            .map((v: any) => ({
+                            .map((v) => ({
                                 id: v.id || `speed-${v.timestamp || Date.now()}`,
-                                lat: parseFloat(v.lat),
-                                lng: parseFloat(v.lng),
+                                lat: parseFloat(String(v.lat)),
+                                lng: parseFloat(String(v.lng)),
                                 type: 'SPEED_VIOLATION',
                                 severity: v.violationType || v.severity || 'leve',
                                 timestamp: v.timestamp || session.startTime,
@@ -379,9 +496,14 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                     });
 
                     setRouteData({
-                        route: routeData.route || [],
+                        route: (routeData.route || []).map((p) => ({
+                            lat: p.lat,
+                            lng: p.lng,
+                            speed: p.speed ?? 0,
+                            timestamp: p.timestamp instanceof Date ? p.timestamp : new Date(p.timestamp ?? 0)
+                        })),
                         events: allEvents,
-                        session: routeData.session || {},
+                        session: (routeData.session ?? {}) as Record<string, unknown>,
                         stats: routeData.stats || {
                             validRoutePoints: 0,
                             validEvents: 0,
@@ -423,14 +545,16 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                 const sessionForExport = {
                     ...session,
                     durationSeconds,
-                    avgSpeed: routeData.route?.length ? routeData.route.reduce((a: number, p: any) => a + (p.speed || 0), 0) / routeData.route.length : 0,
-                    maxSpeed: routeData.route?.length ? Math.max(...routeData.route.map((p: any) => p.speed || 0)) : 0
+                    avgSpeed: routeData.route?.length
+                        ? routeData.route.reduce((a, p) => a + (p.speed || 0), 0) / routeData.route.length
+                        : 0,
+                    maxSpeed: routeData.route?.length ? Math.max(...routeData.route.map((p) => p.speed || 0)) : 0
                 };
                 await exportFunction(sessionForExport, routeData, 'session', undefined, 'stability');
                 logger.info('PDF de sesión exportado desde SessionsSimpleView');
-            } catch (err: any) {
+            } catch (err: unknown) {
                 logger.error('Error exportando PDF desde SessionsSimpleView', { error: err });
-                toast.error(err?.message || 'Error al exportar PDF');
+                toast.error(err instanceof Error ? err.message : 'Error al exportar PDF');
             } finally {
                 setContextExporting(false);
             }
@@ -626,7 +750,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                             </h3>
                         </div>
 
-                        {routeData?.stats?.totalEvents != null && routeData.stats.totalEvents > 0 && (routeData.events?.filter((e: any) => e.eventType === 'stability')?.length ?? 0) === 0 && (
+                        {routeData?.stats?.totalEvents != null && routeData.stats.totalEvents > 0 && (routeData.events?.filter((e) => e.eventType === 'stability')?.length ?? 0) === 0 && (
                             <div className="mb-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-sm">
                                 Hay {routeData.stats.totalEvents} evento(s) de estabilidad en esta sesión pero no se pudieron ubicar en el mapa (sin coordenadas GPS). Revisa los logs del backend.
                             </div>

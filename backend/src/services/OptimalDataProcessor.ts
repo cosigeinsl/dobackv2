@@ -5,7 +5,9 @@ import fs from 'fs';
 import path from 'path';
 import readline from 'readline';
 import { prisma } from '../lib/prisma'; // ✅ SINGLETON DE PRISMA
+import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
+import { getPythonExecutable } from '../utils/pythonExecutable';
 import {
     CANData,
     CANStreamParser,
@@ -509,10 +511,13 @@ export class OptimalDataProcessor extends EventEmitter {
      */
     private async decodeCANFile(filePath: string): Promise<CANData[]> {
         return new Promise((resolve, reject) => {
-            const python = spawn('python', [
-                path.join(__dirname, '../../data/DECODIFICADOR CAN/decodificador_can_unificado.py'),
-                filePath
-            ]);
+            const decPath = path.join(
+                getBackendRoot(),
+                'data',
+                'DECODIFICADOR CAN',
+                'decodificador_can_unificado.py'
+            );
+            const python = spawn(getPythonExecutable(), [decPath, filePath]);
 
             let output = '';
             let errorOutput = '';
