@@ -116,7 +116,7 @@ export const KioskPage: React.FC = () => {
     }
 
     return (
-        <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto', p: 2 }}>
+        <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'auto', overflowX: 'hidden', p: 2 }}>
         <Paper
             elevation={0}
             sx={{
@@ -125,9 +125,10 @@ export const KioskPage: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 minHeight: '50vh',
-                maxWidth: { xs: 400, sm: 440 },
+                maxWidth: { xs: 360, sm: 440 },
+                width: '100%',
                 mx: 'auto',
-                p: 4,
+                p: { xs: 2, sm: 4 },
                 borderRadius: 0,
                 boxShadow: designTokens.shadows.lg,
                 border: '1px solid rgba(13,71,161,0.12)',
@@ -193,7 +194,7 @@ export const KioskPage: React.FC = () => {
                         variant="outlined"
                         color="inherit"
                         onClick={() => setShowDevMode(!showDevMode)}
-                        sx={{ mb: 1, minHeight: 40, borderRadius: 0, textTransform: 'none', fontWeight: 500, color: 'text.secondary' }}
+                        sx={{ mb: 1, minHeight: 44, borderRadius: 0, textTransform: 'none', fontWeight: 500, color: 'text.secondary' }}
                     >
                         Modo pruebas
                     </Button>

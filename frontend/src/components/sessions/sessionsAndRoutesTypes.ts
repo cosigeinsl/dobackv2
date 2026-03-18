@@ -31,13 +31,22 @@ export interface SessionRoutePayloadState {
 /** Fila mínima de lista de sesiones (API) */
 export interface SessionListApiRow {
     id: string;
+    sessionId?: string;
     vehicleId?: string;
+    vehicleName?: string;
+    Vehicle?: { name?: string };
     startTime?: string;
     startedAt?: string;
     endTime?: string;
     endedAt?: string;
     status?: 'completed' | 'active' | 'interrupted';
-    summary?: { km?: number; durationMinutes?: number };
+    summary?: { km?: number; durationMinutes?: number; durationSeconds?: number; distanceKm?: number; avgSpeed?: number; maxSpeed?: number };
+    durationSeconds?: number;
+    distance?: number;
+    route?: RoutePoint[];
+    events?: SessionMapEvent[];
+    avgSpeed?: number;
+    maxSpeed?: number;
 }
 
 export interface Session {

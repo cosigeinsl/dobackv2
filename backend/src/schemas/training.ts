@@ -68,6 +68,72 @@ export const finishSessionSchema = z.object({
     }).optional(),
 });
 
+export const createKioskSchema = z.object({
+    body: z.object({
+        kioskCode: z.string().min(1, 'kioskCode requerido').trim(),
+        vehicleId: z.string().uuid('vehicleId debe ser UUID válido'),
+    }),
+});
+
+export const updateKioskSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        active: z.boolean().optional(),
+    }),
+});
+
+export const repairKioskSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        vehicleId: z.string().uuid('vehicleId debe ser UUID válido'),
+        pin: z.string().min(1, 'PIN requerido'),
+    }),
+});
+
+export const createRouteSchema = z.object({
+    body: z.object({
+        code: z.string().min(1, 'code requerido').trim(),
+        name: z.string().min(1, 'name requerido').trim(),
+        description: z.string().optional(),
+        order: z.number().int().min(0).optional().default(0),
+        vehicleId: z.string().uuid().optional().nullable(),
+        routeUrl: z.string().optional().nullable(),
+        kmzBase64: z.string().optional(),
+    }),
+});
+
+export const updateRouteSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        code: z.string().min(1).trim().optional(),
+        name: z.string().min(1).trim().optional(),
+        description: z.string().optional().nullable(),
+        order: z.number().int().min(0).optional(),
+        vehicleId: z.string().uuid().optional().nullable(),
+        routeUrl: z.string().optional().nullable(),
+        kmzBase64: z.string().optional().nullable(),
+    }),
+});
+
+export const updateUserVehicleSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        vehicleId: z.string().uuid().optional().nullable(),
+    }),
+});
+
+export const upsertExamConfigSchema = z.object({
+    body: z.object({
+        trainingRouteId: z.string().uuid().optional().nullable(),
+        maxStabilityLeve: z.number().min(0).optional(),
+        maxStabilityModerada: z.number().min(0).optional(),
+        maxStabilityGrave: z.number().min(0).optional(),
+        maxSpeedLeveSeconds: z.number().min(0).optional(),
+        maxSpeedModeradaSeconds: z.number().min(0).optional(),
+        maxSpeedGraveSeconds: z.number().min(0).optional(),
+    }),
+});
+
 export type AssignSessionInput = z.infer<typeof assignSessionSchema>['body'];
 export type StartSessionInput = z.infer<typeof startSessionSchema>['body'];
 export type CreateRfidInput = z.infer<typeof createRfidSchema>['body'];

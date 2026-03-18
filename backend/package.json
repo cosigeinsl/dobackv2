@@ -25,6 +25,7 @@
     "audit:case-studies-org": "ts-node --transpile-only scripts/audit-case-studies-org.ts",
     "audit:bbdd-completa": "ts-node --transpile-only scripts/audit-bbdd-completa.ts",
     "audit:schema-consistency": "ts-node --transpile-only scripts/audit-schema-consistency.ts",
+    "audit:tenant-routes-hints": "ts-node --transpile-only scripts/audit-tenant-route-hints.ts",
     "validate:post-upload": "ts-node --transpile-only scripts/validate-post-upload.ts",
     "maintenance:analyze-stale": "ts-node --transpile-only scripts/run-analyze-stale-tables.ts",
     "ensure:road-speed-limits": "ts-node --transpile-only scripts/ensure-road-speed-limits-schema.ts",

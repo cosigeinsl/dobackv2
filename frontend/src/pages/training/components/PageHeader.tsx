@@ -42,7 +42,7 @@ export const PageHeader: React.FC<PageHeaderProps> = ({ title, backTo = '/traini
                     {title}
                 </Typography>
             </Box>
-            {action && <Box sx={{ '& .MuiButton-root': { minHeight: 24, fontSize: '0.75rem', py: 0.25, px: 0.75 } }}>{action}</Box>}
+            {action && <Box sx={{ '& .MuiButton-root': { minHeight: 44, fontSize: '0.75rem', py: 0.5, px: 1 } }}>{action}</Box>}
         </Box>
     );
 };

@@ -2,6 +2,8 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Card from '@mui/material/Card';
+import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import MenuItem from '@mui/material/MenuItem';
@@ -125,23 +127,23 @@ export const StudentsListPage: React.FC = () => {
 
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: designTokens.pageBg, width: '100%' }}>
-            {/* Filtros: una línea, 36px barra, items 30px, alineados */}
-            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 0, px: 1, height: 36, minHeight: 36, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+            {/* Filtros: 44px touch-friendly, wrap en móvil */}
+            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 1, px: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Completadas" value={summary.completadas} valueColor="#16a34a" />
                 </Box>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Pendientes" value={summary.noCompletadas} valueColor="#0d47a1" />
                 </Box>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Aptas" value={summary.aptas} valueColor="#16a34a" />
                 </Box>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center' }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Suspensas" value={summary.suspensas} valueColor="#dc2626" />
                 </Box>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
                     <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Buscar</Typography>
-                    <Box className="training-filter-input-wrap" sx={{ width: 180, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                    <Box className="training-filter-input-wrap" sx={{ width: { xs: 140, sm: 180 }, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                         <TextField
                             fullWidth
                             size="small"
@@ -160,19 +162,17 @@ export const StudentsListPage: React.FC = () => {
                                 '& .MuiOutlinedInput-root': {
                                     bgcolor: '#fff',
                                     borderRadius: 0,
-                                    fontSize: '0.8rem',
-                                    minHeight: 30,
-                                    height: 30,
-                                    '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.25, px: 1, fontSize: '0.8rem' },
+                                    minHeight: 44,
+                                    '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.5, px: 1, fontSize: '0.8rem' },
                                     '& fieldset': { borderColor: `${BLUE}99` },
                                 },
                             }}
                         />
                     </Box>
                 </Box>
-                <Box className="training-filter-row-item" sx={{ height: 30, display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
                     <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Estado</Typography>
-                    <Box className="training-filter-input-wrap" sx={{ width: 180, height: 30, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                    <Box className="training-filter-input-wrap" sx={{ width: { xs: 140, sm: 180 }, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
                         <TextField
                             fullWidth
                             select
@@ -192,12 +192,11 @@ export const StudentsListPage: React.FC = () => {
                                 },
                             }}
                             sx={{
-                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.25, px: 1, fontSize: '0.8rem' },
+                                '& .MuiInputBase-input': { color: `${BLUE} !important`, py: 0.5, px: 1, fontSize: '0.8rem' },
                                 '& .MuiOutlinedInput-root': {
                                     bgcolor: '#fff',
                                     borderRadius: 0,
-                                    minHeight: 30,
-                                    height: 30,
+                                    minHeight: 44,
                                     '& fieldset': { borderColor: `${BLUE}99` },
                                 },
                             }}
@@ -225,15 +224,15 @@ export const StudentsListPage: React.FC = () => {
                 ) : null}
             </Box>
 
-            {/* Tabla: ocupa espacio restante */}
-            <TableContainer
-                component={Box}
+            {/* Contenido: cards en móvil, tabla en tablet/desktop */}
+            <Box
                 className="training-table-container"
                 sx={{
                     flex: 1,
                     minHeight: 0,
                     width: '100%',
                     overflow: 'auto',
+                    overflowX: 'hidden',
                     bgcolor: designTokens.tableRowBg,
                     border: `1px solid ${designTokens.tableBorder}`,
                     borderRadius: 0,
@@ -248,6 +247,46 @@ export const StudentsListPage: React.FC = () => {
                         </Typography>
                     </Box>
                 ) : (
+                <>
+                {/* Cards móvil (QA: cards en móvil) */}
+                <Box sx={{ display: { xs: 'block', md: 'none' }, p: 1.5 }}>
+                    {paginatedSorted.map((s) => (
+                        <Card
+                            key={s.id}
+                            onClick={() => navigate(`/training/instructor/students/${s.id}`)}
+                            sx={{
+                                mb: 1.5,
+                                cursor: 'pointer',
+                                ...designTokens.contentCard,
+                                '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' },
+                            }}
+                        >
+                            <CardContent sx={{ py: 1.5, px: 1.5, '&:last-child': { pb: 1.5 } }}>
+                                <Typography variant="body1" fontWeight={600} sx={{ fontSize: '0.9rem', color: `${BLUE} !important` }}>
+                                    {s.displayName || s.identifier}
+                                </Typography>
+                                <Typography variant="caption" sx={{ fontSize: '0.75rem', color: `${BLUE} !important` }}>{s.identifier}</Typography>
+                                <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5, alignItems: 'center' }}>
+                                    {(s.runningCount ?? 0) > 0 && (
+                                        <Chip label="En curso" size="small" color="info" sx={{ borderRadius: 0, fontSize: '0.7rem', height: 22 }} />
+                                    )}
+                                    {(s.errorCount ?? 0) > 0 && (
+                                        <Chip label={`${s.errorCount} err`} size="small" color="error" sx={{ borderRadius: 0, fontSize: '0.7rem', height: 22 }} />
+                                    )}
+                                    <Chip label={`${s.completedCount ?? 0} compl.`} size="small" color="success" variant="outlined" sx={{ borderRadius: 0, fontSize: '0.7rem', height: 22 }} />
+                                    {s.lastActivityAt && (
+                                        <Typography variant="caption" sx={{ fontSize: '0.7rem', color: 'text.secondary' }}>
+                                            {new Date(s.lastActivityAt).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}
+                                        </Typography>
+                                    )}
+                                </Box>
+                            </CardContent>
+                        </Card>
+                    ))}
+                </Box>
+
+                {/* Tabla tablet/desktop */}
+                <TableContainer component={Box} sx={{ display: { xs: 'none', md: 'block' }, flex: 1, minHeight: 0, overflow: 'auto' }}>
                 <Table size="small" sx={{ width: '100%', tableLayout: 'auto', '& .MuiTableCell-root': { borderBottom: `1px solid ${designTokens.tableBorder}` } }}>
                     <TableHead>
                         <TableRow>
@@ -343,8 +382,10 @@ export const StudentsListPage: React.FC = () => {
                         ))}
                     </TableBody>
                 </Table>
+                </TableContainer>
+                </>
                 )}
-            </TableContainer>
+            </Box>
             {sorted.length > 0 && (
                 <TablePagination
                     component="div"

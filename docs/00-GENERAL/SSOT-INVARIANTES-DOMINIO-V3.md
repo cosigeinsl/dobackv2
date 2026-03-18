@@ -119,6 +119,7 @@ Este documento no describe **qué pantallas existen**, sino **qué debe cumplirs
 - Tras cambios en parsers o umbrales de eventos: actualizar **TM-*** y **CD-*** si cambia el comportamiento.
 - Tras nuevo consumidor de KPIs: actualizar [MATRIZ-KPI-CONSUMIDORES-V3.md](MATRIZ-KPI-CONSUMIDORES-V3.md).
 - Tras nueva ruta de subida: actualizar [TAXONOMIA-API-V3.md](TAXONOMIA-API-V3.md).
+- Auditoría tenant: [GUIA-AUDITORIA-TENANT-V3.md](GUIA-AUDITORIA-TENANT-V3.md).
 
 ---
 

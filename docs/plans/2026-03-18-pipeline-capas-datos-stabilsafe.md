@@ -1,6 +1,8 @@
 # Pipeline y capas de datos — StabilSafe V3
 
 **Estado:** borrador vivo (mini-sprint plan auditoría).  
+**Invariantes de dominio (SSOT):** [SSOT-INVARIANTES-DOMINIO-V3.md](../00-GENERAL/SSOT-INVARIANTES-DOMINIO-V3.md).  
+**Python (decisión formal):** [ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md](../00-GENERAL/ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md).  
 **Código relacionado Fase 0 (2026-03-18):** rutas Python resueltas con `getBackendRoot()` + `getPythonExecutable()`; imagen `Dockerfile.prod` incluye Python, `cantools`, `data/`, `legacy-python/`, `agrupar_sesiones.py`.
 
 ---
@@ -62,10 +64,22 @@
 
 Al **recalcular**, definir qué capas se borran/reescriben y cuál es la fuente de verdad (ver plan unificado §3.6).
 
+### 4.1 Sesión sin GPS, sin CAN o con ficheros faltantes
+
+| Situación | Comportamiento esperado (producto) |
+| --------- | ---------------------------------- |
+| Sin GPS | Sesión puede existir si hay otros streams; mapas y KPIs que dependen de GPS muestran baja calidad o vacío; `DataQualityMetrics` debe reflejarlo. |
+| Sin CAN | Frecuente; sesión con estabilidad/GPS/rotativo; CAN opcional según flota. |
+| Grupo vehículo+día incompleto | Jobs pueden permanecer **PENDING** hasta que lleguen el resto de tipos esperados (lógica `IngestionService`). |
+| Archivo corrupto o sin ID | Error explícito en job o respuesta API; no crear sesión “fantasma” sin criterio documentado. |
+
+Detalle normativo: [SSOT-INVARIANTES-DOMINIO-V3.md §3–5](../00-GENERAL/SSOT-INVARIANTES-DOMINIO-V3.md).
+
 ---
 
 ## 5. Próximos pasos
 
 - [x] Transiciones `IngestionJob` documentadas (flujo principal `processPendingJobs` + reconciliación PENDING).
 - [x] Flujos reprocess/regeneración documentados (tabla §3).
-- [ ] Documento fuente de verdad KPI (Fase 3).
+- [x] Matriz consumidor KPI viva: [MATRIZ-KPI-CONSUMIDORES-V3.md](../00-GENERAL/MATRIZ-KPI-CONSUMIDORES-V3.md) (completar filas “Revisar”).
+- [ ] Consolidar una fila canónica por métrica crítica (Fase 3).

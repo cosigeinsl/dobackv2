@@ -46,18 +46,63 @@ import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
 import { PageLoadingMessage } from '../ui/PageLoadingMessage';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
-import type { DailySummary, Session } from './sessionsAndRoutesTypes';
+import type {
+    DailySummary,
+    RoutePoint,
+    Session,
+    SessionListApiRow,
+    SessionMapEvent,
+    SessionRoutePayloadState
+} from './sessionsAndRoutesTypes';
 
 export type { DailySummary, Session } from './sessionsAndRoutesTypes';
 
 // ✅ Hook movido a archivo separado para evitar problemas con Fast Refresh
 
 interface SessionsAndRoutesViewProps {
-    onSessionDataChange?: (session: any, routeData: any) => void;
+    onSessionDataChange?: (session: Session, routeData: SessionRoutePayloadState | null) => void;
 }
 
 const FORMACION_VEHICLE_KEY = 'formacion_vehicleId';
 const FORMACION_DATE_KEY = 'formacion_date';
+
+/** Timeline del hook (ruta PDF + puntos 3D) */
+type SessionsTimelineLike = {
+    ruta?: {
+        puntos?: Array<{ lat: number; lon?: number; lng?: number; timestamp?: string; speed?: number | null }>;
+        eventosEstabilidad?: Array<Record<string, unknown>>;
+        eventosVelocidad?: Array<Record<string, unknown>>;
+    };
+    timeline?: Array<{
+        tMs?: number;
+        timestamp?: string;
+        speedKmh?: number;
+        stability?: { lateralAccel?: number; longitudinalAccel?: number };
+    }>;
+    stabilityEvents?: Array<{ anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }>;
+};
+
+type DailyReportMissionSegment = {
+    type: string;
+    startTime: string;
+    endTime: string;
+    durationSeconds: number;
+    startLocation?: string;
+    endLocation?: string;
+};
+
+type DailyReportMission = {
+    sessionId?: string;
+    vehicleName?: string;
+    vehicleId?: string;
+    startTime: string | Date;
+    endTime: string | Date;
+    totalDurationSeconds: number;
+    totalDistanceMeters: number;
+    timeline?: string[];
+    notes?: string[];
+    segments?: DailyReportMissionSegment[];
+};
 
 export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ onSessionDataChange }) => {
     const _navigate = useNavigate();
@@ -145,12 +190,20 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         };
     }, [user?.organizationId, globalVehicles.length, vehicles.length, filtersLoading, isInitialDataReady]);
 
-    const sessionRouteCache = useRef<Map<string, {
-        route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
-        events: Array<Record<string, any>>;
-        session: any;
-        stats: any;
-    }>>(new Map());
+    type CachedRouteEntry = {
+        route: Array<{ lat: number; lng: number; speed: number; timestamp: Date; sessionId?: string }>;
+        events: SessionMapEvent[];
+        session: Record<string, unknown>;
+        stats: {
+            validRoutePoints: number;
+            validEvents: number;
+            totalGpsPoints: number;
+            totalEvents: number;
+            skippedJumps?: number;
+            maxDistanceBetweenPoints?: number;
+        };
+    };
+    const sessionRouteCache = useRef<Map<string, CachedRouteEntry>>(new Map());
 
     // ✅ CORRECCIÓN P0: Eliminar estados duplicados - usar filtros globales directamente
     // selectedVehicleId y selectedDay ahora se derivan de filters
@@ -256,9 +309,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         if (!Array.isArray(sessionsData)) {
             return [];
         }
-        const t = (s: any) => s.startTime ?? s.startedAt;
-        const e = (s: any) => s.endTime ?? s.endedAt;
-        return sessionsData.map((s: any) => {
+        const t = (s: SessionListApiRow) => s.startTime ?? s.startedAt ?? '';
+        const e = (s: SessionListApiRow) => s.endTime ?? s.endedAt ?? '';
+        return (sessionsData as SessionListApiRow[]).map((s) => {
             const summary = s.summary;
             const durationSec = s.durationSeconds ?? summary?.durationSeconds ?? (summary?.durationMinutes != null ? Math.round(summary.durationMinutes * 60) : 0);
             const dist = s.distance ?? summary?.distanceKm ?? summary?.km ?? 0;
@@ -275,8 +328,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 durationSeconds: durationSec,
                 distance: dist,
                 status: s.status || 'completed',
-                route: s.route || [],
-                events: s.events || [],
+                route: (Array.isArray(s.route) ? s.route : []) as RoutePoint[],
+                events: (Array.isArray(s.events) ? s.events : []) as SessionMapEvent[],
                 avgSpeed: s.avgSpeed ?? summary?.avgSpeed ?? 0,
                 maxSpeed: s.maxSpeed ?? summary?.maxSpeed ?? 0
             } as Session;
@@ -291,19 +344,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     const [selectedSession, _setSelectedSession] = useState<Session | null>(null);
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
-    const [routeData, setRouteData] = useState<{
-        route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
-        events: Array<Record<string, any>>;
-        session: any;
-        stats: {
-            validRoutePoints: number;
-            validEvents: number;
-            totalGpsPoints: number;
-            totalEvents: number;
-            skippedJumps?: number;
-            maxDistanceBetweenPoints?: number;
-        };
-    } | null>(null);
+    const [routeData, setRouteData] = useState<CachedRouteEntry | null>(null);
     const [_loadingRoute, setLoadingRoute] = useState(false);
 
     // ✅ MEJORA: Estado para Snackbar (reemplazo de alert())
@@ -640,7 +681,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         }
 
         // Fallback: Usar datos del timeline si no hay datos completos disponibles
-        const timelineDataTyped = timelineData as any;
+        type TlRow = { tMs: number; timestamp?: string; stability?: { longitudinalAccel?: number; lateralAccel?: number; verticalAccel?: number }; lat?: number; lon?: number; speedKmh?: number | null };
+        const timelineDataTyped = timelineData as { siSeries?: Array<{ tMs: number; si: number | null }>; timeline?: TlRow[] } | null | undefined;
         if (!timelineDataTyped?.siSeries || !timelineDataTyped?.timeline) {
             return [];
         }
@@ -651,7 +693,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     return null;
                 }
 
-                const timelinePoint = timelineDataTyped.timeline.find((p: any) => Math.abs(p.tMs - siPoint.tMs) < 100);
+                const timelinePoint = timelineDataTyped.timeline!.find((p) => Math.abs(p.tMs - siPoint.tMs) < 100);
 
                 return {
                     timestamp: timelinePoint?.timestamp || new Date(siPoint.tMs).toISOString(),
@@ -994,10 +1036,30 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // apiService.get devuelve: { success: true, data: { violations: [...], stats: {...}, summary: {...} }, error?: string }
             // Entonces response.data es { violations: [...], stats: {...}, summary: {...} }
             // Sin forceRefresh en carga inicial; usar caché. Añadir forceRefresh solo en "Actualizar"
+            type ViolationRow = {
+                id?: string;
+                violationType: string;
+                lat?: string | number;
+                lng?: string | number;
+                timestamp?: string;
+                speed?: number;
+                speedLimit?: number;
+                roadType?: string;
+                vehicleId?: string;
+                vehicleName?: string;
+                rotativoOn?: boolean;
+                inPark?: boolean;
+                excess?: number;
+                durationSeconds?: number;
+                distanceKm?: number;
+                totalViolations?: number;
+                avgExcess?: number;
+                avgSpeed?: number;
+            };
             const response = await apiService.get<{
-                violations: any[];
-                stats?: any;
-                summary?: any;
+                violations: ViolationRow[];
+                stats?: Record<string, unknown>;
+                summary?: Record<string, unknown>;
             }>(`${SPEED_ENDPOINTS.VIOLATIONS}?${params.toString()}`);
 
             logger.info('Respuesta de eventos de velocidad', {
@@ -1041,7 +1103,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             // 1. Usar normalizeBackendViolations para filtrar tipos válidos (grave/moderada/leve)
             // 2. Filtrar coordenadas válidas (lat/lng dentro de rangos válidos)
             const normalizedViolations = normalizeBackendViolations(violations)
-                .filter((v: any) =>
+                .filter((v) =>
                     v.lat && v.lng &&
                     !isNaN(Number(v.lat)) && !isNaN(Number(v.lng)) &&
                     Number(v.lat) >= -90 && Number(v.lat) <= 90 &&
@@ -1050,11 +1112,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             logger.info('Excesos normalizados y filtrados', {
                 totalFromBackend: violations.length,
-                afterFilteringCorrecto: violations.filter((v: any) =>
+                afterFilteringCorrecto: violations.filter((v) =>
                     v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve'
                 ).length,
                 afterFilteringCoords: normalizedViolations.length,
-                correctoExcluded: violations.filter((v: any) => v.violationType === 'correcto').length,
+                correctoExcluded: violations.filter((v) => v.violationType === 'correcto').length,
                 sampleViolation: normalizedViolations[0] ? {
                     id: normalizedViolations[0].id,
                     type: normalizedViolations[0].violationType,
@@ -1063,7 +1125,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 } : null
             });
 
-            const speedEvents = normalizedViolations.map((violation: any) => ({
+            const speedEvents = normalizedViolations.map((violation) => ({
                 id: violation.id,
                 lat: Number(violation.lat),
                 lng: Number(violation.lng),
@@ -1092,13 +1154,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             logger.info('Eventos de velocidad cargados', {
                 count: speedEvents.length
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error cargando eventos de velocidad', {
-                error: error?.message || String(error),
+                error: msg,
                 sessionId: sessionDayIdentifier
             });
             setMapEvents([]);
-            setMapEventsError(error?.message || 'Error desconocido cargando eventos de velocidad.');
+            setMapEventsError(msg || 'Error desconocido cargando eventos de velocidad.');
         } finally {
             setMapEventsLoading(false);
         }
@@ -1118,8 +1181,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 sessionId: sessionDayIdentifier
             });
 
+            type EventsSummaryCluster = {
+                id?: string;
+                lat: number;
+                lng: number;
+                events?: SessionMapEvent[];
+                dominantSeverity?: string;
+                frequency?: number;
+                temporalFrequency?: number;
+                timeSpan?: { start?: string };
+            };
             const response = await apiService.get<{
-                clusters: any[];
+                clusters: EventsSummaryCluster[];
                 totalEvents: number;
                 stats: {
                     grave: number;
@@ -1150,7 +1223,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             };
 
             const clusters = response.data.clusters || [];
-            const aggregated = clusters.map((cluster: any) => {
+            const aggregated = clusters.map((cluster) => {
                 const representative = cluster.events?.[0];
                 const dominantSeverity = (cluster.dominantSeverity || representative?.severity || 'medium').toString().toLowerCase();
 
@@ -1160,14 +1233,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 // ✅ CORRECCIÓN: Extraer vehículos únicos de todos los eventos del cluster
                 const vehicleIds = new Set<string>();
                 const vehicleNames = new Set<string>();
-                allClusterEvents.forEach((evt: any) => {
-                    if (evt.vehicleId) vehicleIds.add(evt.vehicleId);
-                    if (evt.vehicleName) vehicleNames.add(evt.vehicleName);
-                    // También buscar en session_id si no hay vehicleId directo
-                    if (!evt.vehicleId && evt.session_id) {
-                        // El session_id puede contener información del vehículo
-                        vehicleIds.add(evt.session_id);
-                    }
+                allClusterEvents.forEach((evt) => {
+                    const vid = evt.vehicleId as string | undefined;
+                    const vname = evt.vehicleName as string | undefined;
+                    const sid = evt.session_id as string | undefined;
+                    if (vid) vehicleIds.add(vid);
+                    if (vname) vehicleNames.add(vname);
+                    if (!vid && sid) vehicleIds.add(sid);
                 });
 
                 return {
@@ -1191,7 +1263,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     gpsTimeDiff: representative?.gpsTimeDiff,
                     clusterFrequency: cluster.frequency,
                     groupedCount: representative?._groupedCount || cluster.temporalFrequency || cluster.events?.length || 1,
-                    groupedEvents: representative?._groupedEvents || cluster.events?.map((evt: any) => evt.id),
+                    groupedEvents: (representative as { _groupedEvents?: string[] })?._groupedEvents || cluster.events?.map((evt) => evt.id as string | undefined).filter(Boolean),
                     // ✅ CORRECCIÓN: Incluir todos los eventos del cluster y vehículos
                     allClusterEvents: allClusterEvents, // Todos los eventos del cluster
                     vehicleIds: Array.from(vehicleIds),
@@ -1205,13 +1277,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             logger.info('Eventos agrupados cargados', {
                 aggregatedCount: aggregated.length
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error cargando eventos agrupados', {
-                error: error?.message || String(error),
+                error: msg,
                 sessionId: sessionDayIdentifier
             });
             setMapEvents([]);
-            setMapEventsError(error?.message || 'Error desconocido cargando eventos agrupados.');
+            setMapEventsError(msg || 'Error desconocido cargando eventos agrupados.');
         } finally {
             setMapEventsLoading(false);
         }
@@ -1235,7 +1308,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
     // ✅ FASE 4 - PUNTO 8: Usar formateador global de duración (eliminada función local duplicada)
 
-    const _getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
+    const _getSessionStatus = (session: { status?: string }): 'completed' | 'active' | 'interrupted' => {
         if (session.status === 'completed') return 'completed';
         if (session.status === 'active') return 'active';
         return 'interrupted';
@@ -1304,7 +1377,22 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 const tb = b.startedAt ? new Date(b.startedAt).getTime() : 0;
                 return ta - tb;
             });
-            return sorted.map((dto: any) => {
+            type EvaluateModalSessionDto = {
+                id: string;
+                vehicleId: string;
+                dateKey?: string;
+                startedAt?: string;
+                endedAt?: string | null;
+                summary?: {
+                    durationMinutes?: number;
+                    km?: number;
+                    avgSpeed?: number;
+                    maxSpeed?: number;
+                    violationsCount?: number;
+                    eventsBySeverity?: Record<string, number>;
+                };
+            };
+            return sorted.map((dto: EvaluateModalSessionDto) => {
                 const sum = dto.summary ?? {};
                 const durationSec = sum.durationMinutes != null ? Math.round(sum.durationMinutes * 60) : 0;
                 const sev = sum.eventsBySeverity ?? {};
@@ -1566,7 +1654,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         logger.info(`Cargando ruta para sesión ${session.id}`, { session });
 
                         // ✅ OPTIMIZADO: Intentar primero endpoint optimizado /route/overview
-                        let response: any = null;
+                        let response: {
+                            success: boolean;
+                            data: {
+                                route: Array<{ lat: number; lng: number; speed: number; timestamp: string }>;
+                                events: SessionMapEvent[];
+                                mode?: string;
+                                totalPoints?: number;
+                                simplifiedPoints?: number;
+                                session?: Record<string, unknown>;
+                                stats?: CachedRouteEntry['stats'];
+                            };
+                        } | null = null;
                         try {
                             const { TelemetryAPI } = await import('../../api/telemetry-v2');
                             const overview = await TelemetryAPI.getRouteOverview(session.id);
@@ -1575,7 +1674,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             response = {
                                 success: true,
                                 data: {
-                                    route: overview.data.map((p: any) => ({
+                                    route: overview.data.map((p: { lat: number; lng: number; speed?: number; ts: number }) => ({
                                         lat: p.lat,
                                         lng: p.lng,
                                         speed: p.speed || 0,
@@ -1600,7 +1699,35 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             });
 
                             // Fallback a endpoint legacy
-                            response = await apiService.get<any>(`/api/session-route/${session.id}`);
+                            const legacy = await apiService.get<{
+                                success: boolean;
+                                data?: {
+                                    route?: Array<Record<string, unknown>>;
+                                    events?: Array<Record<string, unknown>>;
+                                    session?: Record<string, unknown>;
+                                    stats?: CachedRouteEntry['stats'];
+                                };
+                            }>(`/api/session-route/${session.id}`);
+                            if (legacy.success && legacy.data) {
+                                const d = legacy.data;
+                                response = {
+                                    success: true,
+                                    data: {
+                                        route: (d.route || []).map((point) => ({
+                                            lat: Number(point.lat),
+                                            lng: Number(point.lng),
+                                            speed: Number(point.speed ?? 0),
+                                            timestamp: point.timestamp ? new Date(String(point.timestamp)).toISOString() : new Date().toISOString()
+                                        })),
+                                        events: (d.events || []) as SessionMapEvent[],
+                                        session: d.session,
+                                        stats: d.stats,
+                                        mode: 'legacy'
+                                    }
+                                };
+                            } else {
+                                response = null;
+                            }
                         }
 
                         if (!response || !response.success || !response.data) {
@@ -1617,57 +1744,46 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             mode: response.data.mode || 'legacy'
                         });
 
-                        const data = response.data as {
-                            route?: any[];
-                            events?: any[];
-                            session?: any;
-                            stats?: {
-                                validRoutePoints?: number;
-                                validEvents?: number;
-                                totalGpsPoints?: number;
-                                totalEvents?: number;
-                                skippedJumps?: number;
-                                maxDistanceBetweenPoints?: number;
-                            };
-                        };
+                        const data = response.data;
 
                         sessionData = {
-                            route: (data.route || []).map((point: any) => ({
+                            route: (data.route || []).map((point) => ({
                                 lat: point.lat,
                                 lng: point.lng,
                                 speed: point.speed || 0,
                                 timestamp: point.timestamp ? new Date(point.timestamp) : new Date(),
                                 sessionId: session.id
                             })),
-                            events: (data.events || []).map((event: any) => ({
-                                id: event.id,
-                                lat: event.lat,
-                                lng: event.lng,
-                                type: event.type,
-                                severity: event.severity,
-                                timestamp: event.timestamp ? new Date(event.timestamp) : new Date(),
-                                // ✅ INCLUIR TODOS LOS VALORES DEL EVENTO
-                                si: event.si,
-                                roll: event.roll,
-                                ay: event.ay,
-                                // ✅ NUEVOS CAMPOS: Dirección y aceleraciones
-                                turn_direction: event.turn_direction,
-                                lateral_accel: event.lateral_accel,
-                                longitudinal_accel: event.longitudinal_accel,
-                                vertical_accel: event.vertical_accel,
-                                angular_velocity: event.angular_velocity,
-                                ax: event.ax,
-                                az: event.az,
-                                gx: event.gx,
-                                gy: event.gy,
-                                gz: event.gz,
-                                speed: event.speed,
-                                rotativoState: event.rotativoState,
-                                gpsTimeDiff: event.gpsTimeDiff
-                            })),
+                            events: (data.events || []).map((event) => {
+                                const ev = event as Record<string, unknown>;
+                                return {
+                                    id: ev.id as string | undefined,
+                                    lat: ev.lat as number | undefined,
+                                    lng: ev.lng as number | undefined,
+                                    type: ev.type as string | undefined,
+                                    severity: ev.severity as string | undefined,
+                                    timestamp: ev.timestamp ? new Date(String(ev.timestamp)) : new Date(),
+                                    si: ev.si,
+                                    roll: ev.roll,
+                                    ay: ev.ay,
+                                    turn_direction: ev.turn_direction,
+                                    lateral_accel: ev.lateral_accel,
+                                    longitudinal_accel: ev.longitudinal_accel,
+                                    vertical_accel: ev.vertical_accel,
+                                    angular_velocity: ev.angular_velocity,
+                                    ax: ev.ax,
+                                    az: ev.az,
+                                    gx: ev.gx,
+                                    gy: ev.gy,
+                                    gz: ev.gz,
+                                    speed: ev.speed,
+                                    rotativoState: ev.rotativoState,
+                                    gpsTimeDiff: ev.gpsTimeDiff
+                                } as SessionMapEvent;
+                            }),
                             session: {
                                 ...(data.session || {}),
-                                id: data.session?.id || session.id
+                                id: (data.session?.id as string | undefined) || session.id
                             },
                             stats: {
                                 validRoutePoints: data.stats?.validRoutePoints || 0,
@@ -1682,7 +1798,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                         sessionRouteCache.current.set(session.id, sessionData);
                     }
 
-                    const routePoints = sessionData.route.map((point: any) => ({
+                    const routePoints = sessionData.route.map((point) => ({
                         ...point,
                         sessionId: point.sessionId || session.id
                     }));
@@ -1919,8 +2035,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
             // ✅ CORRECCIÓN P0: Si routeData está vacío pero el timeline tiene ruta (mapa visible),
             // usar timelineData.ruta.puntos como fallback - misma fuente que el mapa del visor
-            const tlData = timelineDataRef.current || timelineData;
-            const rutaPuntos = (tlData as any)?.ruta?.puntos;
+            const tlData = (timelineDataRef.current || timelineData) as SessionsTimelineLike | null | undefined;
+            const rutaPuntos = tlData?.ruta?.puntos;
             if ((!currentRouteData || !Array.isArray(currentRouteData.route) || currentRouteData.route.length === 0) &&
                 Array.isArray(rutaPuntos) && rutaPuntos.length > 0) {
                 logger.info('🔧 [MODAL] Usando timelineData.ruta.puntos como fallback para exportación PDF', {
@@ -1932,25 +2048,33 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     speed: (p.speed != null && p.speed > 0 && p.speed < 200) ? p.speed : 0,
                     timestamp: p.timestamp ? new Date(p.timestamp) : new Date()
                 }));
-                const eventosEstab = (tlData as any)?.ruta?.eventosEstabilidad || [];
-                const eventosVel = (tlData as any)?.ruta?.eventosVelocidad || [];
+                const eventosEstab = tlData?.ruta?.eventosEstabilidad ?? [];
+                const eventosVel = tlData?.ruta?.eventosVelocidad ?? [];
                 const eventsForExport = [
-                    ...eventosEstab.map((e: any) => ({
-                        id: e.id || `est-${e.timestamp}`,
-                        lat: e.lat,
-                        lng: e.lon ?? e.lng,
-                        type: 'STABILITY',
-                        severity: e.severidad || e.severity || 'medium',
-                        timestamp: new Date(e.timestamp)
-                    })),
-                    ...eventosVel.map((e: any) => ({
-                        id: e.id || `vel-${e.timestamp}`,
-                        lat: e.lat,
-                        lng: e.lon ?? e.lng,
-                        type: 'SPEED_VIOLATION',
-                        severity: 'high',
-                        timestamp: new Date(e.timestamp)
-                    }))
+                    ...eventosEstab.map((e) => {
+                        const ev = e as Record<string, unknown>;
+                        const ts = ev.timestamp;
+                        return {
+                            id: (ev.id as string | undefined) || `est-${String(ts)}`,
+                            lat: ev.lat as number,
+                            lng: (ev.lon ?? ev.lng) as number,
+                            type: 'STABILITY',
+                            severity: (ev.severidad ?? ev.severity ?? 'medium') as string,
+                            timestamp: new Date(String(ts))
+                        };
+                    }),
+                    ...eventosVel.map((e) => {
+                        const ev = e as Record<string, unknown>;
+                        const ts = ev.timestamp;
+                        return {
+                            id: (ev.id as string | undefined) || `vel-${String(ts)}`,
+                            lat: ev.lat as number,
+                            lng: (ev.lon ?? ev.lng) as number,
+                            type: 'SPEED_VIOLATION',
+                            severity: 'high',
+                            timestamp: new Date(String(ts))
+                        };
+                    })
                 ];
                 currentRouteData = {
                     route: routeFromTimeline,
@@ -2039,15 +2163,16 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     return;
                 }
                 // Calcular velocidad máxima real desde los puntos GPS (filtrar valores incorrectos)
-                const calculateRealMaxSpeed = (routePoints: any[]): number => {
+                const calculateRealMaxSpeed = (routePoints: Array<{ speed?: number }>): number => {
                     if (!routePoints || routePoints.length === 0) {
                         return 0;
                     }
 
                     let maxSpeed = 0;
                     for (const point of routePoints) {
-                        if (point.speed && point.speed > 0 && point.speed < 200) { // Filtrar velocidades > 200 km/h
-                            maxSpeed = Math.max(maxSpeed, point.speed);
+                        const sp = point.speed;
+                        if (sp != null && sp > 0 && sp < 200) {
+                            maxSpeed = Math.max(maxSpeed, sp);
                         }
                     }
 
@@ -2138,7 +2263,12 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     // ✅ Construir contexto desde routeData si no hay sesión explícita pero hay datos válidos
                     // Calcular métricas desde routeData
                     const routePoints = currentRouteData.route;
-                    const validSpeeds = routePoints.filter((p: any) => p.speed && p.speed > 0 && p.speed < 200).map((p: any) => p.speed);
+                    const validSpeeds = routePoints
+                        .filter((p): p is RoutePoint & { speed: number } => {
+                            const sp = p.speed;
+                            return sp != null && sp > 0 && sp < 200;
+                        })
+                        .map((p) => p.speed);
                     const avgSpeed = validSpeeds.length > 0
                         ? validSpeeds.reduce((sum: number, s: number) => sum + s, 0) / validSpeeds.length
                         : 0;
@@ -2232,8 +2362,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     try {
                         const sessionIdsParam = sessionsToInclude.map(s => s.id).join(',');
                         const raw = await apiService.get<{ success: boolean; narrativas?: typeof narrativas }>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`, { timeout: 120000 });
-                        if (raw?.success && (raw as any).narrativas) {
-                            narrativasForExport = (raw as any).narrativas;
+                        if (raw?.success && raw.narrativas) {
+                            narrativasForExport = raw.narrativas;
                             logger.info('Narrativas cargadas para exportación', { salidas: narrativasForExport?.totalSalidas });
                         }
                     } catch (err) {
@@ -2251,11 +2381,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 await exportFunction(exportContext, routeDataWithCharts, exportViewMode, sessionsToInclude, eventModeForExport);
 
                 logger.info('Reporte exportado exitosamente desde modal');
-            } catch (error: any) {
-                const errorMsg = error?.message || String(error);
+            } catch (error: unknown) {
+                const errorMsg = error instanceof Error ? error.message : String(error);
                 logger.error('Error exportando PDF desde modal', {
                     error: errorMsg,
-                    stack: error?.stack
+                    stack: error instanceof Error ? error.stack : undefined
                 });
                 toast.error(`Error al exportar PDF: ${errorMsg}`);
             } finally {
@@ -2306,7 +2436,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         return address;
     };
 
-    const _renderMission = (mission: any, index: number) => {
+    const _renderMission = (mission: DailyReportMission, index: number) => {
         const timeline: string[] = mission.timeline ?? [];
         const [headline, ...events] = timeline;
 
@@ -2354,7 +2484,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     </Box>
                 ) : (
                     <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
-                        {mission.segments?.map((segment: any, segIndex: number) => (
+                        {mission.segments?.map((segment, segIndex: number) => (
                             <Box
                                 key={segIndex}
                                 sx={{
@@ -2516,17 +2646,24 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     let sessionData = sessionRouteCache.current.get(session.id);
                     if (!sessionData) {
                         try {
-                            // ✅ OPTIMIZADO: Intentar primero endpoint optimizado /route/overview
-                            let response: any = null;
+                            type DayAggRouteResponse = {
+                                success: boolean;
+                                data?: {
+                                    route?: Array<{ lat?: unknown; lng?: unknown; speed?: unknown; timestamp?: unknown }>;
+                                    events?: SessionMapEvent[];
+                                    session?: Record<string, unknown>;
+                                    stats?: CachedRouteEntry['stats'];
+                                    mode?: string;
+                                };
+                            };
+                            let response: DayAggRouteResponse | null = null;
                             try {
-                                const { TelemetryAPI } = await import('../../api/telemetry-v2');
-                                const overview = await TelemetryAPI.getRouteOverview(session.id);
-
-                                // Adaptar formato para compatibilidad
+                                const { TelemetryAPI: TelAPI } = await import('../../api/telemetry-v2');
+                                const overview = await TelAPI.getRouteOverview(session.id);
                                 response = {
                                     success: true,
                                     data: {
-                                        route: overview.data.map((p: any) => ({
+                                        route: overview.data.map((p: { lat: number; lng: number; speed?: number; ts: number }) => ({
                                             lat: p.lat,
                                             lng: p.lng,
                                             speed: p.speed || 0,
@@ -2536,42 +2673,67 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                         mode: 'overview'
                                     }
                                 };
-                            } catch (overviewError) {
-                                // Fallback a endpoint legacy
-                                response = await apiService.get<any>(`/api/session-route/${session.id}`);
+                            } catch {
+                                const legacy = await apiService.get<{
+                                    success: boolean;
+                                    data?: {
+                                        route?: Array<Record<string, unknown>>;
+                                        events?: SessionMapEvent[];
+                                        session?: Record<string, unknown>;
+                                        stats?: CachedRouteEntry['stats'];
+                                    };
+                                }>(`/api/session-route/${session.id}`);
+                                if (legacy.success && legacy.data) {
+                                    const d = legacy.data;
+                                    response = {
+                                        success: true,
+                                        data: {
+                                            route: (d.route || []).map((point) => ({
+                                                lat: Number(point.lat),
+                                                lng: Number(point.lng),
+                                                speed: Number(point.speed ?? 0),
+                                                timestamp: point.timestamp ? new Date(String(point.timestamp)).toISOString() : new Date().toISOString()
+                                            })),
+                                            events: (d.events || []) as SessionMapEvent[],
+                                            session: d.session,
+                                            stats: d.stats,
+                                            mode: 'legacy'
+                                        }
+                                    };
+                                } else {
+                                    response = null;
+                                }
                             }
 
-                            if (!response || !response.success || !response.data) {
+                            if (!response?.success || !response.data) {
                                 logger.warn(`No se pudo cargar ruta para sesión ${session.id}`);
                                 continue;
                             }
 
-                            const data = response.data as {
-                                route?: any[];
-                                events?: any[];
-                                session?: any;
-                                stats?: any;
-                            };
+                            const data = response.data;
 
                             sessionData = {
-                                route: (data.route || []).map((point: any) => ({
-                                    lat: point.lat,
-                                    lng: point.lng,
-                                    speed: point.speed || 0,
-                                    timestamp: point.timestamp ? new Date(point.timestamp) : new Date(),
+                                route: (data.route || []).map((point) => ({
+                                    lat: Number(point.lat),
+                                    lng: Number(point.lng),
+                                    speed: Number(point.speed ?? 0),
+                                    timestamp: point.timestamp ? new Date(String(point.timestamp)) : new Date(),
                                     sessionId: session.id
                                 })),
-                                events: (data.events || []).map((event: any) => ({
-                                    id: event.id,
-                                    lat: event.lat,
-                                    lng: event.lng,
-                                    type: event.type,
-                                    severity: event.severity,
-                                    timestamp: event.timestamp ? new Date(event.timestamp) : new Date()
-                                })),
+                                events: (data.events || []).map((event) => {
+                                    const ev = event as Record<string, unknown>;
+                                    return {
+                                        id: ev.id as string | undefined,
+                                        lat: ev.lat as number | undefined,
+                                        lng: ev.lng as number | undefined,
+                                        type: ev.type as string | undefined,
+                                        severity: ev.severity as string | undefined,
+                                        timestamp: ev.timestamp ? new Date(String(ev.timestamp)) : new Date()
+                                    } as SessionMapEvent;
+                                }),
                                 session: {
                                     ...(data.session || {}),
-                                    id: data.session?.id || session.id
+                                    id: (data.session?.id as string | undefined) || session.id
                                 },
                                 stats: {
                                     validRoutePoints: data.stats?.validRoutePoints || 0,
@@ -2649,18 +2811,21 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 };
 
                 // ✅ Obtener informe diario con narrativas antes de generar PDF (solo para ADMIN)
-                let dailyMissionsForExport: any[] = [];
+                let dailyMissionsForExport: DailyReportMission[] = [];
                 if (user?.role === 'ADMIN') {
                     try {
                         const reportParams = new URLSearchParams({
                             vehicleId: selectedVehicleId,
                             date: dayInfo.date
                         });
-                        const reportResponse = await apiService.get<any>(`/api/sessions/daily-report?${reportParams.toString()}`, {
+                        const reportResponse = await apiService.get<{
+                            success: boolean;
+                            data?: { missions?: DailyReportMission[] };
+                        }>(`/api/sessions/daily-report?${reportParams.toString()}`, {
                             timeout: 120000 // 2 minutos para geocodificación
                         });
 
-                        if (reportResponse.success && reportResponse.data?.missions) {
+                        if (reportResponse.success && Array.isArray(reportResponse.data?.missions)) {
                             dailyMissionsForExport = reportResponse.data.missions;
                             logger.info(`Informe diario obtenido para ${dayInfo.date}`, {
                                 missionsCount: dailyMissionsForExport.length
@@ -2697,10 +2862,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 totalDays: daysToProcess.length,
                 vehicleId: selectedVehicleId
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error generando reportes del mes', {
-                error: error?.message || String(error),
-                stack: error?.stack,
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined,
                 vehicleId: selectedVehicleId,
                 daysToProcess: daysToProcess.length
             });
@@ -2921,7 +3086,8 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             {/* Columna derecha: Visualización 3D en el flujo (no superpuesta) */}
                             {(() => {
                                 // Calcular datos 3D desde timelineData; índice sincronizado con posición del timeline (scrub/reproducción)
-                                const timeline = (timelineData as any)?.timeline;
+                                const tl3d = timelineData as SessionsTimelineLike | null | undefined;
+                                const timeline = tl3d?.timeline;
                                 if (!timeline || timeline.length === 0) {
                                     return null;
                                 }
@@ -2932,7 +3098,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 const currentPoint = timeline[currentIdx];
                                 if (!currentPoint) return null;
 
-                                const currentTMs = (currentPoint as { tMs?: number }).tMs ?? new Date((currentPoint as { timestamp?: string }).timestamp ?? 0).getTime();
+                                const currentTMs = currentPoint.tMs ?? new Date(currentPoint.timestamp ?? 0).getTime();
                                 const _MEASUREMENT_WINDOW_MS = 5000;   // ventana preferente
                                 const MEASUREMENT_MAX_MS = 30000;    // usar medición más cercana hasta 30 s
 
@@ -2962,7 +3128,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 }
 
                                 if (roll === 0 && pitch === 0) {
-                                    const stabilityEvents = (timelineData as any)?.stabilityEvents ?? [];
+                                    const stabilityEvents = tl3d?.stabilityEvents ?? [];
                                     let lateralAccel = currentPoint.stability?.lateralAccel ?? 0;
                                     let longAccel = currentPoint.stability?.longitudinalAccel ?? 0;
                                     if (lateralAccel === 0 && longAccel === 0 && stabilityEvents.length > 0) {

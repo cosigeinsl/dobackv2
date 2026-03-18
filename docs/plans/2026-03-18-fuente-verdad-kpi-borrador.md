@@ -9,6 +9,8 @@
 | **daily_kpi** | Agregación diaria simplificada (clave0–5, tiempos en parque) | Otro cálculo paralelo |
 | **ParkKPI** | Agregación por parque + fecha | — |
 
-**Próximo paso:** Por cada pantalla en `frontend` que muestre KPIs diarios, anotar endpoint → tabla Prisma (grep `advancedVehicleKPI`, `vehicleKPI`, `daily_kpi` en `backend/src`). Consolidar en una sola fila “canónica” por métrica cuando el producto lo permita.
+**Matriz consumidores (viva):** [MATRIZ-KPI-CONSUMIDORES-V3.md](../00-GENERAL/MATRIZ-KPI-CONSUMIDORES-V3.md).
+
+**Próximo paso:** Completar filas marcadas “Revisar” en esa matriz; grep `advancedVehicleKPI`, `vehicleKPI`, `daily_kpi` en `backend/src`. Consolidar una fila canónica por métrica cuando el producto lo permita.
 
 **Referencias:** auditorías en `docs/04-auditorias/`, schema [prisma/schema.prisma](../../prisma/schema.prisma).
