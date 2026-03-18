@@ -2,6 +2,7 @@
 import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity';
 import { PostGISGeometryService } from './PostGISGeometryService';
 
 
@@ -591,7 +592,7 @@ export class AdvancedKPICalculationService {
         kpi.clave5Minutes = kpi.tiempoFueraParqueSinRotativo;
         kpi.outOfParkMinutes = kpi.tiempoFueraParque;
         kpi.timeInWorkshop = kpi.tiempoEnTaller;
-        kpi.eventsHigh = kpi.eventosCriticos + kpi.eventosPeligrosos;
+        kpi.eventsHigh = kpi.eventosCriticos + kpi.eventosPeligrosos + kpi.eventosModerados;
         kpi.eventsModerate = kpi.eventosModerados;
 
         return kpi;
@@ -647,7 +648,6 @@ export class AdvancedKPICalculationService {
      */
     private processStabilityEvents(stabilityEvents: any[], kpi: AdvancedKPIData, vehicleStates: VehicleState[]) {
         for (const event of stabilityEvents) {
-            // Buscar el estado del vehículo más cercano al evento
             const eventTime = new Date(event.timestamp).getTime();
             let closestState: VehicleState | null = null;
             let minDiff = Infinity;
@@ -658,29 +658,38 @@ export class AdvancedKPICalculationService {
                     minDiff = diff;
                     closestState = state;
                 }
-                // Si la diferencia es muy pequeña, no seguir buscando
-                if (diff < 5000) break; // 5 segundos
+                if (diff < 5000) break;
             }
 
             const zone = closestState?.zone || 'fuera';
+            const d = event.details as { si?: number; valores?: { si?: number } } | undefined;
+            const rawFromDetails = d?.valores?.si ?? d?.si;
+            const rawSi =
+                rawFromDetails != null && typeof rawFromDetails === 'number'
+                    ? normalizeSI(rawFromDetails)
+                    : event.raw_si != null
+                      ? normalizeSI(event.raw_si)
+                      : null;
 
-            switch (event.type) {
-                case 'CRITICAL':
+            const sev = resolveStabilitySeverityForEvent({
+                severity: event.severity,
+                type: event.type,
+                raw_si: rawSi ?? undefined,
+                details: event.details
+            });
+
+            switch (sev) {
+                case 'grave':
                     kpi.eventosCriticos++;
                     if (zone === 'parque') kpi.eventosCriticosEnParque++;
                     else if (zone === 'taller') kpi.eventosCriticosEnTaller++;
                     else kpi.eventosCriticosFueraParque++;
                     break;
-                case 'DANGEROUS':
-                    kpi.eventosPeligrosos++;
-                    if (zone === 'parque') kpi.eventosPeligrososEnParque++;
-                    else if (zone === 'taller') kpi.eventosPeligrososEnTaller++;
-                    else kpi.eventosPeligrososFueraParque++;
-                    break;
-                case 'MODERATE':
+                case 'moderada':
                     kpi.eventosModerados++;
                     break;
-                case 'MINOR':
+                case 'leve':
+                default:
                     kpi.eventosLeves++;
                     break;
             }

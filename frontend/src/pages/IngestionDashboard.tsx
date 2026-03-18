@@ -22,6 +22,7 @@ import SettingsIcon from '@mui/icons-material/Settings';
 import BuildIcon from '@mui/icons-material/Build';
 import BackupIcon from '@mui/icons-material/Backup';
 import StorageIcon from '@mui/icons-material/Storage';
+import AssessmentIcon from '@mui/icons-material/Assessment';
 import TimelineIcon from '@mui/icons-material/Timeline';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import VisibilityOffIcon from '@mui/icons-material/VisibilityOff';
@@ -204,6 +205,8 @@ const IngestionDashboard: React.FC = () => {
     const [deletingVehicleData, setDeletingVehicleData] = useState(false);
     const [deleteVehicleConfirmOpen, setDeleteVehicleConfirmOpen] = useState(false);
     const [regenerateDialogOpen, setRegenerateDialogOpen] = useState(false);
+    /** server = etiqueta "todo servidor"; stability = endpoint dedicado producción (misma tubería) */
+    const [regenerateFlow, setRegenerateFlow] = useState<'server' | 'stability'>('server');
     const [regenerateFromDate, setRegenerateFromDate] = useState<string>('');
     const [regenerateVerbose, setRegenerateVerbose] = useState(true);
     const [regenerating, setRegenerating] = useState(false);
@@ -410,8 +413,12 @@ const IngestionDashboard: React.FC = () => {
             setRegenerating(true);
             const body: { fromDate?: string; verbose?: boolean } = regenerateFromDate ? { fromDate: regenerateFromDate } : {};
             body.verbose = regenerateVerbose;
+            const endpoint =
+                regenerateFlow === 'stability'
+                    ? INGESTION_ENDPOINTS.REGENERATE_STABILITY_FULL
+                    : INGESTION_ENDPOINTS.REGENERATE_ALL;
             const response = await apiService.post<{ success: boolean; message?: string; error?: string }>(
-                INGESTION_ENDPOINTS.REGENERATE_ALL,
+                endpoint,
                 body,
                 getOrgConfig()
             );
@@ -1226,7 +1233,10 @@ const IngestionDashboard: React.FC = () => {
                                     color="primary"
                                     size="medium"
                                     startIcon={regenerating ? <CircularProgress size={20} color="inherit" /> : <StorageIcon />}
-                                    onClick={() => setRegenerateDialogOpen(true)}
+                                    onClick={() => {
+                                        setRegenerateFlow('server');
+                                        setRegenerateDialogOpen(true);
+                                    }}
                                     disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions}
                                     sx={{
                                         background: 'linear-gradient(135deg, #1976d2 0%, #1565c0 100%)',
@@ -1237,6 +1247,23 @@ const IngestionDashboard: React.FC = () => {
                                 </Button>
                                 <Typography variant="caption" color="text.secondary" sx={{ ml: 1, display: 'inline-block' }}>
                                     Segmentos, eventos, violaciones y KPIs
+                                </Typography>
+                                <Button
+                                    variant="contained"
+                                    color="secondary"
+                                    size="medium"
+                                    startIcon={regenerating ? <CircularProgress size={20} color="inherit" /> : <AssessmentIcon />}
+                                    onClick={() => {
+                                        setRegenerateFlow('stability');
+                                        setRegenerateDialogOpen(true);
+                                    }}
+                                    disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions}
+                                    sx={{ ml: 1.5 }}
+                                >
+                                    {regenerating ? 'Iniciando...' : 'Regenerar estabilidad e incidencias'}
+                                </Button>
+                                <Typography variant="caption" color="text.secondary" sx={{ ml: 0.5, display: 'block', mt: 0.5 }}>
+                                    Mismo flujo que script recalcular-incidencias-y-kpis (producción)
                                 </Typography>
                                 <Button
                                     variant="outlined"
@@ -1365,7 +1392,10 @@ const IngestionDashboard: React.FC = () => {
                                     size="small"
                                     color="secondary"
                                     startIcon={regenerating ? <CircularProgress size={16} /> : <BuildIcon />}
-                                    onClick={() => setRegenerateDialogOpen(true)}
+                                    onClick={() => {
+                                        setRegenerateFlow('server');
+                                        setRegenerateDialogOpen(true);
+                                    }}
                                     disabled={scanning || processing || forceRescanning || regenerating || regeneratingEvents || deletingSessions || isViewingAllOrgs}
                                     sx={{ borderWidth: 2 }}
                                     title={isViewingAllOrgs ? 'Selecciona una organización' : 'Regenera segmentos, eventos, violaciones y KPIs'}
@@ -2318,13 +2348,29 @@ const IngestionDashboard: React.FC = () => {
                 fullWidth
             >
                 <DialogTitle>
-                    Regenerar todo servidor
+                    {regenerateFlow === 'stability'
+                        ? 'Regenerar estabilidad e incidencias'
+                        : 'Regenerar todo servidor'}
                 </DialogTitle>
                 <DialogContent>
-                    <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-                        Regenera segmentos operacionales, eventos de estabilidad, violaciones de velocidad y KPIs para la organización actual.
-                        Opcional: selecciona una fecha para regenerar solo sesiones desde ese día.
-                    </Typography>
+                    {regenerateFlow === 'stability' ? (
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Ejecuta en el servidor el mismo flujo que{' '}
+                            <Typography component="span" variant="body2" sx={{ fontFamily: 'monospace', bgcolor: 'action.hover', px: 0.5 }}>
+                                scripts/recalcular-incidencias-y-kpis.ps1
+                            </Typography>
+                            : preflight, segmentos operacionales,{' '}
+                            <strong>eventos de estabilidad</strong>, violaciones de velocidad (motor avanzado), KPIs
+                            diarios y postcheck. La operación corre en segundo plano; revisa los logs del backend.
+                            Opcional: fecha para limitar sesiones desde ese día.
+                        </Typography>
+                    ) : (
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Regenera segmentos operacionales, eventos de estabilidad, violaciones de velocidad y KPIs
+                            para la organización actual. Opcional: selecciona una fecha para regenerar solo sesiones
+                            desde ese día.
+                        </Typography>
+                    )}
                     <TextField
                         label="Desde fecha (opcional)"
                         type="date"
@@ -2358,7 +2404,7 @@ const IngestionDashboard: React.FC = () => {
                         disabled={regenerating}
                         startIcon={regenerating ? <CircularProgress size={20} /> : <BuildIcon />}
                     >
-                        {regenerating ? 'Iniciando...' : 'Regenerar'}
+                        {regenerating ? 'Iniciando...' : regenerateFlow === 'stability' ? 'Iniciar regeneración' : 'Regenerar'}
                     </Button>
                 </DialogActions>
             </Dialog>

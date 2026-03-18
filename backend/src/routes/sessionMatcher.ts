@@ -1,7 +1,9 @@
 import { spawn } from 'child_process';
 import { Router } from 'express';
 import { join } from 'path';
+import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
+import { getPythonExecutable } from '../utils/pythonExecutable';
 
 const router = Router();
 
@@ -13,14 +15,15 @@ router.post('/run', async (req, res) => {
         logger.info('🔄 Ejecutando emparejador de sesiones desde API...');
 
         // Ruta al script del emparejador
-        const sessionMatcherPath = join(__dirname, '..', '..', 'agrupar_sesiones.py');
+        const backendRoot = getBackendRoot();
+        const sessionMatcherPath = join(backendRoot, 'agrupar_sesiones.py');
 
         // Parámetros por defecto si no se proporcionan
         const defaultBasePath = basePath || 'data/datosDoback/CMadrid';
 
         // Ejecutar el emparejador
         const sessionMatcher = spawn(
-            'python',
+            getPythonExecutable(),
             [
                 sessionMatcherPath,
                 '--base-path',
@@ -31,7 +34,7 @@ router.post('/run', async (req, res) => {
                 tolerance.toString()
             ],
             {
-                cwd: join(__dirname, '..', '..'),
+                cwd: backendRoot,
                 stdio: ['pipe', 'pipe', 'pipe']
             }
         );

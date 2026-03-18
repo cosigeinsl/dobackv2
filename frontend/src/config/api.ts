@@ -174,6 +174,8 @@ export const INGESTION_ENDPOINTS = {
     FORCE_RESCAN: `${API_BASE_URL}/api/ingestion/force-rescan`,
     FIX_PENDING: `${API_BASE_URL}/api/ingestion/fix-pending`,
     REGENERATE_ALL: `${API_BASE_URL}/api/ingestion/regenerate-all`,
+    /** Misma tubería que REGENERATE_ALL: eventos estabilidad + violaciones + KPIs */
+    REGENERATE_STABILITY_FULL: `${API_BASE_URL}/api/ingestion/regenerate-stability-full`,
     REGENERATE_EVENTS: `${API_BASE_URL}/api/ingestion/regenerate-events`,
     /** Regenerar eventos de estabilidad de una sesión (force=true para sobrescribir) */
     REGENERATE_SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/generate-events/session/${sessionId}`,

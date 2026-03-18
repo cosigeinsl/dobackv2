@@ -5,7 +5,9 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { getDatosDobackPath } from '../config/paths';
 import { TokenPayload } from '../types/auth';
+import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
+import { getPythonExecutable } from '../utils/pythonExecutable';
 import { parseCANFile, parseGPSFile, parseRotativoFile, parseStabilityFile, synchronizeTimestamps } from '../utils/sessionParsers';
 import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 
@@ -520,8 +522,13 @@ export class BulkProcessingService {
             }>;
         }> = {};
         const { parseStabilityFile, parseCANFile, parseGPSFile, parseRotativoFile } = require('../utils/sessionParsers');
-        const pythonPath = 'python';
-        const decodificadorPath = path.resolve(__dirname, '../../data/DECODIFICADOR CAN/decodificador_can_unificado.py');
+        const pythonPath = getPythonExecutable();
+        const decodificadorPath = path.join(
+            getBackendRoot(),
+            'data',
+            'DECODIFICADOR CAN',
+            'decodificador_can_unificado.py'
+        );
 
         try {
             if (!fs.existsSync(folderPath)) {

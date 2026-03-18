@@ -20,9 +20,24 @@ interface EventsSummaryTabProps {
     sessionId: string | null;
 }
 
+/** Evento puntual dentro de un cluster (API events summary) */
+interface SummaryMapEvent {
+    id?: string;
+    lat: number;
+    lng: number;
+    severity?: string;
+}
+
+interface EventsSummaryCluster {
+    lat: number;
+    lng: number;
+    dominantSeverity?: string;
+    events?: SummaryMapEvent[];
+}
+
 const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
     const { user: _user } = useAuth();
-    const [clusters, setClusters] = useState<any[]>([]);
+    const [clusters, setClusters] = useState<EventsSummaryCluster[]>([]);
     const [stats, setStats] = useState({ grave: 0, moderada: 0, leve: 0, total: 0 });
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
@@ -52,7 +67,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
             });
 
             const response = await apiService.get<{
-                clusters: any[];
+                clusters: EventsSummaryCluster[];
                 totalEvents: number;
                 stats: { grave: number; moderada: number; leve: number };
             }>(`${SESSION_ENDPOINTS.EVENTS_SUMMARY}?${params.toString()}`);
@@ -73,7 +88,7 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
                     setMapZoom(13);
                 }
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error cargando resumen de eventos:', err);
             setError('Error al cargar resumen de eventos');
         } finally {
@@ -103,8 +118,8 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
             const clusterEvents = Array.isArray(cluster.events) ? cluster.events : [];
 
             return clusterEvents
-                .filter((event: any) => event.lat && event.lng)
-                .map((event: any, eventIndex: number) => (
+                .filter((event: SummaryMapEvent) => event.lat != null && event.lng != null)
+                .map((event: SummaryMapEvent, eventIndex: number) => (
                     <CircleMarker
                         key={`event-${clusterIndex}-${eventIndex}-${event.id || eventIndex}`}
                         center={[event.lat, event.lng]}

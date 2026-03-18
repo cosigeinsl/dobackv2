@@ -53,7 +53,14 @@ RUN apk add --no-cache \
   harfbuzz \
   ca-certificates \
   ttf-freefont \
-  fontconfig
+  fontconfig \
+  python3 \
+  py3-pip \
+  py3-pandas \
+  py3-numpy \
+  py3-dateutil \
+  && pip3 install --break-system-packages --no-cache-dir "cantools>=37" "psycopg2-binary>=2.9" \
+  && ln -sf /usr/bin/python3 /usr/bin/python
 
 ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
 ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium
@@ -73,6 +80,9 @@ COPY --from=builder /app/backend/dist ./dist
 COPY --from=builder /app/backend/scripts ./scripts
 COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
+COPY --from=builder /app/backend/data ./data
+COPY --from=builder /app/backend/legacy-python ./legacy-python
+COPY --from=builder /app/backend/agrupar_sesiones.py ./agrupar_sesiones.py
 
 RUN mkdir -p uploads logs reports && chown -R nodejs:nodejs /app
 USER nodejs

@@ -213,15 +213,6 @@ export function getSeverityClassificationSQL(
                     WHEN ${siColumn} / 100 <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
                     ELSE 'leve'
                 END
-            -- SI almacenado como fracción pequeña (0.009 → 0.9)
-            WHEN ${siColumn} IS NOT NULL 
-                 AND ${siColumn} > 0 
-                 AND ${siColumn} < 0.2 THEN
-                CASE
-                    WHEN ${siColumn} * 100 <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
-                    WHEN ${siColumn} * 100 <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
-                    ELSE 'leve'
-                END
             -- Fallback: usar severity string
             WHEN UPPER(COALESCE(${severityColumn}, '')) IN ('CRÍTICA', 'CRITICA', 'GRAVE', 'G', 'CRITICAL', 'HIGH') THEN 'grave'
             WHEN UPPER(COALESCE(${severityColumn}, '')) IN ('MODERADA', 'MODERADO', 'M', 'MODERATE', 'MEDIUM') THEN 'moderada'

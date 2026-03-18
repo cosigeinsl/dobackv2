@@ -18,7 +18,9 @@
     "guardrails:fix-hardcoded-urls": "ts-node scripts/guardrails/auto-fix/fix-hardcoded-urls.ts",
     "guardrails:install-hook": "ts-node scripts/guardrails/ci/install-hooks.ts",
     "compare:bbdd": "cd backend && npm run compare:bbdd",
-    "guardrails:test": "jest --config=jest.config.guardrails.js"
+    "guardrails:test": "jest --config=jest.config.guardrails.js",
+    "audit:training": "node scripts/testing/audit-training-playwright.js",
+    "audit:training:headless": "node scripts/testing/audit-training-playwright.js --headless"
   },
   "prisma": {
     "seed": "ts-node backend/prisma/seed.ts"

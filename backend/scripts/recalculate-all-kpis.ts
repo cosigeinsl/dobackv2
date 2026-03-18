@@ -14,6 +14,8 @@ const kpiService = new AdvancedKPICalculationService(prisma);
 
 // Org ID: process.argv[2] o variable ORG_ID
 // --from-date YYYY-MM-DD: solo recalcular KPIs desde esa fecha (opcional)
+// Tras fix de conteo de eventos (resolveStabilitySeverityForEvent en AdvancedKPICalculationService),
+// ejecutar para org afectada: npm run recalcular:kpis -- <orgId>
 const args = process.argv.slice(2);
 const orgIdFilter = args.find((a) => !a.startsWith('--') && a !== fromDateStr) || process.env.ORG_ID;
 const fromDateIdx = args.indexOf('--from-date');

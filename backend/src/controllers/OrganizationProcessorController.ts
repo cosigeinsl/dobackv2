@@ -1,9 +1,12 @@
 import { exec } from 'child_process';
+import fs from 'fs';
 import { Request, Response } from 'express';
 import path from 'path';
 import { promisify } from 'util';
 import { AuthRequest } from '../types/auth';
+import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
+import { getPythonExecutable } from '../utils/pythonExecutable';
 
 const execAsync = promisify(exec);
 
@@ -22,12 +25,14 @@ export class OrganizationProcessorController {
             });
 
             // Ejecutar el procesador completo flexible
-            const processorPath = path.join(__dirname, '../../complete_processor_flexible.py');
+            const root = getBackendRoot();
+            const processorPath = path.join(root, 'legacy-python', 'complete_processor_flexible.py');
 
             logger.info(`Ejecutando procesador: ${processorPath}`);
 
-            const { stdout, stderr } = await execAsync(`python "${processorPath}"`, {
-                cwd: path.join(__dirname, '../../'),
+            const py = getPythonExecutable();
+            const { stdout, stderr } = await execAsync(`"${py}" "${processorPath}"`, {
+                cwd: root,
                 timeout: 300000 // 5 minutos timeout
             });
 
@@ -112,10 +117,8 @@ export class OrganizationProcessorController {
     async getProcessingStatus(req: Request, res: Response) {
         try {
             // Verificar si hay un proceso de procesamiento ejecutándose
-            const processorPath = path.join(__dirname, '../../complete_processor_flexible.py');
+            const processorPath = path.join(getBackendRoot(), 'legacy-python', 'complete_processor_flexible.py');
 
-            // Verificar si el archivo existe
-            const fs = require('fs');
             if (!fs.existsSync(processorPath)) {
                 return res.status(404).json({
                     success: false,
@@ -124,7 +127,7 @@ export class OrganizationProcessorController {
             }
 
             // Verificar archivos de log recientes
-            const logPath = path.join(__dirname, '../../complete_processor_flexible.log');
+            const logPath = path.join(getBackendRoot(), 'legacy-python', 'complete_processor_flexible.log');
             let lastRun = null;
 
             if (fs.existsSync(logPath)) {

@@ -699,12 +699,14 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
 });
 
 /**
- * POST /api/ingestion/regenerate-all
- * Regenera todos los datos: segmentos, eventos, geocercas, violaciones y KPIs.
- * Opcional: fromDate (YYYY-MM-DD) para regenerar solo sesiones desde esa fecha.
- * Ejecuta en segundo plano; la respuesta es inmediata.
+ * Preflight + segmentos + eventos estabilidad + violaciones + KPIs + postcheck.
+ * Misma tubería que scripts/recalcular-incidencias-y-kpis.ps1
  */
-router.post('/regenerate-all', async (req: Request, res: Response) => {
+async function handleFullRegenerationStart(
+    req: Request,
+    res: Response,
+    routeLabel: 'regenerate-all' | 'regenerate-stability-full'
+): Promise<void> {
     try {
         const user = (req as any).user;
         const orgId = (req as any).orgId;
@@ -714,24 +716,27 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
         const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
-            return res.status(403).json({
+            res.status(403).json({
                 success: false,
                 error: 'No tienes permisos para ejecutar regeneración'
             });
+            return;
         }
 
         if (!orgId) {
-            return res.status(400).json({
+            res.status(400).json({
                 success: false,
                 error: 'Organization ID requerido'
             });
+            return;
         }
 
         if (!acquireRegenerationLock(orgId)) {
-            return res.status(409).json({
+            res.status(409).json({
                 success: false,
                 error: 'Ya hay una regeneración en curso para esta organización. Espera a que termine.'
             });
+            return;
         }
 
         const { fromDate, verbose } = req.body || {};
@@ -745,29 +750,35 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
             throw err;
         }
 
-        // Ejecutar en segundo plano (no bloquear la respuesta)
+        logger.info(`Iniciando regeneración completa (${routeLabel})`, { orgId, fromDate: fromDate || null });
+
         setImmediate(() => {
             runRegeneration(orgId, { fromDate: fromDate || undefined, verbose: Boolean(verbose) })
                 .then((result) => {
                     if (result.success) {
-                        logger.info('✅ Regeneración completada', { orgId, steps: result.steps.map((s) => s.name) });
+                        logger.info(`✅ Regeneración completada (${routeLabel})`, { orgId, steps: result.steps.map((s) => s.name) });
                     } else {
                         const failedStep = result.steps.find((s) => !s.success);
-                        logger.error('❌ Regeneración falló', { orgId, failedStep: failedStep?.name, error: failedStep?.error });
+                        logger.error(`❌ Regeneración falló (${routeLabel})`, { orgId, failedStep: failedStep?.name, error: failedStep?.error });
                     }
                 })
-                .catch((err) => logger.error('❌ Error en regeneración en segundo plano', { orgId, error: err }))
+                .catch((err) => logger.error(`❌ Error regeneración segundo plano (${routeLabel})`, { orgId, error: err }))
                 .finally(() => {
                     releaseRegenerationLock(orgId);
                 });
         });
 
+        const baseStability =
+            routeLabel === 'regenerate-stability-full'
+                ? 'Regeneración de estabilidad, violaciones y KPIs iniciada en segundo plano'
+                : 'Regeneración iniciada en segundo plano';
+        const msg = fromDate ? `${baseStability} (desde ${fromDate}). Revisa los logs del backend.` : `${baseStability}. Revisa los logs del backend.`;
+
         res.json({
             success: true,
-            message: fromDate
-                ? `Regeneración iniciada en segundo plano (desde ${fromDate}). Revisa los logs del backend.`
-                : 'Regeneración iniciada en segundo plano. Revisa los logs del backend.',
-            fromDate: fromDate || null
+            message: msg,
+            fromDate: fromDate || null,
+            route: routeLabel
         });
     } catch (error: any) {
         logger.error('Error iniciando regeneración', error);
@@ -776,6 +787,22 @@ router.post('/regenerate-all', async (req: Request, res: Response) => {
             error: error.message
         });
     }
+}
+
+/**
+ * POST /api/ingestion/regenerate-all
+ * Regenera todos los datos: segmentos, eventos, geocercas, violaciones y KPIs.
+ */
+router.post('/regenerate-all', (req: Request, res: Response) => {
+    void handleFullRegenerationStart(req, res, 'regenerate-all');
+});
+
+/**
+ * POST /api/ingestion/regenerate-stability-full
+ * Misma tubería que regenerate-all (UI producción: "Regenerar estabilidad e incidencias").
+ */
+router.post('/regenerate-stability-full', (req: Request, res: Response) => {
+    void handleFullRegenerationStart(req, res, 'regenerate-stability-full');
 });
 
 /**

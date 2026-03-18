@@ -17,7 +17,7 @@ const logger = createLogger('ReprocessEndpoint');
  * Reprocesa segmentos operacionales de todas las sesiones
  */
 router.post('/segments', authenticate, requireOrg, async (req, res) => {
-    const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+    const organizationId = req.orgId;
 
     if (!organizationId) {
         return res.status(400).json({ error: 'OrganizationId requerido' });

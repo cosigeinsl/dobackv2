@@ -58,6 +58,7 @@
     "compare:bbdd": "ts-node --transpile-only scripts/comparar-bbdd-exhaustivo.ts",
     "snapshot:cmadrid": "ts-node --transpile-only scripts/snapshot-org-cmadrid.ts",
     "compare:snapshots": "ts-node --transpile-only scripts/compare-snapshots.ts",
+    "diagnose:vehicle-incidents": "ts-node --transpile-only scripts/diagnose-vehicle-incidents.ts",
     "migrate:sync-prod": "prisma db execute --file ../prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema ../prisma/schema.prisma",
     "verificar:migracion-sync": "node scripts/verificar-migracion-sync.js"
   },
