@@ -2,7 +2,6 @@
  * Training Admin Upload - Subida manual de archivos para test.
  * Usa organizationId del token Training y delega a UnifiedFileProcessorV2.
  */
-import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
@@ -70,7 +69,6 @@ export async function uploadFiles(req: Request, res: Response) {
         const actorId = req.trainingUser?.id ?? null;
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
                 action: 'MANUAL_UPLOAD_USED',
                 actorTrainingUserId: actorId,
                 sessionId: null,

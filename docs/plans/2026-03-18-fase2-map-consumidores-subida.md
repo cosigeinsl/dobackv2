@@ -31,8 +31,8 @@
 | `ManualUploadTab.tsx` | GET | `/api/upload/files`, `/api/upload/analyze-cmadrid`, `/api/upload/recent-sessions` | Sí (`/upload`) |
 | `AutoProcessTab.tsx` | GET | `/api/upload/recent-sessions` | Sí |
 | `useFileProcessing.ts`, `useAutoProcess.ts` | POST | `/api/upload/process-all-cmadrid` | Sí (`/upload`) |
-| `MassUpload.tsx`, `UploadData.tsx`, `formacion/SubidaManualPage.tsx` | POST | `/api/mass-upload/upload-multiple` | **No aparece en `index.ts`** (router existe en `massUpload.ts`, integrado solo en `modules/upload.routes.ts` no usado por el app principal) → **verificar en despliegue o corregir montaje** |
-| `useStabilityUpload.ts` | POST | `/api/stability/upload` | **No localizado en rutas stability** → verificar si proxy/legacy o endpoint muerto |
+| `MassUpload.tsx`, `UploadData.tsx`, `formacion/SubidaManualPage.tsx` | POST | `/api/mass-upload/upload-multiple` | **Montado** en `index.ts` como `router.use('/mass-upload', massUploadRoutes)` + `authenticate` + `requireOrg` |
+| `useStabilityUpload.ts` | POST | `/api/upload-unified/unified` | Alineado al pipeline canónico (campo `files`; nombre fichero formato Doback) |
 | `api/uploads.ts` (batches, patterns, FTP, scan-local) | varios | `/api/uploads/*` | Sí (`/uploads`) |
 | `KnowledgeBase.tsx` | POST | `/api/knowledge/upload` | Sí (`/knowledge`) |
 | Training admin | POST | `/api/training/admin/upload` | Sí (`TRAINING_ENDPOINTS.ADMIN_UPLOAD`) |
@@ -43,10 +43,10 @@
 
 ## Acciones siguientes (Fase 2.2–2.3)
 
-1. **Decisión mass-upload:** montar `massUpload` en `index.ts` como `/mass-upload` (o unificar esas pantallas en `upload-unified`) y cerrar el gap documentado en `docs/MODULOS/upload/AUDITORIA-SISTEMA-SUBIDA.md`.
-2. **Centralizar URLs nuevas en `frontend/src/config/api.ts`** (p. ej. `UPLOAD_UNIFIED`, `SESSION_UPLOAD`) para evitar strings sueltos.
-3. **Marcar `@deprecated` en routers legacy** ya alineado en `upload.ts`; repetir en respuestas HTTP si hace falta para clientes externos.
-4. **Checklist 3.16:** Zod/Joi + cuerpo de error homogéneo en `upload-unified`, `sesion/upload`, `uploads/batches` críticos.
+1. ~~**Mass-upload:**~~ montado en `index.ts`. Opcional a futuro: unificar UI solo en `upload-unified` si se quiere un solo endpoint.
+2. **Centralizar URLs en `frontend/src/config/api.ts`** (`UPLOAD_UNIFIED`, `MASS_UPLOAD`, `SESSION_UPLOAD`).
+3. **Marcar `@deprecated`** en `/api/upload/*` donde queden consumidores.
+4. **Checklist 3.16:** validación y errores homogéneos en rutas críticas de subida.
 
 ---
 

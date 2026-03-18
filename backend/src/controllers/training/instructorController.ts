@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { Request, Response } from 'express';
@@ -126,7 +125,7 @@ export async function generateSessionPDF(req: Request, res: Response) {
         const downloadUrl = `/api/training/instructor/sessions/${id}/pdf/download?fileName=${encodeURIComponent(result.fileName)}`;
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
+
                 action: 'PDF_GENERATED',
                 actorTrainingUserId: actorId,
                 sessionId: id,
@@ -230,7 +229,7 @@ export async function invalidateSession(req: Request, res: Response) {
         }
         await prisma.trainingAuditLog.create({
             data: {
-                id: randomUUID(),
+
                 action: 'SESSION_INVALIDATED',
                 actorTrainingUserId: actorId,
                 sessionId: id,

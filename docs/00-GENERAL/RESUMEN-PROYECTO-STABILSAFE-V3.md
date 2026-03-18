@@ -400,6 +400,7 @@ Además del posicionamiento de este resumen, el equipo mantiene fuentes de verda
 | [TAXONOMIA-API-V3.md](TAXONOMIA-API-V3.md) | Prefijos API: oficial / deprecated / legacy / interno. |
 | [GUIA-AUDITORIA-TENANT-V3.md](GUIA-AUDITORIA-TENANT-V3.md) | Grep y checklist para fugas multi-tenant (raw SQL, workers). |
 | [HEALTH-FUNCIONAL-CHECKLIST-V3.md](HEALTH-FUNCIONAL-CHECKLIST-V3.md) | Más allá de `/api/health`: colas, ingesta, drift KPI. |
+| [INVENTARIO-PDF-FUENTES-V3.md](INVENTARIO-PDF-FUENTES-V3.md) | Cada PDF de exportación y su tabla/servicio origen. |
 
 ---
 

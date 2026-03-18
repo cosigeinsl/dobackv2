@@ -2,8 +2,12 @@ import { Router } from 'express';
 import multer from 'multer';
 import { MassUploadController } from '../controllers/MassUploadController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireOrg);
 // ✅ FIX: Añadir límites para evitar problemas de memoria
 // Límites consistentes con validator (100MB por archivo, 20 archivos total)
 const upload = multer({ 
@@ -20,7 +24,6 @@ const controller = new MassUploadController();
 // Nota: Aunque cada campo permite 50, el límite total de multer es 20 archivos
 router.post(
     '/upload-multiple',
-    authenticate,
     upload.fields([
         { name: 'CAN', maxCount: 20 }, // ✅ Ajustado: Máximo 20 archivos CAN (consistente con validator)
         { name: 'GPS', maxCount: 20 }, // ✅ Ajustado: Máximo 20 archivos GPS
