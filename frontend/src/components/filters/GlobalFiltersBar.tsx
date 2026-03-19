@@ -1,6 +1,9 @@
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import DeleteIcon from '@mui/icons-material/Delete';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import FilterListIcon from '@mui/icons-material/FilterList';
 import PdfIcon from '@mui/icons-material/PictureAsPdf';
 import SaveIcon from '@mui/icons-material/Save';
 import TableChartIcon from '@mui/icons-material/TableChart';
@@ -9,6 +12,7 @@ import Autocomplete from '@mui/material/Autocomplete';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Chip from '@mui/material/Chip';
+import Collapse from '@mui/material/Collapse';
 import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
@@ -17,10 +21,12 @@ import FormControl from '@mui/material/FormControl';
 import FormHelperText from '@mui/material/FormHelperText';
 import IconButton from '@mui/material/IconButton';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
+import Select, { SelectChangeEvent } from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
+import useMediaQuery from '@mui/material/useMediaQuery';
+import { useTheme } from '@mui/material/styles';
 import { AdapterDateFns } from '@mui/x-date-pickers/AdapterDateFns';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
@@ -37,6 +43,7 @@ import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import '../../styles/global-filters-override.css';
 import { getVehicleDisplayName } from '../../utils/displayNames';
+import type { FilterFireStationOption, FilterVehicleOption } from '../../types/filters';
 import { logger } from '../../utils/logger';
 import AdvancedPDFExportModal from '../export/AdvancedPDFExportModal';
 
@@ -139,7 +146,24 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const [presetToDelete, setPresetToDelete] = useState<string | null>(null);
     const [showAdvancedExportModal, setShowAdvancedExportModal] = useState(false);
 
-    const _handleVehicleChange = (event: any) => {
+    const theme = useTheme();
+    const isMobile = useMediaQuery(theme.breakpoints.down('md'));
+    const [filtersExpanded, setFiltersExpanded] = useState(!isMobile);
+
+    useEffect(() => {
+        setFiltersExpanded(!isMobile);
+    }, [isMobile]);
+
+    const activeFilterCount = useMemo(() => {
+        let count = 0;
+        if (selectedFireStation) count++;
+        if (filters.vehicles?.length) count += filters.vehicles.length;
+        if (filters.dateRange?.start) count++;
+        if (filters.dateRange?.end) count++;
+        return count;
+    }, [selectedFireStation, filters.vehicles, filters.dateRange]);
+
+    const _handleVehicleChange = (event: SelectChangeEvent<string | string[]>) => {
         const value = event.target.value;
         if (singleVehicle) {
             // Si es selección única, tomar solo el primer valor
@@ -337,10 +361,63 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         fontWeight: 600
     };
 
-    // La barra se renderiza desde MainLayout con position: fixed
-    // Aquí solo definimos el contenido y estilos internos
     const filtersBarContent = (
         <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={es}>
+            {/* Barra compacta de toggle — visible en móvil cuando los filtros están colapsados */}
+            <Box
+                className="global-filters-toggle-bar"
+                sx={{
+                    display: { xs: 'flex', md: 'none' },
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    padding: '4px 8px',
+                    backgroundColor: '#ffffff',
+                    borderBottom: filtersExpanded ? 'none' : '1px solid rgba(0,0,0,0.06)',
+                    gap: '8px',
+                    minHeight: '40px'
+                }}
+            >
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: '6px', flex: 1, minWidth: 0 }}>
+                    <FilterListIcon sx={{ fontSize: '1.1rem', color: '#1e3a8a', flexShrink: 0 }} />
+                    <Typography
+                        variant="body2"
+                        sx={{
+                            fontSize: '0.8rem',
+                            fontWeight: 600,
+                            color: '#1e3a8a',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis'
+                        }}
+                    >
+                        Filtros{activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}
+                    </Typography>
+                    {!filtersExpanded && filters.dateRange?.start && (
+                        <Chip
+                            size="small"
+                            label={`${filters.dateRange.start}${filters.dateRange.end ? ` — ${filters.dateRange.end}` : ''}`}
+                            sx={{ fontSize: '0.7rem', height: '22px', maxWidth: '200px' }}
+                        />
+                    )}
+                </Box>
+                <IconButton
+                    size="small"
+                    onClick={() => setFiltersExpanded(prev => !prev)}
+                    aria-label={filtersExpanded ? 'Ocultar filtros' : 'Mostrar filtros'}
+                    sx={{
+                        width: 36,
+                        height: 36,
+                        border: '1px solid rgba(30, 58, 138, 0.3)',
+                        color: '#1e3a8a',
+                        '&:hover': { backgroundColor: 'rgba(30, 58, 138, 0.05)' }
+                    }}
+                >
+                    {filtersExpanded ? <ExpandLessIcon /> : <ExpandMoreIcon />}
+                </IconButton>
+            </Box>
+
+            {/* Contenido de filtros — colapsable en móvil, siempre visible en desktop */}
+            <Collapse in={filtersExpanded || !isMobile} timeout={200}>
             <Box
                 className="global-filters-bar"
                 component="div"
@@ -502,10 +579,12 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     {!hideParks && (
                         <Autocomplete
                             className="global-filters-park-autocomplete"
-                            value={fireStations.find((s: any) => s.id === selectedFireStation) || null}
+                            value={fireStations.find((s) => s.id === selectedFireStation) ?? null}
                             options={fireStations}
-                            getOptionLabel={(option: any) => option?.name || ''}
-                            onChange={(_, newValue: any) => selectFireStation(newValue?.id || '')}
+                            getOptionLabel={(option: FilterFireStationOption) => option.name || option.code || option.id}
+                            onChange={(_e, newValue) =>
+                                selectFireStation(newValue && 'id' in newValue ? newValue.id : '')
+                            }
                             size="small"
                             sx={{
                                 minWidth: { xs: '100%', sm: '160px', md: '180px' },
@@ -557,8 +636,10 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 value={(() => {
                                     const selectedIds = filters.vehicles || [];
                                     if (selectedIds.length === 0) return singleVehicle ? null : [];
-                                    const match = (v: any, id: string) =>
-                                        String(v.id) === String(id) || String(v.identifier) === String(id) || String(v.dobackId) === String(id);
+                                    const match = (v: FilterVehicleOption, id: string) =>
+                                        String(v.id) === String(id) ||
+                                        String(v.identifier) === String(id) ||
+                                        (v.dobackId != null && String(v.dobackId) === String(id));
                                     if (singleVehicle) {
                                         return vehicles.find(v => match(v, selectedIds[0])) || { id: selectedIds[0], name: `Vehículo ${selectedIds[0]}`, licensePlate: '' };
                                     }
@@ -567,14 +648,20 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     );
                                 })()}
                                 options={vehicles}
-                                getOptionLabel={(vehicle: any) => `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`}
-                                onChange={(_, newValue: any) => {
+                                getOptionLabel={(vehicle: FilterVehicleOption) =>
+                                    `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`
+                                }
+                                onChange={(_e, newValue) => {
                                     if (singleVehicle) {
-                                        const v = newValue;
+                                        const v = newValue as FilterVehicleOption | null;
                                         const id = v ? (v.id ?? v.identifier ?? v.dobackId) : '';
-                                        updateFilters({ vehicles: id ? [id] : [] });
+                                        updateFilters({ vehicles: id ? [String(id)] : [] });
                                     } else {
-                                        const ids = (Array.isArray(newValue) ? newValue : []).map((v: any) => v.id ?? v.identifier ?? v.dobackId).filter(Boolean);
+                                        const list = (Array.isArray(newValue) ? newValue : []) as FilterVehicleOption[];
+                                        const ids = list
+                                            .map((v) => v.id ?? v.identifier ?? v.dobackId)
+                                            .filter((x): x is string => Boolean(x))
+                                            .map(String);
                                         updateFilters({ vehicles: ids });
                                     }
                                 }}
@@ -1119,6 +1206,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                     onClose={() => setShowAdvancedExportModal(false)}
                 />
             </Box>
+            </Collapse>
         </LocalizationProvider>
     );
 
