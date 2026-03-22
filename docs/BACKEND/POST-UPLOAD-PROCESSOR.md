@@ -556,6 +556,6 @@ await this.invalidateCache(sessionIds[0]);
 ---
 
 **Última actualización:** 15 Octubre 2025  
-**Versión:** DobackSoft StabilSafe V3  
+**Versión:** DobackSoft V3  
 **Estado:** ✅ IMPLEMENTADO Y OPERATIVO
 

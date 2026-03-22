@@ -13,6 +13,17 @@ import {
 } from '../services/kpiService';
 import { KPIData } from '../services/unifiedDataService';
 
+interface RawStateKey {
+    key?: number;
+    clave?: number;
+    name?: string;
+    duration_seconds?: number;
+    duracion_segundos?: number;
+    duration_formatted?: string;
+    count?: number;
+    ocurrencias?: number;
+}
+
 /**
  * Transforma KPIData (formato unificado) a CompleteSummary (formato esperado por componentes)
  */
@@ -32,12 +43,12 @@ export function transformKPIDataToCompleteSummary(kpiData: KPIData | null | unde
 /**
  * Transforma operationalKeys a formato StatesSummary
  */
-export function transformOperationalKeys(operationalKeys: any): StatesSummary | undefined {
+export function transformOperationalKeys(operationalKeys: RawStateKey[] | null | undefined): StatesSummary | undefined {
     if (!operationalKeys || !Array.isArray(operationalKeys)) {
         return undefined;
     }
 
-    const states: StateInterval[] = operationalKeys.map((key: any) => ({
+    const states: StateInterval[] = operationalKeys.map((key) => ({
         key: key.key || key.clave || 0,
         name: key.name || `Clave ${key.key || key.clave || 0}`,
         duration_seconds: key.duration_seconds || key.duracion_segundos || 0,

@@ -57,7 +57,7 @@ interface EventPoint {
     clusterFrequency?: number;
     groupedCount?: number;
     clusterId?: string;
-    allClusterEvents?: any[]; // ✅ Todos los eventos del cluster
+    allClusterEvents?: EventPoint[]; // ✅ Todos los eventos del cluster
     vehicleIds?: string[]; // ✅ IDs de vehículos
     vehicleNames?: string[]; // ✅ Nombres de vehículos
     eventType?: 'stability' | 'speed'; // ✅ Tipo de evento
@@ -74,160 +74,19 @@ interface RouteMapComponentProps {
     vehicleName: string;
 }
 
-/** Expone la instancia del mapa en window para useRouteExportFunction */
-const SessionsRouteMapExposer: React.FC = () => {
-    const map = useMap();
-    React.useEffect(() => {
-        if (map && !(window as any).sessionsRouteMap) {
-            (window as any).sessionsRouteMap = map;
-            logger.info('Instancia del mapa de sesiones expuesta en window');
-        }
-    }, [map]);
-    return null;
-};
-
-const toDate = (value: Date | string | undefined): Date | null => {
-    if (!value) return null;
-    if (value instanceof Date) return new Date(value.getTime());
-    const parsed = new Date(value);
-    return Number.isNaN(parsed.getTime()) ? null : parsed;
-};
-
-// Componente para actualizar el mapa
-const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
-    const map = useMap();
-
-    React.useEffect(() => {
-        if (map && center && center[0] !== undefined && center[1] !== undefined && !isNaN(center[0]) && !isNaN(center[1])) {
-            map.setView(center, zoom, { animate: false });
-        }
-    }, [center, zoom, map]);
-
-    return null;
-};
-
-// Componente para crear y exponer el Canvas Renderer
-const CanvasRendererProvider: React.FC<{ onRendererReady: (renderer: any) => void }> = ({ onRendererReady }) => {
-    const map = useMap();
-
-    React.useEffect(() => {
-        try {
-            // Crear renderer de Canvas dentro del contexto del mapa
-            // Nota: L.canvas puede no estar disponible en todas las versiones de Leaflet
-            if (L && typeof (L as any).canvas === 'function') {
-                const renderer = (L as any).canvas({ padding: 0.5 });
-                onRendererReady(renderer);
-                logger.info('✅ Canvas renderer creado dentro del contexto del mapa');
-            } else {
-                // Si no está disponible, usar undefined (SVG por defecto)
-                logger.info('ℹ️ L.canvas no está disponible, usando SVG por defecto');
-                onRendererReady(undefined);
-            }
-        } catch (error) {
-            logger.error('❌ Error creando canvas renderer, usando SVG por defecto', { error });
-            onRendererReady(undefined);
-        }
-    }, [map, onRendererReady]);
-
-    return null;
-};
-
-// Componente para controles del mapa
-const MapControls: React.FC<{
-    onFullscreen: () => void;
-    isFullscreen: boolean;
-    onResetView: () => void;
-}> = ({ onFullscreen, isFullscreen, onResetView }) => {
-    const map = useMap();
-
-    return (
-        <div className="leaflet-top leaflet-right" style={{ zIndex: 1000 }}>
-            <div className="leaflet-control leaflet-bar bg-white rounded-lg shadow-lg border border-slate-200 overflow-hidden">
-                <button
-                    onClick={() => map.zoomIn()}
-                    className="leaflet-control-zoom-in flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors"
-                    title="Acercar"
-                    type="button"
-                >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                    </svg>
-                </button>
-                <button
-                    onClick={() => map.zoomOut()}
-                    className="leaflet-control-zoom-out flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
-                    title="Alejar"
-                    type="button"
-                >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12H4" />
-                    </svg>
-                </button>
-                <button
-                    onClick={onResetView}
-                    className="flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
-                    title="Restablecer vista"
-                    type="button"
-                >
-                    <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                    </svg>
-                </button>
-                <button
-                    onClick={onFullscreen}
-                    className="flex items-center justify-center w-10 h-10 hover:bg-slate-100 transition-colors border-t border-slate-200"
-                    title={isFullscreen ? "Salir de pantalla completa" : "Pantalla completa"}
-                    type="button"
-                >
-                    {isFullscreen ? (
-                        <ArrowsPointingInIcon className="w-5 h-5" />
-                    ) : (
-                        <ArrowsPointingOutIcon className="w-5 h-5" />
-                    )}
-                </button>
-            </div>
-        </div>
-    );
-};
-
-// Colores de severidad unificados (leyenda, popups, pastillas)
-const getSeverityColor = (severity: string, eventType?: 'stability' | 'speed'): string => {
-    return eventType === 'speed' ? getSpeedSeverityColor(severity) : getStabilitySeverityColor(severity);
-};
-
-// Función para obtener nombre del tipo de evento
-const getEventTypeName = (type: string): string => {
-    const eventType = (type || '').toString().toUpperCase();
-    const firstType = eventType.split(',')[0].trim();
-    if (firstType === 'ROLLOVER_RISK' || firstType === 'RIESGO_VUELCO') return 'Riesgo de Vuelco';
-    if (firstType === 'ROLLOVER_IMMINENT' || firstType === 'VUELCO_INMINENTE') return 'Vuelco Inminente';
-    if (firstType === 'DANGEROUS_DRIFT' || firstType === 'DERIVA_PELIGROSA') return 'Deriva Peligrosa';
-    if (firstType === 'ABRUPT_MANEUVER' || firstType === 'MANIOBRA_BRUSCA') return 'Maniobra Brusca';
-    if (firstType === 'HARSH_MANEUVER') return 'Maniobra Brusca';
-    return type || 'Evento';
-};
-
-// Función para obtener nombre de severidad
-const getSeverityName = (severity: string): string => {
-    const sev = severity?.toLowerCase() || 'medium';
-    if (sev === 'grave' || sev === 'critical') return 'CRÍTICA';
-    if (sev === 'moderada' || sev === 'high') return 'MODERADA';
-    return 'LEVE';
-};
-
-// ✅ Función para obtener texto del tipo de vía (igual que SpeedAnalysisTab)
-const getRoadTypeText = (roadType: string): string => {
-    const ROAD_TYPE_LABELS: Record<string, string> = {
-        'AUTOPISTA_AUTOVIA': 'Autovía',
-        'AUTOPISTA_URBANA': 'Autopista Urbana',
-        'CARRETERA_ARCEN_PAVIMENTADO': 'Carretera con arcén pavimentado',
-        'RESTO_VIAS_FUERA_POBLADO': 'Resto de vías fuera de poblado',
-        'CONVENCIONAL_SEPARACION_FISICA': 'Carretera convencional dividida',
-        'CONVENCIONAL_SIN_SEPARACION': 'Carretera convencional',
-        'VIA_SIN_PAVIMENTAR': 'Vía sin pavimentar'
-    };
-    return ROAD_TYPE_LABELS[roadType] || roadType || 'Desconocido';
-};
+interface ClusterData {
+    id?: string;
+    lat?: number;
+    lng?: number;
+    frequency?: number;
+    dominantSeverity?: string;
+    location?: string;
+    lastOccurrence?: Date | string;
+    severity_counts?: { grave: number; moderada: number; leve: number };
+    events?: EventPoint[];
+    vehicleIds?: string[];
+    vehicleNames?: string[];
+}
 
 const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
     center,
@@ -246,18 +105,17 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
 
     // ✅ SOLUCIÓN DEFINITIVA: Estado para el Canvas Renderer
     // Se creará dentro del contexto del mapa usando CanvasRendererProvider
-    const [canvasRenderer, setCanvasRenderer] = React.useState<any>(undefined);
+    const [canvasRenderer, setCanvasRenderer] = React.useState<L.Renderer | undefined>(undefined);
     const [isFullscreen, setIsFullscreen] = useState(false);
     const [mapCenter, _setMapCenter] = useState<[number, number]>(center);
     const [mapZoom, _setMapZoom] = useState(zoom);
     const mapRef = React.useRef<L.Map | null>(null);
 
     // ✅ Estados para modal de detalles (igual que BlackSpotsTab)
-    const [selectedCluster, setSelectedCluster] = useState<any | null>(null);
-    const [showEventDetails, setShowEventDetails] = useState(false);
+    const [selectedCluster, setSelectedCluster] = useState<ClusterData | null>(null);
 
     // ✅ Handler para mostrar detalles del cluster
-    const handleShowEventDetails = useCallback((cluster: any) => {
+    const handleShowEventDetails = useCallback((cluster: ClusterData) => {
         setSelectedCluster(cluster);
         setShowEventDetails(true);
     }, []);
@@ -436,48 +294,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 const vehicleIdsSet = new Set<string>();
                 const vehicleNamesSet = new Set<string>();
 
-                allEvents.forEach((evt: any) => {
-                    // ✅ Extraer vehicleId y vehicleName de cada evento
-                    if (evt.vehicleId) vehicleIdsSet.add(evt.vehicleId);
-                    if (evt.vehicleName) vehicleNamesSet.add(evt.vehicleName);
-
-                    // Si el evento tiene vehicleIds o vehicleNames del cluster, usarlos
-                    if (evt.vehicleIds && Array.isArray(evt.vehicleIds)) {
-                        evt.vehicleIds.forEach((vid: string) => vehicleIdsSet.add(vid));
-                    }
-                    if (evt.vehicleNames && Array.isArray(evt.vehicleNames)) {
-                        evt.vehicleNames.forEach((vname: string) => vehicleNamesSet.add(vname));
-                    }
-                });
-
-                // Si el evento tiene vehicleIds/vehicleNames directamente, usarlos
-                if (event.vehicleIds && Array.isArray(event.vehicleIds)) {
-                    event.vehicleIds.forEach((vid: string) => vehicleIdsSet.add(vid));
-                }
-                if (event.vehicleNames && Array.isArray(event.vehicleNames)) {
-                    event.vehicleNames.forEach((vname: string) => vehicleNamesSet.add(vname));
-                }
-
-                // ✅ Si no hay vehículos en los eventos, usar el vehicleName del componente como fallback
-                if (vehicleNamesSet.size === 0 && vehicleName) {
-                    vehicleNamesSet.add(vehicleName);
-                }
-
-                // Calcular severity_counts de todos los eventos
-                const severityCounts = {
-                    grave: 0,
-                    moderada: 0,
-                    leve: 0
-                };
-
-                allEvents.forEach((evt: any) => {
-                    const sev = (evt.severity || '').toLowerCase();
-                    if (sev === 'grave' || sev === 'critical') severityCounts.grave++;
-                    else if (sev === 'moderada' || sev === 'high') severityCounts.moderada++;
-                    else severityCounts.leve++;
-                });
-
-                const clusterData = {
+            const clusterData: ClusterData = {
                     id: event.clusterId || `cluster-${index}`,
                     lat: eventLat,
                     lng: eventLng,
@@ -755,13 +572,13 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
             };
 
             // Verificar si hay eventos en las posiciones de inicio/fin
-            const hasEventAtStartPoint = eventsMadrid.some((e: any) =>
+            const hasEventAtStartPoint = eventsMadrid.some((e: EventPoint) =>
                 e.lat && e.lng &&
                 Math.abs(e.lat - firstPoint.lat) < 0.0001 &&
                 Math.abs(e.lng - firstPoint.lng) < 0.0001
             );
 
-            const hasEventAtEndPoint = eventsMadrid.some((e: any) =>
+            const hasEventAtEndPoint = eventsMadrid.some((e: EventPoint) =>
                 e.lat && e.lng &&
                 Math.abs(e.lat - lastPoint.lat) < 0.0001 &&
                 Math.abs(e.lng - lastPoint.lng) < 0.0001
@@ -797,7 +614,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 const coordinates = seg.map(p => [p.lat, p.lng] as [number, number]);
                 const segStart = toDate(seg[0].timestamp);
                 const segEnd = toDate(seg[seg.length - 1].timestamp);
-                const polylineProps: any = {
+                const polylineProps: Record<string, unknown> = {
                     positions: coordinates,
                     pathOptions: {
                         color,

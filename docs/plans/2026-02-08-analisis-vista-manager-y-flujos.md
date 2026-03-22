@@ -1,7 +1,7 @@
 # Análisis: Vista Manager y flujos Backend, Frontend y BBDD
 
 **Fecha:** 2026-02-08  
-**Objetivo:** Entender la aplicación DobackSoft/StabilSafe V3 centrándose en la vista de MANAGER y todos sus flujos (backend, frontend, base de datos).
+**Objetivo:** Entender la aplicación DobackSoft V3 centrándose en la vista de MANAGER y todos sus flujos (backend, frontend, base de datos).
 
 ---
 

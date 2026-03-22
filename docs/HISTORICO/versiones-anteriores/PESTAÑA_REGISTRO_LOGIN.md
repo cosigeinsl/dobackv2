@@ -174,5 +174,5 @@ Asegúrate de escribir la misma contraseña en ambos campos.
 
 **Última actualización:** 8 de octubre de 2025  
 **Estado:** ✅ **IMPLEMENTADO Y FUNCIONANDO**  
-**Versión:** DobackSoft V3.0 - StabilSafe
+**Versión:** DobackSoft V3.0 - DobackSoft
 

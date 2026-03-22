@@ -8,7 +8,7 @@
 
 ## Resumen Ejecutivo
 
-Se ha realizado una auditoría exhaustiva de las 4 páginas accesibles para usuarios con rol MANAGER en DobackSoft (StabilSafe V3):
+Se ha realizado una auditoría exhaustiva de las 4 páginas accesibles para usuarios con rol MANAGER en DobackSoft V3:
 
 1. **KPIs Ejecutivos (Dashboard)** - Tab 0 → Se renombrará como "Dashboard"
 2. **Puntos Negros** - Tab 2

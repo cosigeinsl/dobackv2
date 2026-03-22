@@ -1,0 +1,1225 @@
+[
+  {
+    "id": "TC001",
+    "title": "Login succeeds with valid email and password and redirects to Dashboard",
+    "description": "Verifies a user can authenticate with valid credentials and is redirected to /dashboard.",
+    "category": "User Login",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify page title contains \"Login\""
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Dashboard\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC002",
+    "title": "Login fails with valid email and invalid password",
+    "description": "Verifies an invalid password shows an authentication error and the user remains on the login page.",
+    "category": "User Login",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"wrong-password-123\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"invalid\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/login\""
+      }
+    ]
+  },
+  {
+    "id": "TC003",
+    "title": "Login fails with non-existent email account",
+    "description": "Verifies a non-existent user cannot log in and an error message is shown.",
+    "category": "User Login",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"nonexistent.user+e2e@example.com\" into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"SomePassword!123\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"error\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/login\""
+      }
+    ]
+  },
+  {
+    "id": "TC004",
+    "title": "Validation: missing email prevents login submission",
+    "description": "Verifies the login form blocks submission and shows validation when email is empty.",
+    "category": "User Login",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"email\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/login\""
+      }
+    ]
+  },
+  {
+    "id": "TC005",
+    "title": "Validation: missing password prevents login submission",
+    "description": "Verifies the login form blocks submission and shows validation when password is empty.",
+    "category": "User Login",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"password\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/login\""
+      }
+    ]
+  },
+  {
+    "id": "TC006",
+    "title": "Already-authenticated user visiting /login is redirected to /dashboard",
+    "description": "Verifies an authenticated user is not allowed to stay on the login page and is redirected to the dashboard.",
+    "category": "User Login",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Submit\" or \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      }
+    ]
+  },
+  {
+    "id": "TC007",
+    "title": "Dashboard loads and shows KPI cards/charts after login",
+    "description": "Verifies an authenticated user can open the Dashboard and see KPI content rendered.",
+    "category": "Dashboard Panel",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Dashboard\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Charts\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC008",
+    "title": "Open a KPI detail panel from a KPI card",
+    "description": "Verifies clicking a KPI card opens a visible KPI detail panel on the Dashboard.",
+    "category": "Dashboard Panel",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click on the first visible KPI card on the dashboard"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI detail\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Close\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC009",
+    "title": "KPI detail panel can be closed",
+    "description": "Verifies the KPI detail panel can be dismissed and the user returns to the main KPI view.",
+    "category": "Dashboard Panel",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click on the first visible KPI card on the dashboard"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Close\" button in the KPI detail panel"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI detail\" is not visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC010",
+    "title": "Dashboard operational/TV wall section is visible",
+    "description": "Verifies the Dashboard shows an operational summary/TV wall area for situational awareness.",
+    "category": "Dashboard Panel",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"TV Wall\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Operational\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC011",
+    "title": "Dashboard handles empty/no-data state gracefully",
+    "description": "Verifies the Dashboard shows a user-visible message or placeholder when KPI data is unavailable or empty.",
+    "category": "Dashboard Panel",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "action",
+        "description": "Wait for dashboard KPI area to finish loading"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"No data\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC012",
+    "title": "Dashboard shows a loading indicator while fetching data",
+    "description": "Verifies a visible loading state appears before KPI data is rendered.",
+    "category": "Dashboard Panel",
+    "priority": "Low",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Loading\" is visible"
+      },
+      {
+        "type": "action",
+        "description": "Wait for element \"Loading\" to disappear"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"KPI\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC013",
+    "title": "Load Stability Analysis and view metrics + map for a valid vehicle and date range",
+    "description": "Verifies a user can apply filters and see stability metrics and a map rendered on the Stability page.",
+    "category": "Stability Analysis",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/dashboard\""
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/stability\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Estabilidad\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC014",
+    "title": "Apply Stability filters (vehicle + date range) and verify results area updates",
+    "description": "Verifies selecting a vehicle and date range and clicking Apply shows a results section with metrics and map area.",
+    "category": "Stability Analysis",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the vehicle selector"
+      },
+      {
+        "type": "action",
+        "description": "Select the first available vehicle option from the list"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Stability metrics\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC015",
+    "title": "Stability Analysis shows 'no data available' when filters return no results",
+    "description": "Verifies the UI displays a clear empty-state message when the selected filters yield no stability sessions.",
+    "category": "Stability Analysis",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the vehicle selector"
+      },
+      {
+        "type": "action",
+        "description": "Select the first available vehicle option from the list"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"No data available\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC016",
+    "title": "Stability Analysis validation: applying with no vehicle selected keeps user on page and shows required hint",
+    "description": "Verifies the page prevents applying filters when vehicle is not selected and provides a visible validation message.",
+    "category": "Stability Analysis",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Vehicle is required\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/stability\""
+      }
+    ]
+  },
+  {
+    "id": "TC017",
+    "title": "Stability Analysis validation: invalid date range shows error and does not apply",
+    "description": "Verifies selecting an invalid date range (end before start) shows a visible error message.",
+    "category": "Stability Analysis",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the vehicle selector"
+      },
+      {
+        "type": "action",
+        "description": "Select the first available vehicle option from the list"
+      },
+      {
+        "type": "action",
+        "description": "Click the start date field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"2030-12-31\" into the start date field"
+      },
+      {
+        "type": "action",
+        "description": "Click the end date field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"2030-01-01\" into the end date field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Invalid date range\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC018",
+    "title": "Stability Analysis handles API loading state while fetching results",
+    "description": "Verifies a visible loading indicator appears after clicking Apply and disappears when results area is shown.",
+    "category": "Stability Analysis",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the vehicle selector"
+      },
+      {
+        "type": "action",
+        "description": "Select the first available vehicle option from the list"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Loading\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Stability metrics\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC019",
+    "title": "Stability Analysis displays map area when results are available",
+    "description": "Verifies the map container is visible after applying filters that return data.",
+    "category": "Stability Analysis",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Stability\" navigation item"
+      },
+      {
+        "type": "action",
+        "description": "Click the vehicle selector"
+      },
+      {
+        "type": "action",
+        "description": "Select the first available vehicle option from the list"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Apply\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Stability map\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC020",
+    "title": "Create geofence and verify it appears in the geofences list (without drawing on map)",
+    "description": "Verifies a user can open the geofences page, create a geofence using available UI controls, save it, and see it listed.",
+    "category": "Geofences Management",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Geofences\" item in the main navigation menu"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify URL contains \"/geofences\""
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Create geofence\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Create geofence\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC021",
+    "title": "Cancel geofence creation does not add a new geofence",
+    "description": "Verifies that exiting the create flow without saving does not create a geofence entry.",
+    "category": "Geofences Management",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Geofences\" item in the main navigation menu"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Create geofence\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Cancel\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Create geofence\" is not visible"
+      }
+    ]
+  },
+  {
+    "id": "TC022",
+    "title": "Creating a geofence without required fields shows validation errors",
+    "description": "Verifies the UI blocks saving and shows visible validation messages when mandatory fields are missing.",
+    "category": "Geofences Management",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /login"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_USER}}\" into the email/username field"
+      },
+      {
+        "type": "action",
+        "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Login\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click on the \"Geofences\" item in the main navigation menu"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Create geofence\" button"
+      },
+      {
+        "type": "action",
+        "description": "Click the \"Save\" button"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"required\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC023",
+    "title": "Start a training kiosk session from the kiosk entry page",
+    "description": "Verifies a user can access the kiosk entry page and start a kiosk session from the UI.",
+    "category": "Training Kiosk",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /training/kiosk"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify page title contains \"Kiosk\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Kiosk\" is visible"
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Start\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Session\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Training\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC024",
+    "title": "Kiosk page shows an obvious entry control to begin training",
+    "description": "Verifies the kiosk entry page provides a visible call-to-action to begin a kiosk session.",
+    "category": "Training Kiosk",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /training/kiosk"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Start\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Training\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Kiosk\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC025",
+    "title": "Attempt to start kiosk session when required assets are missing shows an error",
+    "description": "Verifies the kiosk handles missing assets by showing a user-facing error message after attempting to start.",
+    "category": "Training Kiosk",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /training/kiosk"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Start\" is visible"
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Start\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"missing\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"assets\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC026",
+    "title": "Kiosk missing-assets error is presented as a visible, actionable message",
+    "description": "Verifies the missing-assets state provides a clear on-screen message rather than failing silently.",
+    "category": "Training Kiosk",
+    "priority": "Medium",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /training/kiosk"
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Start\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify element \"Error\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"missing\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC027",
+    "title": "Completion acknowledgement is shown after completing a training module (if available in kiosk flow)",
+    "description": "Verifies that after progressing through a kiosk training module, a completion acknowledgement is visible.",
+    "category": "Training Kiosk",
+    "priority": "High",
+    "steps": [
+      {
+        "type": "action",
+        "description": "Navigate to /training/kiosk"
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Start\""
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Begin Training\""
+      },
+      {
+        "type": "action",
+        "description": "Click on \"Complete\""
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Completed\" is visible"
+      },
+      {
+        "type": "assertion",
+        "description": "Verify text \"Thank\" is visible"
+      }
+    ]
+  },
+  {
+    "id": "TC028",
+    "title": "Upload page loads after authenticated session",
+    "description": "After login, user can open the file upload area and sees upload-related UI.",
+    "category": "File Upload",
+    "priority": "High",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "assertion", "description": "Verify URL contains \"/dashboard\" or user is authenticated" },
+      { "type": "action", "description": "Navigate to /upload" },
+      { "type": "assertion", "description": "Verify URL contains \"/upload\"" },
+      { "type": "assertion", "description": "Verify a file input, drop zone, or upload button is visible" }
+    ]
+  },
+  {
+    "id": "TC029",
+    "title": "Reports module page loads after login",
+    "description": "User reaches the reports section and sees reports navigation or content.",
+    "category": "Reports",
+    "priority": "High",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /reports" },
+      { "type": "assertion", "description": "Verify URL contains \"/reports\"" },
+      { "type": "assertion", "description": "Verify text \"Report\" is visible (case insensitive)" }
+    ]
+  },
+  {
+    "id": "TC030",
+    "title": "Profile or account page shows after login",
+    "description": "Mi cuenta / profile route renders user-facing settings or identity.",
+    "category": "User Account",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /profile" },
+      { "type": "assertion", "description": "Verify URL contains \"/profile\"" },
+      { "type": "assertion", "description": "Verify email field, name, or account heading is visible" }
+    ]
+  },
+  {
+    "id": "TC031",
+    "title": "Telemetry module loads main view after login",
+    "description": "Telemetría CAN/GPS area is reachable and shows module shell.",
+    "category": "Telemetry",
+    "priority": "High",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /telemetry" },
+      { "type": "assertion", "description": "Verify URL contains \"/telemetry\"" },
+      { "type": "assertion", "description": "Verify text \"Telemetr\" or \"Telemetry\" or \"CAN\" or \"GPS\" is visible" }
+    ]
+  },
+  {
+    "id": "TC032",
+    "title": "Operations unified page loads after login",
+    "description": "Operaciones (eventos/alertas/mantenimiento) shell is visible.",
+    "category": "Operations",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /operations" },
+      { "type": "assertion", "description": "Verify URL contains \"/operations\"" },
+      { "type": "assertion", "description": "Verify text \"Operac\" or \"Event\" or \"Alert\" is visible" }
+    ]
+  },
+  {
+    "id": "TC033",
+    "title": "AI module chat or copilot entry loads after login",
+    "description": "Inteligencia Artificial section is reachable.",
+    "category": "Artificial Intelligence",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /ai/chat" },
+      { "type": "assertion", "description": "Verify URL contains \"/ai\"" },
+      { "type": "assertion", "description": "Verify a textarea, input, or chat message area is visible" }
+    ]
+  },
+  {
+    "id": "TC034",
+    "title": "Geofences page shows list or map scaffold after login",
+    "description": "Geocercas module loads for authenticated user.",
+    "category": "Geofences",
+    "priority": "High",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /geofences" },
+      { "type": "assertion", "description": "Verify URL contains \"/geofences\"" },
+      { "type": "assertion", "description": "Verify text \"Geofence\" or \"Geocerca\" or \"Zona\" or map container is visible" }
+    ]
+  },
+  {
+    "id": "TC035",
+    "title": "Logout ends session and returns to login",
+    "description": "User can sign out and login page is shown again.",
+    "category": "User Login",
+    "priority": "High",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Click link or button for Logout, Cerrar sesión, or Sign out in header or profile menu" },
+      { "type": "assertion", "description": "Verify URL contains \"/login\" or login form is visible" }
+    ]
+  },
+  {
+    "id": "TC036",
+    "title": "Stability analysis tab route loads after login",
+    "description": "Deep link to stability analysis sub-route works.",
+    "category": "Stability Analysis",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /stability/analisis" },
+      { "type": "assertion", "description": "Verify URL contains \"/stability\"" },
+      { "type": "assertion", "description": "Verify main content area has heading or chart or vehicle selector" }
+    ]
+  },
+  {
+    "id": "TC037",
+    "title": "Ingestion route accessible after login",
+    "description": "Automated ingestion or batch upload management page loads.",
+    "category": "File Upload",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /ingestion" },
+      { "type": "assertion", "description": "Verify URL contains \"/ingestion\"" },
+      { "type": "assertion", "description": "Verify page has table, list, or ingestion-related heading" }
+    ]
+  },
+  {
+    "id": "TC038",
+    "title": "Dashboard sessions sub-route loads",
+    "description": "Panel sesiones KPI route is reachable from authenticated session.",
+    "category": "Dashboard",
+    "priority": "Medium",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"{{LOGIN_USER}}\" into the email field" },
+      { "type": "action", "description": "Type \"{{LOGIN_PASSWORD}}\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /dashboard/sesiones" },
+      { "type": "assertion", "description": "Verify URL contains \"/dashboard\"" },
+      { "type": "assertion", "description": "Verify text \"Sesion\" or \"Session\" or table headers are visible" }
+    ]
+  },
+  {
+    "id": "TC039",
+    "title": "Admin user can open Administration area",
+    "description": "With admin credentials, /administration or admin management is reachable.",
+    "category": "Administration",
+    "priority": "Low",
+    "steps": [
+      { "type": "action", "description": "Navigate to /login" },
+      { "type": "action", "description": "Type \"admin@dobacksoft.com\" into the email field" },
+      { "type": "action", "description": "Type \"admin123\" into the password field" },
+      { "type": "action", "description": "Click the \"Submit\" or \"Login\" button" },
+      { "type": "action", "description": "Navigate to /administration" },
+      { "type": "assertion", "description": "Verify URL contains \"/administration\" or admin tabs are visible" },
+      { "type": "assertion", "description": "Verify text \"Administr\" or \"Vehículo\" or \"Usuario\" is visible" }
+    ]
+  }
+]

@@ -3,6 +3,21 @@ import { UploadsAPI } from '../api/uploads';
 import type { FilePattern, UploadBatchParams, UploadFilters } from '../types/uploads';
 import { logger } from '../utils/logger';
 
+export interface BatchConfig {
+    sourceType?: string;
+    sourcePath?: string;
+    schedule?: string;
+    enabled?: boolean;
+}
+
+export interface FTPConfig {
+    host?: string;
+    port?: number;
+    username?: string;
+    password?: string;
+    remotePath?: string;
+}
+
 export const useUploadsData = () => {
     const queryClient = useQueryClient();
 
@@ -65,7 +80,7 @@ export const useUploadsData = () => {
 
     const useCreateBatch = () => {
         return useMutation({
-            mutationFn: (config: any) => UploadsAPI.createBatch(config),
+            mutationFn: (config: BatchConfig) => UploadsAPI.createBatch(config),
             onSuccess: (data) => {
                 logger.info('Lote de subida creado exitosamente', { batchId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['upload-batches'] });
@@ -135,7 +150,7 @@ export const useUploadsData = () => {
 
     const useUpdateUploadSettings = () => {
         return useMutation({
-            mutationFn: (settings: any) => UploadsAPI.updateUploadSettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => UploadsAPI.updateUploadSettings(settings),
             onSuccess: (data) => {
                 logger.info('Configuración de subidas actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['upload-settings'] });
@@ -188,7 +203,7 @@ export const useUploadsData = () => {
 
     const useVehicleCreationAssistant = () => {
         return useMutation({
-            mutationFn: ({ filename, content }: { filename: string; content?: any }) =>
+            mutationFn: ({ filename, content }: { filename: string; content?: string }) =>
                 UploadsAPI.getVehicleCreationAssistant(filename, content),
             onSuccess: (data) => {
                 logger.info('Asistente de vehículo obtenido', { filename: data.suggestedVehicle.name });
@@ -201,7 +216,7 @@ export const useUploadsData = () => {
 
     const useCreateVehicleFromAssistant = () => {
         return useMutation({
-            mutationFn: (assistant: any) => UploadsAPI.createVehicleFromAssistant(assistant),
+            mutationFn: (assistant: Record<string, unknown>) => UploadsAPI.createVehicleFromAssistant(assistant),
             onSuccess: (data) => {
                 logger.info('Vehículo creado desde asistente', { vehicleId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['vehicles'] });
@@ -214,7 +229,7 @@ export const useUploadsData = () => {
 
     const useTestFTPConnection = () => {
         return useMutation({
-            mutationFn: (config: any) => UploadsAPI.testFTPConnection(config),
+            mutationFn: (config: FTPConfig) => UploadsAPI.testFTPConnection(config),
             onSuccess: (data) => {
                 logger.info('Conexión FTP probada', { success: data.success });
             },

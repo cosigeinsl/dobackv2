@@ -94,7 +94,7 @@ interface ReportParameter {
     label: string;
     required: boolean;
     options?: string[];
-    defaultValue?: any;
+    defaultValue?: unknown;
 }
 
 interface GeneratedReport {
@@ -106,7 +106,7 @@ interface GeneratedReport {
     expiresAt: string;
     sizeBytes: number;
     downloadUrl?: string;
-    parameters: Record<string, any>;
+    parameters: Record<string, unknown>;
     isAutomated?: boolean;
 }
 
@@ -152,7 +152,7 @@ const ReportesUnificadosPage: React.FC = () => {
     // Estados para reportes manuales
     const [reports, setReports] = useState<GeneratedReport[]>([]);
     const [selectedTemplate, setSelectedTemplate] = useState<ReportTemplate | null>(null);
-    const [reportParams, setReportParams] = useState<Record<string, any>>({});
+    const [reportParams, setReportParams] = useState<Record<string, unknown>>({});
     const [generatingReport, setGeneratingReport] = useState(false);
     const [showGenerateDialog, setShowGenerateDialog] = useState(false);
 
@@ -277,7 +277,7 @@ const ReportesUnificadosPage: React.FC = () => {
         }
     ];
 
-    const mapBackendReportToGenerated = (r: any): GeneratedReport => {
+    const mapBackendReportToGenerated = (r: Record<string, unknown>): GeneratedReport => {
         const created = typeof r.created_at === 'string' ? r.created_at : r.created_at?.toISOString?.() ?? '';
         const exp = r.expires_at ? (typeof r.expires_at === 'string' ? r.expires_at : r.expires_at?.toISOString?.() ?? '') : '';
         const s = (r.status || '').toLowerCase();
@@ -316,7 +316,7 @@ const ReportesUnificadosPage: React.FC = () => {
 
     const loadReports = async () => {
         try {
-            const res = await apiService.get<{ success?: boolean; data?: any[] }>('/api/reports');
+            const res = await apiService.get<{ success?: boolean; data?: Record<string, unknown>[] }>('/api/reports');
             const list = Array.isArray((res as any)?.data) ? (res as any).data : [];
             setReports(list.map(mapBackendReportToGenerated));
         } catch (error) {
@@ -423,10 +423,11 @@ const ReportesUnificadosPage: React.FC = () => {
                 }
                 setOrgIncidentsError(msg);
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as { message?: string; response?: { data?: { error?: string } | Blob } };
             logger.error('Error generando PDF reporte org-vehicles-incidents', err);
-            let msg = err?.message ?? 'Error al generar el PDF';
-            const data = err?.response?.data;
+            let msg = error?.message ?? 'Error al generar el PDF';
+            const data = error?.response?.data;
             if (data instanceof Blob) {
                 try {
                     const text = await data.text();
@@ -540,11 +541,12 @@ const ReportesUnificadosPage: React.FC = () => {
                 message: 'Configuración automática guardada exitosamente'
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Error guardando configuración automática', error);
             setAlert({
                 type: 'error',
-                message: error.message || 'Error al guardar la configuración automática'
+                message: err.message || 'Error al guardar la configuración automática'
             });
         } finally {
             setSaving(false);
@@ -584,11 +586,12 @@ const ReportesUnificadosPage: React.FC = () => {
                     message: 'Plantilla automática creada exitosamente'
                 });
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Error creando plantilla automática', error);
             setAlert({
                 type: 'error',
-                message: error.message || 'Error al crear la plantilla automática'
+                message: err.message || 'Error al crear la plantilla automática'
             });
         }
     };

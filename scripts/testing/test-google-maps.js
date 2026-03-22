@@ -22,7 +22,11 @@ const colors = {
 };
 
 // API Key desde variables de entorno
-const API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || 'AIzaSyCVVP_Qq-05sob_vPGWagkldD_bgVaxHiU';
+const API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
+if (!API_KEY) {
+    console.error('Defina REACT_APP_GOOGLE_MAPS_API_KEY (sin clave en repo).');
+    process.exit(1);
+}
 
 logger.info('\n' + colors.cyan + colors.bright + '🗺️  TESTING GOOGLE MAPS PLATFORM INTEGRATION' + colors.reset);
 logger.info(colors.cyan + '='.repeat(70) + colors.reset + '\n');

@@ -1,6 +1,6 @@
 # 📋 REPORTE DE VERIFICACIÓN COMPLETA DEL SISTEMA
 **Fecha**: 23/11/2025  
-**Proyecto**: DobackSoft (StabilSafe V3)  
+**Proyecto**: DobackSoft V3  
 **Vehículo de Prueba**: DOBACK024  
 **Fecha de Datos**: 20/11/2025  
 

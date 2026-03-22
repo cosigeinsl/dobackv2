@@ -146,6 +146,6 @@ El sistema DobackSoft V3 está **completamente consistente** y cumple todos los 
 ---
 
 **Documento generado automáticamente el 15 de Octubre 2025**  
-**Sistema:** DobackSoft StabilSafe V3  
+**Sistema:** DobackSoft V3  
 **Versión:** 3.0.0  
 **Estado:** ✅ PRODUCCIÓN LISTA

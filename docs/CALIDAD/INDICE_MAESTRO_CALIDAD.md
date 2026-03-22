@@ -1,5 +1,5 @@
 # 📚 ÍNDICE MAESTRO - DOCUMENTACIÓN DE CALIDAD
-## StabilSafe V3 - Sistema de Gestión de Bomberos
+## DobackSoft V3 - Sistema de Gestión de Bomberos
 
 **Fecha de generación:** 2025-01-14  
 **Versión del sistema:** V3  
@@ -35,8 +35,8 @@ Este documento te dará una visión general de:
 
 ---
 
-### 2. ⚖️ MANDAMIENTOS STABILSAFE (INMUTABLE) ⭐
-**Archivo:** [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md)  
+### 2. ⚖️ MANDAMIENTOS DOBACKSOFT (INMUTABLE) ⭐
+**Archivo:** [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md)  
 **Para quién:** **TODO EL EQUIPO** (obligatorio)  
 **Contenido:**
 - 10 mandamientos técnicos inmutables
@@ -63,7 +63,7 @@ Este documento te dará una visión general de:
 - ✅ Durante code review
 
 **Uso con Cursor:**
-> "Siempre que modifiques código relacionado con eventos, KPIs, claves, velocidad o upload, verifica primero que cumple MANDAMIENTOS_STABILSAFE.md. Si hay conflicto, gana el mandamiento."
+> "Siempre que modifiques código relacionado con eventos, KPIs, claves, velocidad o upload, verifica primero que cumple MANDAMIENTOS_DOBACKSOFT.md. Si hay conflicto, gana el mandamiento."
 
 ---
 
@@ -157,16 +157,16 @@ Este documento te dará una visión general de:
 
 ### Si eres **Product Owner / Manager**:
 1. [`RESUMEN_ANALISIS_COMPLETO.md`](./RESUMEN_ANALISIS_COMPLETO.md) → Entender problemas e impacto
-2. [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) → Conocer reglas técnicas
+2. [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) → Conocer reglas técnicas
 3. [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md) → Timeline y esfuerzo
 
 ### Si eres **Desarrollador (implementando fixes)**:
 1. [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md) → Código a modificar
-2. [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) → Reglas a seguir
+2. [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) → Reglas a seguir
 3. [`VERIFICACION_PROBLEMAS_SISTEMA.md`](./VERIFICACION_PROBLEMAS_SISTEMA.md) → Checks de validación
 
 ### Si eres **Desarrollador (codificando nueva funcionalidad)**:
-1. [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) ⭐ → Reglas obligatorias
+1. [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) ⭐ → Reglas obligatorias
 2. [`AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md`](./AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md) → Cómo funciona el sistema
 3. [`VERIFICACION_PROBLEMAS_SISTEMA.md`](./VERIFICACION_PROBLEMAS_SISTEMA.md) → Qué evitar
 
@@ -176,7 +176,7 @@ Este documento te dará una visión general de:
 3. [`VERIFICACION_PROBLEMAS_SISTEMA.md`](./VERIFICACION_PROBLEMAS_SISTEMA.md) → DoD de cada problema
 
 ### Si usas **Cursor / IA Coding Assistant**:
-1. [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) ⭐ → **Incluir en contexto SIEMPRE**
+1. [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) ⭐ → **Incluir en contexto SIEMPRE**
 2. [`AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md`](./AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md) → Para entender funcionalidad
 3. [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md) → Como referencia de código correcto
 
@@ -213,7 +213,7 @@ Este documento te dará una visión general de:
 
 ### 1. Lectura Obligatoria (2h)
 - [ ] Leer [`RESUMEN_ANALISIS_COMPLETO.md`](./RESUMEN_ANALISIS_COMPLETO.md)
-- [ ] Leer [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) completo
+- [ ] Leer [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) completo
 - [ ] Revisar timeline en [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md)
 
 ### 2. Decisión de Implementación (30min)
@@ -234,26 +234,26 @@ Este documento te dará una visión general de:
 ### 5. Validación Final (4h)
 - [ ] Ejecutar todos los checks SQL
 - [ ] Testing manual de cada pestaña
-- [ ] Verificar checklist de [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md)
+- [ ] Verificar checklist de [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md)
 
 ---
 
 ## 📞 SOPORTE Y PREGUNTAS
 
 ### Si tienes dudas sobre:
-- **Reglas técnicas** → Consultar [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) (autoridad máxima)
+- **Reglas técnicas** → Consultar [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) (autoridad máxima)
 - **Cómo implementar un fix** → Ver [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md)
 - **Por qué existe un problema** → Leer [`VERIFICACION_PROBLEMAS_SISTEMA.md`](./VERIFICACION_PROBLEMAS_SISTEMA.md)
 - **Cómo funciona el sistema actual** → Consultar [`AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md`](./AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md)
 
 ### Si hay conflicto entre documentos:
 **Orden de prioridad:**
-1. [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md) ⭐ (autoridad máxima)
+1. [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md) ⭐ (autoridad máxima)
 2. [`PLAN_FIXES_PRODUCCION.md`](./PLAN_FIXES_PRODUCCION.md) (código correcto verificado)
 3. [`VERIFICACION_PROBLEMAS_SISTEMA.md`](./VERIFICACION_PROBLEMAS_SISTEMA.md) (problemas verificados)
 4. [`AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md`](./AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md) (documentación actual)
 
-**Regla de oro:** Si hay conflicto, gana [`MANDAMIENTOS_STABILSAFE.md`](./MANDAMIENTOS_STABILSAFE.md).
+**Regla de oro:** Si hay conflicto, gana [`MANDAMIENTOS_DOBACKSOFT.md`](./MANDAMIENTOS_DOBACKSOFT.md).
 
 ---
 
@@ -279,7 +279,7 @@ Este documento te dará una visión general de:
 
 ### En docs/CALIDAD/ (aquí):
 - ✅ `RESUMEN_ANALISIS_COMPLETO.md` - Resumen ejecutivo
-- ✅ `MANDAMIENTOS_STABILSAFE.md` ⭐ - Reglas inmutables
+- ✅ `MANDAMIENTOS_DOBACKSOFT.md` ⭐ - Reglas inmutables
 - ✅ `PLAN_FIXES_PRODUCCION.md` - Plan de implementación
 - ✅ `VERIFICACION_PROBLEMAS_SISTEMA.md` - Problemas verificados
 - ✅ `AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md` - Auditoría técnica

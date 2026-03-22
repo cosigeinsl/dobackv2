@@ -1,4 +1,4 @@
-# Matriz consumidor → fuente KPI — StabilSafe V3
+# Matriz consumidor → fuente KPI — DobackSoft V3
 
 **Versión:** 1.0  
 **Objetivo:** Evitar que dashboard, informes y PDF muestren cifras distintas por leer tablas o rutas distintas sin saberlo.  

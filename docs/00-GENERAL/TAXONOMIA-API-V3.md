@@ -1,4 +1,4 @@
-# Taxonomía de API — StabilSafe V3
+# Taxonomía de API — DobackSoft V3
 
 **Versión:** 1.0  
 **Objetivo:** Clasificar superficie API (~600+ endpoints) por **dominio** y **estado** (oficial / deprecated / legacy / interno) para reducir deuda operacional sin borrar rutas de golpe.  

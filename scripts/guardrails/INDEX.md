@@ -264,7 +264,7 @@ Ver [README.md](./README.md) sección "Mantenimiento" y "Troubleshooting"
 
 ---
 
-**🛡️ Guardrails System v1.0 - DobackSoft StabilSafe V2**
+**🛡️ Guardrails System v1.0 - DobackSoft V2**
 
 *Protegiendo los invariantes críticos desde el día 1*
 

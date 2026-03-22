@@ -158,7 +158,7 @@ Cobertura funcional:           100%
 
 **Sigue estos pasos en orden:**
 
-1. **Backup:** `pg_dump -U usuario -d stabilsafe_dev > backup.sql`
+1. **Backup:** `pg_dump -U usuario -d dobacksoft_dev > backup.sql`
 2. **Migrar Roles:** `npx ts-node scripts/migrations/migrate-user-roles.ts`
 3. **Migrar Tablas:** `npx prisma migrate dev --name add_alerts_and_reports`
 4. **Dependencias:** `npm install node-cron @types/node-cron`

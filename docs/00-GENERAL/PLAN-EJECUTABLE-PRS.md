@@ -1,4 +1,4 @@
-# PLAN EJECUTABLE — PRs Atómicos (StabilSafe V3)
+# PLAN EJECUTABLE — PRs Atómicos (DobackSoft V3)
 
 **Fecha:** 6 feb 2026  
 **Base:** VISION-COMPLETA-SISTEMA-SSOT-CTO.md + PLAN-CTO-6-MESES.md  

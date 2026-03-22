@@ -251,7 +251,7 @@ const Perfil = () => {
             const totalSessions = Array.isArray(sessions) ? sessions.length : 0;
 
             // Calcular tiempo total (aproximado)
-            const totalTimeMinutes = Array.isArray(sessions) ? sessions.reduce((total: number, session: any) => {
+            const totalTimeMinutes = Array.isArray(sessions) ? sessions.reduce((total: number, session: { durationSeconds?: number }) => {
                 return total + (session.durationSeconds || 0) / 60;
             }, 0) : 0;
 
@@ -278,7 +278,7 @@ const Perfil = () => {
                 lastLogin: (user as { lastLogin?: string })?.lastLogin || new Date().toISOString(),
                 assignedVehicles: user?.role === 'ADMIN' ? 25 : 8,
                 completedTasks: recentActivity.length || (user?.role === 'ADMIN' ? 23 : 12),
-                recentActivity: recentActivity.map((activity: any) => ({
+                recentActivity: recentActivity.map((activity: { id?: string; type?: string; message?: string; createdAt?: string }) => ({
                     id: activity.id || 'act-1',
                     type: (activity.type || 'session') as RecentActivity['type'],
                     description: activity.message || activity.description || 'Actividad del sistema',
@@ -534,16 +534,17 @@ const Perfil = () => {
                 setSaveSuccess(null);
             }, 4000);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             logger.error('Error al actualizar perfil:', error);
-            const errorMessage = error?.message || 'Error al actualizar el perfil';
+            const errorMessage = err?.message || 'Error al actualizar el perfil';
             setSaveError(errorMessage);
         } finally {
             setIsSaving(false);
         }
     };
 
-    const handlePreferenceChange = (category: string, key: string, value: any) => {
+    const handlePreferenceChange = (category: string, key: string, value: unknown) => {
         setPreferences(prev => {
             const catVal = prev[category as keyof UserPreferences];
             const isObj = catVal !== null && typeof catVal === 'object';

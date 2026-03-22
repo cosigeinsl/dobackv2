@@ -9,14 +9,28 @@ import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
 import { useEventClusters } from '../hooks/useEventClusters';
+import type { ClusterEvent } from '../hooks/useEventClusters';
+
+interface Park {
+    id: string;
+    name: string;
+}
+
+interface Vehicle {
+    id: string;
+    identifier?: string;
+    licensePlate?: string;
+}
 
 interface EventClusterMapProps {
     token: string;
-    parks: any[];
-    vehicles: any[];
-    selectedEvent?: any;
-    onSelectEvent?: (event: any) => void;
+    parks: Park[];
+    vehicles: Vehicle[];
+    selectedEvent?: ClusterEvent;
+    onSelectEvent?: (event: ClusterEvent) => void;
 }
+
+export { ClusterEvent };
 
 const eventTypes = [
     { value: '', label: 'Todos' },
@@ -67,7 +81,7 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
                         onChange={e => setParkId(e.target.value)}
                     >
                         <MenuItem value="">Todos</MenuItem>
-                        {parks.map((p: any) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                        {parks.map((p: Park) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
                     </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -78,7 +92,7 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
                         onChange={e => setVehicleId(e.target.value)}
                     >
                         <MenuItem value="">Todos</MenuItem>
-                        {safeVehicles.map((v: any) => <MenuItem key={v.id} value={v.id}>{v.identifier || v.licensePlate}</MenuItem>)}
+                        {safeVehicles.map((v: Vehicle) => <MenuItem key={v.id} value={v.id}>{v.identifier || v.licensePlate}</MenuItem>)}
                     </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -121,11 +135,11 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
             <Box sx={{ width: '100%', height: 400, mt: 2 }}>
                 <MapContainer center={mapCenter} zoom={selectedEvent ? 15 : 11} style={{ height: 400, width: '100%' }} scrollWheelZoom>
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    {clusters && clusters.map((cluster: any, idx: number) => (
+                    {clusters && clusters.map((cluster, idx) => (
                         <CircleMarker
-                            key={(cluster as { id?: string }).id ?? `cluster-${idx}-${(cluster as { lat?: number }).lat}`}
+                            key={cluster.id ?? `cluster-${idx}-${cluster.lat}`}
                             center={[cluster.lat, cluster.lon] as [number, number]}
-                            radius={Math.max(8, Math.min(30, cluster.count))}
+                            radius={Math.max(8, Math.min(30, cluster.count ?? 0))}
                             pathOptions={{ color: (selectedEvent && cluster.lat === selectedEvent.lat && cluster.lon === selectedEvent.lon) ? 'lime' : (cluster.severity === 'critical' ? 'red' : cluster.severity === 'moderate' ? 'orange' : 'blue'), fillOpacity: 0.5 }}
                             eventHandlers={onSelectEvent ? { click: () => onSelectEvent(cluster) } : undefined}
                         >

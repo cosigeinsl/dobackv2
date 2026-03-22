@@ -1,4 +1,4 @@
-# 📅 Cronograma de Desarrollo - DobackSoft (StabilSafe V3)
+# 📅 Cronograma de Desarrollo - DobackSoft V3
 
 **Proyecto:** DobackSoft V3 – Sistema de Análisis de Conducción y Seguridad
 
@@ -230,7 +230,7 @@ Para considerar el proyecto listo para el cliente, debe cumplir:
 
 ## 🎯 Conclusión
 
-**Con este plan, DobackSoft garantizará que StabilSafe V3 esté listo para presentarse al cliente a mediados de noviembre de 2025, combinando una interfaz atractiva con un funcionamiento sólido y confiable.**
+**Con este plan, DobackSoft garantizará que DobackSoft V3 esté listo para presentarse al cliente a mediados de noviembre de 2025, combinando una interfaz atractiva con un funcionamiento sólido y confiable.**
 
 Este plan marca el cierre de una fase clave en la evolución de DobackSoft V3, consolidando la calidad, confiabilidad y presentación que caracterizan al equipo de DobackSoft.
 

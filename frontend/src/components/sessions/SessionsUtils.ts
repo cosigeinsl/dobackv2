@@ -5,6 +5,33 @@
 
 import { logger } from '../../utils/logger';
 
+interface NormalizedMapEvent {
+    [key: string]: unknown;
+    lat?: number;
+    lng?: number;
+    timestamp?: Date | null;
+}
+
+interface ApiSession {
+    id?: string;
+    sessionId?: string;
+    vehicleId: string;
+    vehicleName?: string;
+    startTime?: string;
+    endTime?: string;
+    startDateIso?: string;
+    endDateIso?: string;
+    dateKey?: string;
+    duration?: string;
+    durationSeconds?: number;
+    distance?: number;
+    status?: string;
+    route?: unknown[];
+    events?: unknown[];
+    avgSpeed?: number;
+    maxSpeed?: number;
+}
+
 /**
  * Interfaz de sesión normalizada
  */
@@ -21,8 +48,8 @@ export interface Session {
     durationSeconds: number;
     distance: number;
     status: 'completed' | 'active' | 'interrupted';
-    route: any[];
-    events: any[];
+    route: unknown[];
+    events: unknown[];
     avgSpeed: number;
     maxSpeed: number;
 }
@@ -51,7 +78,7 @@ export interface DailySummary {
 /**
  * Normaliza datos de sesión del backend al formato del frontend
  */
-export const normalizeSessionData = (s: any): Session => ({
+export const normalizeSessionData = (s: ApiSession): Session => ({
     id: s.id || s.sessionId,
     vehicleId: s.vehicleId,
     vehicleName: s.vehicleName || 'Vehículo',
@@ -73,7 +100,7 @@ export const normalizeSessionData = (s: any): Session => ({
 /**
  * Determina el estado de una sesión
  */
-export const getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
+export const getSessionStatus = (session: ApiSession): 'completed' | 'active' | 'interrupted' => {
     if (session.status === 'completed') return 'completed';
     if (session.status === 'active') return 'active';
     return 'interrupted';
@@ -110,7 +137,7 @@ export const generateDailySummariesHash = (dailySummaries: DailySummary[]): stri
 /**
  * Normaliza eventos de mapa agregados
  */
-export const normalizeMapEvents = (events: any[]): any[] => {
+export const normalizeMapEvents = (events: NormalizedMapEvent[]): NormalizedMapEvent[] => {
     if (!Array.isArray(events)) return [];
     
     return events.map(event => ({

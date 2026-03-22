@@ -1,9 +1,9 @@
-# 🔍 AUDITORÍA COMPLETA DOBACKSOFT - StabilSafe V3
+# 🔍 AUDITORÍA COMPLETA DOBACKSOFT - DobackSoft V3
 
 **Fecha:** 21 de Octubre de 2025  
 **Hora:** 22:20 UTC  
 **Sistema:** DobackSoft Dashboard  
-**Versión:** StabilSafe V3  
+**Versión:** DobackSoft V3  
 
 ---
 
@@ -14,7 +14,7 @@
 - ✅ **Frontend:** Operativo en puerto 5174
 - ✅ **Base de Datos:** PostgreSQL conectado
 - ⚠️ **Rendimiento:** Algunos endpoints exceden thresholds
-- ❌ **UI Compliance:** Viola regla "No-Scroll" de StabilSafe V2
+- ❌ **UI Compliance:** Viola regla "No-Scroll" de DobackSoft V2
 
 ### Métricas Globales
 - **Tests Backend:** 5 ejecutados | 2 exitosos | 3 fallidos | **40% éxito**
@@ -90,7 +90,7 @@
 |------|-----------|-------------|------------|
 | **Login** | ✅ PASS | - | Formulario carga y funciona correctamente |
 | **Dashboard Load** | ✅ PASS | 7387 | ⚠️ Excede threshold (>3000ms) pero funcional |
-| **No-Scroll Rule** | ❌ FAIL | - | **Viola regla StabilSafe V2** |
+| **No-Scroll Rule** | ❌ FAIL | - | **Viola regla DobackSoft V2** |
 | **Tab: Estados & Tiempos** | ✅ PASS | 2148 | Carga correctamente |
 | **Tab: Puntos Negros** | ✅ PASS | 2183 | Carga con 4 errores HTTP2 menores |
 | **Tab: Velocidad** | ✅ PASS | 2182 | ⚠️ Endpoint `/api/speed/violations` devuelve 500 |
@@ -101,12 +101,12 @@
 
 ### 3.2 Análisis de Problemas UI
 
-#### ❌ **CRÍTICO: Violación Regla "No-Scroll" (StabilSafe V2)**
+#### ❌ **CRÍTICO: Violación Regla "No-Scroll" (DobackSoft V2)**
 **Elementos Afectados:**
 - `.app-layout` → `overflow-y: auto`
 - `.main-content` → `overflow-y: auto`
 
-**Impacto:** CRÍTICO - Viola especificación de diseño StabilSafe V2
+**Impacto:** CRÍTICO - Viola especificación de diseño DobackSoft V2
 
 **Solución Recomendada:**
 ```css
@@ -364,7 +364,7 @@ Failed to load resource: 401 Unauthorized
 
 #### ❌ Aspectos Críticos a Resolver
 1. **Endpoints Fallidos:** 4 endpoints devuelven 500 (bloquean funcionalidad)
-2. **Regla No-Scroll:** Violación de especificación StabilSafe V2
+2. **Regla No-Scroll:** Violación de especificación DobackSoft V2
 3. **Rendimiento:** 3 componentes exceden thresholds de tiempo
 4. **Errores de Consola:** 27 errores detectados durante navegación
 

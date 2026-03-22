@@ -406,7 +406,7 @@ const testAll = async () => {
 
 ---
 
-**Desarrollado para:** DobackSoft (StabilSafe V3)  
+**Desarrollado para:** DobackSoft V3  
 **Autor:** Implementación completa de Google Maps Platform  
 **Fecha:** 6 de noviembre de 2025  
 

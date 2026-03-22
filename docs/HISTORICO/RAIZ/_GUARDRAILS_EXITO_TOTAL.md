@@ -365,7 +365,7 @@ git push
 
 # 🛡️ **GUARDRAILS ACTIVADOS**
 
-**DobackSoft / StabilSafe V2**
+**DobackSoft V2**
 
 *"Protegiendo los invariantes críticos desde el día 1"*
 

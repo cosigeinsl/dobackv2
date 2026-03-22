@@ -3,6 +3,8 @@
  * Centraliza todas las URLs y configuraciones de endpoints
  */
 
+import { logger } from '../utils/logger';
+
 /** Env seguro para Node (tests) donde import.meta.env puede ser undefined */
 const safeEnv = (): Record<string, unknown> => {
     if (typeof import.meta !== 'undefined' && import.meta.env) return import.meta.env as Record<string, unknown>;
@@ -268,10 +270,18 @@ export const createOrgHeaders = (token: string, organizationId: string) => ({
 // Configuración de proveedores de mapas
 const env = safeEnv();
 export const MAP_CONFIG = {
-    TOMTOM_KEY: (env.VITE_TOMTOM_API_KEY as string) || 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
+    TOMTOM_KEY: (env.VITE_TOMTOM_API_KEY as string) || '',
     RADAR_KEY: (env.VITE_RADAR_API_KEY as string) || '',
     GOOGLE_MAPS_KEY: (env.VITE_GOOGLE_MAPS_API_KEY as string) || '',
 } as const;
+
+export const getTomTomTileUrl = (style = 'basic'): string => {
+    if (!MAP_CONFIG.TOMTOM_KEY) {
+        logger.warn('[MAP_CONFIG] VITE_TOMTOM_API_KEY no está configurado');
+        return '';
+    }
+    return `https://api.tomtom.com/map/1/tile/${style}/main/{z}/{x}/{y}.png?key=${MAP_CONFIG.TOMTOM_KEY}`;
+};
 
 // Configuración de Google Maps APIs
 export const GOOGLE_MAPS_CONFIG = {

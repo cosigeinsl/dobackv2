@@ -1,5 +1,5 @@
 /**
- * Tokens de diseño unificados para DobackSoft (StabilSafe V3).
+ * Tokens de diseño unificados para DobackSoft V3.
  * Base para tema MUI, PDF y componentes. Paleta por severidad consistente.
  */
 

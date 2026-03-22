@@ -2,7 +2,7 @@
 
 **Fecha de actualización:** Enero 2025  
 **Estado del sistema:** Funcional con mejoras en curso  
-**Versión:** StabilSafe V3
+**Versión:** DobackSoft V3
 
 ---
 

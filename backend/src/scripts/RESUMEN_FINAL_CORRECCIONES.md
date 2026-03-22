@@ -49,7 +49,7 @@
 **Reporte:** 10.2%
 
 **Hallazgos:**
-- Estado "1" = ON según MANDAMIENTOS_STABILSAFE.md
+- Estado "1" = ON según MANDAMIENTOS_DOBACKSOFT.md
 - Durante conducción (claves 2+3): 99.98% ON
 - El reporte no coincide con ningún cálculo
 

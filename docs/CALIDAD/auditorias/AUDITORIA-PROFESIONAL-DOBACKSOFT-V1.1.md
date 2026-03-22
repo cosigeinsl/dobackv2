@@ -179,7 +179,7 @@ const kpis = [
 
 ---
 
-## 2. AUDITORÍA TÉCNICA REAL BAJO StabilSafe V3
+## 2. AUDITORÍA TÉCNICA REAL BAJO DobackSoft V3
 
 ### 2.1 Arquitectura Backend
 
@@ -199,7 +199,7 @@ routes/
 
 **Impacto:** Difícil mantener, difícil encontrar funcionalidad, código duplicado.
 
-**Solución bajo StabilSafe V3:**
+**Solución bajo DobackSoft V3:**
 ```
 routes/
 ├── dashboard/           ✅ Módulo Dashboard
@@ -228,7 +228,7 @@ routes/
 - Difícil mantener
 - No hay estándar
 
-**Solución bajo StabilSafe V3:**
+**Solución bajo DobackSoft V3:**
 
 **Un solo motor de reportes:**
 ```

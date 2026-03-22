@@ -41,6 +41,8 @@ import { usePDFExportContext } from '../../contexts/PDFExportContext';
 import { useVisorOperativo } from '../../contexts/VisorOperativoContext';
 import { useCalendarSessionDates } from '../../hooks/useCalendarSessionDates';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
+import type { Park } from '../../contexts/FiltersContext';
+import type { Vehicle } from '../../types/vehicle';
 import '../../styles/global-filters-override.css';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 import type { FilterFireStationOption, FilterVehicleOption } from '../../types/filters';

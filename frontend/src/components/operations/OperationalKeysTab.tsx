@@ -81,6 +81,32 @@ const NOMBRES_CLAVES: Record<number, string> = {
     5: 'Fuera de Parque sin Rotativo'
 };
 
+interface OperationalKeySummary {
+    totalSeconds: number;
+    totalMinutes: number;
+    clave0Seconds: number;
+    clave1Seconds: number;
+    clave2Seconds: number;
+    clave3Seconds: number;
+    clave5Seconds: number;
+    [key: string]: number | undefined;
+}
+
+interface TimelineEntry {
+    id: string;
+    tipo: number;
+    tipoNombre: string;
+    inicio: string;
+    fin: string | null;
+    duracionSegundos: number | null;
+    duracionMinutos: number | null;
+    rotativoOn: boolean;
+    rotativoEncendido: boolean;
+    geocerca: string | null;
+    coordenadasInicio: { lat: number; lon: number } | null;
+    coordenadasFin: { lat: number; lon: number } | null;
+}
+
 export const OperationalKeysTab: React.FC<Props> = ({
     organizationId,
     vehicleIds,
@@ -89,12 +115,12 @@ export const OperationalKeysTab: React.FC<Props> = ({
 }) => {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [resumen, setResumen] = useState<any>(null);
-    const [timeline, setTimeline] = useState<any[]>([]);
+    const [resumen, setResumen] = useState<OperationalKeySummary | null>(null);
+    const [timeline, setTimeline] = useState<TimelineEntry[]>([]);
     const [soloSinRotativo, setSoloSinRotativo] = useState<boolean>(false);
 
     const timelineFiltrado = useMemo(
-        () => (soloSinRotativo ? timeline.filter((clave: any) => !clave.rotativoOn) : timeline),
+        () => (soloSinRotativo ? timeline.filter((clave) => !clave.rotativoOn) : timeline),
         [timeline, soloSinRotativo]
     );
 
@@ -122,12 +148,23 @@ export const OperationalKeysTab: React.FC<Props> = ({
                 apiService.get(`/api/operational-keys/timeline?${params.toString()}`)
             ]);
 
-            setResumen(resumenData);
-            setTimeline((timelineData as { timeline?: unknown[] })?.timeline ?? []);
+interface PorTipoData {
+    tipo: number;
+    cantidad: number;
+}
 
-        } catch (err: any) {
+interface OperationalKeySummaryExtended extends OperationalKeySummary {
+    totalClaves: number;
+    porTipo: PorTipoData[];
+}
+
+            setResumen(resumenData.data as OperationalKeySummaryExtended);
+            setTimeline((timelineData as { timeline?: TimelineEntry[] })?.timeline ?? []);
+
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error cargando claves operacionales:', err);
-            setError(err.message || 'Error cargando datos de claves operacionales');
+            setError(error?.message || 'Error cargando datos de claves operacionales');
         } finally {
             setLoading(false);
         }
@@ -163,7 +200,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
     }
 
     // Preparar datos para gráfica
-    const datosGrafica = resumen.porTipo.map((tipo: any) => ({
+    const datosGrafica = (resumen as OperationalKeySummaryExtended).porTipo.map((tipo: PorTipoData) => ({
         name: NOMBRES_CLAVES[tipo.tipo] || `Clave ${tipo.tipo}`,
         value: tipo.cantidad,
         color: COLORES_CLAVES[tipo.tipo] || '#6B7280'
@@ -171,21 +208,21 @@ export const OperationalKeysTab: React.FC<Props> = ({
 
     // Preparar puntos para mapa
     const puntosInicio = timeline
-        .filter((c: any) => c.inicio && c.inicio.lat && c.inicio.lon)
-        .map((c: any) => ({
+        .filter((c) => c.inicio && c.inicio.lat && c.inicio.lon)
+        .map((c) => ({
             lat: c.inicio.lat,
             lon: c.inicio.lon,
             tipo: c.tipoNombre,
-            color: c.color
+            color: COLORES_CLAVES[c.tipo]
         }));
 
     const puntosFin = timeline
-        .filter((c: any) => c.fin && c.fin.lat && c.fin.lon)
-        .map((c: any) => ({
+        .filter((c) => c.fin && c.fin.lat && c.fin.lon)
+        .map((c) => ({
             lat: c.fin.lat,
             lon: c.fin.lon,
             tipo: c.tipoNombre,
-            color: c.color
+            color: COLORES_CLAVES[c.tipo]
         }));
 
     const centroMapa = puntosInicio.length > 0
@@ -287,7 +324,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
-                                        {resumen.porTipo.map((tipo: any) => (
+                                        {(resumen as OperationalKeySummaryExtended).porTipo.map((tipo: PorTipoData) => (
                                             <TableRow key={tipo.tipo}>
                                                 <TableCell>
                                                     <Box display="flex" alignItems="center">

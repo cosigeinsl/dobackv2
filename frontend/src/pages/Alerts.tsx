@@ -1,22 +1,19 @@
 import React from 'react';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
-import { useAppDispatch } from '../hooks/useAppDispatch';
-import { useAppSelector } from '../hooks/useAppSelector';
-import { acknowledgeAlert, resolveAlert } from '../store/slices/alertSlice';
+import { useAlertStore } from '../store/alertStore';
 import type { Alert } from '../services/alert.service';
 import { t } from "../i18n";
 
 const Alerts: React.FC = () => {
-  const dispatch = useAppDispatch();
-  const { alerts, isLoading } = useAppSelector((state) => state.alert);
+  const { alerts, isLoading, acknowledgeAlert, resolveAlert } = useAlertStore();
 
   const handleAcknowledge = (id: string | number) => {
-    dispatch(acknowledgeAlert(id));
+    acknowledgeAlert(id);
   };
 
   const handleResolve = (id: string | number) => {
-    dispatch(resolveAlert(id));
+    resolveAlert(id);
   };
 
   const getSeverityColor = (severity: Alert['severity']) => {

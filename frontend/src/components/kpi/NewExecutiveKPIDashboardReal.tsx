@@ -14,6 +14,26 @@ import { useRealKPICalculation } from '../../hooks/useRealKPICalculation';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
 import { logger } from '../../utils/logger';
 
+interface HeatmapPoint {
+    lat: number;
+    lng: number;
+    intensity: number;
+}
+
+interface SessionData {
+    id: string;
+    vehicleId: string;
+    startTime: string;
+    endTime: string;
+}
+
+interface SpeedEvent {
+    lat: number;
+    lng: number;
+    speed: number;
+    timestamp: string;
+}
+
 // Tipos para datos reales de PostgreSQL
 interface DashboardData {
     hoursDriving: string;
@@ -26,10 +46,10 @@ interface DashboardData {
     speeding: { on: { count: number; duration: string }; off: { count: number; duration: string } };
     clave: { "2": string; "5": string };
     activacionesClave2: number;
-    events: any[];
-    sessions: any[];
-    speedEvents: any[];
-    heatmapData: any[];
+    events: Record<string, unknown>[];
+    sessions: SessionData[];
+    speedEvents: SpeedEvent[];
+    heatmapData: HeatmapPoint[];
 }
 
 interface DashboardFilters {

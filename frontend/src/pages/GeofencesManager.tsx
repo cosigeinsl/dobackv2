@@ -35,6 +35,11 @@ interface TabPanelProps {
     value: number;
 }
 
+interface GeoJSONGeometry {
+    type: string;
+    coordinates: number[] | number[][] | number[][][];
+}
+
 interface Geofence {
     id: string;
     externalId?: string;
@@ -45,14 +50,14 @@ interface Geofence {
     mode: 'CAR' | 'FOOT' | 'BIKE' | 'ALL';
     enabled: boolean;
     live: boolean;
-    geometry: any;
+    geometry: GeoJSONGeometry;
     geometryCenter?: {
         type: 'Point';
         coordinates: [number, number];
     };
     geometryRadius?: number;
-    disallowedPrecedingTagSubstrings?: any;
-    ip?: any;
+    disallowedPrecedingTagSubstrings?: string[];
+    ip?: string;
     organizationId: string;
     createdAt: string;
     updatedAt: string;
@@ -136,13 +141,18 @@ const GeofencesManager: React.FC = () => {
                 logger.info('Eventos de geofences cargados', { count: allEvents.length });
 
                 // Contar eventos por geocerca
-                const eventCountByGeofence = allEvents.reduce((acc: any, event: any) => {
+interface ApiGeofenceEvent {
+    geofenceId: string;
+    [key: string]: unknown;
+}
+
+                const eventCountByGeofence = allEvents.reduce((acc: Record<string, number>, event: ApiGeofenceEvent) => {
                     const geoId = event.geofenceId;
                     acc[geoId] = (acc[geoId] || 0) + 1;
                     return acc;
-                }, {});
+                }, {} as Record<string, number>);
 
-                const convertedGeofences: Geofence[] = geofencesResponse.data.map((apiGeofence: any) => ({
+                const convertedGeofences: Geofence[] = geofencesResponse.data.map((apiGeofence: Record<string, unknown>) => ({
                     id: apiGeofence.id,
                     externalId: apiGeofence.externalId,
                     name: apiGeofence.name,
@@ -166,7 +176,7 @@ const GeofencesManager: React.FC = () => {
                 setGeofences(convertedGeofences);
 
                 // Convertir eventos para la tabla
-                const convertedEvents: GeofenceEvent[] = allEvents.map((apiEvent: any) => ({
+                const convertedEvents: GeofenceEvent[] = allEvents.map((apiEvent: Record<string, unknown>) => ({
                     id: apiEvent.id,
                     geofenceId: apiEvent.geofenceId,
                     vehicleId: apiEvent.vehicleId,
@@ -284,9 +294,10 @@ const GeofencesManager: React.FC = () => {
                 setError(response.error || 'Error desconocido al crear datos reales');
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error creando datos reales', { error });
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error al crear datos reales';
+            const err = error as { response?: { data?: { error?: string } }; message?: string };
+            const errorMessage = err?.response?.data?.error || err?.message || 'Error al crear datos reales';
             setError(`Error al crear datos reales: ${errorMessage}`);
         } finally {
             setLoading(false);

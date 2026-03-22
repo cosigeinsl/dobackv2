@@ -15,10 +15,16 @@ import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
 import { useZones } from '../hooks/useZones';
 
+interface Zone {
+    id: string;
+    name: string;
+    type: string;
+}
+
 interface ZoneListProps {
     token: string;
-    onEdit?: (zone: any) => void;
-    onDelete?: (zone: any) => void;
+    onEdit?: (zone: Zone) => void;
+    onDelete?: (zone: Zone) => void;
 }
 
 export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) => {
@@ -38,7 +44,7 @@ export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) =
     const [search, setSearch] = useState('');
 
     const filteredZones = useMemo(() => {
-        return zones.filter((zone: any) => {
+        return zones.filter((zone: Zone) => {
             const matchesName = filterName ? zone.name.toLowerCase().includes(filterName.toLowerCase()) : true;
             const matchesType = filterType ? zone.type === filterType : true;
             const matchesSearch = search ? (
@@ -49,7 +55,7 @@ export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) =
         });
     }, [zones, filterName, filterType, search]);
 
-    const handleDelete = async (zone: any) => {
+    const handleDelete = async (zone: Zone) => {
         if (window.confirm(`¿Eliminar zona "${zone.name}"?`)) {
             if (onDelete) await onDelete(zone);
             refetch();

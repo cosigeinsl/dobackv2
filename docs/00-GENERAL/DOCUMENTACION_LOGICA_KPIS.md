@@ -456,6 +456,6 @@ Basado en datos reales de DOBACK024 (2025-10-03):
 ---
 
 **Documentación generada**: ${new Date().toISOString()}  
-**Versión del Sistema**: StabilSafe V3  
+**Versión del Sistema**: DobackSoft V3  
 **Autor**: DobackSoft Team
 

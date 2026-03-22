@@ -22,15 +22,65 @@ import { apiService } from '../../services/api';
 import { formatDuration } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 
+interface DailySummary {
+    vehicleId: string;
+    date: string;
+    displayDate: string;
+    vehicleName: string;
+    sessionIds: string[];
+}
+
+interface Session {
+    id: string;
+    route?: Array<{ lat: number; lng: number; speed?: number; timestamp: string | Date }>;
+    events?: Record<string, unknown>[];
+    distance?: number;
+    durationSeconds?: number;
+    maxSpeed?: number;
+    severity?: { leve?: number; moderada?: number; grave?: number };
+    startTime?: string;
+    endTime?: string;
+}
+
+interface ExportContext {
+    mode: string;
+    vehicleId: string;
+    vehicleName: string;
+    date: string;
+    displayDate: string;
+    totalSessions: number;
+    sessionIds: string[];
+}
+
+interface RouteData {
+    route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
+    events: Record<string, unknown>[];
+    session: {
+        id: string;
+        vehicleName: string;
+        vehicleId: string;
+        startTime: string;
+        endTime: string;
+        sessionIds: string[];
+        totalSessions: number;
+        date: string;
+    };
+    stats: Record<string, unknown>;
+}
+
+interface User {
+    role?: string;
+}
+
 interface MonthlyReportGeneratorProps {
     selectedVehicleId: string;
     dateRangeStart: string | undefined;
     dateRangeEnd: string | undefined;
-    dailySummaries: any[];
-    sessions: any[];
-    exportFunction: (context: any, routeData: any, mode: string, sessions: any[], eventDisplayMode: string) => Promise<void>;
+    dailySummaries: DailySummary[];
+    sessions: Session[];
+    exportFunction: (context: ExportContext, routeData: RouteData, mode: string, sessions: Session[], eventDisplayMode: string) => Promise<void>;
     eventDisplayMode: string;
-    user: any;
+    user: User | null;
 }
 
 export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
@@ -114,7 +164,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
 
                 // Agregar rutas de todas las sesiones del día
                 const aggregatedRoute: Array<{ lat: number; lng: number; speed: number; timestamp: Date }> = [];
-                const aggregatedEvents: Array<Record<string, any>> = [];
+                const aggregatedEvents: Array<Record<string, unknown>> = [];
                 let totalDistanceKm = 0;
                 let totalDurationSeconds = 0;
                 let totalEvents = 0;
@@ -123,7 +173,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
 
                 for (const session of sessionsForDay) {
                     if (session.route && Array.isArray(session.route)) {
-                        aggregatedRoute.push(...session.route.map((p: any) => ({
+                        aggregatedRoute.push(...session.route.map((p: Record<string, unknown>) => ({
                             lat: p.lat,
                             lng: p.lng,
                             speed: p.speed || 0,
@@ -190,16 +240,17 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                 };
 
                 // ✅ Obtener informe diario con narrativas antes de generar PDF (solo para ADMIN)
-                let dailyMissionsForExport: any[] = [];
+                let dailyMissionsForExport: Record<string, unknown>[] = [];
                 if (user?.role === 'ADMIN') {
                     try {
                         const reportParams = new URLSearchParams({
                             vehicleId: selectedVehicleId,
                             date: dayInfo.date
                         });
-                        const reportResponse = await apiService.get<any>(`/api/sessions/daily-report?${reportParams.toString()}`, {
-                            timeout: 120000 // 2 minutos para geocodificación
-                        });
+                        const reportResponse = await apiService.get<{ success: boolean; data?: { missions?: Record<string, unknown>[] } }>(
+                            `/api/sessions/daily-report?${reportParams.toString()}`,
+                            { timeout: 120000 }
+                        );
 
                         if (reportResponse.success && reportResponse.data?.missions) {
                             dailyMissionsForExport = reportResponse.data.missions;
@@ -238,10 +289,11 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                 totalDays: daysToProcess.length,
                 vehicleId: selectedVehicleId
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string; stack?: string };
             logger.error('Error generando reportes del mes', {
-                error: error?.message || String(error),
-                stack: error?.stack,
+                error: err?.message || String(error),
+                stack: err?.stack,
                 vehicleId: selectedVehicleId,
                 daysToProcess: dailySummaries.length
             });

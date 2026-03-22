@@ -1,5 +1,4 @@
-import { store } from '../store';
-import { addTelemetryData, setError } from '../store/slices/telemetrySlice';
+import { useTelemetryStore } from '../store/telemetryStore';
 import { TelemetryData } from '../types';
 import { apiService } from './api';
 import { logger } from '../utils/logger';
@@ -26,10 +25,10 @@ class TelemetryService {
       this.ws.onmessage = (event) => {
         try {
           const data: TelemetryData = JSON.parse(event.data);
-          store.dispatch(addTelemetryData(data));
+          useTelemetryStore.getState().addTelemetryData(data);
         } catch (error) {
           logger.error('Error parsing telemetry data:', error);
-          store.dispatch(setError('Error processing telemetry data'));
+          useTelemetryStore.getState().setError('Error processing telemetry data');
         }
       };
 
@@ -40,11 +39,11 @@ class TelemetryService {
 
       this.ws.onerror = (error) => {
         logger.error('WebSocket error:', error);
-        store.dispatch(setError('WebSocket connection error'));
+        useTelemetryStore.getState().setError('WebSocket connection error');
       };
     } catch (error) {
       logger.error('Error establishing WebSocket connection:', error);
-      store.dispatch(setError('Failed to establish WebSocket connection'));
+      useTelemetryStore.getState().setError('Failed to establish WebSocket connection');
       this.attemptReconnect(vehicleId);
     }
   }
@@ -59,7 +58,7 @@ class TelemetryService {
       }, this.reconnectTimeout);
     } else {
       logger.error('Max reconnection attempts reached');
-      store.dispatch(setError('Unable to establish connection after multiple attempts'));
+      useTelemetryStore.getState().setError('Unable to establish connection after multiple attempts');
     }
   }
 

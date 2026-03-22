@@ -2,11 +2,32 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ObservabilityAPI } from '../api/observability';
 import { logger } from '../utils/logger';
 
+export interface ObservabilityFilters {
+    startDate?: string;
+    endDate?: string;
+    level?: string;
+    service?: string;
+    search?: string;
+    limit?: number;
+    offset?: number;
+}
+
+export interface ExportFilters extends ObservabilityFilters {
+    format?: 'json' | 'csv';
+}
+
+export interface SettingsData {
+    logLevel?: string;
+    retentionDays?: number;
+    alertingEnabled?: boolean;
+    [key: string]: unknown;
+}
+
 export const useObservabilityData = () => {
     const queryClient = useQueryClient();
 
     // Gestión de logs
-    const useLogs = (filters: any = {}) => {
+    const useLogs = (filters: ObservabilityFilters = {}) => {
         return useQuery({
             queryKey: ['observability-logs', filters],
             queryFn: () => ObservabilityAPI.getLogs(filters),
@@ -26,7 +47,7 @@ export const useObservabilityData = () => {
     };
 
     // Gestión de métricas
-    const useMetrics = (filters: any = {}) => {
+    const useMetrics = (filters: ObservabilityFilters = {}) => {
         return useQuery({
             queryKey: ['observability-metrics', filters],
             queryFn: () => ObservabilityAPI.getMetrics(filters),
@@ -78,7 +99,7 @@ export const useObservabilityData = () => {
     };
 
     // Gestión de alertas
-    const useAlerts = (filters: any = {}) => {
+    const useAlerts = (filters: ObservabilityFilters = {}) => {
         return useQuery({
             queryKey: ['observability-alerts', filters],
             queryFn: () => ObservabilityAPI.getAlerts(filters),
@@ -195,7 +216,7 @@ export const useObservabilityData = () => {
 
     const useUpdateObservabilitySettings = () => {
         return useMutation({
-            mutationFn: (settings: any) => ObservabilityAPI.updateObservabilitySettings(settings),
+            mutationFn: (settings: SettingsData) => ObservabilityAPI.updateObservabilitySettings(settings),
             onSuccess: (data) => {
                 logger.info('Configuración de observabilidad actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['observability-settings'] });
@@ -209,7 +230,7 @@ export const useObservabilityData = () => {
     // Utilidades
     const useExportLogs = () => {
         return useMutation({
-            mutationFn: ({ filters, format }: { filters: any; format: 'json' | 'csv' }) =>
+            mutationFn: ({ filters, format }: { filters: ObservabilityFilters; format: 'json' | 'csv' }) =>
                 ObservabilityAPI.exportLogs(filters, format),
             onSuccess: (data, { filters, format }) => {
                 logger.info('Logs exportados exitosamente', { filters, format });
@@ -231,7 +252,7 @@ export const useObservabilityData = () => {
 
     const useExportMetrics = () => {
         return useMutation({
-            mutationFn: ({ filters, format }: { filters: any; format: 'json' | 'csv' }) =>
+            mutationFn: ({ filters, format }: { filters: ObservabilityFilters; format: 'json' | 'csv' }) =>
                 ObservabilityAPI.exportMetrics(filters, format),
             onSuccess: (data, { filters, format }) => {
                 logger.info('Métricas exportadas exitosamente', { filters, format });

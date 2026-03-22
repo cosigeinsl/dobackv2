@@ -1,5 +1,17 @@
-import { TelemetryData } from '../types/telemetry';
+import type { TelemetryData } from '../types/telemetry';
 import { get, post } from './api';
+
+export interface TelemetryUploadData {
+    vehicleId: string;
+    timestamp: string;
+    data: {
+        speed?: number;
+        rpm?: number;
+        fuel?: number;
+        temperature?: number;
+        location?: { lat: number; lng: number };
+    };
+}
 
 export const telemetryService = {
     async getCurrent(vehicleId: string): Promise<TelemetryData> {
@@ -12,7 +24,7 @@ export const telemetryService = {
         return response.data;
     },
 
-    async upload(data: any): Promise<void> {
+    async upload(data: TelemetryUploadData): Promise<void> {
         await post('/telemetry/upload', data);
     }
 }; 

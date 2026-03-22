@@ -1,6 +1,6 @@
 /**
  * audit-ui-playwright.js
- * AutomatizaciÃ³n de validaciÃ³n UI del Dashboard StabilSafe V3 usando Playwright
+ * AutomatizaciÃ³n de validaciÃ³n UI del Dashboard DobackSoft V3 usando Playwright
  * 
  * Requisitos:
  * - Node.js instalado
@@ -249,7 +249,7 @@ async function testNoScrollOnMainContainer(page, results) {
             results.tests.noScrollMainContainer = { 
                 pass: false, 
                 details: scrollDetails,
-                error: 'Scroll detected on main container (violates StabilSafe V2 rule)' 
+                error: 'Scroll detected on main container (violates DobackSoft V2 rule)' 
             };
         }
         

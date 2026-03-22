@@ -221,4 +221,4 @@
 - **La deuda técnica se ha reducido significativamente**
 - **La documentación está completa y actualizada**
 
-**DobackSoft - StabilSafe V3 está en excelente estado para continuar el desarrollo y despliegue.**
+**DobackSoft V3 está en excelente estado para continuar el desarrollo y despliegue.**

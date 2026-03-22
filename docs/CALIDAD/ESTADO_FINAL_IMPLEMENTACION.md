@@ -231,7 +231,7 @@ AND table_name IN ('operational_state_segments', 'geofence_usage_logs', 'speed_v
 
 2. **Completar los 3 fixes pendientes**
    - Seguir código sugerido arriba
-   - Usar MANDAMIENTOS_STABILSAFE.md como referencia
+   - Usar MANDAMIENTOS_DOBACKSOFT.md como referencia
 
 3. **Ejecutar checks SQL**
    - Verificar que datos tienen sentido

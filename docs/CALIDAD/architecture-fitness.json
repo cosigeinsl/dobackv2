@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft-07/schema#",
   "version": "1.0.0",
-  "project": "DobackSoft - StabilSafe V2",
+  "project": "DobackSoft - DobackSoft V2",
   "lastUpdate": "2025-11-03",
   "categories": [
     {
@@ -249,7 +249,7 @@
             "cases": []
           },
           "responsible": "DevOps / Arquitectura",
-          "impact": "Rompe `iniciar.ps1`, documentación y configuración",
+          "impact": "Rompe scripts de inicio (ps1/sh), documentación y configuración",
           "slo": {
             "target": "100%",
             "current": "100%",
@@ -296,8 +296,8 @@
         },
         {
           "id": "ARCH-005",
-          "title": "Inicio único con iniciar.ps1",
-          "description": "Sistema se inicia solo con iniciar.ps1 (libera puertos, verifica archivos, inicia servicios)",
+          "title": "Inicio oficial: iniciar.ps1 o iniciar.sh",
+          "description": "Windows: iniciar.ps1. Mac/Linux: ./iniciar.sh. Misma lógica (puertos, servicios). Ver docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md",
           "severity": "MEDIUM",
           "pattern": {
             "type": "documentation",
@@ -314,8 +314,8 @@
           "responsible": "DevOps",
           "impact": "Confusión en onboarding, problemas de puerto",
           "slo": {
-            "target": "1 script único",
-            "current": "1 script",
+            "target": "1 script por SO (ps1 / sh)",
+            "current": "iniciar.ps1 + iniciar.sh",
             "deadline": "Completado"
           }
         }
@@ -324,7 +324,7 @@
     {
       "id": "domain",
       "name": "Dominio & Reglas de Negocio",
-      "description": "Reglas específicas del dominio de StabilSafe V2",
+      "description": "Reglas específicas del dominio de DobackSoft V2",
       "rules": [
         {
           "id": "DOM-001",

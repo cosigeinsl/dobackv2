@@ -2,7 +2,7 @@
 ## Auditoría Completa: Frontend, Backend y Base de Datos
 
 **Fecha:** 22 octubre 2025  
-**Versión:** StabilSafe V3  
+**Versión:** DobackSoft V3  
 **Alcance:** Sistema completo de roles, permisos, arquitectura y optimizaciones
 
 ---

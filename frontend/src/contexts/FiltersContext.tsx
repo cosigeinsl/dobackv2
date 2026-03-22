@@ -1,15 +1,30 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiService } from '../services/api';
+import type { Vehicle } from '../types/vehicle';
 import { DEFAULT_FILTERS, DEFAULT_FILTER_PRESETS, FilterPreset, FilterState, GlobalFilters } from '../types/filters';
 import { logger } from '../utils/logger';
 import { useAuth } from './AuthContext';
 
 const FILTERS_LOAD_COOLDOWN_MS = 30000;
 
+export interface Park {
+    id: string;
+    name: string;
+    organizationId?: string;
+}
+
+export interface ApiQueryParams {
+    vehicles?: string;
+    startDate?: string;
+    endDate?: string;
+    rotativo?: string;
+    organizationId?: string;
+}
+
 type SharedFiltersBootstrap = {
     loadedAt: number;
-    vehicles: any[];
-    fireStations: any[];
+    vehicles: Vehicle[];
+    fireStations: Park[];
     roadTypes: string[];
 };
 
@@ -22,8 +37,8 @@ interface FiltersContextType {
     presets: FilterPreset[];
     activePreset: string | null;
     isLoading: boolean;
-    vehicles: any[];
-    fireStations: any[];
+    vehicles: Vehicle[];
+    fireStations: Park[];
     selectedFireStation: string;
     roadTypes: string[];
     hasActiveFilters: boolean;
@@ -34,7 +49,7 @@ interface FiltersContextType {
     createPreset: (name: string, filters: Partial<GlobalFilters>) => void;
     deletePreset: (presetId: string) => void;
     selectFireStation: (fireStationId: string) => void;
-    getApiQuery: () => any;
+    getApiQuery: () => ApiQueryParams;
 }
 
 const FiltersContext = createContext<FiltersContextType | undefined>(undefined);
@@ -49,9 +64,9 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
     });
     const [updateTrigger, setUpdateTrigger] = useState(0);
     const [filterVersion, setFilterVersion] = useState(0);
-    const [vehicles, setVehicles] = useState<any[]>([]);
-    const [allVehicles, setAllVehicles] = useState<any[]>([]);
-    const [fireStations, setFireStations] = useState<any[]>([]);
+    const [vehicles, setVehicles] = useState<Vehicle[]>([]);
+    const [allVehicles, setAllVehicles] = useState<Vehicle[]>([]);
+    const [fireStations, setFireStations] = useState<Park[]>([]);
     const [selectedFireStation, setSelectedFireStation] = useState<string>('');
     const [roadTypes, setRoadTypes] = useState<string[]>([]);
     
@@ -104,7 +119,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 setState(prev => ({ ...prev, isLoading: true }));
 
                 // Cargar vehículos
-                let vehicleList: any[] = [];
+                let vehicleList: Vehicle[] = [];
                 try {
                     logger.info('Cargando vehículos desde /api/dashboard/vehicles');
                     const dashboardVehiclesResponse = await apiService.get('/api/dashboard/vehicles');
@@ -138,7 +153,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                     localStorage.setItem(cacheKey, 'true');
                 }
 
-                let loadedFireStations: any[] = [];
+                let loadedFireStations: Park[] = [];
                 let loadedRoadTypes: string[] = ['autopista', 'urbana', 'rural', 'túnel', 'especial'];
 
                 // Cargar parques: todos los de la organización (backend ya filtra por organizationId)
@@ -159,7 +174,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
                 try {
                     const roadTypesResponse = await apiService.get('/api/road-types');
                     if (roadTypesResponse.success && Array.isArray(roadTypesResponse.data)) {
-                        loadedRoadTypes = roadTypesResponse.data.map((item: any) => item.id || item.name || item);
+                        loadedRoadTypes = roadTypesResponse.data.map((item: { id?: string; name?: string }) => item?.id || item?.name || '');
                         setRoadTypes(loadedRoadTypes);
                     }
                 } catch (error) {
@@ -390,7 +405,7 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         if (!fireStationId) {
             setVehicles(allVehicles);
         } else {
-            const filtered = allVehicles.filter((vehicle: any) => vehicle.parkId === fireStationId);
+            const filtered = allVehicles.filter((vehicle: Vehicle) => vehicle.parkId === fireStationId);
             setVehicles(filtered);
 
             // ✅ Solo limpiar vehículos seleccionados si NO se están preservando (aplicación manual vs preset)
@@ -513,8 +528,8 @@ export const FiltersProvider: React.FC<{ children: React.ReactNode }> = ({ child
         }
     }, [user, state.presets]);
 
-    const getApiQuery = useCallback(() => {
-        const query: any = {};
+    const getApiQuery = useCallback((): ApiQueryParams => {
+        const query: ApiQueryParams = {};
         if (state.filters.vehicles.length > 0) query.vehicles = state.filters.vehicles.join(',');
         if (state.filters.dateRange?.start && state.filters.dateRange.start !== '') {
             query.startDate = state.filters.dateRange.start;

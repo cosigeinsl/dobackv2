@@ -365,11 +365,12 @@ const IngestionDashboard: React.FC = () => {
                     severity: 'error'
                 });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { response?: { data?: { error?: string }; status?: number }; message?: string };
             logger.error('Error eliminando datos del vehículo', err);
             setSnackbar({
                 open: true,
-                message: err?.message || 'Error al eliminar datos del vehículo.',
+                message: error?.message || 'Error al eliminar datos del vehículo.',
                 severity: 'error'
             });
         } finally {
@@ -396,11 +397,12 @@ const IngestionDashboard: React.FC = () => {
             } else {
                 throw new Error(response.error || 'Error iniciando FileWatcher');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error iniciando FileWatcher', err);
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
+                message: `Error: ${error?.message}`,
                 severity: 'error'
             });
         } finally {
@@ -437,13 +439,14 @@ const IngestionDashboard: React.FC = () => {
                     severity: 'error'
                 });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { response?: { data?: { error?: string }; status?: number }; message?: string };
             logger.error('Error iniciando regeneración', err);
-            const msg = err?.response?.data?.error || err?.message || 'Error al iniciar regeneración.';
+            const msg = error?.response?.data?.error || error?.message || 'Error al iniciar regeneración.';
             setSnackbar({
                 open: true,
                 message: msg,
-                severity: err?.response?.status === 409 ? 'warning' : 'error'
+                severity: error?.response?.status === 409 ? 'warning' : 'error'
             });
         } finally {
             setRegenerating(false);
@@ -472,13 +475,14 @@ const IngestionDashboard: React.FC = () => {
                     severity: 'error'
                 });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { response?: { data?: { error?: string }; status?: number }; message?: string };
             logger.error('Error iniciando regeneración de eventos', err);
-            const msg = err?.response?.data?.error || err?.message || 'Error al iniciar regeneración de eventos.';
+            const msg = error?.response?.data?.error || error?.message || 'Error al iniciar regeneración de eventos.';
             setSnackbar({
                 open: true,
                 message: msg,
-                severity: err?.response?.status === 409 ? 'warning' : 'error'
+                severity: error?.response?.status === 409 ? 'warning' : 'error'
             });
         } finally {
             setRegeneratingEvents(false);
@@ -506,11 +510,12 @@ const IngestionDashboard: React.FC = () => {
                     severity: 'error'
                 });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error iniciando backup', err);
             setSnackbar({
                 open: true,
-                message: err?.message || 'Error al iniciar backup.',
+                message: error?.message || 'Error al iniciar backup.',
                 severity: 'error'
             });
         } finally {
@@ -537,11 +542,12 @@ const IngestionDashboard: React.FC = () => {
             } else {
                 throw new Error(response.error || 'Error deteniendo FileWatcher');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error deteniendo FileWatcher', err);
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
+                message: `Error: ${error?.message}`,
                 severity: 'error'
             });
         } finally {
@@ -712,7 +718,13 @@ const IngestionDashboard: React.FC = () => {
             setScanning(true);
             setScanDialogOpen(false);
 
-            const payload: any = {};
+            interface ScanPayload {
+                startDate?: string;
+                organizationIds?: string[];
+                ingestIntoAllOrgs?: boolean;
+                scanAll?: boolean;
+            }
+            const payload: ScanPayload = {};
             if (scanStartDate) {
                 payload.startDate = scanStartDate;
             }
@@ -725,7 +737,7 @@ const IngestionDashboard: React.FC = () => {
                 }
             }
 
-            const response = await apiService.post<{ success: boolean; data: any }>(
+            const response = await apiService.post<{ success: boolean; data: ScanResult }>(
                 INGESTION_ENDPOINTS.SCAN,
                 payload,
                 getOrgConfig()
@@ -734,18 +746,19 @@ const IngestionDashboard: React.FC = () => {
             if (response.success) {
                 setSnackbar({
                     open: true,
-                    message: `Escaneo completado: ${(response.data as any)?.filesDetected ?? 0} archivos detectados, ${(response.data as any)?.jobsCreated ?? 0} jobs creados`,
+                    message: `Escaneo completado: ${response.data?.filesDetected ?? 0} archivos detectados, ${response.data?.jobsCreated ?? 0} jobs creados`,
                     severity: 'success'
                 });
                 await loadData();
             } else {
                 throw new Error(response.error || 'Error en escaneo');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error ejecutando escaneo', err);
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
+                message: `Error: ${error?.message}`,
                 severity: 'error'
             });
         } finally {
@@ -753,13 +766,22 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    interface ScanResult {
+        filesDetected?: number;
+        jobsCreated?: number;
+    }
+
+    interface ProcessResult {
+        jobsCompleted?: number;
+    }
+
     const runProcess = async (limit?: number, concurrency?: number) => {
         const payload: Record<string, number> = {};
         if (limit !== undefined) payload.limit = limit;
         if (concurrency !== undefined && concurrency > 1) payload.concurrency = concurrency;
         const response = await apiService.post<{
             success: boolean;
-            data: any;
+            data: ProcessResult;
             pendingJobsRemaining?: number;
             suggestContinue?: boolean;
         }>(INGESTION_ENDPOINTS.PROCESS, payload, getOrgConfig());
@@ -772,17 +794,18 @@ const IngestionDashboard: React.FC = () => {
             setProcessing(true);
             const response = await runProcess();
             const data = response.data;
-            const pending = (response as any).pendingJobsRemaining ?? 0;
-            const suggest = (response as any).suggestContinue === true;
-            let message = `Procesamiento completado: ${(data as any)?.jobsCompleted ?? 0} jobs completados`;
+            const pending = response.pendingJobsRemaining ?? 0;
+            const suggest = response.suggestContinue === true;
+            let message = `Procesamiento completado: ${data?.jobsCompleted ?? 0} jobs completados`;
             if (suggest && pending > 0) {
                 message += `. Quedan ${pending} pendientes. Pulse "Procesar" de nuevo para continuar.`;
             }
             setSnackbar({ open: true, message, severity: 'success' });
             await loadData();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error ejecutando procesamiento', err);
-            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
+            setSnackbar({ open: true, message: `Error: ${error?.message}`, severity: 'error' });
         } finally {
             setProcessing(false);
         }
@@ -795,13 +818,14 @@ const IngestionDashboard: React.FC = () => {
             const data = response.data;
             setSnackbar({
                 open: true,
-                message: `Procesamiento completado (sin límite): ${(data as any)?.jobsCompleted ?? 0} jobs completados`,
+                message: `Procesamiento completado (sin límite): ${data?.jobsCompleted ?? 0} jobs completados`,
                 severity: 'success'
             });
             await loadData();
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error ejecutando procesamiento sin límite', err);
-            setSnackbar({ open: true, message: `Error: ${err.message}`, severity: 'error' });
+            setSnackbar({ open: true, message: `Error: ${error?.message}`, severity: 'error' });
         } finally {
             setProcessing(false);
         }
@@ -817,7 +841,13 @@ const IngestionDashboard: React.FC = () => {
             setForceRescanning(true);
             setForceRescanDialogOpen(false);
 
-            const payload: any = {};
+            interface ForceRescanPayload {
+                startDate?: string;
+                organizationIds?: string[];
+                ingestIntoAllOrgs?: boolean;
+                scanAll?: boolean;
+            }
+            const payload: ForceRescanPayload = {};
             if (forceStartDate) {
                 payload.startDate = forceStartDate;
             }
@@ -830,7 +860,7 @@ const IngestionDashboard: React.FC = () => {
                 }
             }
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(
+            const response = await apiService.post<{ success: boolean; data: ScanResult; message?: string }>(
                 INGESTION_ENDPOINTS.FORCE_RESCAN,
                 payload,
                 getOrgConfig()
@@ -839,18 +869,19 @@ const IngestionDashboard: React.FC = () => {
             if (response.success) {
                 setSnackbar({
                     open: true,
-                    message: response.message || `Force rescan completado: ${(response.data as any)?.filesDetected ?? 0} archivos detectados, ${(response.data as any)?.jobsCreated ?? 0} jobs creados`,
+                    message: response.message || `Force rescan completado: ${response.data?.filesDetected ?? 0} archivos detectados, ${response.data?.jobsCreated ?? 0} jobs creados`,
                     severity: 'success'
                 });
                 await loadData();
             } else {
                 throw new Error(response.error || 'Error en force rescan');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error ejecutando force rescan', err);
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
+                message: `Error: ${error?.message}`,
                 severity: 'error'
             });
         } finally {
@@ -862,14 +893,17 @@ const IngestionDashboard: React.FC = () => {
         try {
             setFixingPending(true);
 
-            const response = await apiService.post<{ success: boolean; data: any; message?: string }>(
+            interface FixPendingResult {
+                fixed?: number;
+            }
+            const response = await apiService.post<{ success: boolean; data: FixPendingResult; message?: string }>(
                 INGESTION_ENDPOINTS.FIX_PENDING,
                 {},
                 getOrgConfig()
             );
 
             if (response.success) {
-                const fixedCount = (response.data as any)?.fixed || 0;
+                const fixedCount = response.data?.fixed || 0;
                 setSnackbar({
                     open: true,
                     message: response.message || `Corrección completada: ${fixedCount} archivos corregidos`,
@@ -879,11 +913,12 @@ const IngestionDashboard: React.FC = () => {
             } else {
                 throw new Error(response.error || 'Error en corrección');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error ejecutando corrección de PENDING', err);
             setSnackbar({
                 open: true,
-                message: `Error: ${err.message}`,
+                message: `Error: ${error?.message}`,
                 severity: 'error'
             });
         } finally {
@@ -902,15 +937,24 @@ const IngestionDashboard: React.FC = () => {
                 body.organizationIds = orgIds;
             }
 
+            interface DeleteAllSessionsResult {
+                deleted?: {
+                    sessions?: number;
+                    events?: number;
+                    gps?: number;
+                    can?: number;
+                    geofenceEvents?: number;
+                };
+            }
             // ✅ Aumentar timeout a 150 segundos (backend tiene 120s, dar margen)
-            const response = await apiService.post<{ success: boolean; data: any; error?: string }>(
+            const response = await apiService.post<{ success: boolean; data: DeleteAllSessionsResult; error?: string }>(
                 '/api/clean-all-sessions',
                 body,
                 { timeout: 150000 } // 150 segundos (2.5 minutos) - suficiente para operaciones de limpieza masiva
             );
 
             if (response.success) {
-                const deleted = (response.data as any)?.deleted || {};
+                const deleted = response.data?.deleted || {};
                 setSnackbar({
                     open: true,
                     message: `✅ Todas las sesiones eliminadas: ${deleted.sessions || 0} sesiones, ${deleted.events || 0} eventos, ${deleted.gps || 0} GPS, ${deleted.can || 0} CAN, ${deleted.geofenceEvents || 0} geocercas`,
@@ -920,12 +964,13 @@ const IngestionDashboard: React.FC = () => {
             } else {
                 throw new Error(response.error || 'Error borrando sesiones');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { code?: string; message?: string };
             logger.error('Error borrando todas las sesiones', err);
             // ✅ Mejorar mensaje de error para timeouts
-            const errorMessage = err.code === 'ECONNABORTED' || err.message?.includes('timeout')
+            const errorMessage = error?.code === 'ECONNABORTED' || error?.message?.includes('timeout')
                 ? 'La operación está tardando más de lo esperado. Por favor, espera unos minutos y verifica el estado.'
-                : err.message || 'Error desconocido';
+                : error?.message || 'Error desconocido';
             setSnackbar({
                 open: true,
                 message: `Error: ${errorMessage}`,

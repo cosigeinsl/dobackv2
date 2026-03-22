@@ -1,6 +1,6 @@
 # 📖 Documentación General - DobackSoft
 
-Documentación general del sistema DobackSoft StabilSafe V3.
+Documentación general del sistema DobackSoft V3.
 
 ## 📚 Documentos Principales
 
@@ -27,7 +27,7 @@ Flujo end-to-end completo del sistema desde la subida de archivos hasta la visua
 Análisis completo del estado actual de la aplicación, módulos implementados y funcionalidades.
 
 **Fecha:** 2026-01-13  
-**Versión:** StabilSafe V3
+**Versión:** DobackSoft V3
 
 ### 📋 [DOCUMENTACION_SISTEMA_COMPLETO.md](DOCUMENTACION_SISTEMA_COMPLETO.md)
 Documentación completa del sistema con todos los detalles técnicos.

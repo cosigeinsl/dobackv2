@@ -245,4 +245,4 @@ prisma.operationalStateSegment.findMany()
 
 **Auditoría realizada por:** Auto (Cursor AI)  
 **Fecha:** 19 de Enero 2026  
-**Versión del Sistema:** DobackSoft V3 (StabilSafe V3)
+**Versión del Sistema:** DobackSoft V3 (DobackSoft V3)

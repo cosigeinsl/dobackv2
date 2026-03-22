@@ -1,5 +1,5 @@
 /**
- * E2E: Flujos completos vista Manager (DobackSoft/StabilSafe V3)
+ * E2E: Flujos completos vista Manager (DobackSoft V3)
  * Automatiza login como Manager y todas las rutas accesibles.
  *
  * Variables de entorno:

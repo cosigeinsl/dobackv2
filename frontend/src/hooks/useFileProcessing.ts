@@ -1,5 +1,6 @@
 import { useState, useRef } from 'react';
 import { apiService } from '../services/api';
+import { tokenStore } from '../services/tokenStore';
 import { logger } from '../utils/logger';
 
 export const useFileProcessing = () => {
@@ -47,8 +48,11 @@ export const useFileProcessing = () => {
             setAutoProcessProgress(10);
 
             // Llamar al endpoint de procesamiento automático CON configuración
+            const organizationId =
+                tokenStore.getCurrentUser()?.organizationId || localStorage.getItem('organizationId') || undefined;
             const response = await apiService.post('/api/upload/process-all-cmadrid', {
-                config: uploadConfig // ✅ NUEVO: Pasar configuración al backend
+                config: uploadConfig,
+                ...(organizationId ? { organizationId: String(organizationId) } : {})
             });
 
             // ✅ El backend ahora devuelve inmediatamente con el ID del reporte

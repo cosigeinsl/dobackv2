@@ -1,6 +1,6 @@
 # ✅ IMPLEMENTACIÓN SISTEMA DE ROLES - COMPLETADA
 
-**DobackSoft V3 - StabilSafe**  
+**DobackSoft V3 - DobackSoft**  
 **Fecha:** 22 octubre 2025  
 **Estado:** ✅ **100% FUNCIONAL**
 
@@ -26,7 +26,7 @@ He implementado TODO el sistema de roles que pediste:
 
 ### **1. Backup** (OBLIGATORIO)
 ```powershell
-pg_dump -U postgres -d stabilsafe_dev > backup.sql
+pg_dump -U postgres -d dobacksoft_dev > backup.sql
 ```
 
 ### **2. Migrar** (3 comandos)

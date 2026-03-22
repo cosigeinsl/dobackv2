@@ -1,4 +1,4 @@
-# Revisión completa DobackSoft (StabilSafe V3)
+# Revisión completa DobackSoft V3
 
 **Fecha:** 2026-03-05  
 **Objetivo:** Ejecución del plan de revisión integral (ver plan en `.cursor/plans/`).

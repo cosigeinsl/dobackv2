@@ -111,6 +111,37 @@ interface AIAnalysis {
     }>;
 }
 
+interface KPISummaryData {
+    activity?: {
+        rotativo_on_seconds?: number;
+    };
+    states?: {
+        states?: StateInterval[];
+    };
+}
+
+interface StateInterval {
+    key: number;
+    duration_seconds?: number;
+}
+
+interface RoutePoint {
+    lat: number;
+    lng: number;
+    speed?: number;
+    timestamp?: string;
+}
+
+interface EventPoint {
+    id?: string;
+    timestamp?: string;
+    type?: string;
+    severity?: string;
+    lat: number;
+    lng: number;
+    speed?: number;
+}
+
 export const DailyOperativeReportTab: React.FC = () => {
     const theme = useTheme();
     const { filters, updateFilters: _updateFilters, vehicles: _vehicles } = useGlobalFilters();
@@ -223,7 +254,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                 const sessionIds = loadedMissions.map(m => m.sessionId);
                 if (sessionIds.length > 0) {
                     // Obtener KPIs del día desde el endpoint de KPIs
-                    const kpisResponse = await apiService.get<{ success: boolean; data: any }>(
+                    const kpisResponse = await apiService.get<{ success: boolean; data: KPISummaryData }>(
                         '/api/kpis/summary',
                         {
                             params: {
@@ -235,16 +266,16 @@ export const DailyOperativeReportTab: React.FC = () => {
                     );
 
                     if (kpisResponse.success && kpisResponse.data) {
-                        const kpisData = kpisResponse.data as any;
+                        const kpisData = kpisResponse.data;
                         const activity = kpisData.activity || {};
                         const states = kpisData.states || {};
 
                         // ✅ CORRECCIÓN: states.states es un array, no un objeto
                         // Buscar por clave usando find en lugar de acceso por índice
                         const stateIntervals = Array.isArray(states.states) ? states.states : [];
-                        const clave2State = stateIntervals.find((s: any) => s.key === 2);
-                        const clave3State = stateIntervals.find((s: any) => s.key === 3);
-                        const clave5State = stateIntervals.find((s: any) => s.key === 5);
+                        const clave2State = stateIntervals.find((s: StateInterval) => s.key === 2);
+                        const clave3State = stateIntervals.find((s: StateInterval) => s.key === 3);
+                        const clave5State = stateIntervals.find((s: StateInterval) => s.key === 5);
 
                         // Obtener tiempos de claves operacionales
                         timeWithKey2 = clave2State?.duration_seconds || 0;
@@ -332,20 +363,20 @@ export const DailyOperativeReportTab: React.FC = () => {
             const missionsWithRoutes: Mission[] = [];
             for (const mission of loadedMissions) {
                 try {
-                    const routeResponse = await apiService.get<any>(
+                    const routeResponse = await apiService.get<{ route?: RoutePoint[]; events?: EventPoint[] }>(
                         `/api/session-route/${mission.sessionId}`
                     );
 
                     if (routeResponse && routeResponse.success && routeResponse.data) {
                         const data = routeResponse.data;
-                        const routePoints = (data.route || []).map((point: any) => ({
+                        const routePoints = (data.route || []).map((point: RoutePoint) => ({
                             lat: point.lat,
                             lng: point.lng,
                             speed: point.speed || 0,
                             timestamp: point.timestamp ? new Date(point.timestamp).toISOString() : new Date().toISOString()
                         }));
 
-                        const events = (data.events || []).map((event: any, i: number) => ({
+                        const events = (data.events || []).map((event: EventPoint, i: number) => ({
                             id: event.id || `event-${mission.sessionId}-${i}`,
                             lat: event.lat,
                             lng: event.lng,
@@ -353,7 +384,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                             severity: event.severity || 'leve',
                             timestamp: event.timestamp ? new Date(event.timestamp).toISOString() : new Date().toISOString(),
                             speed: event.speed
-                        })).filter((e: any) => e.lat && e.lng && !isNaN(e.lat) && !isNaN(e.lng));
+                        })).filter((e: EventPoint) => e.lat && e.lng && !isNaN(e.lat) && !isNaN(e.lng));
 
                         // Calcular distancia desde GPS
                         let calculatedDistance = 0;
@@ -538,8 +569,9 @@ export const DailyOperativeReportTab: React.FC = () => {
                 kpis: kpisReal
             });
 
-        } catch (err: any) {
-            const errorMessage = err?.message || 'Error cargando informe diario';
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
+            const errorMessage = error?.message || 'Error cargando informe diario';
             logger.error('Error cargando informe diario', { error: err, vehicleId: selectedVehicleId, date: selectedDate });
             setError(errorMessage);
         } finally {
@@ -621,6 +653,8 @@ export const DailyOperativeReportTab: React.FC = () => {
                 const mapElement = document.querySelector('.leaflet-container');
                 if (mapElement && allRoutePoints.length > 0) {
                     // Obtener instancia del mapa Leaflet
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Leaflet global
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Leaflet global access
                     let leafletMap: any = (window as any).sessionsRouteMap;
                     if (!leafletMap && (window as any).L?.map?._instances) {
                         const allMaps = (window as any).L.map._instances;
@@ -635,7 +669,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
                     // Ajustar mapa a los bounds
                     if (leafletMap) {
-                        const validPoints = allRoutePoints.filter((p: any) =>
+                        const validPoints = allRoutePoints.filter((p: RoutePoint) =>
                             p.lat && p.lng &&
                             !isNaN(p.lat) && !isNaN(p.lng) &&
                             p.lat >= -90 && p.lat <= 90 &&
@@ -644,7 +678,7 @@ export const DailyOperativeReportTab: React.FC = () => {
 
                         if (validPoints.length > 0) {
                             const bounds = (window as any).L.latLngBounds(
-                                validPoints.map((p: any) => [p.lat, p.lng] as [number, number])
+                                validPoints.map((p: RoutePoint) => [p.lat, p.lng] as [number, number])
                             );
                             if (bounds.isValid()) {
                                 leafletMap.fitBounds(bounds.pad(0.1), {
@@ -660,16 +694,16 @@ export const DailyOperativeReportTab: React.FC = () => {
 
                     // Capturar usando el sistema de múltiples métodos
                     const { captureWithAllMethods } = await import('../../utils/mapCaptureMethods');
-                    const routePoints = allRoutePoints.map((p: any) => ({
+                    const routePoints = allRoutePoints.map((p: RoutePoint) => ({
                         lat: p.lat,
                         lng: p.lng
                     }));
-                    const events = allEventPoints.map((e: any) => ({
+                    const events = allEventPoints.map((e: EventPoint) => ({
                         lat: e.lat,
                         lng: e.lng,
                         type: e.type,
                         severity: e.severity
-                    })).filter((e: any) => e.lat && e.lng);
+                    })).filter((e: EventPoint) => e.lat && e.lng);
 
                     mapImage = await captureWithAllMethods(
                         routePoints,
@@ -759,9 +793,9 @@ export const DailyOperativeReportTab: React.FC = () => {
                 const missionsText = missions.map((m, idx) => {
                     const missionEvents = m.events || [];
                     const eventsBySeverity = {
-                        grave: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'grave' || e.severity?.toLowerCase() === 'critical').length,
-                        moderada: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'moderada' || e.severity?.toLowerCase() === 'medium').length,
-                        leve: missionEvents.filter((e: any) => e.severity?.toLowerCase() === 'leve' || e.severity?.toLowerCase() === 'low').length
+                        grave: missionEvents.filter((e: EventPoint) => e.severity?.toLowerCase() === 'grave' || e.severity?.toLowerCase() === 'critical').length,
+                        moderada: missionEvents.filter((e: EventPoint) => e.severity?.toLowerCase() === 'moderada' || e.severity?.toLowerCase() === 'medium').length,
+                        leve: missionEvents.filter((e: EventPoint) => e.severity?.toLowerCase() === 'leve' || e.severity?.toLowerCase() === 'low').length
                     };
                     return `Misión ${idx + 1}:\n` +
                         `Período: ${formatTimestamp(m.startTime)} - ${formatTimestamp(m.endTime)}\n` +
@@ -781,7 +815,7 @@ export const DailyOperativeReportTab: React.FC = () => {
             // Añadir detalles de eventos si hay
             const allEventsForPDF = missions.flatMap(m => m.events || []);
             if (allEventsForPDF.length > 0) {
-                const eventsText = allEventsForPDF.map((e: any, idx: number) =>
+                const eventsText = allEventsForPDF.map((e: EventPoint, idx: number) =>
                     `Evento ${idx + 1}:\n` +
                     `Tipo: ${e.type || 'Desconocido'}\n` +
                     `Severidad: ${e.severity || 'leve'}\n` +
@@ -796,8 +830,27 @@ export const DailyOperativeReportTab: React.FC = () => {
                 });
             }
 
+interface ExportData {
+    tabName: string;
+    tabIndex: number;
+    subtitle: string;
+    description: string;
+    kpis: typeof kpisForExport;
+    sections: { title: string; content: string; type: 'text' }[];
+    mapData?: {
+        image: string;
+        title: string;
+        description: string;
+    };
+    exportOptions: ReturnType<typeof getOptions>;
+    filters: {
+        vehicle: string;
+        date: string;
+    };
+}
+
             // Preparar datos de exportación (respetar opciones de Exportación Avanzada)
-            const exportData: any = {
+            const exportData: ExportData = {
                 tabName: 'Informe Diario Operativo',
                 tabIndex: 7,
                 subtitle: `${vehicleName} - ${dateStr}`,

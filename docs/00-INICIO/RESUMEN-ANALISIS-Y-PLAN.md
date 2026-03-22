@@ -1,7 +1,7 @@
 # 📋 RESUMEN EJECUTIVO: Análisis y Plan de Implementación
 
 **Fecha:** 22 octubre 2025  
-**Proyecto:** DobackSoft - StabilSafe V3  
+**Proyecto:** DobackSoft V3  
 **Estado:** Análisis completado, implementación iniciada
 
 ---
@@ -255,7 +255,7 @@ Lee detenidamente:
 
 ```powershell
 # Opción 1: SQL directo (requiere psql)
-psql -U usuario -d stabilsafe_dev < database/migrations/001_update_user_roles_manager.sql
+psql -U usuario -d dobacksoft_dev < database/migrations/001_update_user_roles_manager.sql
 
 # Opción 2: Script TypeScript automatizado (RECOMENDADO)
 cd backend

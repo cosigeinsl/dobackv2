@@ -1,4 +1,4 @@
-# Sistema de diseño — Módulo Training (StabilSafe V3)
+# Sistema de diseño — Módulo Training (DobackSoft V3)
 
 **Última revisión:** 2026-03-04
 

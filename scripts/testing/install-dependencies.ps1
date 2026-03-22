@@ -15,7 +15,7 @@ param(
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "  INSTALACIÓN DE DEPENDENCIAS" -ForegroundColor Cyan
-Write-Host "  Sistema de Auditoría StabilSafe V3" -ForegroundColor Cyan
+Write-Host "  Sistema de Auditoría DobackSoft V3" -ForegroundColor Cyan
 Write-Host "========================================`n" -ForegroundColor Cyan
 
 # Verificar Node.js
@@ -51,9 +51,9 @@ if (-not (Test-Path (Join-Path $rootPath "package.json"))) {
     
     # Crear package.json mínimo si no existe
     $packageJson = @{
-        name            = "stabilsafe-audit"
+        name            = "dobacksoft-audit"
         version         = "1.0.0"
-        description     = "Sistema de auditoría para Dashboard StabilSafe V3"
+        description     = "Sistema de auditoría para Dashboard DobackSoft V3"
         scripts         = @{
             "audit-ui"           = "node scripts/testing/audit-ui-playwright.js"
             "install-playwright" = "npm install playwright && npx playwright install chromium"
@@ -145,7 +145,7 @@ param(
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "  INSTALACIÓN DE DEPENDENCIAS" -ForegroundColor Cyan
-Write-Host "  Sistema de Auditoría StabilSafe V3" -ForegroundColor Cyan
+Write-Host "  Sistema de Auditoría DobackSoft V3" -ForegroundColor Cyan
 Write-Host "========================================`n" -ForegroundColor Cyan
 
 # Verificar Node.js
@@ -181,9 +181,9 @@ if (-not (Test-Path (Join-Path $rootPath "package.json"))) {
     
     # Crear package.json mínimo si no existe
     $packageJson = @{
-        name            = "stabilsafe-audit"
+        name            = "dobacksoft-audit"
         version         = "1.0.0"
-        description     = "Sistema de auditoría para Dashboard StabilSafe V3"
+        description     = "Sistema de auditoría para Dashboard DobackSoft V3"
         scripts         = @{
             "audit-ui"           = "node scripts/testing/audit-ui-playwright.js"
             "install-playwright" = "npm install playwright && npx playwright install chromium"
@@ -275,7 +275,7 @@ param(
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "  INSTALACIÓN DE DEPENDENCIAS" -ForegroundColor Cyan
-Write-Host "  Sistema de Auditoría StabilSafe V3" -ForegroundColor Cyan
+Write-Host "  Sistema de Auditoría DobackSoft V3" -ForegroundColor Cyan
 Write-Host "========================================`n" -ForegroundColor Cyan
 
 # Verificar Node.js
@@ -311,9 +311,9 @@ if (-not (Test-Path (Join-Path $rootPath "package.json"))) {
     
     # Crear package.json mínimo si no existe
     $packageJson = @{
-        name            = "stabilsafe-audit"
+        name            = "dobacksoft-audit"
         version         = "1.0.0"
-        description     = "Sistema de auditoría para Dashboard StabilSafe V3"
+        description     = "Sistema de auditoría para Dashboard DobackSoft V3"
         scripts         = @{
             "audit-ui"           = "node scripts/testing/audit-ui-playwright.js"
             "install-playwright" = "npm install playwright && npx playwright install chromium"
@@ -404,7 +404,7 @@ param(
 
 Write-Host "`n========================================" -ForegroundColor Cyan
 Write-Host "  INSTALACIÓN DE DEPENDENCIAS" -ForegroundColor Cyan
-Write-Host "  Sistema de Auditoría StabilSafe V3" -ForegroundColor Cyan
+Write-Host "  Sistema de Auditoría DobackSoft V3" -ForegroundColor Cyan
 Write-Host "========================================`n" -ForegroundColor Cyan
 
 # Verificar Node.js
@@ -440,9 +440,9 @@ if (-not (Test-Path (Join-Path $rootPath "package.json"))) {
     
     # Crear package.json mínimo si no existe
     $packageJson = @{
-        name            = "stabilsafe-audit"
+        name            = "dobacksoft-audit"
         version         = "1.0.0"
-        description     = "Sistema de auditoría para Dashboard StabilSafe V3"
+        description     = "Sistema de auditoría para Dashboard DobackSoft V3"
         scripts         = @{
             "audit-ui"           = "node scripts/testing/audit-ui-playwright.js"
             "install-playwright" = "npm install playwright && npx playwright install chromium"

@@ -45,17 +45,24 @@ interface ConsistencyResult {
     details?: string;
 }
 
+interface RawDataMetrics {
+    totalKm: number;
+    totalHours: number;
+    totalIncidents: number;
+    totalSessions: number;
+}
+
 interface ComparisonData {
     vehicleId: string;
     vehicleName: string;
     date: string;
     results: ConsistencyResult[];
     rawData: {
-        dailyReport: any;
-        panelKPI: any;
-        sessions: any[];
-        missions?: any[];
-        dailyReportMetrics?: any;
+        dailyReport: Record<string, unknown>;
+        panelKPI: Record<string, unknown>;
+        sessions: Record<string, unknown>[];
+        missions?: Record<string, unknown>[];
+        dailyReportMetrics?: RawDataMetrics;
     };
 }
 
@@ -72,7 +79,7 @@ export const DataConsistencyChecker: React.FC = () => {
     /**
      * Calcula métricas directamente desde las misiones del daily report
      */
-    const calculateMetricsFromDailyReport = (missions: any[]) => {
+    const calculateMetricsFromDailyReport = (missions: Record<string, unknown>[]): RawDataMetrics => {
         if (!missions || missions.length === 0) {
             return {
                 totalKm: 0,
@@ -109,9 +116,9 @@ export const DataConsistencyChecker: React.FC = () => {
      * Compara las métricas y genera resultados
      */
     const compareMetrics = (
-        dailyReportMetrics: any,
-        dailyReportData: any,
-        panelKPIData: any
+        dailyReportMetrics: RawDataMetrics,
+        dailyReportData: Record<string, unknown>,
+        panelKPIData: Record<string, unknown>
     ): ConsistencyResult[] => {
         const results: ConsistencyResult[] = [];
 
@@ -217,7 +224,8 @@ export const DataConsistencyChecker: React.FC = () => {
             logger.info('Iniciando verificación de consistencia', { vehicleId: selectedVehicleId, date: selectedDate });
 
             // 1️⃣ Obtener reporte diario (contiene las misiones con métricas)
-            const dailyReportResponse = await apiService.get<any>('/api/sessions/daily-report', {
+            const dailyReportResponse = await apiService.get<{ success: boolean; data?: { missions?: Record<string, unknown>[] } }>(
+                '/api/sessions/daily-report', {
                 params: {
                     vehicleId: selectedVehicleId,
                     date: selectedDate
@@ -233,7 +241,8 @@ export const DataConsistencyChecker: React.FC = () => {
             logger.info('Reporte diario obtenido', { missions: missions.length });
 
             // 2️⃣ Obtener KPIs del Panel
-            const panelKPIResponse = await apiService.get<any>(`/api/kpis/summary?from=${selectedDate}T00:00:00Z&to=${selectedDate}T23:59:59Z&vehicleIds=${selectedVehicleId}`);
+            const panelKPIResponse = await apiService.get<{ success: boolean; data?: Record<string, unknown> }>(
+                `/api/kpis/summary?from=${selectedDate}T00:00:00Z&to=${selectedDate}T23:59:59Z&vehicleIds=${selectedVehicleId}`);
 
             if (!panelKPIResponse.success || !panelKPIResponse.data) {
                 throw new Error('No se pudieron obtener los KPIs del Panel');
@@ -300,7 +309,7 @@ export const DataConsistencyChecker: React.FC = () => {
             warning: 'Advertencia',
             error: 'Discrepancia'
         };
-        const colors: any = {
+        const colors: Record<string, 'success' | 'warning' | 'error'> = {
             ok: 'success',
             warning: 'warning',
             error: 'error'

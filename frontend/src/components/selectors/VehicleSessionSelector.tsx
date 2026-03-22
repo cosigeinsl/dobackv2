@@ -11,6 +11,28 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
+interface ApiVehicle {
+    id: string;
+    name?: string;
+    licensePlate?: string;
+    type?: string;
+    active?: boolean;
+}
+
+interface ApiSession {
+    id: string;
+    vehicleId: string;
+    vehicleName?: string;
+    startedAt?: string;
+    startTime?: string;
+    endedAt?: string;
+    endTime?: string;
+    duration?: number;
+    pointsCount?: number;
+    gpsPoints?: number;
+    status?: string;
+}
+
 interface Vehicle {
     id: string;
     name: string;
@@ -60,7 +82,7 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                 const data = await apiService.get('/api/dashboard/vehicles');
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear vehículos de PostgreSQL al formato esperado
-                    const mappedVehicles: Vehicle[] = data.data.map((v: any) => ({
+                    const mappedVehicles: Vehicle[] = data.data.map((v: ApiVehicle) => ({
                         id: v.id,
                         name: v.name || v.licensePlate || `Vehículo ${v.id}`,
                         license_plate: v.licensePlate || '',
@@ -105,11 +127,11 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear sesiones de PostgreSQL al formato esperado
                     // Solo incluir sesiones que tienen datos GPS válidos (pointsCount > 0)
-                    const sessionsWithGPS = data.data.filter((s: any) => (s.pointsCount || s.gpsPoints || 0) > 0);
+                    const sessionsWithGPS = data.data.filter((s: ApiSession) => (s.pointsCount || s.gpsPoints || 0) > 0);
                     logger.info(`✅ Sesiones con GPS: ${sessionsWithGPS.length} de ${data.data.length} total`);
 
                     const mappedSessions: Session[] = sessionsWithGPS
-                        .map((s: any) => {
+                        .map((s: ApiSession) => {
                             // Calcular duración real en minutos desde las fechas de inicio y fin
                             let durationMinutes = 0;
 
@@ -156,9 +178,10 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                     logger.warn('⚠️ No hay datos de sesiones o formato incorrecto', data);
                     setSessions([]);
                 }
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const err = error as { message?: string };
                 logger.error('❌ Error cargando sesiones:', {
-                    error: error.message,
+                    error: err.message,
                     vehicleId: selectedVehicleId,
                     endpoint: `/api/sessions?vehicleId=${selectedVehicleId}&limit=20`
                 });
@@ -171,14 +194,14 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
         loadSessions();
     }, [selectedVehicleId]);
 
-    const handleVehicleChange = (event: any) => {
+    const handleVehicleChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         const vehicleId = event.target.value;
         onVehicleChange?.(vehicleId);
         onSessionChange?.(''); // Limpiar sesión seleccionada
         logger.info('Vehículo seleccionado', { vehicleId, userId: user?.id });
     };
 
-    const handleSessionChange = (event: any) => {
+    const handleSessionChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
         const sessionId = event.target.value;
         onSessionChange?.(sessionId);
         logger.info('Sesión seleccionada', { sessionId, vehicleId: selectedVehicleId, userId: user?.id });

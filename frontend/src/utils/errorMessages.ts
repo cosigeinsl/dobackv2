@@ -42,26 +42,39 @@ export const CONNECTION_ERROR_MESSAGES = {
     }
 };
 
-export function getConnectionErrorMessage(error: any) {
-    if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+interface AxiosLikeError {
+    code?: string;
+    message?: string;
+    response?: {
+        status?: number;
+    };
+}
+
+export function getConnectionErrorMessage(error: unknown) {
+    const err = error as AxiosLikeError;
+    const message = err.message || '';
+    const status = err.response?.status;
+    const code = err.code || '';
+
+    if (code === 'ECONNABORTED' || message.includes('timeout')) {
         return CONNECTION_ERROR_MESSAGES.TIMEOUT;
     }
 
-    if (error.code === 'ECONNREFUSED' || error.message?.includes('Network Error')) {
+    if (code === 'ECONNREFUSED' || message.includes('Network Error')) {
         return CONNECTION_ERROR_MESSAGES.NETWORK_ERROR;
     }
 
-    if (error.response?.status >= 500) {
+    if (status !== undefined && status >= 500) {
         return CONNECTION_ERROR_MESSAGES.SERVER_ERROR;
     }
 
-    if (error.response?.status === 401 || error.response?.status === 403) {
+    if (status === 401 || status === 403) {
         return CONNECTION_ERROR_MESSAGES.AUTH_ERROR;
     }
 
     return {
         title: '❌ Error Desconocido',
-        message: error.message || 'Ha ocurrido un error inesperado.',
+        message: message || 'Ha ocurrido un error inesperado.',
         solutions: [
             'Recargar la página',
             'Verificar la conexión a internet',
@@ -70,7 +83,7 @@ export function getConnectionErrorMessage(error: any) {
     };
 }
 
-export function formatErrorMessage(error: any): string {
+export function formatErrorMessage(error: unknown): string {
     const errorInfo = getConnectionErrorMessage(error);
 
     let message = `${errorInfo.title}\n\n${errorInfo.message}\n\nSoluciones:\n`;

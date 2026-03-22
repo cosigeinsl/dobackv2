@@ -345,7 +345,7 @@ Una vez completada la configuración, tendrás:
 
 ---
 
-**Creado para DobackSoft - StabilSafe V3**
+**Creado para DobackSoft V3**
 **Versión: 1.0**
 **Fecha: 2025-01-15**
 

@@ -9,11 +9,31 @@ import {
 import React from 'react';
 import { KPICard } from '../KPICard';
 
+interface StateInterval {
+    key: number;
+    duration_seconds?: number;
+}
+
+interface ActivityData {
+    km_total?: number;
+    driving_hours?: number;
+    rotativo_on_seconds?: number;
+}
+
+interface StabilityData {
+    stability_score?: number;
+    critical_events?: number;
+}
+
+interface QualityData {
+    avg_response_time?: number;
+}
+
 interface EstadosTiemposTabProps {
-    states: any;
-    activity: any;
-    stability: any;
-    quality: any;
+    states?: { states?: StateInterval[] };
+    activity?: ActivityData;
+    stability?: StabilityData;
+    quality?: QualityData;
     getStateDuration: (key: number) => string;
 }
 
@@ -45,8 +65,8 @@ export const EstadosTiemposTab: React.FC<EstadosTiemposTabProps> = ({
                     <div className="grid grid-cols-1 gap-2">
                         {(() => {
                             const stateIntervals = states?.states ?? [];
-                            const clave2Interval = stateIntervals.find((s: any) => s.key === 2);
-                            const clave5Interval = stateIntervals.find((s: any) => s.key === 5);
+                            const clave2Interval = stateIntervals.find((s: StateInterval) => s.key === 2);
+                            const clave5Interval = stateIntervals.find((s: StateInterval) => s.key === 5);
                             const segundosPorClaves = (clave2Interval?.duration_seconds || 0) + (clave5Interval?.duration_seconds || 0);
 
                             const formatDuration = (seconds: number): string => {
