@@ -21,3 +21,8 @@ Registro del progreso de desarrollo y fases completadas.
 
 ## ✅ Estado: Todas las fases completadas
 
+## Herramientas opcionales de desarrollo
+
+- **[Gentleman.Dots](GENTLEMAN-DOTS-INSTALACION.md)** — instalador Gentleman (Neovim/shell); script: `scripts/setup/install-gentleman-dots.sh`.
+- **[TestSprite (local)](TESTSPRITE-LOCAL.md)** — plantilla `.testsprite/config.example.json`, `config.json` ignorado, puertos 5174/9998 y API key solo en MCP.
+
