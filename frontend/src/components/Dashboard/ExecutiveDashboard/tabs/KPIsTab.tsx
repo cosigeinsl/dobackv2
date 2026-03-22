@@ -12,7 +12,22 @@ import { useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Bar, Pie } from 'react-chartjs-2';
+import {
+    Cell,
+    Legend,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip
+} from 'recharts';
+import {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Legend as BarLegend,
+    XAxis,
+    YAxis
+} from 'recharts';
 import { toast } from 'react-hot-toast';
 import { useAppMode } from '../../../../contexts/AppModeContext';
 import { useAuth } from '../../../../contexts/AuthContext';
@@ -463,18 +478,15 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     // ✅ OPTIMIZACIÓN: Datos para gráfica de pastel de claves operacionales (ya memoizado)
     const { pieData, pieDataMap } = useMemo(() => {
         const orderedKeys = [0, 1, 2, 3, 5];
-        const keyColorMap: { [key: number]: { bg: string; border: string } } = {
-            0: { bg: `${theme.palette.error.main}CC`, border: theme.palette.error.main },
-            1: { bg: `${theme.palette.info.main}CC`, border: theme.palette.info.main },
-            2: { bg: `${theme.palette.error.main}CC`, border: theme.palette.error.main },
-            3: { bg: `${theme.palette.warning.main}CC`, border: theme.palette.warning.main },
-            5: { bg: `${theme.palette.success.main}CC`, border: theme.palette.success.main }
+        const keyColorMap: { [key: number]: string } = {
+            0: theme.palette.error.main,
+            1: theme.palette.info.main,
+            2: theme.palette.error.main,
+            3: theme.palette.warning.main,
+            5: theme.palette.success.main
         };
 
-        const labels: string[] = [];
-        const data: number[] = [];
-        const bgColors: string[] = [];
-        const borderColors: string[] = [];
+        const pieDataArray: { name: string; value: number; color: string }[] = [];
         const dataMap: { [index: number]: typeof stateIntervals[number] } = {};
         let totalDuration = 0;
         let index = 0;
@@ -483,42 +495,30 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             const interval = stateIntervals.find(s => s.key === key);
             if (interval && interval.duration_seconds > 0) {
                 const detail = getOperationalKeyDetail(key);
-                labels.push(detail.label);
-                data.push(interval.duration_seconds);
+                pieDataArray.push({
+                    name: detail.label,
+                    value: (interval.duration_seconds / 3600),
+                    color: keyColorMap[key] || theme.palette.grey?.[400] || '#9E9E9E'
+                });
                 totalDuration += interval.duration_seconds;
-                const colors = keyColorMap[key] || { bg: `${theme.palette.grey?.[400] || '#9E9E9E'}CC`, border: theme.palette.grey?.[400] || '#9E9E9E' };
-                bgColors.push(colors.bg);
-                borderColors.push(colors.border);
                 dataMap[index] = interval;
                 index++;
             }
         });
 
-        // Convertir a porcentajes
-        const percentages = data.map(d => totalDuration > 0 ? (d / totalDuration) * 100 : 0);
-
         return {
-            pieData: {
-                labels,
-                datasets: [{
-                    data: percentages,
-                    backgroundColor: bgColors,
-                    borderColor: borderColors,
-                    borderWidth: 2
-                }]
-            },
+            pieData: pieDataArray,
             pieDataMap: dataMap
         };
     }, [stateIntervals, theme]);
 
-    // ✅ OPTIMIZACIÓN: Memoizar opciones de gráfica (ya memoizado)
+    // ✅ OPTIMIZACIÓN: Opciones de gráfica de pastel para Recharts
     const pieOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
             legend: {
                 position: 'right' as const,
-                // ✅ CORRECCIÓN: Aumentar tamaño de fuente de leyendas para mayor profesionalidad
                 labels: {
                     font: {
                         size: 16,
@@ -531,42 +531,23 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
-                        const label = context.label || '';
-                        const value = context.parsed || 0;
-                        const index = context.dataIndex;
-                        const interval = pieDataMap[index];
-                        const hours = interval ? (interval.duration_seconds / 3600).toFixed(2) : '0';
-                        return `${label}: ${value.toFixed(2)}% (${hours}h)`;
+                    label: function (context: { name?: string; value?: number; payload?: { payload?: { color?: string } } }) {
+                        const label = context.name || '';
+                        const value = context.value ?? 0;
+                        const hours = value.toFixed(2);
+                        return `${label}: ${hours}h`;
                     }
                 }
             }
         }
-    }), [pieDataMap]);
+    }), []);
 
     // ✅ OPTIMIZACIÓN: Datos para gráfica de barras de eventos por severidad (ya memoizado)
-    const barData = useMemo(() => ({
-        labels: ['Críticos', 'Moderados', 'Leves'],
-        datasets: [{
-            label: 'Número de Eventos',
-            data: [
-                stabilityNormalized.critical || 0,
-                stabilityNormalized.moderate || 0,
-                stabilityNormalized.light || 0
-            ],
-            backgroundColor: [
-                `${theme.palette.error.main}CC`,
-                `${theme.palette.warning.main}CC`,
-                `${theme.palette.success.main}CC`
-            ],
-            borderColor: [
-                theme.palette.error.main,
-                theme.palette.warning.main,
-                theme.palette.success.main
-            ],
-            borderWidth: 2
-        }]
-    }), [stabilityNormalized, theme]);
+    const barChartData = useMemo(() => [
+        { name: 'Críticos', value: stabilityNormalized.critical || 0, fill: `${theme.palette.error.main}CC`, stroke: theme.palette.error.main },
+        { name: 'Moderados', value: stabilityNormalized.moderate || 0, fill: `${theme.palette.warning.main}CC`, stroke: theme.palette.warning.main },
+        { name: 'Leves', value: stabilityNormalized.light || 0, fill: `${theme.palette.success.main}CC`, stroke: theme.palette.success.main }
+    ], [stabilityNormalized, theme]);
 
     const barOptions = useMemo(() => ({
         responsive: true,
@@ -578,8 +559,8 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             tooltip: {
                 enabled: true,
                 callbacks: {
-                    label: function (context: any) {
-                        return `Eventos: ${context.parsed.y}`;
+                    label: function (context: { value?: number }) {
+                        return `Eventos: ${context.value}`;
                     }
                 }
             }
@@ -587,15 +568,9 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         scales: {
             x: {
                 ticks: {
-                    // ✅ CORRECCIÓN: Aumentar tamaño de fuente de labels para mayor profesionalidad
                     font: {
                         size: 16,
                         weight: 'bold' as const
-                    },
-                    // ✅ CORRECCIÓN: Forzar los labels correctos
-                    callback: function (value: any, index: number) {
-                        const labels = ['Críticos', 'Moderados', 'Leves'];
-                        return labels[index] || '';
                     }
                 }
             },
@@ -614,52 +589,28 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
     const formatHours = (value: number | undefined | null) => Number(((value ?? 0)).toFixed(2));
 
-    const temporalBarData = useMemo(() => {
+    const temporalBarChartData = useMemo(() => {
         if (!hasTimeDistribution) {
-            return {
-                labels: [],
-                datasets: []
-            };
+            return [];
         }
 
-        return {
-            labels: timeDistribution.map(d => {
-                try {
-                    const date = new Date(d.date);
-                    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
-                } catch {
-                    return d.date;
-                }
-            }),
-            datasets: [
-                {
-                    label: 'Parque',
-                    data: timeDistribution.map(d => formatHours(d.parque)),
-                    backgroundColor: `${theme.palette.info.main}CC`,
-                },
-                {
-                    label: 'Taller',
-                    data: timeDistribution.map(d => formatHours(d.taller)),
-                    backgroundColor: `${theme.palette.warning.main}CC`,
-                },
-                {
-                    label: 'Emergencia',
-                    data: timeDistribution.map(d => formatHours(d.emergencia)),
-                    backgroundColor: `${theme.palette.error.main}CC`,
-                },
-                {
-                    label: 'Incendio',
-                    data: timeDistribution.map(d => formatHours(d.incendio)),
-                    backgroundColor: `${theme.palette.warning.dark}CC`,
-                },
-                {
-                    label: 'Fuera Parque sin Rotativo',
-                    data: timeDistribution.map(d => formatHours(d.regreso)),
-                    backgroundColor: `${theme.palette.success.main}CC`,
-                },
-            ]
-        };
-    }, [timeDistribution, hasTimeDistribution, theme]);
+        return timeDistribution.map(d => {
+            try {
+                const date = new Date(d.date);
+                const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
+                return {
+                    name: dateStr,
+                    Parque: formatHours(d.parque),
+                    Taller: formatHours(d.taller),
+                    Emergencia: formatHours(d.emergencia),
+                    Incendio: formatHours(d.incendio),
+                    'Fuera Parque sin Rotativo': formatHours(d.regreso)
+                };
+            } catch {
+                return { name: d.date };
+            }
+        });
+    }, [timeDistribution, hasTimeDistribution]);
 
     // ✅ OPTIMIZACIÓN: Memoizar opciones de gráfica temporal
     const temporalBarOptions = useMemo(() => ({
@@ -680,8 +631,8 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                     text: 'Horas'
                 },
                 ticks: {
-                    callback: function (value: any) {
-                        return value + ' h';
+                    callback: function (value: unknown) {
+                        return `${value} h`;
                     }
                 }
             }
@@ -692,8 +643,8 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
-                        return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + ' horas';
+                    label: function (context: { dataset?: { label?: string }; value?: number }) {
+                        return `${context.dataset?.label || ''}: ${(context.value ?? 0).toFixed(2)} horas`;
                     }
                 }
             }
@@ -1208,7 +1159,25 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                     {stateIntervals.length > 0 && (
                         <div style={{ width: '800px', height: '600px', backgroundColor: '#ffffff' }}>
                             <div id="kpis-pie-chart-canvas" style={{ width: '100%', height: '100%' }}>
-                                <Pie data={pieData} options={pieOptions} />
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <PieChart>
+                                        <Pie
+                                            data={pieData}
+                                            dataKey="value"
+                                            nameKey="name"
+                                            cx="50%"
+                                            cy="50%"
+                                            outerRadius={200}
+                                            label
+                                        >
+                                            {pieData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={entry.color} />
+                                            ))}
+                                        </Pie>
+                                        <Tooltip />
+                                        <Legend />
+                                    </PieChart>
+                                </ResponsiveContainer>
                             </div>
                         </div>
                     )}
@@ -1217,16 +1186,41 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                     {stabilityNormalized.total_incidents > 0 && (
                         <div style={{ width: '800px', height: '600px', backgroundColor: '#ffffff' }}>
                             <div id="kpis-bar-chart-canvas" style={{ width: '100%', height: '100%' }}>
-                                <Bar data={barData} options={barOptions} />
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={barChartData}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="name" tick={{ fontSize: 16 }} />
+                                        <YAxis />
+                                        <Tooltip />
+                                        <Bar dataKey="value" name="Eventos">
+                                            {barChartData.map((entry, index) => (
+                                                <Cell key={`cell-${index}`} fill={entry.fill} stroke={entry.stroke} strokeWidth={2} />
+                                            ))}
+                                        </Bar>
+                                    </BarChart>
+                                </ResponsiveContainer>
                             </div>
                         </div>
                     )}
 
                     {/* Gráfica de barras temporal: Evolución por día */}
-                    {hasTimeDistribution && (
+                    {hasTimeDistribution && temporalBarChartData.length > 0 && (
                         <div style={{ width: '1200px', height: '600px', backgroundColor: '#ffffff' }}>
                             <div id="kpis-temporal-bar-chart-canvas" style={{ width: '100%', height: '100%' }}>
-                                <Bar data={temporalBarData} options={temporalBarOptions} />
+                                <ResponsiveContainer width="100%" height="100%">
+                                    <BarChart data={temporalBarChartData}>
+                                        <CartesianGrid strokeDasharray="3 3" />
+                                        <XAxis dataKey="name" />
+                                        <YAxis />
+                                        <Tooltip />
+                                        <BarLegend />
+                                        <Bar dataKey="Parque" stackId="a" fill={theme.palette.info.main} />
+                                        <Bar dataKey="Taller" stackId="a" fill={theme.palette.warning.main} />
+                                        <Bar dataKey="Emergencia" stackId="a" fill={theme.palette.error.main} />
+                                        <Bar dataKey="Incendio" stackId="a" fill={theme.palette.warning.dark} />
+                                        <Bar dataKey="Fuera Parque sin Rotativo" stackId="a" fill={theme.palette.success.main} />
+                                    </BarChart>
+                                </ResponsiveContainer>
                             </div>
                         </div>
                     )}

@@ -1,4 +1,4 @@
-import { VehicleWithStats } from '../types/vehicle';
+import type { VehicleWithStats } from '../types/vehicle';
 import { apiService } from './api';
 
 export type VehicleStatus = 'ACTIVE' | 'MAINTENANCE' | 'INACTIVE' | 'REPAIR';
@@ -27,7 +27,7 @@ export interface CreateVehicleDTO {
   organizationId: string;
 }
 
-export type UpdateVehicleDTO = Partial<CreateVehicleDTO>
+export type UpdateVehicleDTO = Partial<CreateVehicleDTO>;
 
 export interface VehicleFilters {
   search?: string;
@@ -58,13 +58,13 @@ export async function getVehicleById(id: string, _token: string) {
   return response.data;
 }
 
-export async function createVehicle(data: any, _token: string) {
+export async function createVehicle(data: CreateVehicleDTO, _token: string) {
   const response = await apiService.post('/api/vehicles', data);
   if (!response.success) throw new Error(response.message || 'Error al crear vehículo');
   return response.data;
 }
 
-export async function updateVehicle(id: string, data: any, _token: string) {
+export async function updateVehicle(id: string, data: UpdateVehicleDTO, _token: string) {
   const response = await apiService.put(`/api/vehicles/${id}`, data);
   if (!response.success) throw new Error(response.message || 'Error al actualizar vehículo');
   return response.data;

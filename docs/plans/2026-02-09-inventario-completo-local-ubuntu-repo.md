@@ -2,7 +2,7 @@
 
 **Fecha:** 2026-02-09  
 **Objetivo:** Una sola fuente de verdad de qué hay en cada sitio y qué flujos existen.  
-**Skills usadas:** find-skills (búsqueda de skills deploy/docker), brainstorming (análisis por secciones), dobacksoft-stabilsafe (convenciones repo).
+**Skills usadas:** find-skills (búsqueda de skills deploy/docker), brainstorming (análisis por secciones), dobacksoft (convenciones repo).
 
 ---
 
@@ -153,7 +153,7 @@ Skills encontradas (externas, opcionales):
 Para instalar una: `npx skills add <owner/repo@skill> -g -y`.  
 Más: https://skills.sh/
 
-En el repo ya tienes las skills **dobacksoft-stabilsafe**, **brainstorming** y **find-skills** en `.cursor/skills` y `.agents/skills`.
+En el repo ya tienes las skills **dobacksoft**, **brainstorming** y **find-skills** en `.cursor/skills` y `.agents/skills`.
 
 ---
 

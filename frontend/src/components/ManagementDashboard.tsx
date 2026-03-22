@@ -15,7 +15,7 @@ import React, { useMemo, useState } from 'react';
 import { MapContainer, Marker, Popup, TileLayer } from 'react-leaflet';
 import { useAuth } from '../contexts/AuthContext';
 import { useVehicleContext } from '../contexts/VehicleContext';
-import { useEventClusters } from '../hooks/useEventClusters';
+import { useEventClusters, ClusterEvent } from '../hooks/useEventClusters';
 import { useParks } from '../hooks/useParks';
 import { useVehicles } from '../hooks/useVehicles';
 import { authService } from '../services/auth';
@@ -54,21 +54,21 @@ export const ManagementDashboard: React.FC = () => {
     const { selectedVehicle, setSelectedVehicle } = useVehicleContext();
     const [tab, setTab] = useState(0);
     const [showForm, setShowForm] = useState(false);
-    const [editData, setEditData] = useState<any>(null);
+    const [editData, setEditData] = useState<Record<string, unknown> | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
     const [parkId, setParkId] = useState<string | undefined>(undefined);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });
-    const [selectedEvent, setSelectedEvent] = useState<any>(null);
+    const [selectedEvent, setSelectedEvent] = useState<ClusterEvent | null>(null);
 
-    const handleTabChange = (_: any, newValue: number) => setTab(newValue);
+    const handleTabChange = (_: React.SyntheticEvent, newValue: number) => setTab(newValue);
     const handleCreate = () => { setEditData(null); setShowForm(true); };
-    const handleEdit = (data: any) => { setEditData(data); setShowForm(true); };
+    const handleEdit = (data: Record<string, unknown>) => { setEditData(data); setShowForm(true); };
     const handleFormSubmit = () => { setShowForm(false); setEditData(null); setRefreshKey(k => k + 1); };
     const handleSnackbar = (message: string, severity: 'success' | 'error') => setSnackbar({ open: true, message, severity });
 
-    const handleDeletePark = async (park: any) => { try { await deletePark(park.id, token); setRefreshKey(k => k + 1); handleSnackbar('Parque eliminado', 'success'); } catch { handleSnackbar('Error al eliminar parque', 'error'); } };
-    const handleDeleteZone = async (zone: any) => { try { await deleteZone(zone.id, token); setRefreshKey(k => k + 1); handleSnackbar('Zona eliminada', 'success'); } catch { handleSnackbar('Error al eliminar zona', 'error'); } };
-    const handleDeleteVehicle = async (vehicle: any) => { try { await deleteVehicle(vehicle.id, token); setRefreshKey(k => k + 1); handleSnackbar('Vehículo eliminado', 'success'); } catch { handleSnackbar('Error al eliminar vehículo', 'error'); } };
+    const handleDeletePark = async (park: { id: string }) => { try { await deletePark(park.id, token); setRefreshKey(k => k + 1); handleSnackbar('Parque eliminado', 'success'); } catch { handleSnackbar('Error al eliminar parque', 'error'); } };
+    const handleDeleteZone = async (zone: { id: string }) => { try { await deleteZone(zone.id, token); setRefreshKey(k => k + 1); handleSnackbar('Zona eliminada', 'success'); } catch { handleSnackbar('Error al eliminar zona', 'error'); } };
+    const handleDeleteVehicle = async (vehicle: { id: string }) => { try { await deleteVehicle(vehicle.id, token); setRefreshKey(k => k + 1); handleSnackbar('Vehículo eliminado', 'success'); } catch { handleSnackbar('Error al eliminar vehículo', 'error'); } };
 
     const { parks } = useParks(token);
     const { data: vehiclesData } = useVehicles();
@@ -76,7 +76,7 @@ export const ManagementDashboard: React.FC = () => {
     const emptyParams = useMemo(() => ({}), []);
     const { clusters: eventos, loading: loadingEventos, error: errorEventos } = useEventClusters(emptyParams, token);
 
-    const _handleVehicleSelect = (vehicle: any) => {
+    const _handleVehicleSelect = (vehicle: ClusterEvent) => {
         setSelectedVehicle(vehicle);
     };
 

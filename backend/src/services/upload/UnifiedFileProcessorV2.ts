@@ -169,7 +169,14 @@ export class UnifiedFileProcessorV2 {
         );
         // #endregion
 
-        logger.info(`🚀 Iniciando procesamiento de ${archivos.length} archivos`);
+        const pipelineRunId = randomUUID();
+        logger.info('pipeline.ingest.start', {
+            pipelineRunId,
+            organizationId,
+            userId,
+            archivosCount: archivos.length,
+            ...(existingSessionId ? { trainingMergeSessionId: existingSessionId } : {})
+        });
 
         // ✅ MEJORA: Métricas de performance
         const metrics = {

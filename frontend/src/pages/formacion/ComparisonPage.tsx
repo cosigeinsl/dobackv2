@@ -233,9 +233,9 @@ export const ComparisonPage: React.FC = () => {
 
             setSession(sessionInfo);
             logger.info(`✅ Sesión ${side} cargada:`, sessionInfo);
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error(`❌ Error cargando sesión ${side}:`, err);
-            setError(`Error cargando sesión ${side}: ${err.message}`);
+            setError(`Error cargando sesión ${side}: ${err instanceof Error ? err.message : 'Error desconocido'}`);
             setSession(null);
         } finally {
             setLoading(false);
@@ -281,19 +281,19 @@ export const ComparisonPage: React.FC = () => {
             }
 
             const options = getOptions();
-            const safe = (value: any, fallback = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
+            const safe = (value: unknown, fallback = 'N/D') => (value === null || value === undefined || value === '' ? fallback : String(value));
 
-            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: any) => {
+            const buildSessionPayload = (label: 'A' | 'B', session: SessionInfo, timelineData: Record<string, unknown>) => {
                 const metrics = timelineData?.officialMetrics || {};
                 const timelinePoints = Array.isArray(timelineData?.timeline) ? timelineData.timeline : [];
                 const routePointsRaw = Array.isArray(timelineData?.ruta?.puntos) ? timelineData.ruta.puntos : [];
 
-                const validTimelinePoints = timelinePoints.filter((p: any) =>
+                const validTimelinePoints = timelinePoints.filter((p: Record<string, unknown>) =>
                     Number.isFinite(Number(p?.lat ?? p?.latitude)) && Number.isFinite(Number(p?.lon ?? p?.lng ?? p?.longitude))
                 );
 
                 const speedSamples = validTimelinePoints
-                    .map((p: any) => Number(p?.speedKmh ?? p?.speed))
+                    .map((p: Record<string, unknown>) => Number(p?.speedKmh ?? p?.speed))
                     .filter((v: number) => Number.isFinite(v) && v >= 0 && v < 260);
 
                 const startTime = timelinePoints[0]?.timestamp || session.date;
@@ -313,13 +313,13 @@ export const ComparisonPage: React.FC = () => {
                     return Math.floor((endMs - startMs) / 1000);
                 })();
 
-                const calculateDistanceKm = (rawPoints: any[]): number => {
+                const calculateDistanceKm = (rawPoints: Record<string, unknown>[]): number => {
                     const points = rawPoints
-                        .map((p: any) => ({
+                        .map((p: Record<string, unknown>) => ({
                             lat: Number(p?.lat ?? p?.latitude),
                             lon: Number(p?.lon ?? p?.lng ?? p?.longitude)
                         }))
-                        .filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+                        .filter((p: { lat: number; lon: number }) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
                     if (points.length < 2) return 0;
                     const toRad = (deg: number) => (deg * Math.PI) / 180;
                     let totalKm = 0;
@@ -340,20 +340,20 @@ export const ComparisonPage: React.FC = () => {
                 const distanceFromRoute = calculateDistanceKm(routePointsRaw);
                 const distanceFromTimeline = calculateDistanceKm(timelinePoints);
 
-                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: any) => ({
+                const stabilityEvents = (timelineData?.stabilityEvents || []).map((e: Record<string, unknown>) => ({
                     timestamp: e.timestamp,
                     type: String(e.type || e.tipo || 'N/D').split(',')[0]?.trim() || 'N/D',
                     severity: String(e.severity || e.severidad || 'leve').split(',')[0]?.trim() || 'leve',
                     si: Number(e.si ?? e.details?.si ?? 0)
                 }));
-                const speedViolations = (timelineData?.speedViolations || []).map((e: any) => ({
+                const speedViolations = (timelineData?.speedViolations || []).map((e: Record<string, unknown>) => ({
                     timestamp: e.timestamp,
                     speed: Number(e.speed ?? e.velocidad ?? 0),
                     limit: Number(e.speedLimit ?? e.limite ?? 0),
                     excess: Number(e.excess ?? ((e.speed ?? e.velocidad ?? 0) - (e.speedLimit ?? e.limite ?? 0))),
                     roadType: e.roadType || e.tipoVia || 'N/D'
                 }));
-                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: any) => ({
+                const geofenceEvents = (timelineData?.geofenceEvents || timelineData?.ruta?.eventosGeocerca || []).map((e: Record<string, unknown>) => ({
                     timestamp: e.timestamp,
                     action: e.type || 'N/D',
                     geofenceName: e.geofenceName || 'N/D'
@@ -422,10 +422,10 @@ export const ComparisonPage: React.FC = () => {
                         speedViolations: speedViolations.length
                     },
                     events: { stabilityEvents, speedViolations, geofenceEvents },
-                    routePoints: (routePointsRaw.length > 0 ? routePointsRaw : timelinePoints).map((p: any) => ({ lat: Number(p?.lat ?? p?.latitude), lng: Number(p?.lon ?? p?.lng ?? p?.longitude) })).filter((p: any) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
+                    routePoints: (routePointsRaw.length > 0 ? routePointsRaw : timelinePoints).map((p: Record<string, unknown>) => ({ lat: Number(p?.lat ?? p?.latitude), lng: Number(p?.lon ?? p?.lng ?? p?.longitude) })).filter((p: { lat: number; lng: number }) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
                     charts: {
                         speedSeries: speedSamples,
-                        siSeries: (timelineData?.siSeries || []).map((p: any) => Number(p?.si)).filter((v: number) => Number.isFinite(v)),
+                        siSeries: (timelineData?.siSeries || []).map((p: Record<string, unknown>) => Number(p?.si)).filter((v: number) => Number.isFinite(v)),
                         eventDistribution: {
                             stability: stabilityEvents.length,
                             speed: speedViolations.length,

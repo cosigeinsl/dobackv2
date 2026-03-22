@@ -1,11 +1,11 @@
 # Fase 2.1 — Mapa de consumidores: subida e ingesta
 
-**Referencia:** [PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md](../00-GENERAL/PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md) · Guía [2026-03-18-ejecucion-plan-auditoria-v3.md](2026-03-18-ejecucion-plan-auditoria-v3.md)  
+**Referencia:** [PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md](../00-GENERAL/PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md) · Guía [2026-03-18-ejecucion-plan-auditoria-v3.md](2026-03-18-ejecucion-plan-auditoria-v3.md)  
 **Objetivo:** una sola lectura de qué pantalla llama a qué ruta; base para subida **canónica**, deprecación y validación homogénea (3.3, 3.16 del plan).
 
 ---
 
-## Propuesta de flujo canónico (producto principal StabilSafe)
+## Propuesta de flujo canónico (producto principal DobackSoft)
 
 | Caso de uso | Ruta principal recomendada | Config central |
 |-------------|---------------------------|----------------|

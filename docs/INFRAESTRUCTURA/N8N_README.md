@@ -350,7 +350,7 @@ Con esta documentación tienes todo lo necesario para:
 
 ---
 
-**Creado para DobackSoft - StabilSafe V3**
+**Creado para DobackSoft V3**
 **Versión: 1.0**
 **Última actualización: 15 enero 2025**
 

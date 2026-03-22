@@ -7,6 +7,7 @@ Instrucciones para agentes que crean o modifican documentación en DobackSoft. V
 ## SSOT (Single Source of Truth) y entregas por mes
 
 - **Estado real del sistema:** se mantiene en `docs/00-GENERAL/` (p. ej. `SSOT-ESTADO-REAL-SISTEMA.md`, `MES6-CIERRE-SISTEMA.md`). Al cerrar una fase o mes, actualizar el documento de cierre correspondiente en lugar de dispersar estado en muchos archivos.
+- **Stack frontend (React, Zustand, React Query, Tailwind):** `docs/FRONTEND/ARCHITECTURE.md` — actualizar ahí si cambia el estado global o el build.
 - **Entregas por mes:** cada mes tiene (cuando aplica):
   - Un documento de **entrega** (qué se implementó): p. ej. `MES6-ENTREGA.md`.
   - Un documento de **cierre** (qué funciona, qué está oculto, qué falta): p. ej. `MES6-CIERRE-SISTEMA.md`.

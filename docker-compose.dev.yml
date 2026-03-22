@@ -1,6 +1,6 @@
 # DobackSoft - DEV
 # Solo Redis y Valhalla (map-matching). BBDD en local.
-# Backend y frontend se ejecutan en Windows (iniciar.ps1)
+# Backend y frontend en el host: iniciar.ps1 (Windows) o ./iniciar.sh (Mac/Linux)
 #
 # Uso (PowerShell, desde raíz):
 #   docker compose -f docker-compose.dev.yml up -d              # solo Redis

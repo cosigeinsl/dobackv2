@@ -1,6 +1,6 @@
 import fs from 'fs';
 import path from 'path';
-import * as XLSX from 'xlsx';
+import ExcelJS from 'exceljs';
 import { createLogger } from '../../backend/dist/src/utils/logger.js';
 
 /**
@@ -913,9 +913,35 @@ function formatDateTimeSortable(date: Date): string {
     return `${part('year')}-${part('month')}-${part('day')} ${part('hour')}:${part('minute')}:${part('second')}`;
 }
 
-function applyAutoFilter(sheet: XLSX.WorkSheet): void {
-    if (sheet['!ref']) {
-        sheet['!autofilter'] = { ref: sheet['!ref'] };
+function addSheetFromRows(
+    workbook: ExcelJS.Workbook,
+    sheetName: string,
+    rows: Record<string, string | number | boolean | ''>[]
+): void {
+    const name = sheetName.substring(0, 31);
+    const sheet = workbook.addWorksheet(name);
+    if (rows.length === 0) {
+        sheet.addRow(['Sin datos']);
+        return;
+    }
+    const keys = Object.keys(rows[0]);
+    sheet.addRow(keys);
+    sheet.getRow(1).font = { bold: true };
+    for (const row of rows) {
+        sheet.addRow(
+            keys.map((k) => {
+                const v = row[k];
+                if (v === null || v === undefined) return '';
+                return v;
+            })
+        );
+    }
+    const lastCol = keys.length;
+    if (lastCol > 0) {
+        sheet.autoFilter = {
+            from: { row: 1, column: 1 },
+            to: { row: 1, column: lastCol }
+        };
     }
 }
 
@@ -1867,14 +1893,14 @@ function buildGeofenceStatsAndSegments(records: CombinedRecord[]): {
     };
 }
 
-function exportExcel(
+async function exportExcel(
     outputPath: string,
     records: CombinedRecord[],
     summary: SummaryMetrics[],
     geofences: GeofenceStats[],
     segments: SegmentSummary[]
-): string {
-    const workbook = XLSX.utils.book_new();
+): Promise<string> {
+    const workbook = new ExcelJS.Workbook();
 
     const summaryRows = summary.map((entry) => ({
         clave: entry.key,
@@ -1885,9 +1911,7 @@ function exportExcel(
         distanciaKm: Number(entry.distanceKm.toFixed(3)),
         geocercas: Array.from(entry.geofences).join(', ') || '-'
     }));
-    const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
-    applyAutoFilter(summarySheet);
-    XLSX.utils.book_append_sheet(workbook, summarySheet, 'Resumen');
+    addSheetFromRows(workbook, 'Resumen', summaryRows);
 
     const detailRows = records.map((record) => ({
         timestamp: formatDateTimeSortable(record.timestamp),
@@ -1911,9 +1935,7 @@ function exportExcel(
         claveRecomendada: record.recommendedKey,
         duracionSegundos: Math.round(record.durationSec)
     }));
-    const detailSheet = XLSX.utils.json_to_sheet(detailRows);
-    applyAutoFilter(detailSheet);
-    XLSX.utils.book_append_sheet(workbook, detailSheet, 'Detalle');
+    addSheetFromRows(workbook, 'Detalle', detailRows);
 
     const geofenceRows = geofences.map((geofence) => ({
         geocerca: geofence.name,
@@ -1926,9 +1948,7 @@ function exportExcel(
             .map(([key, count]) => `${key}: ${count}`)
             .join(', ')
     }));
-    const geofenceSheet = XLSX.utils.json_to_sheet(geofenceRows);
-    applyAutoFilter(geofenceSheet);
-    XLSX.utils.book_append_sheet(workbook, geofenceSheet, 'Geocercas');
+    addSheetFromRows(workbook, 'Geocercas', geofenceRows);
 
     const segmentRows = segments.map((segment) => ({
         clave: segment.key,
@@ -1942,12 +1962,10 @@ function exportExcel(
         distanciaKm: Number(segment.distanceKm.toFixed(3)),
         muestras: segment.sampleCount
     }));
-    const segmentSheet = XLSX.utils.json_to_sheet(segmentRows);
-    applyAutoFilter(segmentSheet);
-    XLSX.utils.book_append_sheet(workbook, segmentSheet, 'Segmentos');
+    addSheetFromRows(workbook, 'Segmentos', segmentRows);
 
     ensureDirectory(path.dirname(outputPath));
-    XLSX.writeFile(workbook, outputPath);
+    await workbook.xlsx.writeFile(outputPath);
     return outputPath;
 }
 
@@ -3133,7 +3151,7 @@ function buildGpsIntervals(records: GpsRecord[]): GpsInterval[] {
     return intervals;
 }
 
-function processVehicleDirectory(vehicleDirName: string): VehicleReportPayload | null {
+async function processVehicleDirectory(vehicleDirName: string): Promise<VehicleReportPayload | null> {
     const vehicleRoot = path.join(CMADRID_ROOT, vehicleDirName);
     const rotativoDir = path.join(vehicleRoot, 'ROTATIVO');
     const gpsDir = path.join(vehicleRoot, 'GPS');
@@ -3216,7 +3234,7 @@ function processVehicleDirectory(vehicleDirName: string): VehicleReportPayload |
     const vehicleOutputDir = path.join(OUTPUT_DIR, vehicleId);
     ensureDirectory(vehicleOutputDir);
 
-    const excelPath = exportExcel(
+    const excelPath = await exportExcel(
         path.join(vehicleOutputDir, `reporte_geocercas_rotativo_gps_${vehicleId}.xlsx`),
         combinedRecords,
         summaryArray,
@@ -3280,7 +3298,7 @@ async function main(): Promise<void> {
 
     for (const dirName of vehicleDirs) {
         try {
-            const report = processVehicleDirectory(dirName);
+            const report = await processVehicleDirectory(dirName);
             if (report) {
                 reports.push(report);
             }

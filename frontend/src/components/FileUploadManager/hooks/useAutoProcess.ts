@@ -10,6 +10,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FEATURE_FLAGS } from '../../../config/features';
 import { apiService } from '../../../services/api';
+import { tokenStore } from '../../../services/tokenStore';
 import { logger } from '../../../utils/logger';
 
 export function useAutoProcess() {
@@ -60,8 +61,11 @@ export function useAutoProcess() {
 
             setProgress(10);
 
+            const organizationId =
+                tokenStore.getCurrentUser()?.organizationId || localStorage.getItem('organizationId') || undefined;
             const response = await apiService.post('/api/upload/process-all-cmadrid', {
-                config: uploadConfig
+                config: uploadConfig,
+                ...(organizationId ? { organizationId: String(organizationId) } : {})
             });
 
             if (response.success && (response.data as any)?.reportId) {

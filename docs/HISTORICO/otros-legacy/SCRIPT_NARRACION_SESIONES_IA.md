@@ -18,7 +18,7 @@ Y lo mejor: **genera PDFs completos** de un día o incluso de todo un mes con un
 
 ## 📣 VERSIÓN DETALLADA (2 minutos)
 
-"Hola, déjame mostrarte una de las funcionalidades más potentes de StabilSafe: **la página de Sesiones y Recorridos**.
+"Hola, déjame mostrarte una de las funcionalidades más potentes de DobackSoft: **la página de Sesiones y Recorridos**.
 
 ### El Reproductor Temporal
 

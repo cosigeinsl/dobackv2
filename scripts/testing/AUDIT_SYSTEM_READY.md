@@ -1,10 +1,10 @@
-# 🎉 Sistema de Auditoría StabilSafe V3 - LISTO
+# 🎉 Sistema de Auditoría DobackSoft V3 - LISTO
 
 ## ✅ Estado: IMPLEMENTADO Y OPERATIVO
 
 **Fecha de implementación:** 2025-10-21  
 **Versión:** 1.0.0  
-**Conformidad:** StabilSafe V2 + Mejoras QA
+**Conformidad:** DobackSoft V2 + Mejoras QA
 
 ---
 
@@ -67,7 +67,7 @@
 - **Playwright Automatizado:**
   - Login funcional
   - Carga de dashboard
-  - **Detección de scroll en contenedor principal** (Regla StabilSafe V2)
+  - **Detección de scroll en contenedor principal** (Regla DobackSoft V2)
   - Carga de todas las pestañas
   - Validación de filtros globales
   - Verificación de botones de exportación PDF
@@ -147,7 +147,7 @@ scripts/testing/results/[timestamp]/
 
 ```
 ========================================
-  AUDITORÍA DASHBOARD STABILSAFE V3
+  AUDITORÍA DASHBOARD DOBACKSOFT V3
 ========================================
 
 📋 Cargando configuración...
@@ -215,7 +215,7 @@ scripts/testing/results/[timestamp]/
 
 ---
 
-## 🔒 Conformidad StabilSafe V2
+## 🔒 Conformidad DobackSoft V2
 
 | Requisito | Cumplimiento | Método de Validación |
 |-----------|--------------|---------------------|
@@ -277,13 +277,13 @@ Durante el desarrollo, se probaron:
 - **Documentación completa:** `scripts/testing/README.md`
 - **Checklist manual:** `scripts/testing/dashboard-ui-checklist.md`
 - **Guía de aceptación:** `docs/00-GENERAL/GUIA_PRUEBAS_ACEPTACION.md`
-- **Reglas StabilSafe V2:** `docs/HISTORICO/versiones-anteriores/`
+- **Reglas DobackSoft V2:** `docs/HISTORICO/versiones-anteriores/`
 
 ---
 
 ## 🏆 Créditos
 
-- **Plan Original:** Plan de Auditoría StabilSafe V3
+- **Plan Original:** Plan de Auditoría DobackSoft V3
 - **Mejoras ChatGPT:** Configuración JSON + Playwright
 - **Implementación:** Cursor AI + Equipo DobackSoft
 - **QA Review:** Validación completa de conformidad
@@ -297,7 +297,7 @@ Durante el desarrollo, se probaron:
 - Todos los archivos creados ✅
 - Todos los directorios preparados ✅
 - Documentación completa ✅
-- Conformidad StabilSafe V2 ✅
+- Conformidad DobackSoft V2 ✅
 - Mejoras QA incorporadas ✅
 
 **El sistema de auditoría está listo para su uso inmediato.**
@@ -314,7 +314,7 @@ Durante el desarrollo, se probaron:
 
 **Fecha de implementación:** 2025-10-21  
 **Versión:** 1.0.0  
-**Conformidad:** StabilSafe V2 + Mejoras QA
+**Conformidad:** DobackSoft V2 + Mejoras QA
 
 ---
 
@@ -377,7 +377,7 @@ Durante el desarrollo, se probaron:
 - **Playwright Automatizado:**
   - Login funcional
   - Carga de dashboard
-  - **Detección de scroll en contenedor principal** (Regla StabilSafe V2)
+  - **Detección de scroll en contenedor principal** (Regla DobackSoft V2)
   - Carga de todas las pestañas
   - Validación de filtros globales
   - Verificación de botones de exportación PDF
@@ -457,7 +457,7 @@ scripts/testing/results/[timestamp]/
 
 ```
 ========================================
-  AUDITORÍA DASHBOARD STABILSAFE V3
+  AUDITORÍA DASHBOARD DOBACKSOFT V3
 ========================================
 
 📋 Cargando configuración...
@@ -525,7 +525,7 @@ scripts/testing/results/[timestamp]/
 
 ---
 
-## 🔒 Conformidad StabilSafe V2
+## 🔒 Conformidad DobackSoft V2
 
 | Requisito | Cumplimiento | Método de Validación |
 |-----------|--------------|---------------------|
@@ -587,13 +587,13 @@ Durante el desarrollo, se probaron:
 - **Documentación completa:** `scripts/testing/README.md`
 - **Checklist manual:** `scripts/testing/dashboard-ui-checklist.md`
 - **Guía de aceptación:** `docs/00-GENERAL/GUIA_PRUEBAS_ACEPTACION.md`
-- **Reglas StabilSafe V2:** `docs/HISTORICO/versiones-anteriores/`
+- **Reglas DobackSoft V2:** `docs/HISTORICO/versiones-anteriores/`
 
 ---
 
 ## 🏆 Créditos
 
-- **Plan Original:** Plan de Auditoría StabilSafe V3
+- **Plan Original:** Plan de Auditoría DobackSoft V3
 - **Mejoras ChatGPT:** Configuración JSON + Playwright
 - **Implementación:** Cursor AI + Equipo DobackSoft
 - **QA Review:** Validación completa de conformidad
@@ -607,7 +607,7 @@ Durante el desarrollo, se probaron:
 - Todos los archivos creados ✅
 - Todos los directorios preparados ✅
 - Documentación completa ✅
-- Conformidad StabilSafe V2 ✅
+- Conformidad DobackSoft V2 ✅
 - Mejoras QA incorporadas ✅
 
 **El sistema de auditoría está listo para su uso inmediato.**

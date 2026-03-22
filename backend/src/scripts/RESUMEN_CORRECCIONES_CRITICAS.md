@@ -88,7 +88,7 @@ const tiempoFueraParque = tiemposClaves.clave2_segundos +
 - **No coincide con ningún cálculo**
 
 **Análisis:**
-- Según MANDAMIENTOS_STABILSAFE.md:
+- Según MANDAMIENTOS_DOBACKSOFT.md:
   - Estado "0" = OFF
   - Estado "1" = ON
 - El código actual cuenta estado "1" como ON (correcto según mandamientos)

@@ -1,8 +1,8 @@
-# Estrategia Python como subsistema — StabilSafe V3 (decisión formal)
+# Estrategia Python como subsistema — DobackSoft V3 (decisión formal)
 
 **Versión:** 1.0  
 **Estado:** decisión cerrada para Fase 0; criterios de hecho verificables.  
-**Contexto:** [PLAN-AUDITORIA §3.5](PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md), [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md).
+**Contexto:** [PLAN-AUDITORIA §3.5](PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md), [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md).
 
 ---
 
@@ -61,7 +61,7 @@
 
 - [ ] En **Docker producción** (imagen construida desde `Dockerfile.prod`), ejecutar flujo que invoque al menos **una** decodificación CAN y **una** agrupación de sesiones con datos de prueba, sin error.
 - [ ] Si algún path sigue roto, **deshabilitar en UI** con mensaje claro o corregir path en el mismo sprint.
-- [ ] Documentar en [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md) cualquier cambio de ruta.
+- [ ] Documentar en [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md) cualquier cambio de ruta.
 
 ---
 

@@ -5,7 +5,7 @@
 
 ## 🎯 Objetivo del Proyecto
 
-Completar y estabilizar **DobackSoft V3 (StabilSafe)** para presentación al cliente corporativo **a mediados de noviembre de 2025**, asegurando una interfaz profesional y un funcionamiento robusto.
+Completar y estabilizar **DobackSoft V3 (DobackSoft)** para presentación al cliente corporativo **a mediados de noviembre de 2025**, asegurando una interfaz profesional y un funcionamiento robusto.
 
 ---
 

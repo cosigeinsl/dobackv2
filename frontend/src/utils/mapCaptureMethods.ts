@@ -46,8 +46,9 @@ export async function captureMethod1_BackendStaticAPI(
         }
 
         throw new Error('Backend no retornó imagen');
-    } catch (error: any) {
-        logger.warn('❌ Método 1 falló: Backend Static API', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 1 falló: Backend Static API', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -120,30 +121,33 @@ export async function captureMethod2_DomToImage(
                     transformOrigin: 'top left',
                     overflow: 'hidden'
                 },
-                filter: (node: any) => {
-                    // Filtrar elementos problemáticos
-                    if (node.tagName === 'IFRAME') return false;
-                    if (node.classList?.contains('leaflet-control')) return false;
-                    if (node.classList?.contains('leaflet-popup')) return false;
-                    if (node.classList?.contains('leaflet-tooltip')) return false;
+                filter: (node: Node) => {
+                    if (node instanceof HTMLElement) {
+                        if (node.tagName === 'IFRAME') return false;
+                        if (node.classList.contains('leaflet-control')) return false;
+                        if (node.classList.contains('leaflet-popup')) return false;
+                        if (node.classList.contains('leaflet-tooltip')) return false;
+                    }
                     return true;
                 },
-                bgcolor: '#ffffff' // Fondo blanco en lugar de gris
+                bgcolor: '#ffffff'
             });
         } catch (e) {
-            logger.warn('dom-to-image toPng falló, intentando toSvg', { e });
-            // Método 2: toSvg y luego convertir
+            const err = e as Error;
+            logger.warn('dom-to-image toPng falló, intentando toSvg', { e: err.message });
             try {
                 const svgDataUrl = await domtoimage.toSvg(targetElement, {
                     quality: 1.0,
                     width: mapWidth,
                     height: mapHeight,
                     bgcolor: '#ffffff',
-                    filter: (node: any) => {
-                        if (node.tagName === 'IFRAME') return false;
-                        if (node.classList?.contains('leaflet-control')) return false;
-                        if (node.classList?.contains('leaflet-popup')) return false;
-                        if (node.classList?.contains('leaflet-tooltip')) return false;
+                    filter: (node: Node) => {
+                        if (node instanceof HTMLElement) {
+                            if (node.tagName === 'IFRAME') return false;
+                            if (node.classList.contains('leaflet-control')) return false;
+                            if (node.classList.contains('leaflet-popup')) return false;
+                            if (node.classList.contains('leaflet-tooltip')) return false;
+                        }
                         return true;
                     }
                 });
@@ -170,8 +174,9 @@ export async function captureMethod2_DomToImage(
                     };
                     img.onerror = reject;
                 });
-            } catch (e2) {
-                throw new Error(`dom-to-image falló: ${e2}`);
+            } catch (e2: unknown) {
+                const err2 = e2 as Error;
+                throw new Error(`dom-to-image falló: ${err2.message}`);
             }
         }
 
@@ -222,8 +227,9 @@ export async function captureMethod2_DomToImage(
         }
 
         throw new Error('dom-to-image no generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 2 falló: dom-to-image', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 2 falló: dom-to-image', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -361,8 +367,9 @@ export async function captureMethod3_TileBased(
             imageSize: canvas.toDataURL('image/png').length
         });
         return canvas.toDataURL('image/png');
-    } catch (error: any) {
-        logger.warn('❌ Método 3 falló: Tile-Based Capture', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 3 falló: Tile-Based Capture', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -400,10 +407,8 @@ export async function captureMethod4_SimplifiedPoints(
             backgroundColor: '#ffffff',
             logging: false,
             onclone: (clonedDoc) => {
-                // En el clon, convertir Polylines a CircleMarkers visualmente
                 const svgPaths = clonedDoc.querySelectorAll('svg.leaflet-zoom-animated path');
-                svgPaths.forEach((path: any) => {
-                    // Ocultar el path original
+                svgPaths.forEach((path) => {
                     path.style.display = 'none';
                 });
             }
@@ -418,8 +423,9 @@ export async function captureMethod4_SimplifiedPoints(
         }
 
         throw new Error('No se generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 4 falló: Simplified Points', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 4 falló: Simplified Points', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -483,8 +489,9 @@ export async function captureMethod5_BackendPuppeteer(
             };
             reader.readAsDataURL(response.data);
         });
-    } catch (error: any) {
-        logger.warn('❌ Método 5 falló: Backend Puppeteer', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 5 falló: Backend Puppeteer', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -541,8 +548,9 @@ export async function captureMethod6_Html2CanvasOptimized(
         }
 
         throw new Error('No se generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 5 falló: html2canvas Optimized', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.warn('❌ Método 5 falló: html2canvas Optimized', { error: err?.message || String(error) });
         return null;
     }
 }
@@ -631,8 +639,9 @@ export async function captureWithAllMethods(
         }
         
         throw new Error('dom-to-image no generó imagen válida');
-    } catch (error: any) {
-        logger.error('❌ Error capturando con dom-to-image', { error: error?.message || error });
+    } catch (error: unknown) {
+        const err = error as Error;
+        logger.error('❌ Error capturando con dom-to-image', { error: err?.message || String(error) });
         return null;
     }
 }

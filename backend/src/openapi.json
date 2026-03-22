@@ -1,7 +1,7 @@
 {
   "openapi": "3.0.3",
   "info": {
-    "title": "DobackSoft StabilSafe V3 API",
+    "title": "DobackSoft V3 API",
     "description": "API del sistema de análisis de estabilidad vehicular. Autenticación por cookie (JWT) o Bearer. Para probar desde Swagger: 1) POST /api/auth/login con email y password; 2) Copiar data.access_token de la respuesta; 3) Pulsar 'Authorize' arriba e introducir solo ese valor (Swagger añade 'Bearer ' automáticamente).",
     "version": "3.0.0"
   },
@@ -19,19 +19,74 @@
   "security": [{ "bearerAuth": [] }],
   "paths": {
     "/health": {
-      "get": { "summary": "Health check", "tags": ["Sistema"], "security": [], "responses": { "200": { "description": "OK" } } }
+      "get": {
+        "summary": "Health check",
+        "tags": ["Sistema"],
+        "security": [],
+        "responses": {
+          "200": { "description": "healthy o degraded" },
+          "503": { "description": "unhealthy (p. ej. BD caída)" }
+        }
+      }
     },
     "/api/health": {
-      "get": { "summary": "Health check (alias)", "tags": ["Sistema"], "security": [], "responses": { "200": { "description": "OK" } } }
+      "get": {
+        "summary": "Health check (alias)",
+        "tags": ["Sistema"],
+        "security": [],
+        "responses": {
+          "200": { "description": "healthy o degraded" },
+          "503": { "description": "unhealthy" }
+        }
+      }
+    },
+    "/api/csrf-token": {
+      "get": {
+        "summary": "Token CSRF (si ENABLE_CSRF=true)",
+        "tags": ["Sistema"],
+        "security": [],
+        "responses": { "200": { "description": "{ csrfToken, enabled }" } }
+      }
     },
     "/api/auth/login": {
       "post": { "summary": "Login", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email", "example": "admin@demo.com" }, "password": { "type": "string", "format": "password", "example": "demo123" } } } } } }, "responses": { "200": { "description": "OK (data.access_token para usar en Authorize)" }, "401": { "description": "Credenciales inválidas" }, "429": { "description": "Demasiados intentos" } } }
     },
     "/api/auth/register": {
-      "post": { "summary": "Registro de usuario", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["email", "password"], "properties": { "email": { "type": "string", "format": "email" }, "password": { "type": "string", "minLength": 6 }, "username": { "type": "string" }, "firstName": { "type": "string" }, "lastName": { "type": "string" }, "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "VIEWER"] } } } } } }, "responses": { "201": { "description": "Creado" }, "400": { "description": "Validación (email ya registrado, contraseña corta, etc.)" }, "429": { "description": "Demasiados intentos" } } }
+      "post": {
+        "summary": "Registro de usuario",
+        "tags": ["Auth"],
+        "security": [],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "required": ["email", "password"],
+                "properties": {
+                  "email": { "type": "string", "format": "email" },
+                  "password": { "type": "string", "minLength": 6 },
+                  "username": { "type": "string" },
+                  "firstName": { "type": "string" },
+                  "lastName": { "type": "string" },
+                  "role": { "type": "string", "enum": ["ADMIN", "MANAGER", "VIEWER"] }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Creado" },
+          "400": { "description": "Validación" },
+          "403": { "description": "Registro deshabilitado (prod sin ALLOW_PUBLIC_REGISTER o registro off)" },
+          "429": { "description": "Demasiados intentos" }
+        }
+      }
     },
     "/api/auth/refresh-token": {
-      "post": { "summary": "Refresco de token (único endpoint; no existe /api/auth/refresh)", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["refresh_token"], "properties": { "refresh_token": { "type": "string", "description": "data.refresh_token del login" } } } } } }, "responses": { "200": { "description": "OK (data.access_token)" }, "401": { "description": "Token de refresco inválido o expirado" } } }
+      "post": { "summary": "Refresco de token", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["refresh_token"], "properties": { "refresh_token": { "type": "string", "description": "data.refresh_token del login" } } } } } }, "responses": { "200": { "description": "OK (data.access_token)" }, "401": { "description": "Token inválido o expirado" } } }
+    },
+    "/api/auth/refresh": {
+      "post": { "summary": "Refresco de token (alias de refresh-token)", "tags": ["Auth"], "security": [], "requestBody": { "content": { "application/json": { "schema": { "type": "object", "required": ["refresh_token"], "properties": { "refresh_token": { "type": "string" } } } } } }, "responses": { "200": { "description": "OK" }, "401": { "description": "No autorizado" } } }
     },
     "/api/dashboard/vehicles": {
       "get": { "summary": "Vehículos del dashboard", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
@@ -77,7 +132,26 @@
       "get": { "summary": "Estado de ingesta", "tags": ["Ingesta"], "responses": { "200": { "description": "OK" } } }
     },
     "/api/upload-unified/unified": {
-      "post": { "summary": "Subida unificada", "tags": ["Upload"], "responses": { "200": { "description": "OK" } } }
+      "post": {
+        "summary": "Subida unificada (multipart)",
+        "tags": ["Upload"],
+        "requestBody": { "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "files": { "type": "array", "items": { "type": "string", "format": "binary" } } } } } } },
+        "responses": { "200": { "description": "OK" }, "400": { "description": "Validación / límite tamaño" } }
+      }
+    },
+    "/api/mass-upload": {
+      "post": {
+        "summary": "Subida masiva de archivos de sesión",
+        "tags": ["Upload"],
+        "responses": { "200": { "description": "Procesamiento aceptado" }, "400": { "description": "Error de archivo" } }
+      }
+    },
+    "/api/sesion/upload": {
+      "post": {
+        "summary": "Subida de sesión (estabilidad/CAN/GPS/rotativo)",
+        "tags": ["Upload"],
+        "responses": { "200": { "description": "OK" }, "400": { "description": "Validación" } }
+      }
     },
     "/api/geofences": {
       "get": { "summary": "Geocercas", "tags": ["Geocercas"], "responses": { "200": { "description": "OK" } } }
@@ -102,7 +176,8 @@
       "get": { "summary": "Sesiones telemetría v2", "tags": ["Telemetría"], "responses": { "200": { "description": "OK" } } }
     },
     "/api/users": {
-      "get": { "summary": "Usuarios", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } }
+      "get": { "summary": "Listar usuarios (ámbito org / ADMIN)", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" }, "401": { "description": "No autenticado" } } },
+      "post": { "summary": "Crear usuario (ADMIN)", "tags": ["Usuarios"], "responses": { "201": { "description": "Creado" }, "403": { "description": "Sin permiso" } } }
     },
     "/api/stability-events": {
       "get": { "summary": "Eventos de estabilidad (críticos)", "tags": ["Estabilidad"], "responses": { "200": { "description": "OK" } } }
@@ -221,7 +296,8 @@
       "get": { "summary": "Resumen análisis de rutas", "tags": ["Reportes"], "responses": { "200": { "description": "OK" } } }
     },
     "/api/organizations": {
-      "get": { "summary": "Organizaciones", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+      "get": { "summary": "Listar organizaciones", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } },
+      "post": { "summary": "Crear organización (ADMIN)", "tags": ["Administración"], "responses": { "201": { "description": "Creada" }, "403": { "description": "Sin permiso" } } }
     },
     "/api/panel/kpis": {
       "get": { "summary": "KPIs del panel", "tags": ["Dashboard"], "responses": { "200": { "description": "OK" } } }
@@ -242,7 +318,8 @@
       "get": { "summary": "Casos de estudio", "tags": ["Formación"], "responses": { "200": { "description": "OK" } } }
     },
     "/api/knowledge": {
-      "get": { "summary": "Base de conocimiento", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+      "get": { "summary": "Listar documentos PDF (Base de conocimiento)", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } },
+      "post": { "summary": "Subir PDF", "tags": ["Administración"], "requestBody": { "content": { "multipart/form-data": { "schema": { "type": "object", "properties": { "file": { "type": "string", "format": "binary" } } } } } }, "responses": { "201": { "description": "Subido" }, "400": { "description": "Solo PDF / límite 20MB" } } }
     }
   }
 }

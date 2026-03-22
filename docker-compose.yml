@@ -86,6 +86,9 @@ services:
 
       VALHALLA_URL: http://valhalla:8002
       ENABLE_VALHALLA_MAP_MATCHING: ${ENABLE_VALHALLA_MAP_MATCHING:-true}
+      # Seguridad: registro público y /api/debug desactivados salvo .env explícito
+      ALLOW_PUBLIC_REGISTER: ${ALLOW_PUBLIC_REGISTER:-false}
+      ENABLE_DEBUG_API: ${ENABLE_DEBUG_API:-false}
     env_file:
       - .env
     depends_on:

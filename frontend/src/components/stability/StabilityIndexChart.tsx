@@ -4,41 +4,36 @@
  * Muestra la evolución del SI a lo largo del tiempo de la sesión
  */
 
+import Box from '@mui/material/Box';
+import Typography from '@mui/material/Typography';
 import React, { useMemo } from 'react';
 import {
-    Chart as ChartJS,
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
-    Tooltip,
+    CartesianGrid,
     Legend,
-    ChartOptions
-} from 'chart.js';
-import { Line } from 'react-chartjs-2';
-import { StabilityDataPoint } from '../../types/stability';
-
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
+    Line,
+    LineChart,
+    ReferenceLine,
+    ResponsiveContainer,
     Tooltip,
-    Legend
-);
+    XAxis,
+    YAxis
+} from 'recharts';
+import { StabilityDataPoint } from '../../types/stability';
 
 interface StabilityIndexChartProps {
     data: StabilityDataPoint[];
     height?: number;
 }
 
+const CHART_COLORS = {
+    si: '#dc2626',
+    sif: '#ff8c00'
+};
+
 export const StabilityIndexChart: React.FC<StabilityIndexChartProps> = ({
     data,
     height = 300
 }) => {
-    // Down-sampling para mejorar rendimiento
     const downsampledData = useMemo(() => {
         const MAX_POINTS = 2000;
         if (data.length <= MAX_POINTS) return data;
@@ -47,112 +42,75 @@ export const StabilityIndexChart: React.FC<StabilityIndexChartProps> = ({
     }, [data]);
 
     const chartData = useMemo(() => {
-        const labels = downsampledData.map(point =>
-            new Date(point.timestamp).toLocaleTimeString('es-ES', {
+        return downsampledData.map(point => ({
+            timestamp: new Date(point.timestamp).toLocaleTimeString('es-ES', {
                 hour: '2-digit',
                 minute: '2-digit',
                 second: '2-digit'
-            })
-        );
-
-        return {
-            labels,
-            datasets: [
-                {
-                    label: 'Índice de Estabilidad (SI)',
-                    data: downsampledData.map(point => point.si),
-                    borderColor: 'rgb(220, 38, 38)',
-                    backgroundColor: 'rgba(220, 38, 38, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    tension: 0.4,
-                    fill: true
-                },
-                {
-                    label: 'SIF (Índice de Estabilidad Frontal)',
-                    data: downsampledData.map(point => point.sif ?? null),
-                    borderColor: 'rgb(255, 140, 0)',
-                    backgroundColor: 'rgba(255, 140, 0, 0.1)',
-                    borderWidth: 2,
-                    pointRadius: 0,
-                    pointHoverRadius: 4,
-                    tension: 0.4,
-                    fill: false,
-                    hidden: true // Oculto por defecto
-                }
-            ]
-        };
+            }),
+            si: point.si,
+            sif: point.sif ?? null
+        }));
     }, [downsampledData]);
-
-    const options: ChartOptions<'line'> = useMemo(() => ({
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: {
-                position: 'top' as const,
-                display: true
-            },
-            title: {
-                display: true,
-                text: 'Índice de Estabilidad vs Tiempo',
-                font: {
-                    size: 16,
-                    weight: 'bold'
-                }
-            },
-            tooltip: {
-                mode: 'index',
-                intersect: false,
-                callbacks: {
-                    label: (context) => {
-                        const value = context.parsed.y;
-                        if (value === null || value === undefined) return '';
-                        return `${context.dataset.label}: ${(value * 100).toFixed(1)}%`;
-                    }
-                }
-            }
-        },
-        scales: {
-            x: {
-                title: {
-                    display: true,
-                    text: 'Tiempo'
-                },
-                ticks: {
-                    maxRotation: 45,
-                    minRotation: 45
-                }
-            },
-            y: {
-                title: {
-                    display: true,
-                    text: 'Índice de Estabilidad (0-1)'
-                },
-                min: 0,
-                max: 1,
-                ticks: {
-                    callback: (value) => `${(Number(value) * 100).toFixed(0)}%`
-                }
-            }
-        },
-        interaction: {
-            mode: 'index',
-            intersect: false
-        }
-    }), []);
 
     if (!data || data.length === 0) {
         return (
-            <div style={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                <p>No hay datos disponibles</p>
-            </div>
+            <Box sx={{ height, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                <Typography color="text.secondary">No hay datos disponibles</Typography>
+            </Box>
         );
     }
 
     return (
-        <div style={{ height, position: 'relative' }}>
-            <Line data={chartData} options={options} />
-        </div>
+        <Box sx={{ height, width: '100%', position: 'relative' }}>
+            <Typography variant="h6" sx={{ textAlign: 'center', mb: 1 }}>
+                Índice de Estabilidad vs Tiempo
+            </Typography>
+            <ResponsiveContainer width="100%" height={height - 40}>
+                <LineChart
+                    data={chartData}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 5 }}
+                >
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis
+                        dataKey="timestamp"
+                        tick={{ fontSize: 10, maxRotation: 45, minRotation: 45 }}
+                    />
+                    <YAxis
+                        domain={[0, 1]}
+                        tickFormatter={(value) => `${(value * 100).toFixed(0)}%`}
+                        label={{ value: 'Índice de Estabilidad (0-1)', angle: -90, position: 'insideLeft' }}
+                    />
+                    <Tooltip
+                        formatter={(value: number) => [`${(value * 100).toFixed(1)}%`]}
+                        labelFormatter={(label) => `Tiempo: ${label}`}
+                    />
+                    <Legend />
+                    <ReferenceLine y={0.2} stroke="#ff0000" strokeDasharray="3 3" label="Crítico" />
+                    <ReferenceLine y={0.35} stroke="#ffa500" strokeDasharray="3 3" label="Moderado" />
+                    <Line
+                        type="monotone"
+                        dataKey="si"
+                        name="Índice de Estabilidad (SI)"
+                        stroke={CHART_COLORS.si}
+                        strokeWidth={2}
+                        dot={false}
+                        fill={CHART_COLORS.si}
+                        fillOpacity={0.1}
+                    />
+                    <Line
+                        type="monotone"
+                        dataKey="sif"
+                        name="SIF (Índice de Estabilidad Frontal)"
+                        stroke={CHART_COLORS.sif}
+                        strokeWidth={2}
+                        dot={false}
+                        connectNulls={false}
+                    />
+                </LineChart>
+            </ResponsiveContainer>
+        </Box>
     );
 };
+
+export default StabilityIndexChart;

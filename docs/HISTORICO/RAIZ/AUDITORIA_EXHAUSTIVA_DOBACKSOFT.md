@@ -2,7 +2,7 @@
 
 **Fecha:** 22 de Octubre de 2025  
 **Auditor:** Análisis automatizado exhaustivo  
-**Sistema:** DobackSoft (StabilSafe V3)  
+**Sistema:** DobackSoft V3  
 **Versión:** 1.0.0
 
 ---

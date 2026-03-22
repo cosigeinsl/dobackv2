@@ -52,13 +52,21 @@ interface Annotation {
 }
 
 // Función para calcular puntuación de estabilidad
-const calculateStabilityScore = (events: any[], timeline: any[]): number => {
+interface StabilityEvent {
+    severidad?: string;
+}
+
+interface TimelinePoint {
+    tMs?: number;
+}
+
+const calculateStabilityScore = (events: StabilityEvent[], timeline: TimelinePoint[]): number => {
     if (!timeline || timeline.length === 0) return 100;
     if (!events || events.length === 0) return 95;
 
-    const graveCount = events.filter((e: any) => e.severidad === 'grave').length;
-    const moderadaCount = events.filter((e: any) => e.severidad === 'moderada').length;
-    const leveCount = events.filter((e: any) => e.severidad === 'leve').length;
+    const graveCount = events.filter((e: StabilityEvent) => e.severidad === 'grave').length;
+    const moderadaCount = events.filter((e: StabilityEvent) => e.severidad === 'moderada').length;
+    const leveCount = events.filter((e: StabilityEvent) => e.severidad === 'leve').length;
 
     // Penalizaciones
     const penalty = (graveCount * 15) + (moderadaCount * 5) + (leveCount * 2);
@@ -98,11 +106,18 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
         enabled: !!vehicleId
     });
 
+interface SessionData {
+    startTime?: string;
+    vehicleId: string;
+    id?: string;
+    sessionId?: string;
+}
+
     // Asegurar que sessionsData sea siempre un array
     const sessionsData = useMemo(() => {
         if (Array.isArray(sessionsDataRaw)) return sessionsDataRaw;
-        if (sessionsDataRaw && Array.isArray((sessionsDataRaw as any).sessions)) {
-            return (sessionsDataRaw as any).sessions;
+        if (sessionsDataRaw && Array.isArray((sessionsDataRaw as { sessions?: SessionData[] }).sessions)) {
+            return (sessionsDataRaw as { sessions: SessionData[] }).sessions;
         }
         return [];
     }, [sessionsDataRaw]);
@@ -110,11 +125,11 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
     // Filtrar sesiones del día y vehículo
     const sessionIds = useMemo(() => {
         return sessionsData
-            .filter((s: any) => {
+            .filter((s: SessionData) => {
                 const sessionDate = s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : '';
                 return s.vehicleId === vehicleId && sessionDate === date;
             })
-            .map((s: any) => s.id || s.sessionId);
+            .map((s: SessionData) => s.id || s.sessionId);
     }, [sessionsData, vehicleId, date]);
 
     // Cargar timeline
@@ -152,9 +167,9 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
         return {
             stabilityScore: calculateStabilityScore(events, timeline),
             eventCount: {
-                grave: events.filter((e: any) => e.severidad === 'grave').length,
-                moderada: events.filter((e: any) => e.severidad === 'moderada').length,
-                leve: events.filter((e: any) => e.severidad === 'leve').length
+                grave: events.filter((e: StabilityEvent) => e.severidad === 'grave').length,
+                moderada: events.filter((e: StabilityEvent) => e.severidad === 'moderada').length,
+                leve: events.filter((e: StabilityEvent) => e.severidad === 'leve').length
             },
             speedViolations: speedViolations.length,
             totalPoints: timeline.length,

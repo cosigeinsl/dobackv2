@@ -8,8 +8,7 @@ import { VehicleProvider } from './contexts/VehicleContext';
 import { AppRoutes } from './routes';
 import './styles/global.css';
 
-// Chart.js y chartjs-plugin-zoom se registran en los componentes que los usan
-// (StabilityChart, TelemetryChart) para no cargar gráficos en el arranque (bundle-defer-third-party).
+// Charts are implemented using Recharts (see src/components/ui/UnifiedCharts.tsx)
 
 function App() {
     return (

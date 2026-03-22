@@ -1,4 +1,4 @@
-# DobackSoft (StabilSafe V3) — Informe definitivo
+# DobackSoft V3 — Informe definitivo
 
 **Fecha:** 2026-03-08  
 **Versión:** 1.0  
@@ -8,7 +8,7 @@
 
 ## 1. Resumen ejecutivo
 
-DobackSoft (StabilSafe V3) es una plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN/GPS), con panel de control, eventos, alertas, geocercas, reportes y exportación PDF.
+DobackSoft V3 es una plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN/GPS), con panel de control, eventos, alertas, geocercas, reportes y exportación PDF.
 
 **Core vendible:** flota de vehículos por organización, ingesta y procesamiento de archivos (sesiones/eventos), KPIs operativos, estabilidad, telemetría CAN/GPS, geofences, reportes programados y exportación PDF en 1 clic. El resto (IA, diagnósticos, observabilidad) es valor añadido o interno.
 
@@ -43,7 +43,7 @@ DobackSoft (StabilSafe V3) es una plataforma multi-tenant de análisis de estabi
 
 ---
 
-## 4. Reglas StabilSafe V3
+## 4. Reglas DobackSoft V3
 
 | Regla | Estado |
 |-------|--------|

@@ -1,4 +1,4 @@
-# 📘 DOSSIER TÉCNICO COMPLETO - DOBACKSOFT (StabilSafe V3)
+# 📘 DOSSIER TÉCNICO COMPLETO - DOBACKSOFT (DobackSoft V3)
 
 > **Documento Maestro Ejecutivo y Técnico**  
 > **Versión**: 3.0.0  
@@ -31,7 +31,7 @@
 
 ### 🎯 ¿Qué es DobackSoft?
 
-**DobackSoft (StabilSafe V3)** es un **sistema profesional de análisis de estabilidad vehicular** diseñado específicamente para **flotas de emergencia** (bomberos, ambulancias, policía). Transforma datos técnicos brutos de sensores CAN y GPS en **información accionable** que salva vidas, optimiza operaciones y reduce costes.
+**DobackSoft V3** es un **sistema profesional de análisis de estabilidad vehicular** diseñado específicamente para **flotas de emergencia** (bomberos, ambulancias, policía). Transforma datos técnicos brutos de sensores CAN y GPS en **información accionable** que salva vidas, optimiza operaciones y reduce costes.
 
 ### 💡 El Problema que Resuelve
 
@@ -2087,7 +2087,7 @@ describe('Casos de Prueba Reales', () => {
 
 **Declaración Oficial** (10 de octubre de 2025):
 
-> "El sistema DobackSoft - StabilSafe V3 está **COMPLETO Y FUNCIONAL AL 100%**, listo para despliegue en producción. Todas las funcionalidades core han sido implementadas, probadas y validadas con datos reales."
+> "El sistema DobackSoft V3 está **COMPLETO Y FUNCIONAL AL 100%**, listo para despliegue en producción. Todas las funcionalidades core han sido implementadas, probadas y validadas con datos reales."
 
 **Checklist de Funcionalidades**:
 
@@ -2956,7 +2956,7 @@ Write-Host "Password: Admin123!" -ForegroundColor White
 
 **Declaración Oficial**:
 
-> "DobackSoft - StabilSafe V3 está **COMPLETO, PROBADO Y LISTO PARA PRODUCCIÓN**. Todas las funcionalidades core están implementadas, validadas con datos reales y optimizadas para performance. El sistema es utilizable, escalable y mantenible."
+> "DobackSoft V3 está **COMPLETO, PROBADO Y LISTO PARA PRODUCCIÓN**. Todas las funcionalidades core están implementadas, validadas con datos reales y optimizadas para performance. El sistema es utilizable, escalable y mantenible."
 
 **Firma**: Equipo DobackSoft  
 **Fecha**: 10 de octubre de 2025  
@@ -3106,7 +3106,7 @@ VITE_API_URL="http://localhost:9998"
 - **Email**: soporte@dobacksoft.com
 - **Teléfono**: +34 XXX XXX XXX
 - **Web**: https://www.dobacksoft.com
-- **GitHub**: https://github.com/dobacksoft/stabilsafe-v3
+- **GitHub**: https://github.com/dobacksoft/dobacksoft-v3
 
 **Horario de Soporte**:
 

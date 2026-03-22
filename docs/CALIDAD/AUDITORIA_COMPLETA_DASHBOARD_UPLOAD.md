@@ -1,5 +1,5 @@
 # 📋 AUDITORÍA COMPLETA - DASHBOARD Y UPLOAD
-## StabilSafe V3 - DobackSoft
+## DobackSoft V3 - DobackSoft
 
 **Fecha de Auditoría:** 2025-01-14  
 **Versión del Sistema:** V3  

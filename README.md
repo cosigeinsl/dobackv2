@@ -1,4 +1,4 @@
-# DobackSoft - StabilSafe V3
+# DobackSoft V3
 
 Sistema multi-tenant de análisis de estabilidad y telemetría vehicular para flotas profesionales. Ingesta archivos CAN/GPS, calcula KPIs, detecta eventos de conducción, gestiona geofences y genera reportes PDF.
 
@@ -353,4 +353,4 @@ npm run test:navigation
 
 ---
 
-**DobackSoft — StabilSafe V3 © 2025-2026**
+**DobackSoft — DobackSoft V3 © 2025-2026**

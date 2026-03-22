@@ -2,7 +2,7 @@
 
 ## Misión
 
-Proteger los invariantes críticos de DobackSoft/StabilSafe V2 mediante **fitness functions ejecutables** que detectan y previenen violaciones arquitectónicas, de seguridad, performance y dominio.
+Proteger los invariantes críticos de DobackSoft V2 mediante **fitness functions ejecutables** que detectan y previenen violaciones arquitectónicas, de seguridad, performance y dominio.
 
 ## Arquitectura del Sistema
 

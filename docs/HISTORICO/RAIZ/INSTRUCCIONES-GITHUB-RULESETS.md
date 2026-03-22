@@ -38,7 +38,7 @@ Una vez autenticado, en la **misma terminal**, ejecuta:
 ### 3️⃣ **Verificar**
 
 ```powershell
-gh api /repos/StabilSafe/DobackSoft/rulesets
+gh api /repos/DobackSoft/DobackSoft/rulesets
 ```
 
 Deberías ver ambos rulesets activos.
@@ -69,7 +69,7 @@ Deberías ver ambos rulesets activos.
 
 **Causa:** No tienes permisos de administrador en el repositorio.
 
-**Solución:** Contacta al propietario de `StabilSafe/DobackSoft` para obtener permisos.
+**Solución:** Contacta al propietario de `DobackSoft/DobackSoft` para obtener permisos.
 
 ---
 
@@ -99,7 +99,7 @@ Deberías ver ambos rulesets activos.
 
 Si prefieres usar la interfaz web de GitHub:
 
-1. Ve a: https://github.com/StabilSafe/DobackSoft/settings/rules
+1. Ve a: https://github.com/DobackSoft/DobackSoft/settings/rules
 2. Click en **New ruleset** → **New branch ruleset**
 3. Configura según las especificaciones de `docs/INFRAESTRUCTURA/github-rulesets.md`
 
@@ -117,13 +117,13 @@ Una vez completados todos los pasos, verifica:
 
 ```powershell
 # Ver rulesets activos
-gh api /repos/StabilSafe/DobackSoft/rulesets --jq '.[] | {name, enforcement, id}'
+gh api /repos/DobackSoft/DobackSoft/rulesets --jq '.[] | {name, enforcement, id}'
 
 # Ver detalles de doback-main
-gh api /repos/StabilSafe/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-main" } | Format-List
+gh api /repos/DobackSoft/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-main" } | Format-List
 
 # Ver detalles de doback-dev
-gh api /repos/StabilSafe/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-dev" } | Format-List
+gh api /repos/DobackSoft/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-dev" } | Format-List
 ```
 
 **Salida esperada:**
@@ -151,5 +151,5 @@ Tus ramas ahora están protegidas:
 ---
 
 **📝 Fecha:** 2025-10-22  
-**👤 Proyecto:** DobackSoft (StabilSafe)
+**👤 Proyecto:** DobackSoft
 

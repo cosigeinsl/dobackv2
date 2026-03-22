@@ -1,4 +1,4 @@
-# 📘 DOSSIER VERIFICADO - DOBACKSOFT (StabilSafe V3)
+# 📘 DOSSIER VERIFICADO - DOBACKSOFT (DobackSoft V3)
 
 **Documento Ejecutivo y Técnico VERIFICADO**  
 **Versión**: 3.0.0 (package.json)  
@@ -29,7 +29,7 @@
 
 ### 🎯 ¿Qué es DobackSoft?
 
-**DobackSoft (StabilSafe V3)** es un **sistema de análisis de estabilidad vehicular** desarrollado para flotas de emergencia. Transforma datos técnicos de sensores CAN y GPS en información operacional.
+**DobackSoft V3** es un **sistema de análisis de estabilidad vehicular** desarrollado para flotas de emergencia. Transforma datos técnicos de sensores CAN y GPS en información operacional.
 
 **Evidencia**: `backend/package.json:3-4` - "description": "DobackSoft Backend - Sistema de análisis de estabilidad vehicular"
 

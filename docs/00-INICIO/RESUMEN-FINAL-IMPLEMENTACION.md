@@ -168,7 +168,7 @@
 
 ```powershell
 # 1. Backup completo
-pg_dump -U usuario -d stabilsafe_dev > backup_pre_migracion.sql
+pg_dump -U usuario -d dobacksoft_dev > backup_pre_migracion.sql
 
 # 2. Ejecutar migración de roles
 cd backend
@@ -178,9 +178,9 @@ npx ts-node scripts/migrations/migrate-user-roles.ts
 npx prisma migrate dev --name add_alerts_and_reports
 
 # 4. Verificar
-psql -U usuario -d stabilsafe_dev -c "SELECT role, COUNT(*) FROM \"User\" GROUP BY role;"
-psql -U usuario -d stabilsafe_dev -c "SELECT * FROM \"MissingFileAlert\" LIMIT 1;"
-psql -U usuario -d stabilsafe_dev -c "SELECT * FROM \"ScheduledReport\" LIMIT 1;"
+psql -U usuario -d dobacksoft_dev -c "SELECT role, COUNT(*) FROM \"User\" GROUP BY role;"
+psql -U usuario -d dobacksoft_dev -c "SELECT * FROM \"MissingFileAlert\" LIMIT 1;"
+psql -U usuario -d dobacksoft_dev -c "SELECT * FROM \"ScheduledReport\" LIMIT 1;"
 ```
 
 ### **PASO 2: Testing de Lo Implementado**

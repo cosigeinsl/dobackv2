@@ -7,6 +7,7 @@ Subagentes que toquen ingesta de archivos, procesamiento por lotes, jobs o colas
 ## Ingesta y atomicidad
 
 - **Subida de archivos:** asociar siempre a una organización (`req.orgId`) y, si aplica, a un vehículo y sesión. No procesar sin contexto de organización.
+- **P0 pipeline (2026-03):** rutas legacy `/api/upload` y `process-all-cmadrid` exigen org explícita. **ADMIN** sin `req.orgId` debe enviar `organizationId` en el body (o header `X-Organization-ID`). En **solo desarrollo/no producción**, `PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK=true` permite org/usuario seed para scripts CMadrid; en producción ese flag no aplica. Logs de ingest incluyen `pipelineRunId` en `UnifiedFileProcessorV2`.
 - **Transacciones:** operaciones que crean sesiones, eventos o registros derivados deben ser atómicas donde sea posible (transacción Prisma o equivalente) para no dejar estados a medias si falla un paso.
 
 ---

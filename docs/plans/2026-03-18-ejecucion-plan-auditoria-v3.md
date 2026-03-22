@@ -1,6 +1,6 @@
-# Guía de ejecución — Plan auditoría StabilSafe V3
+# Guía de ejecución — Plan auditoría DobackSoft V3
 
-**Referencia estratégica:** [PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md](../00-GENERAL/PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md)  
+**Referencia estratégica:** [PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md](../00-GENERAL/PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md)  
 **Uso:** ejecutar por fases; marcar checklist del plan unificado al cerrar cada bloque.
 
 ---
@@ -69,7 +69,7 @@ Para cada uso de Python:
 
 ### M.2 — Capas de datos
 
-Crear **un** documento (puede ser `docs/plans/2026-03-18-capas-datos-stabilsafe.md`) con:
+Crear **un** documento (puede ser `docs/plans/2026-03-18-capas-datos-dobacksoft.md`) con:
 
 1. Dato fuente (archivos subidos / bruto).
 2. Normalizado (sesiones, mediciones).
@@ -159,4 +159,4 @@ Solo si A sigue siendo frágil o el volumen analítico lo exige:
 4. Fase 2 → Fase 3 → Fase 4.  
 5. Opcional 3.15 según decisión.
 
-Al cerrar cada bloque, actualizar el checklist §7 del [plan unificado](../00-GENERAL/PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md).
+Al cerrar cada bloque, actualizar el checklist §7 del [plan unificado](../00-GENERAL/PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md).

@@ -1,4 +1,4 @@
-# Análisis de la base de la aplicación — DobackSoft (StabilSafe V3)
+# Análisis de la base de la aplicación — DobackSoft V3
 
 **Fecha:** 2026-02-08  
 **Objetivo:** Documentar la base de la aplicación (estructura, config, auth, rutas, menú, gaps) para referencia y futuros cambios.

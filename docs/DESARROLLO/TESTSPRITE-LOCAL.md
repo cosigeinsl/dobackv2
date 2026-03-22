@@ -1,4 +1,4 @@
-# TestSprite (local) — StabilSafe / DobackSoft
+# TestSprite (local) — DobackSoft / DobackSoft
 
 Configuración mínima para usar [TestSprite](https://www.testsprite.com) contra el monorepo sin commitear credenciales.
 

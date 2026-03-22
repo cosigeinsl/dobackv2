@@ -9,7 +9,7 @@
 ## Texto para pegar al agente
 
 ```
-Hola. Voy a trabajar en DobackSoft (StabilSafe V3). Aquí tienes todo el contexto desde cero: qué es el proyecto, reglas, estructura, y **todos los problemas encontrados** en auditorías recientes. Documenta y ten en cuenta estos problemas al trabajar.
+Hola. Voy a trabajar en DobackSoft V3. Aquí tienes todo el contexto desde cero: qué es el proyecto, reglas, estructura, y **todos los problemas encontrados** en auditorías recientes. Documenta y ten en cuenta estos problemas al trabajar.
 
 ---
 
@@ -187,7 +187,7 @@ Por favor, actúa como programador en pareja: explica qué vas a hacer antes de 
 ## Versión corta (para sesiones rápidas)
 
 ```
-DobackSoft StabilSafe V3 — plataforma B2B multi-tenant estabilidad vehicular (CAN/GPS). Backend 9998, Frontend 5174. Inicio: iniciar.ps1. Reglas: nunca hardcodear URLs (config/api.ts), nunca console.log (logger), siempre req.orgId, authenticate+requireOrg. Problemas conocidos: rutas telemetry/mapRoutes/sessionsUpload sin requireOrg; scripts con console.log; endpoint mock con organizationId en query; OpenAPI desactualizado. Ver docs/00-INICIO/PROMPT_AGENTE_CURSOR.md para prompt completo.
+DobackSoft V3 — plataforma B2B multi-tenant estabilidad vehicular (CAN/GPS). Backend 9998, Frontend 5174. Inicio: iniciar.ps1. Reglas: nunca hardcodear URLs (config/api.ts), nunca console.log (logger), siempre req.orgId, authenticate+requireOrg. Problemas conocidos: rutas telemetry/mapRoutes/sessionsUpload sin requireOrg; scripts con console.log; endpoint mock con organizationId en query; OpenAPI desactualizado. Ver docs/00-INICIO/PROMPT_AGENTE_CURSOR.md para prompt completo.
 ```
 
 ---

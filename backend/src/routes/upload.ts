@@ -31,6 +31,10 @@ import { validateOrganization } from '../middleware/validateOrganization';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { logger } from '../utils/logger';
+import {
+    requireOrgForLegacyUpload,
+    resolveOrgUserForCmadridBatch
+} from '../utils/pipelineOrgContext';
 
 const router = Router();
 
@@ -58,12 +62,15 @@ const storage = multer.diskStorage({
     cb(null, uploadDir);
   },
   filename: (req, file, cb) => {
-    cb(null, Date.now() + '-' + file.originalname);
+    const base = path.basename(file.originalname || 'upload.txt').replace(/[^a-zA-Z0-9._-]/g, '_');
+    const stem = base.toLowerCase().endsWith('.txt') ? base.slice(0, -4) : base;
+    cb(null, `${Date.now()}-${stem.slice(0, 120)}.txt`);
   }
 });
 
 const upload = multer({
   storage: storage,
+  limits: { fileSize: 100 * 1024 * 1024 },
   fileFilter: (req, file, cb) => {
     if (file.originalname.match(/\.(txt)$/)) {
       cb(null, true);
@@ -674,13 +681,17 @@ router.post('/multiple', upload.array('files', 60), async (req, res) => {
       }
     }
 
-    const userId = (req as any).user?.id || 'system';
-    const organizationId =
-      (req as any).orgId || (req as any).user?.organizationId || (req as any).user?.Organization?.id;
-
-    if (!organizationId) {
-      throw new Error('organizationId no disponible para la subida manual');
+    const userId = (req as any).user?.id;
+    if (!userId) {
+      cleanupTempFiles();
+      return res.status(401).json({ error: 'Usuario no autenticado' });
     }
+    const orgManual = requireOrgForLegacyUpload(req);
+    if ('status' in orgManual) {
+      cleanupTempFiles();
+      return res.status(orgManual.status).json({ error: orgManual.message, code: orgManual.code });
+    }
+    const { organizationId } = orgManual;
 
     logger.info('📁 Subida manual iniciada', {
       userId,
@@ -1083,15 +1094,34 @@ router.post('/process-all-cmadrid', authenticate, async (req, res) => {
       logger.info('⚙️ Usando configuración personalizada del frontend', uploadConfig);
     }
 
-    // UUIDs fijos del usuario/organización SYSTEM (creados en seed)
-    const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001';
-    const SYSTEM_ORG_ID = '00000000-0000-0000-0000-000000000002';
+    const user = (req as any).user;
+    const adminExplicitOrg =
+        user?.role === 'ADMIN' && !req.orgId
+            ? String(
+                  (req.body as { organizationId?: string })?.organizationId ||
+                      req.get('x-organization-id') ||
+                      ''
+              ).trim() || undefined
+            : undefined;
 
-    const userId = (req as any).user?.id || SYSTEM_USER_ID;
-    const organizationId = (req as any).user?.organizationId || SYSTEM_ORG_ID;
-
-    if (!(req as any).user?.organizationId) {
-      logger.warn('⚠️ organizationId no presente en usuario autenticado, usando SYSTEM_ORG_ID por fallback', { SYSTEM_ORG_ID });
+    const resolved = resolveOrgUserForCmadridBatch(
+        req,
+        config.pipeline.allowSystemOrgFallback,
+        adminExplicitOrg
+    );
+    if ('status' in resolved) {
+      return res.status(resolved.status).json({
+        success: false,
+        error: resolved.code,
+        message: resolved.message
+      });
+    }
+    const { organizationId, userId } = resolved;
+    if (config.pipeline.allowSystemOrgFallback && organizationId === '00000000-0000-0000-0000-000000000002') {
+      logger.warn('⚠️ process-all-cmadrid usando org/usuario seed (PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK)', {
+        organizationId,
+        userId
+      });
     }
 
     // ✅ NUEVO: Crear reporte inicial con estado PROCESSING
@@ -1529,17 +1559,28 @@ router.post('/process-all-cmadrid', authenticate, async (req, res) => {
 });
 
 /**
- * 🔄 ENDPOINT: Regenerar eventos de todas las sesiones existentes
- * Útil después de actualizar la lógica de detección de eventos
+ * 🔄 ENDPOINT: Regenerar eventos de todas las sesiones de la organización activa (req.orgId)
+ * Útil tras actualizar la lógica de detección. No afecta otras organizaciones.
  */
 const regenerateHandler: RequestHandler = async (req: ExpressRequest, res: ExpressResponse, _next: NextFunction): Promise<void> => {
   try {
-    logger.info('🔄 Iniciando regeneración completa de eventos...');
+    const organizationId = (req as ExpressRequest & { orgId?: string }).orgId;
+    if (!organizationId) {
+      res.status(403).json({ success: false, error: 'Organización requerida' });
+      return;
+    }
 
-    const deleteResult = await prisma.$executeRaw`DELETE FROM stability_events`;
-    logger.info(`🗑️ Eventos eliminados: ${deleteResult}`);
+    logger.info('🔄 Iniciando regeneración de eventos por organización...', { organizationId });
+
+    const deleteResult = await prisma.$executeRaw`
+      DELETE FROM stability_events se
+      USING "Session" s
+      WHERE se.session_id = s.id AND s."organizationId" = ${organizationId}
+    `;
+    logger.info(`🗑️ Eventos eliminados (solo org): ${deleteResult}`, { organizationId });
 
     const sessions = await prisma.session.findMany({
+      where: { organizationId },
       select: { id: true },
       orderBy: { startTime: 'desc' }
     });

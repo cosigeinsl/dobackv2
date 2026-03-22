@@ -1,4 +1,4 @@
-# Sistema de diseño — DobackSoft (StabilSafe V3)
+# Sistema de diseño — DobackSoft V3
 
 **Última revisión:** 2026-02-08
 

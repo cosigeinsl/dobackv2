@@ -1,7 +1,7 @@
 # ✅ RESUMEN EJECUTIVO - CORRECCIONES FINALES APLICADAS
 
 **Fecha**: 2025-10-09  
-**Sistema**: DobackSoft StabilSafe V3  
+**Sistema**: DobackSoft V3  
 **Componente**: Dashboard KPIs + Backend  
 
 ---

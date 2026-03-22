@@ -25,8 +25,20 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useState } from 'react';
-import { Bar, Pie } from 'react-chartjs-2';
 import { toast } from 'react-hot-toast';
+import {
+    Bar,
+    BarChart,
+    CartesianGrid,
+    Cell,
+    Legend,
+    Pie,
+    PieChart,
+    ResponsiveContainer,
+    Tooltip,
+    XAxis,
+    YAxis
+} from 'recharts';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { useAuth } from '../../contexts/AuthContext';
 import { usePDFExportContext } from '../../contexts/PDFExportContext';
@@ -209,64 +221,35 @@ const EstadosYTiemposTab: React.FC = () => {
         return indexA - indexB;
     });
 
-    const pieData = {
-        labels: statesInData.map(state => stateNames[state] || state),
-        datasets: [{
-            data: statesInData.map(state => data?.summary?.byState?.[state]?.percentage || 0),
-            backgroundColor: statesInData.map(state =>
-                stateColorMap[state]?.bg || `${theme.palette.grey?.[400] || '#9E9E9E'}CC`
-            ),
-            borderColor: statesInData.map(state =>
-                stateColorMap[state]?.border || theme.palette.grey?.[400] || '#9E9E9E'
-            ),
-            borderWidth: 2,
-        }]
-    };
+    const pieChartData = statesInData.map(state => ({
+        name: stateNames[state] || state,
+        value: data?.summary?.byState?.[state]?.percentage || 0,
+        duration: data?.summary?.byState?.[state]?.duration || 0,
+        color: stateColorMap[state]?.bg || `${theme.palette.grey?.[400] || '#9E9E9E'}CC`
+    }));
 
     // Preparar datos para gráfico de barras (distribución temporal)
     // Validar que timeDistribution exista y tenga datos
     const hasTimeDistribution = data?.timeDistribution && Array.isArray(data.timeDistribution) && data.timeDistribution.length > 0;
 
-    const barData = {
-        labels: hasTimeDistribution && data?.timeDistribution
-            ? data.timeDistribution.map(d => {
-                // Formatear fecha para mostrar solo día/mes
-                try {
-                    const date = new Date(d.date);
-                    return date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
-                } catch {
-                    return d.date;
-                }
-            })
-            : [],
-        datasets: [
-            {
-                label: 'Parque',
-                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.parque || 0) : [],
-                backgroundColor: `${theme.palette.info.main}CC`,
-            },
-            {
-                label: 'Taller',
-                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.taller || 0) : [],
-                backgroundColor: `${theme.palette.warning.main}CC`,
-            },
-            {
-                label: 'Emergencia',
-                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.emergencia || 0) : [],
-                backgroundColor: `${theme.palette.error.main}CC`,
-            },
-            {
-                label: 'Incendio',
-                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.incendio || 0) : [],
-                backgroundColor: `${theme.palette.warning.dark}CC`,
-            },
-            {
-                label: 'Fuera Parque sin Rotativo',
-                data: hasTimeDistribution && data?.timeDistribution ? data.timeDistribution.map(d => d.regreso || 0) : [],
-                backgroundColor: `${theme.palette.success.main}CC`,
-            },
-        ]
-    };
+    const barChartData = hasTimeDistribution && data?.timeDistribution
+        ? data.timeDistribution.map(d => {
+            // Formatear fecha para mostrar solo día/mes
+            try {
+                const date = new Date(d.date);
+                return {
+                    name: date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' }),
+                    Parque: d.parque || 0,
+                    Taller: d.taller || 0,
+                    Emergencia: d.emergencia || 0,
+                    Incendio: d.incendio || 0,
+                    'Fuera Parque sin Rotativo': d.regreso || 0
+                };
+            } catch {
+                return { name: d.date };
+            }
+        })
+        : [];
 
     const barOptions = {
         responsive: true,
@@ -286,8 +269,8 @@ const EstadosYTiemposTab: React.FC = () => {
                     text: 'Horas'
                 },
                 ticks: {
-                    callback: function (value: any) {
-                        return value + ' h';
+                    callback: function (value: unknown) {
+                        return `${value} h`;
                     }
                 }
             }
@@ -298,8 +281,8 @@ const EstadosYTiemposTab: React.FC = () => {
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
-                        return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + ' horas';
+                    label: function (context: { dataset?: { label?: string }; value?: number }) {
+                        return `${context.dataset?.label || ''}: ${(context.value ?? 0).toFixed(2)} horas`;
                     }
                 }
             }
@@ -315,11 +298,10 @@ const EstadosYTiemposTab: React.FC = () => {
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
-                        const label = context.label || '';
-                        const value = context.parsed || 0;
-                        const stateData = Object.values(data?.summary?.byState ?? {})[context.dataIndex];
-                        const hours = stateData ? (stateData.duration / 3600).toFixed(2) : '0';
+                    label: function (context: { name?: string; value?: number; payload?: { payload?: { duration?: number } } }) {
+                        const label = context.name || '';
+                        const value = context.value ?? 0;
+                        const hours = ((context.payload?.payload?.duration) ?? 0 / 3600).toFixed(2);
                         return `${label}: ${value.toFixed(2)}% (${hours}h)`;
                     }
                 }
@@ -641,7 +623,25 @@ const EstadosYTiemposTab: React.FC = () => {
                             <Box sx={{ height: 340 }}>
                                 {statesInData.length > 0 ? (
                                     <div id="estados-pie-chart-canvas">
-                                        <Pie key="estados-pie-chart" data={pieData} options={pieOptions} />
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <PieChart>
+                                                <Pie
+                                                    data={pieChartData}
+                                                    dataKey="value"
+                                                    nameKey="name"
+                                                    cx="50%"
+                                                    cy="50%"
+                                                    outerRadius={130}
+                                                    label
+                                                >
+                                                    {pieChartData.map((entry, index) => (
+                                                        <Cell key={`cell-${index}`} fill={entry.color} />
+                                                    ))}
+                                                </Pie>
+                                                <Tooltip />
+                                                <Legend />
+                                            </PieChart>
+                                        </ResponsiveContainer>
                                     </div>
                                 ) : (
                                     <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
@@ -661,9 +661,22 @@ const EstadosYTiemposTab: React.FC = () => {
                                 Evolución Temporal
                             </Typography>
                             <Box sx={{ height: 340, overflow: 'auto' }}>
-                                {hasTimeDistribution ? (
+                                {hasTimeDistribution && barChartData.length > 0 ? (
                                     <div id="estados-bar-chart-canvas">
-                                        <Bar key="estados-bar-chart" data={barData} options={barOptions} />
+                                        <ResponsiveContainer width="100%" height="100%">
+                                            <BarChart data={barChartData}>
+                                                <CartesianGrid strokeDasharray="3 3" />
+                                                <XAxis dataKey="name" />
+                                                <YAxis />
+                                                <Tooltip />
+                                                <Legend />
+                                                <Bar dataKey="Parque" stackId="a" fill={theme.palette.info.main} />
+                                                <Bar dataKey="Taller" stackId="a" fill={theme.palette.warning.main} />
+                                                <Bar dataKey="Emergencia" stackId="a" fill={theme.palette.error.main} />
+                                                <Bar dataKey="Incendio" stackId="a" fill={theme.palette.warning.dark} />
+                                                <Bar dataKey="Fuera Parque sin Rotativo" stackId="a" fill={theme.palette.success.main} />
+                                            </BarChart>
+                                        </ResponsiveContainer>
                                     </div>
                                 ) : (
                                     <Box sx={{ height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>

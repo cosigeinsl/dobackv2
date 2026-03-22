@@ -93,23 +93,23 @@ El script automáticamente:
 ### Ver todos los rulesets
 
 ```powershell
-gh api /repos/StabilSafe/DobackSoft/rulesets | ConvertFrom-Json | Format-List
+gh api /repos/DobackSoft/DobackSoft/rulesets | ConvertFrom-Json | Format-List
 ```
 
 ### Ver detalles de un ruleset específico
 
 ```powershell
 # Ver doback-main
-gh api /repos/StabilSafe/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-main" } | Format-List
+gh api /repos/DobackSoft/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-main" } | Format-List
 
 # Ver doback-dev
-gh api /repos/StabilSafe/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-dev" } | Format-List
+gh api /repos/DobackSoft/DobackSoft/rulesets | ConvertFrom-Json | Where-Object { $_.name -eq "doback-dev" } | Format-List
 ```
 
 ### Panel web de GitHub
 
 ```
-https://github.com/StabilSafe/DobackSoft/settings/rules
+https://github.com/DobackSoft/DobackSoft/settings/rules
 ```
 
 ---
@@ -119,19 +119,19 @@ https://github.com/StabilSafe/DobackSoft/settings/rules
 ### Listar rulesets activos
 
 ```powershell
-gh api /repos/StabilSafe/DobackSoft/rulesets --jq '.[] | {name, enforcement, id}'
+gh api /repos/DobackSoft/DobackSoft/rulesets --jq '.[] | {name, enforcement, id}'
 ```
 
 ### Desactivar un ruleset (temporal)
 
 ```powershell
-gh api --method PUT /repos/StabilSafe/DobackSoft/rulesets/[ID] -f enforcement='disabled'
+gh api --method PUT /repos/DobackSoft/DobackSoft/rulesets/[ID] -f enforcement='disabled'
 ```
 
 ### Eliminar un ruleset
 
 ```powershell
-gh api --method DELETE /repos/StabilSafe/DobackSoft/rulesets/[ID]
+gh api --method DELETE /repos/DobackSoft/DobackSoft/rulesets/[ID]
 ```
 
 ---
@@ -216,7 +216,7 @@ gh auth login --scopes "repo,admin:org"
 
 ### Error: "Must have admin rights to Repository"
 
-El usuario autenticado necesita permisos de administrador en el repositorio `StabilSafe/DobackSoft`.
+El usuario autenticado necesita permisos de administrador en el repositorio `DobackSoft/DobackSoft`.
 
 Contactar con el propietario del repositorio para obtener permisos.
 
@@ -243,5 +243,5 @@ Los rulesets garantizan:
 ---
 
 **📝 Última actualización:** 2025-10-22  
-**👤 Mantenedor:** Equipo StabilSafe
+**👤 Mantenedor:** Equipo DobackSoft
 

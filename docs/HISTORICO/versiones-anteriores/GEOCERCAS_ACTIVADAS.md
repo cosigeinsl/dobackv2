@@ -280,5 +280,5 @@ Si hay problemas:
 
 **Última actualización:** 7 de octubre de 2025  
 **Estado:** ✅ **SISTEMA ACTIVO Y FUNCIONANDO**  
-**Versión:** DobackSoft V3.0 - StabilSafe
+**Versión:** DobackSoft V3.0 - DobackSoft
 

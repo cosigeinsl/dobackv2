@@ -12,9 +12,11 @@ export interface UnifiedDataOptions {
     startDate?: string;
     endDate?: string;
     vehicleIds?: string[];
-    /** Solo enviar force=true en refresco manual (Actualizar); carga normal usa caché */
     force?: boolean;
-    [key: string]: any;
+    scope?: 'vehicles' | 'park';
+    timePreset?: string;
+    parkId?: string;
+    period?: string;
 }
 
 export interface KPIData {
@@ -27,8 +29,8 @@ export interface KPIData {
 /**
  * Construye parámetros de query estandarizados para APIs
  */
-export function buildApiQuery(options: UnifiedDataOptions): Record<string, any> {
-    const query: Record<string, any> = {};
+export function buildApiQuery(options: UnifiedDataOptions): Record<string, unknown> {
+    const query: Record<string, unknown> = {};
 
     if (options.organizationId) {
         query.organizationId = options.organizationId;
@@ -36,25 +38,34 @@ export function buildApiQuery(options: UnifiedDataOptions): Record<string, any> 
 
     if (options.startDate) {
         query.startDate = options.startDate;
-        query.from = options.startDate; // Compatibilidad con endpoints antiguos
+        query.from = options.startDate;
     }
 
     if (options.endDate) {
         query.endDate = options.endDate;
-        query.to = options.endDate; // Compatibilidad con endpoints antiguos
+        query.to = options.endDate;
     }
 
     if (options.vehicleIds && options.vehicleIds.length > 0) {
         query['vehicleIds[]'] = options.vehicleIds;
-        query.vehicleIds = options.vehicleIds; // Compatibilidad
+        query.vehicleIds = options.vehicleIds;
     }
 
-    // Agregar cualquier parámetro adicional (excluyendo force, que se trata en loadKPIData)
-    Object.keys(options).forEach(key => {
-        if (!['organizationId', 'startDate', 'endDate', 'vehicleIds', 'force'].includes(key)) {
-            query[key] = options[key];
-        }
-    });
+    if (options.scope) {
+        query.scope = options.scope;
+    }
+
+    if (options.timePreset) {
+        query.timePreset = options.timePreset;
+    }
+
+    if (options.parkId) {
+        query.parkId = options.parkId;
+    }
+
+    if (options.period) {
+        query.period = options.period;
+    }
 
     return query;
 }
@@ -108,8 +119,8 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
 
         // Extraer datos de la respuesta
         let data: CompleteSummary;
-        if ((response as any).success !== undefined) {
-            const resp = response as unknown as { success: boolean; data: CompleteSummary };
+        if (response && typeof response === 'object' && 'success' in response) {
+            const resp = response as { success: boolean; data: CompleteSummary };
             if (resp.success && resp.data) {
                 data = resp.data;
             } else {
@@ -119,9 +130,9 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
             data = response as unknown as CompleteSummary;
         }
 
-        // ✅ LOG: Verificar qué datos se están recibiendo del backend
-        logger.info('🔍 Frontend - Datos recibidos del backend:', {
-            states: data.states?.states?.map((s: any) => ({
+        // LOG: Verificar qué datos se están recibiendo del backend
+        logger.info('🔍 Frontend - Datos Recibidos del backend:', {
+            states: data.states?.states?.map((s) => ({
                 key: s.key,
                 name: s.name,
                 duration_seconds: s.duration_seconds,

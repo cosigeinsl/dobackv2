@@ -1,5 +1,5 @@
 <!-- e996202a-868a-4f0d-960c-2d9bbb6d232b 5fe633fb-2abd-4ac3-a8f3-874170b73e2c -->
-# Plan Completo: Sistema DobackSoft V3 - StabilSafe
+# Plan Completo: Sistema DobackSoft V3 - DobackSoft
 
 ## 🎯 Objetivo General
 

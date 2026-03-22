@@ -794,5 +794,5 @@ async function guardarSesion(
 ---
 
 **Última actualización:** Octubre 2025  
-**Versión:** DobackSoft StabilSafe V3
+**Versión:** DobackSoft V3
 

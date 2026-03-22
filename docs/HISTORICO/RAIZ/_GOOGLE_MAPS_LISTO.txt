@@ -248,6 +248,6 @@
 ╚══════════════════════════════════════════════════════════════════════════════╝
 
 Desarrollado: 6 de noviembre de 2025
-Para: DobackSoft (StabilSafe V3)
+Para: DobackSoft V3
 Por: Cursor AI + Claude Sonnet 4.5
 

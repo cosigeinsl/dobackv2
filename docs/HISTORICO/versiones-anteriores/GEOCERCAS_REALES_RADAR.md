@@ -316,5 +316,5 @@ El script:
 **Última actualización:** 7 de octubre de 2025  
 **Estado:** ✅ **GEOCERCAS REALES ACTIVAS**  
 **Origen:** Radar.com (API oficial)  
-**Versión:** DobackSoft V3.0 - StabilSafe
+**Versión:** DobackSoft V3.0 - DobackSoft
 

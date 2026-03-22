@@ -1,4 +1,4 @@
-# Guía de Pruebas de Aceptación - Dashboard StabilSafe V3
+# Guía de Pruebas de Aceptación - Dashboard DobackSoft V3
 
 ## 📋 Preparación
 
@@ -435,6 +435,6 @@ Antes de reportar las pruebas como completadas:
 ---
 
 **Fecha de Creación**: {{CURRENT_DATE}}  
-**Versión**: StabilSafe V3 - Dashboard Activation Tests  
+**Versión**: DobackSoft V3 - Dashboard Activation Tests  
 **Autor**: Sistema de Implementación Automatizado
 

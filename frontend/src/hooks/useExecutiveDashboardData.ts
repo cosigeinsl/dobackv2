@@ -6,14 +6,65 @@ import { useKPIsData } from './useUnifiedDataLoader';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
+interface HeatmapPoint {
+    id: string;
+    lat: number;
+    lng: number;
+    intensity: number;
+    timestamp?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    eventType?: string;
+    severity: string;
+    speed: number;
+    speedLimit: number;
+    rotativo: boolean;
+    roadType?: string;
+    location: string;
+}
+
+interface HeatmapData {
+    points: HeatmapPoint[];
+    routes: unknown[];
+    geofences: unknown[];
+}
+
+interface SpeedViolation {
+    id: string;
+    lat: number;
+    lng: number;
+    speed: number;
+    speedLimit: number;
+    timestamp?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    violationType?: string;
+    roadType?: string;
+    rotativoOn?: boolean;
+    location: string;
+}
+
+interface ClusterData {
+    events?: SpeedViolation[];
+}
+
+interface ParksKPIData {
+    vehiclesInParks: number;
+    vehiclesOutOfParks: number;
+    averageTimeOutside: number;
+    parkEntriesToday: number;
+    parkExitsToday: number;
+    parksData: unknown[];
+}
+
 export const useExecutiveDashboardData = () => {
     const { user } = useAuth();
     const { filters } = useGlobalFilters();
     
-    const [heatmapData, setHeatmapData] = useState<any>({ points: [], routes: [], geofences: [] });
-    const [speedViolations, setSpeedViolations] = useState<any[]>([]);
-    const [blackSpotsData, setBlackSpotsData] = useState<any>({ clusters: [], ranking: [] });
-    const [parksKPIs, setParksKPIs] = useState<any>({
+    const [heatmapData, setHeatmapData] = useState<HeatmapData>({ points: [], routes: [], geofences: [] });
+    const [speedViolations, setSpeedViolations] = useState<SpeedViolation[]>([]);
+    const [blackSpotsData, setBlackSpotsData] = useState<{ clusters: ClusterData[]; ranking: unknown[] }>({ clusters: [], ranking: [] });
+    const [parksKPIs, setParksKPIs] = useState<ParksKPIData>({
         vehiclesInParks: 0,
         vehiclesOutOfParks: 0,
         averageTimeOutside: 0,
@@ -62,15 +113,15 @@ export const useExecutiveDashboardData = () => {
             params.append('clusterRadius', '20');
             params.append('minFrequency', '1');
 
-            const response = await apiService.get<{ success: boolean; data: { clusters: any[] } }>(
+            const response = await apiService.get<{ success: boolean; data: { clusters: ClusterData[] } }>(
                 `/api/hotspots/critical-points?${params.toString()}`
             );
 
             if (response.data && response.data.success && response.data.data?.clusters) {
                 const clusters = response.data.data.clusters;
-                const points: any[] = [];
-                clusters.forEach((cluster: any) => {
-                    (cluster.events || []).forEach((event: any, idx: number) => {
+                const points: HeatmapPoint[] = [];
+                clusters.forEach((cluster: ClusterData) => {
+                    (cluster.events || []).forEach((event: SpeedViolation, idx: number) => {
                         const sev = event.severity || 'leve';
                         const intensity = sev === 'grave' ? 0.9 : sev === 'moderada' ? 0.6 : 0.3;
                         points.push({
@@ -118,12 +169,12 @@ export const useExecutiveDashboardData = () => {
             params.append('inPark', 'all');
             params.append('minSpeed', '0');
 
-            const response = await apiService.get<{ success: boolean; data: { violations: any[] } }>(
+            const response = await apiService.get<{ success: boolean; data: { violations: SpeedViolation[] } }>(
                 `/api/speed/violations?${params.toString()}`
             );
 
             if (response.data && response.data.success && response.data.data?.violations) {
-                const violations = response.data.data.violations.map((v: any) => ({
+                const violations = response.data.data.violations.map((v: SpeedViolation) => ({
                     id: v.id,
                     lat: v.lat,
                     lng: v.lng,

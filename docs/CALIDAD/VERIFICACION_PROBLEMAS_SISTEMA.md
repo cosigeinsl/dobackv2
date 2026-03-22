@@ -1,5 +1,5 @@
 # 🔍 VERIFICACIÓN EXHAUSTIVA DE PROBLEMAS DEL SISTEMA
-## StabilSafe V3 - Análisis Real vs Esperado
+## DobackSoft V3 - Análisis Real vs Esperado
 
 **Fecha:** 2025-01-14  
 **Estado:** Problemas confirmados en código  
@@ -897,5 +897,5 @@ Para considerar cada problema como **resuelto**:
 
 ## 📅 SIGUIENTE PASO
 
-Crear documento `MANDAMIENTOS_STABILSAFE.md` con reglas técnicas inmutables que **Cursor y equipo NUNCA pueden violar**.
+Crear documento `MANDAMIENTOS_DOBACKSOFT.md` con reglas técnicas inmutables que **Cursor y equipo NUNCA pueden violar**.
 

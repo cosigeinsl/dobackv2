@@ -161,7 +161,7 @@
 ---
 
 **Implementación completada**: 2025-10-08  
-**Versión**: StabilSafe V3  
+**Versión**: DobackSoft V3  
 **Estado**: ✅ Listo para pruebas de aceptación
 
 **SIGUIENTE ACCIÓN**: Abrir `EJECUTAR_AHORA.md`

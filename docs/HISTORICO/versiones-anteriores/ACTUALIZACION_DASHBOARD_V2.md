@@ -1,8 +1,8 @@
-# Actualización Dashboard StabilSafe V2
+# Actualización Dashboard DobackSoft V2
 
 ## 📋 Resumen de Cambios
 
-Se ha implementado una actualización completa del dashboard StabilSafe con las siguientes mejoras:
+Se ha implementado una actualización completa del dashboard DobackSoft con las siguientes mejoras:
 
 1. **Control de subida y desconexión de dispositivos**
 2. **Pestaña Puntos Negros mejorada** con mapa de calor y clustering
@@ -463,6 +463,6 @@ Para dudas o problemas con la implementación, consultar:
 ---
 
 **Fecha de actualización:** 2025-10-07  
-**Versión:** StabilSafe V2  
+**Versión:** DobackSoft V2  
 **Estado:** ✅ Implementado y listo para integración
 

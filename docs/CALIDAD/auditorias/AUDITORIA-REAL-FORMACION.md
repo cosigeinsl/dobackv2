@@ -165,7 +165,7 @@ const events = await generateStabilityEventsForSession(sessionId);
 - Eventos inconsistentes con el detector canónico
 - Posible desalineación con el sistema principal
 
-**Fix StabilSafe:**
+**Fix DobackSoft:**
 ```typescript
 // UploadPostProcessor.ts
 import { EventDetectorFactory } from '../EventDetectorFactory';
@@ -198,7 +198,7 @@ const lines = content.split('\n');
 - Archivos grandes pueden causar OOM
 - Latencia alta en subida
 
-**Fix StabilSafe (sin Redis):**
+**Fix DobackSoft (sin Redis):**
 ```typescript
 import * as readline from 'readline';
 import { Readable } from 'stream';
@@ -259,7 +259,7 @@ const response = await apiService.get(`/api/telemetry-v2/sessions/${sessionId}/r
 - UX pobre en visor
 - Timeout en sesiones muy largas
 
-**Fix StabilSafe (sin Redis):**
+**Fix DobackSoft (sin Redis):**
 ```typescript
 // Backend: Nuevo endpoint
 GET /api/telemetry-v2/sessions/:id/route/overview
@@ -289,7 +289,7 @@ GET /api/telemetry-v2/sessions/:id/route/range?from=timestamp1&to=timestamp2
 - Comparación poco útil para formación
 - No permite comparar "inicio", "mitad", "final" de sesiones
 
-**Fix StabilSafe:**
+**Fix DobackSoft:**
 ```typescript
 // Normalizar tiempo por porcentaje
 const tNormA = (currentTimeA - startTimeA) / durationA;
@@ -321,7 +321,7 @@ const resultado = await unifiedFileProcessorV2.procesarArchivos(...);
 - Timeout en archivos grandes
 - UX pobre (loading indefinido)
 
-**Fix StabilSafe (sin Bull/Redis):**
+**Fix DobackSoft (sin Bull/Redis):**
 ```typescript
 // Opción 1: Estado "PROCESSING" y endpoint separado
 // 1. Upload retorna rápido con sessionIds y estado "PROCESSING"

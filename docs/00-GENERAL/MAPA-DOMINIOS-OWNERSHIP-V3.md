@@ -1,8 +1,8 @@
-# Mapa de dominios y ownership — StabilSafe V3
+# Mapa de dominios y ownership — DobackSoft V3
 
 **Versión:** 1.0  
 **Estado:** inventario de límites de dominio (no sustituye listado exhaustivo de 600+ rutas).  
-**Relacionado:** [Capas de datos](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md), [SSOT invariantes](SSOT-INVARIANTES-DOMINIO-V3.md), [Taxonomía API](TAXONOMIA-API-V3.md).
+**Relacionado:** [Capas de datos](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md), [SSOT invariantes](SSOT-INVARIANTES-DOMINIO-V3.md), [Taxonomía API](TAXONOMIA-API-V3.md).
 
 ---
 

@@ -209,5 +209,5 @@ Tiempo activación:      10 minutos
 
 ---
 
-**Desarrollado para DobackSoft (StabilSafe V3)**  
+**Desarrollado para DobackSoft V3**  
 **Enero 2026**

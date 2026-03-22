@@ -91,11 +91,12 @@ export const staticMapService = {
                 };
                 reader.readAsDataURL(response.data);
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as Error & { response?: { status?: number; data?: unknown } };
             logger.error('Error generando mapa estático desde backend', {
-                error: error?.message || error,
-                status: error?.response?.status,
-                data: error?.response?.data
+                error: err?.message || String(error),
+                status: err?.response?.status,
+                data: err?.response?.data
             });
             return null;
         }
@@ -178,8 +179,6 @@ export const staticMapService = {
                 const reader = new FileReader();
                 reader.onloadend = () => {
                     const dataUrl = reader.result as string;
-                    // #region agent log
-                    // #endregion
                     if (!dataUrl || typeof dataUrl !== 'string' || !dataUrl.startsWith('data:image/')) {
                         logger.warn('Mapa estatico: data URL no valida', {
                             prefix: dataUrl ? dataUrl.substring(0, 50) : '(null)'
@@ -192,11 +191,10 @@ export const staticMapService = {
                 reader.onerror = () => reject(new Error('Error leyendo imagen'));
                 reader.readAsDataURL(blobToUse);
             });
-        } catch (error: any) {
-            // #region agent log
-            // #endregion
+        } catch (error: unknown) {
+            const err = error as Error;
             logger.warn('Error obteniendo mapa estatico desde backend', {
-                error: error?.message || error,
+                error: err?.message || String(error),
                 url: fullUrl.substring(0, 80)
             });
             return null;

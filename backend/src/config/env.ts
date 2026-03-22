@@ -1,6 +1,7 @@
 import dotenv from 'dotenv';
 import path from 'path';
 import { z } from 'zod';
+import { shouldAbortStartupForWeakCsrfInProduction } from './csrfProductionCheck';
 import { logger } from '../utils/logger';
 
 // Cargar variables de entorno (orden: más genérico primero; el último gana)
@@ -71,6 +72,11 @@ const envSchema = z.object({
         .string()
         .transform((val) => val === 'true')
         .default('true'),
+    /** En producción: POST /api/auth/register solo si true (por defecto false). En dev no aplica este flag. */
+    ALLOW_PUBLIC_REGISTER: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
     ENABLE_EMAIL_VERIFICATION: z
         .string()
         .transform((val) => val === 'true')
@@ -130,10 +136,15 @@ const envSchema = z.object({
         .default('false'),
 
     // Development Security
+    /** En prod activo por defecto salvo ENABLE_CSRF=false. En dev/test desactivado salvo ENABLE_CSRF=true. */
     ENABLE_CSRF: z
         .string()
-        .transform((val) => val === 'true')
-        .default('false'), // true cuando el frontend envíe X-CSRF-Token
+        .optional()
+        .transform((val) => {
+            if (val === 'true') return true;
+            if (val === 'false') return false;
+            return process.env.NODE_ENV === 'production';
+        }),
     ENABLE_XSS_PROTECTION: z
         .string()
         .transform((val) => val === 'true')
@@ -155,6 +166,21 @@ const envSchema = z.object({
     REACT_APP_ENV: z.string().default('development'),
 
     // Backend Development
+    /** GET /api/auth/test, /test-simple en producción solo si true (fingerprinting). */
+    ENABLE_AUTH_SMOKE_ENDPOINTS: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    /** Swagger /api-docs en producción solo si true (por defecto oculto en prod). */
+    ENABLE_SWAGGER_IN_PROD: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    /** Monta /api/debug (pesado). Por defecto false: no exponer en prod salvo necesidad explícita. */
+    ENABLE_DEBUG_API: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
     ENABLE_DEBUG_MODE: z
         .string()
         .transform((val) => val === 'true')
@@ -193,7 +219,16 @@ const envSchema = z.object({
     DEBUG_VALHALLA: z.string().optional().default('false').transform((val) => val === 'true'),
 
     // OSM/Valhalla graph version - cambiar para invalidar cache al reimportar tiles
-    OSM_GRAPH_VERSION: z.string().optional().default('2026-02')
+    OSM_GRAPH_VERSION: z.string().optional().default('2026-02'),
+
+    /**
+     * Solo desarrollo/staging: permite process-all-cmadrid sin org explícita (org/usuario seed).
+     * En NODE_ENV=production siempre se ignora (nunca fallback SYSTEM).
+     */
+    PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false')
 });
 
 const parseEnv = () => {
@@ -206,6 +241,34 @@ const parseEnv = () => {
 };
 
 const env = parseEnv();
+
+if (
+    shouldAbortStartupForWeakCsrfInProduction(
+        env.NODE_ENV,
+        env.ENABLE_CSRF,
+        process.env.CSRF_SECRET,
+        process.env.JWT_SECRET
+    )
+) {
+    logger.error(
+        'ENABLE_CSRF=true en producción requiere CSRF_SECRET o JWT_SECRET válidos (no usar valor por defecto csrf-secret-fallback).'
+    );
+    process.exit(1);
+}
+
+const WEAK_JWT_SECRETS = new Set(['your-secret-key', 'secret', 'changeme', 'jwt-secret', 'test']);
+if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: JWT_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
+if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_REFRESH_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: JWT_REFRESH_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
 
 // Exportar env para uso en otros módulos
 export { env };
@@ -231,9 +294,20 @@ const jwtConfig = {
     refreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN
 };
 
-// Configuración de CORS
+// Configuración de CORS (CORS_ORIGIN: lista separada por comas, además de orígenes locales)
+const defaultCorsOrigins = [
+    'http://localhost:5174',
+    'http://127.0.0.1:5174',
+    'http://localhost:3000',
+    'http://127.0.0.1:3000'
+];
+const extraOrigins = env.CORS_ORIGIN.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean);
+const corsOrigins = [...new Set([...defaultCorsOrigins, ...extraOrigins])];
+
 const corsConfig = {
-    origin: ['http://localhost:5174', 'http://127.0.0.1:5174', 'http://localhost:3000', 'http://127.0.0.1:3000'],
+    origin: corsOrigins,
     methods: ['GET', 'POST', 'PUT', 'DELETE', 'OPTIONS', 'PATCH'],
     allowedHeaders: [
         'Content-Type',
@@ -243,7 +317,8 @@ const corsConfig = {
         'Origin',
         'Cache-Control',
         'Pragma',
-        'X-Organization-Id'
+        'X-Organization-Id',
+        'X-CSRF-Token'
     ],
     credentials: true,
     exposedHeaders: ['Content-Length', 'X-Request-Id']
@@ -347,14 +422,17 @@ const storageConfig = {
 // Configuración de features
 const featuresConfig = {
     registration: env.ENABLE_REGISTRATION,
+    allowPublicRegisterInProduction: env.ALLOW_PUBLIC_REGISTER,
     emailVerification: env.ENABLE_EMAIL_VERIFICATION,
     twoFactorAuth: env.ENABLE_2FA,
-    socialLogin: env.ENABLE_SOCIAL_LOGIN
+    socialLogin: env.ENABLE_SOCIAL_LOGIN,
+    allowAuthSmokeEndpoints: env.ENABLE_AUTH_SMOKE_ENDPOINTS
 };
 
 // Configuración de desarrollo
 const developmentConfig = {
     swagger: env.ENABLE_SWAGGER,
+    swaggerInProduction: env.ENABLE_SWAGGER_IN_PROD,
     graphiql: env.ENABLE_GRAPHIQL
 };
 
@@ -418,10 +496,17 @@ const frontendConfig = {
 // Configuración de backend
 const backendConfig = {
     debug: env.ENABLE_DEBUG_MODE,
+    debugApi: env.ENABLE_DEBUG_API,
     queryLogging: env.ENABLE_QUERY_LOGGING
 };
 
 // Configuración de Training
+if (env.NODE_ENV === 'production' && env.TRAINING_DEV_LOGIN) {
+    logger.warn(
+        'TRAINING_DEV_LOGIN=true en producción: el endpoint /api/training/auth/dev-login no se monta en prod (solo dev/staging).'
+    );
+}
+
 const trainingConfig = {
     /** Secret para tokens JWT de training. Si no se define, usa JWT_SECRET (fallback). */
     jwtSecret: env.TRAINING_JWT_SECRET ?? env.JWT_SECRET,
@@ -471,6 +556,10 @@ export const config = {
         enabled: env.ENABLE_VALHALLA_MAP_MATCHING,
         debug: env.DEBUG_VALHALLA,
         osmGraphVersion: env.OSM_GRAPH_VERSION ?? '2026-02'
+    },
+    pipeline: {
+        allowSystemOrgFallback:
+            env.NODE_ENV !== 'production' && env.PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK
     }
 } as const;
 

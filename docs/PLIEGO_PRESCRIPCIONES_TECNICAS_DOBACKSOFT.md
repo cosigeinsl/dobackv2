@@ -708,6 +708,6 @@ El sistema deberá estar diseñado con criterios de calidad, seguridad, escalabi
 
 ---
 
-*Documento generado basado en las funcionalidades implementadas en DobackSoft StabilSafe V3*  
+*Documento generado basado en las funcionalidades implementadas en DobackSoft V3*  
 *Versión del sistema: 3.0.0*  
 *Fecha: Enero 2026*

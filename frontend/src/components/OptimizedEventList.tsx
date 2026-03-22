@@ -20,7 +20,7 @@ import 'jspdf-autotable';
 import Papa from 'papaparse';
 import React, { useMemo, useState } from 'react';
 import { FixedSizeList as List } from 'react-window';
-import * as XLSX from 'xlsx';
+import { exportToExcel } from '../utils/excelExport';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 
 interface OptimizedEventListProps {
@@ -194,14 +194,20 @@ export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
         const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
         saveAs(blob, 'eventos.csv');
     };
-    // Exportar Excel
-    const handleExportExcel = () => {
-        const ws = XLSX.utils.json_to_sheet(exportData);
-        const wb = XLSX.utils.book_new();
-        XLSX.utils.book_append_sheet(wb, ws, 'Eventos');
-        const excelBuffer = XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
-        const blob = new Blob([excelBuffer], { type: 'application/octet-stream' });
-        saveAs(blob, 'eventos.xlsx');
+    const handleExportExcel = async () => {
+        const rows = exportData.map((ev) => ({
+            timestamp: new Date(ev.timestamp).toISOString(),
+            tipos: ev.tipos?.join(', ') ?? '',
+            level: ev.level ?? '',
+            vehicleId: ev.vehicleId ?? '',
+            parkId: ev.parkId ?? '',
+            perc: ev.perc ?? '',
+            vehicleSpeed: ev.can?.vehicleSpeed ?? '',
+            engineRPM: ev.can?.engineRPM ?? '',
+            lat: ev.lat ?? '',
+            lon: ev.lon ?? '',
+        }));
+        await exportToExcel(rows, 'eventos', 'Eventos');
     };
     // Exportar PDF
     const handleExportPDF = () => {
@@ -293,7 +299,17 @@ export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
                 <Button variant="outlined" onClick={handleExportExcel}>Exportar Excel</Button>
                 <Button variant="outlined" onClick={handleExportPDF}>Exportar PDF</Button>
                 <Button variant="contained" color="primary" onClick={() => { handleExportCSV(); setSnackbar({ open: true, message: 'Exportado CSV', severity: 'success' }); }}>Exportar seleccionados CSV</Button>
-                <Button variant="contained" color="primary" onClick={() => { handleExportExcel(); setSnackbar({ open: true, message: 'Exportado Excel', severity: 'success' }); }}>Exportar seleccionados Excel</Button>
+                <Button
+                    variant="contained"
+                    color="primary"
+                    onClick={() => {
+                        void handleExportExcel()
+                            .then(() => setSnackbar({ open: true, message: 'Exportado Excel', severity: 'success' }))
+                            .catch(() => setSnackbar({ open: true, message: 'Error al exportar Excel', severity: 'error' }));
+                    }}
+                >
+                    Exportar seleccionados Excel
+                </Button>
                 <Button variant="contained" color="primary" onClick={() => { handleExportPDF(); setSnackbar({ open: true, message: 'Exportado PDF', severity: 'success' }); }}>Exportar seleccionados PDF</Button>
                 <Snackbar open={snackbar.open} autoHideDuration={3000} onClose={() => setSnackbar({ ...snackbar, open: false })}>
                     <MuiAlert onClose={() => setSnackbar({ ...snackbar, open: false })} severity={snackbar.severity} sx={{ width: '100%' }}>

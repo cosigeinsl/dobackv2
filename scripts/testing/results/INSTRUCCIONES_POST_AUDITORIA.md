@@ -66,7 +66,7 @@ curl -X GET "http://localhost:9998/api/sessions?organizationId=a5dfb0b4-c608-4a9
 .dashboard-content,
 .tab-content,
 .data-table-container {
-  overflow-y: auto; /* OK aquí según StabilSafe V2 */
+  overflow-y: auto; /* OK aquí según DobackSoft V2 */
   max-height: 100%;
 }
 ```

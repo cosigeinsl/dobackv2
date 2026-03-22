@@ -1,6 +1,6 @@
 /**
  * audit-training-playwright.js
- * Automatización completa del módulo Training (DobackSoft StabilSafe V3)
+ * Automatización completa del módulo Training (DobackSoft V3)
  *
  * Prueba los 3 roles: ALUMNO, INSTRUCTOR, ADMIN_TRAINING
  * - Login vía API dev-login (identifier + kioskCode)

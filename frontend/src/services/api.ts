@@ -2,6 +2,7 @@ import { API_CONFIG } from '@/config/api';
 import axios, { AxiosError, AxiosHeaders, AxiosInstance, AxiosRequestConfig, AxiosResponse, InternalAxiosRequestConfig } from 'axios';
 import { ApiResponse } from '../types/api.js';
 import { logger } from '../utils/logger.js';
+import { getCsrfTokenForRequest } from './csrfToken.js';
 import { tokenStore } from './tokenStore.js';
 
 // Lazy import de authService para operaciones que requieren lógica de negocio (refresh, logout)
@@ -60,6 +61,14 @@ class ApiService {
                 // Solo login y refresh-token no llevan Bearer; refresh-profile SÍ requiere token
                 const isLogin = config.url?.includes('/auth/login');
                 const isRefreshToken = config.url?.includes('/auth/refresh-token') || config.url?.endsWith('/auth/refresh');
+                const isRegister = config.url?.includes('/auth/register');
+                const method = (config.method || 'get').toUpperCase();
+                const needsCsrf =
+                    ['POST', 'PUT', 'PATCH', 'DELETE'].includes(method) &&
+                    !isLogin &&
+                    !isRefreshToken &&
+                    !isRegister;
+
                 if (isLogin || isRefreshToken) {
                     if (config.headers) {
                         delete config.headers.Authorization;
@@ -124,6 +133,13 @@ class ApiService {
                         url: config.url,
                         method: config.method
                     });
+                }
+
+                if (needsCsrf) {
+                    const csrf = await getCsrfTokenForRequest();
+                    if (csrf) {
+                        applyHeader('X-CSRF-Token', csrf);
+                    }
                 }
 
                 config.retry = config.retry ?? 0;
@@ -523,12 +539,15 @@ class ApiService {
             withCredentials: true
         });
 
-        // Añadir token de autorización
         const token = this.getAuthToken();
+        config = config || {};
+        config.headers = config.headers || {};
         if (token) {
-            config = config || {};
-            config.headers = config.headers || {};
             config.headers.Authorization = `Bearer ${token}`;
+        }
+        const csrf = await getCsrfTokenForRequest();
+        if (csrf && typeof config.headers === 'object' && !Array.isArray(config.headers)) {
+            (config.headers as Record<string, string>)['X-CSRF-Token'] = csrf;
         }
 
         const response = await reportsApi.post<ApiResponse<T>>(url, data, config);
