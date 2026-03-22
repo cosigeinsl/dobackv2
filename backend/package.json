@@ -103,7 +103,7 @@
     "jspdf-autotable": "^5.0.7",
     "jszip": "^3.10.1",
     "multer": "^1.4.5-lts.1",
-    "node-cron": "^3.0.3",
+    "node-cron": "^4.2.1",
     "nodemailer": "^7.0.12",
     "openai": "^4.104.0",
     "osm-pbf-parser": "^2.3.0",
