@@ -1,208 +1,356 @@
-# 🚗 DobackSoft - StabilSafe V3
+# DobackSoft - StabilSafe V3
 
-Sistema profesional de análisis de estabilidad vehicular para flotas profesionales.
-
-[![CI - Build y Tests](https://github.com/hermoso92/DobackSoft/actions/workflows/ci.yml/badge.svg)](https://github.com/hermoso92/DobackSoft/actions/workflows/ci.yml) [![PR Validation](https://github.com/hermoso92/DobackSoft/actions/workflows/pr-validation.yml/badge.svg)](https://github.com/hermoso92/DobackSoft/actions/workflows/pr-validation.yml)
-
-> **Documentación para agentes (IA/Cursor):** [AGENTS.md](./AGENTS.md). Reglas, multi-tenant, auth, DoD y rutas por ámbito.
+Sistema multi-tenant de análisis de estabilidad y telemetría vehicular para flotas profesionales. Ingesta archivos CAN/GPS, calcula KPIs, detecta eventos de conducción, gestiona geofences y genera reportes PDF.
 
 ---
 
-## 📦 INSTALACIÓN Y CONFIGURACIÓN
+## Stack tecnológico
 
-### **¿Primera vez instalando DobackSoft?**
+### Backend
 
-- **Desarrollo local (Node + DB):** [Instalación con Docker (Dev/Prod)](./docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md) — DB y Redis en Docker, backend y frontend con `iniciar.ps1`.
-- **Solo Docker (comercial):** [LEEME.txt](./LEEME.txt) — instrucciones rápidas con `INICIAR_DOBACKSOFT_COMERCIAL.ps1` y `.env`.
-- **Local vs producción, Redis, migraciones y datos:** [Guía desde cero](./docs/00-INICIO/GUIA-DESDE-CERO-LOCAL-Y-PRODUCCION.md) — qué hace cada cosa, backup y actualización de producción.
+- **Runtime:** Node.js 20 + Express 4
+- **Lenguaje:** TypeScript 5.8 (modo strict desactivado temporalmente)
+- **ORM / DB:** Prisma 6 + PostgreSQL 17 con PostGIS
+- **Cache / Colas:** Redis 7 (ioredis) + BullMQ 5
+- **Auth:** JWT (httpOnly cookies) + CSRF + Passport (Google OAuth opcional)
+- **Mapas / velocidad:** Valhalla (map-matching), TomTom API, OSM road_speed_limits
+- **IA:** OpenAI API (chat especializado)
+- **PDF / Reportes:** pdfkit, jspdf, puppeteer
+- **WebSocket:** socket.io + ws
+- **Logging:** Winston + winston-daily-rotate-file
 
-Incluye: configuración de PostgreSQL/Redis, variables de entorno, verificación del stack y solución de problemas.
+### Frontend
+
+- **Framework:** React 18 + TypeScript 5.8
+- **Build:** Vite 6
+- **Estilos:** Tailwind CSS 4 + MUI 5 + Ant Design 5
+- **Mapas:** Leaflet + react-leaflet + TomTom SDK
+- **Estado:** Zustand (stores puntuales) + React Query (TanStack) + Context (auth, filtros, tema)
+- **Gráficas:** Recharts + Chart.js + AntV G2Plot + D3
+- **Formularios:** react-hook-form + Formik + Zod/Yup
+- **i18n:** i18next (es/en/fr)
+- **Exportación:** jspdf, html2canvas, file-saver, xlsx
+
+### Infraestructura
+
+- **Contenedores:** Docker + Docker Compose (multi-stage Dockerfile por entorno)
+- **CI/CD:** GitHub Actions (ci.yml, deploy.yml, pr-validation.yml, scheduled-tasks.yml)
+- **Producción:** Ubuntu VPS via SSH/SCP + Docker Compose
+- **Puertos fijos:** Backend `9998`, Frontend `5174`
 
 ---
 
-## 🚀 INICIO RÁPIDO
+## Descripción de módulos
 
-### **Iniciar Sistema Completo**
-```powershell
-.\iniciar.ps1
+| Módulo | Descripción |
+|--------|-------------|
+| **Panel de Control** | KPIs en tiempo real, modo TV Wall, alertas de mantenimiento |
+| **Estabilidad** | Métricas de conducción, eventos críticos, comparador de sesiones, exportación PDF |
+| **Telemetría** | Datos CAN en tiempo real, mapa GPS, alarmas configurables |
+| **Inteligencia Artificial** | Chat IA especializado, patrones detectados, recomendaciones |
+| **Geofences** | CRUD de zonas, eventos entrada/salida, alertas automáticas |
+| **Operaciones** | Eventos del sistema, alertas, gestión de mantenimiento |
+| **Reportes** | Generación automática PDF, reportes personalizables |
+| **Formación (Training)** | Módulo kiosk para conductores, exámenes, sesiones de entrenamiento |
+| **Administración** | Solo ADMIN: organizaciones, usuarios, roles, configuración global |
+
+---
+
+## Requisitos previos
+
+- **Node.js 20+**
+- **PostgreSQL 17** con extensión **PostGIS** (o usar imagen Docker `postgis/postgis:17-3.5`)
+- **Redis 7** (opcional en dev, requerido en producción para BullMQ)
+- **Docker Desktop** (si usás modo comercial o dev con docker-compose)
+
+---
+
+## Configuración de entorno
+
+Existen **dos archivos de referencia** en la raíz:
+
+| Archivo | Uso |
+|---------|-----|
+| `.env.example` | Configuración completa (JWT, OAuth, APIs, SMTP, AWS) |
+| `env.example` | Configuración mínima para desarrollo local |
+
+Copiá `env.example` a `.env` para desarrollo local. Para producción, usá `.env.example` como base y completá todos los valores reales.
+
+### Variables obligatorias
+
+```env
+# Base de datos
+DATABASE_URL=postgresql://postgres:password@localhost:5432/dobacksoft
+
+# Seguridad (generar strings aleatorios en producción)
+JWT_SECRET=tu-jwt-secret-seguro
+JWT_REFRESH_SECRET=tu-jwt-refresh-secret-seguro
+
+# Frontend
+FRONTEND_URL=http://localhost:5174
+CORS_ORIGIN=http://localhost:5174
+
+# Redis
+REDIS_URL=redis://localhost:6379
 ```
 
-Este script único:
-- ✅ Libera puertos 9998 (backend) y 5174 (frontend)
-- ✅ Verifica archivos necesarios
-- ✅ Inicia backend y frontend en ventanas separadas
-- ✅ Abre navegador automáticamente
-- ✅ Muestra credenciales de acceso
+### Variables opcionales relevantes
 
-### **Acceso**
-- **URL:** http://localhost:5174
-- **Usuario:** antoniohermoso92@manager.com
-- **Password:** password123
+```env
+# IA
+OPENAI_API_KEY=...
 
-### **Instalación / despliegue con Docker (Windows y Ubuntu)**
+# Mapas
+TOMTOM_API_KEY=...
 
-- **Dev:** db + redis en Docker, backend y frontend en local con `iniciar.ps1`. Ver [docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md](docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md).
-- **Prod/Comercial:** todo el stack en docker-compose (db, redis, backend, frontend). Resumen: copiar `.env.docker.example` a `.env`, (opcional) restaurar backup con `scripts/backup/restore-backup-en-docker.ps1` o `.sh`, luego `docker compose up -d`. Verificación del stack: `.\scripts\verify-docker-stack.ps1` (ver [INSTALACION-LOCAL-DOCKER](docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md)).
+# Google OAuth
+GOOGLE_CLIENT_ID=...
+GOOGLE_CLIENT_SECRET=...
 
----
+# Email
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USER=...
+SMTP_PASS=...
 
-## 📚 DOCUMENTACIÓN ORGANIZADA
+# Valhalla (map-matching, mejora límites de velocidad)
+VALHALLA_URL=http://localhost:8002
+ENABLE_VALHALLA_MAP_MATCHING=true
 
-Toda la documentación está en `docs/`:
-
-| Carpeta | Contenido |
-|--------|-----------|
-| **00-INICIO** | Guías de inicio, instalación y configuración |
-| **00-GENERAL** | Arquitectura, estado del sistema, convenciones |
-| **MODULOS** | Documentación por módulo (dashboard, estabilidad, telemetría, IA, geofences, operaciones, reportes, administración, upload, autenticación, etc.) |
-| **BACKEND** | API, Prisma, servicios, pipeline |
-| **FRONTEND** | UI, rutas, componentes |
-| **INFRAESTRUCTURA** | Docker, CI/CD, despliegue |
-| **API** | Contratos y especificación de APIs |
-| **DESARROLLO** | Guías de desarrollo y planes |
-| **CALIDAD** | Auditorías, checklists, testing |
-| **04-auditorias** | Informes de auditoría recientes |
-| **HISTORICO** | Entregas anteriores y legacy |
-
-- **🚀 [Despliegue: Windows → Ubuntu VPS](./docs/INFRAESTRUCTURA/DESPLIEGUE_WINDOWS_A_UBUNTU_VPS.md)** — GitHub Actions, SSH/SCP, Docker Compose.
-- **📋 [Acciones GitHub, scripts e ingesta (local/producción)](./docs/00-INICIO/ACCIONES-Y-SCRIPTS-PRODUCCION.md)** — qué hace cada workflow, iniciar.ps1 vs iniciar-dobacksoft.sh, cron de ingesta, Redis y deploy.
-- **Agentes:** [docs/agents/](./docs/agents/) — uiagents, authagents, apiagents, pipelineagents, dbagents.
+# Módulo training
+TRAINING_DEV_LOGIN=true   # Solo dev. En producción debe ser false.
+TRAINING_ADMIN_PIN=pin-seguro
+```
 
 ---
 
-## 🎯 MÓDULOS PRINCIPALES
+## Cómo correr el proyecto
 
-### **🏠 Panel de Control**
-- KPIs estratégicos en tiempo real
-- Modo TV Wall automático
-- Bloques de mantenimiento y alertas
+### Desarrollo local (backend y frontend en host, DB en Docker)
 
-### **📊 Estabilidad**
-- Métricas de conducción
-- Eventos críticos detectados
-- Comparador de sesiones
-- Exportación PDF
+```powershell
+# 1. Levantar solo Redis (y opcionalmente Valhalla) en Docker
+docker compose -f docker-compose.dev.yml up -d
 
-### **📡 Telemetría**
-- Datos CAN en tiempo real
-- Mapa GPS interactivo
-- Alarmas configurables
-- Comparador CAN/GPS
+# 2. Instalar dependencias
+cd backend && npm install
+cd ../frontend && npm install
 
-### **🤖 Inteligencia Artificial**
-- Chat IA especializado
-- Patrones detectados
-- Recomendaciones automáticas
+# 3. Generar Prisma Client
+cd ../backend && npx prisma generate --schema=../prisma/schema.prisma
 
-### **🗺️ Geofences**
-- CRUD completo de zonas
-- Eventos de entrada/salida
-- Alertas automáticas
+# 4. Ejecutar migraciones
+npx prisma migrate dev --schema=../prisma/schema.prisma
 
-### **🔧 Operaciones**
-- Eventos del sistema
-- Alertas configurables
-- Gestión de mantenimiento
+# 5. Iniciar (Windows - script oficial)
+.\iniciar.ps1
 
-### **📈 Reportes**
-- Generación automática de PDF
-- Reportes personalizables
-- Análisis comparativos
+# 5. Iniciar (Linux/Mac)
+chmod +x iniciar.sh   # solo la primera vez (Mac/Linux)
+./iniciar.sh
+```
 
-### **⚙️ Administración** (Solo ADMIN)
-- Gestión de organizaciones
-- Usuarios y roles
-- Configuración global
+Los scripts oficiales liberan **9998** y **5174**, limpian cachés, comprueban `.env`/Prisma, arrancan backend y frontend en terminales separadas y abren el navegador. **Referencia exhaustiva de cada paso:** [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
 
----
+Tras el arranque: `npm run test:smoke` / `test:smoke:full`. PostgreSQL local rápido: `npm run dev:db` + `npm run dev:migrate` (Docker; ver `docker-compose.postgres-local.yml`). Checklist completo: [INICIAR-SISTEMA-COMPLETO.md §19](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
 
-## 🛠️ STACK TECNOLÓGICO
+### Producción / Comercial (stack completo en Docker)
 
-### **Backend**
-- Node.js + Express
-- PostgreSQL + Prisma ORM
-- JWT + httpOnly cookies
-- AWS S3 (archivos)
+```bash
+# 1. Copiar env.example a .env y completar JWT_SECRET, POSTGRES_PASSWORD, etc.
+cp env.example .env
 
-### **Frontend**
-- React 18 + TypeScript
-- Tailwind CSS
-- Leaflet + TomTom (mapas)
-- Recharts (gráficas)
+# 2. (Opcional) Restaurar backup de datos
+bash scripts/backup/restore-backup-en-docker.sh
 
-### **Puertos Fijos**
-- Backend: **9998** (no cambiar)
-- Frontend: **5174** (no cambiar)
+# 3. Levantar todo
+docker compose up -d
+
+# 4. Verificar estado
+docker compose ps
+```
+
+### Dev con DB y Redis en Docker (Windows)
+
+Ver `docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md` para instrucciones detalladas.
 
 ---
 
-## 📦 ESTRUCTURA DEL PROYECTO
+## URLs de acceso
+
+| Servicio | URL |
+|----------|-----|
+| Frontend | http://localhost:5174 |
+| Backend API | http://localhost:9998 |
+| Swagger UI | http://localhost:9998/api-docs |
+| Valhalla (si activo) | http://localhost:8002 |
+
+---
+
+## Estructura del proyecto
 
 ```
 DobackSoft/
-├── backend/           # API y lógica de negocio (Node.js + Express + Prisma)
-├── frontend/          # Interfaz React (Vite + TypeScript + Tailwind)
-├── prisma/            # Schema y migraciones (raíz; backend usa --schema=../prisma/schema.prisma)
-├── docs/              # Documentación
-│   ├── 00-INICIO/     # Guías de inicio e instalación
-│   ├── 00-GENERAL/    # Arquitectura y estado del sistema
-│   ├── MODULOS/       # Por módulo (dashboard, estabilidad, telemetría, etc.)
-│   ├── BACKEND/       # Documentación técnica backend
-│   ├── INFRAESTRUCTURA/ # Docker, CI/CD, despliegue
-│   ├── agents/        # Guías para agentes (uiagents, authagents, apiagents, …)
-│   └── …
-├── scripts/           # Scripts (analisis, testing, setup, utils, backup)
-├── database/          # Scripts SQL adicionales
-├── tests/             # Tests (Playwright, integración, unitarios)
-├── .github/           # GitHub Actions (CI, PR validation, scheduled)
-└── iniciar.ps1        # ⭐ Inicio único (libera 9998/5174, inicia backend + frontend)
+├── backend/                  # API Node.js + Express + Prisma
+│   ├── src/
+│   │   ├── controllers/      # ~50 controladores por módulo
+│   │   ├── services/         # ~80 servicios de negocio
+│   │   ├── routes/           # ~50 archivos de rutas
+│   │   ├── middleware/       # auth, seguridad, validación
+│   │   ├── workers/          # BullMQ workers (reportes)
+│   │   ├── cron/             # Jobs programados
+│   │   └── __tests__/        # Tests unitarios e integración
+│   ├── Dockerfile.dev        # Imagen de desarrollo
+│   ├── Dockerfile.prod       # Imagen de producción (multi-stage)
+│   └── package.json
+│
+├── frontend/                 # React 18 + Vite + TypeScript
+│   ├── src/
+│   │   ├── components/       # Componentes UI (flat, sin atomic design)
+│   │   ├── pages/            # Páginas por módulo
+│   │   ├── api/              # Clientes HTTP por módulo
+│   │   ├── hooks/            # Custom hooks
+│   │   ├── contexts/         # React contexts
+│   │   ├── config/api.ts     # URLs centralizadas (usar siempre este archivo)
+│   │   └── i18n/             # Configuración i18next
+│   ├── public/locales/       # Traducciones (es/en/fr)
+│   ├── Dockerfile            # Imagen legacy (usa /app/build — BUG, ver estado)
+│   ├── Dockerfile.prod       # Imagen corregida (usa /app/dist)
+│   └── package.json
+│
+├── prisma/
+│   ├── schema.prisma         # ~80 modelos
+│   ├── migrations/           # 31 migraciones
+│   └── seed-training.ts      # Seed para módulo training
+│
+├── apps/
+│   └── artificial-world/     # Spin-off en desarrollo (React 19 + Vite 7)
+│
+├── docs/                     # Documentación extensa (~1.500 archivos .md)
+├── scripts/                  # Scripts de análisis, testing, backup, utilidades
+├── tests/                    # Tests E2E con Playwright
+├── .github/workflows/        # CI, deploy, PR validation, scheduled tasks
+│
+├── docker-compose.yml        # Stack completo (producción)
+├── docker-compose.dev.yml    # Solo Redis + Valhalla (desarrollo)
+├── docker-compose.postgres-local.yml  # PostgreSQL+PostGIS :5432 (dev local)
+├── env.example               # Variables mínimas para dev
+├── .env.example              # Variables completas para producción
+├── iniciar.ps1               # Script de inicio en Windows
+└── iniciar.sh                # Script de inicio Linux/macOS
 ```
 
 ---
 
-## 🔐 SEGURIDAD
+## Tests
 
-- Autenticación JWT con cookies httpOnly
-- Protección CSRF implementada
-- Cifrado S3 (SSE-KMS)
-- Aislamiento por organización
-- Roles ADMIN/MANAGER
+### Backend
 
----
+```bash
+cd backend
 
-## 📋 ROLES Y PERMISOS
+# Todos los tests
+npm test
 
-### **ADMIN**
-- Acceso total al sistema
-- Gestión de organizaciones
-- Configuración global
-- Base de conocimiento
+# Tests de integración (requieren DB activa)
+npm run test:training
 
-### **MANAGER**
-- Acceso a su organización
-- Gestión de su flota
-- Reportes y análisis
-- Panel de control
+# Con verbose
+npm run test:verbose
+```
 
----
+Tests existentes: unitarios (servicios, controladores, middleware), integración (auth, vehículos, multitenancy, training, pipeline).
 
-## 🚨 REGLAS CRÍTICAS
+### Frontend / E2E
 
-1. **NUNCA iniciar backend/frontend manualmente** → usar `iniciar.ps1`
-2. **NUNCA cambiar puertos** → 9998 (backend), 5174 (frontend)
-3. **NUNCA hardcodear URLs** → usar `frontend/src/config/api.ts`
-4. **NUNCA usar console.log** → usar `logger` de `utils/logger`
-5. **SIEMPRE filtrar por organizationId** en requests
+```bash
+cd frontend
 
----
+# Instalar browsers
+npx playwright install chromium
 
-## 📞 SOPORTE Y CONTRIBUCIÓN
+# Tests E2E críticos
+npm run test:e2e:critical
 
-- Documentación: `docs/` (por módulo en `docs/MODULOS/`, infra en `docs/INFRAESTRUCTURA/`).
-- Contribución: [CONTRIBUTING.md](CONTRIBUTING.md) — PRs con [plantilla](.github/PULL_REQUEST_TEMPLATE.md) y checklist DobackSoft (logger, config/api.ts, organizationId, iniciar.ps1).
-- Seguridad: [SECURITY.md](SECURITY.md) — reporte de vulnerabilidades.
+# Navegación
+npm run test:navigation
+```
+
+**TestSprite (MCP / IA):** plantilla en `.testsprite/config.example.json`; copiar a `.testsprite/config.json` (ignorado por git). Guía: [docs/DESARROLLO/TESTSPRITE-LOCAL.md](docs/DESARROLLO/TESTSPRITE-LOCAL.md).
 
 ---
 
-**DobackSoft © 2025 - Sistema Profesional de Análisis de Estabilidad Vehicular**
+## Seguridad
 
+- JWT con httpOnly cookies + refresh tokens
+- CSRF protection (csrf-csrf)
+- Rate limiting por ruta (express-rate-limit)
+- Helmet headers
+- Aislamiento por `organizationId` (multi-tenant) — **obligatorio en todos los handlers**
+- Roles: `ADMIN` (acceso total) y `MANAGER` (acceso a su organización)
+- Google OAuth disponible si se configuran `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`
+
+---
+
+## Reglas críticas de desarrollo
+
+1. **URLs:** usar siempre `frontend/src/config/api.ts` — nunca hardcodear
+2. **Logging:** usar `logger` de `utils/logger` — nunca `console.log`
+3. **Puertos:** backend `9998`, frontend `5174` — no cambiar
+4. **Multi-tenant:** usar `req.orgId` en handlers — nunca `req.query.organizationId`
+5. **Auth:** aplicar `authenticate` + `requireOrg` en rutas protegidas
+6. **Inicio:** `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); detalle en [INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md)
+
+---
+
+## Estado actual del proyecto
+
+### Funciona
+
+- Pipeline completo: ingesta de archivos CAN/GPS -> procesamiento -> KPIs -> visualización
+- Autenticación JWT con roles ADMIN / MANAGER
+- Multi-tenant completo con aislamiento por organización
+- Módulos: estabilidad, telemetría, geofences, reportes, administración
+- WebSocket para alertas en tiempo real
+- Docker Compose funcional para producción
+- CI en GitHub Actions (build + lint backend y frontend)
+- Módulo de formación (training / kiosk) funcional en rama `feature/formacion`
+- i18n configurado con traducciones en es/en/fr
+
+### Incompleto o en desarrollo
+
+- **`apps/artificial-world`**: spin-off en scaffold inicial, no conectado al sistema principal
+- **Módulo training**: funcional pero la integración con producción está en proceso (rama `feature/formacion`)
+- **Google OAuth**: implementado pero requiere configurar `GOOGLE_CLIENT_ID` y `GOOGLE_CLIENT_SECRET` en `.env`
+- **Valhalla map-matching**: opcional; mejora la detección de límites de velocidad pero requiere ~4 GB RAM y carga inicial de OSM (~10 min en Docker)
+- **AWS S3**: mencionado en docs pero no hay integración activa en el código principal
+- **Notificaciones push**: `pushNotificationService.ts` excluido del build (incompleto)
+- **Modo Grafana**: variables de entorno presentes pero sin contenedor configurado en docker-compose
+
+### Problemas conocidos / advertencias
+
+- **Migraciones Prisma con timestamps duplicados**: existen múltiples carpetas con el mismo timestamp (ej: 4 carpetas con `20260227120000_*`). Prisma puede fallar al ejecutar `migrate deploy` en una base de datos fresca. Es necesario revisar el historial de `migration_lock.toml` antes de aplicar.
+
+- **`frontend/Dockerfile` desactualizado**: copia `/app/build` como output de Vite, pero Vite genera `/app/dist`. Este archivo no debe usarse; usar `frontend/Dockerfile.prod` que ya lo corrige.
+
+- **Incompatibilidad en `package.json` raíz**: declara `jest ^30.0.5` + `ts-jest ^29.4.0`. ts-jest 29 no es compatible con Jest 30. Los tests de guardrails (`jest.config.guardrails.js`) pueden fallar.
+
+- **`backend/tsconfig.json` excluye archivos con errores**: `strict: false` y varios archivos excluidos explícitamente (`optimizedStabilityService.ts`, `pushNotificationService.ts`, `riskZoneAnalysisService.ts`, `app.ts`, etc.) por errores de compilación. El comentario indica ~1907 errores con `noImplicitAny: true`.
+
+- **206 scripts sueltos en raíz de `backend/`**: 53 Python + 132 JS + 21 TS. Son scripts ad-hoc de análisis y diagnóstico. No son parte del servidor pero ensucian el directorio y pueden confundir sobre qué es código productivo.
+
+- **`.env.docker.example` mencionado en README pero no existe**: el README dice "copiar `.env.docker.example` a `.env`" pero ese archivo no está en el repo. Usar `env.example` o `.env.example`.
+
+- **`backend/src/index.ts`** referencia `frontend/frontend/docker-compose.redis.yml` en un mensaje de advertencia de logs, lo que es una ruta interna rara y posiblemente desactualizada.
+
+---
+
+## Contribución
+
+- Ver [CONTRIBUTING.md](CONTRIBUTING.md) para el proceso de PRs
+- PRs deben incluir la plantilla en `.github/PULL_REQUEST_TEMPLATE.md`
+- Checklist obligatorio: logger (no console.log), config/api.ts (no URLs hardcodeadas), organizationId, inicio con `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); flujo documentado en [INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md)
+
+---
+
+**DobackSoft — StabilSafe V3 © 2025-2026**
