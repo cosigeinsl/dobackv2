@@ -68,6 +68,25 @@ import massUploadRoutes from './massUpload';
 import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
 import { userRoutes } from './users';
+import adminRoutes from './admin';
+import aiRoutes from './ai';
+import analyticsRoutes from './analytics';
+import automaticUploadRoutes from './automaticUpload';
+import ingestionRoutes from './ingestion';
+import kpiCalculationRoutes from './kpiCalculation';
+import kpiRoutes from './kpiRoutes';
+import kpisOperationalRoutes from './kpis';
+import kpisTempRoutes from './kpis-temp';
+import maintenanceRoutes from './maintenance';
+import observabilityRoutes from './observability';
+import organizationProcessorRoutes from './organizationProcessor';
+import { organizationRoutes } from './organizations';
+import processingReportsRoutes from './processing-reports';
+import processingStatsRoutes from './processing-stats';
+import processingTrackingRoutes from './processingTracking';
+import reportsRoutes from './reports';
+import sessionsUploadRoutes from './sessionsUpload';
+import trendsRoutes from './trends';
 
 // ============================================================================
 // DEBUG ROUTES (opcional)
