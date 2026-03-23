@@ -21,6 +21,12 @@ import React from 'react';
 import { Geofence } from '../../types/geofence';
 import { formatDateTZ } from '../../utils/formatDateTZ';
 
+function geofenceListedEventCount(geofence: Geofence): number {
+    const row = geofence as Geofence & { _count?: { events?: number } };
+    const n = row._count?.events;
+    return typeof n === 'number' ? n : 0;
+}
+
 interface GeofenceTableProps {
     geofences: Geofence[];
     page: number;
@@ -92,7 +98,9 @@ export const GeofenceTable: React.FC<GeofenceTableProps> = ({
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {paginatedGeofences.map((geofence) => (
+                        {paginatedGeofences.map((geofence) => {
+                            const listedEvents = geofenceListedEventCount(geofence);
+                            return (
                             <TableRow key={geofence.id} hover>
                                 <TableCell>
                                     <Stack direction="row" alignItems="center" spacing={2}>
@@ -147,9 +155,9 @@ export const GeofenceTable: React.FC<GeofenceTableProps> = ({
                                 <TableCell>{getDepartmentFromTag(geofence.tag)}</TableCell>
                                 <TableCell>
                                     <Chip
-                                        label={(geofence as any)._count?.events || 0}
+                                        label={listedEvents}
                                         size="small"
-                                        color={(geofence as any)._count?.events > 0 ? 'secondary' : 'default'}
+                                        color={listedEvents > 0 ? 'secondary' : 'default'}
                                     />
                                 </TableCell>
                                 <TableCell>
@@ -178,7 +186,8 @@ export const GeofenceTable: React.FC<GeofenceTableProps> = ({
                                     </Stack>
                                 </TableCell>
                             </TableRow>
-                        ))}
+                            );
+                        })}
                     </TableBody>
                 </Table>
             </TableContainer>

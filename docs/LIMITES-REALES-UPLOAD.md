@@ -66,19 +66,9 @@ const upload = multer({
 
 ---
 
-#### `/api/upload/*` (Deprecated)
+#### `/api/admin/*` (batch CMadrid / eventos, 2026-03)
 
-**Archivo:** `backend/src/routes/upload.ts`, `backend/src/middleware/upload.ts`, `backend/src/config/multer.ts`
-
-```typescript
-limits: {
-    fileSize: 500 * 1024 * 1024 // 500MB
-}
-```
-
-**Límites:** 500 MB por archivo
-
-**⚠️ INCONSISTENCIA:** Diferentes endpoints tienen diferentes límites.
+**Archivo:** `backend/src/routes/uploadOps.ts` (montado desde `admin.ts`) — `POST /process-all-cmadrid` y `POST /regenerate-all-events` (cuerpo JSON). **No** hay multipart en estas rutas; el router monolítico `upload.ts` fue eliminado y el prefijo **`/api/upload`** ya no expone estos batch.
 
 ---
 
@@ -109,7 +99,7 @@ http {
 | `/api/mass-upload/upload-multiple` | ❌ Sin límite | 50 por tipo | 200 total | ⚠️ PROBLEMA |
 | Validator | 100 MB | 20 total | - | ✅ OK |
 | `/api/upload/unified` | 100 MB | Sin límite explícito | - | ✅ OK |
-| `/api/upload/*` (deprecated) | 500 MB | Sin límite explícito | - | ⚠️ INCONSISTENTE |
+| `/api/admin/*` (uploadOps, 2 POST) | N/A (JSON) | — | — | Batch servidor (ADMIN/MANAGER) |
 | Nginx | 1 MB (default) | - | - | ❌ CRÍTICO |
 
 ---

@@ -80,6 +80,15 @@ export const getParkCenter = (parkId: string | null | undefined): [number, numbe
     return null;
 };
 
+/** Mínimo necesario para resolver parque desde la lista de vehículos */
+export interface VehicleParkLookup {
+    id?: string;
+    identifier?: string;
+    dobackId?: string;
+    parkId?: string;
+    park?: { id?: string; identifier?: string };
+}
+
 /**
  * Obtiene el centro del mapa según el vehículo seleccionado
  * @param vehicles - Lista de vehículos
@@ -87,7 +96,7 @@ export const getParkCenter = (parkId: string | null | undefined): [number, numbe
  * @returns Coordenadas [lat, lng] del parque del vehículo o null
  */
 export const getVehicleParkCenter = (
-    vehicles: any[],
+    vehicles: VehicleParkLookup[],
     selectedVehicleId: string | string[] | undefined
 ): [number, number] | null => {
     if (!selectedVehicleId || !vehicles || vehicles.length === 0) {

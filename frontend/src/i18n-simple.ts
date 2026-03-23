@@ -1,7 +1,16 @@
 import i18n from 'i18next';
+import type { TOptions } from 'i18next';
 import Backend from 'i18next-http-backend';
 import { initReactI18next } from 'react-i18next';
 import { logger } from '@/utils/logger';
+
+declare global {
+    interface Window {
+        forceSpanish?: () => void;
+        clearAllLanguageSettings?: () => void;
+        showCurrentLanguage?: () => void;
+    }
+}
 
 // LIMPIAR COMPLETAMENTE EL LOCALSTORAGE DE IDIOMAS
 const clearAllLanguageSettings = (): void => {
@@ -131,7 +140,7 @@ export const forceSpanish = (): void => {
 };
 
 // Función para obtener la traducción
-export const t = (key: string, options?: any): string => {
+export const t = (key: string, options?: TOptions): string => {
     return i18n.t(key, options) as string;
 };
 
@@ -146,9 +155,9 @@ export const getAvailableLanguages = (): { code: string; name: string; flag: str
 
 // Exponer funciones para debugging en consola
 if (typeof window !== 'undefined') {
-    (window as any).forceSpanish = forceSpanish;
-    (window as any).clearAllLanguageSettings = clearAllLanguageSettings;
-    (window as any).showCurrentLanguage = () => {
+    window.forceSpanish = forceSpanish;
+    window.clearAllLanguageSettings = clearAllLanguageSettings;
+    window.showCurrentLanguage = () => {
         logger.info(`Idioma actual: ${i18n.language}`);
         logger.info('LocalStorage', {
             keys: Object.keys(localStorage).filter(k =>

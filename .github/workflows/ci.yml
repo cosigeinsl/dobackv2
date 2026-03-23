@@ -1,5 +1,9 @@
 # 🚀 CI/CD - DobackSoft
 # Ejecuta automáticamente cuando subes código a GitHub
+#
+# Política (equilibrada): obligatorio = backend tsc + frontend build.
+# Lint ESLint y job "Tests" sin Postgres son informativos (no tumban el workflow)
+# hasta reducir deuda; PLASMA + database-check siguen siendo la red de seguridad fuerte.
 
 name: CI - Build y Tests
 
@@ -12,7 +16,7 @@ on:
 jobs:
   # ✅ Job 1: Verificar Backend
   backend-check:
-    name: 🔧 Backend - Build & Lint
+    name: 🔧 Backend - Build (tsc)
     runs-on: ubuntu-latest
     
     steps:
@@ -38,13 +42,10 @@ jobs:
       working-directory: ./backend
       run: npx prisma generate --schema=../prisma/schema.prisma
       
-    - name: 🔍 Lint Backend
+    # Backend no define script `lint`; la verificación estática es tsc (build).
+    - name: 🏗️ Build Backend (tsc)
       working-directory: ./backend
-      run: npm run lint || echo "⚠️ Lint no configurado"
-      
-    - name: 🏗️ Build Backend
-      working-directory: ./backend
-      run: npm run build || echo "✅ Backend sin build script (JS directo)"
+      run: npm run build
 
   # ✅ Job 2: Verificar Frontend
   frontend-check:
@@ -70,14 +71,14 @@ jobs:
       working-directory: ./frontend
       run: npm ci
       
-    - name: 🔍 Lint Frontend
-      working-directory: ./frontend
-      run: npm run lint || true
-      continue-on-error: true
-      
     - name: 🏗️ Build Frontend
       working-directory: ./frontend
       run: npm run build
+      
+    - name: 🔍 Lint Frontend (informativo; ver docs/BACKLOG-CONSOLE-LOG.md y deuda ESLint)
+      working-directory: ./frontend
+      run: npm run lint
+      continue-on-error: true
       
     - name: 📊 Verificar tamaño del bundle
       working-directory: ./frontend
@@ -101,16 +102,35 @@ jobs:
       with:
         node-version: '20'
         
-    - name: 📦 Instalar dependencias raíz
-      run: npm ci || echo "No hay package.json en raíz"
-      
-    - name: 🧪 Ejecutar tests Backend
+    - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
-      run: npm test || echo "⚠️ No hay tests configurados en backend"
-      
-    - name: 🧪 Ejecutar tests Frontend
+      run: npm ci
+
+    - name: 🗄️ Generar Prisma Client (tests backend)
+      working-directory: ./backend
+      run: npx prisma generate --schema=../prisma/schema.prisma
+
+    - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
-      run: npm test || echo "⚠️ No hay tests configurados en frontend"
+      run: npm ci
+        
+    - name: 🧪 Tests Backend (informativo; sin Postgres — muchos jest pueden fallar aquí)
+      id: tests_backend
+      continue-on-error: true
+      working-directory: ./backend
+      run: npm test
+      
+    - name: 🧪 Tests Frontend (informativo)
+      id: tests_frontend
+      continue-on-error: true
+      working-directory: ./frontend
+      run: npm test
+
+    - name: 📋 Resumen job Tests
+      if: always()
+      run: |
+        echo "Backend jest: ${{ steps.tests_backend.outcome }}"
+        echo "Frontend test: ${{ steps.tests_frontend.outcome }}"
 
   # ✅ Job 3.5: Tests PLASMA
   plasma-tests:
@@ -181,10 +201,18 @@ jobs:
       env:
         DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
         TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
-      
-    - name: 📊 Coverage PLASMA (si está disponible)
+
+    - name: 🧪 Ejecutar tests de integración Training
       working-directory: ./backend
-      run: npm test -- --coverage --testPathPattern="plasma" --passWithNoTests || echo "⚠️ Coverage no disponible"
+      run: npm run test:training
+      env:
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+      
+    - name: 📊 Coverage PLASMA (informativo si coverage no está configurado)
+      continue-on-error: true
+      working-directory: ./backend
+      run: npm test -- --coverage --testPathPattern="plasma" --passWithNoTests
       env:
         DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
         TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test

@@ -45,7 +45,7 @@ async function regenerarEventos() {
         logger.info('🔄 Regenerando eventos...');
         logger.info('   ℹ️  Esto debe ejecutarse desde el backend en ejecución\n');
         logger.info('   Para regenerar eventos, ejecuta en otra terminal:\n');
-        logger.info('   curl -X POST http://localhost:9998/api/upload/regenerate-all-events\n');
+        logger.info('   curl -X POST http://localhost:9998/api/admin/regenerate-all-events\n');
         
         logger.info('✅ Base de datos limpiada');
         logger.info(`   Total sesiones pendientes de reprocesar: ${totalSessions}`);

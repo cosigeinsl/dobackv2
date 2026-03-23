@@ -31,8 +31,8 @@ const EnhancedLogin: React.FC = () => {
             await login(email, password);
             logger.info('Login exitoso');
             // La redirección se manejará automáticamente por el contexto
-        } catch (err: any) {
-            setError(err.message || 'Error al iniciar sesión');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al iniciar sesión');
             logger.error('Error en login:', err);
         } finally {
             setLoading(false);

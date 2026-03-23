@@ -38,9 +38,10 @@ Montaje API: revisar `backend/src/routes/index.ts` para prefijos exactos (`/api/
 | Componente | Fuente |
 | ---------- | ------ |
 | [reportWorker.ts](../../backend/src/workers/reportWorker.ts) | Job cola `reports`; carga `Report` en Prisma (`organizationId` del reporte). |
-| [ReportsController.processReportAsync](../../backend/src/controllers/ReportsController.ts) → **`generatePDF`** | **Puppeteer** sobre HTML de **`generateReportHTML(module, template, params, options)`**. El **módulo/plantilla** (`panel`, `dashboard`, etc.) decide qué datos se inyectan en el HTML. |
+| [ReportsController.processReportAsync](../../backend/src/controllers/ReportsController.ts) → **`generatePDF`** | **Puppeteer** sobre HTML de **`generateReportHTML(module, template, params, options)`**. |
 
-Auditar por cada par `(module, template)` qué consultas Prisma o servicios usa el generador de HTML.
+**Tabla módulo/plantilla → datos (revisión código):** [REPORTES-HTML-MODULOS-TEMPLATES-V3.md](REPORTES-HTML-MODULOS-TEMPLATES-V3.md).  
+**Actualizado 2026-03-18:** `executive_dashboard` usa **KPIsSummaryService** (misma base que el panel).
 
 ## D. Informes profesionales (sesión)
 

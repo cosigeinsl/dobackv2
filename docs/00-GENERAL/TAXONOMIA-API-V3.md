@@ -31,7 +31,8 @@
 | Prefijo / módulo | Etiqueta | Notas |
 | ---------------- | -------- | ----- |
 | **`/api/upload-unified`** | **oficial (objetivo)** | Flujo unificado; preferir para nuevas subidas tras validar consumidores. |
-| `/api/upload` | deprecated | Histórico; muchos clientes aún lo usan. |
+| **`/api/admin/*` (subset)** | **interno / batch** | `POST /process-all-cmadrid`, `POST /regenerate-all-events` (`uploadOps.ts`); JWT + ADMIN/MANAGER. |
+| `/api/upload` | **retirado (2026-03)** | Router monolítico `upload.ts` eliminado; **no** hay montaje `/api/upload` en `index.ts`. |
 | `/api/uploads` | legacy | Lista/gestión de uploads; no duplicar lógica de procesado. |
 | `/api/sessionsUpload` | legacy | Subida por sesiones; consolidar hacia unified cuando sea posible. |
 | `/api/ingestion/*` | oficial | Jobs, regeneración, backup DB, estado ingesta. |

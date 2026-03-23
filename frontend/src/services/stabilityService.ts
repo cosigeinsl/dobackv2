@@ -110,11 +110,11 @@ export const stabilityService = {
     };
   },
 
-  // Reprocesar eventos con datos CAN
+  /** Regenera eventos de estabilidad para la sesión (org vía token). */
   reprocessEvents: async (sessionId: string): Promise<unknown> => {
-    const response = await post(`/api/stability/events/${sessionId}/reprocess`);
+    const response = await post(`/api/stability/sessions/${sessionId}/regenerate-events`);
     if (!response.success) {
-      throw new Error(response.message || 'Error al reprocesar eventos');
+      throw new Error(response.error || response.message || 'Error al reprocesar eventos');
     }
     return (response as { data: unknown }).data;
   }

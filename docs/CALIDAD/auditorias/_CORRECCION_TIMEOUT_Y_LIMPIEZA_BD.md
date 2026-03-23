@@ -11,7 +11,7 @@
 ### Error Original:
 ```
 [ERROR] Error en respuesta del servidor {
-  url: '/api/upload/process-all-cmadrid', 
+  url: '/api/admin/process-all-cmadrid', 
   status: undefined, 
   message: 'timeout of 300000ms exceeded',
 }
@@ -120,7 +120,7 @@ if (sessionsRemaining > 0 || gpsRemaining > 0 || stabilityRemaining > 0 || rotat
 - ✅ Los logs muestran warning claro: "eliminará TODAS las sesiones de TODAS las organizaciones"
 
 ### ⚠️ Nota Importante sobre Organizaciones:
-Las sesiones creadas por el procesamiento automático (`/api/upload/process-all-cmadrid`) se asignan a la organización **SYSTEM** (`00000000-0000-0000-0000-000000000002`) cuando no hay usuario autenticado, pero el usuario que hace login pertenece a **otra organización** (`a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26`).
+Las sesiones creadas por el procesamiento automático (`/api/admin/process-all-cmadrid`) se asignan a la organización **SYSTEM** (`00000000-0000-0000-0000-000000000002`) cuando no hay usuario autenticado, pero el usuario que hace login pertenece a **otra organización** (`a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26`).
 
 Por eso era crítico que el endpoint de limpieza **NO** filtre por organización del usuario autenticado, sino que limpie **TODO**.
 

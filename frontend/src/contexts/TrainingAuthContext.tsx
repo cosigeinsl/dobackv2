@@ -79,8 +79,8 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 });
                 return;
             }
-        } catch {
-            // ignore
+        } catch (e) {
+            logger.debug('TrainingAuthContext loadFromStorage parse failed', { error: e });
         }
         setState({
             user: null,

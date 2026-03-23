@@ -15,5 +15,6 @@ dotenv.config({ path: path.join(__dirname, '../../../.env') });
 const url = process.env.DATABASE_URL || '';
 if (url && !url.includes('connection_limit')) {
     const sep = url.includes('?') ? '&' : '?';
-    process.env.DATABASE_URL = `${url}${sep}connection_limit=5&pool_timeout=30&connect_timeout=30`;
+    // Pool algo mayor que el default: Fase 2 puede usar --event-concurrency hasta 16 sesiones en paralelo
+    process.env.DATABASE_URL = `${url}${sep}connection_limit=16&pool_timeout=60&connect_timeout=30`;
 }

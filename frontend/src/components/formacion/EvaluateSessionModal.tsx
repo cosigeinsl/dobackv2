@@ -247,15 +247,15 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                         await apiService.patch(`/api/sessions/${sid}/conductor`, { conductorId });
                     }
                     logger.info('✅ Conductor asignado a todas las sesiones del día', { count: sessionIdsOfDay.length });
-                } catch (assignErr: any) {
+                } catch (assignErr: unknown) {
                     logger.warn('No se pudo asignar conductor a todas las sesiones (no crítico):', assignErr);
                 }
             }
             onSuccess?.();
             onClose();
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error creando evaluación:', err);
-            setError(err.message || 'Error al crear la evaluación');
+            setError(err instanceof Error ? err.message : 'Error al crear la evaluación');
         } finally {
             setLoading(false);
         }
@@ -521,7 +521,12 @@ export const EvaluateSessionModal: React.FC<EvaluateSessionModalProps> = ({
                     <RadioGroup
                         row
                         value={status}
-                        onChange={(e) => setStatus(e.target.value as any)}
+                        onChange={(e) => {
+                            const v = e.target.value;
+                            if (v === 'aprobado' || v === 'mejorable' || v === 'suspendido') {
+                                setStatus(v);
+                            }
+                        }}
                         sx={{ flexWrap: 'wrap', gap: { xs: 0, sm: 1 } }}
                     >
                         <FormControlLabel

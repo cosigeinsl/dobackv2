@@ -136,6 +136,7 @@ class AlertEscalationService extends EventEmitter {
     }
 
     private initializeService(): void {
+        if (process.env.NODE_ENV === 'test') return;
         logger.info('📈 Inicializando servicio de escalamiento automático de alertas');
         this.loadDefaultRules();
         this.startService();

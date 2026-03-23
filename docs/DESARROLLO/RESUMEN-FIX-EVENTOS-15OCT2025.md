@@ -102,7 +102,7 @@ logger.info('📋 Eventos recuperados de BD', {
 
 ### 4. Backend: Nuevo Endpoint de Regeneración
 
-**Ruta:** `POST /api/upload/regenerate-all-events`
+**Ruta:** `POST /api/admin/regenerate-all-events`
 
 **Funcionalidad:**
 1. Elimina todos los eventos existentes

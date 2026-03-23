@@ -92,6 +92,35 @@ interface UserPreferences {
     timezone: string;
 }
 
+/** Resumen de sesión para estadísticas (endpoint puede devolver campos parciales) */
+interface UserSessionSummary {
+    durationSeconds?: number;
+}
+
+/** Fila cruda de actividad desde `/api/processing-stats/recent` (envoltorio o array) */
+interface ProcessingRecentRow {
+    id?: string;
+    type?: string;
+    message?: string;
+    createdAt?: string;
+    description?: string;
+    timestamp?: string;
+}
+
+function sliceProcessingRecentItems(payload: unknown, limit: number): ProcessingRecentRow[] {
+    if (payload === null || payload === undefined) return [];
+    if (Array.isArray(payload)) {
+        return payload.slice(0, limit) as ProcessingRecentRow[];
+    }
+    if (typeof payload === 'object' && payload !== null && 'data' in payload) {
+        const nested = (payload as { data: unknown }).data;
+        if (Array.isArray(nested)) {
+            return nested.slice(0, limit) as ProcessingRecentRow[];
+        }
+    }
+    return [];
+}
+
 const Perfil = () => {
     const { user, logout, switchRole, refreshProfile } = useAuth();
     const { viewMode: orgViewMode, anonymize: orgAnonymize, organizationId } = useAppMode();
@@ -247,19 +276,20 @@ const Perfil = () => {
     const fetchUserStats = async () => {
         try {
             // Obtener estadísticas de sesiones del usuario
-            const sessions = (await fetchUserSessions()) as Array<{ durationSeconds?: number }>;
-            const totalSessions = Array.isArray(sessions) ? sessions.length : 0;
+            const sessionsRaw = await fetchUserSessions();
+            const sessions: UserSessionSummary[] = Array.isArray(sessionsRaw) ? (sessionsRaw as UserSessionSummary[]) : [];
+            const totalSessions = sessions.length;
 
             // Calcular tiempo total (aproximado)
-            const totalTimeMinutes = Array.isArray(sessions) ? sessions.reduce((total: number, session: any) => {
+            const totalTimeMinutes = sessions.reduce((total: number, session: UserSessionSummary) => {
                 return total + (session.durationSeconds || 0) / 60;
-            }, 0) : 0;
+            }, 0);
 
             // Intentar obtener estadísticas de processing
-            let recentActivity: Array<{ id?: string; type?: string; message?: string; createdAt?: string }> = [];
+            let recentActivity: ProcessingRecentRow[] = [];
             try {
-                const processingStats = await apiService.get<{ data?: Array<{ id?: string; type?: string; message?: string; createdAt?: string }> }>('/api/processing-stats/recent');
-                recentActivity = (processingStats.data as any)?.data?.slice(0, 10) || [];
+                const processingStats = await apiService.get<unknown>('/api/processing-stats/recent');
+                recentActivity = sliceProcessingRecentItems(processingStats.data, 10);
             } catch (error) {
                 logger.warn('Endpoint de processing stats no disponible:', error);
                 recentActivity = [
@@ -278,11 +308,11 @@ const Perfil = () => {
                 lastLogin: (user as { lastLogin?: string })?.lastLogin || new Date().toISOString(),
                 assignedVehicles: user?.role === 'ADMIN' ? 25 : 8,
                 completedTasks: recentActivity.length || (user?.role === 'ADMIN' ? 23 : 12),
-                recentActivity: recentActivity.map((activity: any) => ({
+                recentActivity: recentActivity.map((activity: ProcessingRecentRow) => ({
                     id: activity.id || 'act-1',
                     type: (activity.type || 'session') as RecentActivity['type'],
                     description: activity.message || activity.description || 'Actividad del sistema',
-                    timestamp: activity.createdAt || activity.timestamp,
+                    timestamp: activity.createdAt || activity.timestamp || new Date().toISOString(),
                     icon: activity.type === 'login' ? 'account' : activity.type === 'report' ? 'task' : activity.type === 'alert' ? 'notifications' : 'timeline'
                 }))
             };
@@ -534,16 +564,16 @@ const Perfil = () => {
                 setSaveSuccess(null);
             }, 4000);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error al actualizar perfil:', error);
-            const errorMessage = error?.message || 'Error al actualizar el perfil';
+            const errorMessage = error instanceof Error ? error.message : 'Error al actualizar el perfil';
             setSaveError(errorMessage);
         } finally {
             setIsSaving(false);
         }
     };
 
-    const handlePreferenceChange = (category: string, key: string, value: any) => {
+    const handlePreferenceChange = (category: string, key: string, value: unknown) => {
         setPreferences(prev => {
             const catVal = prev[category as keyof UserPreferences];
             const isObj = catVal !== null && typeof catVal === 'object';
@@ -1359,8 +1389,8 @@ const Perfil = () => {
                                                             await authService.changePassword('currentPassword', 'newPassword');
                                                             setPasswordSuccess('Contraseña cambiada correctamente');
                                                             setTimeout(() => setPasswordSuccess(null), 3000);
-                                                        } catch (error: any) {
-                                                            const errorMessage = error?.message || 'Error al cambiar la contraseña';
+                                                        } catch (error: unknown) {
+                                                            const errorMessage = error instanceof Error ? error.message : 'Error al cambiar la contraseña';
                                                             setPasswordError(errorMessage);
                                                             setTimeout(() => setPasswordError(null), 3000);
                                                         } finally {

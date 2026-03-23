@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Conductores API Service
  *

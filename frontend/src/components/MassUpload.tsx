@@ -20,7 +20,9 @@ import Paper from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useState } from 'react';
 import { useDropzone } from 'react-dropzone';
+import { UPLOAD_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
+import { formatUploadApiAxiosError, formatUploadApiErrorBody } from '../utils/uploadApiErrorMessage';
 import { logger } from '../utils/logger';
 
 interface FileInfo {
@@ -175,7 +177,7 @@ const MassUpload: React.FC = () => {
                 }
             });
 
-            const response = await apiService.post('/api/mass-upload/upload-multiple', formData, {
+            const response = await apiService.post(UPLOAD_ENDPOINTS.MASS_MULTIPLE, formData, {
                 headers: {
                     'Content-Type': 'multipart/form-data'
                 },
@@ -188,11 +190,22 @@ const MassUpload: React.FC = () => {
                 setFiles([]);
                 setVehicleGroups([]);
             } else {
-                setError(response.error || 'Error al subir los archivos');
+                setError(
+                    formatUploadApiErrorBody(
+                        {
+                            message: typeof response.message === 'string' ? response.message : undefined,
+                            error: typeof response.error === 'string' ? response.error : undefined,
+                            code: typeof (response as { code?: string }).code === 'string'
+                                ? (response as { code?: string }).code
+                                : undefined,
+                        },
+                        'Error al subir los archivos'
+                    )
+                );
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error en subida masiva:', error);
-            setError(error.message || 'Error al subir los archivos');
+            setError(formatUploadApiAxiosError(error, 'Error al subir los archivos'));
         } finally {
             setUploading(false);
         }

@@ -38,7 +38,7 @@ try {
         $headers["Authorization"] = "Bearer $token"
     }
     
-    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/process-all-cmadrid" `
+    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/admin/process-all-cmadrid" `
         -Method Post `
         -Headers $headers `
         -TimeoutSec 600 `
@@ -140,7 +140,7 @@ try {
         "Authorization" = "Bearer $token"
     }
     
-    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/process-all-cmadrid" `
+    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/admin/process-all-cmadrid" `
         -Method Post `
         -Headers $headers `
         -TimeoutSec 600 `

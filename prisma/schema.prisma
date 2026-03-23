@@ -1118,6 +1118,7 @@ model TrainingUser {
   @@index([defaultVehicleId])
 }
 
+/// UID es único globalmente (no por org). Tarjetas RFID físicas no se comparten entre organizaciones.
 model TrainingRfidCard {
   id              String       @id @default(dbgenerated("gen_random_uuid()"))
   uid             String       @unique
@@ -1155,6 +1156,7 @@ model TrainingRoute {
   @@index([vehicleId])
 }
 
+/// kioskCode es único globalmente (no por org). Cada kiosco tiene un código único en el sistema.
 model TrainingKiosk {
   id             String       @id @default(dbgenerated("gen_random_uuid()"))
   kioskCode      String       @unique
@@ -1188,8 +1190,11 @@ model TrainingAuditLog {
   @@index([sessionId])
   @@index([createdAt])
   @@index([organizationId])
+  @@index([actorTrainingUserId])
 }
 
+/// trainingRouteId null = config default de la org (max 1 por org, índice parcial en BBDD).
+/// maxStabilityLeve: convención sin acento en nombres de campo (Leve = severidad leve).
 model TrainingExamConfig {
   id                     String          @id @default(dbgenerated("gen_random_uuid()"))
   organizationId         String

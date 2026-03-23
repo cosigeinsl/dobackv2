@@ -72,11 +72,11 @@ INSERT INTO stability_events (
 ### Método 2: Llamada Directa al Endpoint
 
 ```bash
-curl -X POST http://localhost:9998/api/upload/regenerate-all-events
+curl -X POST http://localhost:9998/api/admin/regenerate-all-events
 ```
 
 ```powershell
-Invoke-RestMethod -Uri "http://localhost:9998/api/upload/regenerate-all-events" -Method POST
+Invoke-RestMethod -Uri "http://localhost:9998/api/admin/regenerate-all-events" -Method POST
 ```
 
 ### Método 3: Desde código TypeScript/JavaScript
@@ -84,7 +84,7 @@ Invoke-RestMethod -Uri "http://localhost:9998/api/upload/regenerate-all-events" 
 ```typescript
 import { apiService } from './config/api';
 
-const result = await apiService.post('/api/upload/regenerate-all-events');
+const result = await apiService.post('/api/admin/regenerate-all-events');
 console.log(result.data);
 ```
 

@@ -101,6 +101,16 @@ interface VehicleResult {
     errors: string[];
 }
 
+function formatGlobalProcessingError(error: unknown): string {
+    if (typeof error === 'string') return error;
+    if (error && typeof error === 'object') {
+        const o = error as Record<string, unknown>;
+        if (typeof o.file === 'string' && typeof o.error === 'string') return `${o.file}: ${o.error}`;
+        if (typeof o.message === 'string') return o.message;
+    }
+    return String(error);
+}
+
 interface DetailedProcessingReportProps {
     open: boolean;
     onClose: () => void;
@@ -110,7 +120,7 @@ interface DetailedProcessingReportProps {
         totalSkipped?: number;
         results?: VehicleResult[];
         processingTime?: number;
-        errors?: any[];
+        errors?: unknown[];
         warnings?: string[];
     } | null;
 }
@@ -305,7 +315,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                         🎯 Sesiones Creadas con Archivos Fuente
                                     </Typography>
 
-                                    {vehicleData.sessionDetails.map((session: any) => (
+                                    {vehicleData.sessionDetails.map((session: SessionDetail) => (
                                         <Card key={session.sessionId} sx={{ mb: 2, bgcolor: session.status === 'CREADA' ? 'success.50' : 'grey.100' }}>
                                             <CardContent>
                                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
@@ -340,7 +350,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                 </Typography>
 
                                                 <List dense>
-                                                    {session.archivos.estabilidad && (
+                                                    {session.archivos?.estabilidad && (
                                                         <ListItem>
                                                             <FileIcon sx={{ mr: 1, color: 'primary.main' }} fontSize="small" />
                                                             <ListItemText
@@ -349,7 +359,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                             />
                                                         </ListItem>
                                                     )}
-                                                    {session.archivos.gps ? (
+                                                    {session.archivos?.gps ? (
                                                         <ListItem>
                                                             <FileIcon sx={{ mr: 1, color: 'success.main' }} fontSize="small" />
                                                             <ListItemText
@@ -366,7 +376,7 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                                                             />
                                                         </ListItem>
                                                     )}
-                                                    {session.archivos.rotativo && (
+                                                    {session.archivos?.rotativo && (
                                                         <ListItem>
                                                             <FileIcon sx={{ mr: 1, color: 'info.main' }} fontSize="small" />
                                                             <ListItemText
@@ -769,9 +779,9 @@ export const DetailedProcessingReport: React.FC<DetailedProcessingReportProps> =
                         </Typography>
                         <List dense>
                             {results.errors.map((error, idx) => (
-                                <ListItem key={`err-${idx}-${String(error).slice(0, 30)}`}>
+                                <ListItem key={`err-${idx}-${formatGlobalProcessingError(error).slice(0, 40)}`}>
                                     <ListItemText
-                                        primary={`${error.file}: ${error.error}`}
+                                        primary={formatGlobalProcessingError(error)}
                                         primaryTypographyProps={{ variant: 'body2' }}
                                     />
                                 </ListItem>

@@ -1,5 +1,5 @@
-import Box from '@mui/material/Box';
-import Paper from '@mui/material/Paper';
+import Box, { type BoxProps } from '@mui/material/Box';
+import Paper, { type PaperProps } from '@mui/material/Paper';
 import Typography from '@mui/material/Typography';
 // import { styled } from '@mui/material/styles'; // Removido para evitar errores
 import React from 'react';
@@ -16,7 +16,7 @@ import {
 import { t } from "../i18n";
 import { TelemetrySession } from '../types/telemetry';
 
-const DataContainer = (props: any) => (
+const DataContainer = (props: BoxProps) => (
     <Box
         sx={{
             display: 'flex',
@@ -32,7 +32,7 @@ const DataContainer = (props: any) => (
     />
 );
 
-const ChartContainer = (props: any) => (
+const ChartContainer = (props: PaperProps) => (
     <Paper
         sx={{
             padding: 2,

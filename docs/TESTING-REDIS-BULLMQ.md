@@ -82,8 +82,8 @@
 2. **Invalidar caché:**
    ```bash
    # Subir un archivo o modificar datos
-   curl -X POST -H "Authorization: Bearer TOKEN" \
-     http://localhost:9998/api/upload
+   curl -X POST -H "Authorization: Bearer TOKEN" -H "Content-Type: application/json" \
+     -d "{}" http://localhost:9998/api/admin/process-all-cmadrid
    ```
 
 3. **Verificar caché invalidado:**

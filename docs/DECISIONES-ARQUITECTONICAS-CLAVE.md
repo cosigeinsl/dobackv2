@@ -238,7 +238,8 @@ El sistema tiene **~754 endpoints** distribuidos en **115 archivos de rutas**.
 - `/api/processing/*` - Procesamiento interno
 
 **Batch/Procesamiento:**
-- `/api/upload/*` - Subida de archivos
+- `/api/upload-unified/*`, `/api/mass-upload/*`, `/api/uploads/*`, `/api/ingestion/*` - Subida e ingesta (producto)
+- `/api/admin/process-all-cmadrid`, `/api/admin/regenerate-all-events` - Batch servidor (vía `uploadOps` + `admin.ts`)
 - `/api/processing/*` - Procesamiento asíncrono
 - `/api/bulk/*` - Operaciones masivas
 

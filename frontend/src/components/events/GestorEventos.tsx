@@ -36,6 +36,7 @@ import type { Event } from '../../types/events.js';
 import { EventStatus, EventType } from '../../types/events.js';
 import type { Vehicle } from '../../types/vehicle.js';
 import { logger } from '../../utils/logger.js';
+import type { MuiChipColor } from '@/utils/muiChipColor';
 
 interface EventFormData {
     id?: string;
@@ -51,7 +52,7 @@ interface EventFormData {
     status?: EventStatus;
 }
 
-const getStatusColor = (status: string) => {
+const getStatusColor = (status: string): MuiChipColor => {
     switch (status.toUpperCase()) {
         case 'ACTIVE':
             return 'success';
@@ -66,7 +67,7 @@ const getStatusColor = (status: string) => {
     }
 };
 
-const getTypeColor = (type: EventType) => {
+const getTypeColor = (type: EventType): MuiChipColor => {
     switch (type) {
         case EventType.COMBINED:
             return 'primary';
@@ -199,7 +200,7 @@ export const GestorEventos = () => {
             estado: event.estado,
             tipo: event.tipo,
             isPredefined: event.isPredefined,
-            autoEvaluate: (event as any).autoEvaluate || false,
+            autoEvaluate: event.autoEvaluate ?? false,
             conditions: event.conditions || [],
             vehicles: event.vehicles || []
         });
@@ -390,8 +391,8 @@ export const GestorEventos = () => {
                                         </TableCell>
                                         <TableCell>
                                             <Chip
-                                                label={(event as any).autoEvaluate ? 'Sí' : 'No'}
-                                                color={(event as any).autoEvaluate ? 'success' : 'default'}
+                                                label={event.autoEvaluate ? 'Sí' : 'No'}
+                                                color={event.autoEvaluate ? 'success' : 'default'}
                                                 size="small"
                                             />
                                         </TableCell>

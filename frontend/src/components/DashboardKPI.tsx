@@ -10,6 +10,7 @@ import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { t } from '../i18n';
+import type { ApiResponse } from '../types/api';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -21,7 +22,18 @@ interface DashboardMetrics {
     totalAlarms?: number;
     totalAlerts?: number;
     activeAlerts?: number;
-    [key: string]: any;
+    /** Lista opcional usada como alternativa a totalStabilitySessions */
+    recentEvents?: unknown;
+}
+
+function extractDashboardMetrics(response: unknown): DashboardMetrics | null {
+    if (response === null || typeof response !== 'object') return null;
+    if ('success' in response && 'data' in response) {
+        const r = response as ApiResponse<DashboardMetrics>;
+        if (r.success && r.data && typeof r.data === 'object') return r.data;
+        return null;
+    }
+    return response as DashboardMetrics;
 }
 
 const iconSx = { fontSize: 28, mr: 1 } as const;
@@ -33,9 +45,8 @@ const DashboardKPI: React.FC = () => {
     useEffect(() => {
         (async () => {
             try {
-                const response = await apiService.get<any>('/api/dashboard/stats');
-                const data = response.data ?? response;
-                setMetrics(data as DashboardMetrics);
+                const response = await apiService.get<DashboardMetrics>('/api/dashboard/stats');
+                setMetrics(extractDashboardMetrics(response));
             } catch (err) {
                 logger.error('Error loading dashboard stats', err instanceof Error ? err.message : String(err));
             } finally {
@@ -48,8 +59,12 @@ const DashboardKPI: React.FC = () => {
 
     const items = [
         { label: t('vehiculos_8'), value: metrics?.totalVehicles ?? metrics?.activeVehicles ?? 0, icon: <DirectionsCarIcon sx={iconSx} color="primary" /> },
-        { label: t('sesiones_de_estabilidad'), value: (metrics as any)?.recentEvents?.length ?? metrics?.totalStabilitySessions ?? 0, icon: <TimelineIcon sx={iconSx} color="secondary" /> },
-        { label: t('datos_gps'), value: (metrics as any)?.totalGPSSessions ?? 0, icon: <GpsFixedIcon sx={iconSx} color="success" /> },
+        {
+            label: t('sesiones_de_estabilidad'),
+            value: Array.isArray(metrics?.recentEvents) ? metrics.recentEvents.length : metrics?.totalStabilitySessions ?? 0,
+            icon: <TimelineIcon sx={iconSx} color="secondary" />
+        },
+        { label: t('datos_gps'), value: metrics?.totalGPSSessions ?? 0, icon: <GpsFixedIcon sx={iconSx} color="success" /> },
         { label: t('alarmas'), value: metrics?.totalAlerts ?? metrics?.activeAlerts ?? 0, icon: <WarningAmberIcon sx={iconSx} color="error" /> }
     ];
 

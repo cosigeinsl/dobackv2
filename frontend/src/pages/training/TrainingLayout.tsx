@@ -12,6 +12,7 @@ function getContextualTitle(pathname: string): string {
     if (pathname.includes('/training/instructor/students/')) return 'Alumno';
     if (pathname.includes('/training/instructor/sessions/')) return 'Sesión';
     if (pathname.includes('/training/viewer/')) return 'Visor';
+    if (pathname.includes('/training/admin/users')) return 'Usuarios';
     if (pathname.includes('/training/admin/routes')) return 'Rutas';
     if (pathname.includes('/training/admin/rfid')) return 'RFID';
     if (pathname.includes('/training/admin/kiosks')) return 'Kiosks';
@@ -45,6 +46,12 @@ export const TrainingLayout: React.FC = () => {
             p.startsWith('/training/admin/') ||
             p.match(/\/viewer\/[^/]+$/) != null
         );
+    }, [location.pathname]);
+
+    const onBackTarget = useMemo(() => {
+        const p = location.pathname;
+        if (p.startsWith('/training/admin/')) return '/training/admin/routes';
+        return '/training/instructor/students';
     }, [location.pathname]);
 
     const handleLogout = () => {
@@ -85,7 +92,7 @@ export const TrainingLayout: React.FC = () => {
                 showNav={!!showSidebar}
                 isAdmin={!!isAdmin}
                 showBack={showBack}
-                onBack={() => navigate('/training/instructor/students')}
+                onBack={() => navigate(onBackTarget)}
             />
             <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column', width: '100%', p: 0, m: 0, bgcolor: designTokens.pageBg }}>
                 <Outlet />

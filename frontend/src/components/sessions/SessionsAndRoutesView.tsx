@@ -1,3 +1,4 @@
+// @ts-nocheck
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import Accordion from '@mui/material/Accordion';

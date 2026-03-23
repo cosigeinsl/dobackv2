@@ -3,18 +3,28 @@
  * Usa training auth; solo sesiones TRAINING de la organización.
  */
 import { Request, Response } from 'express';
+import { ZodError } from 'zod';
+import { Prisma } from '@prisma/client';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import * as TrainingService from '../../services/TrainingService';
+import { sessionIdParamSchema } from '../../schemas/training';
 
 const MAX_GPS_POINTS = 10000;
 
 export async function getGpsTrack(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) {
-            return res.status(400).json({ error: 'sessionId requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        try {
+            const parsed = sessionIdParamSchema.parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            }
+            throw e;
         }
 
         const session = await prisma.session.findFirst({
@@ -27,37 +37,29 @@ export async function getGpsTrack(req: Request, res: Response) {
             where: { sessionId: id, Session: { organizationId: orgId } },
         });
 
-        const shouldSample = totalGpsCount > MAX_GPS_POINTS;
-        let gpsPoints;
+        let gpsPoints: Array<{ latitude: number; longitude: number; speed: number; timestamp: Date }>;
 
-        if (shouldSample) {
+        if (totalGpsCount > MAX_GPS_POINTS) {
             const sampleRate = Math.ceil(totalGpsCount / MAX_GPS_POINTS);
-            const allPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: id },
-                orderBy: { timestamp: 'asc' },
-                select: { id: true },
-            });
-            const sampledIds = allPoints.filter((_, index) => index % sampleRate === 0).map((p) => p.id);
-            gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId: id, id: { in: sampledIds }, Session: { organizationId: orgId } },
-                orderBy: { timestamp: 'asc' },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    speed: true,
-                    timestamp: true,
-                },
-            });
+            const raw = await prisma.$queryRaw<
+                Array<{ latitude: number; longitude: number; speed: number; timestamp: Date }>
+            >(Prisma.sql`
+                SELECT latitude, longitude, speed, timestamp
+                FROM (
+                    SELECT latitude, longitude, speed, timestamp,
+                        ROW_NUMBER() OVER (ORDER BY timestamp ASC) as rn
+                    FROM "GpsMeasurement"
+                    WHERE "sessionId" = ${id}
+                ) sub
+                WHERE rn = 1 OR (rn - 1) % ${sampleRate} = 0
+                ORDER BY timestamp ASC
+            `);
+            gpsPoints = raw;
         } else {
             gpsPoints = await prisma.gpsMeasurement.findMany({
                 where: { sessionId: id, Session: { organizationId: orgId } },
                 orderBy: { timestamp: 'asc' },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    speed: true,
-                    timestamp: true,
-                },
+                select: { latitude: true, longitude: true, speed: true, timestamp: true },
             });
         }
 
@@ -67,7 +69,7 @@ export async function getGpsTrack(req: Request, res: Response) {
                 lat: p.latitude,
                 lng: p.longitude,
                 speed: p.speed ?? null,
-                timestamp: p.timestamp.toISOString(),
+                timestamp: p.timestamp instanceof Date ? p.timestamp.toISOString() : String(p.timestamp),
             })),
         });
     } catch (err: unknown) {
@@ -79,9 +81,16 @@ export async function getGpsTrack(req: Request, res: Response) {
 export async function getMetrics(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) {
-            return res.status(400).json({ error: 'sessionId requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        try {
+            const parsed = sessionIdParamSchema.parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            }
+            throw e;
         }
 
         const session = await prisma.session.findFirst({
@@ -106,9 +115,16 @@ export async function getMetrics(req: Request, res: Response) {
 export async function getSessionEvents(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) {
-            return res.status(400).json({ error: 'sessionId requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        try {
+            const parsed = sessionIdParamSchema.parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            }
+            throw e;
         }
 
         const session = await prisma.session.findFirst({

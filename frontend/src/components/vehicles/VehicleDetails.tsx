@@ -28,6 +28,38 @@ import { getVehicleWithStats } from '../../services/vehicles';
 import { formatDate } from '../../utils/date';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 
+/** Fila mínima de evento en detalle vehículo (API puede enviar más campos). */
+interface VehicleDetailEventRow {
+  id: string;
+  message?: string;
+  timestamp?: string | Date;
+  severity?: string;
+}
+
+/** Fila mínima de sesión de estabilidad en listado. */
+interface VehicleStabilitySessionRow {
+  id: string;
+  date?: string | Date;
+}
+
+function parseVehicleDetailEvents(raw: unknown[] | undefined): VehicleDetailEventRow[] {
+  if (!raw?.length) return [];
+  return raw.filter((e): e is VehicleDetailEventRow => {
+    if (!e || typeof e !== 'object') return false;
+    const o = e as Record<string, unknown>;
+    return typeof o.id === 'string';
+  });
+}
+
+function parseVehicleStabilitySessions(raw: unknown[] | undefined): VehicleStabilitySessionRow[] {
+  if (!raw?.length) return [];
+  return raw.filter((e): e is VehicleStabilitySessionRow => {
+    if (!e || typeof e !== 'object') return false;
+    const o = e as Record<string, unknown>;
+    return typeof o.id === 'string';
+  });
+}
+
 const VehicleDetails: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { anonymize } = useAppMode();
@@ -55,6 +87,8 @@ const VehicleDetails: React.FC = () => {
   }
 
   const { stats } = vehicle;
+  const eventRows = parseVehicleDetailEvents(vehicle.events);
+  const sessionRows = parseVehicleStabilitySessions(vehicle.stabilitySessions);
 
   return (
     <Box>
@@ -72,7 +106,7 @@ const VehicleDetails: React.FC = () => {
                     {vehicle.brand} {vehicle.model}
                   </Typography>
                   <Typography variant="body2" color="text.secondary">
-                    {t('matricula_5')}{vehicle.plate ?? (vehicle as { plateNumber?: string }).plateNumber}
+                    {t('matricula_5')}{vehicle.plate || vehicle.licensePlate || vehicle.plateNumber || '—'}
                   </Typography>
                 </Box>
               </Box>
@@ -157,18 +191,18 @@ const VehicleDetails: React.FC = () => {
               <Typography variant="h6" gutterBottom>
                 {t('ultimos_eventos')}</Typography>
               <List>
-                {vehicle.events?.map((event: any) => (
+                {eventRows.map((event) => (
                   <ListItem key={event.id}>
                     <ListItemIcon>
                       <EventIcon color={event.severity === 'HIGH' ? 'error' : 'warning'} />
                     </ListItemIcon>
                     <ListItemText
-                      primary={event.message}
-                      secondary={formatDate(event.timestamp)}
+                      primary={event.message ?? '—'}
+                      secondary={event.timestamp != null ? formatDate(event.timestamp) : '—'}
                     />
                   </ListItem>
                 ))}
-                {!vehicle.events?.length && (
+                {eventRows.length === 0 && (
                   <ListItem>
                     <ListItemText primary="No hay eventos registrados" />
                   </ListItem>
@@ -184,18 +218,18 @@ const VehicleDetails: React.FC = () => {
               <Typography variant="h6" gutterBottom>
                 {t('ultimas_sesiones')}</Typography>
               <List>
-                {vehicle.stabilitySessions?.map((session: any) => (
+                {sessionRows.map((session) => (
                   <ListItem key={session.id}>
                     <ListItemIcon>
                       <TimelineIcon color="primary" />
                     </ListItemIcon>
                     <ListItemText
                       primary={`Sesión de estabilidad`}
-                      secondary={formatDate(session.date)}
+                      secondary={session.date != null ? formatDate(session.date) : '—'}
                     />
                   </ListItem>
                 ))}
-                {!vehicle.stabilitySessions?.length && (
+                {sessionRows.length === 0 && (
                   <ListItem>
                     <ListItemText primary="No hay sesiones registradas" />
                   </ListItem>

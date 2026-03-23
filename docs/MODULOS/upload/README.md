@@ -17,6 +17,19 @@
 
 ---
 
+## 🔧 Operaciones batch (CMadrid / regeneración de eventos)
+
+Subida **de producto** (multipart unificado): **`POST /api/upload-unified/unified`** (`upload-unified.ts`).
+
+| Uso | Método | Ruta | Notas |
+|-----|--------|------|--------|
+| Escanear carpeta CMadrid en el servidor | POST | `/api/admin/process-all-cmadrid` | JSON opcional (`config`); scripts suelen usar `Authorization: Bearer …` |
+| Regenerar eventos en todas las sesiones | POST | `/api/admin/regenerate-all-events` | Cuerpo JSON vacío `{}` (validado con Zod) |
+
+**Código:** `backend/src/routes/uploadOps.ts` — montado en **`/api/admin/*`** vía `backend/src/routes/admin.ts` (JWT + `requireOrg` + rol **ADMIN** o **MANAGER**). Desde 2026-03 estos endpoints **no** viven bajo `/api/upload`.
+
+---
+
 ## 🚀 INICIO RÁPIDO
 
 ### **Para Desarrolladores Nuevos:**

@@ -9,17 +9,11 @@
 ### 1. **Refactorización de Componentes** ✅
 
 #### FileUploadManager.tsx
-- ✅ **Estado**: Refactorizado correctamente
-- ✅ **Líneas**: 1,825 → 351 (-81%)
-- ✅ **Hooks creados**: 
-  - `useFileUpload.ts` ✅
-  - `useFileValidation.ts` ✅
-  - `useFileProcessing.ts` ✅
-- ✅ **Componentes creados**:
-  - `ManualUploadTab.tsx` ✅
-  - `AutoProcessTab.tsx` ✅
-- ✅ **Uso**: `UploadPage.tsx` importa correctamente
-- ⚠️ **Nota**: Existe `FileUploadManager/index.tsx` (versión alternativa) - no conflictivo
+- ✅ **Estado**: Refactorizado; **actualización 2026-03:** flujo único upload-unified (sin pestaña CMadrid / auto-process).
+- ✅ **Hooks activos**: `useFileUpload.ts`, `useFileValidation.ts` (en `components/upload/` y `FileUploadManager/hooks/` según uso).
+- ✅ **UI**: `ManualUploadTab` en `components/upload/ManualUploadTab.tsx` único; **eliminados** `useFileProcessing.ts`, `AutoProcessTab` (upload y carpeta FileUploadManager), `useAutoProcess.ts`, duplicado `FileUploadManager/ManualUploadTab.tsx`.
+- ✅ **Uso**: `UploadPage.tsx` importa `FileUploadManager`; `FileUploadManager/index.tsx` re-exporta el `.tsx` principal.
+- ⚠️ **Histórico (2026-01):** el snapshot de líneas/hooks de esta verificación reflejaba el árbol antiguo; ver [mapa Fase 2.1](../plans/2026-03-18-fase2-map-consumidores-subida.md) para consumidores actuales.
 
 #### NewExecutiveKPIDashboard.tsx
 - ✅ **Estado**: Refactorizado correctamente

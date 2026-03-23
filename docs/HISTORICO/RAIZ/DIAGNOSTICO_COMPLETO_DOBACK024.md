@@ -40,7 +40,7 @@ backend/data/datosDoback/CMadrid/doback024/
 
 ## 🔄 Fase 2: Flujo de Procesamiento
 
-### Proceso Automático (`/api/upload/process-all-cmadrid`)
+### Proceso Automático (`/api/admin/process-all-cmadrid`)
 
 1. **Escaneo de archivos**:
    - Lee `backend/data/datosDoback/CMadrid/`
@@ -138,7 +138,7 @@ const rotativoPercentage = tiempoFueraParque > 0
 **Probabilidad**: ⭐⭐⭐⭐⭐ (ALTA)
 
 - Los archivos existen en `backend/data/datosDoback/CMadrid/doback024/`
-- ¿Se ha ejecutado `/api/upload/process-all-cmadrid` desde el 20/11?
+- ¿Se ha ejecutado `/api/admin/process-all-cmadrid` desde el 20/11?
 - **Verificación**: Consultar BD para ver si existen sesiones del 20/11
 
 #### Hipótesis 2: Sesiones Creadas pero Sin Segmentos
@@ -183,7 +183,7 @@ WHERE "vehicleId" = (SELECT id FROM "Vehicle" WHERE identifier = 'DOBACK024')
 
 **SI NO HAY SESIONES**:
 - ➡️ Los archivos NO han sido procesados
-- ➡️ Ejecutar `/api/upload/process-all-cmadrid`
+- ➡️ Ejecutar `/api/admin/process-all-cmadrid`
 - ➡️ FIN
 
 **SI HAY SESIONES**:

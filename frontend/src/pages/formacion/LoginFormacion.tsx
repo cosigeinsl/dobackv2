@@ -77,6 +77,20 @@ const clearFailedAttempts = (): void => {
     localStorage.removeItem('formacion_failed_attempts');
 };
 
+interface FormacionLocationState {
+    from?: { pathname?: string };
+}
+
+function getFormacionRedirectPath(state: unknown): string {
+    if (state && typeof state === 'object' && 'from' in state) {
+        const from = (state as FormacionLocationState).from;
+        if (from && typeof from === 'object' && typeof from.pathname === 'string' && from.pathname.length > 0) {
+            return from.pathname;
+        }
+    }
+    return '/formacion/visor';
+}
+
 export const LoginFormacion: React.FC = () => {
     const { login, isAuthenticated, isLoading: authLoading, user } = useAuth();
     const navigate = useNavigate();
@@ -160,7 +174,7 @@ export const LoginFormacion: React.FC = () => {
 
         // Solo redirigir si está autenticado Y tiene organizationId
         if (isAuthenticated && user?.organizationId) {
-            const from = (location.state as any)?.from?.pathname || '/formacion/visor';
+            const from = getFormacionRedirectPath(location.state);
             logger.info('✅ Usuario autenticado y listo, redirigiendo', {
                 organizationId: user.organizationId,
                 userId: user.id,
@@ -333,7 +347,7 @@ export const LoginFormacion: React.FC = () => {
                     }
                 }, 200);
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error en login de formación', { error: err });
 
             // Incrementar contador de intentos fallidos
@@ -344,8 +358,9 @@ export const LoginFormacion: React.FC = () => {
             // Mensajes de error más específicos
             let errorMessage = 'Error al iniciar sesión. Verifica tus credenciales.';
 
-            if (err.message) {
-                const lowerMessage = err.message.toLowerCase();
+            const errMsg = err instanceof Error ? err.message : '';
+            if (errMsg) {
+                const lowerMessage = errMsg.toLowerCase();
                 if (lowerMessage.includes('credenciales') || lowerMessage.includes('incorrect') || lowerMessage.includes('invalid')) {
                     errorMessage = 'Email o contraseña incorrectos. Por favor, verifica tus credenciales.';
                 } else if (lowerMessage.includes('network') || lowerMessage.includes('fetch')) {
@@ -355,7 +370,7 @@ export const LoginFormacion: React.FC = () => {
                 } else if (lowerMessage.includes('rate limit') || lowerMessage.includes('too many')) {
                     errorMessage = 'Demasiados intentos. Por favor, espera unos minutos antes de intentar de nuevo.';
                 } else {
-                    errorMessage = err.message;
+                    errorMessage = errMsg;
                 }
             }
 

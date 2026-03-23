@@ -13,7 +13,9 @@
 # Uso (desde la raíz del repo):
 #   .\scripts\recalcular-incidencias-y-kpis.ps1 -OrgId "9d91c088-5941-40d7-8ff0-7bcd104fd563"
 #   .\scripts\recalcular-incidencias-y-kpis.ps1 -OrgId "<guid>" -Concurrency 4
+#   .\scripts\recalcular-incidencias-y-kpis.ps1 -OrgId "<guid>" -EventConcurrency 6
 #   .\scripts\recalcular-incidencias-y-kpis.ps1 -OrgId "<guid>" -FromDate "2025-06-01"
+#   .\scripts\recalcular-incidencias-y-kpis.ps1 -OrgId "<guid>" -VehicleId "8d4b386b-1a6e-4365-a46b-cb5ba5c90c47"
 #
 # Requiere: DATABASE_URL (raíz o backend\.env). Puede tardar mucho en orgs grandes.
 # =============================================================================
@@ -21,10 +23,14 @@
 param(
     [Parameter(Mandatory = $true, HelpMessage = "GUID de la organización")]
     [string]$OrgId,
-    [Parameter(Mandatory = $false)]
+    [Parameter(Mandatory = $false, HelpMessage = "Paralelismo motor violaciones (paso 2 violaciones)")]
     [int]$Concurrency = 2,
+    [Parameter(Mandatory = $false, HelpMessage = "Sesiones en paralelo al regenerar eventos de estabilidad (paso 1, Fase 2). Default 3, probar 6-8 en local")]
+    [int]$EventConcurrency = 3,
     [Parameter(Mandatory = $false)]
-    [string]$FromDate = ""
+    [string]$FromDate = "",
+    [Parameter(Mandatory = $false, HelpMessage = "Solo recalcular sesiones de este vehículo (GUID)")]
+    [string]$VehicleId = ""
 )
 
 $ErrorActionPreference = "Stop"
@@ -46,8 +52,10 @@ function Write-Banner {
     Write-Host "  INCIDENCIAS + KPIs (flujo completo)" -ForegroundColor Green
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host "  OrgId:        $OrgId" -ForegroundColor White
-    Write-Host "  Concurrencia:  $Concurrency" -ForegroundColor White
+    Write-Host "  Concurrencia violaciones: $Concurrency" -ForegroundColor White
+    Write-Host "  Concurrencia eventos (Fase 2): $EventConcurrency" -ForegroundColor White
     if ($FromDate) { Write-Host "  Desde fecha:   $FromDate" -ForegroundColor White }
+    if ($VehicleId) { Write-Host "  Solo vehículo: $VehicleId" -ForegroundColor White }
     Write-Host "========================================" -ForegroundColor Cyan
     Write-Host ""
 }
@@ -70,20 +78,23 @@ Write-Banner
 
 Run-Step -Step "0/4" -Name "Preflight" -Command { npm run preflight:org -- $OrgId }
 
-$datosArgs = @($OrgId, '--force', '--skip-violations')
+$datosArgs = @($OrgId, '--force', '--skip-violations', '--event-concurrency', "$EventConcurrency")
 if ($FromDate) { $datosArgs += '--from-date', $FromDate }
+if ($VehicleId) { $datosArgs += '--vehicle-id', $VehicleId }
 Run-Step -Step "1/4" -Name "Regenerar eventos de estabilidad y datos de sesión" -Command {
     npm run regenerar:datos-sesiones -- @datosArgs
 }
 
 $violArgs = @($OrgId, '--concurrency', $Concurrency)
 if ($FromDate) { $violArgs += '--from-date', $FromDate }
+if ($VehicleId) { $violArgs += '--vehicle-id', $VehicleId }
 Run-Step -Step "2/4" -Name "Regenerar violaciones de velocidad" -Command {
     npm run regenerar:violaciones -- @violArgs
 }
 
 $kpiArgs = @($OrgId)
 if ($FromDate) { $kpiArgs += '--from-date', $FromDate }
+if ($VehicleId) { $kpiArgs += '--vehicle-id', $VehicleId }
 Run-Step -Step "3/4" -Name "Recalcular KPIs (AdvancedVehicleKPI)" -Command {
     npm run recalcular:kpis -- @kpiArgs
 }

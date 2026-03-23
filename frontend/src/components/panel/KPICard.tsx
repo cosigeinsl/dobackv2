@@ -6,12 +6,15 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
 import LinearProgress from '@mui/material/LinearProgress';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React from 'react';
 import { DrillDownParams } from '../../types/panel';
+
+type TrendChipColor = NonNullable<ChipProps['color']>;
 
 interface KPICardProps {
     title: string;
@@ -59,7 +62,7 @@ export const KPICard: React.FC<KPICardProps> = ({
         }
     };
 
-    const getTrendColor = () => {
+    const getTrendColor = (): TrendChipColor => {
         if (!trend) return 'default';
 
         switch (trend.direction) {
@@ -168,7 +171,7 @@ export const KPICard: React.FC<KPICardProps> = ({
                                 <Chip
                                     label={`${trend.value > 0 ? '+' : ''}${trend.value}% ${trend.period}`}
                                     size="small"
-                                    color={getTrendColor() as any}
+                                    color={getTrendColor()}
                                     variant="outlined"
                                 />
                             </Box>

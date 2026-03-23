@@ -6,13 +6,16 @@ import Psychology from '@mui/icons-material/Psychology';
 import TrendingUp from '@mui/icons-material/TrendingUp';
 import Warning from '@mui/icons-material/Warning';
 import Alert from '@mui/material/Alert';
+import type { AlertProps } from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import LinearProgress from '@mui/material/LinearProgress';
 import Typography from '@mui/material/Typography';
+import type { SvgIconProps } from '@mui/material/SvgIcon';
 import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
@@ -48,7 +51,7 @@ interface AIInsight {
     description: string;
     severity: 'low' | 'medium' | 'high' | 'critical';
     confidence: number;
-    data?: any;
+    data?: Record<string, unknown>;
 }
 
 interface AIRecommendation {
@@ -74,13 +77,59 @@ interface RiskAssessment {
     mitigationStrategies: string[];
 }
 
+/** Payload devuelto por POST /api/ai/explanation/contextual (campos usados en UI) */
+interface ContextualExplanationApiPayload {
+    explanation: AIExplanation;
+    insights?: AIInsight[];
+    recommendations?: AIRecommendation[];
+    riskAssessment?: RiskAssessment | null;
+    statistics?: Record<string, unknown> | null;
+}
+
 interface RealAIExplanationProps {
     module: string;
     context: string;
     analysisType?: string;
     depth?: string;
     language?: string;
-    onExplanationGenerated?: (explanation: any) => void;
+    onExplanationGenerated?: (payload: ContextualExplanationApiPayload) => void;
+}
+
+type SvgIconColor = NonNullable<SvgIconProps['color']>;
+type ChipColor = NonNullable<ChipProps['color']>;
+type AlertSeverity = NonNullable<AlertProps['severity']>;
+
+function riskToIconColor(risk: string): SvgIconColor {
+    switch (risk) {
+        case 'critical': return 'error';
+        case 'high': return 'warning';
+        case 'medium': return 'info';
+        case 'low': return 'success';
+        default: return 'inherit';
+    }
+}
+
+function riskToChipColor(risk: string): ChipColor {
+    switch (risk) {
+        case 'critical': return 'error';
+        case 'high': return 'warning';
+        case 'medium': return 'info';
+        case 'low': return 'success';
+        default: return 'default';
+    }
+}
+
+function insightToAlertSeverity(severity: string): AlertSeverity {
+    const c = (() => {
+        switch (severity) {
+            case 'critical': return 'error';
+            case 'high': return 'warning';
+            case 'medium': return 'info';
+            case 'low': return 'success';
+            default: return 'default';
+        }
+    })();
+    return c === 'default' ? 'info' : c;
 }
 
 export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
@@ -98,7 +147,7 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
     const [insights, setInsights] = useState<AIInsight[]>([]);
     const [recommendations, setRecommendations] = useState<AIRecommendation[]>([]);
     const [riskAssessment, setRiskAssessment] = useState<RiskAssessment | null>(null);
-    const [statistics, setStatistics] = useState<any>(null);
+    const [statistics, setStatistics] = useState<Record<string, unknown> | null>(null);
 
     const generateExplanation = useCallback(async () => {
         if (!user?.organizationId) return;
@@ -118,7 +167,7 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
             });
 
             if (response.success && response.data) {
-                const data = response.data as any;
+                const data = response.data as ContextualExplanationApiPayload;
 
                 setExplanation(data.explanation);
                 setInsights(data.insights || []);
@@ -169,26 +218,6 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
             case 'medium': return <Info color="info" />;
             case 'low': return <CheckCircle color="success" />;
             default: return <Info />;
-        }
-    };
-
-    const getSeverityColor = (severity: string) => {
-        switch (severity) {
-            case 'critical': return 'error';
-            case 'high': return 'warning';
-            case 'medium': return 'info';
-            case 'low': return 'success';
-            default: return 'default';
-        }
-    };
-
-    const getRiskColor = (risk: string) => {
-        switch (risk) {
-            case 'critical': return 'error';
-            case 'high': return 'warning';
-            case 'medium': return 'info';
-            case 'low': return 'success';
-            default: return 'default';
         }
     };
 
@@ -296,11 +325,11 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
                 <Card>
                     <CardContent>
                         <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
-                            <Warning color={getRiskColor(riskAssessment.overallRisk) as any} />
+                            <Warning color={riskToIconColor(riskAssessment.overallRisk)} />
                             <Typography variant="h6">Evaluación de Riesgo</Typography>
                             <Chip
                                 label={riskAssessment.overallRisk.toUpperCase()}
-                                color={getRiskColor(riskAssessment.overallRisk) as any}
+                                color={riskToChipColor(riskAssessment.overallRisk)}
                                 size="small"
                             />
                         </Box>
@@ -351,7 +380,7 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
                             {insights.map((insight) => (
                                 <Grid item xs={12} md={6} key={insight.id}>
                                     <Alert
-                                        severity={getSeverityColor(insight.severity) as any}
+                                        severity={insightToAlertSeverity(insight.severity)}
                                         icon={getSeverityIcon(insight.severity)}
                                         sx={{ height: '100%' }}
                                     >
@@ -388,7 +417,7 @@ export const RealAIExplanation: React.FC<RealAIExplanationProps> = ({
                             {recommendations.map((rec) => (
                                 <Grid item xs={12} key={rec.id}>
                                     <Alert
-                                        severity={getSeverityColor(rec.priority) as any}
+                                        severity={insightToAlertSeverity(rec.priority)}
                                         sx={{ mb: 2 }}
                                     >
                                         <Typography variant="subtitle2" sx={{ fontWeight: 'bold' }}>

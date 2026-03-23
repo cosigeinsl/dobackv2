@@ -34,7 +34,8 @@ async function regenerarViolacionesVelocidad(
     skipSpatial = false,
     episodeOptions?: { minDurationSeconds?: number; minPoints?: number },
     fromDate?: Date,
-    verbose = false
+    verbose = false,
+    vehicleId?: string
 ) {
     logger.info('🔄 Iniciando regeneración de violaciones de velocidad...');
 
@@ -65,6 +66,10 @@ async function regenerarViolacionesVelocidad(
         if (fromDate) {
             whereClause.startTime = { gte: fromDate };
             logger.info(`📅 Filtrando sesiones desde: ${fromDate.toISOString().split('T')[0]}`);
+        }
+        if (vehicleId) {
+            whereClause.vehicleId = vehicleId;
+            logger.info(`🚗 Filtrando por vehículo: ${vehicleId}`);
         }
 
         const allSessions = await prisma.session.findMany({
@@ -172,6 +177,8 @@ const fromDate = fromDateStr ? (() => {
     d.setHours(0, 0, 0, 0);
     return isNaN(d.getTime()) ? undefined : d;
 })() : undefined;
+const vehicleIdIdx = args.indexOf('--vehicle-id');
+const vehicleId = vehicleIdIdx >= 0 && args[vehicleIdIdx + 1] ? args[vehicleIdIdx + 1] : undefined;
 
 const verbose = args.includes('--verbose') || args.includes('-v') || process.env.REGENERATION_VERBOSE === '1';
 const skipArgs = new Set([
@@ -183,6 +190,7 @@ const skipArgs = new Set([
     '--episode-min-duration',
     '--episode-min-points',
     '--from-date',
+    '--vehicle-id',
     '--verbose',
     '-v',
     auditSessionId
@@ -192,6 +200,7 @@ if (concurrencyIdx >= 0 && args[concurrencyIdx + 1]) skipArgs.add(args[concurren
 if (episodeMinDurationIdx >= 0 && args[episodeMinDurationIdx + 1]) skipArgs.add(args[episodeMinDurationIdx + 1]);
 if (episodeMinPointsIdx >= 0 && args[episodeMinPointsIdx + 1]) skipArgs.add(args[episodeMinPointsIdx + 1]);
 if (fromDateIdx >= 0 && args[fromDateIdx + 1]) skipArgs.add(args[fromDateIdx + 1]);
+if (vehicleIdIdx >= 0 && args[vehicleIdIdx + 1]) skipArgs.add(args[vehicleIdIdx + 1]);
 const organizationId = args.find((a) => !skipArgs.has(a) && !a.startsWith('--'));
 const truncateFirst = args.includes('--truncate');
 
@@ -278,7 +287,7 @@ if (auditSessionId) {
             process.exit(1);
         });
 } else if (organizationId && organizationId !== '--help' && organizationId !== '-h') {
-    regenerarViolacionesVelocidad(organizationId, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate, verbose)
+    regenerarViolacionesVelocidad(organizationId, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate, verbose, vehicleId)
         .then(() => {
             logger.info('✅ Script completado exitosamente');
             process.exit(0);
@@ -313,7 +322,7 @@ Ejemplos:
     `);
     process.exit(0);
 } else {
-    regenerarViolacionesVelocidad(undefined, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate, verbose)
+    regenerarViolacionesVelocidad(undefined, truncateFirst, maxSessions, concurrency, skipSpatial, episodeOptions, fromDate, verbose, vehicleId)
         .then(() => {
             logger.info('✅ Script completado exitosamente');
             process.exit(0);

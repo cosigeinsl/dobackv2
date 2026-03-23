@@ -3,6 +3,8 @@
 **Fecha:** 6 de febrero de 2026  
 **Objetivo:** Medir la realidad del sistema sin autoengano. Hechos, tablas, evidencias, lineas de codigo.
 
+> **Nota 2026-03-23:** Varios hallazgos de seguridad y tablas de endpoints en este documento reflejan **cortes anteriores** (p. ej. rutas bajo `upload.ts`). Tras la **retirada del monolito `/api/upload/*`** y el traslado del batch a **`/api/admin/*`**, contrastar siempre con `backend/src/routes/index.ts` y un grep actual. Una **re-auditoría** de `processing.ts` / auth sigue siendo recomendable en un sprint dedicado.
+
 ---
 
 ## INDICE
@@ -116,8 +118,7 @@
 | `GET /api/processing/sessions` | CRITICO: expone sesiones sin auth |
 | `POST /api/processing/reset` | CRITICO: borra datos sin auth |
 | `POST /api/processing/start` | CRITICO: inicia procesamiento sin auth |
-| `GET /api/upload/files` | ALTO: lista archivos sin auth |
-| `GET /api/upload/analyze-cmadrid` | ALTO: acceso filesystem sin auth |
+| ~~`GET /api/upload/files`~~ / ~~`GET /api/upload/analyze-cmadrid`~~ | **Histórico:** rutas del router `upload.ts` **eliminadas (2026-03)**; ya no deben existir en código actual. |
 
 ---
 
@@ -201,7 +202,7 @@ El interceptor axios anade `X-Organization-ID` automaticamente a toda request. L
 | `routes/processing.ts` L:54 | `prisma.session.findMany()` | Session | **CRITICO**: expone todas las sesiones |
 | `routes/processing.ts` L:187-192 | `deleteMany()` multiples tablas | Multiples | **CRITICO**: borra datos de todas las orgs |
 | `routes/processing.ts` L:231 | `session.groupBy()` | Session | **CRITICO**: agrupa todas las sesiones |
-| `routes/upload.ts` L:1024 | `session.findMany()` | Session | ALTO: orgId opcional |
+| ~~`routes/upload.ts`~~ | — | — | **2026-03:** `upload.ts` eliminado; batch en `uploadOps.ts` bajo `/api/admin/*` con auth + rol. |
 
 ### Hallazgos ALTOS (proteccion indirecta)
 
@@ -237,9 +238,9 @@ El interceptor axios anade `X-Organization-ID` automaticamente a toda request. L
 | `/api/processing/stop` | POST | ALTO | processing.ts |
 | `/api/processing/report/:type` | GET | ALTO | processing.ts |
 | `/api/processing/validate-sessions` | GET | ALTO | processing.ts |
-| `/api/upload/analyze-cmadrid` | GET | ALTO | upload.ts |
-| `/api/upload/files` | GET | ALTO | upload.ts |
-| `/api/upload/recent-sessions` | GET | ALTO | upload.ts |
+| ~~`/api/upload/analyze-cmadrid`~~ | GET | — | **Eliminado** con `upload.ts` (2026-03) |
+| ~~`/api/upload/files`~~ | GET | — | **Eliminado** con `upload.ts` (2026-03) |
+| ~~`/api/upload/recent-sessions`~~ | GET | — | **Eliminado** con `upload.ts` (2026-03) |
 | `/api/auth/test-simple` | GET | BAJO | auth.ts |
 | `/api/auth/test` | GET | BAJO | auth.ts |
 | `/api/telemetry-v2/test` | GET | BAJO | telemetry-v2.ts |
@@ -271,7 +272,7 @@ El interceptor axios anade `X-Organization-ID` automaticamente a toda request. L
 Archivo .txt (ESTABILIDAD/GPS/ROTATIVO/CAN)
     |
     v
-POST /api/upload/unified (o /api/mass-upload/upload-multiple)
+POST /api/upload-unified/unified (o /api/mass-upload/upload-multiple)
     |
     v
 UnifiedFileProcessorV2.procesarArchivos()

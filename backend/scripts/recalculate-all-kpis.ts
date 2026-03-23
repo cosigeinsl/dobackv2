@@ -17,9 +17,11 @@ const kpiService = new AdvancedKPICalculationService(prisma);
 // Tras fix de conteo de eventos (resolveStabilitySeverityForEvent en AdvancedKPICalculationService),
 // ejecutar para org afectada: npm run recalcular:kpis -- <orgId>
 const args = process.argv.slice(2);
-const orgIdFilter = args.find((a) => !a.startsWith('--') && a !== fromDateStr) || process.env.ORG_ID;
 const fromDateIdx = args.indexOf('--from-date');
 const fromDateStr = fromDateIdx >= 0 && args[fromDateIdx + 1] ? args[fromDateIdx + 1] : undefined;
+const vehicleIdIdx = args.indexOf('--vehicle-id');
+const vehicleIdFilter = vehicleIdIdx >= 0 && args[vehicleIdIdx + 1] ? args[vehicleIdIdx + 1] : undefined;
+const orgIdFilter = args.find((a) => !a.startsWith('--') && a !== fromDateStr && a !== vehicleIdFilter) || process.env.ORG_ID;
 const fromDate = fromDateStr
     ? (() => {
           const d = new Date(fromDateStr + 'T00:00:00.000Z');
@@ -33,10 +35,13 @@ async function recalculateAllKPIs() {
             ? `🔄 Iniciando recálculo de KPIs para org ${orgIdFilter}${fromDate ? ` desde ${fromDateStr}` : ''}...`
             : '🔄 Iniciando recálculo completo de KPIs...');
 
-        // 1. Eliminar KPIs existentes (solo de la org si se especificó; si fromDate, solo fechas >= fromDate)
-        const deleteWhere: { organizationId?: string; date?: { gte: Date } } = orgIdFilter ? { organizationId: orgIdFilter } : {};
+        // 1. Eliminar KPIs existentes (org, opcional fromDate, opcional vehicleId)
+        const deleteWhere: { organizationId?: string; date?: { gte: Date }; vehicleId?: string } = orgIdFilter ? { organizationId: orgIdFilter } : {};
         if (fromDate) {
             deleteWhere.date = { gte: fromDate };
+        }
+        if (vehicleIdFilter) {
+            deleteWhere.vehicleId = vehicleIdFilter;
         }
         logger.info(
             orgIdFilter
@@ -67,13 +72,15 @@ async function recalculateAllKPIs() {
         for (const org of organizations) {
             logger.info(`🏢 Procesando organización: ${org.name} (${org.id})`);
 
-            // 3. Obtener todos los vehículos de la organización
+            // 3. Obtener vehículos de la organización (opcionalmente filtrados por vehicleId)
+            const vehicleWhere = { organizationId: org.id } as { organizationId: string; id?: string };
+            if (vehicleIdFilter) vehicleWhere.id = vehicleIdFilter;
             const vehicles = await prisma.vehicle.findMany({
-                where: { organizationId: org.id },
+                where: vehicleWhere,
                 select: { id: true, name: true, licensePlate: true }
             });
 
-            logger.info(`🚗 Vehículos encontrados: ${vehicles.length}`);
+            logger.info(`🚗 Vehículos a procesar: ${vehicles.length}${vehicleIdFilter ? ` (filtro: ${vehicleIdFilter})` : ''}`);
 
             for (const vehicle of vehicles) {
                 logger.info(`🔧 Procesando vehículo: ${vehicle.name} (${vehicle.licensePlate})`);

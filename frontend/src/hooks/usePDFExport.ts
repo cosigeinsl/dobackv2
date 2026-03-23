@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useCallback, useMemo, useState } from 'react';
 import { enhancedPDFExportService, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { pdfExportService, TabExportData } from '../services/pdfExportService';

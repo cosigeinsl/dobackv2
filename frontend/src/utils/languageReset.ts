@@ -57,8 +57,15 @@ export const showLanguageState = (): void => {
     logger.info(`🌍 Zona horaria: ${Intl.DateTimeFormat().resolvedOptions().timeZone}`);
 };
 
-// Exponer funciones globalmente para debugging
+// Exponer funciones globalmente para debugging (consola)
 if (typeof window !== 'undefined') {
-    (window as any).resetLanguageToSpanish = resetLanguageToSpanish;
-    (window as any).showLanguageState = showLanguageState;
-} 
+    window.resetLanguageToSpanish = resetLanguageToSpanish;
+    window.showLanguageState = showLanguageState;
+}
+
+declare global {
+    interface Window {
+        resetLanguageToSpanish?: typeof resetLanguageToSpanish;
+        showLanguageState?: typeof showLanguageState;
+    }
+}

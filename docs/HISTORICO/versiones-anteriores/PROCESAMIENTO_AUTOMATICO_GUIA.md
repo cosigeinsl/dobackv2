@@ -63,7 +63,7 @@ Se ha implementado un **sistema completo de procesamiento automático** que:
 - Incluye confirmaciones y opciones
 - Muestra progreso y resultados
 
-### 3. Backend: Endpoint `/api/upload/process-all-cmadrid`
+### 3. Backend: Endpoint `/api/admin/process-all-cmadrid`
 - Procesa todos los archivos de la lista
 - Filtra sesiones inválidas
 - Detecta y guarda eventos
@@ -101,7 +101,7 @@ POST http://localhost:9998/api/clean-all-sessions
 
 #### Paso 3: Procesar todo
 ```http
-POST http://localhost:9998/api/upload/process-all-cmadrid
+POST http://localhost:9998/api/admin/process-all-cmadrid
 ```
 
 ---

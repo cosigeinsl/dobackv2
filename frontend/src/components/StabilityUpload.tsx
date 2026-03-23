@@ -14,6 +14,19 @@ interface UploadError {
     vehicleId?: string;
 }
 
+function readAxiosStylePayload(err: unknown): { code?: string; message?: string; vehicleId?: string } | null {
+    if (!err || typeof err !== 'object' || !('response' in err)) return null;
+    const res = (err as { response?: { data?: unknown } }).response;
+    const data = res?.data;
+    if (!data || typeof data !== 'object') return null;
+    const o = data as Record<string, unknown>;
+    return {
+        code: typeof o.code === 'string' ? o.code : undefined,
+        message: typeof o.message === 'string' ? o.message : undefined,
+        vehicleId: typeof o.vehicleId === 'string' ? o.vehicleId : undefined
+    };
+}
+
 export const StabilityUpload: React.FC = () => {
     const [file, setFile] = useState<File | null>(null);
     const [error, setError] = useState<UploadError | null>(null);
@@ -52,12 +65,13 @@ export const StabilityUpload: React.FC = () => {
         try {
             await uploadStabilityData(file);
             navigate('/stability/sessions');
-        } catch (err: any) {
-            if (err.response?.data?.code === 'VEHICLE_NOT_FOUND') {
+        } catch (err: unknown) {
+            const payload = readAxiosStylePayload(err);
+            if (payload?.code === 'VEHICLE_NOT_FOUND') {
                 setError({
                     code: 'VEHICLE_NOT_FOUND',
-                    message: err.response.data.message,
-                    vehicleId: err.response.data.vehicleId
+                    message: payload.message ?? 'Vehículo no encontrado',
+                    vehicleId: payload.vehicleId
                 });
             } else {
                 setError({

@@ -98,11 +98,40 @@ const handleResponse = async <T>(promise: Promise<ApiResponse<T>>): Promise<T> =
 export const getDashboardKpis = () =>
     handleResponse<KpiDashboardResponse>(apiService.get('/api/kpis/summary'));
 
-export const getHeatmapData = () =>
-    handleResponse<HeatmapPoint[]>(apiService.get('/api/kpis/heatmap'));
+/** Filtros para heatmap y excesos de velocidad (multi-tenant vía X-Organization-ID en apiService). */
+export interface KpiMapQueryParams {
+    timePreset?: 'day' | 'week' | 'month';
+    startDate?: string;
+    endDate?: string;
+    vehicleIds?: string[];
+    /** Solo speeding: umbral km/h (backend 20–200, default 50). */
+    limitKmh?: number;
+}
 
-export const getSpeedingEvents = () =>
-    handleResponse<SpeedingEvent[]>(apiService.get('/api/kpis/speeding'));
+function buildKpiMapQuery(params?: KpiMapQueryParams): string {
+    if (!params) return '';
+    const q = new URLSearchParams();
+    if (params.startDate && params.endDate) {
+        q.set('start', params.startDate);
+        q.set('end', params.endDate);
+    } else if (params.timePreset) {
+        q.set('timePreset', params.timePreset);
+    }
+    if (params.vehicleIds?.length) {
+        q.set('vehicleIds', params.vehicleIds.join(','));
+    }
+    if (params.limitKmh != null && Number.isFinite(params.limitKmh)) {
+        q.set('limitKmh', String(Math.round(params.limitKmh)));
+    }
+    const s = q.toString();
+    return s ? `?${s}` : '';
+}
+
+export const getHeatmapData = (params?: KpiMapQueryParams) =>
+    handleResponse<HeatmapPoint[]>(apiService.get(`/api/kpis/heatmap${buildKpiMapQuery(params)}`));
+
+export const getSpeedingEvents = (params?: KpiMapQueryParams) =>
+    handleResponse<SpeedingEvent[]>(apiService.get(`/api/kpis/speeding${buildKpiMapQuery(params)}`));
 
 // Nuevas APIs para el dashboard ejecutivo
 export const getExecutiveDashboard = (params?: {

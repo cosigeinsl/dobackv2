@@ -10,9 +10,10 @@ backend/src/
 │   └── env.ts                    # TRAINING_DEV_LOGIN, config.training.devLoginEnabled
 ├── controllers/training/
 │   ├── authController.ts         # health, rfidLogin, devLogin, me
-│   ├── studentController.ts      # getRoutes, getVehicles, startSession, finishSession
-│   ├── instructorController.ts   # getStudents, getStudentDetail, getSessionSummary, PDF, invalidate
-│   ├── adminController.ts        # reprocessSession, getAuditLog, routes CRUD (org-scoped)
+│   ├── studentController.ts      # getRoutes, startSession, finishSession
+│   ├── instructorController.ts   # getStudents, getStudentDetail, getSessionsList, getSessionSummary, PDF, invalidate
+│   ├── sessionDataController.ts  # getGpsTrack, getMetrics, getSessionEvents
+│   ├── adminController.ts        # reprocessSession, validateSession, getAuditLog, routes/users CRUD (org-scoped)
 │   └── uploadController.ts       # uploadFiles (subida manual admin)
 ├── middleware/
 │   └── trainingAuth.ts           # JWT training, trainingAuth, requireTrainingRole, req.trainingUser, req.trainingOrgId

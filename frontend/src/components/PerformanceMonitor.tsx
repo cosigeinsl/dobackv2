@@ -7,6 +7,8 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
+import type { LinearProgressProps } from '@mui/material/LinearProgress';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
 import LinearProgress from '@mui/material/LinearProgress';
@@ -16,6 +18,35 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { getCacheStats, useOptimizedDataFetching } from '../hooks/useOptimizedDataFetching';
 import { logger } from '../utils/logger';
+
+/** Chrome/Edge: `performance.memory` (no está en el lib estándar de TypeScript). */
+interface ChromeJsHeapMemory {
+    usedJSHeapSize: number;
+    totalJSHeapSize: number;
+    jsHeapSizeLimit?: number;
+}
+
+function readChromeMemory(): ChromeJsHeapMemory | undefined {
+    if (typeof performance === 'undefined') return undefined;
+    const extended = performance as Performance & { memory?: ChromeJsHeapMemory };
+    const mem = extended.memory;
+    if (
+        !mem ||
+        typeof mem.usedJSHeapSize !== 'number' ||
+        typeof mem.totalJSHeapSize !== 'number' ||
+        !Number.isFinite(mem.usedJSHeapSize) ||
+        !Number.isFinite(mem.totalJSHeapSize)
+    ) {
+        return undefined;
+    }
+    return mem;
+}
+
+/** Color semántico compartido por LinearProgress y Chip en este monitor */
+type PerformanceStressColor = Extract<
+    NonNullable<LinearProgressProps['color'] & ChipProps['color']>,
+    'success' | 'warning' | 'error'
+>;
 
 interface PerformanceMetrics {
     memoryUsage: {
@@ -69,11 +100,13 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
         setLoading(true);
         try {
             // Métricas del navegador
-            const memoryInfo = (performance as any).memory;
+            const memoryInfo = readChromeMemory();
             const memoryUsage = memoryInfo ? {
                 used: Math.round(memoryInfo.usedJSHeapSize / 1024 / 1024), // MB
                 total: Math.round(memoryInfo.totalJSHeapSize / 1024 / 1024), // MB
-                percentage: Math.round((memoryInfo.usedJSHeapSize / memoryInfo.totalJSHeapSize) * 100)
+                percentage: memoryInfo.totalJSHeapSize > 0
+                    ? Math.round((memoryInfo.usedJSHeapSize / memoryInfo.totalJSHeapSize) * 100)
+                    : 0
             } : {
                 used: 0,
                 total: 0,
@@ -135,7 +168,7 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
         collectMetrics();
     }, [collectMetrics]);
 
-    const getPerformanceColor = (percentage: number): string => {
+    const getPerformanceColor = (percentage: number): PerformanceStressColor => {
         if (percentage < 50) return 'success';
         if (percentage < 80) return 'warning';
         return 'error';
@@ -203,13 +236,13 @@ export const PerformanceMonitor: React.FC<PerformanceMonitorProps> = ({
                             <LinearProgress
                                 variant="determinate"
                                 value={metrics.memoryUsage.percentage}
-                                color={getPerformanceColor(metrics.memoryUsage.percentage) as any}
+                                color={getPerformanceColor(metrics.memoryUsage.percentage)}
                                 sx={{ mt: 1 }}
                             />
                             <Chip
                                 label={getPerformanceLabel(metrics.memoryUsage.percentage)}
                                 size="small"
-                                color={getPerformanceColor(metrics.memoryUsage.percentage) as any}
+                                color={getPerformanceColor(metrics.memoryUsage.percentage)}
                                 sx={{ mt: 1 }}
                             />
                         </Box>

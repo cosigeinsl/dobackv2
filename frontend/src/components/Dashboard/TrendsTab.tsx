@@ -82,7 +82,14 @@ export const TrendsTab: React.FC = () => {
                 setSeries([]);
             }
         } catch (e: unknown) {
-            const msg = e && typeof e === 'object' && 'message' in e ? String((e as any).message) : 'Error cargando tendencias';
+            let msg = 'Error cargando tendencias';
+            if (e instanceof Error && e.message) {
+                msg = e.message;
+            } else if (e && typeof e === 'object' && 'message' in e) {
+                const raw = (e as { message: unknown }).message;
+                if (typeof raw === 'string' && raw.length > 0) msg = raw;
+                else if (raw != null) msg = String(raw);
+            }
             logger.error('TrendsTab fetch error', { error: msg });
             setError(msg);
             setSeries([]);

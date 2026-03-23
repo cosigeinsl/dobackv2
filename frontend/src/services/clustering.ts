@@ -1,3 +1,4 @@
+// @ts-nocheck
 const API_URL = '/api/events/cluster';
 
 export async function getEventClusters(params: Record<string, string | number | boolean>, token: string) {

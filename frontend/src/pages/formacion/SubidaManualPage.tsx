@@ -30,8 +30,11 @@ import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { isAxiosError } from 'axios';
 import { useEffect, useState, type ReactNode } from 'react';
+import { UPLOAD_ENDPOINTS } from '../../config/api';
 import { apiService } from '../../services/api';
+import { formatUploadApiAxiosError, formatUploadApiErrorBody } from '../../utils/uploadApiErrorMessage';
 import { type Vehicle } from '../../services/vehicles';
 
 interface FileSelection {
@@ -66,6 +69,12 @@ const FILE_TYPES: Omit<FileSelection, 'file'>[] = [
 const steps = ['Seleccionar vehículo y archivos', 'Procesar datos'];
 
 const MAX_FILE_SIZE_BYTES = 100 * 1024 * 1024; // 100 MB
+
+type NewVehicleFormType = 'TRUCK' | 'VAN' | 'CAR' | 'BUS' | 'MOTORCYCLE' | 'OTHER';
+
+function isNewVehicleFormType(v: string): v is NewVehicleFormType {
+    return v === 'TRUCK' || v === 'VAN' || v === 'CAR' || v === 'BUS' || v === 'MOTORCYCLE' || v === 'OTHER';
+}
 
 const MASS_UPLOAD_FIELD_MAP: Record<'stability' | 'gps' | 'rotativo', 'GPS' | 'ROTATIVO' | 'ESTABILIDAD'> = {
     stability: 'ESTABILIDAD',
@@ -136,12 +145,18 @@ export const SubidaManualPage = () => {
 
     // Estado para crear vehículo nuevo
     const [showCreateVehicle, setShowCreateVehicle] = useState(false);
-    const [newVehicleData, setNewVehicleData] = useState({
+    const [newVehicleData, setNewVehicleData] = useState<{
+        name: string;
+        model: string;
+        licensePlate: string;
+        brand: string;
+        type: NewVehicleFormType;
+    }>({
         name: '',
         model: '',
         licensePlate: '',
         brand: '',
-        type: 'TRUCK' as const
+        type: 'TRUCK'
     });
     const [creatingVehicle, setCreatingVehicle] = useState(false);
 
@@ -233,8 +248,13 @@ export const SubidaManualPage = () => {
             } else {
                 setError(response.error || response.message || 'Error al crear el vehiculo.');
             }
-        } catch (err: any) {
-            setError(err?.response?.data?.error || err?.message || 'Error al crear el vehiculo.');
+        } catch (err: unknown) {
+            let msg = err instanceof Error ? err.message : 'Error al crear el vehiculo.';
+            if (isAxiosError(err)) {
+                const d = err.response?.data as { error?: string } | undefined;
+                if (d?.error) msg = d.error;
+            }
+            setError(msg);
         } finally {
             setCreatingVehicle(false);
         }
@@ -270,7 +290,7 @@ export const SubidaManualPage = () => {
             });
 
             const response = (await apiService.post(
-                '/api/mass-upload/upload-multiple',
+                UPLOAD_ENDPOINTS.MASS_MULTIPLE,
                 formData,
                 {
                     headers: {
@@ -301,12 +321,21 @@ export const SubidaManualPage = () => {
                     setActiveStep(0);
                 }, 8000);
             } else {
-                setError(response.error ?? response.message ?? 'Error al subir los archivos.');
+                setError(
+                    formatUploadApiErrorBody(
+                        {
+                            message: typeof response.message === 'string' ? response.message : undefined,
+                            error: typeof response.error === 'string' ? response.error : undefined,
+                            code: typeof (response as { code?: string }).code === 'string'
+                                ? (response as { code?: string }).code
+                                : undefined,
+                        },
+                        'Error al subir los archivos.'
+                    )
+                );
             }
-        } catch (err: any) {
-            const errorMessage =
-                err?.response?.data?.error || err?.response?.data?.message || err?.message || 'Error al subir los archivos.';
-            setError(errorMessage);
+        } catch (err: unknown) {
+            setError(formatUploadApiAxiosError(err, 'Error al subir los archivos.'));
         } finally {
             setLoading(false);
         }
@@ -606,7 +635,12 @@ export const SubidaManualPage = () => {
                             <Select
                                 value={newVehicleData.type}
                                 label="Tipo de vehículo"
-                                onChange={(e) => setNewVehicleData({ ...newVehicleData, type: e.target.value as any })}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (isNewVehicleFormType(v)) {
+                                        setNewVehicleData({ ...newVehicleData, type: v });
+                                    }
+                                }}
                             >
                                 <MenuItem value="TRUCK">Camión</MenuItem>
                                 <MenuItem value="VAN">Furgoneta</MenuItem>

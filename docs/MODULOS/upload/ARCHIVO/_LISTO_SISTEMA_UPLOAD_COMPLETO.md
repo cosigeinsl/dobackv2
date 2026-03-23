@@ -145,7 +145,7 @@ REGLA 5.c: Timestamps en BD = hora real del archivo
 
 **API:**
 ```bash
-curl -X POST http://localhost:9998/api/upload/process-all-cmadrid
+curl -X POST http://localhost:9998/api/admin/process-all-cmadrid
 ```
 
 ### Verificar Resultado

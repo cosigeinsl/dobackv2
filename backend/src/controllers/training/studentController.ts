@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { logger } from '../../utils/logger';
 import * as TrainingService from '../../services/TrainingService';
-import { startSessionSchema, sessionIdParamSchema, finishSessionSchema } from '../../schemas/training';
+import { startSessionSchema, finishSessionSchema } from '../../schemas/training';
 
 export async function getRoutes(req: Request, res: Response) {
     try {
@@ -16,8 +16,8 @@ export async function getRoutes(req: Request, res: Response) {
             logger.info('Training getRoutes: sin rutas para org', { organizationId: orgId, studentId });
         }
         res.json({ routes });
-    } catch (err: any) {
-        logger.error('Training getRoutes error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getRoutes error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener rutas' });
     }
 }
@@ -49,19 +49,20 @@ export async function startSession(req: Request, res: Response) {
             kioskCode,
         });
         res.status(result.reused ? 200 : 201).json(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
+        const msg = (err as Error)?.message;
         if (
-            err?.message === 'Ruta no válida' ||
-            err?.message === 'Vehículo no válido' ||
-            (err?.message && (err.message.includes('vehículo') || err.message.includes('kiosk'))) ||
-            err?.message === 'Alumno no válido'
+            msg === 'Ruta no válida' ||
+            msg === 'Vehículo no válido' ||
+            (msg && (String(msg).includes('vehículo') || String(msg).includes('kiosk'))) ||
+            msg === 'Alumno no válido'
         ) {
-            return res.status(400).json({ error: err.message });
+            return res.status(400).json({ error: msg ?? 'Error' });
         }
-        if (err?.message === 'Ya hay una sesión en curso para este vehículo') {
-            return res.status(409).json({ error: err.message });
+        if (msg === 'Ya hay una sesión en curso para este vehículo') {
+            return res.status(409).json({ error: msg });
         }
-        logger.error('Training startSession error', { error: err?.message });
+        logger.error('Training startSession error', { error: msg });
         res.status(500).json({ error: 'Error al iniciar sesión' });
     }
 }
@@ -87,14 +88,15 @@ export async function finishSession(req: Request, res: Response) {
         }
         const result = await TrainingService.finishSession(orgId, studentId, id, { forceFinish });
         res.json(result);
-    } catch (err: any) {
-        if (err?.message === 'Sesión no encontrada' || err?.message === 'Sesión ya finalizada o invalidada') {
-            return res.status(400).json({ error: err.message });
+    } catch (err: unknown) {
+        const msg = (err as Error)?.message;
+        if (msg === 'Sesión no encontrada' || msg === 'Sesión ya finalizada o invalidada') {
+            return res.status(400).json({ error: msg ?? 'Error' });
         }
-        if (err?.message === 'Apague el vehículo para cerrar sesión') {
-            return res.status(409).json({ error: err.message });
+        if (msg === 'Apague el vehículo para cerrar sesión') {
+            return res.status(409).json({ error: msg });
         }
-        logger.error('Training finishSession error', { error: err?.message });
+        logger.error('Training finishSession error', { error: msg });
         res.status(500).json({ error: 'Error al finalizar sesión' });
     }
 }

@@ -103,7 +103,7 @@ POST /api/upload/multiple
 
 **Endpoint:**
 ```
-POST /api/upload/process-all-cmadrid
+POST /api/admin/process-all-cmadrid
 ```
 
 **Flujo:**
@@ -220,7 +220,7 @@ localStorage.setItem('uploadConfig', JSON.stringify(config));
    ↓
 2. Click en "Iniciar Procesamiento Automático"
    ↓
-3. POST /api/upload/process-all-cmadrid
+3. POST /api/admin/process-all-cmadrid
    ↓
 4. Backend devuelve reportId inmediatamente
    ↓

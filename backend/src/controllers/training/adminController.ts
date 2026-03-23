@@ -1,4 +1,3 @@
-import { randomUUID } from 'crypto';
 import { Request, Response } from 'express';
 import { ZodError, z } from 'zod';
 import { config } from '../../config/env';
@@ -6,6 +5,7 @@ import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
 import { parseKmzBase64ToGeometry } from '../../utils/kmzParser';
+import { TrainingRole } from '@prisma/client';
 import {
     assignSessionSchema,
     createRfidSchema,
@@ -16,6 +16,8 @@ import {
     updateRouteSchema,
     updateUserVehicleSchema,
     upsertExamConfigSchema,
+    createTrainingUserSchema,
+    updateTrainingUserSchema,
 } from '../../schemas/training';
 
 /**
@@ -95,8 +97,8 @@ export async function reprocessSession(req: Request, res: Response) {
                 },
             });
             res.json({ success: true, trainingStatus: updated?.trainingStatus ?? session.trainingStatus });
-        } catch (err: any) {
-            logger.error('Training reprocess error', { sessionId: id, error: err?.message });
+        } catch (err: unknown) {
+            logger.error('Training reprocess error', { sessionId: id, error: (err as Error)?.message });
             await prisma.session.updateMany({
                 where: {
                     id,
@@ -112,14 +114,14 @@ export async function reprocessSession(req: Request, res: Response) {
                     action: 'REPROCESS_REQUESTED',
                     actorTrainingUserId: actorId,
                     sessionId: id,
-                    metadata: { error: err?.message } as object,
+                    metadata: { error: (err as Error)?.message } as object,
                     organizationId: orgId,
                 },
             });
-            res.status(500).json({ error: err?.message || 'Error al reprocesar' });
+            res.status(500).json({ error: (err as Error)?.message || 'Error al reprocesar' });
         }
-    } catch (err: any) {
-        logger.error('Training reprocessSession error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training reprocessSession error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
     }
 }
@@ -170,6 +172,8 @@ export async function validateSession(req: Request, res: Response) {
             },
             data: {
                 trainingStatus: newStatus,
+                trainingInvalidatedAt: null,
+                trainingInvalidatedById: null,
                 trainingInvalidationReason: null,
             },
         });
@@ -186,8 +190,8 @@ export async function validateSession(req: Request, res: Response) {
         });
 
         res.json({ success: true, trainingStatus: newStatus });
-    } catch (err: any) {
-        logger.error('Training validateSession error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training validateSession error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
     }
 }
@@ -245,8 +249,8 @@ export async function getAuditLog(req: Request, res: Response) {
             page,
             limit,
         });
-    } catch (err: any) {
-        logger.error('Training getAuditLog error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getAuditLog error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener audit log' });
     }
 }
@@ -271,8 +275,8 @@ export async function getKiosks(req: Request, res: Response) {
                 createdAt: k.createdAt,
             })),
         });
-    } catch (err: any) {
-        logger.error('Training getKiosks error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getKiosks error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener kiosks' });
     }
 }
@@ -305,9 +309,9 @@ export async function createKiosk(req: Request, res: Response) {
             include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
         });
         res.status(201).json({ kiosk });
-    } catch (err: any) {
-        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de kiosk ya existe' });
-        logger.error('Training createKiosk error', { error: err?.message });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de kiosk ya existe' });
+        logger.error('Training createKiosk error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al crear kiosk' });
     }
 }
@@ -336,8 +340,8 @@ export async function updateKiosk(req: Request, res: Response) {
             include: { Vehicle: { select: { id: true, identifier: true, name: true } } },
         });
         res.json({ kiosk });
-    } catch (err: any) {
-        logger.error('Training updateKiosk error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training updateKiosk error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al actualizar kiosk' });
     }
 }
@@ -360,7 +364,13 @@ export async function repairKiosk(req: Request, res: Response) {
             throw e;
         }
         const expectedPin = config.training.adminPin;
-        if (!expectedPin || pin !== expectedPin) {
+        if (!expectedPin || expectedPin.trim() === '') {
+            if (config.app.env === 'production') {
+                logger.warn('Training repairKiosk: TRAINING_ADMIN_PIN no configurado en producción');
+            }
+            return res.status(403).json({ error: 'Reparación de kiosk no disponible. Configure TRAINING_ADMIN_PIN.' });
+        }
+        if (pin !== expectedPin) {
             return res.status(403).json({ error: 'PIN incorrecto' });
         }
         const vehicle = await prisma.vehicle.findFirst({
@@ -387,8 +397,8 @@ export async function repairKiosk(req: Request, res: Response) {
             },
         });
         res.json({ success: true });
-    } catch (err: any) {
-        logger.error('Training repairKiosk error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training repairKiosk error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al re-pair kiosk' });
     }
 }
@@ -403,8 +413,8 @@ export async function getVehicles(req: Request, res: Response) {
             orderBy: { identifier: 'asc' },
         });
         res.json({ vehicles });
-    } catch (err: any) {
-        logger.error('Training getVehicles admin error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getVehicles admin error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener vehículos' });
     }
 }
@@ -419,8 +429,8 @@ export async function getRoutes(req: Request, res: Response) {
             include: { vehicle: { select: { id: true, identifier: true, name: true } } },
         });
         res.json({ routes });
-    } catch (err: any) {
-        logger.error('Training getRoutes admin error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getRoutes admin error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener rutas' });
     }
 }
@@ -464,9 +474,9 @@ export async function createRoute(req: Request, res: Response) {
             },
         });
         res.status(201).json({ route });
-    } catch (err: any) {
-        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
-        logger.error('Training createRoute error', { error: err?.message });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
+        logger.error('Training createRoute error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al crear ruta' });
     }
 }
@@ -521,10 +531,10 @@ export async function updateRoute(req: Request, res: Response) {
             where: { id, organizationId: orgId },
         });
         res.json({ route: updated });
-    } catch (err: any) {
-        if (err?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
-        if (err?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
-        logger.error('Training updateRoute error', { error: err?.message });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
+        if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Código de ruta ya existe' });
+        logger.error('Training updateRoute error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al actualizar ruta' });
     }
 }
@@ -540,9 +550,9 @@ export async function deleteRoute(req: Request, res: Response) {
         });
         if (result.count === 0) return res.status(404).json({ error: 'Ruta no encontrada' });
         res.json({ success: true });
-    } catch (err: any) {
-        if (err?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
-        logger.error('Training deleteRoute error', { error: err?.message });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2025') return res.status(404).json({ error: 'Ruta no encontrada' });
+        logger.error('Training deleteRoute error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al eliminar ruta' });
     }
 }
@@ -551,25 +561,24 @@ export async function getUsers(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        const includeInactive = req.query.includeInactive === 'true';
         const users = await prisma.trainingUser.findMany({
-            where: { organizationId: orgId, active: true },
+            where: { organizationId: orgId, ...(includeInactive ? {} : { active: true }) },
             orderBy: { identifier: 'asc' },
             select: {
                 id: true,
                 identifier: true,
                 displayName: true,
                 role: true,
+                active: true,
                 defaultVehicleId: true,
                 defaultVehicle: { select: { id: true, identifier: true, name: true } },
+                createdAt: true,
             },
         });
-        const alumnos = users.filter((u) => u.role === 'ALUMNO');
-        if (alumnos.length === 0) {
-            logger.info('Training getUsers: sin alumnos para org', { organizationId: orgId, totalUsers: users.length });
-        }
         res.json({ users });
-    } catch (err: any) {
-        logger.error('Training getUsers admin error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getUsers admin error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener usuarios' });
     }
 }
@@ -594,9 +603,73 @@ export async function updateUserVehicle(req: Request, res: Response) {
         });
         if (r.count === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
         res.json({ success: true });
-    } catch (err: any) {
-        logger.error('Training updateUserVehicle error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training updateUserVehicle error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al actualizar vehículo' });
+    }
+}
+
+export async function createUser(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let identifier: string, displayName: string, role: string, defaultVehicleId: string | null | undefined;
+        try {
+            const parsed = createTrainingUserSchema.parse({ body: req.body });
+            ({ identifier, displayName, role, defaultVehicleId } = parsed.body);
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
+        const user = await prisma.trainingUser.create({
+            data: {
+                organizationId: orgId,
+                identifier,
+                displayName,
+                role: role as TrainingRole,
+                defaultVehicleId: defaultVehicleId || null,
+                active: true,
+            },
+        });
+        res.status(201).json({ user });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'Ya existe un usuario con ese identificador en esta organización' });
+        logger.error('Training createUser error', { error: (err as Error)?.message });
+        res.status(500).json({ error: 'Error al crear usuario' });
+    }
+}
+
+export async function updateUser(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        let body: { displayName?: string; role?: string; active?: boolean; defaultVehicleId?: string | null };
+        try {
+            const parsed = updateTrainingUserSchema.parse({ params: req.params, body: req.body });
+            id = parsed.params.id;
+            body = parsed.body;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            throw e;
+        }
+        const data: Record<string, unknown> = {};
+        if (body.displayName !== undefined) data.displayName = body.displayName;
+        if (body.role !== undefined) data.role = body.role;
+        if (body.active !== undefined) data.active = body.active;
+        if (body.defaultVehicleId !== undefined) data.defaultVehicleId = body.defaultVehicleId || null;
+
+        if (Object.keys(data).length === 0) return res.status(400).json({ error: 'Nada que actualizar' });
+
+        const r = await prisma.trainingUser.updateMany({
+            where: { id, organizationId: orgId },
+            data,
+        });
+        if (r.count === 0) return res.status(404).json({ error: 'Usuario no encontrado' });
+        res.json({ success: true });
+    } catch (err: unknown) {
+        logger.error('Training updateUser error', { error: (err as Error)?.message });
+        res.status(500).json({ error: 'Error al actualizar usuario' });
     }
 }
 
@@ -619,8 +692,8 @@ export async function getRfid(req: Request, res: Response) {
             orderBy: { uid: 'asc' },
         });
         res.json({ cards });
-    } catch (err: any) {
-        logger.error('Training getRfid error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getRfid error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener RFID' });
     }
 }
@@ -655,9 +728,9 @@ export async function createRfid(req: Request, res: Response) {
             },
         });
         res.status(201).json({ card });
-    } catch (err: any) {
-        if (err?.code === 'P2002') return res.status(400).json({ error: 'UID ya existe' });
-        logger.error('Training createRfid error', { error: err?.message });
+    } catch (err: unknown) {
+        if ((err as { code?: string })?.code === 'P2002') return res.status(400).json({ error: 'UID ya existe' });
+        logger.error('Training createRfid error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al crear RFID' });
     }
 }
@@ -673,8 +746,8 @@ export async function deleteRfid(req: Request, res: Response) {
         });
         if (r.count === 0) return res.status(404).json({ error: 'Tarjeta no encontrada' });
         res.json({ success: true });
-    } catch (err: any) {
-        logger.error('Training deleteRfid error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training deleteRfid error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al revocar RFID' });
     }
 }
@@ -714,8 +787,8 @@ export async function getUnassignedSessions(req: Request, res: Response) {
             }),
         ]);
         res.json({ items, total, page, limit });
-    } catch (err: any) {
-        logger.error('Training getUnassignedSessions error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getUnassignedSessions error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener sesiones sin asignar' });
     }
 }
@@ -784,8 +857,8 @@ export async function assignSession(req: Request, res: Response) {
             },
         });
         res.json({ success: true });
-    } catch (err: any) {
-        logger.error('Training assignSession error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training assignSession error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al asignar sesión' });
     }
 }
@@ -807,8 +880,8 @@ export async function getExamConfig(req: Request, res: Response) {
             id: existing?.id,
             trainingRouteId: existing?.trainingRouteId ?? routeId ?? null,
         });
-    } catch (err: any) {
-        logger.error('Training getExamConfig error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Training getExamConfig error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener config de examen' });
     }
 }
@@ -864,9 +937,9 @@ export async function upsertExamConfig(req: Request, res: Response) {
             });
         }
         res.json({ success: true });
-    } catch (err: any) {
-        logger.error('Training upsertExamConfig error', { error: err?.message, code: err?.code });
-        const msg = err?.message || 'Error al guardar config de examen';
+    } catch (err: unknown) {
+        logger.error('Training upsertExamConfig error', { error: (err as Error)?.message, code: (err as { code?: string })?.code });
+        const msg = (err as Error)?.message || 'Error al guardar config de examen';
         res.status(500).json({ error: msg });
     }
 }

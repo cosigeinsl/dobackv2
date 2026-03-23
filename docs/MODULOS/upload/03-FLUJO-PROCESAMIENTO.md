@@ -32,7 +32,7 @@
 │  └─ Backend → Response: { success, deleted: {...} }             │
 │                                                                  │
 │  PASO 3: PROCESAMIENTO AUTOMÁTICO                               │
-│  ├─ Frontend → POST /api/upload/process-all-cmadrid             │
+│  ├─ Frontend → POST /api/admin/process-all-cmadrid             │
 │  ├─ Backend lee archivos de backend/data/CMadrid/               │
 │  ├─ Backend agrupa por vehículo+fecha                           │
 │  │   Ejemplo: DOBACK028/                                        │
@@ -157,7 +157,7 @@ router.post('/clean-all-sessions', authenticate, async (req, res) => {
 **Frontend:**
 ```typescript
 const handleAutoProcess = async () => {
-    const response = await apiService.post('/api/upload/process-all-cmadrid', {}, {
+    const response = await apiService.post('/api/admin/process-all-cmadrid', {}, {
         timeout: 300000 // 5 minutos
     });
     

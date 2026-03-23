@@ -89,7 +89,8 @@ try {
         "Content-Type" = "multipart/form-data; boundary=$boundary"
     }
     
-    $uploadResult = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/multiple" `
+    # Pipeline canónico (mismo que UI /upload): requiere sesión + org (cookie JWT / headers según vuestro entorno)
+    $uploadResult = Invoke-RestMethod -Uri "http://localhost:9998/api/upload-unified/unified" `
         -Method Post `
         -Headers $headers `
         -Body $body `
@@ -98,8 +99,12 @@ try {
     
     if ($uploadResult.success) {
         Write-Host "✅ Archivos subidos y procesados correctamente:" -ForegroundColor Green
-        Write-Host "   - Sesiones creadas: $($uploadResult.sessionsCreated)" -ForegroundColor Gray
-        Write-Host "   - Total de mediciones: $($uploadResult.totalMeasurements)" -ForegroundColor Gray
+        $created = $uploadResult.data.sesionesCreadas
+        if (-not $created) { $created = $uploadResult.totalSaved }
+        Write-Host "   - Sesiones creadas: $created" -ForegroundColor Gray
+        if ($uploadResult.data.estadisticas) {
+            Write-Host "   - Estadísticas: $($uploadResult.data.estadisticas | ConvertTo-Json -Compress)" -ForegroundColor Gray
+        }
     }
     else {
         Write-Host "❌ Error en la subida: $($uploadResult.message)" -ForegroundColor Red

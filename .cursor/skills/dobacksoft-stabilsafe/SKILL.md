@@ -24,7 +24,7 @@ Actuar como programador en pareja: explicar qué se va a hacer y por qué antes 
 
 ## Código
 
-- Un archivo por turno; un diff agrupado por archivo. Formato: `// ... existing code ...` donde aplique.
+- Varios archivos por turno OK si el objetivo es el mismo; PRs atómicos al merge. Formato: `// ... existing code ...` donde aplique.
 - Antes de editar: leer contexto (imports, funciones relacionadas). No código basura ni hashes largos. Máximo 3 intentos por error; si falla, pedir ayuda al usuario.
 - Config: TypeScript estricto (no `any` sin justificación). Headers con `organizationId` en requests. Timeout configurable en API.
 

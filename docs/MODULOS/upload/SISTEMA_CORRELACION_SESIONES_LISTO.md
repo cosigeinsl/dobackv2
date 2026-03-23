@@ -16,7 +16,7 @@ Se ha **corregido el problema crítico** en el sistema de upload que generaba se
 - No había correlación entre datos del mismo vehículo y día
 
 ### Solución Implementada:
-- Modificado `/api/upload/process-all-cmadrid` para usar `UnifiedFileProcessor`
+- Modificado `/api/admin/process-all-cmadrid` para usar `UnifiedFileProcessor`
 - Archivos del mismo vehículo/fecha se procesan **juntos**
 - Sesiones se correlacionan **automáticamente** por tiempo
 - Una sola sesión con ID único para ESTABILIDAD + GPS + ROTATIVO
@@ -61,7 +61,7 @@ TOTAL: 2 sesiones (CORRELACIONADAS)
 
 **Opción B: Desde Backend**
 ```bash
-curl -X POST http://localhost:9998/api/upload/process-all-cmadrid \
+curl -X POST http://localhost:9998/api/admin/process-all-cmadrid \
   -H "Content-Type: application/json"
 ```
 

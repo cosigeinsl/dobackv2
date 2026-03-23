@@ -29,7 +29,9 @@ export class WebSocketService {
             }
         });
         this.setupWebSocket();
-        this.startPingInterval();
+        if (process.env.NODE_ENV !== 'test') {
+            this.startPingInterval();
+        }
     }
 
     private setupWebSocket() {

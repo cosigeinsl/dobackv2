@@ -3,7 +3,7 @@
  * Deduplicación automática, caché y refetch según best practices Vercel.
  */
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../config/api';
 
 export type TrainingStatus = 'RUNNING' | 'FINISHED' | 'PROCESSED' | 'ERROR' | 'INVALIDATED' | 'UNASSIGNED';
 
@@ -61,16 +61,18 @@ export interface SessionEvents {
 }
 
 async function fetchSessionSummary(sessionId: string, token: string): Promise<SessionSummary | null> {
-    const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_SUMMARY(sessionId), {
+    const res = await trainingFetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_SUMMARY(sessionId), {
         headers: createTrainingAuthHeaders(token),
+        timeout: API_CONFIG.TIMEOUTS.REQUEST,
     });
     if (!res.ok) return null;
     return res.json() as Promise<SessionSummary>;
 }
 
 async function fetchAuditLog(sessionId: string, token: string): Promise<AuditItem[]> {
-    const res = await fetch(`${TRAINING_ENDPOINTS.ADMIN_AUDIT_LOG}?sessionId=${sessionId}&limit=20`, {
+    const res = await trainingFetch(`${TRAINING_ENDPOINTS.ADMIN_AUDIT_LOG}?sessionId=${sessionId}&limit=20`, {
         headers: createTrainingAuthHeaders(token),
+        timeout: API_CONFIG.TIMEOUTS.REQUEST,
     });
     if (!res.ok) return [];
     const data = await res.json();
@@ -78,8 +80,9 @@ async function fetchAuditLog(sessionId: string, token: string): Promise<AuditIte
 }
 
 async function fetchSessionEvents(sessionId: string, token: string): Promise<SessionEvents> {
-    const res = await fetch(TRAINING_ENDPOINTS.SESSION_EVENTS(sessionId), {
+    const res = await trainingFetch(TRAINING_ENDPOINTS.SESSION_EVENTS(sessionId), {
         headers: createTrainingAuthHeaders(token),
+        timeout: API_CONFIG.TIMEOUTS.REQUEST,
     });
     if (!res.ok) return { stability: [], speed: [] };
     const data = await res.json();
@@ -115,9 +118,10 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const invalidateMutation = useMutation({
         mutationFn: async ({ reason, confirm }: { reason: string; confirm: string }) => {
-            const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_INVALIDATE(sessionId ?? ''), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_INVALIDATE(sessionId ?? ''), {
                 method: 'POST',
                 headers: { ...createTrainingAuthHeaders(token ?? ''), 'Content-Type': 'application/json' },
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({ reason, confirm }),
             });
             if (!res.ok) {
@@ -133,9 +137,10 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const reprocessMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_REPROCESS(sessionId ?? ''), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_SESSION_REPROCESS(sessionId ?? ''), {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token ?? ''),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
             });
             if (!res.ok) throw new Error('Error al reprocesar');
         },
@@ -146,9 +151,10 @@ export function useTrainingSessionDetail(sessionId: string | undefined, token: s
 
     const validateMutation = useMutation({
         mutationFn: async () => {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_VALIDATE(sessionId ?? ''), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_SESSION_VALIDATE(sessionId ?? ''), {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token ?? ''),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
             });
             if (!res.ok) {
                 const data = await res.json();

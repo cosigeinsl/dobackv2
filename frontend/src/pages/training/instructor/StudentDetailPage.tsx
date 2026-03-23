@@ -152,7 +152,7 @@ export const StudentDetailPage: React.FC = () => {
                 toast.error('El motivo debe tener al menos 20 caracteres');
                 return;
             }
-            if (invalidateConfirm !== 'ENTENDIDO') {
+            if (invalidateConfirm.trim().toUpperCase() !== 'ENTENDIDO') {
                 toast.error('Debe escribir exactamente ENTENDIDO para confirmar');
                 return;
             }
@@ -161,7 +161,7 @@ export const StudentDetailPage: React.FC = () => {
                 const res = await trainingFetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_INVALIDATE(invalidateModal.sessionId), {
                     method: 'POST',
                     headers: { ...createTrainingAuthHeaders(token), 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ reason: invalidateReason.trim(), confirm: invalidateConfirm }),
+                    body: JSON.stringify({ reason: invalidateReason.trim(), confirm: invalidateConfirm.trim().toUpperCase() }),
                 });
                 if (res.ok) {
                     handleCloseInvalidate();
@@ -391,6 +391,7 @@ export const StudentDetailPage: React.FC = () => {
                 fullWidth
                 PaperProps={{
                     sx: {
+                        borderRadius: 0,
                         border: '2px solid',
                         borderColor: 'error.main',
                         bgcolor: 'rgba(211, 47, 47, 0.04)',
@@ -424,7 +425,7 @@ export const StudentDetailPage: React.FC = () => {
                         label='Escriba "ENTENDIDO" para confirmar'
                         value={invalidateConfirm}
                         onChange={(e) => setInvalidateConfirm(e.target.value)}
-                        error={invalidateConfirm.length > 0 && invalidateConfirm !== 'ENTENDIDO'}
+                        error={invalidateConfirm.length > 0 && invalidateConfirm.trim().toUpperCase() !== 'ENTENDIDO'}
                     />
                 </DialogContent>
                 <DialogActions sx={{ px: 3, pb: 2, '& .MuiButton-root': { minHeight: 44 } }}>
@@ -436,7 +437,7 @@ export const StudentDetailPage: React.FC = () => {
                         disabled={
                             invalidating ||
                             invalidateReason.trim().length < 20 ||
-                            invalidateConfirm !== 'ENTENDIDO'
+                            invalidateConfirm.trim().toUpperCase() !== 'ENTENDIDO'
                         }
                     >
                         {invalidating ? 'Invalidando...' : 'Invalidar'}

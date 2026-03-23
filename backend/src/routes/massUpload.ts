@@ -1,36 +1,93 @@
-import { Router } from 'express';
-import multer from 'multer';
-import { MassUploadController } from '../controllers/MassUploadController';
+import { Request, Response, Router } from 'express';
+import multer, { MulterError } from 'multer';
+import {
+    MassUploadController,
+    type MassUploadAuthenticatedRequest,
+} from '../controllers/MassUploadController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import {
+    MASS_UPLOAD_ERROR_CODES,
+    MASS_UPLOAD_MAX_FILES,
+    MASS_UPLOAD_MAX_TOTAL_BYTES,
+    massUploadFilesSchema,
+    massUploadTotalBytes,
+    sendMassUploadError,
+} from '../validation/massUploadSchemas';
 
 const router = Router();
 
 router.use(authenticate);
 router.use(requireOrg);
-// ✅ FIX: Añadir límites para evitar problemas de memoria
-// Límites consistentes con validator (100MB por archivo, 20 archivos total)
-const upload = multer({ 
+
+const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
-        fileSize: 100 * 1024 * 1024, // 100 MB por archivo (consistente con validator)
-        files: 20 // Máximo 20 archivos total (consistente con validator)
-    }
+        fileSize: 100 * 1024 * 1024,
+        files: MASS_UPLOAD_MAX_FILES,
+    },
 });
 const controller = new MassUploadController();
 
-// Subida masiva de archivos - permite múltiples archivos de cada tipo
-// ✅ FIX: Límites ajustados para ser consistentes con validator (20 archivos total)
-// Nota: Aunque cada campo permite 50, el límite total de multer es 20 archivos
 router.post(
     '/upload-multiple',
-    upload.fields([
-        { name: 'CAN', maxCount: 20 }, // ✅ Ajustado: Máximo 20 archivos CAN (consistente con validator)
-        { name: 'GPS', maxCount: 20 }, // ✅ Ajustado: Máximo 20 archivos GPS
-        { name: 'ESTABILIDAD', maxCount: 20 }, // ✅ Ajustado: Máximo 20 archivos de estabilidad
-        { name: 'ROTATIVO', maxCount: 20 } // ✅ Ajustado: Máximo 20 archivos rotativos
-    ]),
-    controller.uploadMultipleFiles.bind(controller)
+    (req: Request, res: Response, next) => {
+        upload.fields([
+            { name: 'CAN', maxCount: MASS_UPLOAD_MAX_FILES },
+            { name: 'GPS', maxCount: MASS_UPLOAD_MAX_FILES },
+            { name: 'ESTABILIDAD', maxCount: MASS_UPLOAD_MAX_FILES },
+            { name: 'ROTATIVO', maxCount: MASS_UPLOAD_MAX_FILES },
+        ])(req, res, (err: unknown) => {
+            if (err) {
+                if (err instanceof MulterError) {
+                    return sendMassUploadError(
+                        res,
+                        400,
+                        MASS_UPLOAD_ERROR_CODES.MULTER_LIMIT,
+                        err.message,
+                        { multerCode: err.code, field: err.field }
+                    );
+                }
+                const msg = err instanceof Error ? err.message : 'Error en subida';
+                return sendMassUploadError(res, 400, MASS_UPLOAD_ERROR_CODES.MULTER_LIMIT, msg);
+            }
+            next();
+        });
+    },
+    (req: Request, res: Response) => {
+        const parsed = massUploadFilesSchema.safeParse(req.files ?? {});
+        if (!parsed.success) {
+            return sendMassUploadError(
+                res,
+                400,
+                MASS_UPLOAD_ERROR_CODES.INVALID_FILES,
+                'Archivos no válidos',
+                { issues: parsed.error.flatten() }
+            );
+        }
+        const total = massUploadTotalBytes(parsed.data);
+        if (total > MASS_UPLOAD_MAX_TOTAL_BYTES) {
+            return sendMassUploadError(
+                res,
+                400,
+                MASS_UPLOAD_ERROR_CODES.TOTAL_SIZE_EXCEEDED,
+                `Tamaño total supera ${MASS_UPLOAD_MAX_TOTAL_BYTES / 1024 / 1024} MB`,
+                { totalMb: Number((total / 1024 / 1024).toFixed(2)) }
+            );
+        }
+        const out: Record<string, Express.Multer.File[]> = {};
+        for (const k of ['CAN', 'GPS', 'ESTABILIDAD', 'ROTATIVO'] as const) {
+            const arr = parsed.data[k];
+            if (arr?.length) {
+                out[k] = arr as unknown as Express.Multer.File[];
+            }
+        }
+        const r = req as MassUploadAuthenticatedRequest & {
+            files: Record<string, Express.Multer.File[]>;
+        };
+        r.files = out;
+        return controller.uploadMultipleFiles(r, res);
+    }
 );
 
 export default router;

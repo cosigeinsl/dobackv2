@@ -272,6 +272,22 @@ Rate-limited.
 
 ---
 
+### POST /admin/users
+
+**Body**: `{ identifier: string, displayName: string, role: ALUMNO | INSTRUCTOR | ADMIN_TRAINING, defaultVehicleId?: string (UUID) | null }`
+
+**Respuesta**: `{ user: {...} }`
+
+---
+
+### PUT /admin/users/:id
+
+**Body**: `{ displayName?: string, role?: ALUMNO | INSTRUCTOR | ADMIN_TRAINING, active?: boolean, defaultVehicleId?: string (UUID) | null }` (todos opcionales)
+
+**Respuesta**: `{ user: {...} }`
+
+---
+
 ### PUT /admin/users/:id/vehicle
 
 **Body**: `{ vehicleId?: string (UUID) | null }`

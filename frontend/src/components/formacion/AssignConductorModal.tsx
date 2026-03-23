@@ -60,9 +60,9 @@ export const AssignConductorModal: React.FC<AssignConductorModalProps> = ({
         try {
             const result = await conductoresService.list({ limit: 100 });
             setConductores(result.conductores);
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error cargando conductores:', err);
-            setError(err.message || 'Error al cargar conductores');
+            setError(err instanceof Error ? err.message : 'Error al cargar conductores');
         } finally {
             setLoading(false);
         }
@@ -96,8 +96,8 @@ export const AssignConductorModal: React.FC<AssignConductorModalProps> = ({
             } else {
                 throw new Error(response.message || 'Error al asignar');
             }
-        } catch (err: any) {
-            setError(err.message || 'Error al asignar conductor');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al asignar conductor');
         } finally {
             setSaving(false);
         }
@@ -125,8 +125,8 @@ export const AssignConductorModal: React.FC<AssignConductorModalProps> = ({
             } else {
                 throw new Error(response.message || 'Error al asignar');
             }
-        } catch (err: any) {
-            setError(err.message || 'Error al crear y asignar');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al crear y asignar');
         } finally {
             setSaving(false);
         }
@@ -146,8 +146,8 @@ export const AssignConductorModal: React.FC<AssignConductorModalProps> = ({
             } else {
                 throw new Error(response.message || 'Error al desasignar');
             }
-        } catch (err: any) {
-            setError(err.message || 'Error al desasignar');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al desasignar');
         } finally {
             setSaving(false);
         }

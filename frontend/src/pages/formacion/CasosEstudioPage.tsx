@@ -89,6 +89,17 @@ interface CaseStudy {
     thumbnailUrl?: string;
 }
 
+function caseStudyErrorMessage(err: unknown, fallback: string): string {
+    if (err instanceof Error) return err.message;
+    if (typeof err === 'object' && err !== null) {
+        const r = err as { response?: { data?: { error?: unknown } }; message?: unknown };
+        const apiErr = r.response?.data?.error;
+        if (typeof apiErr === 'string') return apiErr;
+        if (typeof r.message === 'string') return r.message;
+    }
+    return fallback;
+}
+
 
 // Casos se cargan desde API
 
@@ -165,7 +176,7 @@ export const CasosEstudioPage: React.FC = () => {
     const loadCases = async () => {
         setLoading(true);
         try {
-            const params: any = {};
+            const params: Record<string, string> = {};
             if (filterType) params.type = filterType;
             if (showOnlyFavorites) params.isFavorite = 'true';
             // Conectar búsqueda al backend para mejor rendimiento
@@ -184,19 +195,24 @@ export const CasosEstudioPage: React.FC = () => {
                 const data = response.data as { length?: number; cases?: unknown[] } | unknown[];
                 logger.info('✅ Casos cargados:', Array.isArray(data) ? data.length : (data as { cases?: unknown[] }).cases?.length ?? 0);
                 // Asegurar que correctAnswers se parsea si viene como string
-                const casesData = Array.isArray(data) ? data : ((data as { cases?: unknown[] }).cases || []);
-                const parsedCases = casesData.map((c: any) => ({
-                    ...c,
-                    correctAnswers: typeof c.correctAnswers === 'string'
-                        ? (() => {
-                            try {
-                                return JSON.parse(c.correctAnswers);
-                            } catch {
-                                return null;
-                            }
-                        })()
-                        : c.correctAnswers
-                }));
+                const casesData: unknown[] = Array.isArray(data) ? data : ((data as { cases?: unknown[] }).cases ?? []);
+                const parsedCases = casesData.map((raw) => {
+                    const c = raw as Record<string, unknown>;
+                    const correctAnswersParsed: CaseStudy['correctAnswers'] =
+                        typeof c.correctAnswers === 'string'
+                            ? (() => {
+                                try {
+                                    return JSON.parse(c.correctAnswers) as CaseStudy['correctAnswers'];
+                                } catch {
+                                    return null;
+                                }
+                            })()
+                            : (c.correctAnswers as CaseStudy['correctAnswers']);
+                    return {
+                        ...c,
+                        correctAnswers: correctAnswersParsed
+                    } as CaseStudy;
+                });
 
                 // Ordenar casos
                 const sortedCases = [...parsedCases].sort((a, b) => {
@@ -350,11 +366,11 @@ export const CasosEstudioPage: React.FC = () => {
                     severity: 'success'
                 });
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error toggleando favorito:', error);
             setSnackbar({
                 open: true,
-                message: error.message || 'Error al actualizar favorito',
+                message: caseStudyErrorMessage(error, 'Error al actualizar favorito'),
                 severity: 'error'
             });
         } finally {
@@ -473,11 +489,11 @@ export const CasosEstudioPage: React.FC = () => {
             } else {
                 throw new Error(response.error || response.message || 'Error eliminando caso');
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error eliminando caso:', error);
             setSnackbar({
                 open: true,
-                message: error.response?.data?.error || error.message || 'Error al eliminar el caso de estudio',
+                message: caseStudyErrorMessage(error, 'Error al eliminar el caso de estudio'),
                 severity: 'error'
             });
         } finally {

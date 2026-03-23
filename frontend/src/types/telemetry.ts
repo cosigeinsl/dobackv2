@@ -94,6 +94,8 @@ export interface TelemetrySession {
     eventsCount: number;
     status: 'ACTIVE' | 'COMPLETED' | 'ERROR';
     metadata?: Record<string, unknown>;
+    /** Dirección aproximada (p. ej. reverse geocoding en mapa) */
+    street?: string;
 }
 
 export interface Vehicle {
@@ -181,6 +183,21 @@ export interface TelemetrySessionDTO {
             CRITICAL: number;
         };
     };
+}
+
+/** Agregado diario por vehículo (bootstrap del visor telemetría v2). */
+export interface TelemetryDailySummaryDTO {
+    vehicleId: string;
+    vehicleName: string;
+    vehicleIdentifier: string;
+    date: string;
+    sessionIds: string[];
+    totalDistanceKm: number;
+    totalDurationSeconds: number;
+    avgSpeed: number;
+    maxSpeed: number;
+    totalEvents: number;
+    severity: { grave: number; moderada: number; leve: number };
 }
 
 export interface TelemetryPointDTO {

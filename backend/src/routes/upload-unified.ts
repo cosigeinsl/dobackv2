@@ -1,11 +1,18 @@
 import { Request, Response, Router } from 'express';
-import multer from 'multer';
+import multer, { MulterError } from 'multer';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
+import {
+    UPLOAD_UNIFIED_ERROR_CODES,
+    UPLOAD_UNIFIED_MAX_FILES,
+    UPLOAD_UNIFIED_MAX_TOTAL_BYTES,
+    sendUploadUnifiedError,
+    uploadUnifiedFilesSchema,
+} from '../validation/uploadUnifiedSchemas';
 
 const logger = createLogger('UploadUnified');
 const router = Router();
@@ -42,7 +49,7 @@ router.use(authenticate);
 router.use(requireOrg);
 
 /**
- * POST /api/upload/unified
+ * POST /api/upload-unified/unified
  * Endpoint unificado para subida de archivos Doback
  * 
  * Acepta:
@@ -51,35 +58,64 @@ router.use(requireOrg);
  * - Detecta sesiones múltiples
  * - Valida calidad de datos
  */
-router.post('/unified', upload.array('files', 20), async (req: Request, res: Response) => {
+router.post(
+    '/unified',
+    (req: Request, res: Response, next) => {
+        upload.array('files', UPLOAD_UNIFIED_MAX_FILES)(req, res, (err: unknown) => {
+            if (err) {
+                if (err instanceof MulterError) {
+                    return sendUploadUnifiedError(
+                        res,
+                        400,
+                        UPLOAD_UNIFIED_ERROR_CODES.MULTER_LIMIT,
+                        err.message,
+                        { multerCode: err.code, field: err.field }
+                    );
+                }
+                const msg = err instanceof Error ? err.message : 'Archivo rechazado';
+                return sendUploadUnifiedError(res, 400, UPLOAD_UNIFIED_ERROR_CODES.FILE_REJECTED, msg);
+            }
+            next();
+        });
+    },
+    async (req: Request, res: Response) => {
     try {
-        const files = req.files as Express.Multer.File[];
-
-        if (!files || files.length === 0) {
-            return res.status(400).json({
-                success: false,
-                error: 'No se proporcionaron archivos'
-            });
+        const parsedFiles = uploadUnifiedFilesSchema.safeParse(req.files);
+        if (!parsedFiles.success) {
+            return sendUploadUnifiedError(
+                res,
+                400,
+                UPLOAD_UNIFIED_ERROR_CODES.INVALID_FILES,
+                'Lista de archivos no válida',
+                { issues: parsedFiles.error.flatten() }
+            );
         }
+        const files = parsedFiles.data as unknown as Express.Multer.File[];
 
-        // ✅ MEJORA: Validar tamaño total de archivos (límite: 500MB)
-        const MAX_TOTAL_SIZE = 500 * 1024 * 1024; // 500 MB total
         const totalSize = files.reduce((sum, file) => sum + file.size, 0);
-        if (totalSize > MAX_TOTAL_SIZE) {
-            return res.status(400).json({
-                success: false,
-                error: `Tamaño total de archivos excede el límite: ${(totalSize / 1024 / 1024).toFixed(2)}MB > ${(MAX_TOTAL_SIZE / 1024 / 1024).toFixed(0)}MB`
-            });
+        if (totalSize > UPLOAD_UNIFIED_MAX_TOTAL_BYTES) {
+            return sendUploadUnifiedError(
+                res,
+                400,
+                UPLOAD_UNIFIED_ERROR_CODES.TOTAL_SIZE_EXCEEDED,
+                `Tamaño total excede el límite (${(UPLOAD_UNIFIED_MAX_TOTAL_BYTES / 1024 / 1024).toFixed(0)} MB)`,
+                {
+                    totalMb: Number((totalSize / 1024 / 1024).toFixed(2)),
+                    limitMb: UPLOAD_UNIFIED_MAX_TOTAL_BYTES / 1024 / 1024,
+                }
+            );
         }
 
-        const organizationId = (req as any).orgId;
-        const userId = (req as any).user?.id;
+        const organizationId = (req as Request & { orgId?: string }).orgId;
+        const userId = (req as Request & { user?: { id: string } }).user?.id;
 
         if (!organizationId || !userId) {
-            return res.status(400).json({
-                success: false,
-                error: 'Se requiere autenticación válida'
-            });
+            return sendUploadUnifiedError(
+                res,
+                401,
+                UPLOAD_UNIFIED_ERROR_CODES.AUTH_REQUIRED,
+                'Se requiere autenticación y organización válidas'
+            );
         }
 
         logger.info(`Recibidos ${files.length} archivos para procesar`, {
@@ -236,19 +272,22 @@ router.post('/unified', upload.array('files', 20), async (req: Request, res: Res
             }
         });
 
-    } catch (error: any) {
-        logger.error('Error en upload unificado', { error: error.message });
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : 'Error desconocido';
+        logger.error('Error en upload unificado', { error: msg });
 
-        res.status(500).json({
-            success: false,
-            error: 'Error procesando archivos',
-            message: error.message
-        });
+        sendUploadUnifiedError(
+            res,
+            500,
+            UPLOAD_UNIFIED_ERROR_CODES.PROCESSING_FAILED,
+            'Error procesando archivos',
+            process.env.NODE_ENV === 'production' ? undefined : { cause: msg }
+        );
     }
 });
 
 /**
- * GET /api/upload/unified/quality/:sessionId
+ * GET /api/upload-unified/unified/quality/:sessionId
  * Obtiene las métricas de calidad de datos de una sesión
  */
 router.get('/unified/quality/:sessionId', async (req: Request, res: Response) => {

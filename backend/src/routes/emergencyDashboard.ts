@@ -257,14 +257,15 @@ router.get('/status', async (req: Request, res: Response) => {
 });
 
 /**
- * WebSocket endpoint para actualizaciones en tiempo real
+ * Información de tiempo real (el producto usa `ws`, no Socket.IO).
  * GET /api/emergency-dashboard/ws
  */
 router.get('/ws', (req: Request, res: Response) => {
     res.json({
         success: true,
-        message: 'WebSocket endpoint - implementar con Socket.IO',
-        endpoint: '/socket.io/',
+        message:
+            'Alertas/geocercas usan WebSocket nativo (`ws`); ver servicios de websocket en backend. Socket.IO no está en el stack V3.',
+        stack: 'ws',
         timestamp: new Date().toISOString()
     });
 });

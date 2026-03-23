@@ -20,7 +20,7 @@ import ErrorIcon from '@mui/icons-material/Error';
 import BlockIcon from '@mui/icons-material/Block';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch, DEFAULT_NAVIGATION_URL } from '../../config/api';
 
 type RouteStatus = 'DONE' | 'PENDING' | 'RUNNING' | 'FINISHED' | 'ERROR' | 'INVALIDATED';
 
@@ -236,7 +236,7 @@ export const StudentPage: React.FC = () => {
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
                 <Button
                     variant="outlined"
-                    href={runningSession.routeUrl || 'https://maps.google.com'}
+                    href={runningSession.routeUrl || DEFAULT_NAVIGATION_URL}
                     target="_blank"
                     rel="noopener noreferrer"
                     sx={{ minHeight: 48, minWidth: 48 }}
@@ -271,9 +271,9 @@ export const StudentPage: React.FC = () => {
                                 : 'Se guardará la sesión y los datos se procesarán automáticamente.'}
                         </DialogContentText>
                     </DialogContent>
-                    <DialogActions>
-                        <Button onClick={() => setFinishConfirm(null)}>Cancelar</Button>
-                        <Button onClick={handleFinishConfirm} variant="contained" autoFocus disabled={finishing}>
+                    <DialogActions sx={{ px: 3, pb: 2, '& .MuiButton-root': { minHeight: 44 } }}>
+                        <Button onClick={() => setFinishConfirm(null)} sx={{ borderRadius: 0 }}>Cancelar</Button>
+                        <Button onClick={handleFinishConfirm} variant="contained" autoFocus disabled={finishing} sx={{ borderRadius: 2 }}>
                             {finishing ? 'Finalizando...' : 'Sí, finalizar'}
                         </Button>
                     </DialogActions>
@@ -340,6 +340,7 @@ export const StudentPage: React.FC = () => {
                         <Card
                             key={r.id}
                             className="training-route-card"
+                            aria-label={`Ruta ${r.code}: ${r.name} — ${r.status === 'DONE' ? 'Completado' : r.status === 'PENDING' ? 'Pendiente' : r.status === 'RUNNING' ? 'En curso' : r.status === 'FINISHED' ? 'Finalizada' : r.status === 'ERROR' ? 'Error' : r.status === 'INVALIDATED' ? 'Anulada' : r.status}`}
                             sx={{
                                 '--route-card-bg': statusConfig.bg,
                                 minHeight: 0,

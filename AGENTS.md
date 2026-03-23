@@ -46,7 +46,7 @@ Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
 
 ## Seguridad
 
-- **Endpoints públicos permitidos (sin auth):** `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh-token` (o equivalente refresh), `GET /health`, `GET /api/health`. Todo lo demás debe estar detrás de autenticación.
+- **Endpoints públicos permitidos (sin auth):** `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh-token` (o equivalente refresh), `GET /health`, `GET /api/health`, `GET /api/training/health`, `POST /api/training/auth/start`, `POST /api/training/auth/rfid` (y opcionalmente `POST /api/training/auth/dev-login` si `TRAINING_DEV_LOGIN=true`). Todo lo demás debe estar detrás de autenticación.
 - Rate limiting en `/api/auth` (login y register). Resto de `/api` con límite general.
 
 ---
@@ -65,6 +65,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 - **Administración** (`/administration`): gestión de parques, vehículos, geocercas, zonas, usuarios MANAGER de la org y notificaciones. Una sola página con pestañas.
 - **Config. Sistema** (`/admin`): panel con datos reales de usuarios y organizaciones (vía AdminAPI) y reportes automatizados.
 - **Backend:** usuarios en `GET/POST/PUT/DELETE /api/users`; organizaciones en `GET/POST/PUT/DELETE /api/organizations`. AdminAPI en frontend usa `/api/users` y `/api/organizations` (no `/api/admin/users` ni `/api/admin/organizations`).
+- **Batch servidor / scripts (ADMIN o MANAGER):** `POST /api/admin/process-all-cmadrid`, `POST /api/admin/regenerate-all-events` — implementación en `backend/src/routes/uploadOps.ts`, montadas desde `backend/src/routes/admin.ts` (`authenticate` + `requireOrg` + rol). **No** hay rutas batch bajo `/api/upload` (prefijo retirado para estos handlers en 2026-03).
 
 ---
 

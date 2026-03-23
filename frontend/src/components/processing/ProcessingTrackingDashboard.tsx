@@ -12,9 +12,10 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Grid from '@mui/material/Grid';
-import IconButton from '@mui/material/IconButton';
+import MuiLink from '@mui/material/Link';
 import LinearProgress from '@mui/material/LinearProgress';
 import Paper from '@mui/material/Paper';
 import Table from '@mui/material/Table';
@@ -23,10 +24,11 @@ import TableCell from '@mui/material/TableCell';
 import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
-import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
+import { Link as RouterLink } from 'react-router-dom';
 import { useAuth } from '../../contexts/AuthContext';
+import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
 interface ProcessingFile {
@@ -64,12 +66,77 @@ interface ProcessingEvent {
     event_type: 'upload' | 'start_processing' | 'progress' | 'complete' | 'error';
     message: string;
     timestamp: string;
-    details?: any;
+    details?: unknown;
 }
 
 interface ProcessingTrackingDashboardProps {
     autoRefresh?: boolean;
     refreshInterval?: number;
+}
+
+/** Respuesta real de GET /api/processing/events (ProcessingEvent en BBDD). */
+interface BackendProcessingEventRow {
+    id: string;
+    fileName: string;
+    filePath: string;
+    fileType: string;
+    vehicleId: string;
+    organizationId: string;
+    status: string;
+    dataPointsProcessed?: number;
+    processingTime?: number;
+    errorMessage?: string;
+    errorCode?: string;
+    metadata?: unknown;
+    timestamp: string;
+}
+
+function adaptBackendEvent(e: BackendProcessingEventRow): ProcessingEvent {
+    let event_type: ProcessingEvent['event_type'] = 'progress';
+    if (e.status === 'COMPLETED') event_type = 'complete';
+    else if (e.status === 'FAILED') event_type = 'error';
+    else if (e.status === 'STARTED' || e.status === 'SKIPPED') event_type = 'upload';
+    const message =
+        e.errorMessage ||
+        `${e.fileType} — ${e.status}${
+            e.dataPointsProcessed != null ? ` (${e.dataPointsProcessed} pts)` : ''
+        }`;
+    return {
+        id: e.id,
+        file_id: e.vehicleId,
+        filename: e.fileName,
+        event_type,
+        message,
+        timestamp: typeof e.timestamp === 'string' ? e.timestamp : new Date(e.timestamp).toISOString(),
+        details: e.metadata as ProcessingEvent['details']
+    };
+}
+
+/** Respuesta de GET /api/processing/stats. */
+interface BackendProcessingStatistics {
+    totalFiles: number;
+    successfulFiles: number;
+    failedFiles: number;
+    skippedFiles: number;
+    totalDataPoints: number;
+    averageProcessingTime: number;
+}
+
+function adaptBackendStats(s: BackendProcessingStatistics): ProcessingStats {
+    const inFlight = Math.max(
+        0,
+        s.totalFiles - s.successfulFiles - s.failedFiles - s.skippedFiles
+    );
+    return {
+        totalFiles: s.totalFiles,
+        pendingFiles: inFlight,
+        processingFiles: inFlight,
+        completedFiles: s.successfulFiles,
+        failedFiles: s.failedFiles,
+        totalRecords: s.totalDataPoints,
+        processedRecords: s.totalDataPoints,
+        avgProcessingTime: Math.round(s.averageProcessingTime || 0)
+    };
 }
 
 export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardProps> = ({
@@ -83,177 +150,68 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    // Cargar archivos de procesamiento
     const loadProcessingFiles = useCallback(async () => {
         if (!user?.organizationId) return;
 
         setLoading(true);
         try {
-            const response = await fetch(`/api/processing/files?organizationId=${user.organizationId}&limit=100`);
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    setFiles(data.data || []);
-                }
+            const res = await apiService.get<ProcessingFile[]>('/api/processing/files?limit=100');
+            if (res.success && Array.isArray(res.data)) {
+                setFiles(res.data);
+                setError(null);
+            } else {
+                setFiles([]);
+                setError(res.error ?? 'No se pudieron cargar los archivos');
             }
         } catch (error) {
-            logger.warn('Error cargando archivos de procesamiento, usando datos mock:', error);
-
-            // Datos mock para Bomberos Madrid
-            const mockFiles: ProcessingFile[] = [
-                {
-                    id: 'file-1',
-                    filename: 'CAN_DOBACK001_2024-01-15_001.txt',
-                    type: 'CAN',
-                    status: 'completed',
-                    progress: 100,
-                    vehicle_id: 'DOBACK001',
-                    vehicle_name: 'Bomba Escalera 1',
-                    organization_id: user.organizationId,
-                    uploaded_at: new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString(),
-                    processed_at: new Date(Date.now() - 1.5 * 60 * 60 * 1000).toISOString(),
-                    records_processed: 15420,
-                    total_records: 15420,
-                    file_size: 2048576
-                },
-                {
-                    id: 'file-2',
-                    filename: 'GPS_DOBACK002_2024-01-15_001.txt',
-                    type: 'GPS',
-                    status: 'processing',
-                    progress: 65,
-                    vehicle_id: 'DOBACK002',
-                    vehicle_name: 'Bomba Escalera 2',
-                    organization_id: user.organizationId,
-                    uploaded_at: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-                    records_processed: 9800,
-                    total_records: 15000,
-                    file_size: 1536000
-                },
-                {
-                    id: 'file-3',
-                    filename: 'ESTABILIDAD_DOBACK003_2024-01-15_001.txt',
-                    type: 'ESTABILIDAD',
-                    status: 'pending',
-                    progress: 0,
-                    vehicle_id: 'DOBACK003',
-                    vehicle_name: 'Ambulancia 1',
-                    organization_id: user.organizationId,
-                    uploaded_at: new Date(Date.now() - 10 * 60 * 1000).toISOString(),
-                    total_records: 8750,
-                    file_size: 1024000
-                },
-                {
-                    id: 'file-4',
-                    filename: 'ROTATIVO_DOBACK001_2024-01-15_001.txt',
-                    type: 'ROTATIVO',
-                    status: 'failed',
-                    progress: 45,
-                    vehicle_id: 'DOBACK001',
-                    vehicle_name: 'Bomba Escalera 1',
-                    organization_id: user.organizationId,
-                    uploaded_at: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-                    error_message: 'Error de formato en línea 1234: datos corruptos',
-                    records_processed: 5600,
-                    total_records: 12400,
-                    file_size: 987654
-                }
-            ];
-            setFiles(mockFiles);
+            logger.error('Error cargando archivos de procesamiento', { error });
+            setFiles([]);
+            setError('Error cargando archivos de procesamiento');
         } finally {
             setLoading(false);
         }
     }, [user?.organizationId]);
 
-    // Cargar estadísticas de procesamiento
     const loadProcessingStats = useCallback(async () => {
         if (!user?.organizationId) return;
 
         try {
-            const response = await fetch(`/api/processing/stats?organizationId=${user.organizationId}`);
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    setStats(data.data);
-                }
+            const res = await apiService.get<BackendProcessingStatistics>('/api/processing/stats');
+            if (res.success && res.data && typeof res.data === 'object' && 'totalFiles' in res.data) {
+                setStats(adaptBackendStats(res.data as BackendProcessingStatistics));
+            } else {
+                setStats(null);
             }
         } catch (error) {
-            logger.warn('Error cargando estadísticas, usando datos mock:', error);
-
-            // Calcular estadísticas de los archivos mock
-            const mockStats: ProcessingStats = {
-                totalFiles: files.length,
-                pendingFiles: files.filter(f => f.status === 'pending').length,
-                processingFiles: files.filter(f => f.status === 'processing').length,
-                completedFiles: files.filter(f => f.status === 'completed').length,
-                failedFiles: files.filter(f => f.status === 'failed').length,
-                totalRecords: files.reduce((sum, f) => sum + (f.total_records || 0), 0),
-                processedRecords: files.reduce((sum, f) => sum + (f.records_processed || 0), 0),
-                avgProcessingTime: 180 // 3 minutos promedio
-            };
-            setStats(mockStats);
+            logger.error('Error cargando estadísticas de procesamiento', { error });
+            setStats(null);
         }
-    }, [user?.organizationId, files]);
+    }, [user?.organizationId]);
 
-    // Cargar eventos de procesamiento
     const loadProcessingEvents = useCallback(async () => {
         if (!user?.organizationId) return;
 
         try {
-            const response = await fetch(`/api/processing/events?organizationId=${user.organizationId}&limit=50`);
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    setEvents(data.data || []);
-                }
+            const res = await apiService.get<BackendProcessingEventRow[]>('/api/processing/events?limit=50');
+            if (res.success && Array.isArray(res.data)) {
+                setEvents(res.data.map(adaptBackendEvent));
+            } else {
+                setEvents([]);
             }
         } catch (error) {
-            logger.warn('Error cargando eventos, usando datos mock:', error);
-
-            // Datos mock para eventos
-            const mockEvents: ProcessingEvent[] = [
-                {
-                    id: 'event-1',
-                    file_id: 'file-2',
-                    filename: 'GPS_DOBACK002_2024-01-15_001.txt',
-                    event_type: 'progress',
-                    message: 'Procesando registros GPS: 9800/15000 (65%)',
-                    timestamp: new Date(Date.now() - 5 * 60 * 1000).toISOString(),
-                    details: { progress: 65, records_processed: 9800, total_records: 15000 }
-                },
-                {
-                    id: 'event-2',
-                    file_id: 'file-1',
-                    filename: 'CAN_DOBACK001_2024-01-15_001.txt',
-                    event_type: 'complete',
-                    message: 'Procesamiento completado exitosamente',
-                    timestamp: new Date(Date.now() - 30 * 60 * 1000).toISOString(),
-                    details: { records_processed: 15420, processing_time: 180 }
-                },
-                {
-                    id: 'event-3',
-                    file_id: 'file-4',
-                    filename: 'ROTATIVO_DOBACK001_2024-01-15_001.txt',
-                    event_type: 'error',
-                    message: 'Error de formato en línea 1234: datos corruptos',
-                    timestamp: new Date(Date.now() - 45 * 60 * 1000).toISOString(),
-                    details: { error_line: 1234, error_type: 'format_error' }
-                }
-            ];
-            setEvents(mockEvents);
+            logger.error('Error cargando eventos de procesamiento', { error });
+            setEvents([]);
         }
     }, [user?.organizationId]);
 
     useEffect(() => {
-        loadProcessingFiles();
+        void loadProcessingFiles();
     }, [loadProcessingFiles]);
 
     useEffect(() => {
-        if (files.length > 0) {
-            loadProcessingStats();
-            loadProcessingEvents();
-        }
-    }, [files, loadProcessingStats, loadProcessingEvents]);
+        void loadProcessingStats();
+        void loadProcessingEvents();
+    }, [user?.organizationId, loadProcessingStats, loadProcessingEvents]);
 
     // Auto-refresh
     useEffect(() => {
@@ -269,60 +227,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
         return undefined;
     }, [autoRefresh, refreshInterval, loadProcessingFiles, loadProcessingStats, loadProcessingEvents]);
 
-    // Reprocesar archivo
-    const reprocessFile = useCallback(async (fileId: string) => {
-        if (!user?.organizationId) return false;
-
-        try {
-            const response = await fetch(`/api/processing/files/${fileId}/reprocess`, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify({
-                    organizationId: user.organizationId
-                })
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    loadProcessingFiles();
-                    logger.info('Archivo enviado a reprocesamiento', { fileId, userId: user?.id });
-                    return true;
-                }
-            }
-            return false;
-        } catch (error) {
-            logger.error('Error reprocesando archivo:', error);
-            setError('Error al reprocesar el archivo');
-            return false;
-        }
-    }, [user?.organizationId, user?.id, loadProcessingFiles]);
-
-    // Eliminar archivo
-    const deleteFile = useCallback(async (fileId: string) => {
-        if (!user?.organizationId) return;
-
-        try {
-            const response = await fetch(`/api/processing/files/${fileId}`, {
-                method: 'DELETE'
-            });
-
-            if (response.ok) {
-                const data = await response.json();
-                if (data.success) {
-                    loadProcessingFiles();
-                    logger.info('Archivo eliminado', { fileId, userId: user?.id });
-                }
-            }
-        } catch (error) {
-            logger.error('Error eliminando archivo:', error);
-            setError('Error al eliminar el archivo');
-        }
-    }, [user?.organizationId, user?.id, loadProcessingFiles]);
-
-    const getStatusColor = (status: string) => {
+    const getStatusColor = (status: string): ChipProps['color'] => {
         switch (status) {
             case 'completed': return 'success';
             case 'processing': return 'info';
@@ -460,6 +365,17 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
                             <Typography variant="h6" gutterBottom>
                                 Archivos de Procesamiento ({files.length})
                             </Typography>
+                            <Alert severity="info" sx={{ mb: 2 }}>
+                                <Typography variant="body2">
+                                    El reproceso y el borrado <strong>por fila</strong> no están disponibles en esta API (respuestas{' '}
+                                    <code>PROCESSING_FILE_REPROCESS_NOT_IMPLEMENTED</code> /{' '}
+                                    <code>PROCESSING_FILE_DELETE_NOT_IMPLEMENTED</code>). Use la{' '}
+                                    <MuiLink component={RouterLink} to="/operations/ingestion" underline="hover">
+                                        cola de ingesta
+                                    </MuiLink>{' '}
+                                    u otras rutas de regeneración documentadas en el plan de pipeline.
+                                </Typography>
+                            </Alert>
                             <TableContainer component={Paper} sx={{ maxHeight: 600 }}>
                                 <Table stickyHeader size="small">
                                     <TableHead>
@@ -470,13 +386,12 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
                                             <TableCell>Estado</TableCell>
                                             <TableCell>Progreso</TableCell>
                                             <TableCell>Tamaño</TableCell>
-                                            <TableCell>Acciones</TableCell>
                                         </TableRow>
                                     </TableHead>
                                     <TableBody>
                                         {loading ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} align="center">
+                                                <TableCell colSpan={6} align="center">
                                                     <CircularProgress size={24} />
                                                     <Typography variant="body2" sx={{ mt: 1 }}>
                                                         Cargando archivos...
@@ -485,7 +400,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
                                             </TableRow>
                                         ) : files.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={7} align="center">
+                                                <TableCell colSpan={6} align="center">
                                                     <Typography variant="body2" color="text.secondary">
                                                         No hay archivos de procesamiento
                                                     </Typography>
@@ -525,7 +440,7 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
                                                             icon={getStatusIcon(file.status)}
                                                             label={file.status.toUpperCase()}
                                                             size="small"
-                                                            color={getStatusColor(file.status) as any}
+                                                            color={getStatusColor(file.status)}
                                                         />
                                                     </TableCell>
                                                     <TableCell>
@@ -549,29 +464,6 @@ export const ProcessingTrackingDashboard: React.FC<ProcessingTrackingDashboardPr
                                                         <Typography variant="body2">
                                                             {formatFileSize(file.file_size)}
                                                         </Typography>
-                                                    </TableCell>
-                                                    <TableCell>
-                                                        <Box sx={{ display: 'flex', gap: 1 }}>
-                                                            {file.status === 'failed' && (
-                                                                <Tooltip title="Reprocesar">
-                                                                    <IconButton
-                                                                        size="small"
-                                                                        onClick={() => reprocessFile(file.id)}
-                                                                    >
-                                                                        <ArrowPathIcon className="h-4 w-4" />
-                                                                    </IconButton>
-                                                                </Tooltip>
-                                                            )}
-                                                            <Tooltip title="Eliminar">
-                                                                <IconButton
-                                                                    size="small"
-                                                                    onClick={() => deleteFile(file.id)}
-                                                                    color="error"
-                                                                >
-                                                                    <XCircleIcon className="h-4 w-4" />
-                                                                </IconButton>
-                                                            </Tooltip>
-                                                        </Box>
                                                     </TableCell>
                                                 </TableRow>
                                             ))

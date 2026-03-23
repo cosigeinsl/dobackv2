@@ -37,6 +37,9 @@ interface Options {
     verbose: boolean;
     maxSessions?: number;
     fromDate?: Date;
+    vehicleId?: string;
+    /** Sesiones en paralelo en Fase 2 (eventos estabilidad). Default 3. Subir acelera pero exige más conexiones Prisma/Postgres. */
+    eventConcurrency: number;
 }
 
 /** Errores detallados para reporte final (sessionId completo + razón) */
@@ -50,11 +53,15 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
     logger.info('-'.repeat(80));
 
     try {
-        // 1. Obtener sesiones (opcionalmente filtradas por fromDate)
-        const sessionWhere: { organizationId: string; startTime?: { gte: Date } } = { organizationId };
+        // 1. Obtener sesiones (opcionalmente filtradas por fromDate y vehicleId)
+        const sessionWhere: { organizationId: string; startTime?: { gte: Date }; vehicleId?: string } = { organizationId };
         if (options.fromDate) {
             sessionWhere.startTime = { gte: options.fromDate };
             logger.info(`📅 Filtrando sesiones desde: ${options.fromDate.toISOString().split('T')[0]}`);
+        }
+        if (options.vehicleId) {
+            sessionWhere.vehicleId = options.vehicleId;
+            logger.info(`🚗 Filtrando sesiones por vehículo: ${options.vehicleId}`);
         }
         let sessions = await prisma.session.findMany({
             where: sessionWhere,
@@ -138,7 +145,30 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
         // FASE 2: EVENTOS (después de segmentos, para keyType correcto)
         if (!options.onlySegments && !options.onlyViolations) {
             logger.info('\n📌 Fase 2: Regenerando eventos de estabilidad...');
-            const BATCH_SIZE = 3;
+            if (!options.force) {
+                logger.warn(
+                    '⚠️ Sin --force no se ejecuta deleteMany de stability_events por sesión. Pueden quedar eventos obsoletos y el PDF seguirá contando filas antiguas mezcladas con las nuevas.'
+                );
+            }
+            try {
+                const preWhere =
+                    options.vehicleId != null
+                        ? { Session: { vehicleId: options.vehicleId, organizationId: organizationId } }
+                        : { Session: { organizationId: organizationId } };
+                const preEventTotal = await prisma.stability_events.count({ where: preWhere });
+                logger.info(
+                    `📊 [Auditoría Fase 2] stability_events en BD ANTES de regenerar: ${preEventTotal} (${options.vehicleId ? `vehicleId=${options.vehicleId}` : 'toda la org'})`
+                );
+            } catch (e: any) {
+                logger.warn(`No se pudo contar stability_events previos: ${e?.message}`);
+            }
+            const BATCH_SIZE = Math.max(1, Math.min(16, options.eventConcurrency));
+            if (BATCH_SIZE > 6) {
+                logger.warn(
+                    `⚠️ eventConcurrency=${BATCH_SIZE}: si ves timeouts de Prisma/Postgres, baja el valor o añade connection_limit en DATABASE_URL (ej. ?connection_limit=20).`
+                );
+            }
+            logger.info(`⚡ Fase 2: hasta ${BATCH_SIZE} sesiones en paralelo (--event-concurrency)`);
             const processSession = async (session: any, index: number) => {
                 const progress = `[${index + 1}/${sessions.length}]`;
                 try {
@@ -198,6 +228,18 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                 const progreso = Math.min(i + BATCH_SIZE, sessions.length);
                 const porcentaje = ((progreso / sessions.length) * 100).toFixed(1);
                 logger.info(`\n📊 Progreso eventos: ${progreso}/${sessions.length} (${porcentaje}%) - ${eventosRegenerados} eventos - ${errores} errores`);
+            }
+            try {
+                const postWhere =
+                    options.vehicleId != null
+                        ? { Session: { vehicleId: options.vehicleId, organizationId: organizationId } }
+                        : { Session: { organizationId: organizationId } };
+                const postEventTotal = await prisma.stability_events.count({ where: postWhere });
+                logger.info(
+                    `📊 [Auditoría Fase 2] stability_events en BD DESPUÉS de regenerar: ${postEventTotal} | suma guardados en lote: ${eventosRegenerados} | --force=${options.force}`
+                );
+            } catch (e: any) {
+                logger.warn(`No se pudo contar stability_events finales: ${e?.message}`);
             }
         } else {
             logger.info('\n📌 Fase 2: Omitida (--only-segments o --only-violations activo)');
@@ -373,6 +415,14 @@ const fromDate = fromDateStr ? (() => {
     return isNaN(d.getTime()) ? undefined : d;
 })() : undefined;
 
+const vehicleIdIdx = process.argv.indexOf('--vehicle-id');
+const vehicleId = vehicleIdIdx >= 0 && process.argv[vehicleIdIdx + 1] ? process.argv[vehicleIdIdx + 1] : undefined;
+
+const eventConcIdx = process.argv.indexOf('--event-concurrency');
+const eventConcRaw =
+    eventConcIdx >= 0 && process.argv[eventConcIdx + 1] ? parseInt(process.argv[eventConcIdx + 1], 10) : NaN;
+const eventConcurrency = Number.isFinite(eventConcRaw) ? eventConcRaw : 3;
+
 const options: Options = {
     force: process.argv.includes('--force'),
     onlyEvents: process.argv.includes('--only-events'),
@@ -381,7 +431,9 @@ const options: Options = {
     skipViolations: process.argv.includes('--skip-violations') || process.argv.includes('--no-violations'),
     verbose: process.argv.includes('--verbose') || process.argv.includes('-v') || process.env.REGENERATION_VERBOSE === '1',
     maxSessions: maxSessions && !isNaN(maxSessions) ? maxSessions : undefined,
-    fromDate
+    fromDate,
+    vehicleId,
+    eventConcurrency
 };
 
 if (!organizationId) {
@@ -396,6 +448,8 @@ if (!organizationId) {
     logger.info('  --skip-violations    Omitir violaciones básicas (paso 2 las sobrescribe con motor avanzado)');
     logger.info('  --limit N            Procesar solo las primeras N sesiones');
     logger.info('  --from-date YYYY-MM-DD  Solo sesiones con startTime >= fecha');
+    logger.info('  --vehicle-id <guid>   Solo sesiones del vehículo indicado');
+    logger.info('  --event-concurrency N  Fase 2: sesiones en paralelo (default 3, max 16). Más rápido; puede requerir más connection_limit en DATABASE_URL');
     logger.info('  --verbose, -v        Log máximo: cada sesión, sessionId completo, reporte detallado de errores');
     logger.info('  REGENERATION_VERBOSE=1  Alternativa por variable de entorno');
     process.exit(1);

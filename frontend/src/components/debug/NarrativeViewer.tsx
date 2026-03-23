@@ -36,12 +36,15 @@ interface NarrativeViewerProps {
     onSegmentClick?: (anchorIdx?: number, timestamp?: string) => void;
 }
 
+/** Segmento de narrativa + índice de timeline opcional (backend / debug). */
+type NarrativeSegmentRow = NonNullable<NarrativeSalida['segmentos']>[number] & { anchorIdx?: number };
+
 export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativas, isLoading = false, error = null, onSegmentClick }) => {
-    const handleSegmentClick = useCallback((seg: any) => {
+    const handleSegmentClick = useCallback((seg: NarrativeSegmentRow) => {
         if (!onSegmentClick) return;
-        const segWithAnchor = seg as any;
-        if (segWithAnchor.anchorIdx !== undefined) {
-            onSegmentClick(segWithAnchor.anchorIdx, seg.horaInicio);
+        const idx = typeof seg.anchorIdx === 'number' && Number.isFinite(seg.anchorIdx) ? seg.anchorIdx : undefined;
+        if (idx !== undefined) {
+            onSegmentClick(idx, seg.horaInicio);
         } else {
             onSegmentClick(undefined, seg.horaInicio);
         }
@@ -250,8 +253,7 @@ export const NarrativeViewer: React.FC<NarrativeViewerProps> = memo(({ narrativa
                                                     <Typography variant="subtitle2" gutterBottom>
                                                         📍 Segmentos del recorrido ({salida.segmentos.length}):
                                                     </Typography>
-                                                    {(salida.segmentos ?? []).map((seg: NonNullable<NarrativeSalida['segmentos']>[number], idx: number) => {
-                                                        const _segWithAnchor = seg as NonNullable<NarrativeSalida['segmentos']>[number] & { anchor?: unknown };
+                                                    {(salida.segmentos ?? []).map((seg: NarrativeSegmentRow, idx: number) => {
                                                         const isClickable = onSegmentClick !== undefined;
                                                         return (
                                                             <Box

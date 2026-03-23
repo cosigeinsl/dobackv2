@@ -23,6 +23,43 @@ import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { useAppMode } from '../../contexts/AppModeContext';
 import { ExecutiveDashboardData } from '../../api/kpi';
+
+type ExecutiveVehicleOption = {
+    id: string;
+    name: string;
+    licensePlate: string;
+};
+
+type ExecutiveDashboardApiPayload = ExecutiveDashboardData & {
+    debug?: { vehicleNames?: string[] };
+};
+
+type ExecutiveHeatmapData = {
+    points: Array<{
+        lat: number;
+        lng: number;
+        intensity: number;
+        timestamp: string;
+        vehicleId: string;
+        vehicleName: string;
+        eventType: string;
+        severity: string;
+        speed: number;
+        rotativo: boolean;
+        street: string;
+    }>;
+    routes: unknown[];
+    geofences: unknown[];
+};
+
+function isPdfPayload(value: unknown): value is { pdfUrl: string } {
+    return (
+        typeof value === 'object' &&
+        value !== null &&
+        'pdfUrl' in value &&
+        typeof (value as { pdfUrl: unknown }).pdfUrl === 'string'
+    );
+}
 import { apiService } from '../../services/api';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
@@ -96,7 +133,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
     const [selectedVehicle, setSelectedVehicle] = useState<string>('');
     const [selectedVehicles, setSelectedVehicles] = useState<string[]>([]);
     const [selectedFireStation, setSelectedFireStation] = useState<string>('');
-    const [vehicles, setVehicles] = useState<any[]>([]);
+    const [vehicles, setVehicles] = useState<ExecutiveVehicleOption[]>([]);
     const [activeTab, setActiveTab] = useState(0);
     const [selectedKPICard, setSelectedKPICard] = useState<{ title: string; value: string | number; description: string } | null>(null);
     const [showKPIDetail, setShowKPIDetail] = useState(false);
@@ -107,7 +144,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
     const [heatmapParkFilter, setHeatmapParkFilter] = useState<string>('');
 
     // Estados para datos del mapa de calor
-    const [heatmapData, setHeatmapData] = useState<any>(null);
+    const [heatmapData, setHeatmapData] = useState<ExecutiveHeatmapData | null>(null);
     const [heatmapLoading, setHeatmapLoading] = useState(false);
 
     // Demo/legacy: lista fija de vehículos (Bomberos Madrid). Multi-org: usar apiService.get('/api/vehicles').
@@ -122,86 +159,104 @@ export const ExecutiveKPIDashboard: React.FC = () => {
         ]);
     }, []);
 
-    // Función para cargar datos del mapa de calor
+    const heatmapQueryString = () => {
+        const p = new URLSearchParams();
+        if (selectedVehicle) p.set('vehicleId', selectedVehicle);
+        if (heatmapEventFilter) p.set('eventType', heatmapEventFilter);
+        if (heatmapTimeFilter) p.set('timeRange', heatmapTimeFilter);
+        if (heatmapParkFilter) p.set('parkId', heatmapParkFilter);
+        return p.toString();
+    };
+
+    const exportHeatmapPdf = async () => {
+        const qs = heatmapQueryString();
+        const path = `/api/stability/events/heatmap/export${qs ? `?${qs}` : ''}`;
+        try {
+            const { ok, blob } = await apiService.getBlob(path);
+            if (!ok) {
+                toast.error('No se pudo exportar el PDF');
+                return;
+            }
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `puntos-negros-${new Date().toISOString().split('T')[0]}.pdf`;
+            document.body.appendChild(a);
+            a.click();
+            window.URL.revokeObjectURL(url);
+            document.body.removeChild(a);
+            toast.success('PDF exportado correctamente');
+        } catch (error) {
+            logger.error('Error exportando PDF mapa calor', { error });
+            toast.error('Error al exportar PDF');
+        }
+    };
+
+    // Mapa de calor: apiService (Bearer + X-Organization-ID vía interceptor)
     const loadHeatmapData = async () => {
         setHeatmapLoading(true);
         try {
-            // Construir parámetros de filtro
-            const filters: any = {};
-            if (selectedVehicle) filters.vehicleId = selectedVehicle;
-            if (heatmapEventFilter) filters.eventType = heatmapEventFilter;
-            if (heatmapTimeFilter) filters.timeRange = heatmapTimeFilter;
-            if (heatmapParkFilter) filters.parkId = heatmapParkFilter;
+            const qs = heatmapQueryString();
+            const path = `/api/stability/events/heatmap${qs ? `?${qs}` : ''}`;
+            const result = await apiService.get<
+                Array<{
+                    lat?: number;
+                    latitude?: number;
+                    lon?: number;
+                    lng?: number;
+                    longitude?: number;
+                    timestamp?: string;
+                    vehicleId?: string;
+                    sessionId?: string;
+                    vehicleName?: string;
+                    eventType?: string;
+                    type?: string;
+                    tipos?: string[];
+                    severity?: string;
+                    level?: string;
+                    speed?: number;
+                    rotativo?: boolean;
+                    street?: string;
+                }>
+            >(path);
 
-            // Llamar al endpoint de eventos de estabilidad
-            const response = await fetch(`/api/stability/events/heatmap?${new URLSearchParams(filters)}`);
-            const result = await response.json();
-
-            if (result.success) {
-                // Procesar datos para el mapa de calor
-                const processedData = {
-                    points: result.data.map((event: any) => ({
-                        lat: event.lat || event.latitude || 0,
-                        lng: event.lon || event.longitude || 0,
+            if (result.success && Array.isArray(result.data)) {
+                const processedData: ExecutiveHeatmapData = {
+                    points: result.data.map((event) => ({
+                        lat: event.lat ?? event.latitude ?? 0,
+                        lng: event.lon ?? event.lng ?? event.longitude ?? 0,
                         intensity: getEventIntensity(event),
-                        timestamp: event.timestamp,
-                        vehicleId: event.vehicleId || event.sessionId,
-                        vehicleName: event.vehicleName || 'Vehículo',
-                        eventType: event.type || event.tipos?.[0] || 'unknown',
-                        severity: event.severity || event.level || 'medium',
-                        speed: event.speed || 0,
-                        rotativo: event.rotativo || false,
-                        street: event.street || 'Dirección no disponible'
+                        timestamp: event.timestamp ?? new Date().toISOString(),
+                        vehicleId: event.vehicleId ?? event.sessionId ?? '',
+                        vehicleName: event.vehicleName ?? 'Vehículo',
+                        eventType: event.eventType ?? event.type ?? event.tipos?.[0] ?? 'unknown',
+                        severity: event.severity ?? event.level ?? 'medium',
+                        speed: event.speed ?? 0,
+                        rotativo: event.rotativo ?? false,
+                        street: event.street ?? 'Dirección no disponible'
                     })),
                     routes: [],
                     geofences: []
                 };
-
                 setHeatmapData(processedData);
+            } else {
+                setHeatmapData({ points: [], routes: [], geofences: [] });
+                if (!result.success) {
+                    toast.error(result.error ?? 'No se pudo cargar el mapa de calor');
+                }
             }
         } catch (error) {
-            logger.error('Error cargando datos del mapa de calor:', error);
-            // Datos de prueba en caso de error
-            setHeatmapData({
-                points: [
-                    {
-                        lat: 40.4168,
-                        lng: -3.7038,
-                        intensity: 0.9,
-                        timestamp: new Date().toISOString(),
-                        vehicleId: 'doback022',
-                        vehicleName: 'ESCALA ROZAS 4780KWM',
-                        eventType: 'critical',
-                        severity: 'critical',
-                        speed: 85,
-                        rotativo: true,
-                        street: 'Calle Serrano, Madrid'
-                    },
-                    {
-                        lat: 40.4200,
-                        lng: -3.7100,
-                        intensity: 0.7,
-                        timestamp: new Date().toISOString(),
-                        vehicleId: 'doback023',
-                        vehicleName: 'FORESTAL ROZAS 3377JNJ',
-                        eventType: 'severe',
-                        severity: 'high',
-                        speed: 72,
-                        rotativo: false,
-                        street: 'Plaza de España, Madrid'
-                    }
-                ],
-                routes: [],
-                geofences: []
-            });
+            logger.error('Error cargando datos del mapa de calor', { error });
+            setHeatmapData({ points: [], routes: [], geofences: [] });
+            toast.error('Error cargando mapa de calor');
         } finally {
             setHeatmapLoading(false);
         }
     };
 
     // Función para calcular intensidad del evento
-    const getEventIntensity = (event: any) => {
-        const severity = event.severity || event.level || 'medium';
+    const getEventIntensity = (event: { severity?: string; level?: string }) => {
+        const severity = event.severity ?? event.level ?? 'medium';
         switch (severity) {
             case 'critical': return 0.9;
             case 'high': return 0.7;
@@ -246,7 +301,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                     logger.info('✅ Datos reales cargados:', response.data);
 
                     // También actualizar vehículos desde la respuesta
-                    const apiData = response.data as any;
+                    const apiData = response.data as ExecutiveDashboardApiPayload;
                     if (apiData.debug && apiData.debug.vehicleNames) {
                         const vehiclesFromAPI = apiData.debug.vehicleNames.map((name: string, index: number) => ({
                             id: `doback${index + 22}`,
@@ -381,14 +436,15 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                 active_tab: activeTab
             });
 
-            if (response.success && response.data && typeof response.data === 'object' && 'pdfUrl' in response.data) {
-                window.open((response.data as any).pdfUrl, '_blank');
+            if (response.success && response.data && isPdfPayload(response.data)) {
+                window.open(response.data.pdfUrl, '_blank');
                 toast.success('Reporte PDF generado correctamente');
             } else {
                 toast.error('Error generando el reporte PDF');
             }
-        } catch (err: any) {
-            toast.error(err.message || 'Error generando el reporte PDF');
+        } catch (err: unknown) {
+            const message = err instanceof Error ? err.message : 'Error generando el reporte PDF';
+            toast.error(message);
         }
     };
 
@@ -438,7 +494,12 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                             <label className="text-sm font-medium text-slate-700">Filtrar:</label>
                             <select
                                 value={selectedFilter}
-                                onChange={(e) => setSelectedFilter(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (v === 'all' || v === 'vehicle' || v === 'multiple' || v === 'fire_station') {
+                                        setSelectedFilter(v);
+                                    }
+                                }}
                                 className="text-sm px-3 py-2 border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white"
                             >
                                 <option value="all">Todos los vehículos</option>
@@ -790,34 +851,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                         <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="text-lg font-semibold text-slate-800">Mapa de Calor - Zonas de Incidencias</h3>
-                                <Button
-                                    onClick={async () => {
-                                        try {
-                                            const filters = {
-                                                vehicleId: selectedVehicle,
-                                                eventType: heatmapEventFilter,
-                                                timeRange: heatmapTimeFilter,
-                                                parkId: heatmapParkFilter
-                                            };
-
-                                            const response = await fetch(`/api/stability/events/heatmap/export?${new URLSearchParams(filters)}`);
-                                            const blob = await response.blob();
-
-                                            const url = window.URL.createObjectURL(blob);
-                                            const a = document.createElement('a');
-                                            a.href = url;
-                                            a.download = `puntos-negros-${new Date().toISOString().split('T')[0]}.pdf`;
-                                            document.body.appendChild(a);
-                                            a.click();
-                                            window.URL.revokeObjectURL(url);
-                                            document.body.removeChild(a);
-
-                                            toast.success('PDF exportado correctamente');
-                                        } catch (error) {
-                                            logger.error('Error exportando PDF:', error);
-                                            toast.error('Error al exportar PDF');
-                                        }
-                                    }}
+                                <Button onClick={() => void exportHeatmapPdf()}
                                     className="bg-blue-600 text-white px-4 py-2 rounded-lg text-sm"
                                 >
                                     📊 Exportar PDF
@@ -839,33 +873,7 @@ export const ExecutiveKPIDashboard: React.FC = () => {
                                             logger.info('Punto seleccionado:', point);
                                             // TODO: Implementar detalles del punto
                                         }}
-                                        onExportPDF={async () => {
-                                            try {
-                                                const filters = {
-                                                    vehicleId: selectedVehicle,
-                                                    eventType: heatmapEventFilter,
-                                                    timeRange: heatmapTimeFilter,
-                                                    parkId: heatmapParkFilter
-                                                };
-
-                                                const response = await fetch(`/api/stability/events/heatmap/export?${new URLSearchParams(filters)}`);
-                                                const blob = await response.blob();
-
-                                                const url = window.URL.createObjectURL(blob);
-                                                const a = document.createElement('a');
-                                                a.href = url;
-                                                a.download = `puntos-negros-${new Date().toISOString().split('T')[0]}.pdf`;
-                                                document.body.appendChild(a);
-                                                a.click();
-                                                window.URL.revokeObjectURL(url);
-                                                document.body.removeChild(a);
-
-                                                toast.success('PDF exportado correctamente');
-                                            } catch (error) {
-                                                logger.error('Error exportando PDF:', error);
-                                                toast.error('Error al exportar PDF');
-                                            }
-                                        }}
+                                        onExportPDF={() => void exportHeatmapPdf()}
                                         vehicles={vehicles}
                                         selectedVehicles={selectedVehicle ? [selectedVehicle] : []}
                                         onVehicleSelectionChange={(vehicles) => {

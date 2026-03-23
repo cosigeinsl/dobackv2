@@ -2,7 +2,37 @@ import React, { useMemo } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { logger as _logger } from '../utils/logger';
 
-interface StabilityEventDetail {
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readSpeedFromDetails(details: Record<string, unknown>): number | null {
+    if ('velocity' in details && details.velocity !== undefined && details.velocity !== null) {
+        const n = Number(details.velocity);
+        if (Number.isFinite(n)) return n;
+    }
+    const can = details.can;
+    if (isRecord(can) && can.vehicleSpeed !== undefined && can.vehicleSpeed !== null) {
+        const n = Number(can.vehicleSpeed);
+        if (Number.isFinite(n)) return n;
+    }
+    return null;
+}
+
+function readSiFromDetails(details: Record<string, unknown>): number | null {
+    if ('si' in details && details.si !== undefined && details.si !== null) {
+        const n = Number(details.si);
+        if (Number.isFinite(n)) return n;
+    }
+    const valores = details.valores;
+    if (isRecord(valores) && valores.si !== undefined && valores.si !== null) {
+        const n = Number(valores.si);
+        if (Number.isFinite(n)) return n;
+    }
+    return null;
+}
+
+export interface StabilityEventDetail {
     id: string;
     type: string;
     severity: string;
@@ -11,7 +41,8 @@ interface StabilityEventDetail {
     lng: number;
     vehicleName?: string;
     vehicleId?: string;
-    details?: any;
+    /** Payload API / estabilidad (estructura variable). */
+    details?: Record<string, unknown>;
     speed?: number;
     speedLimit?: number;
     speedExcess?: number;
@@ -64,13 +95,10 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
         if (event.speed !== undefined && event.speed !== null) {
             speed = Number(event.speed);
         }
-        if ((speed === null || speed === 0) && event.details) {
-            const details = event.details as any;
-            if (details.velocity !== undefined && details.velocity !== null) {
-                speed = Number(details.velocity);
-            }
-            if ((speed === null || speed === 0) && details.can?.vehicleSpeed !== undefined && details.can?.vehicleSpeed !== null) {
-                speed = Number(details.can.vehicleSpeed);
+        if ((speed === null || speed === 0) && event.details && isRecord(event.details)) {
+            const fromDetails = readSpeedFromDetails(event.details);
+            if (fromDetails !== null) {
+                speed = fromDetails;
             }
         }
         // ✅ Si la velocidad es < 100, puede estar en m/s, convertir a km/h
@@ -88,13 +116,8 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
         let si: number | null = null;
         if (event.si !== undefined && event.si !== null) {
             si = Number(event.si);
-        } else if (event.details) {
-            const details = event.details as any;
-            if (details.si !== undefined && details.si !== null) {
-                si = Number(details.si);
-            } else if (details.valores?.si !== undefined && details.valores?.si !== null) {
-                si = Number(details.valores.si);
-            }
+        } else if (event.details && isRecord(event.details)) {
+            si = readSiFromDetails(event.details);
         }
         if (si !== null && !Number.isFinite(si)) {
             return null;
@@ -104,13 +127,16 @@ const StabilityEventDetailModal: React.FC<StabilityEventDetailModalProps> = ({
 
     // ✅ Obtener otros valores desde details
     const getDetailValue = (key: string): number | null => {
-        if (event.details) {
-            const details = event.details as any;
-            const value = details[key] || details.valores?.[key];
-            if (value !== undefined && value !== null) {
-                const num = Number(value);
-                if (Number.isFinite(num)) return num;
-            }
+        if (!event.details || !isRecord(event.details)) return null;
+        const details = event.details;
+        const direct = details[key];
+        const valores = details.valores;
+        const nested =
+            isRecord(valores) && key in valores ? valores[key] : undefined;
+        const value = direct ?? nested;
+        if (value !== undefined && value !== null) {
+            const num = Number(value);
+            if (Number.isFinite(num)) return num;
         }
         return null;
     };

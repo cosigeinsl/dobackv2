@@ -107,7 +107,6 @@ import conductoresRoutes from './conductores';
 import telemetryRoutes from './telemetry';
 import telemetryV2Routes from './telemetry-v2';
 import massUploadRoutes from './massUpload';
-import uploadRoutes from './upload';
 import uploadUnifiedRoutes from './upload-unified';
 import uploadsRoutes from './uploads';
 import { userRoutes } from './users';
@@ -2784,7 +2783,6 @@ router.use('/uploads', uploadsRoutes);
 // POST /api/ingestion/delete-vehicle-all-data está en ingestion.ts (authenticate + requireOrg)
 router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
 router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
-router.use('/upload', uploadRoutes);
 router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
 router.use('/mass-upload', massUploadRoutes); // MassUpload / UploadData / SubidaManual (UnifiedFileProcessorV2)
 router.use('/ai', unifiedCacheMiddleware, aiRoutes);
@@ -2935,28 +2933,27 @@ router.use('/processing-stats', processingStatsRoutes);
 // Rutas de geocercas y reglas (con caché)
 // ⚠️ IMPORT DINÁMICO: Usar import dinámico para evitar dependencia circular
 // Se inicializa después de que el servidor esté listo
-// Esperar un poco para que la inicialización asíncrona en server.ts termine
-(async () => {
-    try {
-        // Esperar un poco para que la inicialización asíncrona en server.ts termine
-        await new Promise(resolve => setTimeout(resolve, 2000));
-
-        // Importar dinámicamente para evitar dependencia circular
-        const { getGeofenceServices } = await import('../config/geofenceServices');
-        const geofenceServices = getGeofenceServices();
-        if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
-            router.use('/geofence-rules', unifiedCacheMiddleware, geofenceServices.geofenceRulesRouter);
-            router.use('/real-time-geofence', unifiedCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
-            logger.info('✅ Rutas de geocercas activadas');
-        } else {
-            logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
+// En tests se omite: evita "import after teardown" y open handles
+if (process.env.NODE_ENV !== 'test') {
+    (async () => {
+        try {
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            const { getGeofenceServices } = await import('../config/geofenceServices');
+            const geofenceServices = getGeofenceServices();
+            if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
+                router.use('/geofence-rules', unifiedCacheMiddleware, geofenceServices.geofenceRulesRouter);
+                router.use('/real-time-geofence', unifiedCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
+                logger.info('✅ Rutas de geocercas activadas');
+            } else {
+                logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
+            }
+        } catch (error: unknown) {
+            logger.warn('⚠️ Servicios de geocercas no disponibles:', (error as Error)?.message || error);
         }
-    } catch (error: any) {
-        logger.warn('⚠️ Servicios de geocercas no disponibles:', error?.message || error);
-    }
-})().catch((error: any) => {
-    logger.warn('⚠️ Error inicializando rutas de geocercas:', error?.message || error);
-});
+    })().catch((error: unknown) => {
+        logger.warn('⚠️ Error inicializando rutas de geocercas:', (error as Error)?.message || error);
+    });
+}
 
 // ❌ DESACTIVADO: Logs de módulos de emergencias
 // Estos logs generan ruido y no se utilizan según las reglas del proyecto

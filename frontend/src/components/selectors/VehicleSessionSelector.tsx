@@ -4,7 +4,7 @@ import FormControl from '@mui/material/FormControl';
 import Grid from '@mui/material/Grid';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
+import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
@@ -27,6 +27,30 @@ interface Session {
     end_date: string;
     duration: number;
     status: string;
+}
+
+/** Fila típica de GET /api/dashboard/vehicles */
+interface DashboardVehicleApiRow {
+    id?: string;
+    name?: string;
+    licensePlate?: string;
+    type?: string;
+    active?: boolean;
+}
+
+/** Fila típica de GET /api/sessions */
+interface SessionApiRow {
+    id?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    startedAt?: string;
+    startTime?: string;
+    endedAt?: string;
+    endTime?: string;
+    duration?: number;
+    status?: string;
+    pointsCount?: number;
+    gpsPoints?: number;
 }
 
 interface VehicleSessionSelectorProps {
@@ -60,9 +84,10 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                 const data = await apiService.get('/api/dashboard/vehicles');
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear vehículos de PostgreSQL al formato esperado
-                    const mappedVehicles: Vehicle[] = data.data.map((v: any) => ({
-                        id: v.id,
-                        name: v.name || v.licensePlate || `Vehículo ${v.id}`,
+                    const rows = data.data as DashboardVehicleApiRow[];
+                    const mappedVehicles: Vehicle[] = rows.map((v) => ({
+                        id: v.id ?? '',
+                        name: v.name || v.licensePlate || `Vehículo ${v.id ?? ''}`,
                         license_plate: v.licensePlate || '',
                         vehicle_type: v.type || 'BOMBA_ESCALERA',
                         is_active: v.active !== false
@@ -105,11 +130,12 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                 if (data.success && data.data && Array.isArray(data.data)) {
                     // Mapear sesiones de PostgreSQL al formato esperado
                     // Solo incluir sesiones que tienen datos GPS válidos (pointsCount > 0)
-                    const sessionsWithGPS = data.data.filter((s: any) => (s.pointsCount || s.gpsPoints || 0) > 0);
+                    const sessionRows = data.data as SessionApiRow[];
+                    const sessionsWithGPS = sessionRows.filter((s) => (s.pointsCount || s.gpsPoints || 0) > 0);
                     logger.info(`✅ Sesiones con GPS: ${sessionsWithGPS.length} de ${data.data.length} total`);
 
                     const mappedSessions: Session[] = sessionsWithGPS
-                        .map((s: any) => {
+                        .map((s) => {
                             // Calcular duración real en minutos desde las fechas de inicio y fin
                             let durationMinutes = 0;
 
@@ -141,11 +167,11 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                             }
 
                             return {
-                                id: s.id,
-                                vehicle_id: s.vehicleId,
+                                id: s.id ?? '',
+                                vehicle_id: s.vehicleId ?? '',
                                 vehicle_name: s.vehicleName || 'Vehículo',
-                                start_date: startTime || s.startedAt || s.startTime,
-                                end_date: endTime || s.endedAt || s.endTime,
+                                start_date: (startTime || s.startedAt || s.startTime) ?? '',
+                                end_date: (endTime || s.endedAt || s.endTime) ?? '',
                                 duration: durationMinutes,
                                 status: s.status || 'completed'
                             };
@@ -156,9 +182,10 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
                     logger.warn('⚠️ No hay datos de sesiones o formato incorrecto', data);
                     setSessions([]);
                 }
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const msg = error instanceof Error ? error.message : String(error);
                 logger.error('❌ Error cargando sesiones:', {
-                    error: error.message,
+                    error: msg,
                     vehicleId: selectedVehicleId,
                     endpoint: `/api/sessions?vehicleId=${selectedVehicleId}&limit=20`
                 });
@@ -171,14 +198,14 @@ export const VehicleSessionSelector: React.FC<VehicleSessionSelectorProps> = ({
         loadSessions();
     }, [selectedVehicleId]);
 
-    const handleVehicleChange = (event: any) => {
+    const handleVehicleChange = (event: SelectChangeEvent<string>) => {
         const vehicleId = event.target.value;
         onVehicleChange?.(vehicleId);
         onSessionChange?.(''); // Limpiar sesión seleccionada
         logger.info('Vehículo seleccionado', { vehicleId, userId: user?.id });
     };
 
-    const handleSessionChange = (event: any) => {
+    const handleSessionChange = (event: SelectChangeEvent<string>) => {
         const sessionId = event.target.value;
         onSessionChange?.(sessionId);
         logger.info('Sesión seleccionada', { sessionId, vehicleId: selectedVehicleId, userId: user?.id });

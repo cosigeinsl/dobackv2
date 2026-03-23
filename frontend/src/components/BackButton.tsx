@@ -1,9 +1,16 @@
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
 import IconButton from '@mui/material/IconButton';
 import Tooltip from '@mui/material/Tooltip';
+import type { SxProps, Theme } from '@mui/material/styles';
 import React from 'react';
 import { useNavigate } from 'react-router-dom';
-const BackButton: React.FC<{ sx?: any; label?: string }> = ({ sx, label = 'Volver' }) => {
+
+export type BackButtonProps = {
+    sx?: SxProps<Theme>;
+    label?: string;
+};
+
+const BackButton: React.FC<BackButtonProps> = ({ sx, label = 'Volver' }) => {
     const navigate = useNavigate();
 
     const handleBack = () => {

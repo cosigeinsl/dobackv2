@@ -26,7 +26,9 @@ import Typography from '@mui/material/Typography';
 import { useEffect, useState, type ReactNode, type SyntheticEvent } from 'react';
 import BackButton from '../components/BackButton';
 import MassUpload from '../components/MassUpload';
+import { UPLOAD_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
+import { formatUploadApiAxiosError, formatUploadApiErrorBody } from '../utils/uploadApiErrorMessage';
 
 interface Vehicle {
     id: string;
@@ -267,7 +269,7 @@ const UploadData = () => {
             formData.append(fieldKey, selectedFile);
 
             const response = (await apiService.post(
-                '/api/mass-upload/upload-multiple',
+                UPLOAD_ENDPOINTS.MASS_MULTIPLE,
                 formData,
                 {
                     headers: {
@@ -290,13 +292,21 @@ const UploadData = () => {
                 handleNext();
                 setSelectedFile(null);
             } else {
-                setError(response.error ?? response.message ?? 'Error al subir el archivo.');
+                setError(
+                    formatUploadApiErrorBody(
+                        {
+                            message: typeof response.message === 'string' ? response.message : undefined,
+                            error: typeof response.error === 'string' ? response.error : undefined,
+                            code: typeof (response as { code?: string }).code === 'string'
+                                ? (response as { code?: string }).code
+                                : undefined,
+                        },
+                        'Error al subir el archivo.'
+                    )
+                );
             }
         } catch (err: unknown) {
-            const e = err as { response?: { data?: { error?: string; message?: string } }; message?: string };
-            const errorMessage =
-                e?.response?.data?.error || e?.response?.data?.message || e?.message || 'Error al subir el archivo.';
-            setError(errorMessage);
+            setError(formatUploadApiAxiosError(err, 'Error al subir el archivo.'));
         } finally {
             setLoading(false);
         }

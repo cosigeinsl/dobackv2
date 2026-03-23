@@ -12,7 +12,8 @@ export const telemetryService = {
         return response.data;
     },
 
-    async upload(data: any): Promise<void> {
+    /** Cuerpo de subida (parcial de sesión telemetría o payload libre del endpoint). */
+    async upload(data: Partial<TelemetryData> | Record<string, unknown>): Promise<void> {
         await post('/telemetry/upload', data);
     }
 }; 

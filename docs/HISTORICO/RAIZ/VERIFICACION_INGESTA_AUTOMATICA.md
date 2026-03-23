@@ -22,7 +22,7 @@
 
 ## 🔄 Flujo de Ingesta Automática
 
-### Endpoint: `POST /api/upload/process-all-cmadrid`
+### Endpoint: `POST /api/admin/process-all-cmadrid`
 
 **Ubicación**: `backend/src/routes/upload.ts` (línea 939)
 

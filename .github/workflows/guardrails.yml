@@ -126,5 +126,4 @@ jobs:
       - name: 🧪 Run Fitness Function Tests
         run: |
           npx jest scripts/guardrails/fitness-functions --config=jest.config.guardrails.js
-        continue-on-error: true
 

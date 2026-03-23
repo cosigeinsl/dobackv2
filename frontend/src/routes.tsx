@@ -3,6 +3,7 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
+import { AdminTrainingRoute } from './components/AdminTrainingRoute';
 import { PrivateTrainingRoute } from './components/PrivateTrainingRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ViewModeRoute } from './components/ViewModeRoute';
@@ -56,7 +57,10 @@ const ComparisonPage = lazy(() => import('./pages/formacion/ComparisonPage').the
 const SubidaManualPage = lazy(() => import('./pages/formacion/SubidaManualPage').then(m => ({ default: m.SubidaManualPage })));
 
 // Training module (kiosk, student, instructor)
-import { TrainingAuthProvider } from './contexts/TrainingAuthContext';
+import { TrainingAuthProvider, type TrainingRole } from './contexts/TrainingAuthContext';
+
+const TRAINING_ROLES_STUDENT: TrainingRole[] = ['ALUMNO'];
+const TRAINING_ROLES_INSTRUCTOR: TrainingRole[] = ['INSTRUCTOR', 'ADMIN_TRAINING'];
 const TrainingLayout = lazy(() => import('./pages/training/TrainingLayout').then(m => ({ default: m.TrainingLayout })));
 const KioskPage = lazy(() => import('./pages/training/KioskPage').then(m => ({ default: m.KioskPage })));
 const StudentPage = lazy(() => import('./pages/training/StudentPage').then(m => ({ default: m.StudentPage })));
@@ -71,6 +75,7 @@ const AdminUnassignedPage = lazy(() => import('./pages/training/admin/AdminUnass
 const AdminUploadPage = lazy(() => import('./pages/training/admin/AdminUploadPage').then(m => ({ default: m.AdminUploadPage })));
 const AuditLogPage = lazy(() => import('./pages/training/admin/AuditLogPage').then(m => ({ default: m.AuditLogPage })));
 const AdminExamConfigPage = lazy(() => import('./pages/training/admin/AdminExamConfigPage').then(m => ({ default: m.AdminExamConfigPage })));
+const AdminUsersPage = lazy(() => import('./pages/training/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
 
 // Directory page (admin landing)
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
@@ -229,69 +234,74 @@ export const AppRoutes: React.FC = () => {
                 <Route index element={<Navigate to="kiosk" replace />} />
                 <Route path="kiosk" element={<KioskPage />} />
                 <Route path="student" element={
-                    <PrivateTrainingRoute>
+                    <PrivateTrainingRoute allowedRoles={TRAINING_ROLES_STUDENT}>
                         <StudentPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="instructor/students" element={
-                    <PrivateTrainingRoute>
+                    <PrivateTrainingRoute allowedRoles={TRAINING_ROLES_INSTRUCTOR}>
                         <StudentsListPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="instructor/students/:id" element={
-                    <PrivateTrainingRoute>
+                    <PrivateTrainingRoute allowedRoles={TRAINING_ROLES_INSTRUCTOR}>
                         <StudentDetailPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="instructor/sessions/:id" element={
-                    <PrivateTrainingRoute>
+                    <PrivateTrainingRoute allowedRoles={TRAINING_ROLES_INSTRUCTOR}>
                         <SessionDetailPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="viewer/:sessionId" element={
-                    <PrivateTrainingRoute>
+                    <PrivateTrainingRoute allowedRoles={TRAINING_ROLES_INSTRUCTOR}>
                         <TrainingViewerPage />
                     </PrivateTrainingRoute>
                 } />
                 <Route path="admin" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <Navigate to="/training/admin/routes" replace />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/routes" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminRoutesPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/rfid" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminRfidPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/kiosks" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminKiosksPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/sessions/unassigned" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminUnassignedPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/subida-manual" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminUploadPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/audit-log" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AuditLogPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
                 } />
                 <Route path="admin/exam-config" element={
-                    <PrivateTrainingRoute>
+                    <AdminTrainingRoute>
                         <AdminExamConfigPage />
-                    </PrivateTrainingRoute>
+                    </AdminTrainingRoute>
+                } />
+                <Route path="admin/users" element={
+                    <AdminTrainingRoute>
+                        <AdminUsersPage />
+                    </AdminTrainingRoute>
                 } />
             </Route>
 

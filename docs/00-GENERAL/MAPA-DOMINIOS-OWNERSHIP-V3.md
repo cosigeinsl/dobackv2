@@ -54,7 +54,7 @@
 | **Tablas fuente** | `IngestionJob`, `ArchivoSubido`, metadatos de fichero. |
 | **Tablas derivadas** | — |
 | **API oficial (objetivo)** | Unificar hacia flujo documentado en [TAXONOMIA-API-V3](TAXONOMIA-API-V3.md). |
-| **API actual** | `/api/upload`, `/api/upload-unified`, `/api/uploads`, `/api/sessionsUpload`, `/api/ingestion`, `/api/automaticUpload`, `massUpload`, `independentUpload`, etc. |
+| **API actual** | `/api/upload-unified`, `/api/uploads`, `/api/sesion` / `sessionsUpload`, `/api/ingestion`, `/api/automatic-upload`, `/api/mass-upload`, batch admin `POST /api/admin/process-all-cmadrid` + `regenerate-all-events`, etc. |
 | **Jobs** | Cron ingesta (`IngestionService.scanAndEnqueue` / `processPendingJobs` cada ~6 h). |
 | **Permisos** | Autenticado + org; algunos paths ADMIN. |
 

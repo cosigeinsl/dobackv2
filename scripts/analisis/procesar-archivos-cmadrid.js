@@ -1,7 +1,7 @@
 /**
  * 🚀 PROCESAR ARCHIVOS CMADRID VIA HTTP
  * 
- * Llama al endpoint /api/upload/process-all-cmadrid
+ * Llama al endpoint /api/admin/process-all-cmadrid
  * (lo mismo que hace el frontend)
  */
 
@@ -17,7 +17,7 @@ async function procesarCMadrid() {
         const options = {
             hostname: 'localhost',
             port: 9998,
-            path: '/api/upload/process-all-cmadrid',
+            path: '/api/admin/process-all-cmadrid',
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

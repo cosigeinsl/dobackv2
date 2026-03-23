@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -20,12 +19,14 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch, ROUTE_URL_PLACEHOLDER } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 
@@ -43,8 +44,7 @@ interface Route {
 }
 
 export const AdminRoutesPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
-    const navigate = useNavigate();
+    const { token } = useTrainingAuth();
     const [routes, setRoutes] = useState<Route[]>([]);
     const [vehicles, setVehicles] = useState<Array<{ id: string; identifier: string; name: string }>>([]);
     const [loading, setLoading] = useState(true);
@@ -52,21 +52,17 @@ export const AdminRoutesPage: React.FC = () => {
     const [editing, setEditing] = useState<Route | null>(null);
     const [form, setForm] = useState({ code: '', name: '', description: '', order: 0, vehicleId: '', routeUrl: '', kmzBase64: '' as string });
     const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
+    const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+    const [fetchError, setFetchError] = useState(false);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
         setLoading(true);
+        setFetchError(false);
         try {
             const [routesRes, vehiclesRes] = await Promise.all([
-                fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token) }),
-                fetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token) }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (routesRes.ok) {
                 const d = await routesRes.json();
@@ -79,6 +75,7 @@ export const AdminRoutesPage: React.FC = () => {
         } catch {
             setRoutes([]);
             setVehicles([]);
+            setFetchError(true);
         } finally {
             setLoading(false);
         }
@@ -134,9 +131,10 @@ export const AdminRoutesPage: React.FC = () => {
                 ...(form.kmzBase64 ? { kmzBase64: form.kmzBase64 } : {}),
             };
             if (editing) {
-                const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(editing.id), {
+                const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(editing.id), {
                     method: 'PUT',
                     headers: createTrainingAuthHeaders(token),
+                    timeout: API_CONFIG.TIMEOUTS.REQUEST,
                     body: JSON.stringify(body),
                 });
                 const data = await res.json();
@@ -148,9 +146,10 @@ export const AdminRoutesPage: React.FC = () => {
                     toast.error(data.error || 'Error al actualizar');
                 }
             } else {
-                const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, {
+                const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, {
                     method: 'POST',
                     headers: createTrainingAuthHeaders(token),
+                    timeout: API_CONFIG.TIMEOUTS.REQUEST,
                     body: JSON.stringify(body),
                 });
                 const data = await res.json();
@@ -169,12 +168,13 @@ export const AdminRoutesPage: React.FC = () => {
         }
     };
 
-    const handleDelete = async (id: string) => {
-        if (!token || !confirm('¿Está seguro de eliminar esta ruta?')) return;
+    const handleDelete = async () => {
+        if (!token || !deleteConfirm) return;
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(id), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTE(deleteConfirm), {
                 method: 'DELETE',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
             });
             if (res.ok) {
                 toast.success('Ruta eliminada');
@@ -185,6 +185,8 @@ export const AdminRoutesPage: React.FC = () => {
             }
         } catch {
             toast.error('Error de conexión');
+        } finally {
+            setDeleteConfirm(null);
         }
     };
 
@@ -203,7 +205,13 @@ export const AdminRoutesPage: React.FC = () => {
             />
             {loading ? (
                 <Box className="training-body-full" sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">Cargando...</Typography>
+                    <CircularProgress sx={{ color: '#0d47a1' }} />
+                </Box>
+            ) : fetchError ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Alert severity="error" action={<Button size="small" onClick={fetchData} sx={{ minHeight: 36 }}>Reintentar</Button>}>
+                        Error al cargar las rutas
+                    </Alert>
                 </Box>
             ) : routes.length === 0 ? (
                 <Box className="training-body-full" sx={{ flex: 1, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
@@ -244,7 +252,7 @@ export const AdminRoutesPage: React.FC = () => {
                                         <IconButton size="small" onClick={() => handleOpenEdit(r)} aria-label="Editar">
                                             <EditIcon fontSize="small" />
                                         </IconButton>
-                                        <IconButton size="small" onClick={() => handleDelete(r.id)} aria-label="Eliminar" sx={{ color: 'error.main' }}>
+                                        <IconButton size="small" onClick={() => setDeleteConfirm(r.id)} aria-label="Eliminar" sx={{ color: 'error.main' }}>
                                             <DeleteIcon fontSize="small" />
                                         </IconButton>
                                     </TableCell>
@@ -305,7 +313,7 @@ export const AdminRoutesPage: React.FC = () => {
                     <TextField
                         fullWidth
                         label="URL navegación (Google Maps / MyMaps)"
-                        placeholder="https://maps.google.com/..."
+                        placeholder={ROUTE_URL_PLACEHOLDER}
                         value={form.routeUrl}
                         onChange={(e) => setForm((f) => ({ ...f, routeUrl: e.target.value }))}
                         sx={{ mt: 2 }}
@@ -324,6 +332,19 @@ export const AdminRoutesPage: React.FC = () => {
                     <Button onClick={() => setDialogOpen(false)} sx={{ borderRadius: 0 }}>Cancelar</Button>
                     <Button variant="contained" onClick={handleSave} disabled={saving || !form.code.trim() || !form.name.trim()} sx={{ ...designTokens.btnPrimary, borderRadius: 2 }}>
                         {saving ? 'Guardando...' : 'Guardar'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} PaperProps={{ sx: { borderRadius: 0 } }}>
+                <DialogTitle>Confirmar eliminación</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2">¿Está seguro de eliminar esta ruta? Esta acción no se puede deshacer.</Typography>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setDeleteConfirm(null)} sx={{ borderRadius: 0 }}>Cancelar</Button>
+                    <Button variant="contained" color="error" onClick={handleDelete} sx={{ borderRadius: 2 }}>
+                        Eliminar
                     </Button>
                 </DialogActions>
             </Dialog>

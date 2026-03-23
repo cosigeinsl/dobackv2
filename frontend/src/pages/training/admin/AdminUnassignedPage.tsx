@@ -17,11 +17,13 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
 import AssignmentIcon from '@mui/icons-material/Assignment';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -48,7 +50,7 @@ interface TrainingUser {
 }
 
 export const AdminUnassignedPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
+    const { token } = useTrainingAuth();
     const navigate = useNavigate();
     const [items, setItems] = useState<UnassignedSession[]>([]);
     const [routes, setRoutes] = useState<TrainingRoute[]>([]);
@@ -59,22 +61,17 @@ export const AdminUnassignedPage: React.FC = () => {
     const [assignModal, setAssignModal] = useState<UnassignedSession | null>(null);
     const [form, setForm] = useState({ routeId: '', studentId: '' });
     const [saving, setSaving] = useState(false);
+    const [fetchError, setFetchError] = useState(false);
     const limit = 50;
-
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
 
     const fetchUnassigned = useCallback(async () => {
         if (!token) return;
         setLoading(true);
+        setFetchError(false);
         try {
-            const res = await fetch(
+            const res = await trainingFetch(
                 `${TRAINING_ENDPOINTS.ADMIN_SESSIONS_UNASSIGNED}?page=${page}&limit=${limit}`,
-                { headers: createTrainingAuthHeaders(token) }
+                { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }
             );
             if (res.ok) {
                 const d = await res.json();
@@ -83,6 +80,7 @@ export const AdminUnassignedPage: React.FC = () => {
             }
         } catch {
             setItems([]);
+            setFetchError(true);
         } finally {
             setLoading(false);
         }
@@ -92,16 +90,16 @@ export const AdminUnassignedPage: React.FC = () => {
         if (!token) return;
         try {
             const [routesRes, usersRes] = await Promise.all([
-                fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token) }),
-                fetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token) }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (routesRes.ok) {
                 const d = await routesRes.json();
-                setRoutes((d.routes || []).filter((r: any) => r.active).map((r: any) => ({ id: r.id, code: r.code, name: r.name })));
+                setRoutes((d.routes || []).filter((r: { active?: boolean }) => r.active).map((r: { id: string; code: string; name: string }) => ({ id: r.id, code: r.code, name: r.name })));
             }
             if (usersRes.ok) {
                 const d = await usersRes.json();
-                setUsers((d.users || []).filter((u: any) => u.role === 'ALUMNO').map((u: any) => ({ id: u.id, identifier: u.identifier, displayName: u.displayName })));
+                setUsers((d.users || []).filter((u: { role?: string }) => u.role === 'ALUMNO').map((u: { id: string; identifier: string; displayName: string }) => ({ id: u.id, identifier: u.identifier, displayName: u.displayName })));
             }
         } catch {
             setRoutes([]);
@@ -126,9 +124,10 @@ export const AdminUnassignedPage: React.FC = () => {
         if (!token || !assignModal || !form.routeId || !form.studentId) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_ASSIGN(assignModal.id), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_SESSION_ASSIGN(assignModal.id), {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({ routeId: form.routeId, studentId: form.studentId }),
             });
             const data = await res.json();
@@ -159,7 +158,13 @@ export const AdminUnassignedPage: React.FC = () => {
             <PageHeader title="Sin asignar" backTo="/training/instructor/students" hideBack />
             {loading ? (
                 <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">Cargando...</Typography>
+                    <CircularProgress sx={{ color: '#0d47a1' }} />
+                </Box>
+            ) : fetchError ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Alert severity="error" action={<Button size="small" onClick={fetchUnassigned} sx={{ minHeight: 36 }}>Reintentar</Button>}>
+                        Error al cargar sesiones sin asignar
+                    </Alert>
                 </Box>
             ) : (
                 <>

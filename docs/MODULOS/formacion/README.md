@@ -1,5 +1,7 @@
 # 🎓 Módulo de Formación - DobackSoft
 
+> ⚠️ **Documentación histórica.** Este directorio describe una versión anterior del módulo (case-studies, evaluaciones, estudiantes). El **módulo actual** (Training: RFID, kiosk, rutas R1..R20, sesiones) está documentado en `docs/training/`.
+
 Módulo especializado para la formación de conductores de vehículos de emergencia.
 
 ## 📋 Índice

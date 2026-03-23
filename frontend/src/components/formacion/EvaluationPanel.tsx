@@ -51,14 +51,46 @@ interface Annotation {
     severity?: 'leve' | 'moderado' | 'grave';
 }
 
+type StabilitySeverityLabel = 'grave' | 'moderada' | 'leve';
+
+interface StabilityEventWithSeveridad {
+    severidad?: string;
+}
+
+interface SessionListRowLike {
+    id?: string;
+    sessionId?: string;
+    vehicleId?: string;
+    startTime?: string | Date;
+}
+
+function getEventSeveridad(e: unknown): string | undefined {
+    if (typeof e !== 'object' || e === null) return undefined;
+    return (e as StabilityEventWithSeveridad).severidad;
+}
+
+function countEventsBySeverity(events: unknown[], s: StabilitySeverityLabel): number {
+    return events.filter((e) => getEventSeveridad(e) === s).length;
+}
+
+/** Normaliza la respuesta de useSessionsData a un array de sesiones */
+function extractSessionsArray(raw: unknown): SessionListRowLike[] {
+    if (Array.isArray(raw)) return raw as SessionListRowLike[];
+    if (raw && typeof raw === 'object' && 'sessions' in raw) {
+        const inner = (raw as { sessions: unknown }).sessions;
+        if (Array.isArray(inner)) return inner as SessionListRowLike[];
+    }
+    return [];
+}
+
 // Función para calcular puntuación de estabilidad
-const calculateStabilityScore = (events: any[], timeline: any[]): number => {
+const calculateStabilityScore = (events: unknown[], timeline: unknown[]): number => {
     if (!timeline || timeline.length === 0) return 100;
     if (!events || events.length === 0) return 95;
 
-    const graveCount = events.filter((e: any) => e.severidad === 'grave').length;
-    const moderadaCount = events.filter((e: any) => e.severidad === 'moderada').length;
-    const leveCount = events.filter((e: any) => e.severidad === 'leve').length;
+    const graveCount = countEventsBySeverity(events, 'grave');
+    const moderadaCount = countEventsBySeverity(events, 'moderada');
+    const leveCount = countEventsBySeverity(events, 'leve');
 
     // Penalizaciones
     const penalty = (graveCount * 15) + (moderadaCount * 5) + (leveCount * 2);
@@ -99,22 +131,17 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
     });
 
     // Asegurar que sessionsData sea siempre un array
-    const sessionsData = useMemo(() => {
-        if (Array.isArray(sessionsDataRaw)) return sessionsDataRaw;
-        if (sessionsDataRaw && Array.isArray((sessionsDataRaw as any).sessions)) {
-            return (sessionsDataRaw as any).sessions;
-        }
-        return [];
-    }, [sessionsDataRaw]);
+    const sessionsData = useMemo(() => extractSessionsArray(sessionsDataRaw), [sessionsDataRaw]);
 
     // Filtrar sesiones del día y vehículo
     const sessionIds = useMemo(() => {
         return sessionsData
-            .filter((s: any) => {
+            .filter((s) => {
                 const sessionDate = s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : '';
                 return s.vehicleId === vehicleId && sessionDate === date;
             })
-            .map((s: any) => s.id || s.sessionId);
+            .map((s) => s.id || s.sessionId)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0);
     }, [sessionsData, vehicleId, date]);
 
     // Cargar timeline
@@ -152,9 +179,9 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
         return {
             stabilityScore: calculateStabilityScore(events, timeline),
             eventCount: {
-                grave: events.filter((e: any) => e.severidad === 'grave').length,
-                moderada: events.filter((e: any) => e.severidad === 'moderada').length,
-                leve: events.filter((e: any) => e.severidad === 'leve').length
+                grave: countEventsBySeverity(events, 'grave'),
+                moderada: countEventsBySeverity(events, 'moderada'),
+                leve: countEventsBySeverity(events, 'leve')
             },
             speedViolations: speedViolations.length,
             totalPoints: timeline.length,

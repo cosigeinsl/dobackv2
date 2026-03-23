@@ -26,6 +26,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Container from '@mui/material/Container';
 import Grid from '@mui/material/Grid';
@@ -42,6 +43,8 @@ import React, { useEffect, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
+
+type JobStatusChipColor = NonNullable<ChipProps['color']>;
 
 interface DailySummary {
     date: string;
@@ -221,7 +224,7 @@ const DailyIngestionSummary: React.FC = () => {
         return <FolderIcon />;
     };
 
-    const getJobStatusColor = (status: string) => {
+    const getJobStatusColor = (status: string): JobStatusChipColor => {
         switch (status) {
             case 'COMPLETED': return 'success';
             case 'FAILED': return 'error';
@@ -537,7 +540,7 @@ const DailyIngestionSummary: React.FC = () => {
                                                                             <Chip
                                                                                 label={job.status}
                                                                                 size="small"
-                                                                                color={getJobStatusColor(job.status) as any}
+                                                                                color={getJobStatusColor(job.status)}
                                                                             />
                                                                             {job.errorMessage && (
                                                                                 <Typography variant="caption" color="error" sx={{ display: 'block', mt: 0.5 }}>

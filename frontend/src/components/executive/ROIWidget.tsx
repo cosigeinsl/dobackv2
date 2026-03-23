@@ -7,8 +7,29 @@ interface ROIWidgetProps {
   organizationId: string;
 }
 
+interface RoiSavings {
+  routeOptimization: number;
+  predictiveMaintenance: number;
+  accidentPrevention: number;
+  total: number;
+}
+
+interface RoiCosts {
+  speedingFines: number;
+  unplannedMaintenance: number;
+  downtime: number;
+  total: number;
+}
+
+interface RoiState {
+  savings: RoiSavings;
+  costs: RoiCosts;
+  netROI: number;
+  projectedAnnual: number;
+}
+
 const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId: _organizationId }) => {
-  const [roi, setRoi] = useState<any>(null);
+  const [roi, setRoi] = useState<RoiState | null>(null);
   const [loading, setLoading] = useState(true);
 
   const loadROI = useCallback(async () => {
@@ -45,8 +66,9 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId: _organizationId }
         netROI: (data as { netROI?: number; annualProjection?: number }).netROI || 0,
         projectedAnnual: (data as { netROI?: number; annualProjection?: number }).annualProjection || 0
       });
-    } catch (err: any) {
-      logger.error('Error loading ROI', { error: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error desconocido';
+      logger.error('Error loading ROI', { error: msg });
       // Fallback a datos mock
       setRoi({
         savings: {

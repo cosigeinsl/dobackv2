@@ -3,7 +3,7 @@ import Box from '@mui/material/Box';
 import FormControl from '@mui/material/FormControl';
 import InputLabel from '@mui/material/InputLabel';
 import MenuItem from '@mui/material/MenuItem';
-import Select from '@mui/material/Select';
+import Select, { type SelectChangeEvent } from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -74,7 +74,7 @@ export const VehicleSelector: React.FC<VehicleSelectorProps> = ({
         fetchVehicles();
     }, [isAuthenticated, authLoading, selectedVehicle, onVehicleChange]);
 
-    const handleVehicleChange = (event: any) => {
+    const handleVehicleChange = (event: SelectChangeEvent<string>) => {
         const vehicleId = event.target.value;
 
         // Guardar en localStorage para sincronizar con otras páginas

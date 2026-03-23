@@ -50,7 +50,7 @@ Este documento es el resultado de un análisis sistemático de las rutas del fro
 | `/profile` | Perfil | MANAGER, ADMIN | Funcional | userProfile, auth |
 | `/perfil` | Perfil | MANAGER, ADMIN | Funcional | Idem |
 | `/upload-session` | UploadData | ADMIN | Funcional | upload, sessions |
-| `/upload` | UploadPage | ADMIN | Funcional | /api/upload* |
+| `/upload` | UploadPage | ADMIN | Funcional | `POST /api/upload-unified/unified` (pipeline unificado) |
 | `/upload-single` | SingleSessionUpload | ADMIN | Funcional | upload |
 | `/geofences` | GeofencesManager | ADMIN | Funcional | /api/geofences (crear, editar, eliminar); diálogo de edición con GeofenceForm |
 | `/geofences-legacy` | GeofencesManager | ADMIN | Funcional | Idem |

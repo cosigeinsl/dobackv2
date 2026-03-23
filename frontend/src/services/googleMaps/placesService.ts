@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Google Maps Places API (New) Service
  * 

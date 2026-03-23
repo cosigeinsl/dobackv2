@@ -1,19 +1,27 @@
 # 📤 API de Subida de Archivos DobackSoft
 
-**Versión:** 2.0  
-**Última actualización:** 13 de enero de 2026
+**Versión:** 2.1  
+**Última actualización:** 23 de marzo de 2026
+
+---
+
+> **⚠️ Verdad operativa V3 (2026-03)**  
+> - **Subida multipart de producto:** `POST /api/upload-unified/unified` (la ruta antigua **`/api/upload/unified`** no está montada; el prefijo real es **`/api/upload-unified`**).  
+> - **Router monolítico** `upload.ts` **eliminado:** no hay prefijo **`/api/upload/*`** para subida; rutas antiguas (`/multiple`, `/files`, etc.) **no aplican**.  
+> - **Batch servidor / scripts (JSON):** `POST /api/admin/process-all-cmadrid`, `POST /api/admin/regenerate-all-events` — `uploadOps.ts` vía `admin.ts` (JWT + rol ADMIN/MANAGER).  
+> - **Documentación módulo:** [docs/MODULOS/upload/README.md](MODULOS/upload/README.md) · **URLs frontend:** `frontend/src/config/api.ts`.
 
 ---
 
 ## 🎯 Ruta Oficial
 
-### POST /api/upload/unified
+### POST /api/upload-unified/unified
 
 **Estado:** ✅ **ACTIVA** - Ruta principal para subida de archivos
 
 **Endpoint completo:**
 ```
-POST http://localhost:9998/api/upload/unified
+POST http://localhost:9998/api/upload-unified/unified
 ```
 
 **Descripción:**
@@ -91,7 +99,7 @@ TIPO_DOBACK###_RealTime.txt
 ### cURL
 
 ```bash
-curl -X POST http://localhost:9998/api/upload/unified \
+curl -X POST http://localhost:9998/api/upload-unified/unified \
   -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
   -F "files=@ESTABILIDAD_DOBACK028_20251201.txt" \
   -F "files=@GPS_DOBACK028_20251201.txt" \
@@ -106,7 +114,7 @@ formData.append('files', estabilidadFile);
 formData.append('files', gpsFile);
 formData.append('files', rotativoFile);
 
-const response = await fetch('http://localhost:9998/api/upload/unified', {
+const response = await fetch('http://localhost:9998/api/upload-unified/unified', {
   method: 'POST',
   headers: {
     'Authorization': `Bearer ${token}`
@@ -129,7 +137,7 @@ const UploadComponent = () => {
       formData.append('files', file);
     });
 
-    const response = await fetch('/api/upload/unified', {
+    const response = await fetch('/api/upload-unified/unified', {
       method: 'POST',
       headers: {
         'Authorization': `Bearer ${localStorage.getItem('token')}`
@@ -239,7 +247,7 @@ const UploadComponent = () => {
 
 ```mermaid
 flowchart TD
-    A[Cliente] -->|POST /api/upload/unified| B[API]
+    A[Cliente] -->|POST /api/upload-unified/unified| B[API]
     B -->|Validar archivos| C{¿Válidos?}
     C -->|No| D[400 Bad Request]
     C -->|Sí| E[UnifiedFileProcessorV2]
@@ -265,25 +273,26 @@ flowchart TD
 
 ---
 
-## 🚨 Rutas DEPRECATED
+## 🚨 Rutas antiguas / migración
 
-### ⚠️ NO USAR estas rutas
+### Prefijo `/api/upload/*` (monolito)
 
-Las siguientes rutas están **DEPRECATED** y se eliminarán en futuras versiones:
+El archivo **`backend/src/routes/upload.ts`** fue **eliminado (2026-03)**. Cualquier documentación o cliente que cite `POST /api/upload/...` para subida debe migrar.
 
-| Ruta | Estado | Alternativa |
-|------|--------|-------------|
-| `POST /api/upload/upload` | ⚠️ DEPRECATED | `/api/upload/unified` |
-| `POST /api/upload/multiple` | ⚠️ DEPRECATED | `/api/upload/unified` |
-| `POST /api/upload-simple/*` | ⚠️ DEPRECATED | `/api/upload/unified` |
-| `POST /api/uploads/*` | ⚠️ DEPRECATED | `/api/upload/unified` |
+| Ruta histórica | Estado (2026-03) | Usar en su lugar |
+|----------------|------------------|------------------|
+| `POST /api/upload/upload`, `POST /api/upload/multiple`, `GET /api/upload/files`, etc. | **No expuestas** | **`POST /api/upload-unified/unified`** (subida producto) o **`POST /api/mass-upload/upload-multiple`** |
+| `POST /api/upload-simple/*` | Deprecado / no montado en índice principal | **`POST /api/upload-unified/unified`** |
+| `POST /api/uploads/*`, `GET /api/uploads/*` | **Legacy distinto** (cola / gestión; no es el mismo contrato que unified) | Ver `frontend/src/api/uploads.ts` y rutas bajo `/api/uploads` |
 
-**Problemas de rutas deprecated:**
-- No detectan sesiones múltiples
-- No validan calidad de datos
-- No interpolan GPS cuando falta señal
-- No generan métricas de calidad
-- No usan parsers robustos
+### Batch CMadrid / regenerar eventos (no multipart)
+
+| Ruta | Uso |
+|------|-----|
+| `POST /api/admin/process-all-cmadrid` | Escaneo carpeta CMadrid en servidor |
+| `POST /api/admin/regenerate-all-events` | Regeneración global de eventos |
+
+Ambas requieren **JWT** y rol **ADMIN** o **MANAGER** (`requireOrg`). Ver `backend/src/routes/uploadOps.ts`.
 
 ---
 
@@ -361,7 +370,7 @@ curl -X POST http://localhost:9998/api/auth/login \
 # 2. Extraer token de la respuesta
 
 # 3. Subir archivos
-curl -X POST http://localhost:9998/api/upload/unified \
+curl -X POST http://localhost:9998/api/upload-unified/unified \
   -H "Authorization: Bearer {TOKEN}" \
   -F "files=@test-files/ESTABILIDAD_DOBACK028_20251201.txt" \
   -F "files=@test-files/GPS_DOBACK028_20251201.txt" \
@@ -380,7 +389,7 @@ describe('Upload to Events Flow', () => {
   it('should process files and generate events with new fields', async () => {
     // 1. Upload files
     const response = await request(app)
-      .post('/api/upload/unified')
+      .post('/api/upload-unified/unified')
       .set('Authorization', `Bearer ${token}`)
       .attach('files', estabilidadBuffer, 'ESTABILIDAD_DOBACK028_20251201.txt')
       .attach('files', gpsBuffer, 'GPS_DOBACK028_20251201.txt')

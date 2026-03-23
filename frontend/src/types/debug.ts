@@ -233,8 +233,22 @@ export interface RouteMetrics {
         timestamp: string;
         anchorIdx?: number;
     }>;
-    eventosGeocerca?: Array<unknown>;
-    geocercas?: Array<unknown>;
+    eventosGeocerca?: Array<{
+        geofenceId: string;
+        geofenceName?: string;
+        type: 'ENTER' | 'EXIT';
+        lat: number;
+        lon: number;
+        timestamp: string;
+        anchorIdx?: number;
+    }>;
+    geocercas?: Array<{
+        id: string;
+        name: string;
+        polygon?: Array<[number, number]>;
+        color?: string;
+        type?: string;
+    }>;
     bounds: {
         north: number;
         south: number;

@@ -45,10 +45,11 @@ Endpoints diseñados para uso externo, documentados en API docs.
 - `/api/reports/:id` - Obtener reporte
 - `/api/reports/:id/download` - Descargar reporte
 
-**Upload:**
-- `/api/upload` - Subir archivo
-- `/api/upload/single-session` - Subir sesión única
-- `/api/upload/status/:id` - Estado de subida
+**Upload / ingesta (canónico):**
+- `POST /api/upload-unified/unified` - Subida unificada
+- `POST /api/mass-upload/upload-multiple` - Subida masiva
+- `POST /api/sesion/upload` - Subida por sesión (cuando aplique)
+- `POST /api/admin/process-all-cmadrid` / `POST /api/admin/regenerate-all-events` - Batch servidor (ADMIN/MANAGER)
 
 **Estimación:** ~50-80 endpoints públicos
 

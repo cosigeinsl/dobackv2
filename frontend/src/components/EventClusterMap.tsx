@@ -10,12 +10,62 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
 import { useEventClusters } from '../hooks/useEventClusters';
 
+/** Parque en selectores del mapa de clusters. */
+export interface EventClusterMapParkOption {
+    id: string;
+    name?: string | null;
+}
+
+/** Vehículo en selectores del mapa de clusters. */
+export interface EventClusterMapVehicleOption {
+    id: string;
+    identifier?: string | null;
+    licensePlate?: string | null;
+}
+
+/** Cluster devuelto por `/api/events/cluster` (forma mínima usada en el mapa). */
+export interface EventClusterMapCluster {
+    id?: string;
+    lat: number;
+    lon: number;
+    count: number;
+    type?: string;
+    severity?: string;
+    vehicleIdentifier?: string;
+    date?: string;
+}
+
+/** Evento/cluster seleccionado (p. ej. desde lista u otro panel) con coordenadas. */
+export type MapSelectableLocation = Pick<EventClusterMapCluster, 'lat' | 'lon' | 'id'> & {
+    timestamp?: string;
+};
+
+function parseEventCluster(raw: unknown): EventClusterMapCluster | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const o = raw as Record<string, unknown>;
+    const lat = Number(o.lat);
+    const lon = Number(o.lon);
+    if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
+    const countRaw = o.count;
+    const count = typeof countRaw === 'number' && Number.isFinite(countRaw) ? countRaw : 0;
+    return {
+        id: typeof o.id === 'string' ? o.id : undefined,
+        lat,
+        lon,
+        count,
+        type: typeof o.type === 'string' ? o.type : undefined,
+        severity: typeof o.severity === 'string' ? o.severity : undefined,
+        vehicleIdentifier: typeof o.vehicleIdentifier === 'string' ? o.vehicleIdentifier : undefined,
+        date: typeof o.date === 'string' ? o.date : undefined
+    };
+}
+
 interface EventClusterMapProps {
     token: string;
-    parks: any[];
-    vehicles: any[];
-    selectedEvent?: any;
-    onSelectEvent?: (event: any) => void;
+    parks: EventClusterMapParkOption[];
+    vehicles: EventClusterMapVehicleOption[];
+    selectedEvent?: MapSelectableLocation | null;
+    onSelectEvent?: (event: EventClusterMapCluster) => void;
 }
 
 const eventTypes = [
@@ -50,6 +100,15 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
     const { clusters, loading, error, refetch } = useEventClusters(filters, token);
 
     const safeVehicles = Array.isArray(vehicles) ? vehicles : [];
+    const safeParks = Array.isArray(parks) ? parks : [];
+
+    const parsedClusters = useMemo(
+        () =>
+            (clusters ?? [])
+                .map(parseEventCluster)
+                .filter((c): c is EventClusterMapCluster => c !== null),
+        [clusters]
+    );
 
     // Centrado dinámico si hay evento seleccionado
     const defaultCenter: [number, number] = [40.4168, -3.7038];
@@ -67,7 +126,9 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
                         onChange={e => setParkId(e.target.value)}
                     >
                         <MenuItem value="">Todos</MenuItem>
-                        {parks.map((p: any) => <MenuItem key={p.id} value={p.id}>{p.name}</MenuItem>)}
+                        {safeParks.map((p) => (
+                            <MenuItem key={p.id} value={p.id}>{p.name ?? p.id}</MenuItem>
+                        ))}
                     </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -78,7 +139,11 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
                         onChange={e => setVehicleId(e.target.value)}
                     >
                         <MenuItem value="">Todos</MenuItem>
-                        {safeVehicles.map((v: any) => <MenuItem key={v.id} value={v.id}>{v.identifier || v.licensePlate}</MenuItem>)}
+                        {safeVehicles.map((v) => (
+                            <MenuItem key={v.id} value={v.id}>
+                                {v.identifier || v.licensePlate || v.id}
+                            </MenuItem>
+                        ))}
                     </Select>
                 </FormControl>
                 <FormControl size="small" sx={{ minWidth: 120 }}>
@@ -121,12 +186,24 @@ export const EventClusterMap: React.FC<EventClusterMapProps> = ({ token, parks, 
             <Box sx={{ width: '100%', height: 400, mt: 2 }}>
                 <MapContainer center={mapCenter} zoom={selectedEvent ? 15 : 11} style={{ height: 400, width: '100%' }} scrollWheelZoom>
                     <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-                    {clusters && clusters.map((cluster: any, idx: number) => (
+                    {parsedClusters.map((cluster, idx) => (
                         <CircleMarker
-                            key={(cluster as { id?: string }).id ?? `cluster-${idx}-${(cluster as { lat?: number }).lat}`}
+                            key={cluster.id ?? `cluster-${idx}-${cluster.lat}-${cluster.lon}`}
                             center={[cluster.lat, cluster.lon] as [number, number]}
                             radius={Math.max(8, Math.min(30, cluster.count))}
-                            pathOptions={{ color: (selectedEvent && cluster.lat === selectedEvent.lat && cluster.lon === selectedEvent.lon) ? 'lime' : (cluster.severity === 'critical' ? 'red' : cluster.severity === 'moderate' ? 'orange' : 'blue'), fillOpacity: 0.5 }}
+                            pathOptions={{
+                                color:
+                                    selectedEvent &&
+                                    cluster.lat === selectedEvent.lat &&
+                                    cluster.lon === selectedEvent.lon
+                                        ? 'lime'
+                                        : cluster.severity === 'critical'
+                                          ? 'red'
+                                          : cluster.severity === 'moderate'
+                                            ? 'orange'
+                                            : 'blue',
+                                fillOpacity: 0.5
+                            }}
                             eventHandlers={onSelectEvent ? { click: () => onSelectEvent(cluster) } : undefined}
                         >
                             <Tooltip>

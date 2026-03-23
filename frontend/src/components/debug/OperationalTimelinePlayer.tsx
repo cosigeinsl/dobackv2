@@ -102,7 +102,7 @@ interface OfficialMetrics {
     maxSpeed: number;
 }
 
-interface OperationalTimelinePlayerProps {
+export interface OperationalTimelinePlayerProps {
     timeline: TimelinePoint[];
     siSeries: Array<{ tMs: number; si: number | null }>; // ✅ NUEVO: Serie temporal SI
     maxGapMsUsed?: number; // ✅ NUEVO: Valor usado en backend para determinar si=null

@@ -39,7 +39,7 @@ interface Session {
     status: 'completed' | 'active' | 'interrupted';
     avgSpeed: number;
     maxSpeed: number;
-    events?: any[];
+    events?: readonly unknown[];
 }
 
 interface VirtualizedSessionListProps {

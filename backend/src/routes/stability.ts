@@ -18,6 +18,7 @@ router.get('/sessions/:id', stabilityController.getSession);
 router.get('/sessions/:id/events', stabilityController.getSessionEvents);
 router.get('/sessions/:id/realtime', stabilityController.getRealtimeData);
 router.post('/sessions/:id/export', stabilityController.exportStabilityData);
+router.post('/sessions/:id/regenerate-events', stabilityController.regenerateSessionEvents);
 
 // ⭐ NUEVO: Endpoint crítico para obtener datos completos (mediciones + GPS + eventos)
 router.get('/session/:id/data', stabilityController.getSessionData);

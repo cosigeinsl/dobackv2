@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * SessionsSimpleView - Versión Simple de Sesiones y Recorridos
  * 

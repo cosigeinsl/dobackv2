@@ -7,6 +7,8 @@ export interface Vehicle {
   id: string;
   name: string;
   plate: string;
+  /** Alias legacy en algunas respuestas API */
+  plateNumber?: string;
   licensePlate?: string;
   model: string;
   brand: string;

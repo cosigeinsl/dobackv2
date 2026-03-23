@@ -4,7 +4,7 @@
 
 El usuario experimentaba timeouts al procesar sesiones:
 - **Error**: "⏱️ Timeout: El procesamiento está tardando más de lo esperado"
-- **Causa**: El endpoint `/api/upload/process-all-cmadrid` tenía un timeout de 10 minutos
+- **Causa**: El endpoint `/api/admin/process-all-cmadrid` tenía un timeout de 10 minutos
 - **Consecuencia**: No se generaba reporte persistente y el usuario no podía ver el progreso
 
 ## ✅ Solución Implementada
@@ -13,7 +13,7 @@ El usuario experimentaba timeouts al procesar sesiones:
 El endpoint ahora devuelve respuesta inmediata y procesa en segundo plano:
 
 ```typescript
-POST /api/upload/process-all-cmadrid
+POST /api/admin/process-all-cmadrid
 
 // Respuesta inmediata (sin esperar procesamiento):
 {
@@ -99,7 +99,7 @@ GET /api/processing-reports/latest
 
 ### Frontend:
 1. **Inicio**: Usuario hace clic en "Procesar Sesiones"
-2. **Request**: `POST /api/upload/process-all-cmadrid`
+2. **Request**: `POST /api/admin/process-all-cmadrid`
 3. **Respuesta Inmediata**: Recibe `reportId` y muestra mensaje "Procesando en segundo plano..."
 4. **Polling**: Consulta cada 5 segundos: `GET /api/processing-reports/status/:reportId`
 5. **Completado**: Cuando `status === 'COMPLETED'`, muestra el reporte

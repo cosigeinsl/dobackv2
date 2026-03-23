@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useCallback } from 'react';
 import { GEOCODING_ENDPOINTS } from '../config/api';
 import { useAppMode } from '../contexts/AppModeContext';

@@ -14,6 +14,7 @@ import L from 'leaflet';
 import React, { memo, useCallback, useMemo } from 'react';
 import { CircleMarker, MapContainer, Marker, Polygon, Polyline, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import type { RouteMetrics } from '../../types/debug';
+import { patchLeafletDefaultMarkerIconsCdn } from '../../utils/patchLeafletDefaultIcons';
 
 type RoutePoint = RouteMetrics['puntos'][0];
 
@@ -21,13 +22,7 @@ type RoutePoint = RouteMetrics['puntos'][0];
 const getLat = (p: { lat?: number; latitude?: number } | undefined): number => p?.lat ?? p?.latitude ?? 0;
 const getLon = (p: { lon?: number; longitude?: number } | undefined): number => p?.lon ?? p?.longitude ?? 0;
 
-// Fix para iconos de Leaflet
-delete (L.Icon.Default.prototype as any)._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
+patchLeafletDefaultMarkerIconsCdn();
 
 /** Invalida tamaño del mapa al montar y al cambiar tamaño del contenedor. Definido a nivel de módulo para evitar remounts. */
 function MapSizeHandler(props: {
@@ -253,23 +248,10 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
 
     // Geocercas y eventos de geocerca opcionales (si backend los expone)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- geofences/geofenceEvents derived from ruta
-    const geofences: Array<{
-        id: string;
-        name: string;
-        polygon?: Array<[number, number]>;
-        color?: string;
-        type?: string;
-    }> = (ruta as any).geocercas || [];
+    const geofences: NonNullable<RouteMetrics['geocercas']> = ruta.geocercas ?? [];
 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- geofenceEvents derived from ruta
-    const geofenceEvents: Array<{
-        geofenceId: string;
-        geofenceName?: string;
-        type: 'ENTER' | 'EXIT';
-        lat: number;
-        lon: number;
-        timestamp: string;
-    }> = (ruta as any).eventosGeocerca || [];
+    const geofenceEvents: NonNullable<RouteMetrics['eventosGeocerca']> = ruta.eventosGeocerca ?? [];
 
     // Debug: Log datos recibidos
     React.useEffect(() => {
@@ -550,8 +532,7 @@ export const RouteMap: React.FC<RouteMapProps> = memo(({
 
                         {/* Eventos de geocerca (ENTER/EXIT) si existen */}
                         {geofenceEvents.map((evt, idx) => {
-                            const eventWithAnchor = evt as any;
-                            const anchorIdx = eventWithAnchor.anchorIdx ?? findTimelineIdx(evt.timestamp);
+                            const anchorIdx = evt.anchorIdx ?? findTimelineIdx(evt.timestamp);
                             return (
                                 <CircleMarker
                                     key={`gfe-${idx}`}

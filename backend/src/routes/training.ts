@@ -58,6 +58,8 @@ router.post('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING')
 router.put('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateRoute);
 router.delete('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.deleteRoute);
 router.get('/admin/users', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getUsers);
+router.post('/admin/users', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createUser);
+router.put('/admin/users/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateUser);
 router.put('/admin/users/:id/vehicle', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateUserVehicle);
 router.get('/admin/rfid', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getRfid);
 router.post('/admin/rfid', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createRfid);

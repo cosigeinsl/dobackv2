@@ -24,6 +24,38 @@ import { useGeocoding } from '../hooks/useGeocoding';
 import { logger } from '../utils/logger';
 import StabilityEventDetailModal from './StabilityEventDetailModal';
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+/** Velocidad desde payload anidado (estabilidad / CAN). */
+function readSpeedFromDetails(details: Record<string, unknown>): number | null {
+    if ('velocity' in details && details.velocity !== undefined && details.velocity !== null) {
+        const n = Number(details.velocity);
+        if (Number.isFinite(n)) return n;
+    }
+    const can = details.can;
+    if (isRecord(can) && can.vehicleSpeed !== undefined && can.vehicleSpeed !== null) {
+        const n = Number(can.vehicleSpeed);
+        if (Number.isFinite(n)) return n;
+    }
+    return null;
+}
+
+/** Índice de estabilidad desde payload anidado. */
+function readSiFromDetails(details: Record<string, unknown>): number | null {
+    if ('si' in details && details.si !== undefined && details.si !== null) {
+        const n = Number(details.si);
+        if (Number.isFinite(n)) return n;
+    }
+    const valores = details.valores;
+    if (isRecord(valores) && valores.si !== undefined && valores.si !== null) {
+        const n = Number(valores.si);
+        if (Number.isFinite(n)) return n;
+    }
+    return null;
+}
+
 interface EventDetail {
     id: string;
     type: string;
@@ -33,7 +65,10 @@ interface EventDetail {
     lng: number;
     vehicleName?: string;
     vehicleId?: string;
-    details?: any;
+    /** Payload API / estabilidad (estructura variable). */
+    details?: Record<string, unknown>;
+    /** UI: eventos agrupados en mapa (metadato temporal). */
+    _groupedCount?: number;
     speed?: number;
     speedLimit?: number;
     speedExcess?: number;
@@ -168,15 +203,11 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
             speed = Number(event.speed);
         }
 
-        // 2. Desde details.velocity (eventos de estabilidad)
-        if ((speed === null || speed === 0) && event.details) {
-            const details = event.details as any;
-            if (details.velocity !== undefined && details.velocity !== null) {
-                speed = Number(details.velocity);
-            }
-            // También verificar si está en details.can.vehicleSpeed
-            if ((speed === null || speed === 0) && details.can?.vehicleSpeed !== undefined && details.can?.vehicleSpeed !== null) {
-                speed = Number(details.can.vehicleSpeed);
+        // 2. Desde details.velocity (eventos de estabilidad) / CAN
+        if ((speed === null || speed === 0) && event.details && isRecord(event.details)) {
+            const fromDetails = readSpeedFromDetails(event.details);
+            if (fromDetails !== null) {
+                speed = fromDetails;
             }
         }
 
@@ -351,9 +382,9 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                     {getEventTypeText(event.type)}
                                                                 </Typography>
                                                                 {/* ✅ Mostrar información de eventos agrupados temporalmente */}
-                                                                {(event as any)._groupedCount && (event as any)._groupedCount > 1 && (
+                                                                {event._groupedCount != null && event._groupedCount > 1 && (
                                                                     <Chip
-                                                                        label={`${(event as any)._groupedCount} eventos agrupados`}
+                                                                        label={`${event._groupedCount} eventos agrupados`}
                                                                         size="small"
                                                                         color="info"
                                                                         variant="filled"
@@ -396,13 +427,8 @@ const EventDetailsModal: React.FC<EventDetailsModalProps> = ({
                                                                 let si: number | null = null;
                                                                 if (event.si !== undefined && event.si !== null) {
                                                                     si = Number(event.si);
-                                                                } else if (event.details) {
-                                                                    const details = event.details as any;
-                                                                    if (details.si !== undefined && details.si !== null) {
-                                                                        si = Number(details.si);
-                                                                    } else if (details.valores?.si !== undefined && details.valores?.si !== null) {
-                                                                        si = Number(details.valores.si);
-                                                                    }
+                                                                } else if (event.details && isRecord(event.details)) {
+                                                                    si = readSiFromDetails(event.details);
                                                                 }
 
                                                                 // ✅ SI está en formato 0-1, multiplicar por 100 para mostrar como porcentaje

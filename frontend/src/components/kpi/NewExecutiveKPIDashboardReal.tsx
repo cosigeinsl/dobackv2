@@ -14,6 +14,34 @@ import { useRealKPICalculation } from '../../hooks/useRealKPICalculation';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
 import { logger } from '../../utils/logger';
 
+/** Fila genérica devuelta por APIs de listas (eventos, heatmap, etc.) */
+type DashboardJsonRow = Record<string, unknown>;
+
+/** Sesión telemetría / KPI con formas variables según endpoint */
+interface TelemetrySessionRow {
+    summary?: {
+        km?: number;
+        clave2?: number;
+        events?: number;
+        severity?: { leve?: number; moderada?: number; grave?: number };
+    };
+    startedAt?: string;
+    endedAt?: string;
+    clave2Minutes?: unknown;
+    eventsCount?: unknown;
+    totalEvents?: unknown;
+    severity?: { leve?: number; moderada?: number; grave?: number };
+}
+
+function toFiniteNumber(value: unknown): number {
+    if (typeof value === 'number' && Number.isFinite(value)) return value;
+    if (typeof value === 'string' && value.trim() !== '') {
+        const n = Number(value);
+        if (Number.isFinite(n)) return n;
+    }
+    return 0;
+}
+
 // Tipos para datos reales de PostgreSQL
 interface DashboardData {
     hoursDriving: string;
@@ -26,10 +54,10 @@ interface DashboardData {
     speeding: { on: { count: number; duration: string }; off: { count: number; duration: string } };
     clave: { "2": string; "5": string };
     activacionesClave2: number;
-    events: any[];
-    sessions: any[];
-    speedEvents: any[];
-    heatmapData: any[];
+    events: DashboardJsonRow[];
+    sessions: TelemetrySessionRow[];
+    speedEvents: DashboardJsonRow[];
+    heatmapData: DashboardJsonRow[];
 }
 
 interface DashboardFilters {
@@ -117,7 +145,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     const [_selectedEventDetails, _setSelectedEventDetails] = useState<{
         type: 'incident' | 'speeding' | 'session';
         title: string;
-        data: any[];
+        data: DashboardJsonRow[];
         description: string;
     } | null>(null);
 
@@ -172,7 +200,9 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                     speeding: dashboardData.data.speeding,
                     clave: dashboardData.data.clave,
                     activacionesClave2: dashboardData.data.activacionesClave2 || 0,
-                    sessions: dashboardData.data.sessions || [],
+                    sessions: (Array.isArray(dashboardData.data.sessions)
+                        ? dashboardData.data.sessions
+                        : []) as TelemetrySessionRow[],
                     events: [],
                     speedEvents: [],
                     heatmapData: []
@@ -211,7 +241,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
     }, [filters]);
 
     // Función para calcular KPIs reales desde datos de PostgreSQL
-    const _calculateRealKPIs = (sessions: any[]) => {
+    const _calculateRealKPIs = (sessions: TelemetrySessionRow[]) => {
         logger.info('🧮 Calculando KPIs reales desde sesiones', { count: sessions.length });
 
         let totalKm = 0;
@@ -220,7 +250,7 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         let activacionesClave2 = 0;
         const incidents = { total: 0, leve: 0, moderada: 0, grave: 0 };
 
-        sessions.forEach(session => {
+        sessions.forEach((session) => {
             // Sumar kilómetros reales
             if (session.summary?.km) {
                 totalKm += session.summary.km;
@@ -235,16 +265,18 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
             }
 
             // Contar activaciones de clave 2 desde datos reales de sesión
-            const clave2 = (session as any).clave2Minutes ?? (session as any).summary?.clave2 ?? 0;
-            activacionesClave2 += typeof clave2 === 'number' ? Math.max(0, Math.floor(clave2 / 60)) : 0;
+            const clave2 = toFiniteNumber(session.clave2Minutes) || toFiniteNumber(session.summary?.clave2);
+            activacionesClave2 += Math.max(0, Math.floor(clave2 / 60));
 
             // Contar incidentes desde datos reales de sesión
-            const ev = (session as any).eventsCount ?? (session as any).summary?.events ?? (session as any).totalEvents ?? 0;
-            const sev = (session as any).severity ?? (session as any).summary?.severity ?? {};
-            if (typeof ev === 'number') incidents.total += ev;
-            if (sev && typeof sev.leve === 'number') incidents.leve += sev.leve;
-            if (sev && typeof sev.moderada === 'number') incidents.moderada += sev.moderada;
-            if (sev && typeof sev.grave === 'number') incidents.grave += sev.grave;
+            const ev = toFiniteNumber(session.eventsCount)
+                || toFiniteNumber(session.summary?.events)
+                || toFiniteNumber(session.totalEvents);
+            const sev = session.severity ?? session.summary?.severity ?? {};
+            if (ev > 0) incidents.total += ev;
+            if (typeof sev.leve === 'number') incidents.leve += sev.leve;
+            if (typeof sev.moderada === 'number') incidents.moderada += sev.moderada;
+            if (typeof sev.grave === 'number') incidents.grave += sev.grave;
         });
 
         // Convertir minutos a horas:minutos
@@ -252,8 +284,14 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         const minutes = Math.floor(totalMinutes % 60);
         const hoursDriving = `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}`;
 
-        // Porcentaje de rotativo desde datos reales (tiempo rotativo / tiempo total) o 0
-        const rotativoMinutes = (realKPIs as any)?.rotativoMinutes ?? 0;
+        // Porcentaje de rotativo: campo opcional si el backend lo añade al payload de KPIs
+        const rotativoMinutes =
+            realKPIs != null
+            && typeof realKPIs === 'object'
+            && 'rotativoMinutes' in realKPIs
+            && typeof (realKPIs as { rotativoMinutes?: unknown }).rotativoMinutes === 'number'
+                ? (realKPIs as { rotativoMinutes: number }).rotativoMinutes
+                : 0;
         const rotativoPct = totalMinutes > 0 && typeof rotativoMinutes === 'number'
             ? Math.round((rotativoMinutes / totalMinutes) * 1000) / 10
             : 0;

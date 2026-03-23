@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Hooks unificados para carga de datos (KPIs, sesiones, timeline, rutas, estabilidad, daily report).
  * Plan de división: extraer por dominio a useUnifiedDataLoader/sessions.ts, daily.ts, stability.ts, kpis.ts

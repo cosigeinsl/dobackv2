@@ -19,8 +19,8 @@
 - ✅ **Frontend SIEMPRE en puerto 5174** - no cambiar nunca
 
 ### **Reglas de Código:**
-- ✅ **Un archivo por turno** - nunca múltiples archivos simultáneamente
-- ✅ **Un diff agrupado** - todas las modificaciones en un bloque
+- ✅ **Varios archivos por turno permitidos** cuando comparten el mismo objetivo (p. ej. un refactor o tipado Rama B); preferir **PRs atómicos** al integrar
+- ✅ **Diff claro por archivo** - cambios agrupados y revisables; formato `// ... existing code ...` donde ayude
 - ✅ **Formato obligatorio:**
   ```typescript
   // ... existing code ...

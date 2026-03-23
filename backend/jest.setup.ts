@@ -1,7 +1,8 @@
 import { createMockPrisma } from './src/test/utils';
 
 // ✅ FASE -1: Configurar variables de entorno para tests con credenciales correctas
-process.env.DATABASE_URL = 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public';
+// Usar TEST_DATABASE_URL si existe (p. ej. CI usa dobacksoft_test con migraciones aplicadas)
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public';
 process.env.JWT_SECRET = 'test-secret-key';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.PORT = '3001';
@@ -27,6 +28,7 @@ process.env.WS_PORT = '3002';
 process.env.CORS_ORIGIN = 'http://localhost:3000';
 process.env.RATE_LIMIT_WINDOW_MS = '900000';
 process.env.RATE_LIMIT_MAX_REQUESTS = '100';
+process.env.TRAINING_DEV_LOGIN = 'true';  // Para tests de integración que usan dev-login
 
 // ✅ Mock del logger para evitar problemas en tests
 jest.mock('./src/utils/logger', () => {

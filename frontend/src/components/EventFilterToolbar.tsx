@@ -13,14 +13,45 @@ import Typography from '@mui/material/Typography';
 import React from 'react';
 import { t } from "../i18n";
 
+const SPEED_FILTER_VALUES = ['all', '40', '60', '80', '100', '120', '140'] as const;
+type SpeedFilterValue = (typeof SPEED_FILTER_VALUES)[number];
+
+const RPM_FILTER_VALUES = ['all', '1500', '2000', '2500'] as const;
+type RpmFilterValue = (typeof RPM_FILTER_VALUES)[number];
+
+function isSpeedFilterValue(s: string): s is SpeedFilterValue {
+    return (SPEED_FILTER_VALUES as readonly string[]).includes(s);
+}
+
+function isRpmFilterValue(s: string): s is RpmFilterValue {
+    return (RPM_FILTER_VALUES as readonly string[]).includes(s);
+}
+
+function parseSpeedSelectValue(raw: unknown): SpeedFilterValue {
+    if (typeof raw !== 'string' || !isSpeedFilterValue(raw)) return 'all';
+    return raw;
+}
+
+function parseRpmSelectValue(raw: unknown): RpmFilterValue {
+    if (typeof raw !== 'string' || !isRpmFilterValue(raw)) return 'all';
+    return raw;
+}
+
+function parseMultiSelectStringArray(raw: unknown): string[] {
+    if (Array.isArray(raw) && raw.every((x): x is string => typeof x === 'string')) {
+        return raw;
+    }
+    return [];
+}
+
 interface EventFilterToolbarProps {
     maxSpeed?: number;
-    speedFilter: 'all' | '40' | '60' | '80' | '100' | '120' | '140';
-    onSpeedFilterChange: (v: 'all' | '40' | '60' | '80' | '100' | '120' | '140') => void;
+    speedFilter: SpeedFilterValue;
+    onSpeedFilterChange: (v: SpeedFilterValue) => void;
     rotativoOnly: boolean;
     onRotativoToggle: (v: boolean) => void;
-    rpmFilter: 'all' | '1500' | '2000' | '2500';
-    onRpmFilterChange: (v: 'all' | '1500' | '2000' | '2500') => void;
+    rpmFilter: RpmFilterValue;
+    onRpmFilterChange: (v: RpmFilterValue) => void;
     eventTypes: string[];
     selectedTypes: string[];
     onTypesChange: (types: string[]) => void;
@@ -50,7 +81,7 @@ const EventFilterToolbar: React.FC<EventFilterToolbarProps> = ({
                 <Select
                     label="Velocidad"
                     value={speedFilter}
-                    onChange={(e) => onSpeedFilterChange(e.target.value as any)}
+                    onChange={(e) => onSpeedFilterChange(parseSpeedSelectValue(e.target.value))}
                 >
                     <MenuItem value="all">{t('todos')}</MenuItem>
                     {[40, 60, 80, 100, 120, 140].map((v) => (
@@ -62,7 +93,7 @@ const EventFilterToolbar: React.FC<EventFilterToolbarProps> = ({
             {/* RPM */}
             <FormControl size="small" sx={{ minWidth: 90 }}>
                 <InputLabel>RPM</InputLabel>
-                <Select label="RPM" value={rpmFilter} onChange={(e) => onRpmFilterChange(e.target.value as any)}>
+                <Select label="RPM" value={rpmFilter} onChange={(e) => onRpmFilterChange(parseRpmSelectValue(e.target.value))}>
                     <MenuItem value="all">Todas</MenuItem>
                     {[1500, 2000, 2500].map((v) => (
                         <MenuItem key={v} value={String(v)}>&gt; {v}</MenuItem>
@@ -84,8 +115,8 @@ const EventFilterToolbar: React.FC<EventFilterToolbarProps> = ({
                 <Select
                     multiple
                     value={selectedTypes}
-                    onChange={(e) => onTypesChange(e.target.value as string[])}
-                    renderValue={(sel) => (sel as string[]).map((s) => t(s)).join(', ')}
+                    onChange={(e) => onTypesChange(parseMultiSelectStringArray(e.target.value))}
+                    renderValue={(sel) => parseMultiSelectStringArray(sel).map((s) => t(s)).join(', ')}
                 >
                     {eventTypes.map((tipo) => (
                         <MenuItem key={tipo} value={tipo}>

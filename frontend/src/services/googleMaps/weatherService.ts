@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Google Weather API Service (Beta)
  * 

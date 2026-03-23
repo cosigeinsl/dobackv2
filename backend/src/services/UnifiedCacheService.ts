@@ -108,7 +108,7 @@ export class UnifiedCacheService {
     private memoryCache = new Map<string, MemoryCacheEntry<any>>();
     private stats = new Map<string, { hits: number; misses: number }>();
     private configs: Map<string, CacheConfig> = new Map();
-    private cleanupInterval: NodeJS.Timeout;
+    private cleanupInterval: NodeJS.Timeout | undefined;
 
     constructor() {
         // Inicializar configs por defecto
@@ -117,16 +117,17 @@ export class UnifiedCacheService {
             this.stats.set(namespace, { hits: 0, misses: 0 });
         }
 
-        // Limpiar caché expirado cada minuto
-        this.cleanupInterval = setInterval(() => {
-            this.cleanupMemory();
-        }, 60 * 1000);
-
-        logger.info('✅ UnifiedCacheService inicializado', {
-            namespaces: Array.from(this.configs.keys()),
-            memoryNamespaces: this.getMemoryNamespaces().length,
-            databaseNamespaces: this.getDatabaseNamespaces().length
-        });
+        // Limpiar caché expirado cada minuto (omitir en test para evitar open handles)
+        if (process.env.NODE_ENV !== 'test') {
+            this.cleanupInterval = setInterval(() => {
+                this.cleanupMemory();
+            }, 60 * 1000);
+            logger.info('✅ UnifiedCacheService inicializado', {
+                namespaces: Array.from(this.configs.keys()),
+                memoryNamespaces: this.getMemoryNamespaces().length,
+                databaseNamespaces: this.getDatabaseNamespaces().length
+            });
+        }
     }
 
     /**

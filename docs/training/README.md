@@ -58,6 +58,24 @@ Módulo de formación para bomberos/opositores integrado en DobackSoft. Permite 
    - Con `TRAINING_DEV_LOGIN=true`: botón "Modo pruebas" → identifier `167` o `102`
    - RFID: UID `dummy-rfid-167` o `dummy-rfid-102`
 
+## Tests
+
+```bash
+cd backend && npm run test:training
+```
+
+**Si falla con "columna existe no existe":** La BD puede estar desincronizada. Ejecutar migraciones y regenerar:
+
+```bash
+DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft_test npx prisma migrate deploy --schema=../prisma/schema.prisma
+npx prisma generate --schema=../prisma/schema.prisma
+npm run test:training
+```
+
+Diagnóstico: `npx ts-node scripts/diagnose-training-existe.ts`
+
+---
+
 ## Restricciones críticas
 
 - No hardcodear URLs → `frontend/src/config/api.ts`

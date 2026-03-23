@@ -1,18 +1,19 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
-import { HeatmapPoint, getHeatmapData } from '../../api/kpi';
+import { HeatmapPoint, KpiMapQueryParams, getHeatmapData } from '../../api/kpi';
 
 const mapCenter: [number, number] = [40.4168, -3.7038];
 
 export function HeatmapView() {
     const [points, setPoints] = useState<HeatmapPoint[]>([]);
+    const [preset, setPreset] = useState<KpiMapQueryParams['timePreset']>('week');
 
     useEffect(() => {
-        getHeatmapData()
+        getHeatmapData({ timePreset: preset })
             .then(setPoints)
             .catch((error) => toast.error(error instanceof Error ? error.message : 'Error cargando mapa'));
-    }, []);
+    }, [preset]);
 
     return (
         <div className="h-[600px] w-full overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -22,7 +23,7 @@ export function HeatmapView() {
                     <CircleMarker
                         key={index}
                         center={[point.lat, point.lng]}
-                        radius={6 + (point.severity ?? 0) * 2}
+                        radius={6 + (point.severity ?? 0) * 14}
                         pathOptions={{ color: severityToColor(point.severity) }}
                     >
                         <Tooltip>
@@ -39,9 +40,10 @@ export function HeatmapView() {
     );
 }
 
+/** Backend envía severity en [0, 1] según velocidad. */
 const severityToColor = (severity = 0) => {
-    if (severity >= 2) return '#ef4444';
-    if (severity >= 1) return '#f97316';
+    if (severity >= 0.66) return '#ef4444';
+    if (severity >= 0.33) return '#f97316';
     return '#22c55e';
 };
 

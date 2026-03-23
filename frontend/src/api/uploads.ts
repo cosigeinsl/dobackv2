@@ -1,3 +1,4 @@
+import { UPLOADS_API_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import {
     FilePattern,
@@ -18,7 +19,7 @@ export class UploadsAPI {
     static async getBatches(params: UploadBatchParams = {}): Promise<UploadBatchDTO[]> {
         try {
             const response = await apiService.get<UploadApiResponse<UploadBatchDTO[]>>(
-                '/api/uploads/batches',
+                UPLOADS_API_ENDPOINTS.BATCHES,
                 { params }
             );
 
@@ -37,7 +38,7 @@ export class UploadsAPI {
     static async getBatch(batchId: string): Promise<UploadBatchDTO> {
         try {
             const response = await apiService.get<UploadApiResponse<UploadBatchDTO>>(
-                `/api/uploads/batches/${batchId}`
+                UPLOADS_API_ENDPOINTS.BATCH(batchId)
             );
 
             if (!response.data.success) {
@@ -59,7 +60,7 @@ export class UploadsAPI {
     static async createBatch(config: UploadConfig): Promise<UploadBatchDTO> {
         try {
             const response = await apiService.post<UploadApiResponse<UploadBatchDTO>>(
-                '/api/uploads/batches',
+                UPLOADS_API_ENDPOINTS.BATCHES,
                 config
             );
 
@@ -82,7 +83,7 @@ export class UploadsAPI {
     static async startBatch(batchId: string): Promise<void> {
         try {
             const response = await apiService.post<UploadApiResponse<void>>(
-                `/api/uploads/batches/${batchId}/start`
+                UPLOADS_API_ENDPOINTS.BATCH_START(batchId)
             );
 
             if (!response.data.success) {
@@ -98,7 +99,7 @@ export class UploadsAPI {
     static async cancelBatch(batchId: string): Promise<void> {
         try {
             const response = await apiService.post<UploadApiResponse<void>>(
-                `/api/uploads/batches/${batchId}/cancel`
+                UPLOADS_API_ENDPOINTS.BATCH_CANCEL(batchId)
             );
 
             if (!response.data.success) {
@@ -114,7 +115,7 @@ export class UploadsAPI {
     static async retryFile(batchId: string, fileId: string): Promise<void> {
         try {
             const response = await apiService.post<UploadApiResponse<void>>(
-                `/api/uploads/batches/${batchId}/files/${fileId}/retry`
+                UPLOADS_API_ENDPOINTS.BATCH_FILE_RETRY(batchId, fileId)
             );
 
             if (!response.data.success) {
@@ -130,7 +131,7 @@ export class UploadsAPI {
     static async discardFile(batchId: string, fileId: string): Promise<void> {
         try {
             const response = await apiService.post<UploadApiResponse<void>>(
-                `/api/uploads/batches/${batchId}/files/${fileId}/discard`
+                UPLOADS_API_ENDPOINTS.BATCH_FILE_DISCARD(batchId, fileId)
             );
 
             if (!response.data.success) {
@@ -146,7 +147,7 @@ export class UploadsAPI {
     static async getBatchProgress(batchId: string): Promise<UploadProgress> {
         try {
             const response = await apiService.get<UploadApiResponse<UploadProgress>>(
-                `/api/uploads/batches/${batchId}/progress`
+                UPLOADS_API_ENDPOINTS.BATCH_PROGRESS(batchId)
             );
 
             if (!response.data.success) {
@@ -168,7 +169,7 @@ export class UploadsAPI {
     static async getUploadStats(filters: UploadFilters = {}): Promise<UploadStats> {
         try {
             const response = await apiService.get<UploadApiResponse<UploadStats>>(
-                '/api/uploads/stats',
+                UPLOADS_API_ENDPOINTS.STATS,
                 { params: filters }
             );
 
@@ -191,7 +192,7 @@ export class UploadsAPI {
     static async getUploadSettings(): Promise<UploadSettings> {
         try {
             const response = await apiService.get<UploadApiResponse<UploadSettings>>(
-                '/api/uploads/settings'
+                UPLOADS_API_ENDPOINTS.SETTINGS
             );
 
             if (!response.data.success) {
@@ -213,7 +214,7 @@ export class UploadsAPI {
     static async updateUploadSettings(settings: UploadSettings): Promise<UploadSettings> {
         try {
             const response = await apiService.put<UploadApiResponse<UploadSettings>>(
-                '/api/uploads/settings',
+                UPLOADS_API_ENDPOINTS.SETTINGS,
                 settings
             );
 
@@ -236,7 +237,7 @@ export class UploadsAPI {
     static async getFilePatterns(): Promise<FilePattern[]> {
         try {
             const response = await apiService.get<UploadApiResponse<FilePattern[]>>(
-                '/api/uploads/patterns'
+                UPLOADS_API_ENDPOINTS.PATTERNS
             );
 
             if (!response.data.success) {
@@ -254,7 +255,7 @@ export class UploadsAPI {
     static async createFilePattern(pattern: Partial<FilePattern>): Promise<FilePattern> {
         try {
             const response = await apiService.post<UploadApiResponse<FilePattern>>(
-                '/api/uploads/patterns',
+                UPLOADS_API_ENDPOINTS.PATTERNS,
                 pattern
             );
 
@@ -277,7 +278,7 @@ export class UploadsAPI {
     static async updateFilePattern(patternId: string, pattern: Partial<FilePattern>): Promise<FilePattern> {
         try {
             const response = await apiService.put<UploadApiResponse<FilePattern>>(
-                `/api/uploads/patterns/${patternId}`,
+                UPLOADS_API_ENDPOINTS.PATTERN(patternId),
                 pattern
             );
 
@@ -300,7 +301,7 @@ export class UploadsAPI {
     static async deleteFilePattern(patternId: string): Promise<void> {
         try {
             const response = await apiService.delete<UploadApiResponse<void>>(
-                `/api/uploads/patterns/${patternId}`
+                UPLOADS_API_ENDPOINTS.PATTERN(patternId)
             );
 
             if (!response.data.success) {
@@ -316,7 +317,7 @@ export class UploadsAPI {
     static async getVehicleCreationAssistant(filename: string, content?: string | Record<string, unknown>): Promise<VehicleCreationAssistant> {
         try {
             const response = await apiService.post<UploadApiResponse<VehicleCreationAssistant>>(
-                '/api/uploads/vehicle-assistant',
+                UPLOADS_API_ENDPOINTS.VEHICLE_ASSISTANT,
                 { filename, content }
             );
 
@@ -339,7 +340,7 @@ export class UploadsAPI {
     static async createVehicleFromAssistant(assistant: VehicleCreationAssistant): Promise<{ id: string; [key: string]: unknown }> {
         try {
             const response = await apiService.post<UploadApiResponse<{ id: string; [key: string]: unknown }>>(
-                '/api/uploads/vehicle-assistant/create',
+                UPLOADS_API_ENDPOINTS.VEHICLE_ASSISTANT_CREATE,
                 assistant
             );
 
@@ -362,7 +363,7 @@ export class UploadsAPI {
     static async testFTPConnection(config: Record<string, unknown>): Promise<{ success: boolean; message: string }> {
         try {
             const response = await apiService.post<UploadApiResponse<{ success: boolean; message: string }>>(
-                '/api/uploads/test-ftp',
+                UPLOADS_API_ENDPOINTS.TEST_FTP,
                 config
             );
 
@@ -385,7 +386,7 @@ export class UploadsAPI {
     static async scanLocalDirectory(directory: string): Promise<{ path: string; name: string; size?: number }[]> {
         try {
             const response = await apiService.post<UploadApiResponse<{ path: string; name: string; size?: number }[]>>(
-                '/api/uploads/scan-local',
+                UPLOADS_API_ENDPOINTS.SCAN_LOCAL,
                 { directory }
             );
 

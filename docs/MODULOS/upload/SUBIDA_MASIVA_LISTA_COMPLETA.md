@@ -31,7 +31,7 @@ Se ha verificado y ajustado tanto el **frontend** como el **backend** para traba
 
 // ✅ FUNCIÓN DE PROCESAMIENTO (Línea 274-310)
 const handleAutoProcess = async () => {
-    const response = await apiService.post('/api/upload/process-all-cmadrid', {}, {
+    const response = await apiService.post('/api/admin/process-all-cmadrid', {}, {
         timeout: 300000 // 5 minutos
     });
     
@@ -202,7 +202,7 @@ Por Archivo:
 ┌─────────────────────────────────────────────────────────────┐
 │ 2. FRONTEND                                                 │
 │    - Muestra barra de progreso                              │
-│    - POST /api/upload/process-all-cmadrid                   │
+│    - POST /api/admin/process-all-cmadrid                   │
 │    - Timeout: 5 minutos                                     │
 └─────────────────────────────────────────────────────────────┘
                             ↓
@@ -369,7 +369,7 @@ WHERE v."vehicleIdentifier" = 'DOBACK024'
 
 ### Backend:
 - ✅ `backend/src/routes/upload.ts`
-  - Endpoint `/api/upload/process-all-cmadrid`
+  - Endpoint `/api/admin/process-all-cmadrid`
   - Agrupación por vehículo y fecha
   - Uso de UnifiedFileProcessor
   - Conversión a formato frontend
@@ -392,7 +392,7 @@ WHERE v."vehicleIdentifier" = 'DOBACK024'
 
 2. **Verificar endpoint manualmente:**
    ```bash
-   curl -X POST http://localhost:9998/api/upload/process-all-cmadrid \
+   curl -X POST http://localhost:9998/api/admin/process-all-cmadrid \
      -H "Content-Type: application/json"
    ```
 

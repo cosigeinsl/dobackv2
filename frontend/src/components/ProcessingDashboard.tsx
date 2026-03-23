@@ -43,6 +43,7 @@ import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { api } from '../services/api';
 import { logger } from '../utils/logger';
+import type { MuiChipColor } from '@/utils/muiChipColor';
 
 interface ProcessingStats {
     totalFiles: number;
@@ -189,7 +190,7 @@ const ProcessingDashboard: React.FC = () => {
         }
     };
 
-    const getStatusColor = (status: string) => {
+    const getStatusColor = (status: string): MuiChipColor => {
         switch (status) {
             case 'completed': return 'success';
             case 'processing': return 'warning';
@@ -491,7 +492,7 @@ const ProcessingDashboard: React.FC = () => {
                                                     <TableCell>
                                                         <Chip
                                                             label={session.status}
-                                                            color={getStatusColor(session.status) as any}
+                                                            color={getStatusColor(session.status)}
                                                             size="small"
                                                         />
                                                     </TableCell>

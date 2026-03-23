@@ -26,6 +26,13 @@ export const studentIdParamSchema = z.object({
     params: z.object({ id: uuidSchema }),
 });
 
+export const generateSessionPDFSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        format: z.enum(['pdf', 'word']).optional().default('pdf'),
+    }).optional(),
+});
+
 export const invalidateSessionSchema = z.object({
     params: z.object({ id: uuidSchema }),
     body: z.object({
@@ -119,6 +126,25 @@ export const updateUserVehicleSchema = z.object({
     params: z.object({ id: uuidSchema }),
     body: z.object({
         vehicleId: z.string().uuid().optional().nullable(),
+    }),
+});
+
+export const createTrainingUserSchema = z.object({
+    body: z.object({
+        identifier: z.string().min(1, 'identifier requerido').trim(),
+        displayName: z.string().min(1, 'displayName requerido').trim(),
+        role: z.enum(['ALUMNO', 'INSTRUCTOR', 'ADMIN_TRAINING'], { errorMap: () => ({ message: 'role debe ser ALUMNO, INSTRUCTOR o ADMIN_TRAINING' }) }),
+        defaultVehicleId: z.string().uuid().optional().nullable(),
+    }),
+});
+
+export const updateTrainingUserSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        displayName: z.string().min(1).trim().optional(),
+        role: z.enum(['ALUMNO', 'INSTRUCTOR', 'ADMIN_TRAINING']).optional(),
+        active: z.boolean().optional(),
+        defaultVehicleId: z.string().uuid().optional().nullable(),
     }),
 });
 

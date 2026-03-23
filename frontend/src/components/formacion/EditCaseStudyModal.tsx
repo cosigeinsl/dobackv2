@@ -29,6 +29,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { isAxiosError } from 'axios';
 import React, { useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -64,6 +65,12 @@ export interface CaseStudyForEdit {
     sessionDate?: string;
 }
 
+type CaseStudyType = CaseStudyForEdit['type'];
+
+function isCaseStudyType(v: string): v is CaseStudyType {
+    return v === 'buena-practica' || v === 'error-comun' || v === 'caso-critico';
+}
+
 interface EditCaseStudyModalProps {
     open: boolean;
     onClose: () => void;
@@ -79,7 +86,7 @@ export const EditCaseStudyModal: React.FC<EditCaseStudyModalProps> = ({
 }) => {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
-    const [type, setType] = useState<'buena-practica' | 'error-comun' | 'caso-critico'>('buena-practica');
+    const [type, setType] = useState<CaseStudyType>('buena-practica');
     const [tags, setTags] = useState<string[]>([]);
     const [score, setScore] = useState<number>(75);
     const [saving, setSaving] = useState(false);
@@ -123,9 +130,14 @@ export const EditCaseStudyModal: React.FC<EditCaseStudyModalProps> = ({
             } else {
                 throw new Error(response.error || 'Error desconocido');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error actualizando caso:', err);
-            const errorMessage = err.response?.data?.error || err.response?.data?.details || err.message || 'Error al actualizar el caso';
+            let errorMessage = err instanceof Error ? err.message : 'Error al actualizar el caso';
+            if (isAxiosError(err)) {
+                const d = err.response?.data as { error?: string; details?: string } | undefined;
+                if (d?.error) errorMessage = d.error;
+                else if (d?.details) errorMessage = d.details;
+            }
             setError(errorMessage);
         } finally {
             setSaving(false);
@@ -256,7 +268,14 @@ export const EditCaseStudyModal: React.FC<EditCaseStudyModalProps> = ({
                     }}
                 >
                     <InputLabel>Tipo de caso *</InputLabel>
-                    <Select value={type} onChange={(e) => setType(e.target.value as any)} label="Tipo de caso *">
+                    <Select
+                        value={type}
+                        onChange={(e) => {
+                            const v = e.target.value;
+                            if (isCaseStudyType(v)) setType(v);
+                        }}
+                        label="Tipo de caso *"
+                    >
                         {typeOptions.map((option) => (
                             <MenuItem key={option.value} value={option.value}>
                                 <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

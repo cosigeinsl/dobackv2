@@ -99,6 +99,14 @@ const getSpeedColor = (speed: number, speedLimit: number): string => {
 };
 
 // Función para obtener color basado en severidad
+function isHeatmapEventTypeFilter(v: string): v is 'all' | 'speed' | 'critical' | 'warning' | 'normal' {
+    return v === 'all' || v === 'speed' || v === 'critical' || v === 'warning' || v === 'normal';
+}
+
+function isHeatmapRotativoFilter(v: string): v is 'all' | 'with' | 'without' {
+    return v === 'all' || v === 'with' || v === 'without';
+}
+
 const getSeverityColor = (severity: string): string => {
     switch (severity) {
         case 'critical': return '#d32f2f';
@@ -173,10 +181,9 @@ export const EnhancedHeatmapMap: React.FC<EnhancedHeatmapMapProps> = ({
         const clusters: Array<{ lat: number; lng: number; intensity: number; count: number; points: HeatmapPoint[] }> = [];
         const clusterRadius = 0.005; // Radio del cluster en grados
 
-        // Asegurar que filteredPoints sea un array
-        const pointsArray = Array.isArray(filteredPoints) ? filteredPoints : (Array.isArray((filteredPoints as any)?.points) ? (filteredPoints as any).points : []);
+        const pointsArray: HeatmapPoint[] = filteredPoints;
 
-        pointsArray.forEach((point: any) => {
+        pointsArray.forEach((point) => {
             let addedToCluster = false;
 
             // Buscar cluster existente cercano
@@ -340,7 +347,10 @@ export const EnhancedHeatmapMap: React.FC<EnhancedHeatmapMapProps> = ({
                             <InputLabel>Tipo de Evento</InputLabel>
                             <Select
                                 value={selectedType}
-                                onChange={(e) => setSelectedType(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (isHeatmapEventTypeFilter(v)) setSelectedType(v);
+                                }}
                                 label="Tipo de Evento"
                             >
                                 <MenuItem value="all">Todos los Eventos</MenuItem>
@@ -355,7 +365,10 @@ export const EnhancedHeatmapMap: React.FC<EnhancedHeatmapMapProps> = ({
                             <InputLabel>Rotativo</InputLabel>
                             <Select
                                 value={rotativoFilter}
-                                onChange={(e) => setRotativoFilter(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (isHeatmapRotativoFilter(v)) setRotativoFilter(v);
+                                }}
                                 label="Rotativo"
                             >
                                 <MenuItem value="all">Todos</MenuItem>

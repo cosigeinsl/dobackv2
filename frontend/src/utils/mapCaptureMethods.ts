@@ -2,6 +2,22 @@ import L from 'leaflet';
 import { logger } from './logger';
 import { staticMapService, RoutePoint, EventPoint } from '../services/staticMapService';
 
+function captureErrorMessage(error: unknown): string {
+    if (error instanceof Error) return error.message;
+    return String(error);
+}
+
+/** Filtro dom-to-image: excluye iframes y controles Leaflet */
+function domToImageFilterNode(node: Node): boolean {
+    if (node.nodeType !== Node.ELEMENT_NODE) return true;
+    const el = node as HTMLElement;
+    if (el.tagName === 'IFRAME') return false;
+    if (el.classList.contains('leaflet-control')) return false;
+    if (el.classList.contains('leaflet-popup')) return false;
+    if (el.classList.contains('leaflet-tooltip')) return false;
+    return true;
+}
+
 export interface CaptureOptions {
     width?: number;
     height?: number;
@@ -46,8 +62,8 @@ export async function captureMethod1_BackendStaticAPI(
         }
 
         throw new Error('Backend no retornó imagen');
-    } catch (error: any) {
-        logger.warn('❌ Método 1 falló: Backend Static API', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 1 falló: Backend Static API', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -120,14 +136,7 @@ export async function captureMethod2_DomToImage(
                     transformOrigin: 'top left',
                     overflow: 'hidden'
                 },
-                filter: (node: any) => {
-                    // Filtrar elementos problemáticos
-                    if (node.tagName === 'IFRAME') return false;
-                    if (node.classList?.contains('leaflet-control')) return false;
-                    if (node.classList?.contains('leaflet-popup')) return false;
-                    if (node.classList?.contains('leaflet-tooltip')) return false;
-                    return true;
-                },
+                filter: domToImageFilterNode,
                 bgcolor: '#ffffff' // Fondo blanco en lugar de gris
             });
         } catch (e) {
@@ -139,13 +148,7 @@ export async function captureMethod2_DomToImage(
                     width: mapWidth,
                     height: mapHeight,
                     bgcolor: '#ffffff',
-                    filter: (node: any) => {
-                        if (node.tagName === 'IFRAME') return false;
-                        if (node.classList?.contains('leaflet-control')) return false;
-                        if (node.classList?.contains('leaflet-popup')) return false;
-                        if (node.classList?.contains('leaflet-tooltip')) return false;
-                        return true;
-                    }
+                    filter: domToImageFilterNode
                 });
                 // Convertir SVG a PNG usando canvas
                 const img = new Image();
@@ -222,8 +225,8 @@ export async function captureMethod2_DomToImage(
         }
 
         throw new Error('dom-to-image no generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 2 falló: dom-to-image', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 2 falló: dom-to-image', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -361,8 +364,8 @@ export async function captureMethod3_TileBased(
             imageSize: canvas.toDataURL('image/png').length
         });
         return canvas.toDataURL('image/png');
-    } catch (error: any) {
-        logger.warn('❌ Método 3 falló: Tile-Based Capture', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 3 falló: Tile-Based Capture', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -401,9 +404,8 @@ export async function captureMethod4_SimplifiedPoints(
             logging: false,
             onclone: (clonedDoc) => {
                 // En el clon, convertir Polylines a CircleMarkers visualmente
-                const svgPaths = clonedDoc.querySelectorAll('svg.leaflet-zoom-animated path');
-                svgPaths.forEach((path: any) => {
-                    // Ocultar el path original
+                const svgPaths = clonedDoc.querySelectorAll<SVGPathElement>('svg.leaflet-zoom-animated path');
+                svgPaths.forEach((path) => {
                     path.style.display = 'none';
                 });
             }
@@ -418,8 +420,8 @@ export async function captureMethod4_SimplifiedPoints(
         }
 
         throw new Error('No se generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 4 falló: Simplified Points', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 4 falló: Simplified Points', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -483,8 +485,8 @@ export async function captureMethod5_BackendPuppeteer(
             };
             reader.readAsDataURL(response.data);
         });
-    } catch (error: any) {
-        logger.warn('❌ Método 5 falló: Backend Puppeteer', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 5 falló: Backend Puppeteer', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -541,8 +543,8 @@ export async function captureMethod6_Html2CanvasOptimized(
         }
 
         throw new Error('No se generó imagen válida');
-    } catch (error: any) {
-        logger.warn('❌ Método 5 falló: html2canvas Optimized', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.warn('❌ Método 5 falló: html2canvas Optimized', { error: captureErrorMessage(error) });
         return null;
     }
 }
@@ -631,8 +633,8 @@ export async function captureWithAllMethods(
         }
         
         throw new Error('dom-to-image no generó imagen válida');
-    } catch (error: any) {
-        logger.error('❌ Error capturando con dom-to-image', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.error('❌ Error capturando con dom-to-image', { error: captureErrorMessage(error) });
         return null;
     }
 }

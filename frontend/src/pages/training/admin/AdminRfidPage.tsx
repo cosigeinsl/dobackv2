@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -19,11 +18,13 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
 import AddIcon from '@mui/icons-material/Add';
 import BlockIcon from '@mui/icons-material/Block';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -44,29 +45,24 @@ interface TrainingUser {
 }
 
 export const AdminRfidPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
-    const navigate = useNavigate();
+    const { token } = useTrainingAuth();
     const [cards, setCards] = useState<RfidCard[]>([]);
     const [users, setUsers] = useState<TrainingUser[]>([]);
     const [loading, setLoading] = useState(true);
     const [dialogOpen, setDialogOpen] = useState(false);
     const [form, setForm] = useState({ uid: '', trainingUserId: '' });
     const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
+    const [revokeConfirm, setRevokeConfirm] = useState<string | null>(null);
+    const [fetchError, setFetchError] = useState(false);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
         setLoading(true);
+        setFetchError(false);
         try {
             const [rfidRes, usersRes] = await Promise.all([
-                fetch(TRAINING_ENDPOINTS.ADMIN_RFID, { headers: createTrainingAuthHeaders(token) }),
-                fetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token) }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_RFID, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (rfidRes.ok) {
                 const d = await rfidRes.json();
@@ -78,6 +74,7 @@ export const AdminRfidPage: React.FC = () => {
             }
         } catch {
             setCards([]);
+            setFetchError(true);
         } finally {
             setLoading(false);
         }
@@ -96,9 +93,10 @@ export const AdminRfidPage: React.FC = () => {
         if (!token || !form.uid.trim() || !form.trainingUserId) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_RFID, {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_RFID, {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({ uid: form.uid.trim(), trainingUserId: form.trainingUserId }),
             });
             const data = await res.json();
@@ -116,12 +114,13 @@ export const AdminRfidPage: React.FC = () => {
         }
     };
 
-    const handleRevoke = async (id: string) => {
-        if (!token || !confirm('¿Revocar esta tarjeta?')) return;
+    const handleRevoke = async () => {
+        if (!token || !revokeConfirm) return;
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_RFID_CARD(id), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_RFID_CARD(revokeConfirm), {
                 method: 'DELETE',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
             });
             if (res.ok) {
                 toast.success('Tarjeta revocada');
@@ -132,6 +131,8 @@ export const AdminRfidPage: React.FC = () => {
             }
         } catch {
             toast.error('Error de conexión');
+        } finally {
+            setRevokeConfirm(null);
         }
     };
 
@@ -150,7 +151,13 @@ export const AdminRfidPage: React.FC = () => {
             />
             {loading ? (
                 <Box className="training-body-full" sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">Cargando...</Typography>
+                    <CircularProgress sx={{ color: '#0d47a1' }} />
+                </Box>
+            ) : fetchError ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Alert severity="error" action={<Button size="small" onClick={fetchData} sx={{ minHeight: 36 }}>Reintentar</Button>}>
+                        Error al cargar las tarjetas RFID
+                    </Alert>
                 </Box>
             ) : cards.length === 0 ? (
                 <Box className="training-body-full" sx={{ flex: 1, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
@@ -189,7 +196,7 @@ export const AdminRfidPage: React.FC = () => {
                                     </TableCell>
                                     <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                         {c.active && (
-                                            <IconButton size="small" onClick={() => handleRevoke(c.id)} aria-label="Revocar" sx={{ color: 'error.main' }}>
+                                            <IconButton size="small" onClick={() => setRevokeConfirm(c.id)} aria-label="Revocar" sx={{ color: 'error.main' }}>
                                                 <BlockIcon fontSize="small" />
                                             </IconButton>
                                         )}
@@ -230,6 +237,19 @@ export const AdminRfidPage: React.FC = () => {
                     <Button onClick={() => setDialogOpen(false)} sx={{ borderRadius: 0 }}>Cancelar</Button>
                     <Button variant="contained" onClick={handleCreate} disabled={saving || !form.uid.trim() || !form.trainingUserId} sx={{ ...designTokens.btnPrimary, borderRadius: 0 }}>
                         {saving ? 'Guardando...' : 'Crear'}
+                    </Button>
+                </DialogActions>
+            </Dialog>
+
+            <Dialog open={!!revokeConfirm} onClose={() => setRevokeConfirm(null)} PaperProps={{ sx: { borderRadius: 0 } }}>
+                <DialogTitle>Confirmar revocación</DialogTitle>
+                <DialogContent>
+                    <Typography variant="body2">¿Revocar esta tarjeta RFID? El alumno no podrá iniciar sesiones con ella.</Typography>
+                </DialogContent>
+                <DialogActions sx={{ px: 3, pb: 2 }}>
+                    <Button onClick={() => setRevokeConfirm(null)} sx={{ borderRadius: 0 }}>Cancelar</Button>
+                    <Button variant="contained" color="error" onClick={handleRevoke} sx={{ borderRadius: 2 }}>
+                        Revocar
                     </Button>
                 </DialogActions>
             </Dialog>

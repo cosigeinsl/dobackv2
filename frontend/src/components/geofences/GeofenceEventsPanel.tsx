@@ -35,6 +35,30 @@ interface GeofenceEvent {
     heading?: number;
 }
 
+/** Fila devuelta por GET /api/geofences/events (envoltorio anidado en data) */
+interface GeofenceEventApiRow {
+    id: string;
+    vehicleId: string;
+    geofenceId: string;
+    geofence?: { name?: string };
+    type: string;
+    timestamp: string;
+    latitude: number;
+    longitude: number;
+    speed?: number;
+    heading?: number;
+}
+
+interface GeofenceEventsListBody {
+    success: boolean;
+    data: GeofenceEventApiRow[];
+}
+
+function toPanelEventType(t: string): GeofenceEvent['type'] {
+    if (t === 'ENTER' || t === 'EXIT' || t === 'INSIDE' || t === 'OUTSIDE') return t;
+    return 'INSIDE';
+}
+
 interface GeofenceEventsPanelProps {
     maxEvents?: number;
     refreshInterval?: number;
@@ -53,17 +77,18 @@ export const GeofenceEventsPanel: React.FC<GeofenceEventsPanelProps> = ({
     const fetchEvents = useCallback(async () => {
         try {
             setLoading(true);
-            const response = await apiService.get<{ success: boolean; data: any[] }>(
+            const response = await apiService.get<GeofenceEventsListBody>(
                 `/api/geofences/events?limit=${maxEvents}`
             );
 
-            if (response.data && response.data.success) {
-                const eventsData: GeofenceEvent[] = response.data.data.map((event: any) => ({
+            const body = response.data;
+            if (body && body.success && Array.isArray(body.data)) {
+                const eventsData: GeofenceEvent[] = body.data.map((event) => ({
                     id: event.id,
                     vehicleId: event.vehicleId,
                     geofenceId: event.geofenceId,
                     geofenceName: event.geofence?.name || 'Desconocida',
-                    type: event.type,
+                    type: toPanelEventType(event.type),
                     timestamp: event.timestamp,
                     latitude: event.latitude,
                     longitude: event.longitude,

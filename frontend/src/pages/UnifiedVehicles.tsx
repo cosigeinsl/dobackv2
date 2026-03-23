@@ -36,6 +36,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
+import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ErrorBoundary from '../components/ErrorBoundary';
@@ -46,6 +47,17 @@ import { Session, sessionService } from '../services/sessions';
 import { Vehicle, VehicleStatus, VehicleType, vehicleService } from '../services/vehicles';
 import { SessionStatus } from '../types/enums';
 import { logger } from '../utils/logger';
+
+function apiErrorMessage(error: unknown, fallback: string): string {
+    if (isAxiosError(error)) {
+        const d = error.response?.data as Record<string, unknown> | undefined;
+        if (d && typeof d.message === 'string' && d.message.trim()) return d.message.trim();
+        if (d && typeof d.error === 'string' && d.error.trim()) return d.error.trim();
+        if (error.message) return error.message;
+    }
+    if (error instanceof Error) return error.message;
+    return fallback;
+}
 
 const vehicleTypes: { value: VehicleType; label: string }[] = [
     { value: 'TRUCK', label: 'Camión' },
@@ -291,8 +303,8 @@ const UnifiedVehicles = () => {
             setOpenEditSessionDialog(false);
             setSelectedSession(null);
         } catch (error) {
-            logger.error('Error al actualizar sesión:', error);
-            setError(error instanceof Error ? error.message : 'Error al actualizar sesión');
+            logger.error('Error al actualizar sesión:', { error });
+            setError(apiErrorMessage(error, 'Error al actualizar sesión'));
         }
     };
 
@@ -308,8 +320,8 @@ const UnifiedVehicles = () => {
             setOpenDeleteSessionDialog(false);
             setSelectedSession(null);
         } catch (error) {
-            logger.error('Error al eliminar sesión:', error);
-            setError('Error al eliminar sesión');
+            logger.error('Error al eliminar sesión:', { error });
+            setError(apiErrorMessage(error, 'Error al eliminar sesión'));
         }
     };
 

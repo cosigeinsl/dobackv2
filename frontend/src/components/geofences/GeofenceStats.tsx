@@ -13,7 +13,8 @@ import { Geofence } from '../../types/geofence';
 
 interface GeofenceStatsProps {
     geofences: Geofence[];
-    geofenceEvents: any[];
+    /** Lista de eventos (solo se usa .length en esta vista) */
+    geofenceEvents: readonly unknown[];
     getPriorityFromTag: (tag?: string) => 'low' | 'medium' | 'high' | 'critical';
 }
 

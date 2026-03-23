@@ -36,6 +36,7 @@ import Typography from '@mui/material/Typography';
 import React, { useCallback, useEffect, useState } from 'react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
+import type { MuiChipColor } from '@/utils/muiChipColor';
 
 interface GeofenceAlert {
     id: string;
@@ -317,7 +318,7 @@ export const GeofenceAlertsPanel: React.FC = () => {
                                             <Chip
                                                 label={alert.severity}
                                                 size="small"
-                                                color={getSeverityColor(alert.severity) as any}
+                                                color={getSeverityColor(alert.severity)}
                                             />
                                             {alert.acknowledged && (
                                                 <CheckCircle color="success" fontSize="small" />
