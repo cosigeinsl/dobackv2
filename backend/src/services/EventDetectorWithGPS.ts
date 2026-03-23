@@ -16,6 +16,103 @@ import type { DetectionResult } from './EventDetectorFactory';
 
 const logger = createLogger('EventDetectorWithGPS');
 
+/** Umbrales para detección automática de sensor anómalo (patrón DOBACK024) */
+const SENSOR_ANOMALY_THRESHOLDS = {
+    /** stddev(SI) > este valor indica variabilidad anormal */
+    SI_STDDEV: 0.12,
+    /** Más de N mediciones con |roll| > 10000° indica picos imposibles */
+    ROLL_EXTREME_COUNT: 1500,
+    /** max(|roll|) > este valor indica corrupción de datos */
+    ROLL_MAX_ABS: 50000,
+    /** Máximo de mediciones a muestrear para no penalizar rendimiento */
+    SAMPLE_SIZE: 10000,
+    /** Descartar mediciones con |roll| > este valor (físicamente imposible) antes de EMA */
+    ROLL_FILTER_DEG: 1000
+};
+
+/**
+ * Filtra mediciones con |roll| imposible (> maxRollDeg).
+ * Solo se aplica cuando hay anomalía de sensor; elimina datos que sabemos son erróneos.
+ * @param measurements Mediciones ordenadas por timestamp
+ * @param maxRollDeg Máximo |roll| permitido (por defecto 1000°, valores >100° son imposibles)
+ */
+function filterRollImpossible(measurements: any[], maxRollDeg: number = SENSOR_ANOMALY_THRESHOLDS.ROLL_FILTER_DEG): any[] {
+    if (!measurements?.length) return measurements;
+    const filtered = measurements.filter(m => {
+        const roll = Number(m?.roll);
+        if (!Number.isFinite(roll)) return true; // sin roll válido, mantener
+        return Math.abs(roll) <= maxRollDeg;
+    });
+    if (filtered.length < measurements.length) {
+        logger.debug(`[SensorAnomaly] Filtradas ${measurements.length - filtered.length} mediciones con |roll| > ${maxRollDeg}°`);
+    }
+    return filtered;
+}
+
+/**
+ * Detecta si las mediciones de una sesión muestran el patrón de sensor anómalo
+ * (variabilidad SI extrema, roll imposible). Usado para aplicar corrección automática.
+ * No modifica datos; solo devuelve si se recomienda suavizado.
+ */
+function detectSensorAnomaly(measurements: any[]): boolean {
+    if (!measurements?.length) return false;
+    const n = Math.min(measurements.length, SENSOR_ANOMALY_THRESHOLDS.SAMPLE_SIZE);
+    const step = measurements.length <= n ? 1 : Math.max(1, Math.floor(measurements.length / n));
+    const sample: any[] = [];
+    for (let i = 0; i < measurements.length && sample.length < n; i += step) {
+        sample.push(measurements[i]);
+    }
+    if (sample.length === 0) return false;
+    let sumSi = 0, sumSqSi = 0;
+    let siCount = 0;
+    let rollExtremeCount = 0;
+    let rollMaxAbs = 0;
+    for (const m of sample) {
+        const si = Number(m?.si);
+        if (Number.isFinite(si)) {
+            sumSi += si;
+            sumSqSi += si * si;
+            siCount++;
+        }
+        const roll = Number(m?.roll);
+        if (Number.isFinite(roll)) {
+            const absRoll = Math.abs(roll);
+            if (absRoll > 10000) rollExtremeCount++;
+            if (absRoll > rollMaxAbs) rollMaxAbs = absRoll;
+        }
+    }
+    const meanSi = siCount > 0 ? sumSi / siCount : 0;
+    const stddevSi = siCount > 0 ? Math.sqrt(Math.max(0, sumSqSi / siCount - meanSi * meanSi)) : 0;
+    const siAnomaly = stddevSi > SENSOR_ANOMALY_THRESHOLDS.SI_STDDEV;
+    const rollCountAnomaly = rollExtremeCount > SENSOR_ANOMALY_THRESHOLDS.ROLL_EXTREME_COUNT;
+    const rollMaxAnomaly = rollMaxAbs > SENSOR_ANOMALY_THRESHOLDS.ROLL_MAX_ABS;
+    const anomaly = siAnomaly || rollCountAnomaly || rollMaxAnomaly;
+    if (anomaly) {
+        logger.info(`[SensorAnomaly] Detectado patrón anómalo: stddev_si=${stddevSi.toFixed(3)} (${siAnomaly}), roll_extreme=${rollExtremeCount} (${rollCountAnomaly}), max_roll=${rollMaxAbs.toFixed(0)}° (${rollMaxAnomaly}) → aplicando suavizado SI`);
+    }
+    return anomaly;
+}
+
+/**
+ * Aplica suavizado EMA (Exponential Moving Average) al campo SI de las mediciones.
+ * Reduce el impacto de picos de ruido del sensor sin eliminar caídas reales y sostenidas.
+ *
+ * @param measurements Mediciones ordenadas por timestamp
+ * @param window Tamaño de ventana EMA (1 = sin suavizado)
+ * @returns Mediciones con SI suavizado (copia, no muta el original)
+ */
+export function applySISmoothing(measurements: any[], window: number): any[] {
+    if (window <= 1 || measurements.length === 0) return measurements;
+    const alpha = 2 / (window + 1);
+    const result = new Array(measurements.length);
+    let ema = measurements[0].si;
+    for (let i = 0; i < measurements.length; i++) {
+        ema = alpha * measurements[i].si + (1 - alpha) * ema;
+        result[i] = { ...measurements[i], si: ema };
+    }
+    return result;
+}
+
 /**
  * ✅ PLASMA: Clasifica severidad usando umbrales del lente
  */
@@ -347,7 +444,7 @@ interface Episode {
  * @param measurements Mediciones de estabilidad ordenadas por timestamp
  * @returns Array de episodios detectados
  */
-function buildEpisodes(measurements: any[], lensConfig: any): Episode[] {
+export function buildEpisodes(measurements: any[], lensConfig: any): Episode[] {
     const SI_THRESHOLD = lensConfig?.config?.thresholds?.event ?? DEFAULT_SI_THRESHOLD;
     const END_GAP_MS = lensConfig?.config?.rules?.episodeGapMs ?? DEFAULT_END_GAP_MS;
     const MAX_EPISODE_MS = lensConfig?.config?.rules?.maxEpisodeMs ?? DEFAULT_MAX_EPISODE_MS;
@@ -516,13 +613,40 @@ export class EventDetectorWithGPS {
             });
             const gpsQuality = dataQuality?.porcentajeGPSValido || 0;
 
-            // 0.1. Obtener lente de interpretación
+            // 0.1. Obtener lente de interpretación y config del vehículo
             const session = await prisma.session.findUnique({
                 where: { id: sessionId },
-                select: { organizationId: true }
+                select: { organizationId: true, vehicleId: true }
             });
             const lens = await getDefaultLens(session?.organizationId);
             const lensConfig = lens.config as any;
+
+            let siSmoothingWindow = 1;
+            let sensorAnomalyMitigation: 'auto' | 'always' | 'never' = 'auto';
+            if (session?.vehicleId) {
+                try {
+                    const vehicleConfig = await prisma.vehicleConfiguration.findUnique({
+                        where: { vehicleId: session.vehicleId },
+                        select: { stabilityThresholds: true }
+                    });
+                    const thresholds = vehicleConfig?.stabilityThresholds as Record<string, unknown> | null;
+                    const mitigation = String(thresholds?.sensorAnomalyMitigation ?? 'auto').toLowerCase();
+                    if (mitigation === 'never') sensorAnomalyMitigation = 'never';
+                    else if (mitigation === 'always') sensorAnomalyMitigation = 'always';
+                    if (sensorAnomalyMitigation !== 'never') {
+                        const smoothing = Number(thresholds?.siSmoothingWindow);
+                        if (smoothing > 1 && Number.isFinite(smoothing)) {
+                            siSmoothingWindow = smoothing;
+                            logger.info(`Suavizado SI (config manual) para vehículo ${session.vehicleId}: EMA(${siSmoothingWindow})`);
+                        }
+                    } else {
+                        siSmoothingWindow = 1;
+                        logger.debug(`SensorAnomalyMitigation=never para vehículo ${session.vehicleId}: sin suavizado`);
+                    }
+                } catch {
+                    // VehicleConfiguration puede no existir; usar default
+                }
+            }
 
             // 1. Obtener datos correlacionados (estabilidad con GPS)
             // #region agent log - Data correlation start
@@ -544,6 +668,16 @@ export class EventDetectorWithGPS {
             }
             
             const { estabilidadConGPS, gpsConRotativo, estabilidadSinGPS = [] } = correlationResult;
+
+            // ✅ Detección automática de sensor anómalo (solo si no hay override manual)
+            if (sensorAnomalyMitigation !== 'never' && siSmoothingWindow === 1 && Array.isArray(estabilidadConGPS) && estabilidadConGPS.length > 0) {
+                if (sensorAnomalyMitigation === 'always') {
+                    siSmoothingWindow = 7;
+                    logger.info(`Suavizado SI (mitigation=always) para sesión ${sessionId}: EMA(7)`);
+                } else if (detectSensorAnomaly(estabilidadConGPS)) {
+                    siSmoothingWindow = 7;
+                }
+            }
 
             // ✅ CORRECCIÓN: Validar que estabilidadConGPS sea un array
             if (!Array.isArray(estabilidadConGPS)) {
@@ -719,8 +853,13 @@ export class EventDetectorWithGPS {
 
             const eventos: EventoDetectado[] = [];
 
+            // ✅ Corrección sensor anómalo: 1) filtrar |roll| imposible (>1000°) 2) suavizado EMA
+            const datosParaEpisodios = siSmoothingWindow > 1
+                ? applySISmoothing(filterRollImpossible(estabilidadConGPS), siSmoothingWindow)
+                : estabilidadConGPS;
+
             // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
-            const episodios = buildEpisodes(estabilidadConGPS, lens);
+            const episodios = buildEpisodes(datosParaEpisodios, lens);
 
             const minSamples = (lensConfig?.rules?.minSamples ?? DEFAULT_MIN_SAMPLES) as number;
             const episodiosFiltrados = episodios.filter(e => e.samples.length >= minSamples);
@@ -1113,8 +1252,11 @@ export class EventDetectorWithGPS {
                 });
             }
 
-            // ✅ FASE 2: Procesar muestras sin GPS con episodios (misma lógica pero sin coordenadas) usando lente
-            const episodiosSinGPSRaw = buildEpisodes(estabilidadSinGPS, lens);
+            // ✅ FASE 2: Procesar muestras sin GPS (filtro roll + EMA si anomalía)
+            const datosSinGPSParaEpisodios = siSmoothingWindow > 1
+                ? applySISmoothing(filterRollImpossible(estabilidadSinGPS), siSmoothingWindow)
+                : estabilidadSinGPS;
+            const episodiosSinGPSRaw = buildEpisodes(datosSinGPSParaEpisodios, lens);
             const episodiosSinGPS = episodiosSinGPSRaw.filter(e => e.samples.length >= minSamples);
             
             logger.info(`📊 Episodios sin GPS detectados: ${episodiosSinGPS.length} episodios válidos (${episodiosSinGPSRaw.length} total, ${episodiosSinGPSRaw.length - episodiosSinGPS.length} descartados por <${minSamples} muestras)`);

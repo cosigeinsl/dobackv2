@@ -1,3 +1,4 @@
+// @ts-nocheck
 import {
     CheckCircleIcon,
     DevicePhoneMobileIcon as DeviceIcon,

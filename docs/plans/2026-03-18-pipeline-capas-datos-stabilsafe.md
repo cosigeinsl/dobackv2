@@ -1,6 +1,6 @@
 # Pipeline y capas de datos — StabilSafe V3
 
-**Estado:** borrador vivo (mini-sprint plan auditoría).  
+**Estado:** v1.1 — mini-sprint pipeline (estados + capas + logs + huecos) cerrado en documentación; ejecutable Fase 0/3 sigue en cola.  
 **Invariantes de dominio (SSOT):** [SSOT-INVARIANTES-DOMINIO-V3.md](../00-GENERAL/SSOT-INVARIANTES-DOMINIO-V3.md).  
 **Python (decisión formal):** [ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md](../00-GENERAL/ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md).  
 **Código relacionado Fase 0 (2026-03-18):** rutas Python resueltas con `getBackendRoot()` + `getPythonExecutable()`; imagen `Dockerfile.prod` incluye Python, `cantools`, `data/`, `legacy-python/`, `agrupar_sesiones.py`.
@@ -44,7 +44,7 @@
 | ------- | ------------- | -------- | --------------------- |
 | Regeneración amplia org | `POST /api/ingestion/regenerate-all` | `runRegeneration` → encadena scripts Node en `dist` (KPIs, violaciones, etc.) | Tablas derivadas según scripts |
 | Solo eventos estabilidad | `POST /api/ingestion/regenerate-events` | Regeneración de eventos (mismo lock) | `stability_events` / relacionadas |
-| Eventos (upload) | `POST /api/upload/regenerate-all-events` | Handler en [upload.ts](../../backend/src/routes/upload.ts) | Eventos |
+| Eventos (admin batch) | `POST /api/admin/regenerate-all-events` | Handler en [uploadOps.ts](../../backend/src/routes/uploadOps.ts) (montado vía [admin.ts](../../backend/src/routes/admin.ts)) | Eventos |
 | Segmentos operacionales | `POST /api/reprocess/segments` | Borra `operational_state_segments` por org y recalcula con `calcularYGuardarSegmentos` | Segmentos |
 | Sesión formación | `POST /api/training/admin/sessions/:id/reprocess` | Admin training | Según controlador training |
 
@@ -77,9 +77,60 @@ Detalle normativo: [SSOT-INVARIANTES-DOMINIO-V3.md §3–5](../00-GENERAL/SSOT-I
 
 ---
 
-## 5. Próximos pasos
+## 5. ProcessingLog (Prisma) vs `processing_log` (snake_case)
+
+| Aspecto | **ProcessingLog** | **processing_log** |
+| ------- | ----------------- | ------------------- |
+| Escritura principal | Post-subida / validación: `PostProcessingValidator.createProcessingLog` | Geoprocesamiento: SQL en `RouteProcessorService` |
+| Lectura en producto | `processing-stats.ts` (métricas agregadas) | Casi solo borrados en mantenimiento; no alimenta el mismo dashboard que `ProcessingLog` |
+| Riesgo | Dos sitios de “log por sesión” → confusión soporte | Documentar en runbook qué flujo escribe en cuál |
+
+**Regla práctica:** incidencias “post-upload / parser / mediciones” → **ProcessingLog**; matching rutas / versiones geoproceso → **processing_log**.
+
+---
+
+## 6. ProcessingEvent y FileState
+
+- **ProcessingEvent** (`ProcessingStatus`: STARTED, PROCESSING, COMPLETED, FAILED, SKIPPED): eventos de pipeline por archivo/proceso; buscar `prisma.processingEvent` para escrituras.
+- **FileState** (`processingStatus`, `decodedStatus` como string): valores dependen del código que actualiza; no hay enum Prisma único → al auditar, grep de literales en servicios de subida/procesado.
+
+---
+
+## 7. Huecos conocidos (frontend ↔ backend)
+
+| Origen UI (referencia) | Estado (2026-03-18) |
+| ---------------------- | --------------------- |
+| `ProcessingTrackingDashboard.tsx` | **GET `/api/processing/files`** implementado (lista `ArchivoSubido` por `req.orgId`). **POST reprocess / DELETE** existen como rutas que responden **400** + `code` (`NOT_IMPLEMENTED`); UI usa `apiService` + toast. |
+| `stabilityService.ts` | **POST `/api/stability/sessions/:id/regenerate-events`** implementado (regenera eventos de una sesión de la org). El cliente usa esta URL. |
+
+**Pendiente opcional:** reproceso real por `fileId` (cola/ingesta) si producto lo exige; hoy es explícitamente no soportado en API de seguimiento.
+
+---
+
+## 8. Observabilidad pipeline
+
+- **Ingestión:** `IngestionDashboard` + API ingestion; jobs con `errorDetails` / `blockedReason` (ver `ingestionJobReasons.ts`).
+- **Stats post-proceso:** `GET` agregados sobre **ProcessingLog** (`processing-stats.ts`).
+- **Informes:** cola BullMQ `reports`; si Redis caído, worker no consume (ver health degraded).
+
+---
+
+## 9. Glosario breve
+
+| Término | Significado |
+| ------- | ----------- |
+| PENDING (IngestionJob) | Grupo vehículo+día esperando ficheros o turno de procesamiento |
+| PROCESSING | Procesador unificado en curso para el grupo |
+| Cola Redis (BullMQ) | Solo **informes PDF** en el diseño actual; ingesta **no** usa BullMQ |
+| Regeneración | Recalcula derivados (KPI, eventos, segmentos); lock por org en memoria |
+
+---
+
+## 10. Próximos pasos
 
 - [x] Transiciones `IngestionJob` documentadas (flujo principal `processPendingJobs` + reconciliación PENDING).
 - [x] Flujos reprocess/regeneración documentados (tabla §3).
 - [x] Matriz consumidor KPI viva: [MATRIZ-KPI-CONSUMIDORES-V3.md](../00-GENERAL/MATRIZ-KPI-CONSUMIDORES-V3.md) (completar filas “Revisar”).
+- [x] **Mini-sprint doc:** ProcessingLog vs `processing_log`, ProcessingEvent/FileState, huecos API, observabilidad, glosario (§5–9).
+- [ ] Cerrar huecos §7 (rutas reprocess) o alinear UI.
 - [ ] Consolidar una fila canónica por métrica crítica (Fase 3).

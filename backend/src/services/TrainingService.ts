@@ -2,7 +2,6 @@
  * TrainingService — Lógica de negocio del módulo Training
  * Rutas, sesiones, métricas (stability + speed)
  */
-import { randomUUID } from 'crypto';
 import { config } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
@@ -281,7 +280,7 @@ export async function startSession(
 
             await tx.trainingAuditLog.create({
                 data: {
-                    id: randomUUID(),
+
                     action: 'SESSION_START',
                     actorTrainingUserId: studentId,
                     sessionId: session.id,
@@ -351,7 +350,6 @@ export async function finishSession(
 
     await prisma.trainingAuditLog.create({
         data: {
-            id: randomUUID(),
             action: 'SESSION_FINISH',
             actorTrainingUserId: studentId,
             sessionId,

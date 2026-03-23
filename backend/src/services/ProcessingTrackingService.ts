@@ -424,6 +424,99 @@ export class ProcessingTrackingService {
     }
 
     /**
+     * Archivos subidos recientes de la organización (vía Session o Vehicle).
+     * Usado por GET /api/processing/files (UI seguimiento).
+     */
+    async listUploadedFilesForOrganization(
+        organizationId: string,
+        limit: number = 100
+    ): Promise<Array<{
+        id: string;
+        filename: string;
+        type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO' | 'CAN';
+        status: 'pending' | 'processing' | 'completed' | 'failed';
+        progress: number;
+        vehicle_id: string;
+        vehicle_name: string;
+        organization_id: string;
+        uploaded_at: string;
+        processed_at?: string;
+        error_message?: string;
+        records_processed?: number;
+        total_records?: number;
+        file_size: number;
+    }>> {
+        const take = Math.min(Math.max(limit, 1), 200);
+        const rows = await prisma.archivoSubido.findMany({
+            where: {
+                OR: [
+                    { Session: { organizationId } },
+                    { Vehicle: { organizationId } }
+                ]
+            },
+            include: {
+                Vehicle: { select: { id: true, name: true, organizationId: true } },
+                Session: {
+                    select: {
+                        id: true,
+                        organizationId: true,
+                        vehicleId: true,
+                        Vehicle: { select: { name: true } }
+                    }
+                }
+            },
+            orderBy: { fechaSubida: 'desc' },
+            take
+        });
+
+        return rows.map((a) => {
+            const vehicleId = a.vehiculoId ?? a.Session?.vehicleId ?? '';
+            const vehicleName = a.Vehicle?.name ?? a.Session?.Vehicle?.name ?? '—';
+            const orgId =
+                a.Vehicle?.organizationId ?? a.Session?.organizationId ?? organizationId;
+            const tipoUpper = (a.tipo || '').toUpperCase();
+            let type: 'GPS' | 'ESTABILIDAD' | 'ROTATIVO' | 'CAN' = 'ESTABILIDAD';
+            if (tipoUpper.includes('GPS')) type = 'GPS';
+            else if (tipoUpper.includes('CAN')) type = 'CAN';
+            else if (tipoUpper.includes('ROT')) type = 'ROTATIVO';
+
+            const hasError = Boolean(a.errores && a.errores.trim().length > 0);
+            let status: 'pending' | 'processing' | 'completed' | 'failed' = 'pending';
+            if (hasError) status = 'failed';
+            else if (a.sessionId) status = 'completed';
+            else if (
+                (a.lineasTotales ?? 0) > 0 &&
+                (a.lineasValidas ?? 0) > 0 &&
+                (a.lineasValidas ?? 0) < (a.lineasTotales ?? 0)
+            ) {
+                status = 'processing';
+            }
+
+            const total = a.lineasTotales ?? 0;
+            const valid = a.lineasValidas ?? 0;
+            const progress =
+                total > 0 ? Math.round((valid / total) * 100) : a.sessionId ? 100 : 0;
+
+            return {
+                id: a.id,
+                filename: a.nombre,
+                type,
+                status,
+                progress,
+                vehicle_id: vehicleId,
+                vehicle_name: vehicleName,
+                organization_id: orgId,
+                uploaded_at: a.fechaSubida.toISOString(),
+                processed_at: a.sessionId ? a.updatedAt.toISOString() : undefined,
+                error_message: hasError ? (a.errores ?? undefined) : undefined,
+                records_processed: valid > 0 ? valid : undefined,
+                total_records: total > 0 ? total : undefined,
+                file_size: 0
+            };
+        });
+    }
+
+    /**
      * Métodos privados de ayuda
      */
     private async saveProcessingEvent(event: ProcessingEvent): Promise<void> {

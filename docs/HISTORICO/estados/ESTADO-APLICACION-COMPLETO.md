@@ -57,8 +57,8 @@ backend/src/
 - `/api/telemetry/*` - Datos CAN/GPS
 - `/api/geofences/*` - Geocercas
 - `/api/reports/*` - Generación de reportes
-- `/api/upload/*` - Subida de archivos
-- `/api/admin/*` - Administración (solo ADMIN)
+- `/api/upload-unified/*`, `/api/mass-upload/*`, `/api/uploads/*` - Subida e ingesta
+- `/api/admin/*` - Administración + batch CMadrid / regenerar eventos (roles según ruta)
 
 ### Frontend
 

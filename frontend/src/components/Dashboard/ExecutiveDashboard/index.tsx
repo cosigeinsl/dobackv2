@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { ChartBarIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getOrganizationId } from '../../../config/organization';

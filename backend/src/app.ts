@@ -4,7 +4,7 @@ import express, { Request, Response } from 'express';
 import { createServer } from 'http';
 import { config } from './config/env';
 import { prisma } from './lib/prisma';
-import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders, uploadLimiter } from './middleware/security';
+import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders } from './middleware/security';
 import { DatabaseOptimizationService } from './services/DatabaseOptimizationService';
 import { WebSocketService } from './services/WebSocketService';
 import { sendError } from './utils/apiResponse';
@@ -37,7 +37,6 @@ app.use(cors(config.cors));
 
 // Rate limiting (M6-2: login y register bajo el mismo límite)
 app.use('/api/auth', authLimiter);
-app.use('/api/upload', uploadLimiter);
 app.use('/api', apiLimiter);
 
 // Límite de tamaño de request

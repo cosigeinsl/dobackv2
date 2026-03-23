@@ -2,6 +2,7 @@ import { apiService } from '../services/api';
 import {
     EventDTO,
     GeofenceDTO,
+    TelemetryDailySummaryDTO,
     TelemetryFilters,
     TelemetryPointDTO,
     TelemetryPointsParams,
@@ -187,19 +188,7 @@ export class TelemetryAPI {
     } = {}): Promise<{
         sessions: TelemetrySessionDTO[];
         pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
-        dailySummary: Array<{
-            vehicleId: string;
-            vehicleName: string;
-            vehicleIdentifier: string;
-            date: string;
-            sessionIds: string[];
-            totalDistanceKm: number;
-            totalDurationSeconds: number;
-            avgSpeed: number;
-            maxSpeed: number;
-            totalEvents: number;
-            severity: { grave: number; moderada: number; leve: number };
-        }>;
+        dailySummary: TelemetryDailySummaryDTO[];
     }> {
         try {
             const response = await apiService.get<{
@@ -207,19 +196,7 @@ export class TelemetryAPI {
                 data: {
                     sessions: TelemetrySessionDTO[];
                     pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
-                    dailySummary: Array<{
-                        vehicleId: string;
-                        vehicleName: string;
-                        vehicleIdentifier: string;
-                        date: string;
-                        sessionIds: string[];
-                        totalDistanceKm: number;
-                        totalDurationSeconds: number;
-                        avgSpeed: number;
-                        maxSpeed: number;
-                        totalEvents: number;
-                        severity: { grave: number; moderada: number; leve: number };
-                    }>;
+                    dailySummary: TelemetryDailySummaryDTO[];
                 };
             }>('/api/telemetry-v2/visor/bootstrap', {
                 params: {

@@ -56,6 +56,14 @@ interface SpeedFilters {
     rotativoStatus: 'all' | 'with' | 'without';
 }
 
+function isSpeedTimeRange(value: string): value is SpeedFilters['timeRange'] {
+    return value === 'day' || value === 'week' || value === 'month' || value === 'year' || value === 'all';
+}
+
+function isSpeedRotativoStatus(value: string): value is SpeedFilters['rotativoStatus'] {
+    return value === 'all' || value === 'with' || value === 'without';
+}
+
 interface SpeedMetrics {
     maxSpeed: number;
     avgSpeed: number;
@@ -223,9 +231,9 @@ export const SpeedTab: React.FC = () => {
 
             logger.info('Datos de velocidad cargados:', { events: filteredEvents.length, metrics });
 
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error cargando datos de velocidad:', err);
-            setError(err.message || 'Error cargando datos de velocidad');
+            setError(err instanceof Error ? err.message : 'Error cargando datos de velocidad');
             toast.error('Error cargando datos de velocidad');
         } finally {
             setLoading(false);
@@ -250,11 +258,13 @@ export const SpeedTab: React.FC = () => {
     };
 
     const handleTimeRangeChange = (event: SelectChangeEvent) => {
-        setFilters(prev => ({ ...prev, timeRange: event.target.value as any }));
+        const v = event.target.value;
+        setFilters(prev => ({ ...prev, timeRange: isSpeedTimeRange(v) ? v : prev.timeRange }));
     };
 
     const handleRotativoChange = (event: SelectChangeEvent) => {
-        setFilters(prev => ({ ...prev, rotativoStatus: event.target.value as any }));
+        const v = event.target.value;
+        setFilters(prev => ({ ...prev, rotativoStatus: isSpeedRotativoStatus(v) ? v : prev.rotativoStatus }));
     };
 
     const handleExportPDF = async () => {

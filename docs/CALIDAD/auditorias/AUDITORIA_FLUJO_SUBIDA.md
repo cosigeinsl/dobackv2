@@ -1,7 +1,7 @@
 # 🔄 AUDITORÍA: FLUJO DE SUBIDA (Upload vs Ingestion)
 
-> **Documento de auditoría** - Estado actual del sistema
-> **Última auditoría**: 2025-12-09
+> **Documento de auditoría** - Estado actual del sistema  
+> **Última auditoría**: 2025-12-09 · **Nota 2026-03:** pantalla `/upload` usa **`POST /api/upload-unified/unified`** vía `useFileUpload`; UI legacy CMadrid / `process-all-cmadrid` / GET `/api/upload/*` **retirada del frontend**. Detalle: [mapa consumidores](../../plans/2026-03-18-fase2-map-consumidores-subida.md).
 
 ---
 
@@ -9,12 +9,12 @@
 
 ### ✅ ESTADO ACTUAL: FLUJOS UNIFICADOS
 
-Todos los flujos de subida ahora usan el **mismo procesador**: `UnifiedFileProcessorV2`
+Los flujos de producto usan **`UnifiedFileProcessorV2`** (directa o indirectamente).
 
 | Flujo | Frontend | Endpoint | Procesador |
 |-------|----------|----------|------------|
-| Upload Manual | `FileUploadManager.tsx` | `/api/upload/multiple` | ✅ `UnifiedFileProcessorV2` |
-| Upload Automático | `FileUploadManager.tsx` | `/api/upload/process-all-cmadrid` | ✅ `UnifiedFileProcessorV2` |
+| Upload `/upload` | `FileUploadManager.tsx` → `upload/ManualUploadTab.tsx` | `POST /api/upload-unified/unified` | ✅ `UnifiedFileProcessorV2` |
+| ~~Upload automático CMadrid~~ | — | — | **Eliminado de UI (2026-03)** |
 | Mass Upload | `UploadData.tsx` / `MassUpload.tsx` | `/api/mass-upload/upload-multiple` | ✅ `UnifiedFileProcessorV2` |
 | Ingestion | `IngestionDashboard.tsx` | `/api/ingestion/process` | ✅ `UnifiedFileProcessorV2` |
 
@@ -26,25 +26,17 @@ Todos los flujos de subida ahora usan el **mismo procesador**: `UnifiedFileProce
 
 **Ruta**: `/upload`
 
-**Funcionalidades**:
-- Subida manual de archivos individuales
-- Procesamiento automático de carpeta CdeMadrid
-- Limpieza de datos
-- Generación de eventos
+**Funcionalidades (2026-03)**:
+- Subida múltiple vía **upload-unified** (`useFileUpload` / `UPLOAD_ENDPOINTS.UNIFIED`)
+- Enlaces a **Ingesta** y **Vehículos**
+- (ADMIN/MANAGER) Acciones destructivas de limpieza de datos ya documentadas en UI
 
-**Endpoints usados**:
+**Endpoints usados (producto)**:
 ```typescript
-// Subida individual
-apiService.post('/api/upload/multiple', formData)
+// Subida canónica (useFileUpload → UPLOAD_ENDPOINTS.UNIFIED)
+apiService.post(UPLOAD_ENDPOINTS.UNIFIED, formData, { ... })
 
-// Procesamiento automático
-apiService.post('/api/upload/process-all-cmadrid', { config })
-
-// Listar archivos
-apiService.get('/api/upload/files')
-
-// Análisis previo
-apiService.get('/api/upload/analyze-cmadrid')
+// Legacy /api/upload/* — sin consumo desde este componente (2026-03)
 ```
 
 ### 2. UploadData → MassUpload
@@ -90,7 +82,7 @@ apiService.post('/api/ingestion/force-rescan', { startDate })
 3. Llama a `unifiedFileProcessorV2.procesarArchivos()`
 4. Retorna resultado
 
-### `/api/upload/process-all-cmadrid`
+### `/api/admin/process-all-cmadrid`
 
 **Archivo**: `backend/src/routes/upload.ts`
 

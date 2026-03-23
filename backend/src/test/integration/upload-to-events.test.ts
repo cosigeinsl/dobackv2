@@ -11,7 +11,7 @@ import { PrismaClient } from '@prisma/client';
 import * as fs from 'fs';
 import * as path from 'path';
 import request from 'supertest';
-import { app } from '../../app';
+import { app, server, webSocketService } from '../../app';
 import { createLogger } from '../../utils/logger';
 
 const logger = createLogger('UploadToEventsTest');
@@ -26,11 +26,12 @@ describe('Upload to Events Flow', () => {
     beforeAll(async () => {
         // Setup: Crear organización y usuario de prueba
         const organization = await prisma.organization.upsert({
-            where: { name: 'Test Organization' },
+            where: { apiKey: 'test-api-key-integration' },
             update: {},
             create: {
                 name: 'Test Organization',
-                apiKey: 'test-api-key-integration'
+                apiKey: 'test-api-key-integration',
+                updatedAt: new Date()
             }
         });
         organizationId = organization.id;
@@ -43,7 +44,9 @@ describe('Upload to Events Flow', () => {
                 name: 'Integration Test User',
                 password: 'test-password-hash',
                 role: 'ADMIN',
-                organizationId
+                organizationId,
+                status: 'ACTIVE',
+                updatedAt: new Date()
             }
         });
         userId = user.id;
@@ -59,7 +62,8 @@ describe('Upload to Events Flow', () => {
                 licensePlate: 'TEST-999',
                 type: 'FIRE_TRUCK',
                 organizationId,
-                userId
+                userId,
+                updatedAt: new Date()
             }
         });
         testVehicleId = vehicle.id;
@@ -81,56 +85,38 @@ describe('Upload to Events Flow', () => {
     });
 
     afterAll(async () => {
-        // Cleanup: Eliminar datos de prueba
-        await prisma.stability_events.deleteMany({
-            where: {
-                Session: {
-                    vehicleId: testVehicleId
-                }
+        try {
+            if (testVehicleId) {
+                await prisma.stability_events.deleteMany({
+                    where: { Session: { vehicleId: testVehicleId } }
+                });
+                await prisma.stabilityMeasurement.deleteMany({
+                    where: { Session: { vehicleId: testVehicleId } }
+                });
+                await prisma.gpsMeasurement.deleteMany({
+                    where: { Session: { vehicleId: testVehicleId } }
+                });
+                await prisma.rotativoMeasurement.deleteMany({
+                    where: { Session: { vehicleId: testVehicleId } }
+                });
+                await prisma.session.deleteMany({
+                    where: { vehicleId: testVehicleId }
+                });
+                await prisma.vehicle.delete({
+                    where: { id: testVehicleId }
+                });
             }
-        });
-
-        await prisma.stabilityMeasurement.deleteMany({
-            where: {
-                Session: {
-                    vehicleId: testVehicleId
-                }
+            if (userId) {
+                await prisma.user.delete({ where: { id: userId } });
             }
-        });
-
-        await prisma.gpsMeasurement.deleteMany({
-            where: {
-                Session: {
-                    vehicleId: testVehicleId
-                }
+            if (organizationId) {
+                await prisma.organization.delete({ where: { id: organizationId } });
             }
-        });
-
-        await prisma.rotativoMeasurement.deleteMany({
-            where: {
-                Session: {
-                    vehicleId: testVehicleId
-                }
-            }
-        });
-
-        await prisma.session.deleteMany({
-            where: { vehicleId: testVehicleId }
-        });
-
-        await prisma.vehicle.delete({
-            where: { id: testVehicleId }
-        });
-
-        await prisma.user.delete({
-            where: { id: userId }
-        });
-
-        await prisma.organization.delete({
-            where: { id: organizationId }
-        });
-
-        await prisma.$disconnect();
+        } finally {
+            webSocketService.close();
+            server.close();
+            await prisma.$disconnect();
+        }
     });
 
     it('should process files and generate events with new fields', async () => {
@@ -141,7 +127,7 @@ describe('Upload to Events Flow', () => {
         const rotativoBuffer = createMockRotativoFile();
 
         const uploadResponse = await request(app)
-            .post('/api/upload/unified')
+            .post('/api/upload-unified/unified')
             .set('Authorization', `Bearer ${authToken}`)
             .attach('files', estabilidadBuffer, `ESTABILIDAD_DOBACK999_${testDate}.txt`)
             .attach('files', gpsBuffer, `GPS_DOBACK999_${testDate}.txt`)

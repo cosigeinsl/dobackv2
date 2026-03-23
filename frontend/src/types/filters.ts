@@ -27,6 +27,39 @@ export interface FilterState {
     isLoading: boolean;
 }
 
+/** Vehículo en selectores de filtros (`/api/dashboard/vehicles`, `/api/vehicles`). */
+export interface FilterVehicleOption {
+    id: string;
+    name?: string;
+    identifier?: string;
+    /** Identificador Doback legacy en algunas respuestas API. */
+    dobackId?: string;
+    licensePlate?: string;
+    parkId?: string | null;
+}
+
+/** Parque en filtros (`/api/parks`). */
+export interface FilterFireStationOption {
+    id: string;
+    name?: string;
+    code?: string;
+}
+
+/** Parámetros de query derivados de filtros para peticiones API. */
+export interface FiltersApiQuery {
+    vehicles?: string;
+    startDate?: string;
+    endDate?: string;
+    rotativo?: string;
+    organizationId?: string;
+    /** Compat: loaders que fusionan params o URLs legacy pueden leer from/to. */
+    from?: string;
+    to?: string;
+    vehicleIds?: string | string[];
+    /** Compat: repeat param en algunas rutas. */
+    'vehicleIds[]'?: string | string[];
+}
+
 // Helper function to get date strings (se llama una sola vez al importar)
 const getToday = () => new Date().toISOString().split('T')[0] || '';
 const getYesterday = () => new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0] || '';

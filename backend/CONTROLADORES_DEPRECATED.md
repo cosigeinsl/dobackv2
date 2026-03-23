@@ -40,13 +40,14 @@ POST /api/upload-unified/unified
 
 ---
 
-#### `src/routes/upload.ts`
-**Deprecado parcialmente**
+#### `src/routes/uploadOps.ts` (montado desde `admin.ts` bajo `/api/admin/*`; `upload.ts` eliminado)
+**Solo operaciones batch / admin** (`authenticate` + `requireOrg` + rol ADMIN o MANAGER)
 
-**Usar para:** Uploads simples sin procesamiento
-**NO usar para:** Procesamiento multi-sesión
+**Expone:**
+- `POST /api/admin/process-all-cmadrid` — escaneo carpeta CMadrid en servidor (scripts)
+- `POST /api/admin/regenerate-all-events` — regeneración global de eventos (admin/scripts)
 
-**Usar ahora:**
+**Subida de producto:**
 ```
 POST /api/upload-unified/unified
 ```
@@ -217,7 +218,7 @@ export class UploadController {
 
 - `src/controllers/UploadController.ts`
 - `src/controllers/upload_validation.ts`
-- `src/routes/upload.ts`
+- `src/routes/uploadOps.ts` (batch; no confundir con subida unificada)
 - `src/routes/upload-simple.ts`
 
 **Razón:** Pueden estar siendo usados por frontend actual

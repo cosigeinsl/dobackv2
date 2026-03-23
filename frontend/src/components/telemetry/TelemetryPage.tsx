@@ -41,13 +41,19 @@ interface TelemetryPageProps {
     initialSessionId?: string;
 }
 
+type TelemetryHeatmapLayer = 'speed' | 'events' | 'geofence_violations';
+
+function isTelemetryHeatmapLayer(value: string): value is TelemetryHeatmapLayer {
+    return value === 'speed' || value === 'events' || value === 'geofence_violations';
+}
+
 export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }) => {
     // Estados principales
     const [selectedSessionId, setSelectedSessionId] = useState<string>(initialSessionId || '');
     const [activeTab, setActiveTab] = useState(0);
     const [filters, setFilters] = useState<TelemetryFilters>({});
     const [showHeatmap, setShowHeatmap] = useState(false);
-    const [heatmapLayer, setHeatmapLayer] = useState<'speed' | 'events' | 'geofence_violations'>('speed');
+    const [heatmapLayer, setHeatmapLayer] = useState<TelemetryHeatmapLayer>('speed');
     const [downsample, setDownsample] = useState<'5s' | '10s' | '100m'>('10s');
 
     // Hooks de datos
@@ -473,7 +479,10 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({ initialSessionId }
                                     <Select
                                         value={heatmapLayer}
                                         label="Capa"
-                                        onChange={(e) => setHeatmapLayer(e.target.value as any)}
+                                        onChange={(e) => {
+                                            const v = e.target.value;
+                                            setHeatmapLayer(isTelemetryHeatmapLayer(v) ? v : 'speed');
+                                        }}
                                     >
                                         <MenuItem value="speed">Velocidad</MenuItem>
                                         <MenuItem value="events">Eventos</MenuItem>

@@ -84,6 +84,15 @@ const statusConfig = {
 
 const licenseTypes = ['B', 'C', 'C+E', 'D', 'D+E'];
 
+/** Tarjetas de resumen en cabecera (API /api/conductores/stats) */
+interface ConductorStatsCards {
+    total?: number;
+    activos?: number;
+    graduados?: number;
+    novatos?: number;
+    avanzados?: number;
+}
+
 export const ConductoresPage: React.FC = () => {
     const { user } = useAuth();
     const { anonymize } = useAppMode();
@@ -93,7 +102,7 @@ export const ConductoresPage: React.FC = () => {
     const [conductores, setConductores] = useState<Conductor[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [stats, setStats] = useState<any>(null);
+    const [stats, setStats] = useState<ConductorStatsCards | null>(null);
 
     // Estados de filtros
     const [searchQuery, setSearchQuery] = useState('');
@@ -156,9 +165,9 @@ export const ConductoresPage: React.FC = () => {
             setConductores(result.conductores);
             setTotal(result.total);
             logger.info('📋 Conductores cargados:', { count: result.conductores.length, total: result.total });
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error cargando conductores:', err);
-            setError(err.message || 'Error al cargar conductores');
+            setError(err instanceof Error ? err.message : 'Error al cargar conductores');
         } finally {
             setLoading(false);
         }
@@ -168,8 +177,8 @@ export const ConductoresPage: React.FC = () => {
     const loadStats = useCallback(async () => {
         try {
             const statsData = await conductoresService.getStats();
-            setStats(statsData);
-        } catch (err: any) {
+            setStats(statsData as ConductorStatsCards);
+        } catch (err: unknown) {
             logger.warn('⚠️ No se pudieron cargar estadísticas:', err);
         }
     }, []);
@@ -227,8 +236,8 @@ export const ConductoresPage: React.FC = () => {
             }
             setEditDialogOpen(false);
             loadConductores();
-        } catch (err: any) {
-            setSnackbar({ open: true, message: err.message || 'Error al guardar', severity: 'error' });
+        } catch (err: unknown) {
+            setSnackbar({ open: true, message: err instanceof Error ? err.message : 'Error al guardar', severity: 'error' });
         } finally {
             setSaving(false);
         }
@@ -265,8 +274,8 @@ export const ConductoresPage: React.FC = () => {
             setDeleteDialogOpen(false);
             setConductorToDelete(null);
             loadConductores();
-        } catch (err: any) {
-            setSnackbar({ open: true, message: err.message || 'Error al eliminar', severity: 'error' });
+        } catch (err: unknown) {
+            setSnackbar({ open: true, message: err instanceof Error ? err.message : 'Error al eliminar', severity: 'error' });
         } finally {
             setDeleting(false);
         }

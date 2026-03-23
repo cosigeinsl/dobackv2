@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Dialog from '@mui/material/Dialog';
@@ -18,11 +17,14 @@ import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import CircularProgress from '@mui/material/CircularProgress';
+import Alert from '@mui/material/Alert';
+import Chip from '@mui/material/Chip';
 import AddIcon from '@mui/icons-material/Add';
 import BuildIcon from '@mui/icons-material/Build';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -45,8 +47,7 @@ interface Vehicle {
 }
 
 export const AdminKiosksPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
-    const navigate = useNavigate();
+    const { token } = useTrainingAuth();
     const [kiosks, setKiosks] = useState<Kiosk[]>([]);
     const [vehicles, setVehicles] = useState<Vehicle[]>([]);
     const [loading, setLoading] = useState(true);
@@ -55,21 +56,16 @@ export const AdminKiosksPage: React.FC = () => {
     const [createForm, setCreateForm] = useState({ kioskCode: '', vehicleId: '' });
     const [repairForm, setRepairForm] = useState({ vehicleId: '', pin: '' });
     const [saving, setSaving] = useState(false);
-
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
+    const [fetchError, setFetchError] = useState(false);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
         setLoading(true);
+        setFetchError(false);
         try {
             const [kiosksRes, vehiclesRes] = await Promise.all([
-                fetch(TRAINING_ENDPOINTS.ADMIN_KIOSKS, { headers: createTrainingAuthHeaders(token) }),
-                fetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token) }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_KIOSKS, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (kiosksRes.ok) {
                 const d = await kiosksRes.json();
@@ -81,6 +77,7 @@ export const AdminKiosksPage: React.FC = () => {
             }
         } catch {
             setKiosks([]);
+            setFetchError(true);
         } finally {
             setLoading(false);
         }
@@ -99,9 +96,10 @@ export const AdminKiosksPage: React.FC = () => {
         if (!token || !createForm.kioskCode.trim() || !createForm.vehicleId) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_KIOSKS, {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_KIOSKS, {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({
                     kioskCode: createForm.kioskCode.trim(),
                     vehicleId: createForm.vehicleId,
@@ -131,9 +129,10 @@ export const AdminKiosksPage: React.FC = () => {
         if (!token || !repairOpen || !repairForm.vehicleId || !repairForm.pin.trim()) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_KIOSK_REPAIR(repairOpen.kiosk.id), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_KIOSK_REPAIR(repairOpen.kiosk.id), {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({
                     vehicleId: repairForm.vehicleId,
                     pin: repairForm.pin.trim(),
@@ -156,10 +155,41 @@ export const AdminKiosksPage: React.FC = () => {
 
     const formatDate = (s: string | null) => (s ? new Date(s).toLocaleString() : '—');
 
+    const handleToggleActive = async (k: Kiosk) => {
+        if (!token) return;
+        try {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_KIOSK(k.id), {
+                method: 'PUT',
+                headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
+                body: JSON.stringify({ active: !k.active }),
+            });
+            if (res.ok) {
+                toast.success(k.active ? 'Kiosk desactivado' : 'Kiosk activado');
+                fetchData();
+            } else {
+                const data = await res.json();
+                toast.error(data.error || 'Error al cambiar estado');
+            }
+        } catch {
+            toast.error('Error de conexión');
+        }
+    };
+
     if (loading) {
         return (
-            <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
-                <Typography color="text.secondary">Cargando...</Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 6 }}>
+                <CircularProgress sx={{ color: '#0d47a1' }} />
+            </Box>
+        );
+    }
+
+    if (fetchError) {
+        return (
+            <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', flex: 1, py: 6 }}>
+                <Alert severity="error" action={<Button size="small" onClick={fetchData} sx={{ minHeight: 36 }}>Reintentar</Button>}>
+                    Error al cargar los kiosks
+                </Alert>
             </Box>
         );
     }
@@ -198,13 +228,22 @@ export const AdminKiosksPage: React.FC = () => {
                                     {k.vehicle?.identifier ?? k.vehicle?.name ?? k.vehicleId}
                                 </TableCell>
                                 <TableCell sx={{ py: 0.5, px: 1 }}>{formatDate(k.lastSeenAt)}</TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1 }}>{k.active ? 'Sí' : 'No'}</TableCell>
+                                <TableCell sx={{ py: 0.5, px: 1 }}>
+                                    <Chip
+                                        label={k.active ? 'Activo' : 'Inactivo'}
+                                        color={k.active ? 'success' : 'default'}
+                                        size="small"
+                                        variant={k.active ? 'filled' : 'outlined'}
+                                        onClick={() => handleToggleActive(k)}
+                                        sx={{ cursor: 'pointer', minHeight: 28 }}
+                                    />
+                                </TableCell>
                                 <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
                                     <Button
                                         size="small"
                                         startIcon={<BuildIcon />}
                                         onClick={() => handleOpenRepair(k)}
-                                        sx={{ minHeight: 36, borderRadius: 0 }}
+                                        sx={{ minHeight: 44, borderRadius: 0 }}
                                     >
                                         Re-pair
                                     </Button>

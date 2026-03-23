@@ -52,7 +52,8 @@ export const DASHBOARD_ENDPOINTS = {
 
 // Endpoints de estabilidad
 export const STABILITY_ENDPOINTS = {
-    REGENERATE_ALL: `${API_BASE_URL}/api/stability/regenerate-all-events`,
+    /** Regeneración global de eventos (todas las sesiones). Backend: `POST /api/admin/regenerate-all-events` (ADMIN/MANAGER + requireOrg). */
+    REGENERATE_ALL: `${API_BASE_URL}/api/admin/regenerate-all-events`,
     SESSIONS: `${API_BASE_URL}/api/stability/sessions`,
     EVENTS: `${API_BASE_URL}/api/stability/events`,
     SESSION_DATA: (sessionId: string) => `${API_BASE_URL}/api/stability/session/${sessionId}/data`,
@@ -92,12 +93,50 @@ export const HOTSPOT_ENDPOINTS = {
     RANKING: `${API_BASE_URL}/api/hotspots/ranking`,
 } as const;
 
-// Endpoints de sesiones
+// Endpoints de sesiones (borrado canónico en producto: DELETE `${BY_ID}/:id` — ver sessionService.deleteSession)
 export const SESSION_ENDPOINTS = {
     BY_ID: `${API_BASE_URL}/api/sessions`,
     RANKING: `${API_BASE_URL}/api/sessions/ranking`,
     EVENTS_SUMMARY: `${API_BASE_URL}/api/sessions/events-summary`,
 } as const;
+
+/**
+ * Subida manual / masiva (pipeline unificado).
+ * Ver docs/plans/2026-03-18-fase2-map-consumidores-subida.md
+ *
+ * Nota: `POST /api/sesion/upload` y `DELETE /api/sesion/:id` existen en backend; en frontend no había consumidores
+ * de constantes dedicadas — subida producto → **UNIFIED**; borrado sesión → **SESSION_ENDPOINTS.BY_ID** (`sessionService.deleteSession`).
+ */
+export const UPLOAD_ENDPOINTS = {
+    UNIFIED: `${API_BASE_URL}/api/upload-unified/unified`,
+    MASS_MULTIPLE: `${API_BASE_URL}/api/mass-upload/upload-multiple`,
+    SESION_SEARCH_RELATED: `${API_BASE_URL}/api/sesion/search-related-files`,
+    SESION_DOWNLOAD_FILE: (filePath: string) =>
+        `${API_BASE_URL}/api/sesion/download-file?path=${encodeURIComponent(filePath)}`,
+} as const;
+
+const UPLOADS_API_BASE = `${API_BASE_URL}/api/uploads`;
+
+/** Cola por lotes, patrones FTP, asistente vehículo (`UploadsAPI`) */
+export const UPLOADS_API_ENDPOINTS = {
+    BATCHES: `${UPLOADS_API_BASE}/batches`,
+    BATCH: (batchId: string) => `${UPLOADS_API_BASE}/batches/${batchId}`,
+    BATCH_START: (batchId: string) => `${UPLOADS_API_BASE}/batches/${batchId}/start`,
+    BATCH_CANCEL: (batchId: string) => `${UPLOADS_API_BASE}/batches/${batchId}/cancel`,
+    BATCH_PROGRESS: (batchId: string) => `${UPLOADS_API_BASE}/batches/${batchId}/progress`,
+    BATCH_FILE_RETRY: (batchId: string, fileId: string) =>
+        `${UPLOADS_API_BASE}/batches/${batchId}/files/${fileId}/retry`,
+    BATCH_FILE_DISCARD: (batchId: string, fileId: string) =>
+        `${UPLOADS_API_BASE}/batches/${batchId}/files/${fileId}/discard`,
+    STATS: `${UPLOADS_API_BASE}/stats`,
+    SETTINGS: `${UPLOADS_API_BASE}/settings`,
+    PATTERNS: `${UPLOADS_API_BASE}/patterns`,
+    PATTERN: (patternId: string) => `${UPLOADS_API_BASE}/patterns/${patternId}`,
+    VEHICLE_ASSISTANT: `${UPLOADS_API_BASE}/vehicle-assistant`,
+    VEHICLE_ASSISTANT_CREATE: `${UPLOADS_API_BASE}/vehicle-assistant/create`,
+    TEST_FTP: `${UPLOADS_API_BASE}/test-ftp`,
+    SCAN_LOCAL: `${UPLOADS_API_BASE}/scan-local`,
+};
 
 // Endpoints de IA
 export const AI_ENDPOINTS = {
@@ -149,6 +188,7 @@ export const TRAINING_ENDPOINTS = {
     ADMIN_ROUTES: `${API_BASE_URL}/api/training/admin/routes`,
     ADMIN_ROUTE: (id: string) => `${API_BASE_URL}/api/training/admin/routes/${id}`,
     ADMIN_USERS: `${API_BASE_URL}/api/training/admin/users`,
+    ADMIN_USER: (id: string) => `${API_BASE_URL}/api/training/admin/users/${id}`,
     ADMIN_USER_VEHICLE: (id: string) => `${API_BASE_URL}/api/training/admin/users/${id}/vehicle`,
     ADMIN_RFID: `${API_BASE_URL}/api/training/admin/rfid`,
     ADMIN_RFID_CARD: (id: string) => `${API_BASE_URL}/api/training/admin/rfid/${id}`,
@@ -156,6 +196,7 @@ export const TRAINING_ENDPOINTS = {
     ADMIN_SESSION_ASSIGN: (id: string) => `${API_BASE_URL}/api/training/admin/sessions/${id}/assign`,
     ADMIN_UPLOAD: `${API_BASE_URL}/api/training/admin/upload`,
     ADMIN_KIOSKS: `${API_BASE_URL}/api/training/admin/kiosks`,
+    ADMIN_KIOSK: (id: string) => `${API_BASE_URL}/api/training/admin/kiosks/${id}`,
     ADMIN_EXAM_CONFIG: `${API_BASE_URL}/api/training/admin/exam-config`,
     ADMIN_KIOSK_REPAIR: (id: string) => `${API_BASE_URL}/api/training/admin/kiosks/${id}/repair`,
 } as const;
@@ -223,6 +264,26 @@ export const createTrainingAuthHeaders = (token: string) => ({
     ...DEFAULT_HEADERS,
     'Authorization': `Bearer ${token}`,
 });
+
+/** Solo Authorization (para FormData donde el browser gestiona Content-Type) */
+export const createTrainingAuthHeadersForFormData = (token: string) => ({
+    'Authorization': `Bearer ${token}`,
+});
+
+/** URL fallback para navegación cuando la ruta no tiene routeUrl (Training Student) */
+export const DEFAULT_NAVIGATION_URL = 'https://maps.google.com';
+
+/** Placeholder para input URL navegación (Admin Rutas) */
+export const ROUTE_URL_PLACEHOLDER = 'https://maps.google.com/...';
+
+/** URLs Leaflet/OSM para Training Session Viewer (estándar CDN) */
+export const TRAINING_MAP_CONFIG = {
+    TILE_URL: 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png',
+    TILE_ATTRIBUTION: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+    MARKER_ICON: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
+    MARKER_ICON_RETINA: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
+    MARKER_SHADOW: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
+} as const;
 
 /** fetch con timeout y retry para Training API */
 export async function trainingFetch(

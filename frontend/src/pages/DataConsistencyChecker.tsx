@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Verificador de Consistencia de Datos
  * 

@@ -61,8 +61,8 @@ export async function kioskStart(req: Request, res: Response) {
             organizationId: kiosk.organizationId,
             kioskCode: kiosk.kioskCode,
         });
-    } catch (err: any) {
-        logger.error('Kiosk start error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Kiosk start error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
     }
 }
@@ -136,8 +136,8 @@ export async function rfidLogin(req: Request, res: Response) {
             kioskCode: resolvedKioskCode,
             routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name, order: r.order, routeUrl: r.routeUrl })),
         });
-    } catch (err: any) {
-        logger.error('RFID login error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('RFID login error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
     }
 }
@@ -206,8 +206,8 @@ export async function devLogin(req: Request, res: Response) {
             kioskCode: kiosk.kioskCode,
             routes: routes.map((r) => ({ id: r.id, code: r.code, name: r.name, order: r.order, routeUrl: r.routeUrl })),
         });
-    } catch (err: any) {
-        logger.error('Dev login error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.error('Dev login error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
     }
 }

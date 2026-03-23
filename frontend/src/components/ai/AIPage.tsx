@@ -13,6 +13,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
@@ -29,6 +30,8 @@ import { logger } from '../../utils/logger';
 interface AIPageProps {
     initialModule?: string;
 }
+
+type AiChipColor = NonNullable<ChipProps['color']>;
 
 export const AIPage: React.FC<AIPageProps> = ({
     initialModule
@@ -174,7 +177,7 @@ export const AIPage: React.FC<AIPageProps> = ({
         }
     };
 
-    const getPriorityColor = (priority: string) => {
+    const getPriorityColor = (priority: string): AiChipColor => {
         switch (priority) {
             case 'low':
                 return 'success';
@@ -189,7 +192,7 @@ export const AIPage: React.FC<AIPageProps> = ({
         }
     };
 
-    const getConfidenceColor = (confidence: number) => {
+    const getConfidenceColor = (confidence: number): AiChipColor => {
         if (confidence >= 90) return 'success';
         if (confidence >= 70) return 'warning';
         return 'error';
@@ -285,7 +288,7 @@ export const AIPage: React.FC<AIPageProps> = ({
                                                     <Chip
                                                         label={`${explanation.confidence}%`}
                                                         size="small"
-                                                        color={getConfidenceColor(explanation.confidence) as any}
+                                                        color={getConfidenceColor(explanation.confidence)}
                                                         variant="outlined"
                                                     />
                                                 </Box>
@@ -304,7 +307,7 @@ export const AIPage: React.FC<AIPageProps> = ({
                                                                 key={suggestion.id}
                                                                 label={suggestion.title}
                                                                 size="small"
-                                                                color={getPriorityColor(suggestion.priority) as any}
+                                                                color={getPriorityColor(suggestion.priority)}
                                                                 variant="outlined"
                                                                 className="mr-1 mb-1"
                                                             />
@@ -350,7 +353,7 @@ export const AIPage: React.FC<AIPageProps> = ({
                                                                         key={suggestion.id}
                                                                         label={suggestion.title}
                                                                         size="small"
-                                                                        color={getPriorityColor(suggestion.priority) as any}
+                                                                        color={getPriorityColor(suggestion.priority)}
                                                                         variant="outlined"
                                                                         className="mr-1 mb-1"
                                                                     />

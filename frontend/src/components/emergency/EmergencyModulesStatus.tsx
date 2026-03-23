@@ -10,6 +10,7 @@ import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import Grid from '@mui/material/Grid';
 import LinearProgress from '@mui/material/LinearProgress';
 import Typography from '@mui/material/Typography';
@@ -17,6 +18,14 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
+
+type ModuleStatusChipColor = NonNullable<ChipProps['color']>;
+
+function axiosResponseStatus(err: unknown): number | undefined {
+    if (typeof err !== 'object' || err === null || !('response' in err)) return undefined;
+    const res = (err as { response?: { status?: number } }).response;
+    return typeof res?.status === 'number' ? res.status : undefined;
+}
 
 interface ModuleStatus {
     name: string;
@@ -155,7 +164,7 @@ export const EmergencyModulesStatus: React.FC<EmergencyModulesStatusProps> = ({
         return () => clearInterval(interval);
     }, [autoRefresh, refreshInterval, checkAllModules]);
 
-    const getStatusColor = (status: string) => {
+    const getStatusColor = (status: string): ModuleStatusChipColor => {
         switch (status) {
             case 'active': return 'success';
             case 'inactive': return 'warning';
@@ -220,7 +229,7 @@ export const EmergencyModulesStatus: React.FC<EmergencyModulesStatusProps> = ({
                                     </Typography>
                                     <Chip
                                         label={getStatusLabel(module.status)}
-                                        color={getStatusColor(module.status) as any}
+                                        color={getStatusColor(module.status)}
                                         size="small"
                                         icon={getStatusIcon(module.status)}
                                     />

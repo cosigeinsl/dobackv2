@@ -3,7 +3,6 @@
  * Config por defecto de la org y opcional por ruta.
  */
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
@@ -17,7 +16,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 
@@ -37,15 +36,8 @@ interface Route {
 }
 
 export const AdminExamConfigPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
-    const navigate = useNavigate();
+    const { token } = useTrainingAuth();
 
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
     const [routes, setRoutes] = useState<Route[]>([]);
     const [loading, setLoading] = useState(true);
     const [saving, setSaving] = useState(false);
@@ -66,7 +58,7 @@ export const AdminExamConfigPage: React.FC = () => {
             const url = selectedRouteId
                 ? `${TRAINING_ENDPOINTS.ADMIN_EXAM_CONFIG}?routeId=${encodeURIComponent(selectedRouteId)}`
                 : TRAINING_ENDPOINTS.ADMIN_EXAM_CONFIG;
-            const res = await fetch(url, { headers: createTrainingAuthHeaders(token) });
+            const res = await trainingFetch(url, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST });
             if (res.ok) {
                 const d = await res.json();
                 setConfig({
@@ -88,7 +80,7 @@ export const AdminExamConfigPage: React.FC = () => {
     const fetchRoutes = useCallback(async () => {
         if (!token) return;
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token) });
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST });
             if (res.ok) {
                 const d = await res.json();
                 setRoutes((d.routes || []).map((r: { id: string; code: string; name: string }) => ({ id: r.id, code: r.code, name: r.name })));
@@ -110,9 +102,10 @@ export const AdminExamConfigPage: React.FC = () => {
         if (!token) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_EXAM_CONFIG, {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_EXAM_CONFIG, {
                 method: 'PUT',
                 headers: { ...createTrainingAuthHeaders(token), 'Content-Type': 'application/json' },
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({
                     trainingRouteId: selectedRouteId,
                     ...config,

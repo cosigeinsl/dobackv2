@@ -45,7 +45,7 @@ Write-Host ""
 Write-Host "Llamando al endpoint de regeneracion..." -ForegroundColor Cyan
 
 try {
-    $response = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/regenerate-all-events" -Method POST -ContentType "application/json" -TimeoutSec 1800
+    $response = Invoke-RestMethod -Uri "http://localhost:9998/api/admin/regenerate-all-events" -Method POST -ContentType "application/json" -TimeoutSec 1800
 
     if ($response.success) {
         Write-Host ""

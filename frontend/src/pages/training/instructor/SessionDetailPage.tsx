@@ -36,7 +36,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { useTrainingSessionDetail, type TrainingStatus } from '../../../hooks/useTrainingSessionDetail';
 import { useTrainingSessionExam } from '../../../hooks/useTrainingSessionExam';
@@ -85,15 +85,16 @@ export const SessionDetailPage: React.FC = () => {
         setExportMenuAnchor(null);
         setPdfLoading(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF(id), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF(id), {
                 method: 'POST',
                 headers: { ...createTrainingAuthHeaders(token), 'Content-Type': 'application/json' },
                 body: JSON.stringify({ format }),
+                timeout: API_CONFIG.TIMEOUTS.UPLOAD,
             });
             const data = await res.json();
             if (res.ok && data.fileName) {
                 const downloadUrl = TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF_DOWNLOAD(id, data.fileName);
-                const dlRes = await fetch(downloadUrl, { headers: createTrainingAuthHeaders(token) });
+                const dlRes = await trainingFetch(downloadUrl, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.UPLOAD });
                 if (dlRes.ok) {
                     const blob = await dlRes.blob();
                     const url = URL.createObjectURL(blob);
@@ -366,6 +367,7 @@ export const SessionDetailPage: React.FC = () => {
                 fullWidth
                 PaperProps={{
                     sx: {
+                        borderRadius: 0,
                         bgcolor: 'background.paper',
                         boxShadow: 24,
                     },

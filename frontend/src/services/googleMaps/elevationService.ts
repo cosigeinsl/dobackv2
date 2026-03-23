@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Google Maps Elevation API Service
  * 

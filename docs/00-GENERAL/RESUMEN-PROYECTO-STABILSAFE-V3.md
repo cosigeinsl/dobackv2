@@ -62,6 +62,19 @@ Cada **organización** tiene su flota, sus usuarios (gestores, operadores) y sus
 
 El sistema está **operativo**; el trabajo reciente se centra en calidad (tipado, consolidación de rutas y KPIs, Python legacy en Docker) sin cambiar de stack.
 
+#### Auditoría 2026-03 — qué está hecho y qué falta
+
+**Seguimiento detallado (checkboxes):** [PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md](PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md) §7. **Exploración por fases:** [2026-03-18-informe-subagentes-ejecucion.md](../plans/2026-03-18-informe-subagentes-ejecucion.md).
+
+| Ámbito | Ya cubierto (alto nivel) | Falta (prioridad) |
+|--------|---------------------------|-------------------|
+| **Docker / Python** | **Fase 0 cerrada (2026-03-19):** imagen + VPS prod; criterios en [ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md](ESTRATEGIA-PYTHON-SUBSISTEMA-V3.md) | Smoke local opcional para regresión; revisión si cambia imagen o paths |
+| **Subida / API** | Unified, mass, sesión + Zod; `api.ts`; errores con `details`; DELETE sesión con UUID Zod | Política única **borrado** (`/sessions` vs `/sesion`); cablear o deprecar constantes muertas; retirada legacy C-Madrid |
+| **KPI / BBDD** | Tabla de escritores; **`daily_kpi` upsert** desde Advanced en `storeKPIData` | Backfill si queréis histórico antes del cambio; **ProcessingLog** vs `processing_log`; auditoría BBDD |
+| **CI / obs.** | `ci.yml` equilibrado; **Socket.IO eliminado** (opción A del [ADR](ADR-2026-03-socket-io-backend.md)) | **Sentry/APM** (decisión) |
+| **Frontend** | Errores subida con `[CODE]` + `details`/`issues` | Reducir **`any`** (dashboards, sesiones); más pantallas con **errorDetails** / jobs ingesta |
+| **Opcional** | — | Worker Python JSON (**3.15**) tras cerrar Fase 0 |
+
 ---
 
 ## 2. Qué es StabilSafe V3 y para qué sirve
@@ -268,7 +281,15 @@ Subida (formulario / FTP o carpeta)
 
 ### Subida y procesamiento en backend
 
-- **Rutas de subida:** varias (p. ej. `/api/upload`, `/api/upload-unified`, `/api/uploads`, `/api/sesion`, `/api/ingestion`). El flujo canónico y la consolidación futura están documentados en el plan de auditoría.
+- **Rutas principales (2026-03):**
+  - **Canónica manual (archivos Doback .txt):** `POST /api/upload-unified/unified` → `UnifiedFileProcessorV2`.
+  - **Masiva por tipo (CAN/GPS/ESTABILIDAD/ROTATIVO):** `POST /api/mass-upload/upload-multiple` (misma tubería unificada).
+  - **Sesión en cuatro ficheros:** `POST /api/sesion/upload`; **borrado de sesión por esa vía:** `DELETE /api/sesion/:sessionId` (respuestas con `code` estable).
+  - **Cola / FTP / lotes:** `/api/uploads/*`; **legacy** `/api/upload/*` (backend deprecado; **sin consumidores en frontend** desde 2026-03 — retirada operativa del backend cuando se confirme).
+  - **Ingesta automática:** `/api/ingestion/*`, `/api/automatic-upload/*`.
+- **Frontend:** URLs de subida centralizadas en `frontend/src/config/api.ts` (`UPLOAD_ENDPOINTS`, `UPLOADS_API_ENDPOINTS`); errores de subida muestran mensaje + código API cuando existe. Pantalla **`/upload`:** solo **upload-unified** + enlaces a **Ingesta** y **Vehículos** (eliminados CMadrid auto, `analyze-cmadrid`, `files`, `recent-sessions` en UI).
+- **Validación y errores homogéneos (plan 3.16):** en upload-unified, mass-upload y sesion/upload (Zod + Multer); cuerpo típico de error `{ success: false, message, code, error, details? }`.
+- **Detalle operativo:** [mapa consumidores](../plans/2026-03-18-fase2-map-consumidores-subida.md) y [plan unificado](PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md).
 - **Procesamiento:** `UnifiedFileProcessorV2` y servicios asociados: validación de FKs (org, usuario), agrupación por vehículo y fecha, detección de sesiones (`SessionDetectorV2`), correlación temporal, validación y persistencia con Prisma.
 - **Parsers:** GPS, rotativo y estabilidad implementados en TypeScript; CAN puede usar script Python (`decodificador_can_unificado.py`) vía subproceso; en producción Docker debe asegurarse que esa ruta esté disponible o sustituida.
 - **Ingesta automática:** cron cada X horas (p. ej. 6 h) que escanea carpetas y encola trabajos de procesamiento.
@@ -276,7 +297,7 @@ Subida (formulario / FTP o carpeta)
 ### Eventos y KPIs
 
 - Los eventos de estabilidad y geocercas se generan en el backend (servicios de detección, reglas de geocercas) y se persisten en tablas como `stability_events`, `GeofenceEvent`, etc.
-- Los KPIs por vehículo y día se calculan y almacenan en `AdvancedVehicleKPI`, `VehicleKPI`, `daily_kpi`, `ParkKPI`; existen solapamientos que el plan de auditoría propone consolidar (fuente de verdad por consumidor).
+- Los KPIs por vehículo y día se calculan y almacenan en `AdvancedVehicleKPI`, `VehicleKPI`, `daily_kpi`, `ParkKPI`; existen solapamientos. **Guía de trabajo Fase 3:** [fuente-verdad-kpi (borrador ampliado)](../plans/2026-03-18-fuente-verdad-kpi-borrador.md) + [matriz consumidores](MATRIZ-KPI-CONSUMIDORES-V3.md).
 
 ### Reportes
 
@@ -401,6 +422,7 @@ Además del posicionamiento de este resumen, el equipo mantiene fuentes de verda
 | [GUIA-AUDITORIA-TENANT-V3.md](GUIA-AUDITORIA-TENANT-V3.md) | Grep y checklist para fugas multi-tenant (raw SQL, workers). |
 | [HEALTH-FUNCIONAL-CHECKLIST-V3.md](HEALTH-FUNCIONAL-CHECKLIST-V3.md) | Más allá de `/api/health`: colas, ingesta, drift KPI. |
 | [INVENTARIO-PDF-FUENTES-V3.md](INVENTARIO-PDF-FUENTES-V3.md) | Cada PDF de exportación y su tabla/servicio origen. |
+| [REPORTES-HTML-MODULOS-TEMPLATES-V3.md](REPORTES-HTML-MODULOS-TEMPLATES-V3.md) | BullMQ/Puppeteer: qué hace cada `module`/`template` (incl. mock dashboard). |
 
 ---
 
@@ -410,10 +432,14 @@ Además del posicionamiento de este resumen, el equipo mantiene fuentes de verda
 |-----------|-----------|
 | `AGENTS.md` (raíz) | Reglas para agentes y desarrolladores: qué es el proyecto, reglas de estado, multi-tenant, auth, seguridad, comandos, Prisma, DoD. |
 | `docs/00-GENERAL/PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md` | Plan de auditoría, fortalezas, deuda técnica, fases de trabajo, criterios de hecho, fuera de alcance. |
+| `docs/00-GENERAL/ADR-2026-03-socket-io-backend.md` | Decisión Socket.IO (no montado): eliminar vs integrar (Fase 4). |
+| `docs/plans/2026-03-18-informe-subagentes-ejecucion.md` | Resultado exploración por fases (subagentes) + revisión. |
+| `docs/00-GENERAL/PASO-A-PASO-COLA-V3.md` | Orden operativo paso a paso (Fase 0 → 4, mini-sprint código, UI, opcional, DoD). |
 | `docs/00-GENERAL/ARQUITECTURA-COMPLETA-SISTEMA-V3.md` | Arquitectura detallada, roles, permisos, módulos. |
 | `docs/AGENTS.md` | Convenciones de documentación (SSOT, entregas por mes, un documento final por fase). |
 | `docs/04-auditorias/` | Informes de auditoría de base de datos. |
 | `docs/plans/` | Planes detallados por fase (pipeline, capas de datos, KPI, etc.). |
+| `docs/plans/2026-03-18-fase2-map-consumidores-subida.md` | Mapa pantalla→ruta de subida; constantes `api.ts` y estado 3.16. |
 | `frontend/src/config/api.ts` | Configuración de API (base URL, timeouts, endpoints); referencia obligada para no hardcodear URLs. |
 
 ---

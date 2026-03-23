@@ -200,7 +200,18 @@ async function main() {
         active: true,
       },
     });
-    logger.info('Kiosk KIOSK_01 creado/actualizado para org:', org.name);
+    await prisma.trainingKiosk.upsert({
+      where: { kioskCode: 'KIOSK_02' },
+      update: { vehicleId: trainVehicle.id, organizationId: org.id, active: true },
+      create: {
+        id: randomUUID(),
+        kioskCode: 'KIOSK_02',
+        vehicleId: trainVehicle.id,
+        organizationId: org.id,
+        active: true,
+      },
+    });
+    logger.info('Kiosks KIOSK_01 y KIOSK_02 creados/actualizados para org:', org.name);
   } else {
     const trainId = `TRAIN-01-${org.id.slice(0, 8)}`;
     const plate = `TRN-KIOSK-${org.id.slice(0, 8)}`;
@@ -229,7 +240,18 @@ async function main() {
         active: true,
       },
     });
-    logger.info('Vehículo + Kiosk KIOSK_01 creados para org:', org.name);
+    await prisma.trainingKiosk.upsert({
+      where: { kioskCode: 'KIOSK_02' },
+      update: { vehicleId: newVehicle.id, organizationId: org.id, active: true },
+      create: {
+        id: randomUUID(),
+        kioskCode: 'KIOSK_02',
+        vehicleId: newVehicle.id,
+        organizationId: org.id,
+        active: true,
+      },
+    });
+    logger.info('Vehículo + Kiosks KIOSK_01 y KIOSK_02 creados para org:', org.name);
   }
 
   logger.info('Training seed completado:');

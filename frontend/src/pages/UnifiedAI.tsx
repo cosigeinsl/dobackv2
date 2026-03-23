@@ -23,6 +23,7 @@ import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
 import Chip from '@mui/material/Chip';
+import type { ChipProps } from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import Grid from '@mui/material/Grid';
 import IconButton from '@mui/material/IconButton';
@@ -51,6 +52,8 @@ import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
 import { AIChatMessage, AIExplanationDTO } from '../types/ai';
 import { logger } from '../utils/logger';
+
+type AiChipColor = NonNullable<ChipProps['color']>;
 
 const SpeedIcon = Speed;
 
@@ -139,6 +142,26 @@ interface AIModule {
     };
 }
 
+interface AiEnvelope<T = unknown> {
+    success?: boolean;
+    data?: T;
+    error?: string;
+}
+
+interface SuggestionExpectedResultRow {
+    metric: string;
+    current: string;
+    expected: string;
+}
+
+interface SuggestionExplanationPayload {
+    explanation?: string;
+    detailedSteps?: string[];
+    expectedResults?: SuggestionExpectedResultRow[];
+    implementationTime?: string;
+    successCriteria?: string;
+}
+
 const UnifiedAI: React.FC = () => {
     const location = useLocation();
     const navigate = useNavigate();
@@ -155,11 +178,11 @@ const UnifiedAI: React.FC = () => {
     // Estados de IA
     const [explanations, setExplanations] = useState<AIExplanationDTO[]>([]);
     const [chatMessages, setChatMessages] = useState<AIChatMessage[]>([]);
-    const [, setSuggestions] = useState<any[]>([]);
-    const [, setPatterns] = useState<any[]>([]);
+    const [, setSuggestions] = useState<unknown[]>([]);
+    const [, setPatterns] = useState<unknown[]>([]);
     const [isAnalyzing, setIsAnalyzing] = useState(false);
     const [, setExplainingSuggestion] = useState<string | null>(null);
-    const [suggestionExplanation, setSuggestionExplanation] = useState<any>(null);
+    const [suggestionExplanation, setSuggestionExplanation] = useState<SuggestionExplanationPayload | null>(null);
     const [showExplanationModal, setShowExplanationModal] = useState(false);
 
     // Métricas de IA
@@ -318,7 +341,7 @@ const UnifiedAI: React.FC = () => {
 
     // Actualizar estados cuando cambian los datos
     useEffect(() => {
-        const expData = explanationsData as { success?: boolean; data?: any[] } | undefined;
+        const expData = explanationsData as AiEnvelope<AIExplanationDTO[]> | undefined;
         if (expData?.success) {
             setExplanations(expData.data || []);
 
@@ -336,13 +359,14 @@ const UnifiedAI: React.FC = () => {
                 });
             }
 
-            const patData = patternsData as { success?: boolean; data?: any[] } | undefined;
+            const patData = patternsData as AiEnvelope<unknown[]> | undefined;
             if (patData?.success) {
                 setPatterns(patData.data || []);
             }
 
-            const explanationSuggestions = expData.data?.flatMap((exp: any) => exp.suggestions || []) || [];
-            const vehData = vehicleRecommendationsData as { success?: boolean; data?: any[] } | undefined;
+            const explanationSuggestions =
+                expData.data?.flatMap((exp) => exp.suggestions ?? []) || [];
+            const vehData = vehicleRecommendationsData as AiEnvelope<unknown[]> | undefined;
             const vehicleSuggestions = vehData?.success ? (vehData.data || []) : [];
             const allSuggestions = [...explanationSuggestions, ...vehicleSuggestions];
             setSuggestions(allSuggestions);
@@ -388,13 +412,15 @@ const UnifiedAI: React.FC = () => {
                 context: { module: selectedModule }
             });
 
-            const data = (response.data || response) as { success?: boolean; data?: any; error?: string };
+            const data = (response.data ?? response) as AiEnvelope<AIChatMessage>;
 
             if (data.success && data.data) {
-                setChatMessages(prev => [...prev, data.data]);
+                const assistantMessage = data.data;
+                setChatMessages((prev) => [...prev, assistantMessage]);
 
-                if (data.data.metadata?.suggestions?.length > 0) {
-                    setSuggestions(prev => [...prev, ...data.data.metadata.suggestions]);
+                const more = assistantMessage.metadata?.suggestions;
+                if (more && more.length > 0) {
+                    setSuggestions((prev) => [...prev, ...more]);
                 }
             } else {
                 throw new Error(data.error || 'Error al procesar el mensaje');
@@ -433,7 +459,7 @@ const UnifiedAI: React.FC = () => {
                 context: { module: selectedModule }
             });
 
-            const data = (response.data || response) as { success?: boolean; data?: any; error?: string };
+            const data = (response.data ?? response) as AiEnvelope<SuggestionExplanationPayload>;
 
             if (data.success && data.data) {
                 setSuggestionExplanation(data.data);
@@ -466,7 +492,7 @@ const UnifiedAI: React.FC = () => {
         }
     };
 
-    const getPriorityColor = (priority: string) => {
+    const getPriorityColor = (priority: string): AiChipColor => {
         switch (priority) {
             case 'low':
                 return 'success';
@@ -481,13 +507,13 @@ const UnifiedAI: React.FC = () => {
         }
     };
 
-    const getConfidenceColor = (confidence: number) => {
+    const getConfidenceColor = (confidence: number): AiChipColor => {
         if (confidence >= 90) return 'success';
         if (confidence >= 70) return 'warning';
         return 'error';
     };
 
-    const getStatusColor = (status: string) => {
+    const getStatusColor = (status: string): AiChipColor => {
         switch (status) {
             case 'active':
                 return 'success';
@@ -544,7 +570,7 @@ const UnifiedAI: React.FC = () => {
                     <Stack direction="row" spacing={2} alignItems="center">
                         <Chip
                             label={`Confianza: ${aiMetrics.confidenceScore.toFixed(1)}%`}
-                            color={getConfidenceColor(aiMetrics.confidenceScore) as any}
+                            color={getConfidenceColor(aiMetrics.confidenceScore)}
                             icon={<TrendingUp />}
                         />
                         <Tooltip title="Configuración">
@@ -638,7 +664,7 @@ const UnifiedAI: React.FC = () => {
                                                 <Chip
                                                     label={module.status}
                                                     size="small"
-                                                    color={getStatusColor(module.status) as any}
+                                                    color={getStatusColor(module.status)}
                                                 />
                                             </Box>
                                             <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
@@ -653,7 +679,7 @@ const UnifiedAI: React.FC = () => {
                                                 <Chip
                                                     label={`${module.metrics.confidence}% confianza`}
                                                     size="small"
-                                                    color={getConfidenceColor(module.metrics.confidence) as any}
+                                                    color={getConfidenceColor(module.metrics.confidence)}
                                                 />
                                             </Stack>
                                         </CardContent>
@@ -747,7 +773,7 @@ const UnifiedAI: React.FC = () => {
                                                     <Chip
                                                         label={`${explanation.confidence}%`}
                                                         size="small"
-                                                        color={getConfidenceColor(explanation.confidence) as any}
+                                                        color={getConfidenceColor(explanation.confidence)}
                                                         variant="outlined"
                                                     />
                                                 </Box>
@@ -767,7 +793,7 @@ const UnifiedAI: React.FC = () => {
                                                                     key={suggestion.id}
                                                                     label={suggestion.title}
                                                                     size="small"
-                                                                    color={getPriorityColor(suggestion.priority) as any}
+                                                                    color={getPriorityColor(suggestion.priority)}
                                                                     variant="outlined"
                                                                     sx={{ mb: 1 }}
                                                                 />
@@ -818,7 +844,7 @@ const UnifiedAI: React.FC = () => {
                                                                     key={suggestion.id}
                                                                     label={suggestion.title}
                                                                     size="small"
-                                                                    color={getPriorityColor(suggestion.priority) as any}
+                                                                    color={getPriorityColor(suggestion.priority)}
                                                                     variant="outlined"
                                                                     sx={{ mr: 1, mb: 1 }}
                                                                 />
@@ -892,7 +918,7 @@ const UnifiedAI: React.FC = () => {
                                                     <Chip
                                                         label={suggestion.priority}
                                                         size="small"
-                                                        color={getPriorityColor(suggestion.priority) as any}
+                                                        color={getPriorityColor(suggestion.priority)}
                                                     />
                                                 </Box>
 
@@ -915,7 +941,7 @@ const UnifiedAI: React.FC = () => {
                                                     <Chip
                                                         label={`${suggestion.confidence}% confianza`}
                                                         size="small"
-                                                        color={getConfidenceColor(suggestion.confidence) as any}
+                                                        color={getConfidenceColor(suggestion.confidence)}
                                                         variant="outlined"
                                                     />
                                                     <Box sx={{ display: 'flex', gap: 1 }}>
@@ -1051,7 +1077,7 @@ const UnifiedAI: React.FC = () => {
                                                         <Chip
                                                             label={module.status}
                                                             size="small"
-                                                            color={getStatusColor(module.status) as any}
+                                                            color={getStatusColor(module.status)}
                                                         />
                                                     </Box>
                                                     <LinearProgress
@@ -1180,7 +1206,7 @@ const UnifiedAI: React.FC = () => {
                                         <Typography variant="h6" gutterBottom>
                                             Resultados Esperados:
                                         </Typography>
-                                        {suggestionExplanation.expectedResults.map((result: any, index: number) => (
+                                        {suggestionExplanation.expectedResults.map((result, index: number) => (
                                             <Box key={index} sx={{ mb: 1 }}>
                                                 <Typography variant="body2">
                                                     <strong>{result.metric}:</strong> {result.current} → {result.expected}

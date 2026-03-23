@@ -153,5 +153,5 @@ hasta que no queden errores. Opcional: usar `eslint --fix` para los que sean aut
 ## Notas
 
 - **Warnings:** Este plan no incluye corrección de warnings (no-explicit-any, no-unused-vars, exhaustive-deps, no-non-null-assertion, etc.). Se pueden abordar en un plan aparte.
-- **Un archivo por turno:** Según las reglas del proyecto, conviene hacer los cambios de un archivo en un solo diff cuando sea posible.
+- **Alcance por turno:** Se pueden agrupar varios archivos si comparten el mismo objetivo; al integrar, preferir PRs atómicos.
 - **Tests:** En archivos de test, si alguna regla es molesta (p. ej. no-empty-function en mocks), se puede usar `// eslint-disable-next-line` para esa línea o bloque en lugar de cambiar la lógica del test.

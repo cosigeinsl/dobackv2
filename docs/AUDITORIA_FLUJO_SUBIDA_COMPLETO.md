@@ -3,6 +3,8 @@
 **Fecha:** 2025-01-15  
 **Objetivo:** Revisar todo el flujo de subida desde 0 hasta el almacenamiento en BD
 
+> **Actualización 2026-03-23:** Documento de **auditoría histórica** (enero 2025); conserva el análisis de procesadores y flujos. **Rutas actuales V3:** el router **`upload.ts`** fue **eliminado**; no hay **`/api/upload/*`** para subida. Subida producto: **`POST /api/upload-unified/unified`**. Procesador **V2:** `mass-upload`, `ingestion`, etc. Batch servidor: **`POST /api/admin/process-all-cmadrid`**, **`POST /api/admin/regenerate-all-events`** (`uploadOps` + `admin.ts`). Auth: **`authenticate` + `requireOrg`** (no basarse solo en este doc para middleware). Referencia viva: [API_UPLOAD.md](API_UPLOAD.md), [MODULOS/upload/README.md](MODULOS/upload/README.md).
+
 ---
 
 ## 📋 ÍNDICE
@@ -18,57 +20,41 @@
 
 ## 1. ENDPOINTS DE SUBIDA
 
-### 1.1 Endpoints Activos
+### 1.1 Endpoints activos (estado repo, 2026-03)
 
-#### ✅ `/api/upload-unified/unified` (PRINCIPAL)
+#### ✅ `POST /api/upload-unified/unified` (principal producto)
 - **Archivo:** `backend/src/routes/upload-unified.ts`
-- **Método:** POST
-- **Procesador:** `UnifiedFileProcessor` (⚠️ ANTIGUO)
-- **Estado:** ⚠️ **PROBLEMA:** Usa procesador antiguo en lugar de V2
-- **Límite:** 20 archivos, 100MB por archivo
-- **Validación:** Regex de formato de nombre de archivo
+- **Procesador:** según implementación actual del archivo (el apartado 5.x más abajo discutía migración a V2; verificar código)
+- **Límite típico:** 20 archivos, 100 MB/archivo (validar en Multer del archivo)
 
-#### ✅ `/api/upload/multiple`
-- **Archivo:** `backend/src/routes/upload.ts`
-- **Método:** POST
-- **Procesador:** `UnifiedFileProcessorV2` (✅ NUEVO)
-- **Estado:** ✅ Correcto
-- **Nota:** Marcado como DEPRECATED pero usa V2
-
-#### ✅ `/api/sessions/upload`
-- **Archivo:** `backend/src/routes/sessionsUpload.ts`
-- **Método:** POST
-- **Procesador:** `BulkProcessingService`
-- **Estado:** ✅ Correcto
-
-#### ✅ `/api/mass-upload/upload-multiple`
+#### ✅ `POST /api/mass-upload/upload-multiple`
 - **Archivo:** `backend/src/routes/massUpload.ts`
-- **Método:** POST
 - **Procesador:** `UnifiedFileProcessorV2`
-- **Estado:** ✅ Correcto
 
-#### ✅ `/api/ingestion/process`
-- **Archivo:** `backend/src/routes/ingestion.ts`
-- **Método:** POST
-- **Procesador:** `UnifiedFileProcessorV2` (via IngestionService)
-- **Estado:** ✅ Correcto
+#### ✅ `POST /api/sesion/upload`
+- **Archivo:** `backend/src/routes/sessionsUpload.ts` — montado bajo **`/api/sesion`** (`router.use('/sesion', …)`)
+- **Wizard** 4 archivos (estabilidad, CAN, GPS, rotativo)
 
-### 1.2 Endpoints Deprecados
+#### ✅ Ingesta automática / jobs
+- **Archivo:** `backend/src/routes/ingestion.ts` — rutas bajo **`/api/ingestion/*`** (p. ej. procesamiento vía `IngestionService` + V2 donde aplique)
 
-#### ⚠️ `/api/upload/upload` (DEPRECATED)
-- **Archivo:** `backend/src/routes/upload.ts`
-- **Estado:** ⚠️ DEPRECATED - Mantener solo por compatibilidad
-- **Problemas:**
-  - No detecta sesiones múltiples
-  - No valida calidad de datos
-  - No interpola GPS
-  - No guarda métricas de calidad
+#### ✅ Batch servidor (JSON, no multipart)
+- **`POST /api/admin/process-all-cmadrid`**, **`POST /api/admin/regenerate-all-events`**
+- **Archivo:** `backend/src/routes/uploadOps.ts` → montado desde `admin.ts` (JWT + ADMIN/MANAGER + `requireOrg`)
+
+### 1.2 Eliminado / histórico
+
+#### ❌ Router `upload.ts` y prefijo `/api/upload/*` (2026-03)
+- **Estado:** **Eliminado** del árbol de rutas principal (`routes/index.ts` ya no monta `/upload` con el monolito).
+- **Sustitución:** subida → **`/api/upload-unified/unified`** o **`/api/mass-upload/upload-multiple`**; batch → **`/api/admin/*`** como arriba.
 
 ---
 
 ## 2. MIDDLEWARE Y AUTENTICACIÓN
 
-### 2.1 Flujo de Autenticación
+> **2026-03:** En rutas protegidas actuales del producto se usa **`authenticate` + `requireOrg`** (`req.orgId`). El diagrama siguiente refleja el **modelo descrito en la auditoría original**; no sustituye la lectura del middleware real en `backend/src/middleware/`.
+
+### 2.1 Flujo de Autenticación (texto original)
 
 ```
 1. Request llega al endpoint
@@ -164,10 +150,10 @@
 4. Post-procesamiento (eventos, segmentos)
 ```
 
-**Usado en:**
-- `/api/upload/multiple` ✅
+**Usado en (2026-03):**
+- ~~`/api/upload/multiple`~~ (eliminado con `upload.ts`)
 - `/api/mass-upload/upload-multiple` ✅
-- `/api/ingestion/process` ✅
+- Rutas de ingesta que deleguen en V2 ✅
 
 ---
 
@@ -242,7 +228,9 @@
 └─────────────────────────────────────────────────────────────┘
 ```
 
-### 4.2 Flujo V2 (Recomendado): `/api/upload/multiple`
+### 4.2 Flujo V2 (Recomendado): `mass-upload` / ingesta (antes documentado como `/api/upload/multiple`)
+
+> **2026-03:** El endpoint **`POST /api/upload/multiple`** pertenecía al router eliminado. El mismo patrón de **UnifiedFileProcessorV2** aplica a **`POST /api/mass-upload/upload-multiple`** y flujos de **ingesta** que usen V2.
 
 ```
 ┌─────────────────────────────────────────────────────────────┐

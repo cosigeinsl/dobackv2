@@ -33,7 +33,9 @@ import StabilityIcon from '@mui/icons-material/ShowChart';
 import VisibilityIcon from '@mui/icons-material/Visibility';
 import { toast } from 'react-hot-toast';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, createTrainingAuthHeadersForFormData, API_CONFIG, trainingFetch } from '../../../config/api';
+import { formatUploadApiErrorBody } from '../../../utils/uploadApiErrorMessage';
+import { logger } from '../../../utils/logger';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -60,7 +62,7 @@ interface SessionDetail {
 }
 
 export const AdminUploadPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
+    const { token } = useTrainingAuth();
     const navigate = useNavigate();
     const [files, setFiles] = useState<Record<string, File[]>>({ ESTABILIDAD: [], GPS: [], ROTATIVO: [] });
     const [routes, setRoutes] = useState<RouteOption[]>([]);
@@ -77,8 +79,8 @@ export const AdminUploadPage: React.FC = () => {
         if (!token) return;
         try {
             const [routesRes, usersRes] = await Promise.all([
-                fetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token) }),
-                fetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token) }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (routesRes.ok) {
                 const d = await routesRes.json();
@@ -88,19 +90,14 @@ export const AdminUploadPage: React.FC = () => {
                 const d = await usersRes.json();
                 setUsers((d.users || []).filter((u: { role?: string }) => u.role === 'ALUMNO').map((u: { id: string; identifier: string; displayName: string }) => ({ id: u.id, identifier: u.identifier, displayName: u.displayName })));
             }
-        } catch {
-            // ignore
+        } catch (e) {
+            logger.warn('AdminUploadPage fetchOptions', { error: e });
         }
     }, [token]);
 
     useEffect(() => {
         fetchOptions();
     }, [fetchOptions]);
-
-    if (user?.role !== 'ADMIN_TRAINING') {
-        navigate('/training/instructor/students', { replace: true });
-        return null;
-    }
 
     const handleFileChange = (type: keyof typeof files, e: React.ChangeEvent<HTMLInputElement>) => {
         const selected = e.target.files;
@@ -126,12 +123,26 @@ export const AdminUploadPage: React.FC = () => {
             files.GPS.forEach((f) => formData.append('GPS', f));
             files.ROTATIVO.forEach((f) => formData.append('ROTATIVO', f));
 
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_UPLOAD, {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_UPLOAD, {
                 method: 'POST',
-                headers: { Authorization: `Bearer ${token}` },
+                headers: createTrainingAuthHeadersForFormData(token),
                 body: formData,
+                timeout: API_CONFIG.TIMEOUTS.UPLOAD,
             });
-            const data = await res.json();
+            let data: {
+                success?: boolean;
+                message?: string;
+                error?: string;
+                code?: string;
+                details?: unknown;
+                sessionDetails?: SessionDetail[];
+            } = {};
+            try {
+                data = await res.json();
+            } catch {
+                setError(`Respuesta no válida del servidor (${res.status})`);
+                return;
+            }
             if (res.ok && data.success) {
                 setSuccess(data.message || 'Archivos procesados correctamente');
                 setFiles({ ESTABILIDAD: [], GPS: [], ROTATIVO: [] });
@@ -140,8 +151,9 @@ export const AdminUploadPage: React.FC = () => {
                 );
                 if (sessions.length === 0) {
                     try {
-                        const unassignedRes = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSIONS_UNASSIGNED + '?limit=50', {
+                        const unassignedRes = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_SESSIONS_UNASSIGNED + '?limit=50', {
                             headers: createTrainingAuthHeaders(token),
+                            timeout: API_CONFIG.TIMEOUTS.REQUEST,
                         });
                         if (unassignedRes.ok) {
                             const unassignedData = await unassignedRes.json();
@@ -168,10 +180,17 @@ export const AdminUploadPage: React.FC = () => {
                 }
                 setLastUploadSessions(sessions);
             } else {
-                setError(data.error || 'Error al procesar');
+                const fallback =
+                    !res.ok ? `Error del servidor (${res.status})` : data.error || 'Error al procesar';
+                setError(formatUploadApiErrorBody(data, fallback));
             }
-        } catch {
-            setError('Error de conexión');
+        } catch (e) {
+            const msg =
+                e instanceof Error && e.name === 'AbortError'
+                    ? 'Tiempo de espera agotado al subir. Intenta de nuevo o reduce el tamaño.'
+                    : 'Error de conexión';
+            setError(msg);
+            logger.error('AdminUploadPage handleUpload', { error: e });
         } finally {
             setLoading(false);
         }
@@ -186,21 +205,35 @@ export const AdminUploadPage: React.FC = () => {
         if (!token || !assignModal || !assignForm.routeId || !assignForm.studentId) return;
         setSaving(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.ADMIN_SESSION_ASSIGN(assignModal.sessionId), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.ADMIN_SESSION_ASSIGN(assignModal.sessionId), {
                 method: 'POST',
                 headers: createTrainingAuthHeaders(token),
+                timeout: API_CONFIG.TIMEOUTS.REQUEST,
                 body: JSON.stringify({ routeId: assignForm.routeId, studentId: assignForm.studentId }),
             });
-            const data = await res.json();
+            let data: { error?: string; message?: string; code?: string; details?: unknown } = {};
+            try {
+                data = await res.json();
+            } catch {
+                toast.error(`Respuesta no válida (${res.status})`);
+                return;
+            }
             if (res.ok) {
                 toast.success('Sesión asignada');
                 setAssignModal(null);
                 setLastUploadSessions((prev) => prev.filter((s) => s.sessionId !== assignModal.sessionId));
             } else {
-                toast.error(data.error || 'Error al asignar');
+                toast.error(
+                    formatUploadApiErrorBody(data, data.error || `Error al asignar (${res.status})`)
+                );
             }
-        } catch {
-            toast.error('Error de conexión');
+        } catch (e) {
+            toast.error(
+                e instanceof Error && e.name === 'AbortError'
+                    ? 'Tiempo de espera agotado'
+                    : 'Error de conexión'
+            );
+            logger.error('AdminUploadPage handleAssign', { error: e });
         } finally {
             setSaving(false);
         }
@@ -335,7 +368,7 @@ export const AdminUploadPage: React.FC = () => {
 
             </Box>
 
-            <Dialog open={!!assignModal} onClose={() => setAssignModal(null)} maxWidth="sm" fullWidth>
+            <Dialog open={!!assignModal} onClose={() => setAssignModal(null)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>
                 <DialogTitle>Asignar sesión {assignModal?.sessionNumber}</DialogTitle>
                 <DialogContent>
                     <FormControl fullWidth sx={{ mt: 1 }}>
@@ -367,9 +400,9 @@ export const AdminUploadPage: React.FC = () => {
                         </Select>
                     </FormControl>
                 </DialogContent>
-                <DialogActions>
-                    <Button onClick={() => setAssignModal(null)}>Cancelar</Button>
-                    <Button variant="contained" onClick={handleAssign} disabled={saving || !assignForm.routeId || !assignForm.studentId}>
+                <DialogActions sx={{ px: 3, pb: 2, '& .MuiButton-root': { minHeight: 44 } }}>
+                    <Button onClick={() => setAssignModal(null)} sx={{ borderRadius: 0 }}>Cancelar</Button>
+                    <Button variant="contained" onClick={handleAssign} disabled={saving || !assignForm.routeId || !assignForm.studentId} sx={{ ...designTokens.btnPrimary, borderRadius: 2 }}>
                         {saving ? 'Asignando...' : 'Asignar'}
                     </Button>
                 </DialogActions>

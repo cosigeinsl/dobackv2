@@ -16,11 +16,18 @@ import React, { useCallback, useState } from 'react';
 import { CircleMarker, MapContainer, Popup, TileLayer } from 'react-leaflet';
 import { HeatmapData } from '../../types/panel';
 
+type HeatmapPointRow = HeatmapData['points'][number];
+type HeatmapViewTypeFilter = HeatmapData['type'];
+
+function isHeatmapViewTypeFilter(value: string): value is HeatmapViewTypeFilter {
+    return value === 'speeding' || value === 'critical' || value === 'violations';
+}
+
 interface HeatmapViewProps {
     data: HeatmapData;
     loading?: boolean;
     error?: string;
-    onPointClick?: (point: any) => void;
+    onPointClick?: (point: HeatmapPointRow) => void;
 }
 
 export const HeatmapView: React.FC<HeatmapViewProps> = ({
@@ -50,7 +57,7 @@ export const HeatmapView: React.FC<HeatmapViewProps> = ({
         return 'Muy Baja';
     }, []);
 
-    const handlePointClick = useCallback((point: any) => {
+    const handlePointClick = useCallback((point: HeatmapPointRow) => {
         if (onPointClick) {
             onPointClick(point);
         }
@@ -107,7 +114,10 @@ export const HeatmapView: React.FC<HeatmapViewProps> = ({
                                 <InputLabel>Tipo</InputLabel>
                                 <Select
                                     value={selectedType}
-                                    onChange={(e) => setSelectedType(e.target.value as any)}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        setSelectedType(isHeatmapViewTypeFilter(v) ? v : 'speeding');
+                                    }}
                                     label="Tipo"
                                 >
                                     <MenuItem value="speeding">Excesos de Velocidad</MenuItem>

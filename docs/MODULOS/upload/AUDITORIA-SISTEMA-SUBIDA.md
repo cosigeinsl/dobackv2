@@ -31,7 +31,7 @@ El sistema tiene **3 flujos diferentes** de subida que **NO comparten el mismo p
 **Características:**
 - 2 pestañas: "Subida Manual" y "Procesamiento Automático"
 - **Subida Manual:** POST `/api/upload/multiple`
-- **Procesamiento Automático:** POST `/api/upload/process-all-cmadrid`
+- **Procesamiento Automático:** POST `/api/admin/process-all-cmadrid`
 
 **Problemas detectados:**
 - ⚠️ No se ha verificado qué controlador usa este endpoint

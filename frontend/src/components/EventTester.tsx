@@ -23,14 +23,14 @@ export const EventTester: React.FC = () => {
             const originalInfo = logger.info;
             const originalError = logger.error;
 
-            logger.info = (message: string, data?: any) => {
+            logger.info = (message: string, data?: unknown) => {
                 originalInfo.call(logger, message, data);
-                addLog(`INFO: ${message} ${data ? JSON.stringify(data) : ''}`);
+                addLog(`INFO: ${message} ${data !== undefined ? JSON.stringify(data) : ''}`);
             };
 
-            logger.error = (message: string, data?: any) => {
+            logger.error = (message: string, data?: unknown) => {
                 originalError.call(logger, message, data);
-                addLog(`ERROR: ${message} ${data ? JSON.stringify(data) : ''}`);
+                addLog(`ERROR: ${message} ${data !== undefined ? JSON.stringify(data) : ''}`);
             };
 
             await testFn();

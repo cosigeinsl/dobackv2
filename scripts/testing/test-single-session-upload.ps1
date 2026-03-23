@@ -1,12 +1,13 @@
-# Test Single Session Upload Endpoint
-# Este script prueba el endpoint /api/upload/single-session
+# OBSOLETO (2026-03): `/api/upload/single-session` no existe en el backend Express actual.
+# Subida canónica: `POST /api/upload-unified/unified` (campo `files`) o `POST /api/sesion/upload` (wizard 4 ficheros).
+# Este script no se ejecuta contra rutas válidas; conservado solo como referencia de rutas de ejemplo.
 
-Write-Host "🧪 Test del Endpoint: Single Session Upload" -ForegroundColor Cyan
+Write-Host "⚠️ Script obsoleto — no usar /api/upload/single-session" -ForegroundColor Yellow
 Write-Host "============================================" -ForegroundColor Cyan
 Write-Host ""
 
-# Configuración
-$baseUrl = "http://localhost:9998/api/upload/single-session"
+# Configuración (inválida)
+$baseUrl = "http://localhost:9998/api/sesion/upload"
 $authToken = "tu-auth-token-aqui"  # Cambiar por token real
 
 # Archivos de prueba (ajustar rutas según tu sistema)

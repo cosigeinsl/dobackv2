@@ -191,7 +191,7 @@ La configuración se envía automáticamente al backend:
 
 **Frontend → Backend:**
 ```typescript
-const response = await apiService.post('/api/upload/process-all-cmadrid', {
+const response = await apiService.post('/api/admin/process-all-cmadrid', {
     config: uploadConfig  // ← Configuración del panel
 });
 ```

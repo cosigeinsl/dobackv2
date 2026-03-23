@@ -26,7 +26,7 @@ try {
     }
 
     _prismaClient = new PrismaClient({
-        log: process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error'],
+        log: process.env.NODE_ENV === 'test' ? [] : (process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']),
         errorFormat: 'pretty',
     });
     logger.info('Prisma Client inicializado (esperando conexión desde server.ts)');

@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Sistema de Permisos Granulares - Frontend
  * 

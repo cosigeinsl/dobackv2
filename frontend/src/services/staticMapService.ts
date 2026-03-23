@@ -1,3 +1,4 @@
+import { isAxiosError } from 'axios';
 import { apiService as _apiService } from './api';
 import { logger } from '../utils/logger';
 import { API_CONFIG } from '../config/api';
@@ -192,11 +193,11 @@ export const staticMapService = {
                 reader.onerror = () => reject(new Error('Error leyendo imagen'));
                 reader.readAsDataURL(blobToUse);
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             // #region agent log
             // #endregion
             logger.warn('Error obteniendo mapa estatico desde backend', {
-                error: error?.message || error,
+                error: error instanceof Error ? error.message : String(error),
                 url: fullUrl.substring(0, 80)
             });
             return null;

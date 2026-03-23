@@ -2,6 +2,27 @@ import React from 'react';
 import { toast } from 'react-hot-toast';
 import { logger } from '../../utils/logger';
 
+/** Globals cargados por script (html2canvas / jsPDF) en runtime */
+interface JsPdfInstance {
+    addImage: (imgData: string, format: string, x: number, y: number, w: number, h: number) => void;
+    addPage: () => void;
+    save: (filename?: string) => void;
+}
+
+type JsPdfConstructor = new (orientation?: string, unit?: string, format?: string) => JsPdfInstance;
+
+type Html2CanvasFn = (
+    element: HTMLElement,
+    options?: { scale?: number; useCORS?: boolean; allowTaint?: boolean }
+) => Promise<HTMLCanvasElement>;
+
+declare global {
+    interface Window {
+        html2canvas?: Html2CanvasFn;
+        jspdf?: JsPdfConstructor;
+    }
+}
+
 // Tipos
 interface SpeedEvent {
     id: string;
@@ -373,9 +394,12 @@ export class SpeedPDFGenerator {
     async exportToPDF(): Promise<void> {
         try {
             // Verificar si jsPDF está disponible
-            if (typeof window === 'undefined' || !(window as any).html2canvas || !(window as any).jspdf) {
+            if (typeof window === 'undefined' || !window.html2canvas || !window.jspdf) {
                 throw new Error('Librerías de PDF no disponibles');
             }
+
+            const html2canvas = window.html2canvas;
+            const JsPDF = window.jspdf;
 
             const content = this.generatePDFContent();
 
@@ -388,14 +412,14 @@ export class SpeedPDFGenerator {
             document.body.appendChild(tempDiv);
 
             // Generar PDF usando html2canvas y jsPDF
-            const canvas = await (window as any).html2canvas(tempDiv, {
+            const canvas = await html2canvas(tempDiv, {
                 scale: 2,
                 useCORS: true,
                 allowTaint: true
             });
 
             const imgData = canvas.toDataURL('image/png');
-            const pdf = new (window as any).jspdf('p', 'mm', 'a4');
+            const pdf = new JsPDF('p', 'mm', 'a4');
 
             const imgWidth = 210;
             const pageHeight = 295;

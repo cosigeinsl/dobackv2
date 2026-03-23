@@ -83,7 +83,7 @@ Write-Host "   (Esto puede tomar varios minutos, por favor espera)" -ForegroundC
 Write-Host ""
 
 try {
-    $processResponse = Invoke-WebRequest -Uri "$backendUrl/api/upload/process-all-cmadrid" -Method POST -UseBasicParsing -TimeoutSec 300
+    $processResponse = Invoke-WebRequest -Uri "$backendUrl/api/admin/process-all-cmadrid" -Method POST -UseBasicParsing -TimeoutSec 300
     
     if ($processResponse.StatusCode -eq 200) {
         $processData = $processResponse.Content | ConvertFrom-Json

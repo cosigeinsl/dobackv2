@@ -34,7 +34,7 @@ Has tenido razón al pedirme que compare ambos métodos. La causa raíz **NO es 
 7. **NO llama a `UploadPostProcessor`**
 8. **NO genera segmentos operacionales automáticamente**
 
-### 2. **Ingesta Automática** (`/api/upload/process-all-cmadrid`)
+### 2. **Ingesta Automática** (`/api/admin/process-all-cmadrid`)
 **Ruta**: `frontend/src/components/FileUploadManager.tsx` → `backend/src/routes/upload.ts` (línea 939)
 
 **Proceso**:

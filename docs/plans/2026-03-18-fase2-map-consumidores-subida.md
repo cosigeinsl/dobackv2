@@ -10,15 +10,14 @@
 | Caso de uso | Ruta principal recomendada | Config central |
 |-------------|---------------------------|----------------|
 | Subida manual de archivos (procesamiento unificado V2) | `POST /api/upload-unified/unified` | No está en `INGESTION_ENDPOINTS`; usar `API_CONFIG`/servicio que ya apunta aquí |
-| Subida “por sesión” (stability + CAN + GPS + rotativo en un POST) | `POST /api/sesion/upload` | Documentar en `api.ts` cuando se consolide |
+| Subida “por sesión” (stability + CAN + GPS + rotativo en un POST) | `POST /api/sesion/upload` | JSDoc en `UPLOAD_ENDPOINTS` (`api.ts`); sin constante dedicada hasta que haya consumidor en UI — entonces reexportar URL explícita |
 | Cola / FTP / lotes (admin uploads) | `POST/GET /api/uploads/...` | `frontend/src/api/uploads.ts` |
 | Ingesta automática (jobs, scan, process) | `POST/GET /api/ingestion/...` | `INGESTION_ENDPOINTS` en `api.ts` |
 | Subida automática (alias según backend) | `/api/automatic-upload/*` | Revisar y alinear naming con ingesta |
 
-**Legacy explícito (backend ya marca deprecación en comentarios):**
+**Batch CMadrid / regenerar eventos (2026-03):** `POST /api/admin/process-all-cmadrid`, `POST /api/admin/regenerate-all-events` — **`uploadOps.ts`** montado desde **`admin.ts`** (scripts/admin; JWT + rol ADMIN/MANAGER). El prefijo **`/api/upload`** ya no expone estos handlers; el router monolítico `upload.ts` fue **eliminado**.
 
-- `/api/upload/*` → sustituir consumidores por `upload-unified` donde sea posible.
-- `upload-simple` (si se monta) → mismo criterio.
+- `upload-simple` → no montado en `routes/index.ts` principal; deprecado.
 
 ---
 
@@ -28,9 +27,8 @@
 |--------------------------|--------|------|--------------------------------------|
 | `useFileUpload.ts` | POST | `/api/upload-unified/unified` | Sí (`/upload-unified`) |
 | `FileUploadManager/hooks/useFileUpload.ts` | POST | `/api/upload-unified/unified` | Sí |
-| `ManualUploadTab.tsx` | GET | `/api/upload/files`, `/api/upload/analyze-cmadrid`, `/api/upload/recent-sessions` | Sí (`/upload`) |
-| `AutoProcessTab.tsx` | GET | `/api/upload/recent-sessions` | Sí |
-| `useFileProcessing.ts`, `useAutoProcess.ts` | POST | `/api/upload/process-all-cmadrid` | Sí (`/upload`) |
+| `components/upload/ManualUploadTab.tsx` (`/upload`) | POST | `/api/upload-unified/unified` vía `useFileUpload` | Sí — **sin** GET legacy |
+| ~~`AutoProcessTab` / `useFileProcessing` / `useAutoProcess`~~ | — | — | **Eliminados del repo (2026-03)** |
 | `MassUpload.tsx`, `UploadData.tsx`, `formacion/SubidaManualPage.tsx` | POST | `/api/mass-upload/upload-multiple` | **Montado** en `index.ts` como `router.use('/mass-upload', massUploadRoutes)` + `authenticate` + `requireOrg` |
 | `useStabilityUpload.ts` | POST | `/api/upload-unified/unified` | Alineado al pipeline canónico (campo `files`; nombre fichero formato Doback) |
 | `api/uploads.ts` (batches, patterns, FTP, scan-local) | varios | `/api/uploads/*` | Sí (`/uploads`) |
@@ -44,9 +42,10 @@
 ## Acciones siguientes (Fase 2.2–2.3)
 
 1. ~~**Mass-upload:**~~ montado en `index.ts`. Opcional a futuro: unificar UI solo en `upload-unified` si se quiere un solo endpoint.
-2. **Centralizar URLs en `frontend/src/config/api.ts`** (`UPLOAD_UNIFIED`, `MASS_UPLOAD`, `SESSION_UPLOAD`).
-3. **Marcar `@deprecated`** en `/api/upload/*` donde queden consumidores.
-4. **Checklist 3.16:** validación y errores homogéneos en rutas críticas de subida.
+2. ~~**Centralizar URLs:**~~ `UPLOAD_ENDPOINTS` en `frontend/src/config/api.ts` (`UNIFIED`, `MASS_MULTIPLE`, `SESION_*`); consumidores principales migrados.
+3. ~~**Legacy `/api/upload/*` (batch):**~~ **Migrado (2026-03):** batch solo bajo **`/api/admin/*`**; actualizar scripts/docs que aún citen `/api/upload/process-all-cmadrid` o `regenerate-all-events`.
+4. **Checklist 3.16 (subida principal):** **upload-unified**, **mass-upload**, **`POST /api/sesion/upload`** (`sesionUploadSchemas.ts`, códigos `SESION_UPLOAD_*`, Multer disco + Zod body/archivos). Joi previo en sesión sustituido por Zod en esa ruta.
+5. **`UPLOADS_API_ENDPOINTS`:** cola `/api/uploads/*` centralizada en `api.ts`; `UploadsAPI` consume solo constantes.
 
 ---
 

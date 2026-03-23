@@ -136,9 +136,9 @@ export const EvaluacionPage: React.FC = () => {
             } else {
                 logger.info('✅ Evaluaciones cargadas', { count: deduped.length });
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error cargando evaluaciones:', err);
-            setError(err.message || 'Error al cargar evaluaciones');
+            setError(err instanceof Error ? err.message : 'Error al cargar evaluaciones');
         } finally {
             setLoading(false);
         }

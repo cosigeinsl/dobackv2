@@ -12,10 +12,16 @@ import Toolbar from '@mui/material/Toolbar';
 import Typography from '@mui/material/Typography';
 import React from 'react';
 
+type SpeedFilterValue = 'all' | '80' | '120';
+
+function isSpeedFilterValue(value: string): value is SpeedFilterValue {
+    return value === 'all' || value === '80' || value === '120';
+}
+
 interface EventFilterBarProps {
     maxSpeed?: number;
-    speedFilter: 'all' | '80' | '120';
-    onSpeedFilterChange: (value: 'all' | '80' | '120') => void;
+    speedFilter: SpeedFilterValue;
+    onSpeedFilterChange: (value: SpeedFilterValue) => void;
     rotativoOnly: boolean;
     onRotativoToggle: (value: boolean) => void;
     onRefresh: () => void;
@@ -47,7 +53,10 @@ const EventFilterBar: React.FC<EventFilterBarProps> = ({
                     <Select
                         label="Velocidad"
                         value={speedFilter}
-                        onChange={(e) => onSpeedFilterChange(e.target.value as any)}
+                        onChange={(e) => {
+                            const v = e.target.value;
+                            onSpeedFilterChange(isSpeedFilterValue(v) ? v : 'all');
+                        }}
                     >
                         <MenuItem value="all">Todas</MenuItem>
                         <MenuItem value="80">&gt; 80 km/h</MenuItem>

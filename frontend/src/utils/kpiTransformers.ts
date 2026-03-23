@@ -13,6 +13,18 @@ import {
 } from '../services/kpiService';
 import { KPIData } from '../services/unifiedDataService';
 
+/** Fila de claves operativas desde API (nombres en español o inglés) */
+interface OperationalKeyInput {
+    key?: number;
+    clave?: number;
+    name?: string;
+    duration_seconds?: number;
+    duracion_segundos?: number;
+    duration_formatted?: string;
+    count?: number;
+    ocurrencias?: number;
+}
+
 /**
  * Transforma KPIData (formato unificado) a CompleteSummary (formato esperado por componentes)
  */
@@ -32,17 +44,18 @@ export function transformKPIDataToCompleteSummary(kpiData: KPIData | null | unde
 /**
  * Transforma operationalKeys a formato StatesSummary
  */
-export function transformOperationalKeys(operationalKeys: any): StatesSummary | undefined {
+export function transformOperationalKeys(operationalKeys: unknown): StatesSummary | undefined {
     if (!operationalKeys || !Array.isArray(operationalKeys)) {
         return undefined;
     }
 
-    const states: StateInterval[] = operationalKeys.map((key: any) => ({
-        key: key.key || key.clave || 0,
-        name: key.name || `Clave ${key.key || key.clave || 0}`,
-        duration_seconds: key.duration_seconds || key.duracion_segundos || 0,
-        duration_formatted: key.duration_formatted || formatDuration(key.duration_seconds || key.duracion_segundos || 0),
-        count: key.count || key.ocurrencias || 0
+    const rows = operationalKeys as OperationalKeyInput[];
+    const states: StateInterval[] = rows.map((key) => ({
+        key: key.key ?? key.clave ?? 0,
+        name: key.name || `Clave ${key.key ?? key.clave ?? 0}`,
+        duration_seconds: key.duration_seconds ?? key.duracion_segundos ?? 0,
+        duration_formatted: key.duration_formatted ?? formatDuration(key.duration_seconds ?? key.duracion_segundos ?? 0),
+        count: key.count ?? key.ocurrencias ?? 0
     }));
 
     const total_time_seconds = states.reduce((sum, state) => sum + state.duration_seconds, 0);

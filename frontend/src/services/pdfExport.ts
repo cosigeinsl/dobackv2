@@ -138,7 +138,7 @@ export class PDFExportService {
     /**
      * Exporta análisis de velocidad a PDF
      */
-    static async exportSpeedAnalysisPDF(events: any[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
+    static async exportSpeedAnalysisPDF(events: unknown[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
         try {
             logger.info('Exportando análisis de velocidad a PDF', { eventsCount: events.length, options });
 
@@ -176,7 +176,7 @@ export class PDFExportService {
     /**
      * Exporta eventos a PDF
      */
-    static async exportEventsPDF(events: any[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
+    static async exportEventsPDF(events: unknown[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
         try {
             logger.info('Exportando eventos a PDF', { eventsCount: events.length, options });
 

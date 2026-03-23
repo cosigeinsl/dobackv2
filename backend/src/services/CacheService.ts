@@ -38,16 +38,20 @@ export class CacheService {
             maxMemory: options.maxMemory || 100 * 1024 * 1024 // 100MB por defecto
         };
 
-        // Limpiar caché expirado cada minuto
-        setInterval(() => {
-            this.cleanup();
-        }, 60 * 1000);
+        // Limpiar caché expirado cada minuto (omitir en test para evitar open handles)
+        if (process.env.NODE_ENV !== 'test') {
+            setInterval(() => {
+                this.cleanup();
+            }, 60 * 1000);
+        }
 
-        logger.info('CacheService inicializado', {
-            ttl: this.options.ttl,
-            maxSize: this.options.maxSize,
-            maxMemory: this.options.maxMemory
-        });
+        if (process.env.NODE_ENV !== 'test') {
+            logger.info('CacheService inicializado', {
+                ttl: this.options.ttl,
+                maxSize: this.options.maxSize,
+                maxMemory: this.options.maxMemory
+            });
+        }
     }
 
     /**

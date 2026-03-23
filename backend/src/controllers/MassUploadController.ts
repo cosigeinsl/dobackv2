@@ -9,9 +9,14 @@
  */
 
 import { Request, Response } from 'express';
+import { prisma } from '../lib/prisma';
 import { TokenPayload } from '../types/auth';
-import { logger } from '../utils/logger';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
+import { logger } from '../utils/logger';
+import {
+    MASS_UPLOAD_ERROR_CODES,
+    sendMassUploadError,
+} from '../validation/massUploadSchemas';
 
 interface FileInfo {
     originalname: string;
@@ -20,8 +25,9 @@ interface FileInfo {
     size: number;
 }
 
-interface AuthenticatedRequest extends Request {
+export interface MassUploadAuthenticatedRequest extends Request {
     user?: TokenPayload;
+    orgId?: string;
 }
 
 interface VehicleGroup {
@@ -41,27 +47,31 @@ export class MassUploadController {
      * - Valida distancia y velocidad
      * - Genera eventos y segmentos automáticamente
      */
-    async uploadMultipleFiles(req: AuthenticatedRequest, res: Response) {
+    async uploadMultipleFiles(req: MassUploadAuthenticatedRequest, res: Response) {
         try {
             logger.info('📤 Iniciando subida masiva de archivos (UnifiedFileProcessorV2)', {
                 user: req.user?.email
             });
 
             if (!req.orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Usuario no tiene organización asignada'
-                });
+                return sendMassUploadError(
+                    res,
+                    401,
+                    MASS_UPLOAD_ERROR_CODES.ORG_REQUIRED,
+                    'Organización no resuelta'
+                );
+            }
+
+            if (!req.user?.id) {
+                return sendMassUploadError(
+                    res,
+                    401,
+                    MASS_UPLOAD_ERROR_CODES.USER_REQUIRED,
+                    'Usuario no autenticado'
+                );
             }
 
             const files = req.files as Record<string, FileInfo[]>;
-
-            if (!files || Object.keys(files).length === 0) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'No se encontraron archivos para subir'
-                });
-            }
 
             // Contar archivos totales
             let totalFilesReceived = 0;
@@ -86,11 +96,19 @@ export class MassUploadController {
 
             logger.info(`🔄 Procesando ${archivosParaProcesar.length} archivos con UnifiedFileProcessorV2...`);
 
+            // ✅ TRAINING: Si la org tiene formación habilitada, crear sesiones UNASSIGNED para asignación manual
+            const org = await prisma.organization.findUnique({
+                where: { id: req.orgId },
+                select: { formacionHabilitada: true },
+            });
+            const trainingMode = org?.formacionHabilitada === true;
+
             // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta)
             const resultado = await unifiedFileProcessorV2.procesarArchivos(
                 archivosParaProcesar,
                 req.orgId,
-                req.user.id
+                req.user!.id,
+                trainingMode ? { trainingMode: true } : undefined
             );
 
             // Preparar resultados por vehículo para mantener compatibilidad con frontend
@@ -122,13 +140,16 @@ export class MassUploadController {
                 warnings: resultado.warnings
             });
 
-        } catch (error) {
-            logger.error('❌ Error en subida masiva:', error);
-            return res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor',
-                details: error instanceof Error ? error.message : 'Error desconocido'
-            });
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : 'Error desconocido';
+            logger.error('❌ Error en subida masiva:', { error: msg });
+            return sendMassUploadError(
+                res,
+                500,
+                MASS_UPLOAD_ERROR_CODES.PROCESSING_FAILED,
+                'Error procesando archivos',
+                process.env.NODE_ENV === 'production' ? undefined : { cause: msg }
+            );
         }
     }
 

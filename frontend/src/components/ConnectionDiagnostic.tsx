@@ -12,10 +12,11 @@ import IconButton from '@mui/material/IconButton';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { API_CONFIG } from '../config/constants';
+import { parseConnectionLikeError } from '../utils/errorMessages';
 import { logger } from '../utils/logger';
 
 interface ConnectionDiagnosticProps {
-    error?: any;
+    error?: unknown;
     onRetry?: () => void;
 }
 
@@ -66,17 +67,19 @@ export const ConnectionDiagnostic: React.FC<ConnectionDiagnosticProps> = ({
     };
 
     const getErrorType = () => {
-        if (!error) return 'unknown';
+        if (error === null || error === undefined) return 'unknown';
 
-        if (error.code === 'ECONNABORTED' || error.message?.includes('timeout')) {
+        const { code, message, responseStatus } = parseConnectionLikeError(error);
+
+        if (code === 'ECONNABORTED' || message.includes('timeout')) {
             return 'timeout';
         }
 
-        if (error.code === 'ECONNREFUSED' || error.message?.includes('Network Error')) {
+        if (code === 'ECONNREFUSED' || message.includes('Network Error')) {
             return 'network';
         }
 
-        if (error.response?.status >= 500) {
+        if (responseStatus !== undefined && responseStatus >= 500) {
             return 'server';
         }
 
@@ -188,12 +191,21 @@ export const ConnectionDiagnostic: React.FC<ConnectionDiagnosticProps> = ({
                             fontSize: '0.75rem',
                             overflow: 'auto'
                         }}>
-                            {error ? JSON.stringify({
-                                message: error.message,
-                                code: error.code,
-                                status: error.response?.status,
-                                url: error.config?.url
-                            }, null, 2) : 'No hay información de error disponible'}
+                            {error !== null && error !== undefined
+                                ? JSON.stringify(
+                                    (() => {
+                                        const p = parseConnectionLikeError(error);
+                                        return {
+                                            message: p.message,
+                                            code: p.code,
+                                            status: p.responseStatus,
+                                            url: p.configUrl
+                                        };
+                                    })(),
+                                    null,
+                                    2
+                                )
+                                : 'No hay información de error disponible'}
                         </Box>
 
                         <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>

@@ -352,7 +352,7 @@ Un sistema integral que:
 - Validación automática
 - Procesamiento en background
 - Estado de procesamiento
-- **Rutas:** `/api/upload/*`, `/api/mass-upload/*`
+- **Rutas:** `/api/upload-unified/*`, `/api/mass-upload/*`, `/api/uploads/*`, `/api/ingestion/*`, `/api/sesion/*` (subida); batch servidor/scripts: `POST /api/admin/process-all-cmadrid`, `POST /api/admin/regenerate-all-events`
 - **Páginas:** `UploadPage.tsx`, `UnifiedIngestionPage.tsx`
 
 #### 11. 🚗 Vehículos
@@ -532,10 +532,12 @@ Vehicle
 - `GET /api/reports/:id` - Obtener reporte
 - `GET /api/reports/:id/download` - Descargar reporte
 
-**Upload:**
-- `POST /api/upload` - Subir archivo
-- `POST /api/upload/single-session` - Subir sesión única
-- `GET /api/upload/status/:id` - Estado de subida
+**Upload / ingesta (resumen; ver `routes/index.ts`):**
+- `POST /api/upload-unified/unified` - Subida unificada (producto)
+- `POST /api/mass-upload/upload-multiple` - Subida masiva
+- `POST /api/sesion/upload` - Subida por sesión (wizard 4 archivos)
+- `POST /api/admin/process-all-cmadrid` - Batch carpeta CMadrid (ADMIN/MANAGER, scripts)
+- `POST /api/admin/regenerate-all-events` - Regenerar eventos globales (ADMIN/MANAGER)
 
 #### 🔒 INTERNOS (Uso del Sistema) - ~200-300 endpoints
 

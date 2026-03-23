@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { MapIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {

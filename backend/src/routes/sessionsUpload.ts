@@ -1,14 +1,21 @@
 import { PrismaClient } from '@prisma/client';
-import { Router } from 'express';
+import { Request, Response, Router } from 'express';
 import fs from 'fs';
-import multer from 'multer';
+import multer, { MulterError } from 'multer';
 import path from 'path';
-import Joi from 'joi';
 import { SessionsUploadController } from '../controllers/SessionsUploadController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
-import { validate } from '../middleware/validation';
 import { logger } from '../utils/logger';
+import {
+    SESION_DELETE_ERROR_CODES,
+    SESION_UPLOAD_ERROR_CODES,
+    sendSesionDeleteError,
+    sendSesionUploadError,
+    sesionUploadBodySchema,
+    sesionUploadFilesSchema,
+    sesionDeleteParamsSchema,
+} from '../validation/sesionUploadSchemas';
 
 // Importar funciones del nuevo controlador
 import {
@@ -20,11 +27,6 @@ import {
 
 const router = Router();
 const prisma = new PrismaClient();
-
-// Esquema de validación para la subida de sesión (Joi para middleware validate)
-const sessionUploadSchema = Joi.object({
-    vehicleId: Joi.string().min(1).required().messages({ 'string.min': 'El ID del vehículo es requerido' })
-});
 
 // Configuración de multer
 const storage = multer.diskStorage({
@@ -82,27 +84,83 @@ router.get('/download-file', downloadFile);
 
 router.post(
     '/upload',
-    upload.fields([
-        { name: 'stabilityFile', maxCount: 1 },
-        { name: 'canFile', maxCount: 1 },
-        { name: 'gpsFile', maxCount: 1 },
-        { name: 'rotativoFile', maxCount: 1 }
-    ]),
-    validate(sessionUploadSchema),
+    (req: Request, res: Response, next) => {
+        upload.fields([
+            { name: 'stabilityFile', maxCount: 1 },
+            { name: 'canFile', maxCount: 1 },
+            { name: 'gpsFile', maxCount: 1 },
+            { name: 'rotativoFile', maxCount: 1 },
+        ])(req, res, (err: unknown) => {
+            if (err instanceof MulterError) {
+                return sendSesionUploadError(
+                    res,
+                    400,
+                    SESION_UPLOAD_ERROR_CODES.MULTER_LIMIT,
+                    err.message,
+                    { multerCode: err.code, field: err.field }
+                );
+            }
+            if (err instanceof Error) {
+                return sendSesionUploadError(
+                    res,
+                    400,
+                    SESION_UPLOAD_ERROR_CODES.FILE_REJECTED,
+                    err.message
+                );
+            }
+            next();
+        });
+    },
+    (req: Request, res: Response, next) => {
+        const body = sesionUploadBodySchema.safeParse(req.body);
+        if (!body.success) {
+            return sendSesionUploadError(
+                res,
+                400,
+                SESION_UPLOAD_ERROR_CODES.INVALID_BODY,
+                'Datos de formulario no válidos',
+                { issues: body.error.flatten() }
+            );
+        }
+        const filesParsed = sesionUploadFilesSchema.safeParse(req.files ?? {});
+        if (!filesParsed.success) {
+            return sendSesionUploadError(
+                res,
+                400,
+                SESION_UPLOAD_ERROR_CODES.INVALID_FILES,
+                'Archivos no válidos o falta al menos un archivo',
+                { issues: filesParsed.error.flatten() }
+            );
+        }
+        next();
+    },
     controller.uploadSessionData.bind(controller)
 );
 
-// Eliminar sesión
 router.delete('/:sessionId', async (req, res) => {
     try {
-        const { sessionId } = req.params;
-        const organizationId = (req as any).orgId;
+        const paramsParsed = sesionDeleteParamsSchema.safeParse(req.params);
+        if (!paramsParsed.success) {
+            return sendSesionDeleteError(
+                res,
+                400,
+                SESION_DELETE_ERROR_CODES.INVALID_SESSION_ID,
+                'Identificador de sesión no válido',
+                { issues: paramsParsed.error.flatten() }
+            );
+        }
+        const { sessionId } = paramsParsed.data;
+        const organizationId = (req as Request & { orgId?: string }).orgId;
 
         if (!organizationId) {
-            return res.status(400).json({ error: 'Organización no determinada' });
+            return sendSesionDeleteError(
+                res,
+                401,
+                SESION_DELETE_ERROR_CODES.ORG_REQUIRED,
+                'Organización no determinada'
+            );
         }
 
-        // Verificar que la sesión pertenece a la organización del usuario
         const session = await prisma.session.findFirst({
             where: {
                 id: sessionId,
@@ -111,10 +169,14 @@ router.delete('/:sessionId', async (req, res) => {
         });
 
         if (!session) {
-            return res.status(404).json({ error: 'Sesión no encontrada o no autorizada' });
+            return sendSesionDeleteError(
+                res,
+                404,
+                SESION_DELETE_ERROR_CODES.NOT_FOUND,
+                'Sesión no encontrada o no autorizada'
+            );
         }
 
-        // Eliminar datos relacionados
         await prisma.$transaction([
             prisma.stabilityMeasurement.deleteMany({ where: { sessionId } }),
             prisma.canMeasurement.deleteMany({ where: { sessionId } }),
@@ -124,10 +186,22 @@ router.delete('/:sessionId', async (req, res) => {
         ]);
 
         logger.info(`Sesión eliminada: ${sessionId}`);
-        return res.status(200).json({ message: 'Sesión eliminada correctamente' });
-    } catch (error) {
-        logger.error('Error eliminando sesión:', error);
-        return res.status(500).json({ error: 'Error interno del servidor' });
+        return res.status(200).json({
+            success: true,
+            message: 'Sesión eliminada correctamente',
+            code: 'SESION_DELETE_OK',
+            data: { sessionId }
+        });
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : 'Error desconocido';
+        logger.error('Error eliminando sesión:', { error: msg });
+        return sendSesionDeleteError(
+            res,
+            500,
+            SESION_DELETE_ERROR_CODES.FAILED,
+            'Error interno del servidor',
+            process.env.NODE_ENV === 'production' ? undefined : { cause: msg }
+        );
     }
 });
 

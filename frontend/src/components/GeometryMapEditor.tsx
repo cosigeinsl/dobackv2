@@ -78,7 +78,7 @@ export const GeometryMapEditor: React.FC<GeometryMapEditorProps> = ({ geometry, 
         onChange({ type: 'Point', coordinates: [lon, lat], radius });
     };
 
-    const handleRadiusChange = (_: any, value: number | number[]) => {
+    const handleRadiusChange = (_event: Event, value: number | number[]) => {
         const r = Array.isArray(value) ? value[0] : value;
         setRadius(r);
         setTouched(true);

@@ -437,8 +437,8 @@ backend/src/
 | `/api/sessions` | GET | ✅ | Listar sesiones |
 | `/api/sessions/:id` | GET | ✅ | Detalle sesión |
 | `/api/sessions` | POST | ✅ | Crear sesión |
-| `/api/upload` | POST | ✅ | Subir archivos |
-| `/api/upload/process` | POST | ✅ | Procesar archivos |
+| `/api/upload-unified/unified` | POST | ✅ | Subida unificada |
+| `/api/admin/process-all-cmadrid` | POST | ✅ | Batch CMadrid (ADMIN/MANAGER) |
 | `/api/processing-stats/summary` | GET | ✅ | Métricas procesamiento |
 | `/api/processing-stats/recent` | GET | ✅ | Logs recientes |
 | `/api/processing-stats/health` | GET | ✅ | Estado del sistema |
@@ -684,7 +684,7 @@ __tests__/
 **APIs prioritarias:**
 - `/api/kpis/*` (KPIs service)
 - `/api/sessions/*` (CRUD sesiones)
-- `/api/upload/*` (Upload service)
+- `/api/upload-unified/*`, `/api/admin/*` (batch uploadOps), `/api/mass-upload/*`
 
 **Tiempo:** 8 horas  
 **Resultado:** 30+ tests backend

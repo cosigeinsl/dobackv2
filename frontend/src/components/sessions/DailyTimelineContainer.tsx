@@ -24,10 +24,16 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useMemo, useRef, useState } from 'react';
+import type { Vehicle } from '../../hooks/useVehicles';
 import { useSessionsTimeline, type MinSeverityFilter } from '../../hooks/useUnifiedDataLoader';
 import { logger } from '../../utils/logger';
-import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
+import {
+    OperationalTimelinePlayer,
+    OperationalTimelinePlayerRef,
+    type OperationalTimelinePlayerProps
+} from '../debug/OperationalTimelinePlayer';
 import { DailySummaryPanel } from './DailySummaryPanel';
+import type { DailySummary } from './sessionsAndRoutesTypes';
 
 /** Payload devuelto por useSessionsTimeline (backend envía timeline, segments, etc. en la raíz) */
 interface TimelinePayload {
@@ -52,8 +58,8 @@ interface TimelinePayload {
 interface DailyTimelineContainerProps {
     selectedVehicleId: string;
     selectedDay: string;
-    currentDailySummary: any | null;
-    vehicles: any[];
+    currentDailySummary?: DailySummary | null;
+    vehicles: Vehicle[];
     onSessionSelect?: (sessionId: string) => void;
     selectedSessionId?: string;
 }
@@ -142,7 +148,7 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
     if (timelineSessionIds.length === 0 && currentDailySummary) {
         // ✅ NUEVO: Mensaje cuando hay dailySummaries pero ninguno para el vehículo/día seleccionado
         const vehicleName = currentDailySummary?.vehicleName ||
-            vehicles.find(v => v.id === selectedVehicleId)?.name ||
+            vehicles.find((v) => v.id === selectedVehicleId)?.name ||
             'seleccionado';
 
         const displayDate = new Date(selectedDay).toLocaleDateString('es-ES', {
@@ -270,8 +276,8 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                 <OperationalTimelinePlayer
                     ref={timelinePlayerRef}
                     key={`timeline-${selectedVehicleId}-${selectedDay}`}
-                    timeline={(timelineData.timeline || []) as any}
-                    siSeries={(timelineData.siSeries || []) as any}
+                    timeline={(timelineData.timeline || []) as OperationalTimelinePlayerProps['timeline']}
+                    siSeries={(timelineData.siSeries || []) as OperationalTimelinePlayerProps['siSeries']}
                     maxGapMsUsed={timelineData.maxGapMsUsed}
                     officialMetrics={currentDailySummary ? {
                         totalDistanceKm: currentDailySummary.totalDistanceKm,
@@ -279,17 +285,17 @@ export const DailyTimelineContainer: React.FC<DailyTimelineContainerProps> = ({
                         avgSpeed: currentDailySummary.avgSpeed,
                         maxSpeed: currentDailySummary.maxSpeed
                     } : undefined}
-                    segments={(timelineData.segments || []) as any}
-                    stabilityEvents={(timelineData.stabilityEvents || []) as any}
-                    speedViolations={(timelineData.speedViolations || []) as any}
-                    geofenceEvents={(timelineData.geofenceEvents || []) as any}
-                    geofences={(timelineData.geofences || []) as any}
+                    segments={(timelineData.segments || []) as OperationalTimelinePlayerProps['segments']}
+                    stabilityEvents={(timelineData.stabilityEvents || []) as OperationalTimelinePlayerProps['stabilityEvents']}
+                    speedViolations={(timelineData.speedViolations || []) as OperationalTimelinePlayerProps['speedViolations']}
+                    geofenceEvents={(timelineData.geofenceEvents || []) as OperationalTimelinePlayerProps['geofenceEvents']}
+                    geofences={(timelineData.geofences || []) as OperationalTimelinePlayerProps['geofences']}
                     ruta={{
-                        puntos: (timelineData.ruta?.puntos || []) as any,
-                        eventosEstabilidad: (timelineData.ruta?.eventosEstabilidad || []) as any,
-                        eventosVelocidad: (timelineData.ruta?.eventosVelocidad || []) as any,
-                        eventosGeocerca: (timelineData.ruta?.eventosGeocerca || []) as any,
-                        geocercas: (timelineData.ruta?.geocercas || timelineData.geofences || []) as any,
+                        puntos: (timelineData.ruta?.puntos || []) as OperationalTimelinePlayerProps['ruta']['puntos'],
+                        eventosEstabilidad: (timelineData.ruta?.eventosEstabilidad || []) as NonNullable<OperationalTimelinePlayerProps['ruta']['eventosEstabilidad']>,
+                        eventosVelocidad: (timelineData.ruta?.eventosVelocidad || []) as NonNullable<OperationalTimelinePlayerProps['ruta']['eventosVelocidad']>,
+                        eventosGeocerca: (timelineData.ruta?.eventosGeocerca || []) as NonNullable<OperationalTimelinePlayerProps['ruta']['eventosGeocerca']>,
+                        geocercas: (timelineData.ruta?.geocercas || timelineData.geofences || []) as NonNullable<OperationalTimelinePlayerProps['ruta']['geocercas']>,
                         bounds: timelineData.ruta?.bounds || { north: 0, south: 0, east: 0, west: 0 }
                     }}
                 />

@@ -8,6 +8,7 @@ import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContex
 import { apiService } from '../../../../services/api';
 import {
     BlackSpotDetail,
+    ChartData,
     EnhancedKPIData,
     EnhancedTabExportData,
     EnhancedTableData,
@@ -26,7 +27,26 @@ import { getParkDisplayName, getVehicleDisplayName } from '../../../../utils/dis
 import { logger } from '../../../../utils/logger';
 import { normalizeStabilityMetrics } from '../../../../utils/normalizeKPIs';
 import { PDF_BLACKSPOT_LIMITS, PDF_SPEED_VIOLATION_LIMITS, PDF_TABLE_LIMITS } from '../../../../utils/pdfLimits';
+import type { PDFExportOptions } from '../../../../types/pdfExport';
 import { BlackSpotsData, HeatmapData, ParksKPIs, SpeedViolation } from '../types';
+
+/** Fila de tabla PDF de incidencias (`/api/stability-events`). */
+type StabilityIncidentPdfRow = [string, string, string, string, string];
+
+interface StabilityEventListItem {
+    vehicle_name?: string;
+    vehicleName?: string;
+    vehicle_id?: string;
+    vehicleId?: string;
+    vehicle_identifier?: string;
+    vehicleIdentifier?: string;
+    event_type?: string;
+    type?: string;
+    si?: number | null;
+    timestamp?: string;
+    createdAt?: string;
+    severity?: string;
+}
 
 const TAB_LABELS: Record<number, string> = {
     0: 'Panel General',
@@ -198,6 +218,7 @@ interface ExportData {
 type ExtendedSpeedViolation = SpeedViolation & {
     vehicleName?: string;
     vehicleIdentifier?: string;
+    vehicleId?: string;
     rotativoOn?: boolean;
     roadType?: string;
 };
@@ -230,7 +251,11 @@ export const useDashboardExport = () => {
     const [exporting, setExporting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const buildExportData = useCallback(async (tabIndex: number, exportInputs: Partial<ExportData> & { exportOptions?: any }): Promise<EnhancedTabExportData> => {
+    const buildExportData = useCallback(
+        async (
+            tabIndex: number,
+            exportInputs: Partial<ExportData> & { exportOptions?: PDFExportOptions }
+        ): Promise<EnhancedTabExportData> => {
         const defaultSubtitle = `Generado: ${formatDateTime(new Date())}`;
 
         const buildPanelGeneralExport = async (): Promise<EnhancedTabExportData> => {
@@ -328,7 +353,7 @@ export const useDashboardExport = () => {
             ];
 
             // ✅ CORRECCIÓN: Obtener TODAS las incidencias individuales del backend
-            let allIncidentsRows: any[][] = [];
+            let allIncidentsRows: StabilityIncidentPdfRow[] = [];
             try {
                 const params = new URLSearchParams();
                 if (filters.dateRange?.start) {
@@ -348,14 +373,14 @@ export const useDashboardExport = () => {
                     vehicleCount: filters.vehicles?.length || 0
                 });
 
-                const response = await apiService.get<any[]>(
+                const response = await apiService.get<StabilityEventListItem[]>(
                     `/api/stability-events?${params.toString()}`
                 );
 
                 const incidentsList = Array.isArray(response.data) ? response.data : [];
                 if (response.success && incidentsList.length > 0) {
                     logger.info('Incidencias obtenidas para PDF', { count: incidentsList.length });
-                    allIncidentsRows = incidentsList.map((event: any) => {
+                    allIncidentsRows = incidentsList.map((event): StabilityIncidentPdfRow => {
                         const vehicleLabel = formatVehicleLabel({
                             vehicleName: event.vehicle_name || event.vehicleName,
                             vehicleId: event.vehicle_id || event.vehicleId,
@@ -367,7 +392,7 @@ export const useDashboardExport = () => {
                             vehicleLabel,
                             eventType,
                             event.si !== undefined && event.si !== null ? event.si.toFixed(2) : 'N/A',
-                            formatDateTime(event.timestamp || event.createdAt),
+                            formatDateTime(event.timestamp || event.createdAt || new Date().toISOString()),
                             (event.severity || 'N/A').toString().toUpperCase()
                         ];
                     });
@@ -472,7 +497,7 @@ export const useDashboardExport = () => {
             }
 
             // ✅ MEJORA: Generar gráficas si se solicitan
-            const charts: any[] = [];
+            const charts: ChartData[] = [];
             // Las opciones de exportación se pasan desde el componente que llama a exportTab
             // Por ahora generamos gráficas si hay datos disponibles
             const shouldIncludeCharts = exportInputs.exportOptions?.includeCharts !== false;
@@ -794,7 +819,7 @@ export const useDashboardExport = () => {
                 const locationLabel = `${violation.location.lat.toFixed(4)}, ${violation.location.lng.toFixed(4)}`;
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: (violation as any).vehicleId || violation.id,
+                    vehicleId: violation.vehicleId || violation.id,
                     identifier: violation.vehicleIdentifier
                 }, anonymize);
 
@@ -826,7 +851,7 @@ export const useDashboardExport = () => {
             const topRows = violations.slice(0, Math.min(PDF_TABLE_LIMITS.MAX_ROWS_IN_TABLE, violations.length)).map((violation, index) => {
                 const vehicleLabel = formatVehicleLabel({
                     vehicleName: violation.vehicleName,
-                    vehicleId: (violation as any).vehicleId || violation.id,
+                    vehicleId: violation.vehicleId || violation.id,
                     identifier: violation.vehicleIdentifier
                 }, anonymize);
                 return [
@@ -865,7 +890,7 @@ export const useDashboardExport = () => {
                     content: [
                         topExcess ? `Exceso máximo registrado: ${formatNumber(topExcess.excess, { maximumFractionDigits: 1 })} km/h por ${formatVehicleLabel({
                             vehicleName: topExcess.vehicleName,
-                            vehicleId: (topExcess as any).vehicleId || topExcess.id,
+                            vehicleId: topExcess.vehicleId || topExcess.id,
                             identifier: topExcess.vehicleIdentifier
                         }, anonymize)}.` : 'Sin registros destacados.',
                         `Promedio de exceso global: ${formatNumber(averageExcess, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} km/h.`,
@@ -1092,7 +1117,7 @@ export const useDashboardExport = () => {
                 const samples = resumen.reduce((acc, entry) => acc + (entry.muestras ?? 0), 0);
                 const duration = resumen.reduce((acc, entry) => acc + (entry.duracionSegundos ?? 0), 0);
                 // ✅ FASE 10.6: Usar totalDistanceKm del backend (ya no se calcula en frontend)
-                const distance = (vehicle as any).totalDistanceKm ?? 0;
+                const distance = vehicle.totalDistanceKm ?? 0;
                 const dominantEntry = resumen.reduce<GeofencesReportSummaryEntry | null>((winner, entry) => {
                     if (!winner) return entry;
                     return (entry.muestras ?? 0) > (winner.muestras ?? 0) ? entry : winner;
@@ -1150,7 +1175,7 @@ export const useDashboardExport = () => {
             // ✅ FASE 10.6: Obtener porcentajes de rotativo del primer vehículo (o agregar de todos)
             // Por ahora usamos el primer vehículo como referencia, idealmente debería venir agregado
             const firstVehicle = vehicles[0];
-            const vehicleRotativoByKey = firstVehicle ? (firstVehicle as any).rotativoMeasuredPercentageByKey : null;
+            const vehicleRotativoByKey = firstVehicle?.rotativoMeasuredPercentageByKey ?? null;
 
             const keyRowsData = Array.from(keyAggregates.entries()).map(([clave, aggregate]) => {
                 const numericKey = Number.parseInt(clave.replace(/\D/g, ''), 10);
@@ -1185,7 +1210,7 @@ export const useDashboardExport = () => {
                 };
             }).sort((a, b) => b.samples - a.samples);
 
-            const keyRows: any[][] = keyRowsData.map(item => [
+            const keyRows: string[][] = keyRowsData.map((item) => [
                 item.label,
                 formatNumber(item.samples),
                 formatSecondsToClock(item.duration),

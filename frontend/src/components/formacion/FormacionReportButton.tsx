@@ -49,9 +49,10 @@ export const FormacionReportButton: React.FC<FormacionReportButtonProps> = ({
         try {
             await generateReport(type, sessionIds, format);
             logger.info('Informe de formación generado y descargado exitosamente');
-        } catch (err: any) {
-            logger.error('Error generando informe de formación', { error: err.message });
-            alert(`Error al generar informe: ${err.message}`);
+        } catch (err: unknown) {
+            const msg = err instanceof Error ? err.message : 'Error desconocido';
+            logger.error('Error generando informe de formación', { error: msg });
+            alert(`Error al generar informe: ${msg}`);
         }
     };
 

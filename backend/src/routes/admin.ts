@@ -5,6 +5,8 @@
  * Endpoints:
  * - POST /api/admin/delete-all-data - Eliminar TODOS los datos de la organización
  * - POST /api/admin/delete-vehicle-data - Eliminar datos de un vehículo específico
+ * - POST /api/admin/process-all-cmadrid - Batch carpeta CMadrid (scripts)
+ * - POST /api/admin/regenerate-all-events - Regeneración global de eventos
  */
 
 import { Request, Response, Router } from 'express';
@@ -16,6 +18,7 @@ import { kpiCacheService } from '../services/KPICacheService';
 import { setMaintenanceMode } from '../services/maintenanceModeService';
 import { UserRole } from '../types/domain';
 import { createLogger } from '../utils/logger';
+import uploadBatchRoutes from './uploadOps';
 
 const router = Router();
 const logger = createLogger('AdminAPI');
@@ -361,5 +364,8 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, async (req:
         });
     }
 });
+
+/** Batch CMadrid + regeneración global de eventos (solo ADMIN/MANAGER; ver uploadOps.ts) */
+router.use(authenticate, ...adminOrManager, uploadBatchRoutes);
 
 export default router;

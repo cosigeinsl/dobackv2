@@ -5,6 +5,34 @@
 
 import { logger } from '../../utils/logger';
 
+/** Entrada típica de API/listado antes de normalizar */
+export interface RawSessionLike {
+    id?: string;
+    sessionId?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    startTime?: string;
+    endTime?: string;
+    startDateIso?: string;
+    endDateIso?: string;
+    dateKey?: string;
+    duration?: string;
+    durationSeconds?: number;
+    distance?: number;
+    status?: string;
+    route?: unknown;
+    events?: unknown;
+    avgSpeed?: number;
+    maxSpeed?: number;
+}
+
+/** Evento de mapa tras normalizar lat/lng/timestamp */
+export type NormalizedMapEvent = Record<string, unknown> & {
+    lat: number;
+    lng: number;
+    timestamp: Date | null;
+};
+
 /**
  * Interfaz de sesión normalizada
  */
@@ -21,8 +49,8 @@ export interface Session {
     durationSeconds: number;
     distance: number;
     status: 'completed' | 'active' | 'interrupted';
-    route: any[];
-    events: any[];
+    route: unknown[];
+    events: unknown[];
     avgSpeed: number;
     maxSpeed: number;
 }
@@ -48,24 +76,29 @@ export interface DailySummary {
     maxSpeed: number;
 }
 
+function toSessionStatus(v: string | undefined): Session['status'] {
+    if (v === 'active' || v === 'interrupted') return v;
+    return 'completed';
+}
+
 /**
  * Normaliza datos de sesión del backend al formato del frontend
  */
-export const normalizeSessionData = (s: any): Session => ({
-    id: s.id || s.sessionId,
-    vehicleId: s.vehicleId,
+export const normalizeSessionData = (s: RawSessionLike): Session => ({
+    id: s.id || s.sessionId || '',
+    vehicleId: s.vehicleId ?? '',
     vehicleName: s.vehicleName || 'Vehículo',
-    startTime: s.startTime,
-    endTime: s.endTime,
+    startTime: s.startTime ?? '',
+    endTime: s.endTime ?? '',
     startDateIso: s.startDateIso || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
     endDateIso: s.endDateIso || (s.endTime ? new Date(s.endTime).toISOString().split('T')[0] : ''),
     dateKey: s.dateKey || (s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : ''),
     duration: s.duration || '00:00:00',
     durationSeconds: s.durationSeconds || 0,
     distance: s.distance || 0,
-    status: s.status || 'completed',
-    route: s.route || [],
-    events: s.events || [],
+    status: toSessionStatus(s.status),
+    route: Array.isArray(s.route) ? s.route : [],
+    events: Array.isArray(s.events) ? s.events : [],
     avgSpeed: s.avgSpeed || 0,
     maxSpeed: s.maxSpeed || 0
 });
@@ -73,7 +106,7 @@ export const normalizeSessionData = (s: any): Session => ({
 /**
  * Determina el estado de una sesión
  */
-export const getSessionStatus = (session: any): 'completed' | 'active' | 'interrupted' => {
+export const getSessionStatus = (session: Pick<Session, 'status'> | { status?: string }): Session['status'] => {
     if (session.status === 'completed') return 'completed';
     if (session.status === 'active') return 'active';
     return 'interrupted';
@@ -107,18 +140,36 @@ export const generateDailySummariesHash = (dailySummaries: DailySummary[]): stri
         .join('|');
 };
 
+function readCoord(obj: Record<string, unknown>, keys: string[]): number | undefined {
+    for (const k of keys) {
+        const v = obj[k];
+        if (typeof v === 'number' && !Number.isNaN(v)) return v;
+    }
+    return undefined;
+}
+
 /**
  * Normaliza eventos de mapa agregados
  */
-export const normalizeMapEvents = (events: any[]): any[] => {
+export const normalizeMapEvents = (events: unknown[]): NormalizedMapEvent[] => {
     if (!Array.isArray(events)) return [];
-    
-    return events.map(event => ({
-        ...event,
-        lat: event.lat || event.latitude,
-        lng: event.lng || event.lon || event.longitude,
-        timestamp: event.timestamp ? new Date(event.timestamp) : null
-    })).filter(event => event.lat && event.lng);
+
+    return events
+        .map((raw): NormalizedMapEvent | null => {
+            if (!raw || typeof raw !== 'object') return null;
+            const event = raw as Record<string, unknown>;
+            const lat = readCoord(event, ['lat', 'latitude']);
+            const lng = readCoord(event, ['lng', 'lon', 'longitude']);
+            if (lat === undefined || lng === undefined) return null;
+            const tsRaw = event.timestamp;
+            return {
+                ...event,
+                lat,
+                lng,
+                timestamp: tsRaw != null ? new Date(tsRaw as string | number | Date) : null
+            };
+        })
+        .filter((e): e is NormalizedMapEvent => e !== null);
 };
 
 /**

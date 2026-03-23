@@ -24,12 +24,24 @@ import React, { useEffect, useState } from 'react';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
+/**
+ * Respuesta real de `POST /api/bulk-processor/process-all` (BulkDataProcessorController):
+ * incluye `summary` en la raíz, no solo `data` del wrapper ApiResponse.
+ */
+interface BulkProcessApiResponse {
+    success: boolean;
+    message?: string;
+    error?: string;
+    summary?: ProcessingSummary;
+}
+
 interface DataOverview {
     organizationId: string;
     stats: {
         totalVehicles: number;
         totalSessions: number;
         vehicles: Array<{
+            id?: string;
             name: string;
             sessionsCount: number;
             sessions: Array<{
@@ -94,15 +106,15 @@ const BulkDataProcessor: React.FC = () => {
     const loadDataOverview = async () => {
         try {
             setError('');
-            const response = await apiService.get('/api/bulk-processor/overview');
+            const response = await apiService.get<DataOverview>('/api/bulk-processor/overview');
 
-            if (response.success) {
-                setOverview(response.data as DataOverview);
+            if (response.success && response.data) {
+                setOverview(response.data);
             } else {
                 setError(response.error || 'Error al cargar la vista general');
             }
-        } catch (error: any) {
-            logger.error('Error cargando vista general:', error);
+        } catch (err: unknown) {
+            logger.error('Error cargando vista general:', { error: err });
             setError('Error al cargar la vista general de datos');
         }
     };
@@ -114,18 +126,21 @@ const BulkDataProcessor: React.FC = () => {
         setProcessingSummary(null);
 
         try {
-            const response = await apiService.post('/api/bulk-processor/process-all', {}, {
+            const raw = await apiService.post<unknown>('/api/bulk-processor/process-all', {}, {
                 timeout: 1800000 // 30 minutos para procesamiento masivo
             });
+            const response = raw as unknown as BulkProcessApiResponse;
 
             if (response.success) {
                 setSuccess(response.message || 'Procesamiento completado');
-                setProcessingSummary((response as any).summary as ProcessingSummary);
+                if (response.summary) {
+                    setProcessingSummary(response.summary);
+                }
             } else {
                 setError(response.error || 'Error en el procesamiento masivo');
             }
-        } catch (error: any) {
-            logger.error('Error en procesamiento masivo:', error);
+        } catch (err: unknown) {
+            logger.error('Error en procesamiento masivo:', { error: err });
             setError('Error en el procesamiento masivo');
         } finally {
             setProcessing(false);
@@ -199,7 +214,7 @@ const BulkDataProcessor: React.FC = () => {
                         </Typography>
 
                         {overview.stats.vehicles.map((vehicle, idx) => (
-                            <Accordion key={(vehicle as { id?: string }).id ?? `vehicle-${idx}-${(vehicle as { name?: string }).name}`} sx={{ mb: 1 }}>
+                            <Accordion key={vehicle.id ?? `vehicle-${idx}-${vehicle.name}`} sx={{ mb: 1 }}>
                                 <AccordionSummary expandIcon={<ExpandIcon />}>
                                     <Box sx={{ display: 'flex', alignItems: 'center', width: '100%' }}>
                                         <Typography variant="subtitle1" sx={{ flexGrow: 1 }}>
@@ -356,7 +371,7 @@ const BulkDataProcessor: React.FC = () => {
                                     <AccordionDetails>
                                         <List dense>
                                             {processingSummary.results.details.map((detail, idx) => (
-                                                <ListItem key={`detail-${idx}-${(detail as { file?: string }).file ?? idx}`}>
+                                                <ListItem key={`detail-${idx}-${detail.sessionKey}`}>
                                                     <ListItemText
                                                         primary={`${detail.vehicleName} - ${detail.sessionKey}`}
                                                         secondary={

@@ -38,6 +38,28 @@ interface EventFilters {
     selectedTypes?: string[];
 }
 
+interface RawStabilitySessionEvent {
+    id: string;
+    timestamp: string;
+    type?: string;
+    severity?: string;
+    value?: number;
+    location?: { lat?: number; lng?: number };
+}
+
+/** Respuesta de GET /api/stability/sessions/:id/events */
+interface StabilityEventsApiBody {
+    success?: boolean;
+    data?: RawStabilitySessionEvent[];
+}
+
+function apiSeverityToLevel(sev: string | undefined): StabilityLevel {
+    const s = (sev ?? '').toLowerCase();
+    if (s.includes('critical') || s.includes('grave') || s === 'high') return 'critical';
+    if (s.includes('danger') || s === 'medium') return 'danger';
+    return 'moderate';
+}
+
 /**
  * Obtiene eventos de estabilidad de la base de datos con filtros aplicados
  */
@@ -70,25 +92,26 @@ export const useStabilityIndexEvents = (
             }
 
             const response = await api.get(`/api/stability/sessions/${sessionId}/events?${params.toString()}`);
+            const body = response.data as StabilityEventsApiBody;
 
-            if (response.data.success) {
+            if (body.success) {
                 // Convertir eventos del backend al formato del frontend
-                const events = response.data.data || [];
-                const convertedEvents: StabilityIndexEvent[] = events.map((event: any) => ({
+                const events: RawStabilitySessionEvent[] = Array.isArray(body.data) ? body.data : [];
+                const convertedEvents = events.map((event) => ({
                     id: event.id,
                     lat: event.location?.lat || 0,
                     lon: event.location?.lng || 0,
                     timestamp: event.timestamp,
-                    level: event.severity?.toLowerCase() || 'moderate',
-                    perc: event.value || 0,
-                    tipos: [event.type],
-                    valores: { [event.type]: event.value },
+                    level: apiSeverityToLevel(event.severity),
+                    perc: event.value ?? 0,
+                    tipos: event.type ? [event.type] : [],
+                    valores: event.type ? { [event.type]: event.value ?? 0 } : {},
                     can: {
                         engineRPM: Math.floor(Math.random() * 3000) + 1000,
                         vehicleSpeed: Math.floor(Math.random() * 120) + 20,
                         rotativo: Math.random() > 0.5
                     }
-                }));
+                })) as StabilityIndexEvent[];
 
                 // Logging detallado para debug
                 if (convertedEvents.length > 0) {

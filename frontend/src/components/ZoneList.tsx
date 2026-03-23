@@ -15,14 +15,41 @@ import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
 import { useZones } from '../hooks/useZones';
 
+/**
+ * Fila de zona en el listado: campos mínimos tipados + resto del payload API
+ * (p. ej. `geometry`) para que `onEdit` reciba datos completos.
+ */
+export type ZoneListRow = Record<string, unknown> & {
+    id: string;
+    name: string;
+    type: string;
+};
+
+function normalizeZoneRow(raw: unknown): ZoneListRow | null {
+    if (!raw || typeof raw !== 'object') return null;
+    const o = raw as Record<string, unknown>;
+    if (typeof o.id !== 'string') return null;
+    const name = typeof o.name === 'string' ? o.name : String(o.name ?? '');
+    const type = typeof o.type === 'string' ? o.type : String(o.type ?? '');
+    return { ...o, id: o.id, name, type };
+}
+
 interface ZoneListProps {
     token: string;
-    onEdit?: (zone: any) => void;
-    onDelete?: (zone: any) => void;
+    onEdit?: (zone: ZoneListRow) => void;
+    onDelete?: (zone: ZoneListRow) => void;
 }
 
 export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) => {
     const { zones, loading, error, refetch } = useZones(token);
+
+    const normalizedZones = useMemo(
+        () =>
+            zones
+                .map(normalizeZoneRow)
+                .filter((z): z is ZoneListRow => z !== null),
+        [zones]
+    );
     // Filtros persistentes
     const [filterName, setFilterName] = useState('');
     const [filterType, setFilterType] = useState('');
@@ -38,7 +65,7 @@ export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) =
     const [search, setSearch] = useState('');
 
     const filteredZones = useMemo(() => {
-        return zones.filter((zone: any) => {
+        return normalizedZones.filter((zone) => {
             const matchesName = filterName ? zone.name.toLowerCase().includes(filterName.toLowerCase()) : true;
             const matchesType = filterType ? zone.type === filterType : true;
             const matchesSearch = search ? (
@@ -47,9 +74,9 @@ export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) =
             ) : true;
             return matchesName && matchesType && matchesSearch;
         });
-    }, [zones, filterName, filterType, search]);
+    }, [normalizedZones, filterName, filterType, search]);
 
-    const handleDelete = async (zone: any) => {
+    const handleDelete = async (zone: ZoneListRow) => {
         if (window.confirm(`¿Eliminar zona "${zone.name}"?`)) {
             if (onDelete) await onDelete(zone);
             refetch();
@@ -81,7 +108,7 @@ export const ZoneList: React.FC<ZoneListProps> = ({ token, onEdit, onDelete }) =
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {filteredZones.map((zone: any) => (
+                        {filteredZones.map((zone) => (
                             <TableRow key={zone.id}>
                                 <TableCell>{zone.name}</TableCell>
                                 <TableCell>

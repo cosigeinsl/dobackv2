@@ -21,9 +21,11 @@
 | **Session data** | | | | |
 | GET | `/sessions/:id/gps-track` | sessionDataController.getGpsTrack | INSTRUCTOR, ADMIN | ✅ orgId |
 | GET | `/sessions/:id/metrics` | sessionDataController.getMetrics | INSTRUCTOR, ADMIN | ✅ orgId |
+| GET | `/sessions/:id/events` | sessionDataController.getSessionEvents | INSTRUCTOR, ADMIN | ✅ orgId |
 | **Instructor** | | | | |
 | GET | `/instructor/students` | instructorController.getStudents | INSTRUCTOR, ADMIN | ✅ orgId |
 | GET | `/instructor/students/:id` | instructorController.getStudentDetail | INSTRUCTOR, ADMIN | ✅ orgId |
+| GET | `/instructor/sessions` | instructorController.getSessionsList | INSTRUCTOR, ADMIN | ✅ orgId |
 | GET | `/instructor/sessions/:id/summary` | instructorController.getSessionSummary | INSTRUCTOR, ADMIN | ✅ orgId |
 | POST | `/instructor/sessions/:id/pdf` | instructorController.generateSessionPDF | INSTRUCTOR, ADMIN | ✅ orgId |
 | GET | `/instructor/sessions/:id/pdf/download` | instructorController.downloadSessionPDF | INSTRUCTOR, ADMIN | ✅ orgId |
@@ -39,6 +41,8 @@
 | PUT | `/admin/routes/:id` | adminController.updateRoute | ADMIN_TRAINING | ✅ orgId |
 | DELETE | `/admin/routes/:id` | adminController.deleteRoute | ADMIN_TRAINING | ✅ orgId |
 | GET | `/admin/users` | adminController.getUsers | ADMIN_TRAINING | ✅ orgId |
+| POST | `/admin/users` | adminController.createUser | ADMIN_TRAINING | ✅ orgId |
+| PUT | `/admin/users/:id` | adminController.updateUser | ADMIN_TRAINING | ✅ orgId |
 | PUT | `/admin/users/:id/vehicle` | adminController.updateUserVehicle | ADMIN_TRAINING | ✅ orgId (updateMany) |
 | GET | `/admin/rfid` | adminController.getRfid | ADMIN_TRAINING | ✅ orgId |
 | POST | `/admin/rfid` | adminController.createRfid | ADMIN_TRAINING | ✅ orgId |
@@ -46,6 +50,7 @@
 | GET | `/admin/sessions/unassigned` | adminController.getUnassignedSessions | ADMIN_TRAINING | ✅ orgId |
 | POST | `/admin/sessions/:id/assign` | adminController.assignSession | ADMIN_TRAINING | ✅ orgId |
 | POST | `/admin/sessions/:id/reprocess` | adminController.reprocessSession | ADMIN_TRAINING | ✅ orgId |
+| POST | `/admin/sessions/:id/validate` | adminController.validateSession | ADMIN_TRAINING | ✅ orgId |
 | GET | `/admin/audit-log` | adminController.getAuditLog | ADMIN_TRAINING | ✅ orgId |
 | POST | `/admin/upload` | uploadController.uploadFiles | ADMIN_TRAINING | ✅ orgId |
 

@@ -75,6 +75,22 @@ interface HeatmapLayer {
     data: HeatmapPoint[];
 }
 
+type HeatmapEventTypeFilter = 'speeding' | 'critical' | 'stability' | 'all';
+type HeatmapRotativoFilter = 'all' | 'with' | 'without';
+type HeatmapTimeRange = 'day' | 'week' | 'month' | 'custom';
+
+function isHeatmapEventTypeFilter(value: string): value is HeatmapEventTypeFilter {
+    return value === 'all' || value === 'speeding' || value === 'critical' || value === 'stability';
+}
+
+function isHeatmapRotativoFilter(value: string): value is HeatmapRotativoFilter {
+    return value === 'all' || value === 'with' || value === 'without';
+}
+
+function isHeatmapTimeRange(value: string): value is HeatmapTimeRange {
+    return value === 'day' || value === 'week' || value === 'month' || value === 'custom';
+}
+
 const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
     const map = useMap();
 
@@ -135,9 +151,9 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
     const [radius, setRadius] = useState(25);
     const [opacity, setOpacity] = useState(0.7);
     const [showIntensity, setShowIntensity] = useState(true);
-    const [selectedType, setSelectedType] = useState<'speeding' | 'critical' | 'stability' | 'all'>('all');
-    const [rotativoFilter, setRotativoFilter] = useState<'all' | 'with' | 'without'>('all');
-    const [timeRange, setTimeRange] = useState<'day' | 'week' | 'month' | 'custom'>('week');
+    const [selectedType, setSelectedType] = useState<HeatmapEventTypeFilter>('all');
+    const [rotativoFilter, setRotativoFilter] = useState<HeatmapRotativoFilter>('all');
+    const [timeRange, setTimeRange] = useState<HeatmapTimeRange>('week');
 
     // Estados de capas
     const [layers, setLayers] = useState<HeatmapLayer[]>([
@@ -391,7 +407,10 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                                 <InputLabel>Tipo de Evento</InputLabel>
                                 <Select
                                     value={selectedType}
-                                    onChange={(e) => setSelectedType(e.target.value as any)}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        setSelectedType(isHeatmapEventTypeFilter(v) ? v : 'all');
+                                    }}
                                     label="Tipo de Evento"
                                 >
                                     <MenuItem value="all">Todos los Eventos</MenuItem>
@@ -407,7 +426,10 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                                 <InputLabel>Rotativo</InputLabel>
                                 <Select
                                     value={rotativoFilter}
-                                    onChange={(e) => setRotativoFilter(e.target.value as any)}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        setRotativoFilter(isHeatmapRotativoFilter(v) ? v : 'all');
+                                    }}
                                     label="Rotativo"
                                 >
                                     <MenuItem value="all">Todos</MenuItem>
@@ -422,7 +444,10 @@ export const AdvancedHeatmapView: React.FC<AdvancedHeatmapViewProps> = ({
                                 <InputLabel>Período</InputLabel>
                                 <Select
                                     value={timeRange}
-                                    onChange={(e) => setTimeRange(e.target.value as any)}
+                                    onChange={(e) => {
+                                        const v = e.target.value;
+                                        setTimeRange(isHeatmapTimeRange(v) ? v : 'week');
+                                    }}
                                     label="Período"
                                 >
                                     <MenuItem value="day">Último Día</MenuItem>

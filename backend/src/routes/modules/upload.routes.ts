@@ -2,9 +2,9 @@
  * 📤 MÓDULO DE SUBIDA DE ARCHIVOS
  * 
  * Consolida:
- * - upload.ts
+ * - (Batch CMadrid / regenerate-all-events vive en `admin.ts` → `/api/admin/*`, ver `uploadOps.ts`.)
  * - upload-unified.ts
- * - upload-simple.ts
+ * - upload-simple.ts (deprecado; no montado en `routes/index.ts` principal)
  * - uploads.ts
  * - sessionsUpload.ts
  * - massUpload.ts
@@ -23,7 +23,6 @@ router.use(authenticate);
 router.use(requireOrg);
 
 // Importar y consolidar rutas de subida
-import uploadRoutes from '../upload';
 import uploadUnifiedRoutes from '../upload-unified';
 import uploadSimpleRoutes from '../upload-simple';
 import uploadsRoutes from '../uploads';
@@ -33,7 +32,6 @@ import independentUploadRoutes from '../independentUpload';
 import automaticUploadRoutes from '../automaticUpload';
 
 // Rutas consolidadas
-router.use('/', uploadRoutes);
 router.use('/unified', uploadUnifiedRoutes);
 router.use('/simple', uploadSimpleRoutes);
 router.use('/multiple', uploadsRoutes);

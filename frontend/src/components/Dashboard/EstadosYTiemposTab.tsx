@@ -25,6 +25,7 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useState } from 'react';
+import type { TooltipItem } from 'chart.js';
 import { Bar, Pie } from 'react-chartjs-2';
 import { toast } from 'react-hot-toast';
 import { useAppMode } from '../../contexts/AppModeContext';
@@ -34,7 +35,13 @@ import { usePDFExportOptions } from '../../contexts/PDFExportOptionsContext';
 import { useGlobalFilters } from '../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../hooks/usePDFExport';
 import { apiService } from '../../services/api';
-import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../services/enhancedPDFExportService';
+import {
+    ChartData,
+    EnhancedKPIData,
+    EnhancedTabExportData,
+    EnhancedTableData,
+    PDFSection
+} from '../../services/enhancedPDFExportService';
 import { formatDuration, formatPercentage } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
 import SelectedFiltersBar from '../filters/SelectedFiltersBar';
@@ -75,7 +82,7 @@ interface EstadosData {
             };
         };
     };
-    events: any[];
+    events: unknown[];
     timeDistribution: {
         date: string;
         parque: number;
@@ -84,6 +91,15 @@ interface EstadosData {
         incendio: number;
         regreso: number;
     }[];
+}
+
+/** Query params para `/api/operational-keys/estados-summary`. */
+interface EstadosSummaryRequestParams {
+    organizationId?: string;
+    from?: string;
+    to?: string;
+    'vehicleIds[]'?: string[];
+    unified?: string;
 }
 
 const EstadosYTiemposTab: React.FC = () => {
@@ -113,8 +129,8 @@ const EstadosYTiemposTab: React.FC = () => {
             setError(null);
 
             // Construir parámetros con filtros
-            const params: any = {
-                organizationId: user?.organizationId
+            const params: EstadosSummaryRequestParams = {
+                organizationId: user?.organizationId ?? undefined
             };
 
             // Agregar filtro de fechas
@@ -130,10 +146,12 @@ const EstadosYTiemposTab: React.FC = () => {
             // Si no hay vehículos seleccionados pero sí hay un parque, usar los vehículos del parque
             let vehicleIdsToUse: string[] | undefined;
             if (filters.vehicles && filters.vehicles.length > 0) {
-                vehicleIdsToUse = filters.vehicles;
+                vehicleIdsToUse = filters.vehicles.filter((id): id is string => Boolean(id));
             } else if (selectedFireStation && vehicles.length > 0) {
                 // Si hay un parque seleccionado pero no vehículos explícitos, usar los vehículos filtrados del parque
-                vehicleIdsToUse = vehicles.map((v: any) => v.id);
+                vehicleIdsToUse = vehicles
+                    .map((v) => v.id)
+                    .filter((id): id is string => typeof id === 'string' && id.length > 0);
             }
 
             if (vehicleIdsToUse && vehicleIdsToUse.length > 0) {
@@ -286,8 +304,8 @@ const EstadosYTiemposTab: React.FC = () => {
                     text: 'Horas'
                 },
                 ticks: {
-                    callback: function (value: any) {
-                        return value + ' h';
+                    callback: function (tickValue: string | number) {
+                        return `${tickValue} h`;
                     }
                 }
             }
@@ -298,8 +316,10 @@ const EstadosYTiemposTab: React.FC = () => {
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
-                        return context.dataset.label + ': ' + context.parsed.y.toFixed(2) + ' horas';
+                    label: function (this: unknown, context: TooltipItem<'bar'>) {
+                        const y = context.parsed.y;
+                        const n = typeof y === 'number' ? y : Number(y);
+                        return `${context.dataset.label}: ${Number.isFinite(n) ? n.toFixed(2) : '0'} horas`;
                     }
                 }
             }
@@ -315,9 +335,10 @@ const EstadosYTiemposTab: React.FC = () => {
             },
             tooltip: {
                 callbacks: {
-                    label: function (context: any) {
+                    label: function (this: unknown, context: TooltipItem<'pie'>) {
                         const label = context.label || '';
-                        const value = context.parsed || 0;
+                        const raw = context.parsed;
+                        const value = typeof raw === 'number' ? raw : 0;
                         const stateData = Object.values(data?.summary?.byState ?? {})[context.dataIndex];
                         const hours = stateData ? (stateData.duration / 3600).toFixed(2) : '0';
                         return `${label}: ${value.toFixed(2)}% (${hours}h)`;
@@ -449,7 +470,7 @@ const EstadosYTiemposTab: React.FC = () => {
         }
 
         // Incluir gráficas si la opción no está desactivada (por defecto sí)
-        const charts: any[] = [];
+        const charts: ChartData[] = [];
         if (options.includeCharts !== false && typeof captureElementEnhanced === 'function') {
             try {
                 // Capturar gráfica de pastel
@@ -459,7 +480,8 @@ const EstadosYTiemposTab: React.FC = () => {
                         type: 'pie',
                         title: 'Distribución por Estado',
                         subtitle: 'Porcentaje de tiempo en cada estado operacional',
-                        image: pieChartImage
+                        image: pieChartImage,
+                        data: []
                     });
                 }
 
@@ -470,7 +492,8 @@ const EstadosYTiemposTab: React.FC = () => {
                         type: 'bar',
                         title: 'Evolución Temporal',
                         subtitle: 'Distribución temporal de estados por día',
-                        image: barChartImage
+                        image: barChartImage,
+                        data: []
                     });
                 }
             } catch (error) {

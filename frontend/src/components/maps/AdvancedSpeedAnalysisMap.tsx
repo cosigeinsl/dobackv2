@@ -73,6 +73,22 @@ const getExcessColor = (speed: number, speedLimit: number): string => {
     return '#388e3c'; // Verde - exceso mínimo
 };
 
+type ViolationTypeFilter = 'all' | 'grave' | 'leve' | 'correcto';
+type RotativoFilterValue = 'all' | 'with' | 'without';
+type ParkFilterValue = 'all' | 'in' | 'out';
+
+function isViolationTypeFilter(value: string): value is ViolationTypeFilter {
+    return value === 'all' || value === 'grave' || value === 'leve' || value === 'correcto';
+}
+
+function isRotativoFilterValue(value: string): value is RotativoFilterValue {
+    return value === 'all' || value === 'with' || value === 'without';
+}
+
+function isParkFilterValue(value: string): value is ParkFilterValue {
+    return value === 'all' || value === 'in' || value === 'out';
+}
+
 // Función para obtener descripción del tipo de vía
 const getRoadTypeDescription = (roadType: string): string => {
     const descriptions: Record<string, string> = {
@@ -106,9 +122,9 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
     const [showExcess, setShowExcess] = useState(true);
     const [showViolationType, setShowViolationType] = useState(false);
     const [showClusters, setShowClusters] = useState(true);
-    const [selectedViolationType, setSelectedViolationType] = useState<'all' | 'grave' | 'leve' | 'correcto'>('all');
-    const [rotativoFilter, setRotativoFilter] = useState<'all' | 'with' | 'without'>('all');
-    const [parkFilter, setParkFilter] = useState<'all' | 'in' | 'out'>('all');
+    const [selectedViolationType, setSelectedViolationType] = useState<ViolationTypeFilter>('all');
+    const [rotativoFilter, setRotativoFilter] = useState<RotativoFilterValue>('all');
+    const [parkFilter, setParkFilter] = useState<ParkFilterValue>('all');
     const [roadTypeFilter, setRoadTypeFilter] = useState<string>('all');
 
     // Procesar datos de excesos
@@ -310,7 +326,10 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                             <InputLabel>Tipo de Exceso</InputLabel>
                             <Select
                                 value={selectedViolationType}
-                                onChange={(e) => setSelectedViolationType(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    setSelectedViolationType(isViolationTypeFilter(v) ? v : 'all');
+                                }}
                                 label="Tipo de Exceso"
                             >
                                 <MenuItem value="all">Todos los Excesos</MenuItem>
@@ -324,7 +343,10 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                             <InputLabel>Rotativo</InputLabel>
                             <Select
                                 value={rotativoFilter}
-                                onChange={(e) => setRotativoFilter(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    setRotativoFilter(isRotativoFilterValue(v) ? v : 'all');
+                                }}
                                 label="Rotativo"
                             >
                                 <MenuItem value="all">Todos</MenuItem>
@@ -337,7 +359,10 @@ export const AdvancedSpeedAnalysisMap: React.FC<AdvancedSpeedAnalysisMapProps> =
                             <InputLabel>Zona</InputLabel>
                             <Select
                                 value={parkFilter}
-                                onChange={(e) => setParkFilter(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    setParkFilter(isParkFilterValue(v) ? v : 'all');
+                                }}
                                 label="Zona"
                             >
                                 <MenuItem value="all">Todas las Zonas</MenuItem>

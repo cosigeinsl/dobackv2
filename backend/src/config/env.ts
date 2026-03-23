@@ -51,6 +51,7 @@ const envSchema = z.object({
     // Data paths
     DATA_DIR: z.string().optional(), // Ruta base de datos (Windows: C:\Users\...\backend\data\datosDoback\CMadrid, Ubuntu: /home/doback/datosDoback/CMadrid)
     INGESTION_DATA_FOLDER: z.string().optional(), // Carpeta de ingesta automática (por defecto: DATA_DIR o datosDoback)
+    REPORTS_DIR: z.string().optional(), // Carpeta de informes PDF/Word generados (por defecto: ./reports)
 
     // Email
     SMTP_HOST: z.string().optional(),
@@ -421,6 +422,11 @@ const backendConfig = {
     queryLogging: env.ENABLE_QUERY_LOGGING
 };
 
+// Configuración de reportes
+const reportsConfig = {
+    dir: env.REPORTS_DIR ?? path.resolve(process.cwd(), 'reports'),
+};
+
 // Configuración de Training
 const trainingConfig = {
     /** Secret para tokens JWT de training. Si no se define, usa JWT_SECRET (fallback). */
@@ -465,6 +471,7 @@ export const config = {
     migrations: migrationsConfig,
     frontend: frontendConfig,
     backend: backendConfig,
+    reports: reportsConfig,
     training: trainingConfig,
     valhalla: {
         url: env.VALHALLA_URL ?? 'http://localhost:8002',

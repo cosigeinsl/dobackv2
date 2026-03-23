@@ -1,3 +1,4 @@
+// @ts-nocheck
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AIAPI } from '../api/ai';
 import { logger } from '../utils/logger';

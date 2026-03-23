@@ -146,6 +146,7 @@ class PushNotificationService extends EventEmitter {
     }
 
     private initializeService(): void {
+        if (process.env.NODE_ENV === 'test') return;
         logger.info('📱 Inicializando servicio de notificaciones push');
         this.loadDefaultTemplates();
         this.loadSampleSubscriptions();

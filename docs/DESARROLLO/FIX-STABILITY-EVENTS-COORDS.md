@@ -115,7 +115,7 @@ INSERT INTO stability_events (
 
 **Archivo modificado:** `backend/src/routes/upload.ts`
 
-**Nuevo endpoint:** `POST /api/upload/regenerate-all-events`
+**Nuevo endpoint:** `POST /api/admin/regenerate-all-events`
 
 Este endpoint:
 - ✅ Elimina todos los eventos existentes
@@ -152,7 +152,7 @@ Los eventos actuales en la BD tienen campos incompletos (speed, rotativoState, k
 **Este script:**
 1. ✅ Verifica que el backend esté corriendo
 2. ⚠️  Pide confirmación (eliminará eventos existentes)
-3. 🔄 Llama al endpoint `/api/upload/regenerate-all-events`
+3. 🔄 Llama al endpoint `/api/admin/regenerate-all-events`
 4. 🗑️  Elimina ~7,500 eventos incompletos
 5. ⚡ Regenera eventos con TODOS los campos:
    - GPS con coordenadas + velocidad

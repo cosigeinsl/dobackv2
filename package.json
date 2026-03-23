@@ -18,6 +18,7 @@
     "guardrails:fix-hardcoded-urls": "ts-node scripts/guardrails/auto-fix/fix-hardcoded-urls.ts",
     "guardrails:install-hook": "ts-node scripts/guardrails/ci/install-hooks.ts",
     "compare:bbdd": "cd backend && npm run compare:bbdd",
+    "seed:training": "cd backend && npm run seed:training",
     "guardrails:test": "jest --config=jest.config.guardrails.js",
     "audit:training": "node scripts/testing/audit-training-playwright.js",
     "audit:training:headless": "node scripts/testing/audit-training-playwright.js --headless"

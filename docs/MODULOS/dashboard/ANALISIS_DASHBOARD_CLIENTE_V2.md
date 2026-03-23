@@ -982,12 +982,13 @@ El ADMIN puede ajustar:
 - **`Session`:** Sesiones creadas a partir de archivos
 - **`Vehicle`:** Vehículos asociados a archivos
 
-#### **Endpoints utilizados (internos):**
+#### **Endpoints relacionados con ingesta (referencia V3; no usar `/api/upload/*` obsoleto):**
 ```typescript
-POST /api/upload/ftp-scan       // Escaneo manual del FTP
-POST /api/upload/process-files   // Procesar archivos manualmente
-GET /api/upload/logs             // Ver logs de subida
-GET /api/upload/stats            // Estadísticas de procesamiento
+POST /api/upload-unified/unified     // Subida unificada (producto)
+POST /api/mass-upload/upload-multiple
+POST /api/ingestion/...              // Jobs / procesamiento ingesta (según rutas montadas)
+GET  /api/uploads/...                // Cola / listados (UploadsAPI)
+POST /api/admin/process-all-cmadrid  // Batch CMadrid (ADMIN/MANAGER, scripts)
 ```
 
 #### **Servicios de procesamiento:**

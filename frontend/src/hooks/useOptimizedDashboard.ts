@@ -1,7 +1,43 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { logger } from '../utils/logger';
+import type { DashboardStats, VehicleStatus } from './useEmergencyDashboard';
 import { useEmergencyDashboard } from './useEmergencyDashboard';
+
+/** KPIs opcionales que /api/dashboard/stats puede devolver junto a DashboardStats */
+export interface DashboardPanelKpis {
+    totalVehicles: number;
+    activeVehicles: number;
+    totalAlerts: number;
+    activeAlerts: number;
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+    return value !== null && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readFiniteNumber(value: unknown): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : 0;
+}
+
+function extractPanelKpis(stats: unknown): DashboardPanelKpis {
+    if (!isRecord(stats)) {
+        return { totalVehicles: 0, activeVehicles: 0, totalAlerts: 0, activeAlerts: 0 };
+    }
+    return {
+        totalVehicles: readFiniteNumber(stats.totalVehicles),
+        activeVehicles: readFiniteNumber(stats.activeVehicles),
+        totalAlerts: readFiniteNumber(stats.totalAlerts),
+        activeAlerts: readFiniteNumber(stats.activeAlerts),
+    };
+}
+
+function isAbortError(error: unknown): boolean {
+    if (!isRecord(error)) return false;
+    if (error.name === 'AbortError') return true;
+    if (error.code === 'ERR_CANCELED') return true;
+    return false;
+}
 
 interface OptimizedDashboardState {
     // Estados de carga
@@ -9,9 +45,9 @@ interface OptimizedDashboardState {
     isReady: boolean;
 
     // Datos del dashboard
-    stats: any;
-    emergencyStats: any;
-    vehicles: any[];
+    stats: DashboardPanelKpis;
+    emergencyStats: DashboardStats;
+    vehicles: VehicleStatus[];
 
     // Estados de error
     errors: {
@@ -72,26 +108,13 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
         loadDashboardData
     } = useEmergencyDashboard();
 
-    // stats y emergencyStats comparten la misma respuesta de /api/dashboard/stats (totalVehicles, activeVehicles, totalAlerts, activeAlerts)
+    // stats (KPIs panel) y emergencyStats comparten la misma respuesta de /api/dashboard/stats
     const combinedData = useMemo(() => {
-        const stats = dashboardStats && typeof dashboardStats === 'object'
-            ? {
-                totalVehicles: (dashboardStats as any).totalVehicles ?? 0,
-                activeVehicles: (dashboardStats as any).activeVehicles ?? 0,
-                totalAlerts: (dashboardStats as any).totalAlerts ?? 0,
-                activeAlerts: (dashboardStats as any).activeAlerts ?? 0
-            }
-            : { totalVehicles: 0, activeVehicles: 0, totalAlerts: 0, activeAlerts: 0 };
+        const stats = extractPanelKpis(dashboardStats);
         return {
             stats,
-            emergencyStats: dashboardStats || {
-                total: 0,
-                available: 0,
-                onEmergency: 0,
-                maintenance: 0,
-                offline: 0
-            },
-            vehicles: vehicles || []
+            emergencyStats: dashboardStats,
+            vehicles: vehicles ?? []
         };
     }, [dashboardStats, vehicles]);
 
@@ -138,9 +161,9 @@ export const useOptimizedDashboard = (config: DashboardConfig = {}): OptimizedDa
 
             logger.info('Refresh de datos completado exitosamente');
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             // No mostrar error si fue cancelado
-            if (error?.name === 'AbortError' || error?.code === 'ERR_CANCELED') {
+            if (isAbortError(error)) {
                 logger.debug('Refresh cancelado');
                 return;
             }
@@ -269,7 +292,11 @@ export const useOptimizedEmergencyData = () => {
         emergencyStatus: {
             total: emergencyStats?.total || 0,
             available: emergencyStats?.available || 0,
-            onEmergency: emergencyStats?.onEmergency || 0,
+            /** API: `emergency` en DashboardStats; alias legacy `onEmergency` si el backend lo envía */
+            onEmergency:
+                (emergencyStats as DashboardStats & { onEmergency?: number }).onEmergency ??
+                emergencyStats?.emergency ??
+                0,
             maintenance: emergencyStats?.maintenance || 0,
             offline: emergencyStats?.offline || 0
         },

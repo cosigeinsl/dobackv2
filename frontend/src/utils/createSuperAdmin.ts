@@ -73,9 +73,10 @@ Ahora puedes usar estas credenciales para iniciar sesión.`);
             return null;
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error de conexión:', error);
-        alert(`❌ Error de conexión: ${error.message}
+        const errorMessage = error instanceof Error ? error.message : String(error);
+        alert(`❌ Error de conexión: ${errorMessage}
 
 💡 Asegúrate de que:
 1. El servidor backend esté corriendo en http://localhost:9998
@@ -94,6 +95,11 @@ Credenciales: superadmin@dobacksoft.com / superadmin123`);
 
 // Exponer la función globalmente para poder usarla desde la consola del navegador
 if (typeof window !== 'undefined') {
-    (window as any).createSuperAdmin = createSuperAdmin;
-    // Funciones disponibles en consola: createSuperAdmin()
-} 
+    window.createSuperAdmin = createSuperAdmin;
+}
+
+declare global {
+    interface Window {
+        createSuperAdmin?: typeof createSuperAdmin;
+    }
+}

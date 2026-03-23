@@ -7313,6 +7313,7 @@ app.get('/health', (req, res) => {
 });
 
 // Endpoint para procesar todos los archivos de CMadrid automáticamente
+// NOTA (2026-03, StabilSafe V3): ruta actual del producto es POST /api/admin/process-all-cmadrid (auth + rol ADMIN|MANAGER).
 app.post('/api/upload/process-all-cmadrid', async (req, res) => {
     try {
         console.log('🚀 Iniciando procesamiento automático de todos los archivos de CMadrid...');

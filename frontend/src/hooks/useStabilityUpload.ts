@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { API_CONFIG } from '../config/api';
+import { API_CONFIG, UPLOAD_ENDPOINTS } from '../config/api';
 import { api } from '../services/api';
 import { logger } from '../utils/logger';
 
@@ -29,7 +29,7 @@ export const useStabilityUpload = () => {
 
             try {
                 const response = await api.post<{ success?: boolean; data?: unknown }>(
-                    '/api/upload-unified/unified',
+                    UPLOAD_ENDPOINTS.UNIFIED,
                     formData,
                     {
                         timeout: API_CONFIG.TIMEOUTS.UPLOAD,

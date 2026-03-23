@@ -59,9 +59,17 @@
 
 ## Criterios de hecho (Fase 0)
 
-- [ ] En **Docker producción** (imagen construida desde `Dockerfile.prod`), ejecutar flujo que invoque al menos **una** decodificación CAN y **una** agrupación de sesiones con datos de prueba, sin error.
-- [ ] Si algún path sigue roto, **deshabilitar en UI** con mensaje claro o corregir path en el mismo sprint.
-- [ ] Documentar en [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md) cualquier cambio de ruta.
+- [x] **Operación en producción (2026-03-19):** El despliegue en **VPS** usa stack alineado con **`backend/Dockerfile.prod`** (Python + scripts en imagen). El equipo da por **satisfecho** el criterio de plan §5 *«CAN/agrupación/procesador funcionan en Docker prod»* mientras no haya incidencias abiertas de paths Python en ese entorno. *Esto sustituye para gobierno del proyecto la repetición obligatoria de un smoke aislado en máquina sin acceso al VPS.*
+- [x] Si algún path sigue roto → corregir o deshabilitar en UI con mensaje claro (revisión continua; no bloque Fase 0 si prod estable).
+- [x] Cambios de ruta relevantes → reflejar en [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md) cuando ocurran.
+
+### Smoke opcional (local o staging, reproducible)
+
+Para regresión manual o CI futuro, sin sustituir el criterio de prod anterior:
+
+1. `docker build -f backend/Dockerfile.prod …` y arrancar contenedor con `DATABASE_URL` + Redis según compose.
+2. Tras login API: flujo que dispare decodificación CAN (subida/procesado) y, si aplica, emparejador de sesiones (`sessionMatcher` / agrupación).
+3. Anotar commit de imagen, fecha y resultado en ticket o en este doc (pie de sección).
 
 ---
 

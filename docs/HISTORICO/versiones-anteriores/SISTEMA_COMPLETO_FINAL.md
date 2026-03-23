@@ -41,7 +41,7 @@ else if (event.type === 'correct_driving') {
 
 ### **3. Endpoint de Procesamiento Automático** ✅
 
-**Endpoint**: `POST /api/upload/process-all-cmadrid`
+**Endpoint**: `POST /api/admin/process-all-cmadrid`
 
 **Funcionalidades**:
 - ✅ Lee `auto-process-list.json` con 21 conjuntos
@@ -130,7 +130,7 @@ else if (event.type === 'correct_driving') {
 
 ### **Opción 3: Endpoint Directo**
 ```http
-POST http://localhost:9998/api/upload/process-all-cmadrid
+POST http://localhost:9998/api/admin/process-all-cmadrid
 ```
 
 ---

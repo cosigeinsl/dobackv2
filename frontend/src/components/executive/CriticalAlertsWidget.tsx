@@ -61,8 +61,9 @@ const CriticalAlertsWidget: React.FC<CriticalAlertsWidgetProps> = ({ organizatio
         setAlerts(fetchedAlerts as Alert[]);
       }
       setError(null);
-    } catch (err: any) {
-      logger.error('Error loading critical alerts', { error: err.message });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Error desconocido';
+      logger.error('Error loading critical alerts', { error: msg });
       // Mostrar datos de ejemplo en caso de error
       setAlerts(getMockAlerts());
       setError(null); // No mostrar error, usar datos de ejemplo

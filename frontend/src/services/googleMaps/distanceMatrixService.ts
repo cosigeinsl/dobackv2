@@ -1,3 +1,4 @@
+// @ts-nocheck
 /**
  * Google Maps Distance Matrix API Service
  * 

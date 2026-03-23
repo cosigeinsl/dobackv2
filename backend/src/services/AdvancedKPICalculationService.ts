@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity';
 import { PostGISGeometryService } from './PostGISGeometryService';
+import { upsertDailyKpiFromAdvanced } from './DailyKpiSyncService';
 
 
 
@@ -102,7 +103,26 @@ export class AdvancedKPICalculationService {
 
             if (existingKPI && existingKPI.isValid) {
                 logger.info(`[AdvancedKPI] KPI ya existe y es válido para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
-                return this.mapToKPIData(existingKPI);
+                const kd = this.mapToKPIData(existingKPI);
+                await upsertDailyKpiFromAdvanced(this.prisma, {
+                    vehicleId,
+                    organizationId,
+                    date,
+                    kpi: {
+                        tiempoEnParque: kd.tiempoEnParque,
+                        tiempoEnTaller: kd.tiempoEnTaller,
+                        tiempoFueraParque: kd.tiempoFueraParque,
+                        tiempoEnZonaSensible: kd.tiempoEnZonaSensible,
+                        distanciaRecorrida: kd.distanciaRecorrida,
+                        eventosCriticos: kd.eventosCriticos,
+                        eventosPeligrosos: kd.eventosPeligrosos,
+                        eventosModerados: kd.eventosModerados,
+                        eventosLeves: kd.eventosLeves,
+                        clave2Minutes: kd.clave2Minutes,
+                        clave5Minutes: kd.clave5Minutes,
+                    },
+                });
+                return kd;
             }
 
             // 2. Obtener sesiones del día
@@ -347,13 +367,8 @@ export class AdvancedKPICalculationService {
                 return 0; // Tiempo inválido
             }
 
-            // Si el intervalo es muy grande (>30 minutos), no calcular velocidad
-            if (timeDiff > 0.5) { // 30 minutos
-                logger.warn(`[AdvancedKPI] Intervalo de tiempo muy grande: ${timeDiff.toFixed(2)} horas, saltando cálculo de velocidad`);
-                return 0;
-            }
-
-            // Calcular velocidad real en km/h
+            // Calcular velocidad real en km/h (distancia/tiempo = velocidad media en el intervalo)
+            // Para intervalos >30 min la velocidad media puede subestimar picos, pero es preferible a descartar
             const realSpeed = distance / timeDiff;
 
             // Limitar a valores realistas
@@ -477,10 +492,10 @@ export class AdvancedKPICalculationService {
             const next = vehicleStates[i + 1];
             const intervalMinutes = (next.timestamp.getTime() - current.timestamp.getTime()) / 60000;
 
-            // Solo procesar intervalos de tiempo razonables (máximo 30 minutos)
-            if (intervalMinutes > 30) {
-                logger.warn(`[AdvancedKPI] Saltando intervalo de tiempo muy grande: ${intervalMinutes.toFixed(2)} minutos`);
-                continue;
+            // Intervalos >30 min: se contabiliza el tiempo (asumimos estado estable) pero no la distancia
+            const isLongInterval = intervalMinutes > 30;
+            if (isLongInterval) {
+                logger.debug(`[AdvancedKPI] Intervalo largo: ${intervalMinutes.toFixed(1)} min, contabilizando tiempo (no distancia)`);
             }
 
             // Actualizar velocidades
@@ -544,16 +559,15 @@ export class AdvancedKPICalculationService {
                 else kpi.excesosVelocidadMuyGraves++;
             }
 
-            // Calcular distancia solo para intervalos razonables
+            // Calcular distancia solo para intervalos razonables (<30 min y máximo 10 km)
             const distance = this.calculateDistance(
                 current.lat, current.lon,
                 next.lat, next.lon
             );
 
-            // Solo sumar distancias razonables (máximo 10 km entre puntos)
-            if (distance <= 10) {
+            if (!isLongInterval && distance <= 10) {
                 kpi.distanciaRecorrida += distance;
-            } else {
+            } else if (distance > 10) {
                 logger.warn(`[AdvancedKPI] Saltando distancia irreal: ${distance.toFixed(2)} km entre puntos consecutivos`);
             }
         }
@@ -751,6 +765,25 @@ export class AdvancedKPICalculationService {
             });
             logger.info(`[AdvancedKPI] Nuevo KPI creado para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
         }
+
+        await upsertDailyKpiFromAdvanced(this.prisma, {
+            vehicleId,
+            organizationId,
+            date,
+            kpi: {
+                tiempoEnParque: kpiData.tiempoEnParque,
+                tiempoEnTaller: kpiData.tiempoEnTaller,
+                tiempoFueraParque: kpiData.tiempoFueraParque,
+                tiempoEnZonaSensible: kpiData.tiempoEnZonaSensible,
+                distanciaRecorrida: kpiData.distanciaRecorrida,
+                eventosCriticos: kpiData.eventosCriticos,
+                eventosPeligrosos: kpiData.eventosPeligrosos,
+                eventosModerados: kpiData.eventosModerados,
+                eventosLeves: kpiData.eventosLeves,
+                clave2Minutes: kpiData.clave2Minutes,
+                clave5Minutes: kpiData.clave5Minutes,
+            },
+        });
     }
 
     /**

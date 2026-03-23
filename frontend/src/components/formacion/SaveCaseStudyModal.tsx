@@ -29,6 +29,7 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
+import { isAxiosError } from 'axios';
 import React, { useState } from 'react';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
@@ -60,6 +61,12 @@ interface SaveCaseStudyModalProps {
         rotativoTime?: number;
     } | null;
     onSuccess?: () => void;
+}
+
+type CaseStudySaveType = 'buena-practica' | 'error-comun' | 'caso-critico';
+
+function isCaseStudySaveType(v: string): v is CaseStudySaveType {
+    return v === 'buena-practica' || v === 'error-comun' || v === 'caso-critico';
 }
 
 const typeOptions = [
@@ -97,7 +104,7 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
 }) => {
     const [title, setTitle] = useState('');
     const [description, setDescription] = useState('');
-    const [type, setType] = useState<'buena-practica' | 'error-comun' | 'caso-critico'>('buena-practica');
+    const [type, setType] = useState<CaseStudySaveType>('buena-practica');
     const [tags, setTags] = useState<string[]>([]);
     const [score, setScore] = useState<number>(75);
     const [saving, setSaving] = useState(false);
@@ -172,13 +179,18 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
             } else {
                 throw new Error(response.error || 'Error desconocido');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error guardando caso de estudio:', {
                 error: err,
-                response: err.response?.data,
-                message: err.message
+                response: isAxiosError(err) ? err.response?.data : undefined,
+                message: err instanceof Error ? err.message : undefined
             });
-            const errorMessage = err.response?.data?.error || err.response?.data?.details || err.message || 'Error al guardar el caso de estudio';
+            let errorMessage = err instanceof Error ? err.message : 'Error al guardar el caso de estudio';
+            if (isAxiosError(err)) {
+                const d = err.response?.data as { error?: string; details?: string } | undefined;
+                if (d?.error) errorMessage = d.error;
+                else if (d?.details) errorMessage = d.details;
+            }
             setError(errorMessage);
         } finally {
             setSaving(false);
@@ -357,7 +369,10 @@ export const SaveCaseStudyModal: React.FC<SaveCaseStudyModalProps> = ({
                     <InputLabel>Tipo de caso *</InputLabel>
                     <Select
                         value={type}
-                        onChange={(e) => setType(e.target.value as any)}
+                        onChange={(e) => {
+                            const v = e.target.value;
+                            if (isCaseStudySaveType(v)) setType(v);
+                        }}
                         label="Tipo de caso *"
                     >
                         {typeOptions.map((option) => (

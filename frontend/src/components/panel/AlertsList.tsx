@@ -25,6 +25,7 @@ import TextField from '@mui/material/TextField';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
+import type { MuiChipColor } from '@/utils/muiChipColor';
 import { Alert as AlertType } from '../../types/panel';
 
 interface AlertsListProps {
@@ -61,7 +62,7 @@ export const AlertsList: React.FC<AlertsListProps> = ({
         }
     };
 
-    const getSeverityColor = (severity: string) => {
+    const getSeverityColor = (severity: string): MuiChipColor => {
         switch (severity) {
             case 'CRITICAL':
                 return 'error';
@@ -232,7 +233,7 @@ export const AlertsList: React.FC<AlertsListProps> = ({
                                                 <Chip
                                                     label={alert.severity}
                                                     size="small"
-                                                    color={getSeverityColor(alert.severity) as any}
+                                                    color={getSeverityColor(alert.severity)}
                                                     variant="outlined"
                                                 />
                                                 <Chip

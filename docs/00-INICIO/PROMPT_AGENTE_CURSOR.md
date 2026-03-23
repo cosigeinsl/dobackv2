@@ -114,8 +114,8 @@ Swagger en `/api-docs/` — el spec puede estar desincronizado con las rutas act
 
 ## CONVENCIONES DE CÓDIGO
 
-- **Un archivo por turno** — nunca múltiples archivos simultáneamente
-- **Un diff agrupado** — todas las modificaciones en un bloque
+- **Varios archivos por turno** — permitido si comparten el mismo objetivo; **PRs atómicos** al integrar
+- **Diff claro** — cambios agrupados y revisables por archivo
 - **Antes de editar** — leer contexto cercano (imports, funciones relacionadas)
 - **TypeScript estricto** — no `any` sin justificación
 - **PRs atómicos** — un objetivo claro por PR

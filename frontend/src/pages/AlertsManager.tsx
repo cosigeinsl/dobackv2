@@ -56,6 +56,40 @@ interface TabPanelProps {
     value: number;
 }
 
+/** Estadísticas agregadas de `/api/operations/alerts` (subset usado en KPIs de la página). */
+interface AlertStatsSummary {
+    total?: number;
+    active?: number;
+    critical?: number;
+    high?: number;
+    medium?: number;
+    low?: number;
+}
+
+/** Fila de regla tal como viene de `GET /api/alert-rules` antes de mapear a UI. */
+interface BackendAlertRulePayload {
+    id: string;
+    name: string;
+    description?: string | null;
+    type: string;
+    conditions: unknown;
+    severity: string;
+    enabled: boolean;
+    createdAt: string | Date;
+    updatedAt: string | Date;
+}
+
+function isBackendAlertRulePayload(r: unknown): r is BackendAlertRulePayload {
+    if (!r || typeof r !== 'object') return false;
+    const o = r as Record<string, unknown>;
+    return (
+        typeof o.id === 'string' &&
+        typeof o.name === 'string' &&
+        typeof o.type === 'string' &&
+        typeof o.enabled === 'boolean'
+    );
+}
+
 interface AlertRule {
     id: string;
     name: string;
@@ -97,7 +131,7 @@ interface AlertEvent {
     acknowledgedBy?: string;
     acknowledgedAt?: string;
     resolvedAt?: string;
-    data: Record<string, any>;
+    data: Record<string, unknown>;
 }
 
 function TabPanel(props: TabPanelProps) {
@@ -127,7 +161,7 @@ const AlertsManager: React.FC = () => {
     const [alertRules, setAlertRules] = useState<AlertRule[]>([]);
     const [alertEvents, setAlertEvents] = useState<AlertEvent[]>([]);
     const [_realAlerts, setRealAlerts] = useState<OperationsAlert[]>([]);
-    const [alertStats, setAlertStats] = useState<any>(null);
+    const [alertStats, setAlertStats] = useState<AlertStatsSummary | null>(null);
 
     // Estados de carga y errores
     const [loading, setLoading] = useState(false);
@@ -148,9 +182,30 @@ const AlertsManager: React.FC = () => {
     const [page, setPage] = useState(0);
     const [rowsPerPage, setRowsPerPage] = useState(10);
 
-    const mapBackendRuleToAlertRule = (r: { id: string; name: string; description?: string | null; type: string; conditions: any; severity: string; enabled: boolean; createdAt: Date; updatedAt: Date }): AlertRule => {
-        const cond = (r.conditions && typeof r.conditions === 'object' && r.conditions.condition) ? r.conditions.condition : { operator: 'equals' as const, value: '', field: 'type' };
-        const act = (r.conditions && typeof r.conditions === 'object' && r.conditions.action) ? r.conditions.action : { type: 'notification' as const, recipients: [] as string[], message: '', priority: 'medium' as const };
+    const mapBackendRuleToAlertRule = (r: BackendAlertRulePayload): AlertRule => {
+        const bundle =
+            r.conditions !== null &&
+            r.conditions !== undefined &&
+            typeof r.conditions === 'object' &&
+            !Array.isArray(r.conditions)
+                ? (r.conditions as Record<string, unknown>)
+                : null;
+        const cond =
+            bundle &&
+            bundle.condition !== null &&
+            bundle.condition !== undefined &&
+            typeof bundle.condition === 'object' &&
+            !Array.isArray(bundle.condition)
+                ? (bundle.condition as AlertRule['condition'])
+                : { operator: 'equals' as const, value: '', field: 'type' };
+        const act =
+            bundle &&
+            bundle.action !== null &&
+            bundle.action !== undefined &&
+            typeof bundle.action === 'object' &&
+            !Array.isArray(bundle.action)
+                ? (bundle.action as AlertRule['action'])
+                : { type: 'notification' as const, recipients: [] as string[], message: '', priority: 'medium' as const };
         const typeMap: Record<string, AlertRule['type']> = { speed: 'speed', geofence: 'geofence', stability: 'stability', maintenance: 'maintenance', emergency: 'emergency' };
         return {
             id: r.id,
@@ -163,8 +218,8 @@ const AlertsManager: React.FC = () => {
             frequency: 'immediate',
             vehicleTypes: [],
             departments: [],
-            createdAt: typeof r.createdAt === 'string' ? r.createdAt : r.createdAt?.toISOString?.() ?? '',
-            updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : r.updatedAt?.toISOString?.() ?? '',
+            createdAt: typeof r.createdAt === 'string' ? r.createdAt : r.createdAt instanceof Date ? r.createdAt.toISOString() : '',
+            updatedAt: typeof r.updatedAt === 'string' ? r.updatedAt : r.updatedAt instanceof Date ? r.updatedAt.toISOString() : '',
             triggerCount: 0,
             lastTriggered: undefined
         };
@@ -250,16 +305,29 @@ const AlertsManager: React.FC = () => {
                 message: alert.message,
                 timestamp: alert.timestamp,
                 status: alert.status,
-                data: alert.data
+                data:
+                    alert.data !== null &&
+                    alert.data !== undefined &&
+                    typeof alert.data === 'object' &&
+                    !Array.isArray(alert.data)
+                        ? (alert.data as Record<string, unknown>)
+                        : {}
             }));
 
             setRealAlerts(alertsResponse.alerts);
             setAlertEvents(mappedAlerts);
             setAlertStats(alertsResponse.stats);
 
-            const rulesRes = await apiService.get<{ success?: boolean; data?: any[] }>('/api/alert-rules');
-            const rulesList = Array.isArray((rulesRes as any)?.data) ? (rulesRes as any).data : [];
-            setAlertRules(rulesList.map((r: any) => mapBackendRuleToAlertRule(r)));
+            const rulesRes = await apiService.get<{ success?: boolean; data?: unknown }>('/api/alert-rules');
+            const envelope = rulesRes.data;
+            const rawList =
+                envelope &&
+                typeof envelope === 'object' &&
+                'data' in envelope &&
+                Array.isArray((envelope as { data: unknown }).data)
+                    ? (envelope as { data: unknown[] }).data
+                    : [];
+            setAlertRules(rawList.filter(isBackendAlertRulePayload).map(mapBackendRuleToAlertRule));
 
             logger.info('[AlertsManager] Datos cargados correctamente');
         } catch (error) {

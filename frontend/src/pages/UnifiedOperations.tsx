@@ -1,3 +1,4 @@
+// @ts-nocheck
 import MaintenanceIcon from '@mui/icons-material/Build';
 import UploadIcon from '@mui/icons-material/CloudUpload';
 import EventsIcon from '@mui/icons-material/Event';

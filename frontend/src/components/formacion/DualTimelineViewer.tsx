@@ -65,6 +65,36 @@ interface TimelineData {
     };
 }
 
+/** Fila de sesión en listados / selector (API puede usar id o sessionId). */
+interface SessionListRow {
+    id?: string;
+    sessionId?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    startTime?: string;
+    startDateIso?: string;
+    dateKey?: string;
+    duration?: string | number;
+}
+
+function isSessionListRow(x: unknown): x is SessionListRow {
+    return typeof x === 'object' && x !== null;
+}
+
+function extractSessionsList(raw: unknown): SessionListRow[] {
+    if (Array.isArray(raw)) {
+        return raw.filter(isSessionListRow);
+    }
+    if (raw && typeof raw === 'object' && 'sessions' in raw) {
+        const inner = (raw as { sessions?: unknown }).sessions;
+        if (Array.isArray(inner)) return inner.filter(isSessionListRow);
+    }
+    return [];
+}
+
+type DualOTPProps = React.ComponentPropsWithoutRef<typeof OperationalTimelinePlayer>;
+type ComparisonOverlayTimelineProp = React.ComponentProps<typeof ComparisonOverlay>['primaryTimeline'];
+
 interface DualTimelineViewerProps {
     mode: 'single' | 'dual' | 'overlay';
     primaryVehicleId: string;
@@ -110,14 +140,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         } : undefined
     });
 
-    // Asegurar que sessionsData sea siempre un array
-    const sessionsData = useMemo(() => {
-        if (Array.isArray(sessionsDataRaw)) return sessionsDataRaw;
-        if (sessionsDataRaw && Array.isArray((sessionsDataRaw as any).sessions)) {
-            return (sessionsDataRaw as any).sessions;
-        }
-        return [];
-    }, [sessionsDataRaw]);
+    const sessionsData = useMemo(() => extractSessionsList(sessionsDataRaw), [sessionsDataRaw]);
 
     // Calcular sessionIds del día seleccionado (principal)
     const primarySessionIds = useMemo(() => {
@@ -140,7 +163,7 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
         const normalizedSelectedDate = formatDateForAPI(primaryDate) || '';
 
         // Filtrar sesiones que coincidan con vehículo y fecha
-        const matchingSessions = sessionsData.filter((s: any) => {
+        const matchingSessions = sessionsData.filter((s) => {
             const vehicleMatch = s.vehicleId === primaryVehicleId;
 
             // Normalizar fecha de la sesión
@@ -160,7 +183,9 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
             return vehicleMatch && sessionDate === normalizedSelectedDate;
         });
 
-        const sessionIds = matchingSessions.map((s: any) => s.id || s.sessionId).filter(Boolean);
+        const sessionIds = matchingSessions
+            .map((s) => s.id ?? s.sessionId)
+            .filter((id): id is string => typeof id === 'string' && id.length > 0);
 
         if (process.env.NODE_ENV === 'development') {
             logger.debug('🔍 DualTimelineViewer: primarySessionIds calculados', {
@@ -312,8 +337,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                             {sessionsData.length > 0 && (
                                 <>
                                     - Sample sessions:{'\n'}
-                                    {sessionsData.slice(0, 3).map((s: any, idx: number) =>
-                                        `  [${idx}] id: ${s.id || s.sessionId}, vehicleId: ${s.vehicleId}, date: ${s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : 'N/A'}${'\n'}`
+                                    {sessionsData.slice(0, 3).map((s, idx) =>
+                                        `  [${idx}] id: ${s.id ?? s.sessionId}, vehicleId: ${s.vehicleId}, date: ${s.startTime ? new Date(s.startTime).toISOString().split('T')[0] : 'N/A'}${'\n'}`
                                     ).join('')}
                                 </>
                             )}
@@ -394,8 +419,8 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                 {mode === 'overlay' && comparisonSessionId && comparisonTimelineData ? (
                     // Modo overlay: un solo mapa con dos rutas
                     <ComparisonOverlay
-                        primaryTimeline={primaryTimelineData as any}
-                        comparisonTimeline={comparisonTimelineData as any}
+                        primaryTimeline={primaryTimelineData as ComparisonOverlayTimelineProp}
+                        comparisonTimeline={comparisonTimelineData as ComparisonOverlayTimelineProp}
                         primaryLabel={`${primaryVehicleId} - ${primaryDate}`}
                         comparisonLabel="Sesión comparada"
                     />
@@ -451,21 +476,21 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 }}>
                                     <OperationalTimelinePlayer
                                         ref={primaryTimelineRef}
-                                        timeline={(primaryTimelineData?.timeline ?? []) as any}
-                                        siSeries={(primaryTimelineData?.siSeries ?? []) as any}
+                                        timeline={(primaryTimelineData?.timeline ?? []) as DualOTPProps['timeline']}
+                                        siSeries={(primaryTimelineData?.siSeries ?? []) as DualOTPProps['siSeries']}
                                         maxGapMsUsed={primaryTimelineData?.maxGapMsUsed}
-                                        segments={(primaryTimelineData?.segments ?? []) as any}
-                                        stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as any}
-                                        speedViolations={(primaryTimelineData?.speedViolations ?? []) as any}
-                                        geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as any}
-                                        geofences={(primaryTimelineData?.geofences ?? []) as any}
+                                        segments={(primaryTimelineData?.segments ?? []) as DualOTPProps['segments']}
+                                        stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as DualOTPProps['stabilityEvents']}
+                                        speedViolations={(primaryTimelineData?.speedViolations ?? []) as DualOTPProps['speedViolations']}
+                                        geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as DualOTPProps['geofenceEvents']}
+                                        geofences={(primaryTimelineData?.geofences ?? primaryTimelineData?.ruta?.geocercas ?? []) as DualOTPProps['geofences']}
                                         ruta={{
-                                            puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
+                                            puntos: (primaryTimelineData?.ruta?.puntos ?? []) as DualOTPProps['ruta']['puntos'],
                                             bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
-                                            eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
-                                            eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as any,
-                                            eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as any,
-                                            geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as any
+                                            eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as DualOTPProps['ruta']['eventosEstabilidad'],
+                                            eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as DualOTPProps['ruta']['eventosVelocidad'],
+                                            eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as DualOTPProps['ruta']['eventosGeocerca'],
+                                            geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as DualOTPProps['ruta']['geocercas']
                                         }}
                                         onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                     />
@@ -511,21 +536,21 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                 }}>
                                     <OperationalTimelinePlayer
                                         ref={comparisonTimelineRef}
-                                        timeline={(comparisonTimelineData?.timeline ?? []) as any}
-                                        siSeries={(comparisonTimelineData?.siSeries ?? []) as any}
+                                        timeline={(comparisonTimelineData?.timeline ?? []) as DualOTPProps['timeline']}
+                                        siSeries={(comparisonTimelineData?.siSeries ?? []) as DualOTPProps['siSeries']}
                                         maxGapMsUsed={comparisonTimelineData?.maxGapMsUsed}
-                                        segments={(comparisonTimelineData?.segments ?? []) as any}
-                                        stabilityEvents={(comparisonTimelineData?.stabilityEvents ?? []) as any}
-                                        speedViolations={(comparisonTimelineData?.speedViolations ?? []) as any}
-                                        geofenceEvents={(comparisonTimelineData?.geofenceEvents ?? []) as any}
-                                        geofences={(comparisonTimelineData?.geofences ?? []) as any}
+                                        segments={(comparisonTimelineData?.segments ?? []) as DualOTPProps['segments']}
+                                        stabilityEvents={(comparisonTimelineData?.stabilityEvents ?? []) as DualOTPProps['stabilityEvents']}
+                                        speedViolations={(comparisonTimelineData?.speedViolations ?? []) as DualOTPProps['speedViolations']}
+                                        geofenceEvents={(comparisonTimelineData?.geofenceEvents ?? []) as DualOTPProps['geofenceEvents']}
+                                        geofences={(comparisonTimelineData?.geofences ?? comparisonTimelineData?.ruta?.geocercas ?? []) as DualOTPProps['geofences']}
                                         ruta={{
-                                            puntos: (comparisonTimelineData?.ruta?.puntos ?? []) as any,
+                                            puntos: (comparisonTimelineData?.ruta?.puntos ?? []) as DualOTPProps['ruta']['puntos'],
                                             bounds: comparisonTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
-                                            eventosEstabilidad: (comparisonTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
-                                            eventosVelocidad: (comparisonTimelineData?.ruta?.eventosVelocidad ?? []) as any,
-                                            eventosGeocerca: (comparisonTimelineData?.ruta?.eventosGeocerca ?? []) as any,
-                                            geocercas: (comparisonTimelineData?.ruta?.geocercas ?? comparisonTimelineData?.geofences ?? []) as any
+                                            eventosEstabilidad: (comparisonTimelineData?.ruta?.eventosEstabilidad ?? []) as DualOTPProps['ruta']['eventosEstabilidad'],
+                                            eventosVelocidad: (comparisonTimelineData?.ruta?.eventosVelocidad ?? []) as DualOTPProps['ruta']['eventosVelocidad'],
+                                            eventosGeocerca: (comparisonTimelineData?.ruta?.eventosGeocerca ?? []) as DualOTPProps['ruta']['eventosGeocerca'],
+                                            geocercas: (comparisonTimelineData?.ruta?.geocercas ?? comparisonTimelineData?.geofences ?? []) as DualOTPProps['ruta']['geocercas']
                                         }}
                                     />
                                 </Box>
@@ -538,21 +563,21 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                         <Box sx={{ flex: 1, minHeight: 680, overflow: 'hidden' }}>
                             <OperationalTimelinePlayer
                                 ref={primaryTimelineRef}
-                                timeline={(primaryTimelineData?.timeline ?? []) as any}
-                                siSeries={(primaryTimelineData?.siSeries ?? []) as any}
+                                timeline={(primaryTimelineData?.timeline ?? []) as DualOTPProps['timeline']}
+                                siSeries={(primaryTimelineData?.siSeries ?? []) as DualOTPProps['siSeries']}
                                 maxGapMsUsed={primaryTimelineData?.maxGapMsUsed}
-                                segments={(primaryTimelineData?.segments ?? []) as any}
-                                stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as any}
-                                speedViolations={(primaryTimelineData?.speedViolations ?? []) as any}
-                                geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as any}
-                                geofences={(primaryTimelineData?.geofences ?? []) as any}
+                                segments={(primaryTimelineData?.segments ?? []) as DualOTPProps['segments']}
+                                stabilityEvents={(primaryTimelineData?.stabilityEvents ?? []) as DualOTPProps['stabilityEvents']}
+                                speedViolations={(primaryTimelineData?.speedViolations ?? []) as DualOTPProps['speedViolations']}
+                                geofenceEvents={(primaryTimelineData?.geofenceEvents ?? []) as DualOTPProps['geofenceEvents']}
+                                geofences={(primaryTimelineData?.geofences ?? primaryTimelineData?.ruta?.geocercas ?? []) as DualOTPProps['geofences']}
                                 ruta={{
-                                    puntos: (primaryTimelineData?.ruta?.puntos ?? []) as any,
+                                    puntos: (primaryTimelineData?.ruta?.puntos ?? []) as DualOTPProps['ruta']['puntos'],
                                     bounds: primaryTimelineData?.ruta?.bounds ?? { north: 0, south: 0, east: 0, west: 0 },
-                                    eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as any,
-                                    eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as any,
-                                    eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as any,
-                                    geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as any
+                                    eventosEstabilidad: (primaryTimelineData?.ruta?.eventosEstabilidad ?? []) as DualOTPProps['ruta']['eventosEstabilidad'],
+                                    eventosVelocidad: (primaryTimelineData?.ruta?.eventosVelocidad ?? []) as DualOTPProps['ruta']['eventosVelocidad'],
+                                    eventosGeocerca: (primaryTimelineData?.ruta?.eventosGeocerca ?? []) as DualOTPProps['ruta']['eventosGeocerca'],
+                                    geocercas: (primaryTimelineData?.ruta?.geocercas ?? primaryTimelineData?.geofences ?? []) as DualOTPProps['ruta']['geocercas']
                                 }}
                                 onCurrentIdxChange={onPrimaryCurrentIdxChange}
                                 noRootScroll
@@ -586,13 +611,21 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                     ) : (
                         <List>
                             {sessionsData
-                                .filter((s: any) => !primarySessionIds.includes(s.id || s.sessionId))
+                                .filter((s) => {
+                                    const sid = s.id ?? s.sessionId;
+                                    return typeof sid === 'string' && !primarySessionIds.includes(sid);
+                                })
                                 .slice(0, 20)
-                                .map((session: any) => (
-                                    <ListItem key={session.id || session.sessionId} disablePadding>
+                                .map((session, idx) => {
+                                    const rowKey = session.id ?? session.sessionId ?? `row-${idx}`;
+                                    const selectId = session.id ?? session.sessionId;
+                                    return (
+                                    <ListItem key={rowKey} disablePadding>
                                         <ListItemButton
                                             onClick={() => {
-                                                onComparisonSelect(session.id || session.sessionId);
+                                                if (typeof selectId === 'string') {
+                                                    onComparisonSelect(selectId);
+                                                }
                                                 setSessionSelectorOpen(false);
                                             }}
                                         >
@@ -600,12 +633,13 @@ export const DualTimelineViewer: React.FC<DualTimelineViewerProps> = ({
                                                 <VehicleIcon />
                                             </ListItemIcon>
                                             <ListItemText
-                                                primary={session.vehicleName || session.vehicleId}
-                                                secondary={`${new Date(session.startTime).toLocaleDateString()} · ${session.duration || 'N/A'}`}
+                                                primary={session.vehicleName ?? session.vehicleId ?? 'Sesión'}
+                                                secondary={`${session.startTime ? new Date(session.startTime).toLocaleDateString() : '—'} · ${session.duration ?? 'N/A'}`}
                                             />
                                         </ListItemButton>
                                     </ListItem>
-                                ))}
+                                    );
+                                })}
                         </List>
                     )}
                 </DialogContent>

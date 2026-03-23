@@ -54,7 +54,7 @@ Write-Host "`n[3/4] Procesando archivos CMadrid..." -ForegroundColor Yellow
 Write-Host "      (Esto puede tardar 2-3 minutos)..." -ForegroundColor Gray
 
 try {
-    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/process-all-cmadrid" `
+    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/admin/process-all-cmadrid" `
         -Method POST `
         -ContentType "application/json" `
         -TimeoutSec 300
@@ -172,7 +172,7 @@ Write-Host "`n[3/4] Procesando archivos CMadrid..." -ForegroundColor Yellow
 Write-Host "      (Esto puede tardar 2-3 minutos)..." -ForegroundColor Gray
 
 try {
-    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/upload/process-all-cmadrid" `
+    $result = Invoke-RestMethod -Uri "http://localhost:9998/api/admin/process-all-cmadrid" `
         -Method POST `
         -ContentType "application/json" `
         -TimeoutSec 300

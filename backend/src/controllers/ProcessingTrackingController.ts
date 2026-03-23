@@ -112,6 +112,64 @@ export class ProcessingTrackingController {
     };
 
     /**
+     * GET /api/processing/files
+     * Listado de ArchivoSubido de la org (req.orgId). Sin organizationId en query.
+     */
+    getProcessingFiles = async (req: Request, res: Response) => {
+        try {
+            const organizationId = (req as Request & { orgId?: string }).orgId;
+            if (!organizationId) {
+                return res.status(400).json({
+                    success: false,
+                    error: 'Organization ID is required'
+                });
+            }
+            const limit = parseInt(String(req.query.limit ?? '100'), 10);
+            const files = await this.trackingService.listUploadedFilesForOrganization(
+                organizationId,
+                Number.isFinite(limit) ? limit : 100
+            );
+            res.json({
+                success: true,
+                data: files,
+                timestamp: new Date().toISOString()
+            });
+        } catch (error) {
+            logger.error('Error listando archivos de procesamiento', { error, orgId: (req as any).orgId });
+            res.status(500).json({
+                success: false,
+                error: 'Error interno al listar archivos'
+            });
+        }
+    };
+
+    /**
+     * POST /api/processing/files/:fileId/reprocess
+     * Stub explícito: reproceso por fila no implementado (usar ingesta / colas).
+     */
+    reprocessProcessingFileStub = async (_req: Request, res: Response) => {
+        res.status(400).json({
+            success: false,
+            error:
+                'Reproceso por archivo no está disponible en esta API. Use la cola de ingesta o las rutas de regeneración documentadas.',
+            code: 'PROCESSING_FILE_REPROCESS_NOT_IMPLEMENTED'
+        });
+    };
+
+    /**
+     * DELETE /api/processing/files/:fileId
+     * Stub explícito: borrado desde esta UI no implementado.
+     */
+    deleteProcessingFileStub = async (_req: Request, res: Response) => {
+        res.status(400).json({
+            success: false,
+            error:
+                'Eliminación de archivo desde seguimiento no está disponible. Gestione archivos desde ingesta o administración.',
+            code: 'PROCESSING_FILE_DELETE_NOT_IMPLEMENTED'
+        });
+    };
+
+    /**
      * POST /api/processing/start
      * Registra el inicio del procesamiento de un archivo
      */

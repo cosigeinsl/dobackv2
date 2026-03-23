@@ -10,7 +10,7 @@ import BadgeIcon from '@mui/icons-material/Badge';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
 import InputAdornment from '@mui/material/InputAdornment';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS } from '../../config/api';
+import { TRAINING_ENDPOINTS, API_CONFIG, trainingFetch } from '../../config/api';
 import { designTokens } from './designTokens';
 
 const DEV_LOGIN_ENABLED = import.meta.env.VITE_TRAINING_DEV_LOGIN === 'true';
@@ -32,10 +32,11 @@ export const KioskPage: React.FC = () => {
             return;
         }
         let cancelled = false;
-        fetch(TRAINING_ENDPOINTS.AUTH_START, {
+        trainingFetch(TRAINING_ENDPOINTS.AUTH_START, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ kioskCode: KIOSK_CODE }),
+            timeout: API_CONFIG.TIMEOUTS.AUTH,
         })
             .then((res) => res.json())
             .then((data) => {

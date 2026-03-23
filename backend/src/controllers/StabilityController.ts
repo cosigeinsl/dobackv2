@@ -1032,24 +1032,23 @@ export class StabilityController {
     // Obtener datos para mapa de calor
     getHeatmapData = async (req: Request, res: Response) => {
         try {
-            const {
-                vehicleId,
-                eventType,
-                timeRange = 'week',
-                parkId,
-                organizationId
-            } = req.query;
+            const orgId = req.orgId;
+            if (!orgId) {
+                res.status(400).json({ success: false, error: 'Organización no disponible' });
+                return;
+            }
+
+            const { vehicleId, eventType, timeRange = 'week', parkId } = req.query;
 
             logger.info('Obteniendo datos para mapa de calor', {
                 vehicleId,
                 eventType,
                 timeRange,
                 parkId,
-                organizationId
+                orgId
             });
 
-            // Construir filtros de fecha
-            let dateFilter: any = {};
+            let dateFilter: { gte?: Date } = {};
             const now = new Date();
 
             switch (timeRange) {
@@ -1062,24 +1061,20 @@ export class StabilityController {
                 case 'month':
                     dateFilter.gte = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
                     break;
-                // 'all' no aplica filtro de fecha
             }
 
-            // Construir filtros de consulta
-            const whereClause: any = {
-                timestamp: dateFilter.gte ? dateFilter : undefined
+            const sessionWhere: { organizationId: string; vehicleId?: string; parkId?: string } = {
+                organizationId: orgId
             };
+            if (vehicleId) sessionWhere.vehicleId = vehicleId as string;
+            if (parkId) sessionWhere.parkId = parkId as string;
 
-            // Si se especifica un vehículo, filtrar por sesiones de ese vehículo
-            if (vehicleId) {
-                const sessions = await prisma.session.findMany({
-                    where: { vehicleId: vehicleId as string },
-                    select: { id: true }
-                });
-                whereClause.session_id = { in: sessions.map(s => s.id) };
+            const whereClause: Record<string, unknown> = {
+                Session: sessionWhere
+            };
+            if (dateFilter.gte) {
+                whereClause.timestamp = dateFilter;
             }
-
-            // Si se especifica tipo de evento
             if (eventType) {
                 whereClause.type = eventType;
             }
@@ -1160,54 +1155,51 @@ export class StabilityController {
     // Exportar mapa de calor a PDF
     exportHeatmapPDF = async (req: Request, res: Response) => {
         try {
-            const {
-                vehicleId,
-                eventType,
-                timeRange = 'week',
-                parkId,
-                organizationId
-            } = req.query;
+            const orgId = req.orgId;
+            if (!orgId) {
+                res.status(400).json({ success: false, error: 'Organización no disponible' });
+                return;
+            }
+
+            const { vehicleId, eventType, timeRange = 'week', parkId } = req.query;
 
             logger.info('Exportando mapa de calor a PDF', {
                 vehicleId,
                 eventType,
                 timeRange,
                 parkId,
-                organizationId
+                orgId
             });
 
-            // Obtener los mismos datos que el mapa de calor
-            const whereClause: any = {};
+            const sessionWhere: { organizationId: string; vehicleId?: string; parkId?: string } = {
+                organizationId: orgId
+            };
+            if (vehicleId) sessionWhere.vehicleId = vehicleId as string;
+            if (parkId) sessionWhere.parkId = parkId as string;
 
-            // Construir filtros de fecha
+            const whereClause: Record<string, unknown> = {
+                Session: sessionWhere
+            };
+
             if (timeRange !== 'all') {
                 const now = new Date();
-                let dateFilter: any = {};
-
+                let dateFilter: { gte: Date };
                 switch (timeRange) {
                     case 'day':
-                        dateFilter.gte = new Date(now.getTime() - 24 * 60 * 60 * 1000);
+                        dateFilter = { gte: new Date(now.getTime() - 24 * 60 * 60 * 1000) };
                         break;
                     case 'week':
-                        dateFilter.gte = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+                        dateFilter = { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) };
                         break;
                     case 'month':
-                        dateFilter.gte = new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000);
+                        dateFilter = { gte: new Date(now.getTime() - 30 * 24 * 60 * 60 * 1000) };
                         break;
+                    default:
+                        dateFilter = { gte: new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000) };
                 }
                 whereClause.timestamp = dateFilter;
             }
 
-            // Si se especifica un vehículo
-            if (vehicleId) {
-                const sessions = await prisma.session.findMany({
-                    where: { vehicleId: vehicleId as string },
-                    select: { id: true }
-                });
-                whereClause.session_id = { in: sessions.map(s => s.id) };
-            }
-
-            // Si se especifica tipo de evento
             if (eventType) {
                 whereClause.type = eventType;
             }
@@ -1301,6 +1293,48 @@ export class StabilityController {
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor'
+            });
+        }
+    };
+
+    /**
+     * POST /api/stability/sessions/:id/regenerate-events
+     * Regenera eventos de estabilidad para una sesión de la org (no regenera toda la flota).
+     */
+    regenerateSessionEvents = async (req: Request, res: Response) => {
+        try {
+            const orgId = req.orgId;
+            const sessionId = req.params.id;
+            if (!orgId) {
+                res.status(400).json({ success: false, error: 'Organización no disponible' });
+                return;
+            }
+            if (!sessionId) {
+                res.status(400).json({ success: false, error: 'Sesión requerida' });
+                return;
+            }
+            const session = await prisma.session.findFirst({
+                where: { id: sessionId, organizationId: orgId },
+                select: { id: true }
+            });
+            if (!session) {
+                res.status(404).json({ success: false, error: 'Sesión no encontrada' });
+                return;
+            }
+            await prisma.stability_events.deleteMany({ where: { session_id: sessionId } });
+            const { EventDetectorWithGPS } = await import('../services/EventDetectorWithGPS');
+            const detector = new EventDetectorWithGPS();
+            const r = await detector.detectarYGuardarEventos(sessionId);
+            res.json({
+                success: true,
+                data: { guardados: r.guardados, total: r.total, sessionId },
+                message: 'Eventos regenerados'
+            });
+        } catch (error) {
+            logger.error('regenerateSessionEvents', { error, sessionId: req.params.id });
+            res.status(500).json({
+                success: false,
+                error: 'Error regenerando eventos de la sesión'
             });
         }
     };

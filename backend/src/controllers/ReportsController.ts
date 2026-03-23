@@ -6,6 +6,9 @@ import { v4 as uuidv4 } from 'uuid';
 import { AuthRequest } from '../types/auth';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
+import { parseDateRangeForFilter } from '../utils/dateFormatters';
+import { kpisRepository } from '../repositories/KPIsRepository';
+import { kpisSummaryService } from '../services/kpis/KPIsSummaryService';
 // Tipos locales para el controlador
 interface ReportJobDTO {
     id: string;
@@ -713,7 +716,7 @@ export class ReportsController {
 
             // Generar HTML del reporte
             logger.info('Generando HTML del reporte', { module, template });
-            const html = await this.generateReportHTML(module, template, params, options);
+            const html = await this.generateReportHTML(module, template, params, options, reportJob.orgId);
             logger.info('HTML generado exitosamente', { htmlLength: html.length });
 
             // Generar PDF
@@ -785,27 +788,12 @@ export class ReportsController {
         try {
             logger.info('📊 Generando reporte del dashboard...');
             const { filters, includeCharts = true, includeMaps = true } = req.body;
+            const orgId = (req as any).orgId || (req as AuthRequest).user?.organizationId;
+            if (!orgId) {
+                return res.status(400).json({ success: false, error: 'Organización requerida' });
+            }
 
-            // Datos de ejemplo
-            const dashboardData = {
-                organization: { name: 'Bomberos Madrid' },
-                kpis: {
-                    hoursDriving: '45:30',
-                    km: 1250.5,
-                    timeInPark: '120:45',
-                    timeOutPark: '180:15',
-                    timeInWorkshop: '15:30',
-                    rotativoPct: 85.2,
-                    incidents: { total: 12, leve: 8, moderada: 3, grave: 1 },
-                    speeding: { on: { count: 5, duration: '02:30' }, off: { count: 3, duration: '01:45' } },
-                    clave: { "2": '45:20', "5": '120:15' }
-                },
-                vehicles: [
-                    { id: 'DOBACK001', name: 'Bomba Escalera 001', status: 'active', hoursActive: '08:30', km: 125.5, events: 2, lastUpdate: '2024-01-15 14:30' },
-                    { id: 'DOBACK002', name: 'Bomba Escalera 002', status: 'maintenance', hoursActive: '06:15', km: 98.2, events: 0, lastUpdate: '2024-01-15 12:15' },
-                    { id: 'DOBACK003', name: 'Bomba Escalera 003', status: 'active', hoursActive: '10:45', km: 156.8, events: 3, lastUpdate: '2024-01-15 15:45' }
-                ]
-            };
+            const dashboardData = await this.getDashboardDataForReport(filters || {}, orgId);
 
             // Formatear fecha actual
             const now = new Date();
@@ -925,15 +913,19 @@ export class ReportsController {
     };
 
     // Generar HTML específico para reportes del dashboard (versión simplificada)
-    private async generateDashboardReportHTML(params: any, options: any): Promise<string> {
-        logger.info('Iniciando generación de HTML del dashboard', { params });
+    private async generateDashboardReportHTML(params: any, options: any, reportOrgId?: string): Promise<string> {
+        logger.info('Iniciando generación de HTML del dashboard', { params, reportOrgId });
 
         try {
             const { filters, includeCharts = true, includeMaps = true } = params;
+            const orgId = reportOrgId || filters?.organizationId;
+            if (!orgId) {
+                logger.error('generateDashboardReportHTML sin organizationId');
+                throw new Error('organizationId requerido para reporte ejecutivo');
+            }
 
-            // Obtener datos del dashboard
             logger.info('Obteniendo datos del dashboard', { filters });
-            const dashboardData = await this.getDashboardDataForReport(filters);
+            const dashboardData = await this.getDashboardDataForReport(filters || params, orgId);
             logger.info('Datos del dashboard obtenidos', { dashboardData });
 
             // Formatear fecha actual
@@ -1031,37 +1023,176 @@ export class ReportsController {
         }
     }
 
-    // Obtener datos del dashboard para el reporte
-    private async getDashboardDataForReport(filters: any) {
-        // Aquí se obtendrían los datos reales del dashboard
-        // Por ahora retornamos datos de ejemplo
-        return {
-            organization: { name: 'Bomberos Madrid' },
-            kpis: {
-                hoursDriving: '45:30',
-                km: 1250.5,
-                timeInPark: '120:45',
-                timeOutPark: '180:15',
-                timeInWorkshop: '15:30',
-                rotativoPct: 85.2,
-                incidents: { total: 12, leve: 8, moderada: 3, grave: 1 },
-                speeding: { on: { count: 5, duration: '02:30' }, off: { count: 3, duration: '01:45' } },
-                clave: { "2": '45:20', "5": '120:15' }
-            },
-            vehicles: [
-                { id: 'DOBACK001', name: 'Bomba Escalera 001', status: 'active', hoursActive: '08:30', km: 125.5, events: 2, lastUpdate: '2024-01-15 14:30' },
-                { id: 'DOBACK002', name: 'Bomba Escalera 002', status: 'maintenance', hoursActive: '06:15', km: 98.2, events: 0, lastUpdate: '2024-01-15 12:15' },
-                { id: 'DOBACK003', name: 'Bomba Escalera 003', status: 'active', hoursActive: '10:45', km: 156.8, events: 3, lastUpdate: '2024-01-15 15:45' }
-            ]
-        };
+    /**
+     * Datos alineados con GET /api/kpis/summary (KPIsSummaryService + sesiones del rango).
+     */
+    private async getDashboardDataForReport(filters: any, organizationId: string) {
+        try {
+            const { dateFrom, dateToExclusive } = this.resolveDashboardReportDateRange(filters);
+            const vehicleIds: string[] | undefined = Array.isArray(filters?.vehicleIds) && filters.vehicleIds.length > 0
+                ? filters.vehicleIds
+                : undefined;
+
+            const [org, sessions] = await Promise.all([
+                prisma.organization.findUnique({
+                    where: { id: organizationId },
+                    select: { name: true }
+                }),
+                kpisRepository.fetchSessions({
+                    organizationId,
+                    vehicleIds,
+                    dateFrom,
+                    dateToExclusive
+                })
+            ]);
+
+            if (sessions.length === 0) {
+                return {
+                    organization: { name: org?.name || '—' },
+                    kpis: {
+                        hoursDriving: '0:00',
+                        km: 0,
+                        rotativoPct: 0,
+                        incidents: { total: 0, leve: 0, moderada: 0, grave: 0 }
+                    },
+                    vehicles: [] as Array<{ id: string; name: string; status: string; hoursActive: string; km: number; events: number }>
+                };
+            }
+
+            const sessionIds = sessions.map((s) => s.id);
+            const summary = await kpisSummaryService.getSummary({
+                organizationId,
+                vehicleIds,
+                dateFrom,
+                dateToExclusive,
+                sessionIds
+            });
+
+            const vehiclesList = await prisma.vehicle.findMany({
+                where: {
+                    organizationId,
+                    ...(vehicleIds?.length ? { id: { in: vehicleIds } } : {})
+                },
+                select: { id: true, name: true, licensePlate: true },
+                take: 50
+            });
+
+            const sessionsMetrics = await prisma.session.findMany({
+                where: { id: { in: sessionIds } },
+                select: { id: true, vehicleId: true, matcheddistance: true, matchedduration: true }
+            });
+
+            const vehStats = new Map<string, { km: number; hours: number; events: number }>();
+            for (const v of vehiclesList) {
+                vehStats.set(v.id, { km: 0, hours: 0, events: 0 });
+            }
+            for (const s of sessionsMetrics) {
+                const st = vehStats.get(s.vehicleId);
+                if (st) {
+                    st.km += Number(s.matcheddistance || 0);
+                    st.hours += Number(s.matchedduration || 0) / 3600;
+                }
+            }
+
+            const eventGroups = await prisma.stability_events.groupBy({
+                by: ['session_id'],
+                where: { session_id: { in: sessionIds } },
+                _count: { id: true }
+            });
+            const sidToVid = new Map(sessionsMetrics.map((s) => [s.id, s.vehicleId]));
+            for (const row of eventGroups) {
+                const vid = sidToVid.get(row.session_id);
+                if (vid) {
+                    const st = vehStats.get(vid);
+                    if (st) st.events += row._count.id;
+                }
+            }
+
+            const vehicles = vehiclesList.slice(0, 25).map((v) => {
+                const st = vehStats.get(v.id) || { km: 0, hours: 0, events: 0 };
+                const h = Math.floor(st.hours);
+                const m = Math.min(59, Math.round((st.hours - h) * 60));
+                return {
+                    id: v.licensePlate || v.id,
+                    name: v.name || v.licensePlate || v.id,
+                    status: st.hours > 0.01 ? 'active' : 'idle',
+                    hoursActive: `${h}:${String(m).padStart(2, '0')}`,
+                    km: Math.round(st.km * 10) / 10,
+                    events: st.events
+                };
+            });
+
+            return {
+                organization: { name: org?.name || '—' },
+                kpis: {
+                    hoursDriving: summary.activity.driving_hours_formatted || '0:00',
+                    km: summary.activity.km_total,
+                    rotativoPct: Math.round(summary.activity.rotativo_on_percentage * 10) / 10,
+                    incidents: {
+                        total: summary.stability.total_incidents,
+                        leve: summary.stability.light,
+                        moderada: summary.stability.moderate,
+                        grave: summary.stability.critical
+                    }
+                },
+                vehicles
+            };
+        } catch (e) {
+            logger.error('getDashboardDataForReport falló', { error: e, organizationId });
+            const org = await prisma.organization.findUnique({
+                where: { id: organizationId },
+                select: { name: true }
+            }).catch(() => null);
+            return {
+                organization: { name: org?.name || '—' },
+                kpis: {
+                    hoursDriving: '—',
+                    km: 0,
+                    rotativoPct: 0,
+                    incidents: { total: 0, leve: 0, moderada: 0, grave: 0 }
+                },
+                vehicles: []
+            };
+        }
+    }
+
+    private resolveDashboardReportDateRange(filters: any): { dateFrom: Date; dateToExclusive: Date } {
+        const from = filters?.from || filters?.startDate;
+        const to = filters?.to || filters?.endDate;
+        if (from && to) {
+            const parsed = parseDateRangeForFilter(String(from), String(to));
+            if (parsed.dateFrom && parsed.dateToExclusive) {
+                return { dateFrom: parsed.dateFrom, dateToExclusive: parsed.dateToExclusive };
+            }
+        }
+        const now = new Date();
+        const preset = filters?.timePreset || 'day';
+        if (preset === 'week') {
+            const dateToExclusive = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+            const dateFrom = new Date(dateToExclusive.getTime() - 7 * 24 * 60 * 60 * 1000);
+            return { dateFrom, dateToExclusive };
+        }
+        if (preset === 'month') {
+            const dateFrom = new Date(now.getFullYear(), now.getMonth(), 1);
+            const dateToExclusive = new Date(now.getFullYear(), now.getMonth() + 1, 1);
+            return { dateFrom, dateToExclusive };
+        }
+        const dateFrom = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+        const dateToExclusive = new Date(dateFrom.getTime() + 24 * 60 * 60 * 1000);
+        return { dateFrom, dateToExclusive };
     }
 
 
     // Generar HTML del reporte
-    private async generateReportHTML(module: string, template: string, params: any, options: any): Promise<string> {
-        // Si es reporte del dashboard, usar plantilla específica
+    private async generateReportHTML(
+        module: string,
+        template: string,
+        params: any,
+        options: any,
+        reportOrgId?: string
+    ): Promise<string> {
         if (module === 'dashboard' && template === 'executive_dashboard') {
-            return this.generateDashboardReportHTML(params, options);
+            return this.generateDashboardReportHTML(params, options, reportOrgId);
         }
 
         // HTML base del reporte
@@ -1102,15 +1233,17 @@ export class ReportsController {
         // Contenido específico del módulo
         let content = '';
 
+        const reportOrganizationId = reportOrgId || params.organizationId;
+
         switch (module) {
             case 'telemetry':
-                content = await this.generateTelemetryContent(template, params, options);
+                content = await this.generateTelemetryContent(template, { ...params, organizationId: reportOrganizationId }, options);
                 break;
             case 'stability':
-                content = await this.generateStabilityContent(template, params, options);
+                content = await this.generateStabilityContent(template, { ...params, organizationId: reportOrganizationId }, options);
                 break;
             case 'panel':
-                content = await this.generatePanelContent(template, params, options);
+                content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId || params.organizationId }, options);
                 break;
             case 'comparative':
                 content = await this.generateComparativeContent(template, params, options);
@@ -1146,12 +1279,14 @@ export class ReportsController {
     // Generar contenido para telemetría
     private async generateTelemetryContent(template: string, params: any, options: any): Promise<string> {
         let content = '<div class="section">';
+        const organizationId = params.organizationId as string | undefined;
+        if (!organizationId) {
+            return `${content}<p class="section-title">Informe no disponible</p><p>Se requiere organización para el informe de telemetría.</p></div>`;
+        }
 
-        // Obtener datos reales de la base de datos
         const { from, to, vehicleId, sessionId } = params;
 
-        // Construir filtros para la consulta
-        const where: any = {};
+        const where: any = { organizationId };
         if (from && to) {
             where.startTime = {
                 gte: new Date(from),
@@ -1165,7 +1300,6 @@ export class ReportsController {
             where.id = sessionId;
         }
 
-        // Obtener sesiones con datos reales
         const sessions = await prisma.session.findMany({
             where,
             include: {
@@ -1250,11 +1384,18 @@ export class ReportsController {
 
     // Generar contenido para estabilidad
     private async generateStabilityContent(template: string, params: any, options: any): Promise<string> {
-        // Obtener datos reales de estabilidad
+        const organizationId = params.organizationId as string | undefined;
+        if (!organizationId) {
+            return `
+            <div class="section">
+                <p class="section-title">Informe no disponible</p>
+                <p>Se requiere organización para el informe de estabilidad.</p>
+            </div>`;
+        }
+
         const { from, to, vehicleId, sessionId } = params;
 
-        // Construir filtros para la consulta
-        const where: any = {};
+        const where: any = { organizationId };
         if (from && to) {
             where.startTime = {
                 gte: new Date(from),
@@ -1268,7 +1409,6 @@ export class ReportsController {
             where.id = sessionId;
         }
 
-        // Obtener sesiones con datos de estabilidad
         const sessions = await prisma.session.findMany({
             where,
             include: {

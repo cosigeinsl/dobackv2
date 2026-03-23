@@ -6,6 +6,10 @@ import { EventDetectorWithGPS } from '../services/EventDetectorWithGPS';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
 import {
+    SESION_UPLOAD_ERROR_CODES,
+    sendSesionUploadError,
+} from '../validation/sesionUploadSchemas';
+import {
     parseCANFile,
     parseGPSFile,
     parseRotativoFile,
@@ -138,12 +142,31 @@ export class SessionsUploadController {
 
             if (!vehicleId) {
                 logger.warn('Intento de subida sin vehicleId');
-                return res.status(400).json({ error: 'Falta vehicleId' });
+                return sendSesionUploadError(
+                    res,
+                    400,
+                    SESION_UPLOAD_ERROR_CODES.INVALID_BODY,
+                    'Falta vehicleId'
+                );
             }
 
             if (!req.orgId) {
                 logger.warn('Intento de subida sin organizationId');
-                return res.status(400).json({ error: 'Usuario no tiene organización asignada' });
+                return sendSesionUploadError(
+                    res,
+                    401,
+                    SESION_UPLOAD_ERROR_CODES.ORG_REQUIRED,
+                    'Organización no resuelta'
+                );
+            }
+
+            if (!req.user?.id) {
+                return sendSesionUploadError(
+                    res,
+                    401,
+                    SESION_UPLOAD_ERROR_CODES.USER_REQUIRED,
+                    'Usuario no autenticado'
+                );
             }
 
             // Verificar que el vehículo pertenece a la organización del usuario
@@ -156,7 +179,12 @@ export class SessionsUploadController {
 
             if (!vehicle) {
                 logger.warn('Vehículo no encontrado o no autorizado', { vehicleId });
-                return res.status(404).json({ error: 'Vehículo no encontrado o no autorizado' });
+                return sendSesionUploadError(
+                    res,
+                    404,
+                    SESION_UPLOAD_ERROR_CODES.VEHICLE_NOT_FOUND,
+                    'Vehículo no encontrado o no autorizado'
+                );
             }
 
             // Obtener archivos
@@ -287,9 +315,12 @@ export class SessionsUploadController {
             }
             if (minTimestamp === null || maxTimestamp === null) {
                 logger.error('No se encontraron timestamps válidos en los datos');
-                return res
-                    .status(400)
-                    .json({ error: 'No se encontraron datos válidos en los archivos' });
+                return sendSesionUploadError(
+                    res,
+                    400,
+                    SESION_UPLOAD_ERROR_CODES.NO_VALID_DATA,
+                    'No se encontraron datos válidos en los archivos'
+                );
             }
             const startTime = new Date(minTimestamp);
             const endTime = new Date(maxTimestamp);
@@ -310,7 +341,7 @@ export class SessionsUploadController {
             const session = await prisma.session.create({
                 data: {
                     vehicleId: vehicle.id,
-                    userId: req.user.id,
+                    userId: req.user!.id,
                     organizationId: req.orgId,
                     startTime,
                     endTime,
@@ -756,12 +787,16 @@ export class SessionsUploadController {
                 },
                 warnings: gpsWarnings.length > 0 ? gpsWarnings : undefined
             });
-        } catch (error) {
-            logger.error('Error en uploadSessionData:', error);
-            return res.status(500).json({
-                error: 'Error interno del servidor',
-                details: error instanceof Error ? error.message : 'Unknown error'
-            });
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : 'Unknown error';
+            logger.error('Error en uploadSessionData:', { error: msg });
+            return sendSesionUploadError(
+                res,
+                500,
+                SESION_UPLOAD_ERROR_CODES.PROCESSING_FAILED,
+                'Error interno del servidor',
+                process.env.NODE_ENV === 'production' ? undefined : { cause: msg }
+            );
         }
     }
 }

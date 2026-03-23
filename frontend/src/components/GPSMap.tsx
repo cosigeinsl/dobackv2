@@ -21,6 +21,24 @@ import MapLegend from './MapLegend';
 const MuiBox = Box;
 
 // Definir interface EventCluster localmente para evitar dependencia circular
+interface TomtomRoutePoint {
+    latitude: number;
+    longitude: number;
+}
+
+interface TomtomLeg {
+    points?: TomtomRoutePoint[];
+}
+
+/** Marcadores de zona en el mapa (talleres, etc.) */
+export interface GpsMapZoneMarker {
+    id: string;
+    name: string;
+    type: string;
+    parkId?: string;
+    geometry?: { coordinates: [number, number] };
+}
+
 interface EventCluster {
     id: string;
     lat: number;
@@ -48,12 +66,10 @@ const getRealRoute = async (points: [number, number][]): Promise<[number, number
 
         if (data.routes && data.routes[0] && data.routes[0].legs) {
             const routePoints: [number, number][] = [];
-            data.routes[0].legs.forEach((leg: any) => {
-                if (leg.points) {
-                    leg.points.forEach((point: any) => {
-                        routePoints.push([point.latitude, point.longitude]);
-                    });
-                }
+            (data.routes[0].legs as TomtomLeg[]).forEach((leg) => {
+                leg.points?.forEach((point) => {
+                    routePoints.push([point.latitude, point.longitude]);
+                });
             });
             return routePoints;
         }
@@ -181,7 +197,7 @@ interface GPSMapProps {
     onClusterClick?: (cluster: EventCluster) => void;
     /** Callback para generar reporte PDF profesional */
     onGeneratePDF?: () => void;
-    zones?: any[];
+    zones?: GpsMapZoneMarker[];
 }
 
 const MapUpdater: React.FC<{ center: [number, number]; zoom: number }> = ({ center, zoom }) => {
@@ -214,7 +230,7 @@ const EventPopup: React.FC<{ evt: StabilityIndexEvent; nearest?: TelemetryData; 
     const cacheKey = React.useMemo(() => `geo_${(evt.lat ?? 0).toFixed(5)}_${(evt.lon ?? 0).toFixed(5)}`, [evt.lat, evt.lon]);
     const [street, setStreet] = React.useState<string | null>(() => {
         // 1) Si viene en nearest, úsalo
-        const raw = (nearest as any)?.street;
+        const raw = nearest?.street;
         if (raw) return raw.split(',').slice(0, 2).join(',').trim();
         // 2) Si está en localStorage, úsalo
         const cached = localStorage.getItem(cacheKey);
@@ -609,7 +625,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
 
     // Bounds completos de la ruta para re-enfoque
     const routeBounds: LatLngBounds | null = React.useMemo(() => {
-        return routePoints.length ? latLngBounds(routePoints as any) : null;
+        return routePoints.length ? latLngBounds(routePoints) : null;
     }, [routePoints]);
 
     // Obtener ruta real por segmento (evita línea recta entre sesiones)
@@ -972,7 +988,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                 ))}
 
                 {/* Marcadores de zonas (incluyendo talleres) */}
-                {zones.map((zone: any) => {
+                {zones.map((zone) => {
                     const cfg = zoneTypeConfig[zone.type] || zoneTypeConfig['otro'];
                     return (
                         <Marker

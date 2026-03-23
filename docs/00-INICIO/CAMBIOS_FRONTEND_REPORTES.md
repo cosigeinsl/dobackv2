@@ -124,7 +124,7 @@ El polling identifica 3 estados:
 ## 🔧 Endpoints Utilizados
 
 ### Backend:
-- `POST /api/upload/process-all-cmadrid` → Inicia procesamiento, devuelve `reportId`
+- `POST /api/admin/process-all-cmadrid` → Inicia procesamiento, devuelve `reportId`
 - `GET /api/processing-reports/status/:reportId` → Consulta estado (polling)
 - `GET /api/processing-reports/latest` → Obtiene último reporte completado
 

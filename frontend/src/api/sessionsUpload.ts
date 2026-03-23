@@ -1,3 +1,4 @@
+import { UPLOAD_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import { ApiResponse } from '../types/api';
 
@@ -18,7 +19,7 @@ export const searchRelatedFiles = async (
     payload: SearchRelatedFilesRequest
 ): Promise<RemoteFileInfo[]> => {
     const response = await apiService.post<RemoteFileInfo[]>(
-        '/api/sesion/search-related-files',
+        UPLOAD_ENDPOINTS.SESION_SEARCH_RELATED,
         payload
     );
 
@@ -30,7 +31,7 @@ export const searchRelatedFiles = async (
 };
 
 export const downloadFile = async (path: string): Promise<File> => {
-    const response = await fetch(`/api/sesion/download-file?path=${encodeURIComponent(path)}`, {
+    const response = await fetch(UPLOAD_ENDPOINTS.SESION_DOWNLOAD_FILE(path), {
         credentials: 'include'
     });
 

@@ -161,7 +161,7 @@ Implementar las correcciones críticas identificadas en la auditoría para unifi
 
 ### Durante Implementación
 
-- [ ] Seguir reglas DobackSoft (un archivo por turno, un diff agrupado)
+- [ ] Seguir reglas DobackSoft (varios archivos por turno OK si el objetivo es común; PRs atómicos al integrar)
 - [ ] Usar `logger` en lugar de `console.log`
 - [ ] Usar `config/api.ts` para endpoints
 - [ ] Incluir filtro `organizationId` en requests

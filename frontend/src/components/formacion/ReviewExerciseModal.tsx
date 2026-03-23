@@ -78,6 +78,12 @@ const STRONG_POINTS_OPTIONS = [
     'Buen ojo para detectar problemas'
 ];
 
+type ReviewExerciseStatus = 'aprobado' | 'mejorable' | 'suspendido';
+
+function isReviewExerciseStatus(v: string): v is ReviewExerciseStatus {
+    return v === 'aprobado' || v === 'mejorable' || v === 'suspendido';
+}
+
 const IMPROVEMENT_AREAS_OPTIONS = [
     'Se perdió eventos críticos importantes',
     'Identificó eventos incorrectos',
@@ -100,7 +106,7 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
 
     // Estados de evaluación
     const [score, setScore] = useState<number>(75);
-    const [status, setStatus] = useState<'aprobado' | 'mejorable' | 'suspendido'>('mejorable');
+    const [status, setStatus] = useState<ReviewExerciseStatus>('mejorable');
     const [rating, setRating] = useState<number>(3);
     const [notes, setNotes] = useState<string>('');
     const [strongPoints, setStrongPoints] = useState<string[]>([]);
@@ -139,9 +145,9 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                 const calculatedScore = Math.round(accuracy * 0.7 + 30); // Base 30 + hasta 70 por precisión
                 setScore(Math.max(0, Math.min(100, calculatedScore)));
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error cargando ejercicio:', err);
-            setError(err.message || 'Error al cargar el ejercicio');
+            setError(err instanceof Error ? err.message : 'Error al cargar el ejercicio');
         } finally {
             setLoading(false);
         }
@@ -190,9 +196,9 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
             } else {
                 throw new Error(response.error || 'Error desconocido');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('❌ Error revisando ejercicio:', err);
-            setError(err.message || 'Error al revisar el ejercicio');
+            setError(err instanceof Error ? err.message : 'Error al revisar el ejercicio');
         } finally {
             setSaving(false);
         }
@@ -428,7 +434,10 @@ export const ReviewExerciseModal: React.FC<ReviewExerciseModalProps> = ({
                             <RadioGroup
                                 row
                                 value={status}
-                                onChange={(e) => setStatus(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (isReviewExerciseStatus(v)) setStatus(v);
+                                }}
                             >
                                 <FormControlLabel
                                     value="aprobado"

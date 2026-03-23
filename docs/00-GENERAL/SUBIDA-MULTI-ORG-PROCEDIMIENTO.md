@@ -11,7 +11,7 @@
 |----------|-----|----------------|
 | `POST /api/upload-unified/unified` | **Recomendado** | `req.orgId` (requireOrg) |
 | `POST /api/sesion/upload` | Alternativo (formulario 4 archivos) | `req.orgId` (requireOrg) |
-| `POST /api/upload/*` | Deprecated | validateOrganization |
+| `POST /api/admin/process-all-cmadrid`, `POST /api/admin/regenerate-all-events` | Batch servidor/scripts (ADMIN/MANAGER) | `requireOrg` + JWT (`uploadOps` vía `admin.ts`) |
 
 **Todos los endpoints protegidos** usan `authenticate` + `requireOrg`, por lo que `organizationId` se asigna automáticamente según el usuario y el contexto.
 

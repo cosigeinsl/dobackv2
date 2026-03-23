@@ -24,17 +24,13 @@ import PictureAsPdfIcon from '@mui/icons-material/PictureAsPdf';
 import { MapContainer, Marker, Polyline, TileLayer, Tooltip, useMap } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
-import StabilityEventDetailModal from '../../components/StabilityEventDetailModal';
+import StabilityEventDetailModal, { type StabilityEventDetail } from '../../components/StabilityEventDetailModal';
 import { useTrainingAuth } from '../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch, API_CONFIG, TRAINING_MAP_CONFIG } from '../../config/api';
+import { patchLeafletDefaultMarkerIconsCdn } from '../../utils/patchLeafletDefaultIcons';
 import { designTokens } from './designTokens';
 
-delete (L.Icon.Default.prototype as unknown as { _getIconUrl?: string })._getIconUrl;
-L.Icon.Default.mergeOptions({
-    iconRetinaUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon-2x.png',
-    iconUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-icon.png',
-    shadowUrl: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
-});
+patchLeafletDefaultMarkerIconsCdn();
 
 interface GpsPoint {
     lat: number;
@@ -78,7 +74,7 @@ function toModalEvent(
     e: StabilityEvent | SpeedEvent,
     type: 'stability' | 'speed',
     vehicleName?: string
-): { id: string; type: string; severity: string; timestamp: string; lat: number; lng: number; vehicleName?: string; details?: unknown; speed?: number; speedLimit?: number; speedExcess?: number; hasSpeedViolation?: boolean; si?: number; roll?: number; ay?: number; ax?: number; az?: number } {
+): StabilityEventDetail {
     if (type === 'speed') {
         const se = e as SpeedEvent;
         return {
@@ -96,7 +92,11 @@ function toModalEvent(
         };
     }
     const st = e as StabilityEvent;
-    const details = st.details as Record<string, unknown> | undefined;
+    const rawDetails = st.details;
+    const details =
+        rawDetails !== null && typeof rawDetails === 'object' && !Array.isArray(rawDetails)
+            ? (rawDetails as Record<string, unknown>)
+            : undefined;
     const valores = details?.valores as Record<string, unknown> | undefined;
     return {
         id: st.id,
@@ -106,7 +106,7 @@ function toModalEvent(
         lat: st.lat,
         lng: st.lng,
         vehicleName,
-        details: st.details,
+        details,
         speed: st.speed,
         si: (details?.si ?? valores?.si ?? undefined) as number | undefined,
         roll: (details?.roll ?? valores?.roll ?? undefined) as number | undefined,
@@ -153,15 +153,16 @@ export const TrainingSessionViewer: React.FC = () => {
         if (!token || !sessionId) return;
         setExportLoading(true);
         try {
-            const res = await fetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF(sessionId), {
+            const res = await trainingFetch(TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF(sessionId), {
                 method: 'POST',
                 headers: { ...createTrainingAuthHeaders(token), 'Content-Type': 'application/json' },
                 body: JSON.stringify({ format: 'pdf' }),
+                timeout: API_CONFIG.TIMEOUTS.UPLOAD,
             });
             const data = await res.json();
             if (res.ok && data.fileName) {
                 const downloadUrl = TRAINING_ENDPOINTS.INSTRUCTOR_SESSION_PDF_DOWNLOAD(sessionId, data.fileName);
-                const dlRes = await fetch(downloadUrl, { headers: createTrainingAuthHeaders(token) });
+                const dlRes = await trainingFetch(downloadUrl, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.UPLOAD });
                 if (dlRes.ok) {
                     const blob = await dlRes.blob();
                     const url = URL.createObjectURL(blob);
@@ -301,7 +302,7 @@ export const TrainingSessionViewer: React.FC = () => {
 
             {metrics && (
                 <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5, mb: 2, flexShrink: 0 }}>
-                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Estado
@@ -309,7 +310,7 @@ export const TrainingSessionViewer: React.FC = () => {
                             <Typography variant="body2">{metrics.trainingStatus || '-'}</Typography>
                         </CardContent>
                     </Card>
-                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Incidencias estabilidad
@@ -323,7 +324,7 @@ export const TrainingSessionViewer: React.FC = () => {
                             </Typography>
                         </CardContent>
                     </Card>
-                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard, borderRadius: 0 }}>
+                    <Card variant="outlined" sx={{ minWidth: 120, ...designTokens.contentCard }}>
                         <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                             <Typography variant="caption" color="text.secondary" fontWeight={500}>
                                 Excesos velocidad
@@ -346,7 +347,7 @@ export const TrainingSessionViewer: React.FC = () => {
                         </Card>
                     )}
                     {(metrics.durationSeconds != null && metrics.durationSeconds > 0) && (
-                        <Card variant="outlined" sx={{ minWidth: 100, ...designTokens.contentCard, borderRadius: 0 }}>
+                        <Card variant="outlined" sx={{ minWidth: 100, ...designTokens.contentCard }}>
                             <CardContent sx={{ py: 1, '&:last-child': { pb: 1 } }}>
                                 <Typography variant="caption" color="text.secondary">
                                     Duración
@@ -416,8 +417,8 @@ export const TrainingSessionViewer: React.FC = () => {
                     scrollWheelZoom
                 >
                     <TileLayer
-                        attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                        url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+                        attribution={TRAINING_MAP_CONFIG.TILE_ATTRIBUTION}
+                        url={TRAINING_MAP_CONFIG.TILE_URL}
                     />
                     {polylinePositions.length > 0 && (
                         <>

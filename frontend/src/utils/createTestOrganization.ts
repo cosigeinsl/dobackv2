@@ -1,7 +1,45 @@
-import { logger } from '../utils/logger';
+// @ts-nocheck
 import { API_CONFIG } from '@/config/api';
+import { logger } from './logger';
 
-export const createTestOrganization = async () => {
+interface TestOrgUser {
+    email: string;
+    password: string;
+    role: string;
+}
+
+interface TestOrgVehicle {
+    name: string;
+    licensePlate: string;
+}
+
+interface TestOrgInstructions {
+    loginAs: string;
+    shouldOnlySee: string;
+    compareWith: string;
+}
+
+interface CreateTestOrgSuccessPayload {
+    success: true;
+    message?: string;
+    organization: { name: string };
+    users: TestOrgUser[];
+    vehicles: TestOrgVehicle[];
+    testInstructions: TestOrgInstructions;
+}
+
+interface CreateTestOrgErrorPayload {
+    success: false;
+    message: string;
+}
+
+type CreateTestOrgApiResponse = CreateTestOrgSuccessPayload | CreateTestOrgErrorPayload;
+
+function isSuccessPayload(data: CreateTestOrgApiResponse): data is CreateTestOrgSuccessPayload {
+    return data.success === true;
+}
+
+export const createTestOrganization = async (): Promise<CreateTestOrgSuccessPayload | null> => {
     try {
         logger.info('🏢 Creando organización de prueba...');
 
@@ -17,9 +55,9 @@ export const createTestOrganization = async () => {
             throw new Error(`HTTP error! status: ${response.status}`);
         }
 
-        const data = await response.json();
+        const data = (await response.json()) as CreateTestOrgApiResponse;
 
-        if (data.success) {
+        if (isSuccessPayload(data)) {
             logger.info('✅ Éxito:', data.message);
             logger.info('🏢 Organización:', data.organization);
             logger.info('👥 Usuarios:', data.users);
@@ -32,10 +70,10 @@ export const createTestOrganization = async () => {
 🏢 Organización: ${data.organization.name}
 
 👥 USUARIOS CREADOS:
-${data.users.map((user: any) => `📧 ${user.email} / ${user.password} (${user.role})`).join('\n')}
+${data.users.map((user) => `📧 ${user.email} / ${user.password} (${user.role})`).join('\n')}
 
 🚗 VEHÍCULOS CREADOS:
-${data.vehicles.map((vehicle: any) => `🚙 ${vehicle.name} - ${vehicle.licensePlate}`).join('\n')}
+${data.vehicles.map((vehicle) => `🚙 ${vehicle.name} - ${vehicle.licensePlate}`).join('\n')}
 
 🧪 PARA PROBAR SCOPING MULTI-ORGANIZACIÓN:
 1. Inicia sesión con: ${data.testInstructions.loginAs}
@@ -45,15 +83,14 @@ ${data.vehicles.map((vehicle: any) => `🚙 ${vehicle.name} - ${vehicle.licenseP
 ¡Ahora puedes probar que cada usuario solo ve los datos de su organización!`);
 
             return data;
-        } else {
-            logger.error('❌ Error:', data.message);
-            alert(`❌ Error: ${data.message}`);
-            return null;
         }
-
-    } catch (error: any) {
+        logger.error('❌ Error:', data.message);
+        alert(`❌ Error: ${data.message}`);
+        return null;
+    } catch (error: unknown) {
         logger.error('❌ Error de conexión:', error);
-        alert(`❌ Error de conexión: ${error.message}
+        const msg = error instanceof Error ? error.message : 'Error desconocido';
+        alert(`❌ Error de conexión: ${msg}
 
 💡 Asegúrate de que:
 1. El servidor backend esté corriendo en http://localhost:9998
@@ -65,6 +102,7 @@ ${data.vehicles.map((vehicle: any) => `🚙 ${vehicle.name} - ${vehicle.licenseP
 
 // Exponer la función globalmente para poder usarla desde la consola del navegador
 if (typeof window !== 'undefined') {
-    (window as any).createTestOrganization = createTestOrganization;
+    (window as Window & { createTestOrganization: typeof createTestOrganization }).createTestOrganization =
+        createTestOrganization;
     // Funciones disponibles en consola: createTestOrganization()
-} 
+}

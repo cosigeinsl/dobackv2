@@ -10,11 +10,12 @@ import Typography from '@mui/material/Typography';
 import axios from 'axios';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { REPORTS_ENDPOINTS, STABILITY_ENDPOINTS } from '../config/api';
+import { REPORTS_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { useDashboardStats } from '../hooks/useDashboardStats';
 import { t } from '../i18n';
 import { authService } from '../services/auth';
+import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 
 const Dashboard: React.FC = () => {
@@ -79,10 +80,19 @@ const Dashboard: React.FC = () => {
     setRegenLoading(true);
     setRegenFeedback(null);
     try {
-      const response = await axios.post(STABILITY_ENDPOINTS.REGENERATE_ALL);
-      const totalSessions = response.data?.totalRegeneradas ?? 0;
-      const totalEvents = response.data?.totalEventos ?? 0;
-      setRegenFeedback(`Regeneradas: ${totalSessions} sesiones, eventos: ${totalEvents}`);
+      const result = await apiService.post<{
+        totalSessions: number;
+        eventsGenerated: number;
+        segmentsGenerated: number;
+        duration: number;
+        errors: unknown[];
+      }>('/api/admin/regenerate-all-events', {});
+      if (result.success && result.data) {
+        const { totalSessions, eventsGenerated } = result.data;
+        setRegenFeedback(`Regeneradas: ${totalSessions} sesiones, eventos: ${eventsGenerated}`);
+      } else {
+        setRegenFeedback(result.error ?? 'Error al regenerar eventos');
+      }
     } catch (error) {
       logger.error('Error al regenerar eventos', { error });
       const message =

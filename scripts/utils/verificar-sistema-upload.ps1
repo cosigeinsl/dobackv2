@@ -61,6 +61,7 @@ $requiredFiles = @(
     
     # Backend - Rutas
     @{ Path = "backend/src/routes/upload-unified.ts"; Name = "Ruta Upload Unificada" },
+    @{ Path = "backend/src/routes/uploadOps.ts"; Name = "Ruta batch /api/upload (CMadrid + regenerate)" },
     
     # Backend - Servicios
     @{ Path = "backend/src/services/UnifiedFileProcessor.ts"; Name = "Procesador Unificado" },

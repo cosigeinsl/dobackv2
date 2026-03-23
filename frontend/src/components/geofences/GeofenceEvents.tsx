@@ -5,7 +5,7 @@ import Speed from '@mui/icons-material/Speed';
 import Timeline from '@mui/icons-material/Timeline';
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
-import Chip from '@mui/material/Chip';
+import Chip, { type ChipProps } from '@mui/material/Chip';
 import CircularProgress from '@mui/material/CircularProgress';
 import FormControl from '@mui/material/FormControl';
 import Grid from '@mui/material/Grid';
@@ -26,10 +26,34 @@ import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useGeofenceEvents } from '../../hooks/useGeofences';
+import type { Geofence } from '../../types/geofence';
 import { formatDateTZ } from '../../utils/dateUtils';
 
 interface GeofenceEventsProps {
-    geofence: any; // Geofence type
+    geofence: Pick<Geofence, 'id' | 'name'>;
+}
+
+type DateRangeFilter = 'today' | 'week' | 'month' | 'custom';
+
+function isDateRangeFilter(v: string): v is DateRangeFilter {
+    return v === 'today' || v === 'week' || v === 'month' || v === 'custom';
+}
+
+type EventTypeChipColor = NonNullable<ChipProps['color']>;
+
+function getEventTypeChipColor(type: string): EventTypeChipColor {
+    switch (type) {
+        case 'ENTER':
+            return 'success';
+        case 'EXIT':
+            return 'error';
+        case 'INSIDE':
+            return 'info';
+        case 'OUTSIDE':
+            return 'warning';
+        default:
+            return 'default';
+    }
 }
 
 export const GeofenceEvents: React.FC<GeofenceEventsProps> = ({ geofence }) => {
@@ -68,21 +92,6 @@ export const GeofenceEvents: React.FC<GeofenceEventsProps> = ({ geofence }) => {
 
     const { from, to } = getDateRange();
     const { events, loading, error, fetchEvents } = useGeofenceEvents(geofence.id, from, to);
-
-    const getEventTypeColor = (type: string) => {
-        switch (type) {
-            case 'ENTER':
-                return 'success';
-            case 'EXIT':
-                return 'error';
-            case 'INSIDE':
-                return 'info';
-            case 'OUTSIDE':
-                return 'warning';
-            default:
-                return 'default';
-        }
-    };
 
     const getEventTypeIcon = (type: string) => {
         switch (type) {
@@ -160,7 +169,10 @@ export const GeofenceEvents: React.FC<GeofenceEventsProps> = ({ geofence }) => {
                             <InputLabel>{t('geofences.events.dateRange', 'Rango de Fechas')}</InputLabel>
                             <Select
                                 value={dateRange}
-                                onChange={(e) => handleDateRangeChange(e.target.value as any)}
+                                onChange={(e) => {
+                                    const v = e.target.value;
+                                    if (isDateRangeFilter(v)) handleDateRangeChange(v);
+                                }}
                                 label={t('geofences.events.dateRange', 'Rango de Fechas')}
                             >
                                 <MenuItem value="today">{t('geofences.events.today', 'Hoy')}</MenuItem>
@@ -279,7 +291,7 @@ export const GeofenceEvents: React.FC<GeofenceEventsProps> = ({ geofence }) => {
                                         <Chip
                                             icon={<span>{getEventTypeIcon(event.type)}</span>}
                                             label={getEventTypeLabel(event.type)}
-                                            color={getEventTypeColor(event.type) as any}
+                                            color={getEventTypeChipColor(event.type)}
                                             size="small"
                                         />
                                     </TableCell>

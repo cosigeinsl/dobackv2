@@ -18,6 +18,9 @@ global.fetch = jest.fn();
 
 const theme = createTheme();
 
+type MutableFeatureFlags = { -readonly [K in keyof typeof FEATURE_FLAGS]: (typeof FEATURE_FLAGS)[K] };
+const mutableFeatureFlags = FEATURE_FLAGS as MutableFeatureFlags;
+
 const MockProviders: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     <ThemeProvider theme={theme}>
         {/* <LocalizationProvider dateAdapter={AdapterDateFns} adapterLocale={{}}> */}
@@ -73,7 +76,7 @@ describe('TelemetryKPIGrid', () => {
         jest.clearAllMocks();
 
         // Mock feature flags
-        (FEATURE_FLAGS as any).DASHBOARD_KPIS = true;
+        mutableFeatureFlags.DASHBOARD_KPIS = true;
 
         // Mock auth context
         (useAuth as jest.Mock).mockReturnValue({
@@ -115,7 +118,7 @@ describe('TelemetryKPIGrid', () => {
     });
 
     it('should not render when feature flag is disabled', () => {
-        (FEATURE_FLAGS as any).DASHBOARD_KPIS = false;
+        mutableFeatureFlags.DASHBOARD_KPIS = false;
 
         render(
             <MockProviders>

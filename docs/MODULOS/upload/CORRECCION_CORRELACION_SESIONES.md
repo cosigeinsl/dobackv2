@@ -8,7 +8,7 @@
 ## 🎯 PROBLEMA RESUELTO
 
 ### ❌ ANTES (Incorrecto)
-El endpoint `/api/upload/process-all-cmadrid` procesaba cada tipo de archivo **separadamente**:
+El endpoint `/api/admin/process-all-cmadrid` procesaba cada tipo de archivo **separadamente**:
 
 ```
 DOBACK024 - 30/09/2025:
@@ -147,7 +147,7 @@ Desde el frontend `/upload`:
 
 O usar cURL:
 ```bash
-curl -X POST http://localhost:9998/api/upload/process-all-cmadrid \
+curl -X POST http://localhost:9998/api/admin/process-all-cmadrid \
   -H "Authorization: Bearer YOUR_TOKEN" \
   -H "Content-Type: application/json"
 ```

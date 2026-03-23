@@ -29,6 +29,7 @@ import { useEffect, useState } from 'react';
 import BackButton from '../components/BackButton';
 import { t } from "../i18n";
 import { apiService } from '../services/api';
+import type { ApiResponse } from '../types/api';
 import { logger } from '../utils/logger';
 
 // Definir un tipo más preciso para el manejador de eventos
@@ -114,11 +115,10 @@ const Settings = () => {
         let cancelled = false;
         setLoading(true);
         apiService
-            .get<{ success: boolean; data: FormValues }>('/api/settings/preferences')
-            .then((res) => {
-                const payload = (res as any)?.data ?? res;
-                const data = payload?.data;
-                if (cancelled || !data) return;
+            .get<FormValues>('/api/settings/preferences')
+            .then((res: ApiResponse<FormValues>) => {
+                if (cancelled || !res.success || res.data == null) return;
+                const data = res.data;
                 setFormValues({
                     language: data.language ?? defaultFormValues.language,
                     unitsSystem: data.unitsSystem ?? defaultFormValues.unitsSystem,

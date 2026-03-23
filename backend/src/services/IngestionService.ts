@@ -1309,6 +1309,8 @@ export class IngestionService {
                                     },
                                     data: {
                                         trainingStatus: 'INVALIDATED',
+                                        trainingInvalidatedAt: new Date(),
+                                        trainingInvalidatedById: null,
                                         trainingInvalidationReason: 'AUTO_SHORT_DISTANCE'
                                     }
                                 });

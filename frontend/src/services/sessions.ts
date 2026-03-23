@@ -1,3 +1,4 @@
+import { SESSION_ENDPOINTS } from '../config/api';
 import { SessionStatus } from '../types/enums';
 import type { StabilitySession, StabilitySessionDTO } from '../types/stability';
 import { logger } from '../utils/logger';
@@ -252,7 +253,7 @@ class SessionService {
   async deleteSession(id: string): Promise<void> {
     try {
       logger.info('Eliminando sesión', { id });
-      const response = await apiService.delete<ApiResponse<void>>(`/api/sessions/${id}`);
+      const response = await apiService.delete<ApiResponse<void>>(`${SESSION_ENDPOINTS.BY_ID}/${id}`);
 
       if (!response.data.success) {
         throw new Error(response.data.message || 'Error al eliminar la sesión');

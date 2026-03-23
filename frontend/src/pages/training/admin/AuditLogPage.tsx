@@ -1,5 +1,4 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Table from '@mui/material/Table';
 import TableBody from '@mui/material/TableBody';
@@ -8,8 +7,11 @@ import TableContainer from '@mui/material/TableContainer';
 import TableHead from '@mui/material/TableHead';
 import TableRow from '@mui/material/TableRow';
 import Typography from '@mui/material/Typography';
+import Alert from '@mui/material/Alert';
+import Button from '@mui/material/Button';
+import CircularProgress from '@mui/material/CircularProgress';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
-import { TRAINING_ENDPOINTS, createTrainingAuthHeaders } from '../../../config/api';
+import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { designTokens } from '../designTokens';
 import { PageHeader } from '../components/PageHeader';
 import Paper from '@mui/material/Paper';
@@ -27,28 +29,23 @@ interface AuditItem {
 }
 
 export const AuditLogPage: React.FC = () => {
-    const { token, user } = useTrainingAuth();
-    const navigate = useNavigate();
+    const { token } = useTrainingAuth();
 
-    useEffect(() => {
-        if (!user) return;
-        if (user.role !== 'ADMIN_TRAINING') {
-            navigate('/training/instructor/students', { replace: true });
-        }
-    }, [user, navigate]);
     const [items, setItems] = useState<AuditItem[]>([]);
     const [total, setTotal] = useState(0);
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
+    const [fetchError, setFetchError] = useState(false);
     const limit = 50;
 
     const fetchLog = useCallback(async () => {
         if (!token) return;
         setLoading(true);
+        setFetchError(false);
         try {
-            const res = await fetch(
+            const res = await trainingFetch(
                 `${TRAINING_ENDPOINTS.ADMIN_AUDIT_LOG}?page=${page}&limit=${limit}`,
-                { headers: createTrainingAuthHeaders(token) }
+                { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }
             );
             if (res.ok) {
                 const data = await res.json();
@@ -57,6 +54,7 @@ export const AuditLogPage: React.FC = () => {
             }
         } catch {
             setItems([]);
+            setFetchError(true);
         } finally {
             setLoading(false);
         }
@@ -70,6 +68,18 @@ export const AuditLogPage: React.FC = () => {
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
             <PageHeader title="Audit Log" backTo="/training/instructor/students" hideBack />
             <Box sx={{ flex: 1, minHeight: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}>
+            {loading && items.length === 0 ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+                    <CircularProgress sx={{ color: '#0d47a1' }} />
+                </Box>
+            ) : fetchError ? (
+                <Box sx={{ flex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Alert severity="error" action={<Button size="small" onClick={fetchLog} sx={{ minHeight: 36 }}>Reintentar</Button>}>
+                        Error al cargar el registro de auditoría
+                    </Alert>
+                </Box>
+            ) : (
+            <>
             <TableContainer component={Paper} variant="outlined" className="training-table-container-with-page-header" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
                 <Table size="small" sx={{ width: '100%' }}>
                     <TableHead>
@@ -124,27 +134,31 @@ export const AuditLogPage: React.FC = () => {
             )}
 
             {total > limit && (
-                <Box sx={{ flexShrink: 0, mt: 2, display: 'flex', gap: 1, justifyContent: 'center' }}>
-                    <Typography variant="body2" color="text.secondary">
-                        Página {page} de {Math.ceil(total / limit)}
-                    </Typography>
-                    <Typography
-                        variant="body2"
-                        component="button"
-                        sx={{ cursor: 'pointer', border: 'none', background: 'none', color: 'primary.main' }}
+                <Box sx={{ flexShrink: 0, mt: 2, display: 'flex', gap: 1, justifyContent: 'center', alignItems: 'center' }}>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={page <= 1 || loading}
                         onClick={() => setPage((p) => Math.max(1, p - 1))}
+                        sx={{ minHeight: 36, textTransform: 'none' }}
                     >
                         Anterior
+                    </Button>
+                    <Typography variant="body2" color="text.secondary">
+                        {page} / {Math.ceil(total / limit)}
                     </Typography>
-                    <Typography
-                        variant="body2"
-                        component="button"
-                        sx={{ cursor: 'pointer', border: 'none', background: 'none', color: 'primary.main' }}
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        disabled={page >= Math.ceil(total / limit) || loading}
                         onClick={() => setPage((p) => p + 1)}
+                        sx={{ minHeight: 36, textTransform: 'none' }}
                     >
                         Siguiente
-                    </Typography>
+                    </Button>
                 </Box>
+            )}
+            </>
             )}
             </Box>
         </Box>

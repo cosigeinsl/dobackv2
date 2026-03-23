@@ -43,7 +43,7 @@ async function verificarDoback024() {
         if (sesiones.length === 0) {
             logger.info('⚠️ NO HAY SESIONES PARA EL 20/11/2025');
             logger.info('   Los archivos NO han sido procesados.');
-            logger.info('   SOLUCIÓN: Ejecutar /api/upload/process-all-cmadrid\n');
+            logger.info('   SOLUCIÓN: Ejecutar /api/admin/process-all-cmadrid\n');
             return;
         }
 

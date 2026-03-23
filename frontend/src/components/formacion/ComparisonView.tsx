@@ -134,9 +134,10 @@ export const ComparisonView: React.FC<ComparisonViewProps> = ({
 
             setSession(sessionInfo);
             logger.info(`✅ Sesión ${side} cargada:`, sessionInfo);
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error(`❌ Error cargando sesión ${side}:`, err);
-            setError(`Error cargando sesión ${side}: ${err.message}`);
+            const msg = err instanceof Error ? err.message : 'Error desconocido';
+            setError(`Error cargando sesión ${side}: ${msg}`);
             setSession(null);
         } finally {
             setLoading(false);

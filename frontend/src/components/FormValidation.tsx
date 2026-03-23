@@ -8,10 +8,13 @@ import React from 'react';
 import * as Yup from 'yup';
 import { t } from "../i18n";
 
+/** Valores de formulario dinámico (Formik + Yup) sin `any`. */
+export type FormValidationValues = Record<string, unknown>;
+
 interface FormValidationProps {
-  initialValues: any;
-  validationSchema: Yup.ObjectSchema<any>;
-  onSubmit: (values: any) => void;
+  initialValues: FormValidationValues;
+  validationSchema: Yup.ObjectSchema<FormValidationValues>;
+  onSubmit: (values: FormValidationValues) => void;
   fields: {
     name: string;
     label: string;
@@ -49,7 +52,7 @@ export const FormValidation: React.FC<FormValidationProps> = ({
           name={field.name}
           type={field.type || 'text'}
           autoComplete={field.name}
-          value={formik.values[field.name]}
+          value={formik.values[field.name] == null ? '' : String(formik.values[field.name])}
           onChange={formik.handleChange}
           onBlur={formik.handleBlur}
           error={formik.touched[field.name] && Boolean(formik.errors[field.name])}
@@ -80,16 +83,17 @@ interface FormFieldProps extends Omit<TextFieldProps, 'name'> {
 }
 
 const FormField: React.FC<FormFieldProps> = ({ name, ...props }) => {
-  const { values, touched, errors, handleChange, handleBlur } = useFormikContext<any>();
+  const { values, touched, errors, handleChange, handleBlur } = useFormikContext<FormValidationValues>();
 
   const error = touched[name] && errors[name];
   const errorMessage = error ? String(errors[name]) : '';
+  const raw = values[name];
 
   return (
     <TextField
       {...props}
       name={name}
-      value={values[name]}
+      value={raw == null ? '' : String(raw)}
       onChange={handleChange}
       onBlur={handleBlur}
       error={Boolean(error)}

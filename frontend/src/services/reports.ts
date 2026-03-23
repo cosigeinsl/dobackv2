@@ -1,6 +1,15 @@
 const API_URL = '/api/reports';
 
-export async function generateReport(params: any, token: string) {
+export type GenerateReportParams = Record<string, unknown>;
+
+/** Respuesta mínima tras crear informe (el backend puede añadir más campos). */
+export interface GenerateReportResponse {
+    id?: string;
+    reportId?: string;
+    [key: string]: unknown;
+}
+
+export async function generateReport(params: GenerateReportParams, token: string): Promise<GenerateReportResponse> {
     const res = await fetch(API_URL, {
         method: 'POST',
         headers: {
@@ -10,7 +19,7 @@ export async function generateReport(params: any, token: string) {
         body: JSON.stringify(params),
     });
     if (!res.ok) throw new Error('Error al generar informe');
-    return res.json();
+    return (await res.json()) as GenerateReportResponse;
 }
 
 export async function downloadReport(reportId: string, token: string) {

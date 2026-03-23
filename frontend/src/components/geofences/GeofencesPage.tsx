@@ -27,6 +27,7 @@ import { useTranslation } from 'react-i18next';
 import { useGeofences } from '../../hooks/useGeofences';
 import { Geofence } from '../../types/geofence';
 import { logger } from '../../utils/logger';
+import type { MuiChipColor } from '@/utils/muiChipColor';
 import { GeofenceEvents } from './GeofenceEvents';
 import { GeofenceForm } from './GeofenceForm';
 import { GeofenceImporter } from './GeofenceImporter';
@@ -81,7 +82,7 @@ export const GeofencesPage: React.FC = () => {
         setShowEvents(true);
     };
 
-    const getGeofenceTypeColor = (type: string) => {
+    const getGeofenceTypeColor = (type: string): MuiChipColor => {
         switch (type) {
             case 'POLYGON':
                 return 'primary';
@@ -266,7 +267,7 @@ export const GeofencesPage: React.FC = () => {
                                 <Box sx={{ display: 'flex', gap: 1, mb: 2 }}>
                                     <Chip
                                         label={geofence.type}
-                                        color={getGeofenceTypeColor(geofence.type) as any}
+                                        color={getGeofenceTypeColor(geofence.type)}
                                         size="small"
                                     />
                                     <Chip

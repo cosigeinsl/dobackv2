@@ -205,8 +205,11 @@
       "get": { "summary": "Preferencias de usuario", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } },
       "put": { "summary": "Actualizar preferencias", "tags": ["Usuarios"], "responses": { "200": { "description": "OK" } } }
     },
-    "/api/upload/upload": {
-      "post": { "summary": "Subida de archivo (legacy)", "tags": ["Upload"], "responses": { "200": { "description": "OK" } } }
+    "/api/admin/process-all-cmadrid": {
+      "post": { "summary": "Batch CMadrid (servidor/scripts; ADMIN/MANAGER)", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
+    },
+    "/api/admin/regenerate-all-events": {
+      "post": { "summary": "Regenerar eventos (todas las sesiones; ADMIN/MANAGER)", "tags": ["Administración"], "responses": { "200": { "description": "OK" } } }
     },
     "/api/notifications/read-all": {
       "patch": { "summary": "Marcar todas como leídas", "tags": ["Notificaciones"], "responses": { "200": { "description": "OK" } } }

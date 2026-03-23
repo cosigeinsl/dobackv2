@@ -276,9 +276,10 @@ Operational State Segments → Stability Events
 - `POST /api/generate-events` - Generar eventos
 - `GET /api/events/hotspots` - Puntos negros
 
-#### Upload
+#### Upload / ingesta
 - `POST /api/upload-unified/unified` - Subida unificada
-- `POST /api/upload` - Upload legacy (deprecated)
+- `POST /api/admin/process-all-cmadrid` - Batch CMadrid (ADMIN/MANAGER)
+- `POST /api/admin/regenerate-all-events` - Regeneración global de eventos (ADMIN/MANAGER)
 
 #### Vehículos
 - `GET /api/vehicles` - Listar vehículos
