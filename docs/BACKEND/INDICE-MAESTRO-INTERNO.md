@@ -1,6 +1,6 @@
 # 📚 ÍNDICE MAESTRO - FUNCIONAMIENTO INTERNO DEL SISTEMA
 
-> **Documentación completa del funcionamiento interno de DobackSoft StabilSafe V3**
+> **Documentación completa del funcionamiento interno de DobackSoft V3**
 
 ---
 
@@ -455,7 +455,7 @@ const data = await prisma.model.findMany({
 
 ### Calidad
 - [Auditoría Completa](../CALIDAD/AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md)
-- [Mandamientos StabilSafe](../CALIDAD/MANDAMIENTOS_STABILSAFE.md)
+- [Mandamientos DobackSoft](../CALIDAD/MANDAMIENTOS_DOBACKSOFT.md)
 - [Plan de Fixes](../CALIDAD/PLAN_FIXES_PRODUCCION.md)
 
 ---
@@ -463,7 +463,7 @@ const data = await prisma.model.findMany({
 ## 🎯 Mapa Mental del Sistema
 
 ```
-DobackSoft StabilSafe V3
+DobackSoft V3
 │
 ├── ENTRADA
 │   ├── Frontend (React + Tailwind)
@@ -555,7 +555,7 @@ DobackSoft StabilSafe V3
 ---
 
 **Última actualización:** Octubre 2025  
-**Versión:** DobackSoft StabilSafe V3  
+**Versión:** DobackSoft V3  
 **Autor:** Equipo DobackSoft  
 **Licencia:** Propietaria
 

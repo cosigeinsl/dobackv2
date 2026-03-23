@@ -1,4 +1,4 @@
-# Documentación Completa DobackSoft (StabilSafe V3) y Propuestas de Mejora
+# Documentación Completa DobackSoft V3 y Propuestas de Mejora
 
 **Fecha:** 2026-02-13  
 **Objetivo:** Documentar la aplicación desde cero para una persona sin conocimiento previo, con visión macro y micro (backend + frontend), y proponer mejoras en todos los ámbitos.
@@ -9,7 +9,7 @@
 
 ### 1. ¿Qué es DobackSoft?
 
-**DobackSoft (StabilSafe V3)** es una plataforma **multi-tenant** (varias organizaciones en la misma instancia) para **análisis de estabilidad y telemetría vehicular**. Está orientada a flotas de vehículos (bomberos, emergencias, transporte) que necesitan:
+**DobackSoft V3** es una plataforma **multi-tenant** (varias organizaciones en la misma instancia) para **análisis de estabilidad y telemetría vehicular**. Está orientada a flotas de vehículos (bomberos, emergencias, transporte) que necesitan:
 
 - **Ingerir datos** de conducción (archivos GPS, estabilidad, CAN, rotativo)
 - **Procesarlos** automáticamente para extraer sesiones, eventos y métricas

@@ -223,4 +223,4 @@ Un sistema diseñado para organismos públicos, orientado a mejorar la seguridad
 
 **Documento creado:** Enero 2026  
 **Versión:** 1.0 - Narrativa Definitiva  
-**Basado en:** Pliego de Prescripciones Técnicas y funcionalidades implementadas en DobackSoft StabilSafe V3
+**Basado en:** Pliego de Prescripciones Técnicas y funcionalidades implementadas en DobackSoft V3

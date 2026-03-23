@@ -1,4 +1,4 @@
-# Sistema de tokens de diseño - DobackSoft (StabilSafe V3)
+# Sistema de tokens de diseño - DobackSoft V3
 
 **Fecha:** 2026-02-13  
 **Estado:** Implementado (Fase 1)

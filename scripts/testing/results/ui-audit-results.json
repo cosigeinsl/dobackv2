@@ -47,7 +47,7 @@
             "overflowY": "auto"
           }
         ],
-        "error": "Scroll detected on main container (violates StabilSafe V2 rule)"
+        "error": "Scroll detected on main container (violates DobackSoft V2 rule)"
       },
       "tabs": [
         {

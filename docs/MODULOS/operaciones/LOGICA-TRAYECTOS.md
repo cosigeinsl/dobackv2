@@ -1,8 +1,8 @@
-# Lógica de Trayectos - DobackSoft StabilSafe V3
+# Lógica de Trayectos - DobackSoft V3
 
 ## 📋 Resumen Ejecutivo
 
-Este documento describe la lógica de trayectos en el sistema StabilSafe V3, enfocándose en cómo se distinguen las salidas de emergencia (con rotativo) de los regresos al parque (sin rotativo).
+Este documento describe la lógica de trayectos en el sistema DobackSoft V3, enfocándose en cómo se distinguen las salidas de emergencia (con rotativo) de los regresos al parque (sin rotativo).
 
 ## 🎯 Definiciones Clave
 

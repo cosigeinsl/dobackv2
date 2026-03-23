@@ -1,5 +1,13 @@
-import { StabilitySession } from '../types/stability';
+import type { StabilitySession } from '../types/stability';
 import { get, post } from './api';
+
+export interface StabilityAnalysisData {
+    vehicleId: string;
+    sessionId?: string;
+    startDate: string;
+    endDate: string;
+    eventTypes?: string[];
+}
 
 export const stabilityService = {
     async getCurrent(vehicleId: string): Promise<StabilitySession> {
@@ -12,7 +20,7 @@ export const stabilityService = {
         return response.data;
     },
 
-    async analyze(data: any): Promise<StabilitySession> {
+    async analyze(data: StabilityAnalysisData): Promise<StabilitySession> {
         const response = await post<StabilitySession>('/stability/analyze', data);
         return response.data;
     }

@@ -1,6 +1,6 @@
 /**
  * M5-3: Tests E2E de los 10 flujos críticos (login, dashboard, sesiones, visor, upload, admin, filtros, tenant, export).
- * Requiere: frontend en http://localhost:5174 y backend en 9998 (ej. iniciar.ps1).
+ * Requiere: frontend :5174 y backend :9998 (iniciar.ps1 o ./iniciar.sh).
  * Credenciales: E2E_LOGIN_EMAIL, E2E_LOGIN_PASSWORD (por defecto admin@cosigein.com / admin123).
  */
 

@@ -1,4 +1,4 @@
-# 🎯 RESUMEN RÁPIDO - Dashboard StabilSafe V2
+# 🎯 RESUMEN RÁPIDO - Dashboard DobackSoft V2
 
 ## ✅ Estado: COMPLETAMENTE IMPLEMENTADO
 

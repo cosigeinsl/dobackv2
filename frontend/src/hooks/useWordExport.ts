@@ -8,15 +8,52 @@ import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 import { getOrganizationId } from '../config/organization';
 
+export interface KPIRow {
+    id?: string;
+    name?: string;
+    value?: number | string;
+    [key: string]: unknown;
+}
+
+export interface SpeedViolationRow {
+    id?: string;
+    lat?: number;
+    lng?: number;
+    speed?: number;
+    speedLimit?: number;
+    timestamp?: string;
+    vehicleId?: string;
+    [key: string]: unknown;
+}
+
+export interface BlackSpotRow {
+    id?: string;
+    lat?: number;
+    lng?: number;
+    severity?: string;
+    eventCount?: number;
+    [key: string]: unknown;
+}
+
+export interface EventRow {
+    id?: string;
+    timestamp?: string;
+    type?: string;
+    severity?: string;
+    lat?: number;
+    lng?: number;
+    [key: string]: unknown;
+}
+
 interface WordExportOptions {
     title: string;
     tabName: string;
     data: {
-        kpis?: any[];
-        speedViolations?: any[];
-        blackSpots?: any[];
-        events?: any[];
-        filters?: Record<string, any>;
+        kpis?: KPIRow[];
+        speedViolations?: SpeedViolationRow[];
+        blackSpots?: BlackSpotRow[];
+        events?: EventRow[];
+        filters?: Record<string, unknown>;
     };
 }
 
@@ -69,8 +106,9 @@ export function useWordExport() {
             });
 
             return response.data;
-        } catch (err: any) {
-            const errorMessage = err.message || 'Error desconocido al generar informe Word';
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
+            const errorMessage = error?.message || 'Error desconocido al generar informe Word';
             logger.error('Error generando informe Word', { error: errorMessage, tabName: options.tabName });
             setError(errorMessage);
             throw err;

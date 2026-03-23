@@ -397,7 +397,7 @@ const UnifiedMapComponent: React.FC<UnifiedMapProps> = ({
             >
                 {/* Capa base de TomTom */}
                 <TileLayer
-                    url="https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=u8wN3BM4AMzDGGC76lLF14vHblDP37HG"
+                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
                     attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                 />
 

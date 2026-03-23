@@ -18,7 +18,7 @@
 
 ```powershell
 # Crear backup completo
-pg_dump -U usuario -d stabilsafe_dev > database/backups/backup_pre_roles_$(Get-Date -Format "yyyy-MM-dd_HHmmss").sql
+pg_dump -U usuario -d dobacksoft_dev > database/backups/backup_pre_roles_$(Get-Date -Format "yyyy-MM-dd_HHmmss").sql
 
 # Verificar que se creó
 ls database/backups/ | Sort-Object -Descending | Select-Object -First 1
@@ -55,7 +55,7 @@ npx ts-node scripts/migrations/migrate-user-roles.ts
 
 ```powershell
 # Ejecutar migración SQL directa
-psql -U usuario -d stabilsafe_dev < database/migrations/002_add_alerts_and_reports.sql
+psql -U usuario -d dobacksoft_dev < database/migrations/002_add_alerts_and_reports.sql
 
 # O usar Prisma Migrate
 cd backend
@@ -274,10 +274,10 @@ Si algo sale mal:
 # Ctrl+C en todas las terminales
 
 # 2. Restaurar backup
-psql -U usuario -d stabilsafe_dev < database/backups/backup_pre_roles_YYYY-MM-DD_HHmmss.sql
+psql -U usuario -d dobacksoft_dev < database/backups/backup_pre_roles_YYYY-MM-DD_HHmmss.sql
 
 # 3. Verificar restauración
-psql -U usuario -d stabilsafe_dev -c "SELECT COUNT(*) FROM \"User\";"
+psql -U usuario -d dobacksoft_dev -c "SELECT COUNT(*) FROM \"User\";"
 
 # 4. Reiniciar
 .\iniciar.ps1

@@ -12,12 +12,13 @@ import Typography from '@mui/material/Typography';
 import React, { useMemo, useState } from 'react';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useParks } from '../hooks/useParks';
+import type { Park } from '../contexts/FiltersContext';
 import { getParkDisplayName } from '../utils/displayNames';
 
 interface ParkListProps {
     token: string;
-    onEdit?: (park: any) => void;
-    onDelete?: (park: any) => void;
+    onEdit?: (park: Park) => void;
+    onDelete?: (park: Park) => void;
 }
 
 export const ParkList: React.FC<ParkListProps> = ({ token, onEdit, onDelete }) => {
@@ -28,22 +29,22 @@ export const ParkList: React.FC<ParkListProps> = ({ token, onEdit, onDelete }) =
     const [filterIdentifier, setFilterIdentifier] = useState('');
     const [search, setSearch] = useState('');
 
-    const parksSorted = useMemo(() => [...parks].sort((a: any, b: any) => a.id.localeCompare(b.id)), [parks]);
-    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p: any, i: number) => [p.id, i])), [parksSorted]);
+    const parksSorted = useMemo(() => [...parks].sort((a: Park, b: Park) => a.id.localeCompare(b.id)), [parks]);
+    const parkIndexMap = useMemo(() => new Map(parksSorted.map((p: Park, i: number) => [p.id, i])), [parksSorted]);
     const filteredParks = useMemo(() => {
-        return parksSorted.filter((park: any) => {
+        return parksSorted.filter((park: Park) => {
             const displayName = getParkDisplayName(park, anonymize, parkIndexMap.get(park.id));
             const matchesName = filterName ? displayName.toLowerCase().includes(filterName.toLowerCase()) : true;
-            const matchesIdentifier = filterIdentifier ? park.identifier.toLowerCase().includes(filterIdentifier.toLowerCase()) : true;
+            const matchesIdentifier = filterIdentifier ? (park as { identifier?: string }).identifier?.toLowerCase().includes(filterIdentifier.toLowerCase()) : true;
             const matchesSearch = search ? (
                 displayName.toLowerCase().includes(search.toLowerCase()) ||
-                park.identifier.toLowerCase().includes(search.toLowerCase())
+                (park as { identifier?: string }).identifier?.toLowerCase().includes(search.toLowerCase())
             ) : true;
             return matchesName && matchesIdentifier && matchesSearch;
         });
     }, [parksSorted, filterName, filterIdentifier, search, anonymize, parkIndexMap]);
 
-    const handleDelete = async (park: any) => {
+    const handleDelete = async (park: Park) => {
         if (window.confirm(`¿Eliminar parque "${getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}"?`)) {
             if (onDelete) await onDelete(park);
             refetch();

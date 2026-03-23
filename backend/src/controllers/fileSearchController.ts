@@ -3,6 +3,29 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { logger } from '../utils/logger';
 
+/** Solo datos Doback en disco e uploads de sesión (anti-LFI; no todo `data/`). */
+function getAllowedReadRoots(): string[] {
+    const cwd = process.cwd();
+    return [path.resolve(cwd, 'data', 'datosDoback'), path.resolve(cwd, 'uploads')];
+}
+
+function resolveToSafeAbsolutePath(userPath: string): string | null {
+    const trimmed = userPath.trim();
+    if (!trimmed || trimmed.length > 4096 || trimmed.includes('\0')) {
+        return null;
+    }
+    const resolved = path.isAbsolute(trimmed)
+        ? path.resolve(trimmed)
+        : path.resolve(process.cwd(), trimmed);
+    for (const root of getAllowedReadRoots()) {
+        const rootNorm = path.resolve(root);
+        if (resolved === rootNorm || resolved.startsWith(rootNorm + path.sep)) {
+            return resolved;
+        }
+    }
+    return null;
+}
+
 // Función para buscar archivos relacionados
 export const searchRelatedFiles = async (req: Request, res: Response) => {
     try {
@@ -119,17 +142,26 @@ export const downloadFile = async (req: Request, res: Response) => {
             });
         }
 
-        // Verificar que el archivo existe
-        if (!fs.existsSync(filePath)) {
+        const safePath = resolveToSafeAbsolutePath(filePath);
+        if (!safePath) {
+            logger.warn('downloadFile: ruta fuera de directorios permitidos', {
+                preview: filePath.slice(0, 120),
+            });
+            return res.status(403).json({
+                success: false,
+                error: 'Ruta no permitida',
+            });
+        }
+
+        if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
             return res.status(404).json({
                 success: false,
                 error: 'Archivo no encontrado'
             });
         }
 
-        // Leer el archivo y enviarlo como respuesta
-        const fileBuffer = fs.readFileSync(filePath);
-        const fileName = path.basename(filePath);
+        const fileBuffer = fs.readFileSync(safePath);
+        const fileName = path.basename(safePath);
 
         res.setHeader('Content-Type', 'application/octet-stream');
         res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
@@ -155,16 +187,25 @@ export const readFileHeader = async (req: Request, res: Response) => {
             });
         }
 
-        // Verificar que el archivo existe
-        if (!fs.existsSync(filePath)) {
+        const safePath = resolveToSafeAbsolutePath(filePath);
+        if (!safePath) {
+            logger.warn('readFileHeader: ruta fuera de directorios permitidos', {
+                preview: filePath.slice(0, 120),
+            });
+            return res.status(403).json({
+                success: false,
+                error: 'Ruta no permitida',
+            });
+        }
+
+        if (!fs.existsSync(safePath) || !fs.statSync(safePath).isFile()) {
             return res.status(404).json({
                 success: false,
                 error: 'Archivo no encontrado'
             });
         }
 
-        // Leer la primera línea del archivo
-        const content = fs.readFileSync(filePath, 'utf-8');
+        const content = fs.readFileSync(safePath, 'utf-8');
         const lines = content.split('\n');
         const header = lines[0] || '';
 

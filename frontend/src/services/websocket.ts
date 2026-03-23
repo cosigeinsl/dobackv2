@@ -1,8 +1,7 @@
 import { API_CONFIG } from '../config/api';
-import { store } from '../store';
-import { addAlert } from '../store/slices/alertSlice';
-import { addStabilityData } from '../store/slices/stabilitySlice';
-import { addTelemetryData } from '../store/slices/telemetrySlice';
+import { useAlertStore } from '../store/alertStore';
+import { useStabilityStore } from '../store/stabilityStore';
+import { useTelemetryStore } from '../store/telemetryStore';
 import { logger } from '../utils/logger';
 
 type MessageType = 'telemetry' | 'stability' | 'alert' | 'welcome' | 'pong' | 'error';
@@ -39,21 +38,21 @@ class WebSocketService {
 
     private constructor() {
         this.messageHandlers = new Map();
-        this.messageHandlers.set('telemetry', (data) => store.dispatch(addTelemetryData(data as Parameters<typeof addTelemetryData>[0])));
-        this.messageHandlers.set('stability', (data) => store.dispatch(addStabilityData(data as Parameters<typeof addStabilityData>[0])));
-        this.messageHandlers.set('alert', (data) => store.dispatch(addAlert(data as Parameters<typeof addAlert>[0])));
+        this.messageHandlers.set('telemetry', (data) => useTelemetryStore.getState().addTelemetryData(data as Parameters<ReturnType<typeof useTelemetryStore>['addTelemetryData']>[0]));
+        this.messageHandlers.set('stability', (data) => useStabilityStore.getState().addStabilityData(data as Parameters<ReturnType<typeof useStabilityStore>['addStabilityData']>[0]));
+        this.messageHandlers.set('alert', (data) => useAlertStore.getState().addAlert(data as Parameters<ReturnType<typeof useAlertStore>['addAlert']>[0]));
         this.messageHandlers.set('welcome', (data) => logger.info('Conexión WebSocket establecida:', data));
         this.messageHandlers.set('pong', (data) => logger.info('Pong recibido:', data));
         this.messageHandlers.set('error', (data) => {
             logger.error('Error del servidor WebSocket:', data);
-            store.dispatch(addAlert({
+            useAlertStore.getState().addAlert({
                 id: Date.now().toString(),
                 type: 'error',
                 message: (data as { message?: string })?.message || 'Error en la conexión WebSocket',
                 severity: 'high',
                 timestamp: new Date().toISOString(),
                 status: 'active'
-            }));
+            });
         });
 
         logger.info(`WebSocket en modo simulación: ${this.simulationMode ? 'activado' : 'desactivado'}`);
@@ -241,7 +240,7 @@ class WebSocketService {
         }
         this.simulationInterval = setInterval(() => {
             const data = this.generateSimulatedData();
-            store.dispatch(addTelemetryData(data as unknown as Parameters<typeof addTelemetryData>[0]));
+            useTelemetryStore.getState().addTelemetryData(data as unknown as Parameters<ReturnType<typeof useTelemetryStore>['addTelemetryData']>[0]);
         }, 100);
     }
 

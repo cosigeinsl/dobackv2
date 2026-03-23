@@ -912,6 +912,25 @@ export const DailyOperativeReportTab: React.FC = () => {
                 });
             }
 
+interface ExportData {
+    tabName: string;
+    tabIndex: number;
+    subtitle: string;
+    description: string;
+    kpis: typeof kpisForExport;
+    sections: { title: string; content: string; type: 'text' }[];
+    mapData?: {
+        image: string;
+        title: string;
+        description: string;
+    };
+    exportOptions: ReturnType<typeof getOptions>;
+    filters: {
+        vehicle: string;
+        date: string;
+    };
+}
+
             // Preparar datos de exportación (respetar opciones de Exportación Avanzada)
             const exportData: EnhancedTabExportData = {
                 tabName: 'Informe Diario Operativo',

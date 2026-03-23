@@ -1,4 +1,4 @@
-# SINGLE SOURCE OF TRUTH — DobackSoft (StabilSafe V3)
+# SINGLE SOURCE OF TRUTH — DobackSoft V3
 ## Estado Factual del Sistema — Febrero 2026
 
 > **Reglas de este documento:**

@@ -7,10 +7,18 @@ const LOG_LEVELS = {
     ERROR: 3
 };
 
-// En desarrollo mostrar DEBUG; en producción solo WARN y ERROR (Vite: import.meta.env.DEV)
-const CURRENT_LOG_LEVEL = typeof import.meta !== 'undefined' && import.meta.env?.DEV
-    ? LOG_LEVELS.DEBUG
-    : LOG_LEVELS.WARN;
+type LogLevelKey = keyof typeof LOG_LEVELS;
+
+// Soporta VITE_LOG_LEVEL env var: debug, info, warn, error (default: info en prod, debug en dev)
+const getLogLevel = (): LogLevelKey => {
+    const envLogLevel = typeof import.meta !== 'undefined' && import.meta.env?.VITE_LOG_LEVEL;
+    if (envLogLevel && envLogLevel in LOG_LEVELS) {
+        return envLogLevel as LogLevelKey;
+    }
+    return import.meta.env?.DEV ? 'DEBUG' : 'WARN';
+};
+
+const CURRENT_LOG_LEVEL = LOG_LEVELS[getLogLevel()];
 
 const CONSOLE_METHODS: Record<keyof typeof LOG_LEVELS, (message?: unknown, ...optional: unknown[]) => void> = {
     DEBUG: console.debug.bind(console),

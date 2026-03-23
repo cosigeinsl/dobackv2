@@ -6,7 +6,7 @@
 ## SLIDE 1: Portada
 
 # DobackSoft V3
-## StabilSafe - Sistema de Análisis de Conducción
+## DobackSoft - Sistema de Análisis de Conducción
 
 **Proyecto:** Sistema de Análisis de Conducción y Seguridad  
 **Cliente:** Comunidad de Madrid  

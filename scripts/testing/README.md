@@ -1,6 +1,6 @@
-# Sistema de Auditoría Automatizada - Dashboard StabilSafe V3
+# Sistema de Auditoría Automatizada - Dashboard DobackSoft V3
 
-Sistema completo de auditoría y validación del Dashboard StabilSafe V3, incluyendo pruebas de backend, frontend, UI/UX y cumplimiento de reglas de StabilSafe V2.
+Sistema completo de auditoría y validación del Dashboard DobackSoft V3, incluyendo pruebas de backend, frontend, UI/UX y cumplimiento de reglas de DobackSoft V2.
 
 ## 📋 Archivos del Sistema
 
@@ -120,7 +120,7 @@ node scripts\testing\audit-ui-playwright.js
 #### Con Playwright (Automatizado):
 - ✅ Login funcional
 - ✅ Dashboard carga correctamente
-- ✅ **Regla StabilSafe V2: Sin scroll en contenedor principal**
+- ✅ **Regla DobackSoft V2: Sin scroll en contenedor principal**
 - ✅ Todas las pestañas cargan sin errores
 - ✅ Filtros globales disponibles
 - ✅ Botones de exportación PDF presentes
@@ -273,8 +273,8 @@ cp scripts\testing\audit-config.sample.json scripts\testing\audit-config.json
 ```powershell
 # Producción
 .\scripts\testing\audit-dashboard.ps1 `
-  -BaseUrlBackend "https://api.stabilsafe.com" `
-  -BaseUrlFrontend "https://dashboard.stabilsafe.com" `
+  -BaseUrlBackend "https://api.dobacksoft.com" `
+  -BaseUrlFrontend "https://dashboard.dobacksoft.com" `
   -AdminEmail "admin@example.com" `
   -AdminPassword "secure-password" `
   -Headless `
@@ -292,7 +292,7 @@ cp scripts\testing\audit-config.sample.json scripts\testing\audit-config.json
 ### GitHub Actions
 
 ```yaml
-name: StabilSafe Audit
+name: DobackSoft Audit
 
 on:
   push:
@@ -337,7 +337,7 @@ jobs:
 - **Checklist Manual UI:** `dashboard-ui-checklist.md`
 - **Dataset de Prueba:** `../../backend/uploads/sessions/test_base/README.md`
 - **Guía de Pruebas de Aceptación:** `../../docs/00-GENERAL/GUIA_PRUEBAS_ACEPTACION.md`
-- **Reglas StabilSafe V2:** `../../docs/HISTORICO/versiones-anteriores/RESUMEN_IMPLEMENTACION_V2.md`
+- **Reglas DobackSoft V2:** `../../docs/HISTORICO/versiones-anteriores/RESUMEN_IMPLEMENTACION_V2.md`
 
 ## 🐛 Troubleshooting
 
@@ -397,7 +397,7 @@ Para issues o mejoras:
 
 
 
-Sistema completo de auditoría y validación del Dashboard StabilSafe V3, incluyendo pruebas de backend, frontend, UI/UX y cumplimiento de reglas de StabilSafe V2.
+Sistema completo de auditoría y validación del Dashboard DobackSoft V3, incluyendo pruebas de backend, frontend, UI/UX y cumplimiento de reglas de DobackSoft V2.
 
 ## 📋 Archivos del Sistema
 
@@ -517,7 +517,7 @@ node scripts\testing\audit-ui-playwright.js
 #### Con Playwright (Automatizado):
 - ✅ Login funcional
 - ✅ Dashboard carga correctamente
-- ✅ **Regla StabilSafe V2: Sin scroll en contenedor principal**
+- ✅ **Regla DobackSoft V2: Sin scroll en contenedor principal**
 - ✅ Todas las pestañas cargan sin errores
 - ✅ Filtros globales disponibles
 - ✅ Botones de exportación PDF presentes
@@ -670,8 +670,8 @@ cp scripts\testing\audit-config.sample.json scripts\testing\audit-config.json
 ```powershell
 # Producción
 .\scripts\testing\audit-dashboard.ps1 `
-  -BaseUrlBackend "https://api.stabilsafe.com" `
-  -BaseUrlFrontend "https://dashboard.stabilsafe.com" `
+  -BaseUrlBackend "https://api.dobacksoft.com" `
+  -BaseUrlFrontend "https://dashboard.dobacksoft.com" `
   -AdminEmail "admin@example.com" `
   -AdminPassword "secure-password" `
   -Headless `
@@ -689,7 +689,7 @@ cp scripts\testing\audit-config.sample.json scripts\testing\audit-config.json
 ### GitHub Actions
 
 ```yaml
-name: StabilSafe Audit
+name: DobackSoft Audit
 
 on:
   push:
@@ -734,7 +734,7 @@ jobs:
 - **Checklist Manual UI:** `dashboard-ui-checklist.md`
 - **Dataset de Prueba:** `../../backend/uploads/sessions/test_base/README.md`
 - **Guía de Pruebas de Aceptación:** `../../docs/00-GENERAL/GUIA_PRUEBAS_ACEPTACION.md`
-- **Reglas StabilSafe V2:** `../../docs/HISTORICO/versiones-anteriores/RESUMEN_IMPLEMENTACION_V2.md`
+- **Reglas DobackSoft V2:** `../../docs/HISTORICO/versiones-anteriores/RESUMEN_IMPLEMENTACION_V2.md`
 
 ## 🐛 Troubleshooting
 

@@ -1,0 +1,20 @@
+{
+  "projectType": "frontend",
+  "localPort": 5174,
+  "testScope": "codebase",
+  "needLogin": true,
+  "credentials": {
+    "username": "tu-usuario-prueba@ejemplo.com",
+    "password": "TU_PASSWORD_LOCAL_SOLO_DEV"
+  },
+  "users": {
+    "manager": {
+      "username": "manager@tu-org.local",
+      "password": "TU_PASSWORD_LOCAL_SOLO_DEV"
+    },
+    "admin": {
+      "username": "admin@tu-org.local",
+      "password": "TU_PASSWORD_LOCAL_SOLO_DEV"
+    }
+  }
+}

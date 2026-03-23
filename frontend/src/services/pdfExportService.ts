@@ -10,7 +10,7 @@ export interface TabExportData {
     charts?: ChartData[];
     tables?: TableData[];
     filters?: FilterData;
-    appliedFilters?: Record<string, string>; // Filtros aplicados en formato legible
+    appliedFilters?: Record<string, string>;
 }
 
 export interface KPIData {
@@ -21,25 +21,42 @@ export interface KPIData {
     colorClass?: string;
 }
 
+export interface MapPoint {
+    lat: number;
+    lng: number;
+    intensity?: number;
+    timestamp?: string;
+    vehicleId?: string;
+    vehicleName?: string;
+    eventType?: string;
+    severity?: string;
+    speed?: number;
+}
+
 export interface MapExportData {
     type: 'heatmap' | 'speed' | 'route';
     center: [number, number];
     zoom: number;
-    points: any[];
-    image?: string; // Base64 de captura de mapa
+    points: MapPoint[];
+    image?: string;
+}
+
+export interface ChartDataPoint {
+    label: string;
+    value: number;
 }
 
 export interface ChartData {
     type: 'bar' | 'line' | 'pie';
     title: string;
-    data: any[];
-    image?: string; // Base64 de captura de gráfico
+    data: ChartDataPoint[];
+    image?: string;
 }
 
 export interface TableData {
     title: string;
     headers: string[];
-    rows: any[][];
+    rows: (string | number | boolean | null)[][];
 }
 
 export interface FilterData {
@@ -125,7 +142,7 @@ class PDFExportService {
             // Logo y título
             pdf.setFontSize(24);
             pdf.setTextColor(30, 58, 138); // Azul DobackSoft
-            pdf.text('StabilSafe V3', pageWidth / 2, yPosition, { align: 'center' });
+            pdf.text('DobackSoft V3', pageWidth / 2, yPosition, { align: 'center' });
             yPosition += 10;
 
             pdf.setFontSize(16);
@@ -338,7 +355,7 @@ class PDFExportService {
 
                         const row = table.rows[r];
                         if (row) {
-                            row.forEach((cell: any, c: number) => {
+                            row.forEach((cell, c: number) => {
                                 pdf.text(
                                     String(cell),
                                     margin + c * colWidth + 2,
@@ -377,7 +394,7 @@ class PDFExportService {
                     { align: 'center' }
                 );
                 pdf.text(
-                    'StabilSafe V3 - DobackSoft',
+                    'DobackSoft V3 - DobackSoft',
                     pageWidth - margin,
                     pageHeight - 10,
                     { align: 'right' }
@@ -415,7 +432,7 @@ class PDFExportService {
             // Portada
             pdf.setFontSize(28);
             pdf.setTextColor(30, 58, 138);
-            pdf.text('StabilSafe V3', pageWidth / 2, yPosition + 30, { align: 'center' });
+            pdf.text('DobackSoft V3', pageWidth / 2, yPosition + 30, { align: 'center' });
 
             pdf.setFontSize(18);
             pdf.setTextColor(71, 85, 105);
@@ -471,32 +488,28 @@ class PDFExportService {
     /**
      * Exporta datos tabulares a CSV
      */
-    exportToCSV(data: any[], filename: string): void {
+    exportToCSV<T extends Record<string, unknown>>(data: T[], filename: string): void {
         try {
             if (!data || data.length === 0) {
                 logger.warn('No hay datos para exportar a CSV');
                 return;
             }
 
-            // Obtener headers
             const headers = Object.keys(data[0]);
 
-            // Crear CSV
             let csv = headers.join(',') + '\n';
 
             data.forEach(row => {
                 const values = headers.map(header => {
                     const value = row[header];
-                    // Escapar comillas y comas
                     if (typeof value === 'string' && (value.includes(',') || value.includes('"'))) {
                         return `"${value.replace(/"/g, '""')}"`;
                     }
-                    return value;
+                    return String(value);
                 });
                 csv += values.join(',') + '\n';
             });
 
-            // Descargar
             const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
             const link = document.createElement('a');
             const url = URL.createObjectURL(blob);
@@ -517,12 +530,29 @@ class PDFExportService {
     }
 
     /**
-     * Exporta datos a Excel
+     * Exporta datos a Excel (.xlsx) vía exceljs
      */
-    async exportToExcel(data: any[], filename: string): Promise<void> {
-        // Esta función requiere la librería xlsx
-        // Por ahora exportamos como CSV
-        this.exportToCSV(data, filename);
+    async exportToExcel<T extends Record<string, unknown>>(data: T[], filename: string): Promise<void> {
+        const { exportToExcel: writeXlsx } = await import('../utils/excelExport');
+        if (!data?.length) {
+            await writeXlsx([{ mensaje: 'Sin datos' }], filename, 'Datos');
+            return;
+        }
+        const flat = data.map((row) => {
+            if (row && typeof row === 'object' && !Array.isArray(row)) {
+                const o: Record<string, unknown> = {};
+                for (const [k, v] of Object.entries(row)) {
+                    if (v !== null && typeof v === 'object' && !Array.isArray(v)) {
+                        o[k] = JSON.stringify(v);
+                    } else {
+                        o[k] = v;
+                    }
+                }
+                return o;
+            }
+            return { valor: row };
+        });
+        await writeXlsx(flat, filename, 'Datos');
     }
 }
 

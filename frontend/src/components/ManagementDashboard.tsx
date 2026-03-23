@@ -71,7 +71,7 @@ export const ManagementDashboard: React.FC = () => {
     const { selectedVehicle, setSelectedVehicle } = useVehicleContext();
     const [tab, setTab] = useState(0);
     const [showForm, setShowForm] = useState(false);
-    const [editData, setEditData] = useState<any>(null);
+    const [editData, setEditData] = useState<Record<string, unknown> | null>(null);
     const [refreshKey, setRefreshKey] = useState(0);
     const [parkId, setParkId] = useState<string | undefined>(undefined);
     const [snackbar, setSnackbar] = useState<{ open: boolean; message: string; severity: 'success' | 'error' }>({ open: false, message: '', severity: 'success' });

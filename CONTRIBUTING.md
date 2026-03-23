@@ -1,10 +1,10 @@
-# Contribuir a DobackSoft (StabilSafe V3)
+# Contribuir a DobackSoft V3
 
 ## Antes de empezar
 
 - **Reglas del proyecto:** [AGENTS.md](AGENTS.md) — multi-tenant, auth, DoD, rutas por ámbito.
 - **Seguridad:** [SECURITY.md](SECURITY.md) — cómo reportar vulnerabilidades (no abrir issues públicos).
-- **Inicio del sistema:** usar siempre `.\iniciar.ps1` (no arrancar backend/frontend a mano). Puertos: backend 9998, frontend 5174.
+- **Inicio del sistema:** `.\iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar backend/frontend a mano. Puertos: 9998 / 5174. Flujo: [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
 
 ## Pull requests
 
@@ -16,4 +16,4 @@
 
 - Un archivo por cambio cuando sea posible; diff agrupado.
 - Documentación nueva en `docs/` (por módulo en `docs/MODULOS/`), no en la raíz.
-- Más detalle: [.cursor/skills/dobacksoft-stabilsafe/reference.md](.cursor/skills/dobacksoft-stabilsafe/reference.md).
+- Más detalle: [.cursor/skills/dobacksoft/reference.md](.cursor/skills/dobacksoft/reference.md).

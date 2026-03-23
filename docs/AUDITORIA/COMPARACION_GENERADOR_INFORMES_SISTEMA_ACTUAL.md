@@ -34,7 +34,7 @@ Sistema Python/Streamlit con:
 - **Corrección de drift** de roll
 - **Procesamiento de señales** (resampleo, suavizado, detección de valores RAW)
 
-### 1.2 Sistema actual DobackSoft (StabilSafe V3)
+### 1.2 Sistema actual DobackSoft V3
 
 - **Ingesta automática** (GPS + ESTABILIDAD + ROTATIVO obligatorios)
 - **Procesamiento** con UnifiedFileProcessorV2, SessionDetectorV2, TemporalCorrelator, SessionValidator

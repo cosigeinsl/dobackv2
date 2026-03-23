@@ -19,8 +19,8 @@ router.get('/health', authController.health);
 router.post('/auth/start', trainingAuthLimiter, authController.kioskStart); // público: kioskCode → vehicleId + orgId
 router.post('/auth/rfid', trainingAuthLimiter, authController.rfidLogin);
 
-// Dev login: solo montar si TRAINING_DEV_LOGIN=true
-if (config.training.devLoginEnabled) {
+// Dev login: nunca en producción (evita bypass RFID en prod por error de config)
+if (config.training.devLoginEnabled && config.app.env !== 'production') {
     router.post('/auth/dev-login', trainingAuthLimiter, authController.devLogin);
 }
 

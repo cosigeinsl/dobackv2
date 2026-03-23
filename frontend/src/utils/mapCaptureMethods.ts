@@ -140,8 +140,8 @@ export async function captureMethod2_DomToImage(
                 bgcolor: '#ffffff' // Fondo blanco en lugar de gris
             });
         } catch (e) {
-            logger.warn('dom-to-image toPng falló, intentando toSvg', { e });
-            // Método 2: toSvg y luego convertir
+            const err = e as Error;
+            logger.warn('dom-to-image toPng falló, intentando toSvg', { e: err.message });
             try {
                 const svgDataUrl = await domtoimage.toSvg(targetElement, {
                     quality: 1.0,
@@ -173,8 +173,9 @@ export async function captureMethod2_DomToImage(
                     };
                     img.onerror = reject;
                 });
-            } catch (e2) {
-                throw new Error(`dom-to-image falló: ${e2}`);
+            } catch (e2: unknown) {
+                const err2 = e2 as Error;
+                throw new Error(`dom-to-image falló: ${err2.message}`);
             }
         }
 

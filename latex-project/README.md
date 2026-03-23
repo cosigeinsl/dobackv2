@@ -1,7 +1,7 @@
 # DobackSoft LaTeX Project
 
 Proyecto LaTeX completo con 6 plantillas profesionales para la documentación
-de **DobackSoft StabilSafe V3** y uso genérico.
+de **DobackSoft V3** y uso genérico.
 
 ---
 
@@ -154,7 +154,7 @@ El informe y el libro lo usan en la cabecera.
 
 ## Proyectos relacionados
 
-- **DobackSoft StabilSafe V3** — Backend: `backend/`
+- **DobackSoft V3** — Backend: `backend/`
 - **Frontend** — `frontend/`
 - **Documentación del proyecto** — `docs/`
 - **Script de inicio** — `iniciar.ps1` (raíz del proyecto)

@@ -1,6 +1,8 @@
+import type { AxiosError } from 'axios';
 import { AuthResponse, BackendResponse, RegisterPayload, User, UserRole } from '../types/auth';
 import { logger } from '../utils/logger';
 import { apiService, post } from './api';
+import { invalidateCsrfToken } from './csrfToken';
 
 interface LoginResponse {
   access_token: string;
@@ -48,6 +50,7 @@ class AuthService {
   }
 
   private clearAuth(deferApiService = false) {
+    invalidateCsrfToken();
     localStorage.removeItem(this.TOKEN_KEY);
     localStorage.removeItem(this.REFRESH_TOKEN_KEY);
     localStorage.removeItem(this.USER_KEY);
@@ -91,6 +94,7 @@ class AuthService {
   }
 
   private persistSession(tokens: { access: string; refresh: string }, user: User) {
+    invalidateCsrfToken();
     this.setToken(tokens.access);
     this.setRefreshToken(tokens.refresh);
     this.setUser(user);
@@ -170,7 +174,9 @@ class AuthService {
     } catch (error) {
       logger.error('Error en registro', error);
       this.clearAuth();
-      throw error instanceof Error ? error : new Error('Error en registro');
+      const ax = error as AxiosError<{ error?: string; message?: string }>;
+      const serverMsg = ax.response?.data?.error || ax.response?.data?.message;
+      throw new Error(serverMsg || (error instanceof Error ? error.message : 'Error en registro'));
     }
   }
 

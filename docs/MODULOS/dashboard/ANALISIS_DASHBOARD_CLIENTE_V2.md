@@ -1,4 +1,4 @@
-# 📊 ANÁLISIS COMPLETO DEL DASHBOARD CLIENTE – DobackSoft StabilSafe V2
+# 📊 ANÁLISIS COMPLETO DEL DASHBOARD CLIENTE – DobackSoft V2
 
 **Fecha:** 03/11/2025  
 **Versión:** 2.0  

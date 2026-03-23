@@ -1,6 +1,6 @@
 {
   "timestamp": "2025-10-21T22:20:00Z",
-  "version": "StabilSafe V3",
+  "version": "DobackSoft V3",
   "auditType": "Comprehensive Functional Audit",
   "summary": {
     "overallStatus": "FUNCTIONAL_WITH_ISSUES",
@@ -152,7 +152,7 @@
       "id": "C2",
       "severity": "CRITICAL",
       "category": "UI",
-      "title": "Violates No-Scroll rule (StabilSafe V2)",
+      "title": "Violates No-Scroll rule (DobackSoft V2)",
       "impact": "Design specification violation",
       "estimatedEffort": "1-2 hours",
       "priority": 1

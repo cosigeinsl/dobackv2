@@ -1,4 +1,4 @@
-# Guía de auditoría multi-tenant — StabilSafe V3
+# Guía de auditoría multi-tenant — DobackSoft V3
 
 **Versión:** 1.0  
 **Objetivo:** Detectar fugas de aislamiento entre organizaciones (`organizationId` / `req.orgId`) en handlers, servicios, SQL crudo y workers.  

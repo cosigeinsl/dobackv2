@@ -1,34 +1,23 @@
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import type { Chart } from 'chart.js';
+import Typography from '@mui/material/Typography';
+import { useTheme } from '@mui/material/styles';
+import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import {
-    CategoryScale,
-    ChartData,
-    Chart as ChartJS,
-    ChartOptions,
+    Brush,
+    CartesianGrid,
     Legend,
-    LinearScale,
-    LineElement,
-    PointElement,
-    Title,
-    Tooltip
-} from 'chart.js';
-import zoomPlugin from 'chartjs-plugin-zoom';
-import { forwardRef, useEffect, useMemo, useState } from 'react';
-import { Line } from 'react-chartjs-2';
-import { TelemetryDataPoint, TelemetryVariableGroup } from '../types/telemetry';
-ChartJS.register(
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
+    Line,
+    LineChart,
+    ResponsiveContainer,
     Tooltip,
-    Legend,
-    zoomPlugin
-);
+    XAxis,
+    YAxis
+} from 'recharts';
+import { TelemetryDataPoint, TelemetryVariableGroup } from '../types/telemetry';
 
 export interface TelemetryChartProps {
     data: TelemetryDataPoint[];
@@ -40,7 +29,7 @@ export interface TelemetryChartProps {
     initialZoom?: { x: number, y: number } | null;
 }
 
-const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
+const TelemetryChart = forwardRef<unknown, TelemetryChartProps>(({
     data,
     selectedVariables,
     variableGroups,
@@ -49,131 +38,139 @@ const TelemetryChart = forwardRef<Chart, TelemetryChartProps>(({
     onZoomChange,
     initialZoom
 }, ref) => {
+    const theme = useTheme();
+    const [brushIndex, setBrushIndex] = useState<{ startIndex?: number; endIndex?: number } | null>(null);
     const [_zoom, setZoom] = useState(initialZoom || null);
 
-    const chartData: ChartData<'line'> = useMemo(() => {
-        const datasets = variableGroups.flatMap(group =>
-            group.variables
-                .filter((variable: keyof TelemetryDataPoint) => selectedVariables[variable])
-                .map((variable: keyof TelemetryDataPoint) => ({
-                    label: variable,
-                    data: data.map(point => {
+    const chartData = useMemo(() => {
+        return data.map(point => {
+            const result: Record<string, unknown> = {
+                timestamp: new Date(point.timestamp).toLocaleTimeString(),
+                timestampRaw: point.timestamp
+            };
+            
+            variableGroups.forEach(group => {
+                group.variables.forEach(variable => {
+                    if (selectedVariables[variable as keyof TelemetryDataPoint]) {
                         const v = point[variable];
-                        return typeof v === 'number' && !Number.isNaN(v) ? v : null;
-                    }),
-                    borderColor: group.color,
-                    backgroundColor: group.color,
-                    tension: 0.4,
-                    pointRadius: 0,
-                    borderWidth: 2
-                }))
-        );
-
-        return {
-            labels: data.map(point => new Date(point.timestamp).toLocaleTimeString()),
-            datasets
-        };
+                        result[variable] = typeof v === 'number' && !Number.isNaN(v) ? v : null;
+                    }
+                });
+            });
+            
+            return result;
+        });
     }, [data, selectedVariables, variableGroups]);
 
-    const options: ChartOptions<'line'> = {
-        responsive: true,
-        maintainAspectRatio: false,
-        interaction: {
-            mode: 'index',
-            intersect: false
-        },
-        plugins: {
-            legend: {
-                position: 'top' as const
-            },
-            tooltip: {
-                callbacks: {
-                    label: (context) => {
-                        const point = data[context.dataIndex];
-                        return `${context.dataset.label}: ${point[context.dataset.label as keyof TelemetryDataPoint]}`;
-                    }
-                }
-            },
-            zoom: {
-                pan: {
-                    enabled: true,
-                    mode: 'x'
-                },
-                zoom: {
-                    wheel: {
-                        enabled: true
-                    },
-                    pinch: {
-                        enabled: true
-                    },
-                    mode: 'x'
-                }
-            }
-        },
-        scales: {
-            x: {
-                type: 'category',
-                title: {
-                    display: true,
-                    text: 'Tiempo'
-                }
-            },
-            y: {
-                type: 'linear',
-                title: {
-                    display: true,
-                    text: 'Valor'
-                }
-            }
-        },
-        onHover: (event, elements) => {
-            if (elements && elements.length > 0) {
-                const index = elements[0].index;
-                onHover(data[index]);
-            } else {
-                onHover(null);
-            }
-        }
-    };
+    const series = useMemo(() => {
+        return variableGroups.flatMap((group, groupIdx) =>
+            group.variables
+                .filter((variable): boolean => selectedVariables[variable as keyof TelemetryDataPoint])
+                .map((variable, varIdx) => ({
+                    key: variable,
+                    label: variable,
+                    color: group.color || `hsl(${(groupIdx * 60 + varIdx * 30) % 360}, 70%, 50%)`,
+                    yAxisId: 'y'
+                }))
+        );
+    }, [variableGroups, selectedVariables]);
 
-    const handleResetZoom = () => {
-        if (ref && 'current' in ref && ref.current) {
-            ref.current.resetZoom();
-            setZoom(null);
-            onZoomChange?.(null);
-        }
-    };
+    const handleBrushChange = useCallback((brushState: { startIndex?: number; endIndex?: number }) => {
+        setBrushIndex(brushState);
+        const zoomLevel = brushState.startIndex !== undefined && brushState.endIndex !== undefined
+            ? (brushState.endIndex - brushState.startIndex) / data.length
+            : 1;
+        setZoom({ x: zoomLevel, y: 1 });
+        onZoomChange?.({ x: zoomLevel, y: 1 });
+    }, [data.length, onZoomChange]);
+
+    const handleResetZoom = useCallback(() => {
+        setBrushIndex(null);
+        setZoom(null);
+        onZoomChange?.(null);
+    }, [onZoomChange]);
 
     useEffect(() => {
-        const chart = ref && 'current' in ref ? ref.current : null;
-        const zoomPlugin = chart?.options?.plugins?.zoom?.zoom;
-        if (chart && zoomPlugin) {
-            zoomPlugin.onZoom = () => {
-                const level = chart.getZoomLevel?.() ?? 1;
-                const zoomState = { x: level, y: level };
-                setZoom(zoomState);
-                onZoomChange?.(zoomState);
-            };
+        if (ref && typeof ref === 'object' && 'current' in ref) {
+            (ref as React.MutableRefObject<unknown>).current = { resetZoom: handleResetZoom };
         }
-    }, [ref, onZoomChange]);
+    }, [ref, handleResetZoom]);
+
+    const handleMouseMove = useCallback((state: { activePayload?: Array<{ payload: Record<string, unknown> }> }) => {
+        if (state?.activePayload && state.activePayload.length > 0) {
+            const payload = state.activePayload[0].payload;
+            const timestamp = payload.timestampRaw as number;
+            const point = data.find(d => d.timestamp === timestamp);
+            if (point) onHover(point);
+        } else {
+            onHover(null);
+        }
+    }, [data, onHover]);
 
     return (
         <Box sx={{ position: 'relative', height: 400 }}>
             <Stack
                 direction="row"
                 spacing={1}
-                sx={{ position: 'absolute', top: 8, right: 8, zIndex: 1 }}
+                sx={{ position: 'absolute', top: 8, right: 8, zIndex: 10 }}
             >
-                <IconButton onClick={handleResetZoom} size="small">
+                <IconButton
+                    onClick={handleResetZoom}
+                    size="small"
+                    sx={{ bgcolor: 'background.paper', boxShadow: 1 }}
+                >
                     <RestartAltIcon />
                 </IconButton>
             </Stack>
-            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
-            <Line ref={ref as any} data={chartData} options={options} />
+            <ResponsiveContainer width="100%" height="100%">
+                <LineChart
+                    data={chartData}
+                    margin={{ top: 5, right: 30, left: 20, bottom: 60 }}
+                    onMouseMove={handleMouseMove}
+                >
+                    <CartesianGrid strokeDasharray="3 3" stroke={theme.palette.divider} />
+                    <XAxis
+                        dataKey="timestamp"
+                        tick={{ fontSize: 10 }}
+                        interval="preserveStartEnd"
+                    />
+                    <YAxis
+                        yAxisId="y"
+                        label={{ value: 'Valor', angle: -90, position: 'insideLeft' }}
+                    />
+                    <Tooltip
+                        formatter={(value: unknown) => [String(value), '']}
+                        labelFormatter={(label) => `Tiempo: ${label}`}
+                    />
+                    <Legend />
+                    {series.map((s, idx) => (
+                        <Line
+                            key={s.key}
+                            yAxisId={s.yAxisId}
+                            type="monotone"
+                            dataKey={s.key}
+                            name={s.label}
+                            stroke={s.color}
+                            strokeWidth={2}
+                            dot={false}
+                            connectNulls
+                        />
+                    ))}
+                    <Brush
+                        dataKey="timestamp"
+                        height={40}
+                        stroke={theme.palette.primary.main}
+                        fill={theme.palette.background.paper}
+                        onChange={handleBrushChange}
+                        startIndex={brushIndex?.startIndex}
+                        endIndex={brushIndex?.endIndex}
+                    />
+                </LineChart>
+            </ResponsiveContainer>
         </Box>
     );
 });
 
 TelemetryChart.displayName = 'TelemetryChart';
 
-export default TelemetryChart; 
+export default TelemetryChart;

@@ -2,7 +2,7 @@
 
 **Fecha:** 2025-02-08  
 **Skill:** `vercel-react-best-practices`  
-**Alcance:** Frontend React (Vite) – DobackSoft / StabilSafe V3
+**Alcance:** Frontend React (Vite) – DobackSoft V3
 
 ---
 

@@ -130,6 +130,13 @@ export const EvaluationPanel: React.FC<EvaluationPanelProps> = ({
         enabled: !!vehicleId
     });
 
+interface SessionData {
+    startTime?: string;
+    vehicleId: string;
+    id?: string;
+    sessionId?: string;
+}
+
     // Asegurar que sessionsData sea siempre un array
     const sessionsData = useMemo(() => extractSessionsArray(sessionsDataRaw), [sessionsDataRaw]);
 

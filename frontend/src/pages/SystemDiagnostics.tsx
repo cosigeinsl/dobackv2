@@ -18,9 +18,29 @@ import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
 
 interface DiagnosticResult {
-    data?: any;
+    data?: Record<string, unknown>;
     error?: string;
     analysis?: string;
+}
+
+interface KPIData {
+    states?: {
+        states?: Array<{ key: number; name: string; duration_formatted: string }>;
+        total_time_formatted?: string;
+        time_outside_formatted?: string;
+    };
+    activity?: {
+        km_total?: number;
+        driving_hours?: number;
+        driving_hours_formatted?: string;
+        rotativo_on_percentage?: number;
+    };
+    stability?: {
+        total_incidents?: number;
+        critical?: number;
+        moderate?: number;
+        light?: number;
+    };
 }
 
 const SystemDiagnostics: React.FC = () => {
@@ -47,19 +67,19 @@ const SystemDiagnostics: React.FC = () => {
         try {
             const parsed = JSON.parse(filters);
             setFiltersResult(JSON.stringify(parsed, null, 2));
-        } catch (error: any) {
-            setFiltersResult('❌ Error parseando filtros: ' + error.message);
+        } catch (error: unknown) {
+            setFiltersResult('❌ Error parseando filtros: ' + (error instanceof Error ? error.message : String(error)));
         }
     };
 
-    const analyzeKPIs = (data: any): string => {
+    const analyzeKPIs = (data: KPIData): string => {
         let analysis = '';
 
         // Analizar estados
         if (data.states) {
             analysis += '\n🔑 ESTADOS (Claves):\n';
             const states = data.states.states || [];
-            states.forEach((s: any) => {
+            states.forEach((s: { key: number; name: string; duration_formatted: string }) => {
                 analysis += `   Clave ${s.key} (${s.name}): ${s.duration_formatted}\n`;
             });
             analysis += `   TOTAL: ${data.states.total_time_formatted}\n`;
@@ -114,10 +134,10 @@ const SystemDiagnostics: React.FC = () => {
             });
             const data = await response.json();
 
-            const analysis = data.data ? analyzeKPIs(data.data) : '';
-            setKpiResult({ data, analysis });
-        } catch (error: any) {
-            setKpiResult({ error: error.message });
+            const analysis = data.data ? analyzeKPIs(data.data as KPIData) : '';
+            setKpiResult({ data: data as unknown as Record<string, unknown>, analysis });
+        } catch (error: unknown) {
+            setKpiResult({ error: error instanceof Error ? error.message : String(error) });
         } finally {
             setLoading({ ...loading, kpi: false });
         }
@@ -136,10 +156,10 @@ const SystemDiagnostics: React.FC = () => {
             );
             const data = await response.json();
 
-            const analysis = data.data ? analyzeKPIs(data.data) : '';
-            setKpiFilteredResult({ data, analysis });
-        } catch (error: any) {
-            setKpiFilteredResult({ error: error.message });
+            const analysis = data.data ? analyzeKPIs(data.data as KPIData) : '';
+            setKpiFilteredResult({ data: data as unknown as Record<string, unknown>, analysis });
+        } catch (error: unknown) {
+            setKpiFilteredResult({ error: error instanceof Error ? error.message : String(error) });
         } finally {
             setLoading({ ...loading, kpiFiltered: false });
         }
@@ -154,9 +174,9 @@ const SystemDiagnostics: React.FC = () => {
                 }
             });
             const data = await response.json();
-            setVehiclesResult({ data });
-        } catch (error: any) {
-            setVehiclesResult({ error: error.message });
+            setVehiclesResult({ data: data as unknown as Record<string, unknown> });
+        } catch (error: unknown) {
+            setVehiclesResult({ error: error instanceof Error ? error.message : String(error) });
         } finally {
             setLoading({ ...loading, vehicles: false });
         }
@@ -171,9 +191,9 @@ const SystemDiagnostics: React.FC = () => {
                 }
             });
             const data = await response.json();
-            setSessionsResult({ data });
-        } catch (error: any) {
-            setSessionsResult({ error: error.message });
+            setSessionsResult({ data: data as unknown as Record<string, unknown> });
+        } catch (error: unknown) {
+            setSessionsResult({ error: error instanceof Error ? error.message : String(error) });
         } finally {
             setLoading({ ...loading, sessions: false });
         }

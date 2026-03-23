@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 
 // Configuración de TomTom
 const TOMTOM_CONFIG = {
-    apiKey: 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG',
+    apiKey: import.meta.env.VITE_TOMTOM_API_KEY || '',
     baseUrl: 'https://api.tomtom.com',
     version: '1',
     mapStyles: {

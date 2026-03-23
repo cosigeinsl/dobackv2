@@ -689,5 +689,5 @@ for (let i = 0; i < sessions.length; i += BATCH_SIZE) {
 ---
 
 **Última actualización:** Octubre 2025  
-**Versión:** DobackSoft StabilSafe V3
+**Versión:** DobackSoft V3
 

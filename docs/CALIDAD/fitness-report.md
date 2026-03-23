@@ -1,4 +1,4 @@
-# 📊 FITNESS REPORT - DobackSoft StabilSafe V2
+# 📊 FITNESS REPORT - DobackSoft V2
 
 **Fecha de análisis:** 3 de noviembre, 2025  
 **Versión:** 1.0.0  

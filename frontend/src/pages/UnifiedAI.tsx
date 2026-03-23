@@ -50,7 +50,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import { AI_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
-import { AIChatMessage, AIExplanationDTO } from '../types/ai';
+import type { AIChatMessage, AIExplanationDTO, AISuggestion, AIPattern, AIRecommendation } from '../types/ai';
 import { logger } from '../utils/logger';
 
 type AiChipColor = NonNullable<ChipProps['color']>;
@@ -345,7 +345,7 @@ const UnifiedAI: React.FC = () => {
         if (expData?.success) {
             setExplanations(expData.data || []);
 
-            const stData = statsData as { success?: boolean; data?: { totalSessions?: number; recommendationsGenerated?: number; averageConfidence?: number; patternsDetected?: number } } | undefined;
+            const stData = statsData as StatsApiResponse | undefined;
             if (stData?.success && stData.data) {
                 setAiMetrics({
                     totalExplanations: stData.data.totalSessions || 0,
@@ -406,8 +406,7 @@ const UnifiedAI: React.FC = () => {
         setIsAnalyzing(true);
 
         try {
-            // Enviar mensaje real a la API usando apiService
-            const response = await apiService.post(AI_ENDPOINTS.CHAT_MESSAGES('session-1'), {
+            const response = await apiService.post<AIChatMessage>(AI_ENDPOINTS.CHAT_MESSAGES('session-1'), {
                 content: currentMessage,
                 context: { module: selectedModule }
             });
@@ -422,14 +421,11 @@ const UnifiedAI: React.FC = () => {
                 if (more && more.length > 0) {
                     setSuggestions((prev) => [...prev, ...more]);
                 }
-            } else {
-                throw new Error(data.error || 'Error al procesar el mensaje');
             }
         } catch (error) {
             logger.error('Error enviando mensaje:', error);
             setError('Error al procesar el mensaje');
 
-            // Mensaje de error para el usuario
             const errorMessage: AIChatMessage = {
                 id: `msg-${Date.now() + 1}`,
                 sessionId: 'session-1',
@@ -455,17 +451,17 @@ const UnifiedAI: React.FC = () => {
             setExplainingSuggestion(suggestionId);
             setError(null);
 
-            const response = await apiService.post(AI_ENDPOINTS.SUGGESTION_EXPLAIN(suggestionId), {
+            const response = await apiService.post<{ explanation: string }>(AI_ENDPOINTS.SUGGESTION_EXPLAIN(suggestionId), {
                 context: { module: selectedModule }
             });
 
             const data = (response.data ?? response) as AiEnvelope<SuggestionExplanationPayload>;
 
-            if (data.success && data.data) {
-                setSuggestionExplanation(data.data);
+            if (data) {
+                setSuggestionExplanation(data);
                 setShowExplanationModal(true);
             } else {
-                throw new Error(data.error || 'Error al obtener la explicación');
+                throw new Error('No se recibió explicación de la sugerencia');
             }
         } catch (error) {
             logger.error('Error obteniendo explicación de sugerencia:', error);

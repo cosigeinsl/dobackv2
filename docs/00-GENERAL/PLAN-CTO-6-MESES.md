@@ -1,4 +1,4 @@
-# PLAN CTO -- DobackSoft (StabilSafe V3)
+# PLAN CTO -- DobackSoft V3
 
 **Fecha:** 6 de febrero de 2026  
 **Rol:** CTO/Product Owner con autoridad total  

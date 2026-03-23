@@ -1,6 +1,6 @@
 # 📄 SISTEMA DE REPORTES PDF MEJORADOS - Guía de Usuario
 
-**StabilSafe V3 - DobackSoft**  
+**DobackSoft V3 - DobackSoft**  
 **Versión:** 3.0  
 **Fecha:** 16 de Octubre de 2025  
 
@@ -38,7 +38,7 @@ Los **Reportes PDF Detallados** son documentos profesionales que incluyen:
 
 4. El PDF se descargará automáticamente con nombre:
    ```
-   StabilSafe_Estados_y_Tiempos_2025-10-16_14-30-25.pdf
+   DobackSoft_Estados_y_Tiempos_2025-10-16_14-30-25.pdf
    ```
 
 ---
@@ -297,5 +297,5 @@ El nuevo sistema de reportes PDF representa un **salto cualitativo** en la profe
 
 **Documento creado:** 16 de Octubre de 2025  
 **Versión:** 1.0  
-**Para:** Usuarios de StabilSafe V3  
+**Para:** Usuarios de DobackSoft V3  
 

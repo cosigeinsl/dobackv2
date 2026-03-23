@@ -1,6 +1,7 @@
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+@plugin "@tailwindcss/forms";
+@plugin "@tailwindcss/typography";
+@config "../tailwind.config.js";
 
 @layer base {
   :root {
@@ -188,7 +189,7 @@
   }
 
   .modal {
-    @apply fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50;
+    @apply fixed inset-0 z-50 flex items-center justify-center bg-black/50;
   }
 
   .modal-content {

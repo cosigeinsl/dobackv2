@@ -1,4 +1,4 @@
-# Revisión 100% del proyecto DobackSoft (StabilSafe V3)
+# Revisión 100% del proyecto DobackSoft V3
 
 **Ubicación en el repo:** `docs/00-GENERAL/PROYECTO-REVISION-100.md` (desde la raíz del proyecto DobackSoft).
 

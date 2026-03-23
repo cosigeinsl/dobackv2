@@ -202,7 +202,7 @@ Permission.PARKS_EDIT
 
 ```powershell
 # Crear backup completo
-pg_dump -U usuario -d stabilsafe_dev > database/backups/backup_pre_deployment_$(Get-Date -Format "yyyy-MM-dd_HHmmss").sql
+pg_dump -U usuario -d dobacksoft_dev > database/backups/backup_pre_deployment_$(Get-Date -Format "yyyy-MM-dd_HHmmss").sql
 ```
 
 ### **PASO 2: Migraciones**
@@ -213,7 +213,7 @@ cd backend
 npx ts-node scripts/migrations/migrate-user-roles.ts
 
 # 2. Migración de tablas alertas/reportes
-psql -U usuario -d stabilsafe_dev < ../database/migrations/002_add_alerts_and_reports.sql
+psql -U usuario -d dobacksoft_dev < ../database/migrations/002_add_alerts_and_reports.sql
 
 # O con Prisma
 npx prisma migrate dev --name add_alerts_and_reports

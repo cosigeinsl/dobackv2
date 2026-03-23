@@ -2,22 +2,9 @@ import { logger } from '@/utils/logger';
 import { CacheProvider } from '@emotion/react';
 import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import {
-    ArcElement,
-    BarElement,
-    CategoryScale,
-    Chart as ChartJS,
-    Legend,
-    LinearScale,
-    LineElement,
-    PointElement,
-    Title,
-    Tooltip
-} from 'chart.js';
 import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { HelmetProvider } from 'react-helmet-async';
-import { Provider } from 'react-redux';
 import { BrowserRouter } from 'react-router-dom';
 import App from './App';
 import { AppModeProvider } from './contexts/AppModeContext';
@@ -25,7 +12,6 @@ import { AuthProvider } from './contexts/AuthContext';
 import { FiltersProvider } from './contexts/FiltersContext';
 import { ThemeModeProvider } from './contexts/ThemeModeContext';
 import './index.css'; // Base App styles
-import { store } from './store';
 import './styles/DobackSoft-v2.css'; // Comprehensive UI improvements
 import './styles/reset.css';
 import './styles/scrollbars.css'; // Scrollbar styles
@@ -85,18 +71,7 @@ window.addEventListener('unhandledrejection', (event) => {
     }
 });
 
-// Registrar los componentes de Chart.js
-ChartJS.register(
-    ArcElement,
-    BarElement,
-    CategoryScale,
-    LinearScale,
-    PointElement,
-    LineElement,
-    Title,
-    Tooltip,
-    Legend
-);
+// Recharts is used instead of Chart.js - no global registration needed
 
 const queryClient = new QueryClient();
 
@@ -112,7 +87,6 @@ ReactDOM.createRoot(rootEl).render(
         <HelmetProvider>
             <CacheProvider value={emotionCache}>
                 <ThemeProvider theme={theme}>
-                    <Provider store={store}>
                         <QueryClientProvider client={queryClient}>
                             <BrowserRouter
                                 future={{
@@ -132,8 +106,7 @@ ReactDOM.createRoot(rootEl).render(
                                     </AppModeProvider>
                                     </AuthProvider>
                             </BrowserRouter>
-                        </QueryClientProvider>
-                    </Provider>
+                            </QueryClientProvider>
                 </ThemeProvider>
             </CacheProvider>
         </HelmetProvider>

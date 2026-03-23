@@ -435,7 +435,7 @@ GEOCERCAS_ACTIVADAS.md
 
 **Última actualización:** 7 de octubre de 2025  
 **Estado:** ✅ **SISTEMA COMPLETO Y FUNCIONANDO**  
-**Versión:** DobackSoft V3.0 - StabilSafe
+**Versión:** DobackSoft V3.0 - DobackSoft
 
 ---
 

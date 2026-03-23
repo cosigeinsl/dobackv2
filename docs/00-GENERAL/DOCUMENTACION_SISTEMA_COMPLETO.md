@@ -781,7 +781,7 @@ Componentes:
 ```env
 # Backend
 PORT=9998
-DATABASE_URL=postgresql://user:pass@localhost:5432/stabilsafe_dev
+DATABASE_URL=postgresql://user:pass@localhost:5432/dobacksoft_dev
 NODE_ENV=development
 
 # Frontend

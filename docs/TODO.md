@@ -1,4 +1,4 @@
-# TODO — DobackSoft (StabilSafe V3)
+# TODO — DobackSoft V3
 
 **Última actualización:** 2026-03-07  
 **Fuentes:** TODOS-PENDIENTES-DETALLE, fitness-report, PROYECTO-REVISION-100

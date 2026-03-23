@@ -1,4 +1,4 @@
-# DobackSoft (StabilSafe V3) – Resumen para primera reunión
+# DobackSoft V3 – Resumen para primera reunión
 
 Versión corta (1–2 páginas) para presentación inicial a cliente.  
 Documento completo: [VISION-PARA-CLIENTE.md](VISION-PARA-CLIENTE.md).
@@ -7,7 +7,7 @@ Documento completo: [VISION-PARA-CLIENTE.md](VISION-PARA-CLIENTE.md).
 
 ## Qué es
 
-**DobackSoft** (StabilSafe V3) es una plataforma web para **gestión operativa y formación** de flotas de vehículos de emergencia (p. ej. bomberos): telemetría GPS/CAN, análisis de estabilidad y velocidad, sesiones de conducción, formación de conductores y KPIs ejecutivos. Multi-tenant por organización; roles principales: **MANAGER** (operativo) y **ADMIN** (configuración y sistema).
+**DobackSoft** (DobackSoft V3) es una plataforma web para **gestión operativa y formación** de flotas de vehículos de emergencia (p. ej. bomberos): telemetría GPS/CAN, análisis de estabilidad y velocidad, sesiones de conducción, formación de conductores y KPIs ejecutivos. Multi-tenant por organización; roles principales: **MANAGER** (operativo) y **ADMIN** (configuración y sistema).
 
 ---
 

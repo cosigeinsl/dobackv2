@@ -1,6 +1,6 @@
 # Frontend — AGENTS.md
 
-Instrucciones para agentes que trabajan en el frontend de DobackSoft (StabilSafe V3). Ver también raíz `AGENTS.md` y `docs/agents/uiagents.md`.
+Instrucciones para agentes que trabajan en el frontend de DobackSoft V3. Ver también raíz `AGENTS.md` y `docs/agents/uiagents.md`.
 
 ---
 
@@ -9,9 +9,9 @@ Instrucciones para agentes que trabajan en el frontend de DobackSoft (StabilSafe
 - **UI:** React 18
 - **Build:** Vite
 - **Lenguaje:** TypeScript
-- **Estilos:** Tailwind CSS, MUI (Material-UI)
+- **Estilos:** Tailwind CSS 4 (`@tailwindcss/vite`), MUI (Material-UI)
 - **Mapas:** Leaflet, TomTom (según reglas proyecto)
-- **Estado:** Redux Toolkit, React Query donde aplique
+- **Estado:** React Query (servidor), Zustand (`alertStore`, `stabilityStore`, `telemetryStore`), Context (auth, filtros). **SSOT:** [docs/FRONTEND/ARCHITECTURE.md](../docs/FRONTEND/ARCHITECTURE.md).
 
 ---
 
@@ -38,6 +38,19 @@ Instrucciones para agentes que trabajan en el frontend de DobackSoft (StabilSafe
 **Menú MVP (6 bloques para ADMIN en dropdown):** Vehículos, Geofences, Usuarios/Org (Administración), Ingesta (Subir archivos, Ingesta automática), Diagnóstico (Diagnósticos, Observabilidad, Estado del sistema), Reportes (Reportes, Analytics). Definido en `Navigation.tsx` (`adminMenuMvpCategories`).
 
 - **HIDE_MENU_PATHS:** rutas que no se muestran en el menú (ej. rutas legacy o en revisión): `['/admin', '/ai', '/alerts', '/maintenance', '/reports']`. Definido en `src/components/Navigation.tsx`; no añadir rutas visibles al menú que estén en esta lista sin acuerdo.
+
+---
+
+## Variables de entorno requeridas
+
+| Variable | Descripción |
+|----------|-------------|
+| `VITE_API_URL` | URL base del backend (default: `http://localhost:9998`) |
+| `VITE_TOMTOM_API_KEY` | API key de TomTom para mapas y routing |
+| `VITE_GOOGLE_MAPS_API_KEY` | API key de Google Maps (opcional) |
+| `VITE_RADAR_API_KEY` | API key de Radar (opcional) |
+
+**Nunca hardcodear API keys** — usar `import.meta.env.VITE_*`. Ver `.env.example` como referencia.
 
 ---
 

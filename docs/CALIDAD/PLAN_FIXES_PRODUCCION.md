@@ -1,10 +1,10 @@
 # 🔧 PLAN DE FIXES PARA PRODUCCIÓN
-## StabilSafe V3 - Soluciones Verificables
+## DobackSoft V3 - Soluciones Verificables
 
 **Fecha:** 2025-01-14  
 **Prioridad:** 🔴 CRÍTICA  
 **Tiempo estimado:** 48-72 horas  
-**Prerequisito:** Leer `MANDAMIENTOS_STABILSAFE.md` y `VERIFICACION_PROBLEMAS_SISTEMA.md`
+**Prerequisito:** Leer `MANDAMIENTOS_DOBACKSOFT.md` y `VERIFICACION_PROBLEMAS_SISTEMA.md`
 
 ---
 

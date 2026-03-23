@@ -1,7 +1,7 @@
 # 📋 INFORME FINAL - Auditoría Completa del Dashboard con Playwright MCP
 
 **Fecha**: 08/10/2025  
-**Sistema**: DobackSoft StabilSafe V3  
+**Sistema**: DobackSoft V3  
 **Alcance**: Dashboard - 4 pestañas principales (Estados & Tiempos, Puntos Negros, Velocidad, Sesiones & Recorridos)
 
 ---

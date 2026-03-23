@@ -11,6 +11,28 @@ import { useAuth } from '../../contexts/AuthContext';
 import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
+interface ApiVehicle {
+    id: string;
+    name?: string;
+    licensePlate?: string;
+    type?: string;
+    active?: boolean;
+}
+
+interface ApiSession {
+    id: string;
+    vehicleId: string;
+    vehicleName?: string;
+    startedAt?: string;
+    startTime?: string;
+    endedAt?: string;
+    endTime?: string;
+    duration?: number;
+    pointsCount?: number;
+    gpsPoints?: number;
+    status?: string;
+}
+
 interface Vehicle {
     id: string;
     name: string;

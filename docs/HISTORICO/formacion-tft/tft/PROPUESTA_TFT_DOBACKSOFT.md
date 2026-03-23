@@ -1,12 +1,12 @@
 # TRABAJO DE FIN DE TITULACIÓN
 
-## Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft StabilSafe V3
+## Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft V3
 
 ---
 
 ## 1. TÍTULO
 
-**Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft StabilSafe V3**
+**Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft V3**
 
 ---
 
@@ -31,7 +31,7 @@ Actualmente, los sistemas existentes en el mercado presentan limitaciones signif
 
 ### 2.2. Justificación Técnica
 
-El proyecto DobackSoft StabilSafe V3 aborda estas limitaciones mediante:
+El proyecto DobackSoft V3 aborda estas limitaciones mediante:
 
 - **Arquitectura modular integrada**: Sistema único que procesa y correlaciona datos de múltiples fuentes (GPS, acelerómetros, giroscopios, CAN bus, rotativo)
 - **Procesamiento automático**: Sistema de ingesta automática que detecta, valida y procesa archivos sin intervención manual
@@ -55,7 +55,7 @@ Este proyecto constituye un Trabajo de Fin de Titulación adecuado porque:
 
 ### 3.1. Descripción del Sistema
 
-DobackSoft StabilSafe V3 es un sistema integral de análisis de estabilidad y telemetría diseñado específicamente para flotas de vehículos de emergencia. El sistema procesa datos de múltiples sensores (GPS, acelerómetros, giroscopios, CAN bus) y proporciona análisis en tiempo real y post-operativo de las sesiones de conducción.
+DobackSoft V3 es un sistema integral de análisis de estabilidad y telemetría diseñado específicamente para flotas de vehículos de emergencia. El sistema procesa datos de múltiples sensores (GPS, acelerómetros, giroscopios, CAN bus) y proporciona análisis en tiempo real y post-operativo de las sesiones de conducción.
 
 ### 3.2. Características Principales
 
@@ -823,7 +823,7 @@ Todos los objetivos planteados han sido cumplidos exitosamente:
 
 ### 8.5. Conclusiones Finales
 
-El proyecto DobackSoft StabilSafe V3 ha demostrado ser un sistema completo, funcional y validado que cumple con todos los objetivos planteados. El sistema integra exitosamente:
+El proyecto DobackSoft V3 ha demostrado ser un sistema completo, funcional y validado que cumple con todos los objetivos planteados. El sistema integra exitosamente:
 
 - Procesamiento automático de múltiples fuentes de datos
 - Algoritmos avanzados de detección de eventos basados en física

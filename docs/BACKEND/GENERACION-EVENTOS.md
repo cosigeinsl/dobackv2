@@ -637,5 +637,5 @@ describe('Event Detection', () => {
 ---
 
 **Última actualización:** Octubre 2025  
-**Versión:** DobackSoft StabilSafe V3
+**Versión:** DobackSoft V3
 

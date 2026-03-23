@@ -141,7 +141,7 @@ git commit -m "feat: Add guardrails system for architecture protection"
 - GPS: coordenadas España (36-44°N, -10 a 5°E)
 - Velocidad: <= 200 km/h
 
-**12. Fitness functions específicas de StabilSafe**
+**12. Fitness functions específicas de DobackSoft**
 - KPIs calculados correctamente
 - Geocercas válidas (solo Rozas + Alcobendas)
 - Módulos oficiales en menú

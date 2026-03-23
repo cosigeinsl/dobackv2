@@ -60,9 +60,23 @@ import { csrfMiddleware, csrfTokenRoute } from '../middleware/csrf';
 import openapiJson from '../openapi.json';
 
 const openapiSpec: Record<string, unknown> = openapiJson as Record<string, unknown>;
-if (openapiSpec?.paths && Object.keys(openapiSpec.paths as object).length > 0) {
-    logger.info('Swagger UI en http://localhost:9998/api-docs/', { pathsCount: Object.keys(openapiSpec.paths as object).length });
+const swaggerExposed =
+    config.development.swagger &&
+    (config.app.env !== 'production' || config.development.swaggerInProduction);
+
+const apiDocsNotFound = (_req: express.Request, res: express.Response) => {
+    res.status(404).json({ error: 'Not found' });
+};
+
+if (swaggerExposed) {
+    if (openapiSpec?.paths && Object.keys(openapiSpec.paths as object).length > 0) {
+        logger.info('Swagger UI en /api-docs/', { pathsCount: Object.keys(openapiSpec.paths as object).length });
+    }
+} else if (config.app.env === 'production') {
+    logger.info('Swagger /api-docs deshabilitado en producción (definir ENABLE_SWAGGER_IN_PROD=true para exponer)');
 }
+
+if (swaggerExposed) {
 // Orden: spec.json; script expand-all; assets estáticos; HTML en /api-docs/; redirects
 app.get('/api-docs/spec.json', (_req, res) => res.json(openapiSpec));
 // Script "Expandir todo" + "Probar todos" para Swagger UI 5.x
@@ -188,6 +202,10 @@ app.get('/api-docs/', swaggerUi.setup(null, {
 }));
 app.get('/api-docs', (_req, res) => res.redirect(302, '/api-docs/'));
 app.get('/api/docs', (_req, res) => res.redirect(302, '/api-docs/'));
+} else {
+    app.use('/api-docs', apiDocsNotFound);
+    app.get('/api/docs', apiDocsNotFound);
+}
 
 // Configuración de CORS (DEBE IR PRIMERO)
 app.use(cors(config.cors));

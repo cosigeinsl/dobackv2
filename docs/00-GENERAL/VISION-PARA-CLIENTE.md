@@ -1,4 +1,4 @@
-# Visión completa para cliente – DobackSoft (StabilSafe V3)
+# Visión completa para cliente – DobackSoft V3
 
 Documento pensado para alguien que no conoce la aplicación: resumen ejecutivo, pasado, presente y futuro en un solo lugar.
 
@@ -8,7 +8,7 @@ Documento pensado para alguien que no conoce la aplicación: resumen ejecutivo, 
 
 ## 1. Qué es la aplicación (en una frase)
 
-**DobackSoft** (producto **StabilSafe V3**) es una plataforma web para **gestión operativa y de formación** de flotas de vehículos de emergencia (por ejemplo bomberos): telemetría GPS/CAN, análisis de estabilidad y velocidad, sesiones de conducción, formación de conductores y KPIs ejecutivos. Los datos se filtran siempre por **organización** (multi-tenant). Hay dos roles principales: **MANAGER** (uso operativo, su flota) y **ADMIN** (configuración y sistema).
+**DobackSoft** (producto **DobackSoft V3**) es una plataforma web para **gestión operativa y de formación** de flotas de vehículos de emergencia (por ejemplo bomberos): telemetría GPS/CAN, análisis de estabilidad y velocidad, sesiones de conducción, formación de conductores y KPIs ejecutivos. Los datos se filtran siempre por **organización** (multi-tenant). Hay dos roles principales: **MANAGER** (uso operativo, su flota) y **ADMIN** (configuración y sistema).
 
 ---
 

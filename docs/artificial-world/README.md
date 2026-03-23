@@ -6,7 +6,7 @@ Documentacion tecnica y narrativa del spin-off `Artificial World`.
 
 ## ⚠️ Producto hermano
 
-Esta documentación describe **Artificial World**, un producto hermano y autónomo. **No es un módulo oficial de DobackSoft (StabilSafe V3)**. El repo principal de DobackSoft está en esta carpeta; Artificial World tiene su propio código en `apps/artificial-world/` y referencias en `laboratorio/` (Desktop).
+Esta documentación describe **Artificial World**, un producto hermano y autónomo. **No es un módulo oficial de DobackSoft V3**. El repo principal de DobackSoft está en esta carpeta; Artificial World tiene su propio código en `apps/artificial-world/` y referencias en `laboratorio/` (Desktop).
 
 ---
 
