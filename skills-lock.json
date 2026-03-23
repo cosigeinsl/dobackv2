@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "audit-full": {
+      "source": "yonatangross/orchestkit",
+      "sourceType": "github",
+      "computedHash": "71577eeeeb23381744358c70f1a0b21f26c2701b9dfad690c7579428949cd9ee"
+    }
+  }
+}

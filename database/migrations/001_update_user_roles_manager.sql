@@ -8,7 +8,7 @@
 -- PASO 1: Backup de seguridad
 -- ================================================================
 -- RECOMENDACIÓN: Hacer backup completo antes de ejecutar
--- pg_dump -U usuario -d stabilsafe_dev > backup_antes_migracion_roles.sql
+-- pg_dump -U usuario -d dobacksoft_dev > backup_antes_migracion_roles.sql
 
 -- ================================================================
 -- PASO 2: Añadir nuevos campos a tabla User (si no existen)

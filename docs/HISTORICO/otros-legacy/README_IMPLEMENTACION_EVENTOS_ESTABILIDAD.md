@@ -1,6 +1,6 @@
 # Sistema de Eventos de Estabilidad - Implementación Completa
 
-**Proyecto:** DobackSoft (StabilSafe V3)  
+**Proyecto:** DobackSoft V3  
 **Fecha inicio:** 13 de enero de 2026  
 **Estado:** Fases -1 y 0 implementadas (82%)
 

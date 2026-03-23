@@ -1,6 +1,6 @@
 # ✅ SISTEMA DE ROLES MANAGER - COMPLETADO
 
-**DobackSoft V3 - StabilSafe**  
+**DobackSoft V3 - DobackSoft**  
 **Fecha:** 22 octubre 2025  
 **Estado:** **100% IMPLEMENTADO Y LISTO**
 
@@ -142,7 +142,7 @@ SISTEMA-ROLES-LISTO.md                   ✅ Este documento
 ### **PASO 1: Backup** ⚠️ OBLIGATORIO
 
 ```powershell
-pg_dump -U usuario -d stabilsafe_dev > backup_pre_roles.sql
+pg_dump -U usuario -d dobacksoft_dev > backup_pre_roles.sql
 ```
 
 ### **PASO 2: Migrar Base de Datos**
@@ -351,13 +351,13 @@ curl -X POST http://localhost:9998/api/alerts/check \
 
 ```powershell
 # Ver roles en BD
-psql -U usuario -d stabilsafe_dev -c "SELECT role, COUNT(*) FROM \"User\" GROUP BY role;"
+psql -U usuario -d dobacksoft_dev -c "SELECT role, COUNT(*) FROM \"User\" GROUP BY role;"
 
 # Ver alertas
-psql -U usuario -d stabilsafe_dev -c "SELECT * FROM \"MissingFileAlert\" LIMIT 5;"
+psql -U usuario -d dobacksoft_dev -c "SELECT * FROM \"MissingFileAlert\" LIMIT 5;"
 
 # Ver reportes programados
-psql -U usuario -d stabilsafe_dev -c "SELECT * FROM \"ScheduledReport\" LIMIT 5;"
+psql -U usuario -d dobacksoft_dev -c "SELECT * FROM \"ScheduledReport\" LIMIT 5;"
 
 # Ver logs del servidor
 tail -f backend/logs/app.log
@@ -409,7 +409,7 @@ tail -f backend/logs/app.log
 
 ```powershell
 # 1. Backup
-pg_dump -U postgres -d stabilsafe_dev > backup_$(Get-Date -Format "yyyyMMdd_HHmmss").sql
+pg_dump -U postgres -d dobacksoft_dev > backup_$(Get-Date -Format "yyyyMMdd_HHmmss").sql
 
 # 2. Migraciones
 cd backend

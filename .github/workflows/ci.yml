@@ -14,6 +14,25 @@ on:
     branches: [ main ]
 
 jobs:
+  dependency-audit:
+    name: npm audit backend + frontend (moderate+)
+    runs-on: ubuntu-latest
+    steps:
+    - name: Checkout código
+      uses: actions/checkout@v4
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: '20'
+    - name: npm ci backend
+      working-directory: ./backend
+      run: npm ci
+    - name: npm ci frontend
+      working-directory: ./frontend
+      run: npm ci
+    - name: npm audit backend + frontend (audit-all.mjs)
+      run: node scripts/utils/audit-all.mjs
+
   # ✅ Job 1: Verificar Backend
   backend-check:
     name: 🔧 Backend - Build (tsc)
@@ -91,7 +110,7 @@ jobs:
   tests:
     name: 🧪 Tests
     runs-on: ubuntu-latest
-    needs: [backend-check, frontend-check]
+    needs: [backend-check, frontend-check, dependency-audit]
     
     steps:
     - name: 📥 Checkout código
@@ -136,7 +155,7 @@ jobs:
   plasma-tests:
     name: 🧪 Tests PLASMA
     runs-on: ubuntu-latest
-    needs: [backend-check]
+    needs: [backend-check, dependency-audit]
     
     services:
       postgres:

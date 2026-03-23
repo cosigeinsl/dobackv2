@@ -13,7 +13,7 @@
 - ✅ Integración con filtros globales
 
 **Características:**
-- PDFs con portada corporativa StabilSafe V3
+- PDFs con portada corporativa DobackSoft V3
 - KPIs, mapas, gráficos y tablas incluidos
 - Formato A4 profesional con paginación
 - Filtros aplicados visibles en cada reporte

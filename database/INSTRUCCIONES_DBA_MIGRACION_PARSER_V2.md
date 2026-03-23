@@ -1,6 +1,6 @@
 # 📋 INSTRUCCIONES DBA - MIGRACIÓN PARSER V2
 
-**Sistema:** DobackSoft StabilSafe  
+**Sistema:** DobackSoft  
 **Versión:** 2.0  
 **Fecha:** 2025-10-22  
 **Prioridad:** 🔴 CRÍTICA  
@@ -24,7 +24,7 @@ Se ha corregido un error crítico en el parser de estabilidad que afectaba la es
 
 ## ⚙️ PRE-REQUISITOS
 
-- [x] Acceso a base de datos PostgreSQL `stabilsafe_dev`
+- [x] Acceso a base de datos PostgreSQL `dobacksoft_dev`
 - [x] Permisos de ALTER TABLE y CREATE INDEX
 - [x] Backup de la base de datos (recomendado)
 
@@ -36,7 +36,7 @@ Se ha corregido un error crítico en el parser de estabilidad que afectaba la es
 
 ```bash
 # 1. Conectar a la base de datos
-psql -U [tu_usuario] -d stabilsafe_dev
+psql -U [tu_usuario] -d dobacksoft_dev
 
 # 2. Ejecutar el script de migración
 \i C:/Users/Cosigein SL/Desktop/DobackSoft/database/add-parser-version.sql
@@ -46,7 +46,7 @@ psql -U [tu_usuario] -d stabilsafe_dev
 
 ### Opción 2: Desde GUI (pgAdmin, DBeaver, etc.)
 
-1. Conectar a base de datos `stabilsafe_dev`
+1. Conectar a base de datos `dobacksoft_dev`
 2. Abrir archivo: `C:\Users\Cosigein SL\Desktop\DobackSoft\database\add-parser-version.sql`
 3. Ejecutar el script completo (F5 o botón "Execute")
 4. Verificar output en panel de mensajes
@@ -59,7 +59,7 @@ cd "C:\Users\Cosigein SL\Desktop\DobackSoft"
 
 # Ejecutar migración (ajustar usuario según corresponda)
 $env:PGPASSWORD="[tu_contraseña]"
-psql -U [tu_usuario] -d stabilsafe_dev -f database/add-parser-version.sql
+psql -U [tu_usuario] -d dobacksoft_dev -f database/add-parser-version.sql
 ```
 
 ---
@@ -162,7 +162,7 @@ ALTER COLUMN "parser_version" SET DEFAULT 1;
 ### Error: "relation Session does not exist"
 
 **Causa:** Base de datos incorrecta o tabla no existe  
-**Solución:** Verificar que estás conectado a `stabilsafe_dev`:
+**Solución:** Verificar que estás conectado a `dobacksoft_dev`:
 
 ```sql
 SELECT current_database();
@@ -195,7 +195,7 @@ COMMIT;
 1. Revisar logs de PostgreSQL: `pg_log/postgresql-[fecha].log`
 2. Verificar que no hay transacciones bloqueadas:
    ```sql
-   SELECT * FROM pg_stat_activity WHERE datname = 'stabilsafe_dev';
+   SELECT * FROM pg_stat_activity WHERE datname = 'dobacksoft_dev';
    ```
 3. Contactar a equipo de desarrollo
 
@@ -205,7 +205,7 @@ COMMIT;
 
 - [ ] Backup de base de datos realizado
 - [ ] Script `add-parser-version.sql` localizado
-- [ ] Conexión a `stabilsafe_dev` verificada
+- [ ] Conexión a `dobacksoft_dev` verificada
 - [ ] Permisos de usuario confirmados
 - [ ] Script ejecutado sin errores
 - [ ] Test 1 completado ✓

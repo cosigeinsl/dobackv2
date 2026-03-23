@@ -14,7 +14,7 @@
 - ✅ Resultado: PDFs sin símbolos raros
 
 ### 2. **Marca Corporativa** ✅
-- ❌ Antes: "StabilSafe V3"
+- ❌ Antes: "DobackSoft V3"
 - ✅ Ahora: "Doback Soft"
 - ✅ Actualizado en: Portada, footer, nombre de archivo
 

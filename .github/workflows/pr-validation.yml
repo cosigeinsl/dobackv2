@@ -79,6 +79,18 @@ jobs:
         
         echo "✅ No se detectaron archivos prohibidos"
 
+    - name: 🔒 Patrones de secreto en diff del PR
+      run: |
+        set -e
+        BASE="origin/${{ github.base_ref }}"
+        ADDED=$(git diff "$BASE"...HEAD | grep '^+' | grep -v '^+++' || true)
+        if echo "$ADDED" | grep -qE 'sk-proj-[a-zA-Z0-9_-]{10,}|sk_live_[a-zA-Z0-9]{10,}|-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'; then
+          echo "❌ Líneas añadidas parecen contener API key OpenAI, Stripe o PEM. No commitear secretos."
+          echo "$ADDED" | grep -E 'sk-proj-|sk_live_|BEGIN.*PRIVATE KEY' | head -5 || true
+          exit 1
+        fi
+        echo "✅ Sin patrones de secreto típicos en líneas añadidas"
+
   # ✅ Verificar código duplicado
   check-duplicates:
     name: 🔄 Detectar código duplicado

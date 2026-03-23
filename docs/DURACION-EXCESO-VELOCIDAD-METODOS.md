@@ -1,6 +1,6 @@
 # Métodos de cálculo de duración de exceso de velocidad
 
-**Documento de decisión técnica.** DobackSoft (StabilSafe V3).
+**Documento de decisión técnica.** DobackSoft V3.
 
 ---
 

@@ -1,9 +1,10 @@
+import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import path from 'path';
 import { defineConfig } from 'vite';
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [tailwindcss(), react()],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './src'),
@@ -22,14 +23,10 @@ export default defineConfig({
       '@mui/material/Tooltip',
       '@mui/material/Menu',
       '@tanstack/react-query',
-      'chart.js',
       'react-dom/client',
       'react-helmet-async',
-      'react-redux',
       'react-router-dom',
-      'chartjs-plugin-zoom',
       'react-hot-toast',
-      '@reduxjs/toolkit',
       '@emotion/cache',
       'i18next',
       'i18next-http-backend',
@@ -37,7 +34,7 @@ export default defineConfig({
       '@mui/material/CssBaseline',
       '@mui/material',
       'axios',
-      '@ant-design/plots',
+      'exceljs',
       'antd',
       'formik',
       'yup',
@@ -48,7 +45,6 @@ export default defineConfig({
       'jspdf-autotable',
       'papaparse',
       'react-window',
-      'xlsx',
       'react-dropzone',
       'leaflet',
       'd3'
@@ -57,7 +53,6 @@ export default defineConfig({
       'chunk-N6MYFXC3',
       'chunk-KQG6F5ME'
     ],
-    force: true,
   },
   define: {
     global: 'globalThis',

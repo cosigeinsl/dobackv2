@@ -1,20 +1,18 @@
-# AGENTS.md — DobackSoft (StabilSafe V3)
+# AGENTS.md — DobackSoft V3
 
 Formato abierto [agents.md](https://agents.md/). README para agentes de código: contexto e instrucciones para trabajar en el proyecto.
 
 ---
 
-## Qué es DobackSoft
-
-DobackSoft (StabilSafe V3) es una plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN/GPS), con panel de control, eventos, alertas, geocercas, reportes y exportación PDF. **Core vendible:** flota de vehículos por organización, ingesta y procesamiento de archivos (sesiones/eventos), KPIs operativos, estabilidad, telemetría CAN/GPS, geofences, reportes programados y exportación PDF en 1 clic. El resto (IA, diagnósticos, observabilidad) es valor añadido o interno.
+## Qué es DobackSoft V3 es una plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN/GPS), con panel de control, eventos, alertas, geocercas, reportes y exportación PDF. **Core vendible:** flota de vehículos por organización, ingesta y procesamiento de archivos (sesiones/eventos), KPIs operativos, estabilidad, telemetría CAN/GPS, geofences, reportes programados y exportación PDF en 1 clic. El resto (IA, diagnósticos, observabilidad) es valor añadido o interno.
 
 ---
 
-## Reglas StabilSafe V3 (estado en repo)
+## Reglas DobackSoft V3 (estado en repo)
 
 | Regla | Estado | Notas |
 |-------|--------|--------|
-| Inicio único con `iniciar.ps1` (no arrancar backend/frontend a mano) | **OK** | Script libera puertos 9998/5174 e inicia ambos |
+| Inicio único: `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar a mano | **OK** | Misma lógica; puertos 9998/5174. Detalle: [INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
 | URLs/API desde `frontend/src/config/api.ts` (nunca hardcodear) | **OK** | API_BASE_URL, endpoints, timeouts centralizados |
 | Logging con `logger` (nunca `console.log` en código de producto) | **ROTA** | ~170 archivos frontend con `console.log` (auditoría 2026-03-11). Plan: [docs/BACKLOG-CONSOLE-LOG.md](docs/BACKLOG-CONSOLE-LOG.md) |
 | TypeScript estricto (no `any` sin justificación) | **ROTA** | ~170 archivos frontend con `: any`. Plan: reducir en componentes críticos; documentar excepciones |
@@ -27,6 +25,18 @@ DobackSoft (StabilSafe V3) es una plataforma multi-tenant de análisis de estabi
 | Documentar solo al cierre de fase (no documentar hasta cierre) | **OK** | Convención de proyecto |
 
 Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
+
+---
+
+## Documentación: fuentes de verdad
+
+| Necesidad | Archivo / carpeta |
+|-----------|-------------------|
+| Reglas de agentes, DoD, multi-tenant | Este **AGENTS.md** (raíz) |
+| **Stack frontend** (estado: Zustand + React Query + Context) | [docs/FRONTEND/ARCHITECTURE.md](docs/FRONTEND/ARCHITECTURE.md) |
+| Cómo levantar el sistema | [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
+| **Auditorías e informes de calidad (preferido para docs nuevos)** | `docs/CALIDAD/` |
+| Informes históricos / auditorías por dominio (p. ej. BBDD 2026-02) | `docs/04-auditorias/` |
 
 ---
 
@@ -72,7 +82,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 ## Convención de trabajo
 
 - **PRs atómicos:** un objetivo claro por PR; cambios agrupados por archivo en un solo diff cuando sea posible.
-- **Checklist de verificación:** antes de merge, pasar checklist del proyecto (modularidad, menú V3, `config/api.ts`, `logger`, `organizationId`, `iniciar.ps1`). Ver también `.cursor/skills/dobacksoft-stabilsafe/` y `reference.md`.
+- **Checklist de verificación:** antes de merge, pasar checklist del proyecto (modularidad, menú V3, `config/api.ts`, `logger`, `organizationId`, scripts de inicio oficiales). Ver también `.cursor/skills/dobacksoft/` y `reference.md`.
 - **Documentación:** no documentar hasta cierre de fase; un documento final por fase (ver `docs/AGENTS.md`).
 
 ---
@@ -81,9 +91,9 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 
 | Ámbito | Setup | Dev | Build | Test |
 |--------|--------|-----|-------|------|
-| **Backend** | `cd backend && npm install` | `npm run dev` (o usar `iniciar.ps1` desde raíz) | `npm run build` (tsc) | `npm test` |
-| **Frontend** | `cd frontend && npm install` | `npm run dev` (o usar `iniciar.ps1`) | `npm run build` | `npm test` |
-| **Raíz** | — | **`.\iniciar.ps1`** (método oficial; libera puertos, inicia backend + frontend) | — | — |
+| **Backend** | `cd backend && npm install` | `npm run dev` (o script de inicio desde raíz) | `npm run build` (tsc) | `npm test` |
+| **Frontend** | `cd frontend && npm install` | `npm run dev` (o script de inicio desde raíz) | `npm run build` | `npm test` |
+| **Raíz** | — | **`.\iniciar.ps1`** (Windows) o **`./iniciar.sh`** (Mac/Linux) | — | — |
 
 ---
 
@@ -104,7 +114,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 - **ANALYZE tablas con stats antiguas:** `npm run maintenance:analyze-stale` (tras subida masiva o cuando la auditoría lo indique)
 - **Comandos individuales** (desde `backend`): `audit:bbdd-completa`, `audit:schema-consistency`, `audit:case-studies-org`
 - **Tras subida masiva:** `npm run validate:post-upload`
-- **Informe:** `docs/04-auditorias/AUDITORIA-BBDD-PRE-PRODUCCION-2026-02-10.md`
+- **Informe (BBDD, legado en 04-auditorias):** `docs/04-auditorias/AUDITORIA-BBDD-PRE-PRODUCCION-2026-02-10.md` — informes generales de calidad/código: `docs/CALIDAD/`
 
 ---
 
@@ -112,7 +122,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 
 - **Backend:** 9998. Health: `GET /health` y `GET /api/health` (mismo contrato).
 - **Frontend:** 5174 (Vite).
-- **Inicio completo:** `.\iniciar.ps1` (PowerShell, Windows). Libera 9998 y 5174, inicia backend y frontend, abre navegador.
+- **Inicio completo:** `.\iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux). Libera 9998 y 5174, inicia backend y frontend, abre navegador. Referencia: [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
 
 ---
 

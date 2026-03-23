@@ -31,7 +31,7 @@
 ## 🎯 RESUMEN EJECUTIVO
 
 ### Visión General del Sistema
-DobackSoft StabilSafe V3 es un sistema integral de telemetría, estabilidad y gestión operacional para flotas de vehículos de emergencia. Implementa arquitectura modular con roles diferenciados (ADMIN/MANAGER), procesamiento automático de archivos, análisis con IA, y generación de reportes profesionales.
+DobackSoft V3 es un sistema integral de telemetría, estabilidad y gestión operacional para flotas de vehículos de emergencia. Implementa arquitectura modular con roles diferenciados (ADMIN/MANAGER), procesamiento automático de archivos, análisis con IA, y generación de reportes profesionales.
 
 ### Estado Actual
 - ✅ **Backend:** Node.js + TypeScript + Prisma + PostgreSQL (Puerto 9998)

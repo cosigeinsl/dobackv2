@@ -1,8 +1,8 @@
-# Estrategia Python como subsistema — StabilSafe V3 (decisión formal)
+# Estrategia Python como subsistema — DobackSoft V3 (decisión formal)
 
 **Versión:** 1.0  
 **Estado:** decisión cerrada para Fase 0; criterios de hecho verificables.  
-**Contexto:** [PLAN-AUDITORIA §3.5](PLAN-AUDITORIA-STABILSAFE-V3-UNIFICADO.md), [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md).
+**Contexto:** [PLAN-AUDITORIA §3.5](PLAN-AUDITORIA-DOBACKSOFT-V3-UNIFICADO.md), [pipeline-capas](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md).
 
 ---
 

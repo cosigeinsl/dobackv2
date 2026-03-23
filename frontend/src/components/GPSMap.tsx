@@ -56,8 +56,13 @@ interface EventCluster {
 const getRealRoute = async (points: [number, number][]): Promise<[number, number][]> => {
     if (points.length < 2) return points;
 
+    const tomtomKey = import.meta.env.VITE_TOMTOM_API_KEY;
+    if (!tomtomKey) {
+        logger.warn('VITE_TOMTOM_API_KEY no configurado');
+        return points;
+    }
+
     try {
-        const tomtomKey = 'u8wN3BM4AMzDGGC76lLF14vHblDP37HG';
         const waypoints = points.map(([lat, lon]) => `${lat},${lon}`).join(':');
         const url = `https://api.tomtom.com/routing/1/calculateRoute/${waypoints}/json?key=${tomtomKey}&routeType=fastest&traffic=true&travelMode=car`;
 
@@ -773,7 +778,7 @@ export const GPSMap: React.FC<GPSMapProps> = ({
                 attributionControl={true}
             >
                 <TileLayer
-                    url="https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=u8wN3BM4AMzDGGC76lLF14vHblDP37HG"
+                    url={`https://api.tomtom.com/map/1/tile/basic/main/{z}/{x}/{y}.png?key=${import.meta.env.VITE_TOMTOM_API_KEY || ''}`}
                     attribution='&copy; <a href="https://www.tomtom.com/">TomTom</a>'
                 />
 

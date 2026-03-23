@@ -15,7 +15,7 @@
 ## 📋 CONTEXTO DEL SISTEMA
 
 ### **¿Qué es DobackSoft?**
-DobackSoft (StabilSafe V3) es un **sistema de análisis de estabilidad vehicular** para flotas de emergencia (bomberos, ambulancias, policía). Procesa datos de sensores CAN y GPS para detectar eventos de inestabilidad y generar reportes.
+DobackSoft V3 es un **sistema de análisis de estabilidad vehicular** para flotas de emergencia (bomberos, ambulancias, policía). Procesa datos de sensores CAN y GPS para detectar eventos de inestabilidad y generar reportes.
 
 ### **Módulos Principales:**
 1. **Panel de Control** - KPIs ejecutivos

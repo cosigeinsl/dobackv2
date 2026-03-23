@@ -29,7 +29,7 @@ Ejecutar un script SQL simple que añade un campo de control de versiones a la t
 
 ```bash
 # Opción más rápida
-psql -U postgres -d stabilsafe_dev -f database/add-parser-version.sql
+psql -U postgres -d dobacksoft_dev -f database/add-parser-version.sql
 ```
 
 Si te da error de autenticación, ajusta usuario/contraseña según tu configuración.

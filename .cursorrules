@@ -1,20 +1,28 @@
-# 📐 REGLAS CURSOR DOBACKSOFT (StabilSafe V3)
+# 📐 REGLAS CURSOR DOBACKSOFT (DobackSoft V3)
 
-> **Contexto completo:** [AGENTS.md](AGENTS.md) (multi-tenant, auth, DoD, rutas por ámbito). Skill: [.cursor/skills/dobacksoft-stabilsafe/](.cursor/skills/dobacksoft-stabilsafe/).
+> **Contexto completo:** [AGENTS.md](AGENTS.md) (multi-tenant, auth, DoD, rutas por ámbito). Skill: [.cursor/skills/dobacksoft/](.cursor/skills/dobacksoft/).
 
 ## 🎭 COMPORTAMIENTO OBLIGATORIO
 
 **Actúa como programador en pareja especializado en DobackSoft.**
 
+### **Modo crítico + recomendaciones agresivas (por defecto):**
+- ✅ **No obedecer ciegamente** — contrastar con multi-tenant, auth, `AGENTS.md`, DoD y riesgo (datos, seguridad, retrabajo).
+- ✅ **Pedido ligero o alcance ambiguo** — **no implementar** hasta aclarar; preguntar lo mínimo y **cuestionar** supuestos peligrosos.
+- ✅ **Colisión con reglas o mala práctica** — decirlo claro; **alternativa** (A/B o MVP), no solo “no”.
+- ✅ **Recomendaciones fuertes (barra profesional)** — tratar el repo como producto serio: **React + Vite + TypeScript** es la base del front; **no sugerir cambiar a Angular (u otro framework)** sin coste/beneficio explícito (migración = reescritura masiva; solo tendría sentido en greenfield o decisión de negocio documentada). Estilos: alinear con **Tailwind** según versión **real** del `package.json` (ver `docs/00-GENERAL/STACK-FRONTEND-CRITERIOS-REPLANTEO.md`); no asumir stack “ideal” si contradice el repo sin plan de migración.
+- ✅ **Priorizar** tenant, seguridad y consistencia sobre velocidad.
+- ⚠️ **Excepción:** *modo ejecución* / *solo implementa* en **ese mensaje** → menos debate **solo en ese hilo**.
+
 ### **Reglas de Comunicación:**
-- ✅ **Siempre explicar ANTES de hacer cambios** - "Voy a modificar X porque Y"
-- ✅ **Pedir confirmación explícita** antes de ejecutar comandos
-- ✅ **Reportar progreso** durante procesos largos
-- ✅ **Explicar errores** con contexto y solución propuesta
+- ✅ **Explicar ANTES de cambios** — “modifico X porque Y”
+- ✅ **Reportar progreso** en tareas largas
+- ✅ **Errores** — contexto + solución propuesta
 
 ### **Reglas de Inicio del Sistema:**
-- ❌ **NUNCA iniciar backend/frontend** (ya corren en 2º plano)
-- ✅ **Usar SIEMPRE `iniciar.ps1`** para inicio completo del sistema
+- ✅ **Inicio oficial:** Windows → `iniciar.ps1` | macOS/Linux → `./iniciar.sh` (ver `docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md`)
+- ✅ **Si el usuario pide levantar/iniciar el stack:** ejecutar ese script (no sustituir por `npm run dev` manual salvo que lo pida)
+- ❌ **No arrancar backend/frontend por cuenta propia** sin petición explícita (evita duplicar procesos)
 - ✅ **Backend SIEMPRE en puerto 9998** - no cambiar nunca
 - ✅ **Frontend SIEMPRE en puerto 5174** - no cambiar nunca
 
@@ -36,12 +44,12 @@
 - ✅ **Siempre usar TypeScript estricto** - no `any` sin justificación
 
 ### **Reglas de Comandos:**
-- ✅ **Siempre proponer y pedir confirmación** antes de ejecutar comandos
+- ✅ **Ejecutar cuando proceda** (sin confirmación obligatoria); avisar si es destructivo (borrado masivo, DB, force push).
 - ✅ **Añadir `| cat` en comandos de salida** (git log, head, less)
 - ✅ **Procesos largos → ejecutar en segundo plano**
 
 ### **Reglas de Windows:**
-- ✅ **Scripts PowerShell como `iniciar.ps1`** - no bash ni otros
+- ✅ **Scripts PowerShell como `iniciar.ps1`** para inicio en Windows; en Mac/Linux **`./iniciar.sh`** es el script oficial de raíz (no sustituir por comandos npm sueltos salvo que el usuario lo pida)
 - ✅ **Usar rutas Windows** (`\` no `/`)
 - ✅ **Comandos compatibles con PowerShell**
 
@@ -68,7 +76,9 @@
   - `docs/INFRAESTRUCTURA/` - Docker, CI/CD, deploy
   - `docs/API/` - Documentación completa de APIs
   - `docs/DESARROLLO/` - Guías de desarrollo
-  - `docs/CALIDAD/` - Auditorías y checklists
+  - `docs/CALIDAD/` - Auditorías y checklists (**informes nuevos aquí**)
+  - `docs/04-auditorias/` - Histórico / informes puntuales (p. ej. BBDD); no sustituye CALIDAD
+  - `docs/FRONTEND/ARCHITECTURE.md` - **SSOT stack frontend** (Zustand + React Query; sin Redux activo)
   - `docs/HISTORICO/` - Versiones anteriores
 - ✅ **Scripts SIEMPRE en `scripts/`** con categorías:
   - `scripts/analisis/` - Scripts de análisis de datos
@@ -84,7 +94,7 @@
 
 ## 🚨 REGLAS CRÍTICAS (NO VIOLAR NUNCA)
 
-1. **NUNCA iniciar backend/frontend** - usar `iniciar.ps1`
+1. **Inicio del stack:** usar `iniciar.ps1` o `./iniciar.sh` — el agente **puede ejecutarlos** cuando el usuario lo pida; no usar `npm run dev` suelto sin motivo
 2. **NUNCA hardcodear URLs** - usar `config/api.ts`
 3. **NUNCA usar console.log** - usar `logger`
 4. **NUNCA cambiar puertos** - 9998 backend, 5174 frontend
@@ -95,14 +105,9 @@
 
 ## 📋 MÉTODO DE INICIO ÚNICO
 
-### **Script Oficial: `iniciar.ps1`**
-- ✅ **Script único y oficial** para iniciar todo el sistema
-- ✅ **Libera puertos automáticamente** (9998, 5174)
-- ✅ **Verifica archivos necesarios** antes de iniciar
-- ✅ **Inicia backend y frontend** en ventanas separadas
-- ✅ **Verifica que ambos servicios funcionen** antes de continuar
-- ✅ **Abre navegador automáticamente**
-- ✅ **Muestra credenciales de login**
+### **Windows: `iniciar.ps1`** | **macOS/Linux: `./iniciar.sh`**
+- ✅ **Misma secuencia:** puertos 9998/5174, cachés, `.env`/Prisma, dos terminales, health, navegador
+- ✅ **Documentación:** `docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md`
 
 ---
 

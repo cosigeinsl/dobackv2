@@ -1,6 +1,6 @@
 # 🔍 AUDITORÍA: CÁLCULO DE EVENTOS DE ESTABILIDAD
 
-**Proyecto:** DobackSoft StabilSafe V3  
+**Proyecto:** DobackSoft V3  
 **Fecha:** 3 de Noviembre de 2025  
 **Versión:** 2.0 - ESPECIFICACIÓN NUEVA  
 **Auditor:** Sistema de Análisis Automático

@@ -1,4 +1,4 @@
-# Auditoría de codebase — DobackSoft (StabilSafe V3)
+# Auditoría de codebase — DobackSoft V3
 
 **Metodología:** Equivalente a ln-620-codebase-auditor (discovery + 9 dimensiones + informe único).  
 **Fecha:** 2026-02-08  

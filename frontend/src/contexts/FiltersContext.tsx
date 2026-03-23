@@ -15,6 +15,20 @@ import { useAuth } from './AuthContext';
 
 const FILTERS_LOAD_COOLDOWN_MS = 30000;
 
+export interface Park {
+    id: string;
+    name: string;
+    organizationId?: string;
+}
+
+export interface ApiQueryParams {
+    vehicles?: string;
+    startDate?: string;
+    endDate?: string;
+    rotativo?: string;
+    organizationId?: string;
+}
+
 type SharedFiltersBootstrap = {
     loadedAt: number;
     vehicles: FilterVehicleOption[];

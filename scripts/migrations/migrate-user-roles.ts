@@ -289,7 +289,7 @@ ${colors.bright}${colors.cyan}╔═══════════════�
 ║                                                        ║
 ║   🔄  MIGRACIÓN DE ROLES: USER → MANAGER              ║
 ║                                                        ║
-║   DobackSoft - StabilSafe V3                          ║
+║   DobackSoft V3                          ║
 ║   Fecha: ${new Date().toLocaleDateString()}                              ║
 ║                                                        ║
 ╚════════════════════════════════════════════════════════╝${colors.reset}

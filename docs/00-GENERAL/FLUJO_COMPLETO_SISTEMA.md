@@ -7,7 +7,7 @@
 
 ## 📋 Resumen Ejecutivo
 
-Este documento describe el flujo end-to-end completo del sistema DobackSoft (StabilSafe V3), desde la subida de archivos hasta la visualización de eventos de estabilidad en el frontend, con todos los nuevos campos implementados.
+Este documento describe el flujo end-to-end completo del sistema DobackSoft V3, desde la subida de archivos hasta la visualización de eventos de estabilidad en el frontend, con todos los nuevos campos implementados.
 
 ---
 

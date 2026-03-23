@@ -1,4 +1,4 @@
-# Principios de calidad — DobackSoft (StabilSafe V3)
+# Principios de calidad — DobackSoft V3
 
 **Propósito:** Criterios que una auditoría de codebase (p. ej. ln-620) debe considerar. Detalle en [AGENTS.md](../../AGENTS.md) y reglas de usuario.
 

@@ -1,5 +1,5 @@
 # 📊 RESUMEN EJECUTIVO - ANÁLISIS COMPLETO DEL SISTEMA
-## StabilSafe V3 - Problemas Reales Verificados y Soluciones
+## DobackSoft V3 - Problemas Reales Verificados y Soluciones
 
 **Fecha:** 2025-01-14  
 **Estado:** ✅ Análisis completado  
@@ -24,8 +24,8 @@ El usuario reportó que **"los datos se muestran pero están mal calculados, mal
 - **Incluye:** Queries SQL de verificación, ubicaciones exactas de archivos
 - **Propósito:** Demostrar que los problemas son reales y están en el código
 
-### 2. **MANDAMIENTOS_STABILSAFE.md** ⭐
-- **Ubicación:** `docs/CALIDAD/MANDAMIENTOS_STABILSAFE.md`
+### 2. **MANDAMIENTOS_DOBACKSOFT.md** ⭐
+- **Ubicación:** `docs/CALIDAD/MANDAMIENTOS_DOBACKSOFT.md`
 - **Contenido:** 10 mandamientos técnicos inmutables
 - **Propósito:** Reglas que Cursor/IA/desarrolladores **NUNCA pueden violar**
 - **Secciones:**
@@ -273,7 +273,7 @@ GROUP BY source;
 ## 🚀 PRÓXIMOS PASOS
 
 ### 1. Revisión de Documentos (1h)
-- [ ] Leer `MANDAMIENTOS_STABILSAFE.md` completo
+- [ ] Leer `MANDAMIENTOS_DOBACKSOFT.md` completo
 - [ ] Revisar `PLAN_FIXES_PRODUCCION.md`
 - [ ] Verificar que las reglas técnicas son correctas
 
@@ -351,7 +351,7 @@ GROUP BY source;
 **FIN DEL RESUMEN EJECUTIVO**
 
 **Documentos de referencia:**
-1. `docs/CALIDAD/MANDAMIENTOS_STABILSAFE.md` ⭐ (reglas técnicas)
+1. `docs/CALIDAD/MANDAMIENTOS_DOBACKSOFT.md` ⭐ (reglas técnicas)
 2. `docs/CALIDAD/PLAN_FIXES_PRODUCCION.md` (implementación)
 3. `docs/CALIDAD/VERIFICACION_PROBLEMAS_SISTEMA.md` (problemas verificados)
 4. `docs/CALIDAD/AUDITORIA_COMPLETA_DASHBOARD_UPLOAD.md` (auditoría técnica)

@@ -76,6 +76,35 @@ export interface MaintenanceTask {
     updatedAt: string;
 }
 
+export interface MaintenanceSchedule {
+    id: string;
+    vehicleId: string;
+    vehicleName: string;
+    type: string;
+    interval: string;
+    intervalValue: number;
+    lastPerformed: string | null;
+    nextDue: string;
+    isActive: boolean;
+    description: string;
+    department: string;
+}
+
+export interface MaintenanceSchedulesResponse {
+    schedules: MaintenanceSchedule[];
+}
+
+export interface MaintenanceScheduleCreate {
+    vehicleId: string;
+    type?: string;
+    interval: string;
+    intervalValue?: number;
+    nextDue: string;
+    isActive?: boolean;
+    description?: string;
+    department?: string;
+}
+
 export interface OperationsStats {
     events: {
         total: number;
@@ -363,7 +392,7 @@ export class OperationsService {
         if (params?.isActive !== undefined) queryParams.append('isActive', String(params.isActive));
         const response = await apiService.get<MaintenanceScheduleRow[]>(`/api/maintenance/schedules?${queryParams.toString()}`);
         if (!response.success) throw new Error(response.error || 'Error obteniendo programaciones');
-        return response.data;
+        return response.data.schedules;
     }
 
     async createMaintenanceSchedule(body: { vehicleId: string; type?: string; interval: string; intervalValue?: number; nextDue: string; isActive?: boolean; description?: string; department?: string }): Promise<unknown> {

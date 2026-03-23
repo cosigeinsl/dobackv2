@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Auditoría automatizada del Dashboard StabilSafe V3 - Versión Corregida
+    Auditoría automatizada del Dashboard DobackSoft V3 - Versión Corregida
     
 .PARAMETER LogLevel
     Nivel de log: DEBUG, INFO, WARNING, ERROR (por defecto: INFO)
@@ -25,7 +25,7 @@ if (-not (Test-Path $helpersPath)) {
 . $helpersPath
 
 Write-Host "`n========================================"  -ForegroundColor Cyan
-Write-Host "  AUDITORIA DASHBOARD STABILSAFE V3"  -ForegroundColor Cyan
+Write-Host "  AUDITORIA DASHBOARD DOBACKSOFT V3"  -ForegroundColor Cyan
 Write-Host "========================================`n"  -ForegroundColor Cyan
 
 # Configuración
@@ -356,7 +356,7 @@ exit $(if ($results.Summary.Failed -eq 0) { 0 } else { 1 })
 
 <#
 .SYNOPSIS
-    Auditoría automatizada del Dashboard StabilSafe V3 - Versión Corregida
+    Auditoría automatizada del Dashboard DobackSoft V3 - Versión Corregida
     
 .PARAMETER LogLevel
     Nivel de log: DEBUG, INFO, WARNING, ERROR (por defecto: INFO)
@@ -381,7 +381,7 @@ if (-not (Test-Path $helpersPath)) {
 . $helpersPath
 
 Write-Host "`n========================================"  -ForegroundColor Cyan
-Write-Host "  AUDITORIA DASHBOARD STABILSAFE V3"  -ForegroundColor Cyan
+Write-Host "  AUDITORIA DASHBOARD DOBACKSOFT V3"  -ForegroundColor Cyan
 Write-Host "========================================`n"  -ForegroundColor Cyan
 
 # Configuración
@@ -713,7 +713,7 @@ exit $(if ($results.Summary.Failed -eq 0) { 0 } else { 1 })
 
 <#
 .SYNOPSIS
-    Auditoría automatizada del Dashboard StabilSafe V3 - Versión Corregida
+    Auditoría automatizada del Dashboard DobackSoft V3 - Versión Corregida
     
 .PARAMETER LogLevel
     Nivel de log: DEBUG, INFO, WARNING, ERROR (por defecto: INFO)
@@ -738,7 +738,7 @@ if (-not (Test-Path $helpersPath)) {
 . $helpersPath
 
 Write-Host "`n========================================"  -ForegroundColor Cyan
-Write-Host "  AUDITORIA DASHBOARD STABILSAFE V3"  -ForegroundColor Cyan
+Write-Host "  AUDITORIA DASHBOARD DOBACKSOFT V3"  -ForegroundColor Cyan
 Write-Host "========================================`n"  -ForegroundColor Cyan
 
 # Configuración
@@ -1069,7 +1069,7 @@ exit $(if ($results.Summary.Failed -eq 0) { 0 } else { 1 })
 
 <#
 .SYNOPSIS
-    Auditoría automatizada del Dashboard StabilSafe V3 - Versión Corregida
+    Auditoría automatizada del Dashboard DobackSoft V3 - Versión Corregida
     
 .PARAMETER LogLevel
     Nivel de log: DEBUG, INFO, WARNING, ERROR (por defecto: INFO)
@@ -1094,7 +1094,7 @@ if (-not (Test-Path $helpersPath)) {
 . $helpersPath
 
 Write-Host "`n========================================"  -ForegroundColor Cyan
-Write-Host "  AUDITORIA DASHBOARD STABILSAFE V3"  -ForegroundColor Cyan
+Write-Host "  AUDITORIA DASHBOARD DOBACKSOFT V3"  -ForegroundColor Cyan
 Write-Host "========================================`n"  -ForegroundColor Cyan
 
 # Configuración

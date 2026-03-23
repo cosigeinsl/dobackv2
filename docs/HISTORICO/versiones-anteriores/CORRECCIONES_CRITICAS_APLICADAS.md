@@ -2,7 +2,7 @@
 
 ## 🎯 Resumen Ejecutivo
 
-Se han aplicado **TODAS** las correcciones sugeridas por el experto para alinear el sistema con StabilSafe V2 y corregir bugs críticos de lógica y API.
+Se han aplicado **TODAS** las correcciones sugeridas por el experto para alinear el sistema con DobackSoft V2 y corregir bugs críticos de lógica y API.
 
 ---
 
@@ -371,5 +371,5 @@ CREATE TRIGGER trigger_update_operational_key_type_name
 
 ---
 
-**🎯 RESULTADO: Sistema robusto, alineado con StabilSafe V2 y sin bugs críticos**
+**🎯 RESULTADO: Sistema robusto, alineado con DobackSoft V2 y sin bugs críticos**
 

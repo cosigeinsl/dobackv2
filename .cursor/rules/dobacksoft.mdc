@@ -1,6 +1,6 @@
-# 📐 REGLAS CURSOR MEJORADAS – PROYECTO DOBACKSOFT (StabilSafe V3)
+# 📐 REGLAS CURSOR MEJORADAS – PROYECTO DOBACKSOFT (DobackSoft V3)
 
-> **Fuente única para agentes:** [AGENTS.md](AGENTS.md) en la raíz. Detalle por módulo y checklist: [.cursor/skills/dobacksoft-stabilsafe/reference.md](.cursor/skills/dobacksoft-stabilsafe/reference.md).
+> **Fuente única para agentes:** [AGENTS.md](AGENTS.md) en la raíz. Detalle por módulo y checklist: [.cursor/skills/dobacksoft/reference.md](.cursor/skills/dobacksoft/reference.md).
 
 ## 🎭 ROL Y COMPORTAMIENTO
 
@@ -62,7 +62,7 @@
 - ✅ **Leer documentación existente** antes de implementar
 - ✅ **Verificar compatibilidad con reglas DobackSoft** antes de cambios
 
-## 📁 REGLAS ESPECÍFICAS DOBACKSOFT (StabilSafe V3)
+## 📁 REGLAS ESPECÍFICAS DOBACKSOFT (DobackSoft V3)
 
 ### **1. Módulos Fijos en Menú (INMUTABLES)**
 ```

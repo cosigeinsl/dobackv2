@@ -105,41 +105,7 @@ ol {
     position: relative !important;
 }
 
-/* Chart.js Legend Fixes */
-.chartjs-legend {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    justify-content: center !important;
-    padding: 10px !important;
-    margin-bottom: 10px !important;
-}
-
-.chartjs-legend-item {
-    display: flex !important;
-    align-items: center !important;
-    margin: 5px !important;
-    cursor: pointer !important;
-    padding: 4px 8px !important;
-    border: 1px solid rgba(0, 0, 0, 0.1) !important;
-    border-radius: 4px !important;
-}
-
-.chartjs-legend-item-box {
-    width: 12px !important;
-    height: 12px !important;
-    margin-right: 5px !important;
-    border: 1px solid currentColor !important;
-    display: inline-block !important;
-}
-
-.chartjs-legend-item-text {
-    font-size: 12px !important;
-    color: rgba(0, 0, 0, 0.7) !important;
-}
-
-.chartjs-legend-item-text.strikethrough {
-    text-decoration: line-through !important;
-}
+/* Recharts wrapper styling (already handled by Recharts defaults) */
 
 /* Prevent MUI v5 Grid issues */
 [class*=MuiGrid-root] {

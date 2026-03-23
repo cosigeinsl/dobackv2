@@ -1,7 +1,7 @@
 # DOBACKSOFT — VISIÓN COMPLETA DEL SISTEMA (SSOT CTO)
 
 **Fecha:** 6 feb 2026  
-**Modo:** StabilSafe V3 (cero inventos; si no consta: DESCONOCIDO)  
+**Modo:** DobackSoft V3 (cero inventos; si no consta: DESCONOCIDO)  
 **Base:** SSOT-ESTADO-REAL-SISTEMA.md + PLAN-CTO-6-MESES.md
 
 ---
@@ -149,7 +149,7 @@ Controladores que usan `req.user.organizationId` o incluso `req.query.organizati
 El plan anterior incluía "ObservabilityPage con fallbacks mock" como mentira.  
 El SSOT actual dice: ObservabilityPage OK y backend de observabilidad real.
 
-**Acción en StabilSafe V3 actualizado:** Observabilidad **no se apaga** por mentira; se **corrige**:
+**Acción en DobackSoft V3 actualizado:** Observabilidad **no se apaga** por mentira; se **corrige**:
 
 - Bug de rutas (`/logs/export` vs `/logs/:id`)
 - Cualquier fake UI si se confirma en revisión
@@ -222,7 +222,7 @@ El SSOT actual dice: ObservabilityPage OK y backend de observabilidad real.
 
 ---
 
-## 7) Cruce con StabilSafe V3 (deltas y alineación)
+## 7) Cruce con DobackSoft V3 (deltas y alineación)
 
 | Tema | Plan V3 | SSOT / Visión | Delta / Acción |
 |------|--------|----------------|-----------------|

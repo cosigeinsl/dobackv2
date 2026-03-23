@@ -105,7 +105,7 @@ ok "config/packages.tex"
 # ============================================================
 cat > "$DEST/config/commands.tex" << 'COMMANDS'
 \newcommand{\proyectoNombre}{DobackSoft}
-\newcommand{\proyectoVersion}{StabilSafe V3}
+\newcommand{\proyectoVersion}{DobackSoft V3}
 \newcommand{\proyectoURL}{https://dobacksoft.com}
 
 \newtcolorbox{infobox}[1][Información]{
@@ -152,7 +152,7 @@ ok "config/commands.tex"
 # content/sections/introduccion.tex
 # ============================================================
 cat > "$DEST/content/sections/introduccion.tex" << 'INTRO'
-DobackSoft StabilSafe V3 es una plataforma multi-tenant de análisis
+DobackSoft V3 es una plataforma multi-tenant de análisis
 de estabilidad y telemetría vehicular (CAN/GPS). Su objetivo principal
 es proporcionar a las organizaciones de flotas herramientas avanzadas
 para la monitorización continua, análisis de incidencias y toma de
@@ -226,7 +226,7 @@ cat > "$DEST/templates/report.tex" << 'REPORT'
 \fancyhead[R]{\small\color{dbGray}\nouppercase{\leftmark}}
 \fancyfoot[C]{\small\color{dbGray}Pág.\ \thepage\ / \pageref{LastPage}}
 \renewcommand{\headrulewidth}{0.4pt}
-\hypersetup{pdftitle={Informe — DobackSoft StabilSafe V3}}
+\hypersetup{pdftitle={Informe — DobackSoft V3}}
 
 \begin{document}
 
@@ -235,7 +235,7 @@ cat > "$DEST/templates/report.tex" << 'REPORT'
 \pagecolor{dbBlue}\color{white}\vspace*{2cm}
 \begin{center}
   {\fontsize{42}{50}\selectfont\bfseries DobackSoft}\\[4pt]
-  {\Large StabilSafe V3}\\[2cm]
+  {\Large DobackSoft V3}\\[2cm]
   {\color{dbLightGray}\rule{10cm}{1pt}}\\[1cm]
   {\Huge\bfseries Informe de Operaciones}\\[0.5cm]
   {\large Análisis mensual de flota — Marzo 2026}\\[2cm]
@@ -354,7 +354,7 @@ cat > "$DEST/templates/article.tex" << 'ARTICLE'
   {\color{dbBlue}\rule{\linewidth}{2pt}}\\[10pt]
   \begin{minipage}{\linewidth}\small
     \textbf{Resumen.} Este artículo presenta la arquitectura y metodología de análisis
-    de estabilidad vehicular de DobackSoft StabilSafe V3. La plataforma multi-tenant
+    de estabilidad vehicular de DobackSoft V3. La plataforma multi-tenant
     ingiere datos CAN/GPS, calcula KPIs y genera reportes automáticos con exportación PDF.\\[4pt]
     \textbf{Palabras clave:} estabilidad vehicular, CAN bus, GPS, KPIs, multi-tenant.
   \end{minipage}\vspace{10pt}
@@ -408,7 +408,7 @@ Disponibilidad media & 94,7\% \\
 \end{table}
 
 \section{Conclusiones}
-DobackSoft StabilSafe V3 demuestra que el análisis continuo de telemetría
+DobackSoft V3 demuestra que el análisis continuo de telemetría
 CAN/GPS reduce incidentes graves en flotas de emergencias.
 \begin{successbox}[Trabajo futuro]
 Integración de IA predictiva para anticipar fallos mecánicos.
@@ -481,10 +481,10 @@ cat > "$DEST/templates/cv.tex" << 'CV'
 \begin{minipage}[t]{\mainW}
 \mainsec{Perfil Profesional}
 {\small Ingeniero de software especializado en arquitecturas multi-tenant para
-análisis de telemetría vehicular. Contribuidor principal de DobackSoft StabilSafe V3.}
+análisis de telemetría vehicular. Contribuidor principal de DobackSoft V3.}
 \mainsec{Experiencia}
 \cventry{Ingeniero Senior}{DobackSoft — Madrid}{2022 — Presente}{%
-  Desarrollo de StabilSafe V3. Backend (API REST, KPIs, geocercas),
+  Desarrollo de DobackSoft V3. Backend (API REST, KPIs, geocercas),
   frontend (React + Tailwind) y pipeline CI/CD.}
 \cventry{Desarrollador Full-Stack}{TechFleet Solutions — Barcelona}{2020 — 2022}{%
   Telemetría GPS para flotas de transporte urbano.}

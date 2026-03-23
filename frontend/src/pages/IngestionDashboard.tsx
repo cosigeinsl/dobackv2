@@ -837,6 +837,15 @@ const IngestionDashboard: React.FC = () => {
         }
     };
 
+    interface ScanResult {
+        filesDetected?: number;
+        jobsCreated?: number;
+    }
+
+    interface ProcessResult {
+        jobsCompleted?: number;
+    }
+
     const runProcess = async (limit?: number, concurrency?: number) => {
         const payload: Record<string, number> = {};
         if (limit !== undefined) payload.limit = limit;
@@ -1010,6 +1019,15 @@ const IngestionDashboard: React.FC = () => {
                 body.organizationIds = orgIds;
             }
 
+            interface DeleteAllSessionsResult {
+                deleted?: {
+                    sessions?: number;
+                    events?: number;
+                    gps?: number;
+                    can?: number;
+                    geofenceEvents?: number;
+                };
+            }
             // ✅ Aumentar timeout a 150 segundos (backend tiene 120s, dar margen)
             const response = await apiService.post<CleanAllSessionsResponseData>(
                 '/api/clean-all-sessions',

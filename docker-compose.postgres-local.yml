@@ -1,0 +1,27 @@
+# PostgreSQL + PostGIS local (puerto 5432) — alineado con env.example
+# Uso: docker compose -f docker-compose.postgres-local.yml up -d
+# Luego: cd backend && npx prisma migrate deploy --schema=../prisma/schema.prisma
+
+name: dobacksoft-postgres-local
+
+services:
+  db:
+    image: postgis/postgis:17-3.5
+    platform: linux/amd64
+    container_name: dobacksoft-postgres-local
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_USER: dobacksoft
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: dobacksoft
+    volumes:
+      - dobacksoft_pg_local:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dobacksoft -d dobacksoft"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  dobacksoft_pg_local:

@@ -240,7 +240,7 @@
 7. ✅ `backend/src/services/UnifiedFileProcessor.ts` (post-proceso)
 
 ### Documentación
-1. ✅ `docs/CALIDAD/MANDAMIENTOS_STABILSAFE.md` (10 mandamientos)
+1. ✅ `docs/CALIDAD/MANDAMIENTOS_DOBACKSOFT.md` (10 mandamientos)
 2. ✅ `docs/CALIDAD/PLAN_FIXES_PRODUCCION.md` (plan detallado)
 3. ✅ `docs/CALIDAD/ESTADO_FINAL_IMPLEMENTACION.md` (estado)
 4. ✅ `database/VERIFICACION_FIXES_IMPLEMENTADOS.sql` (9 checks)
@@ -372,6 +372,6 @@ Todos los problemas críticos identificados han sido resueltos:
 ---
 
 **Generado:** 2025-01-14 19:00  
-**Por:** Sistema de Auditoría StabilSafe  
+**Por:** Sistema de Auditoría DobackSoft  
 **Versión:** 1.0.0
 

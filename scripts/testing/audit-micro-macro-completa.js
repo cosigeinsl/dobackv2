@@ -1,6 +1,6 @@
 /**
  * AUDITORÍA EXHAUSTIVA MICRO → MACRO
- * DobackSoft Dashboard StabilSafe V3
+ * DobackSoft Dashboard DobackSoft V3
  * 
  * Estrategia: De lo más pequeño a lo más grande
  * - MICRO: Componentes individuales

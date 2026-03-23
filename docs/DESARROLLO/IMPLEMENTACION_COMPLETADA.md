@@ -361,7 +361,7 @@ El sistema de KPIs de DobackSoft ha sido **completamente renovado** con:
 ---
 
 **Desarrollado por**: DobackSoft Team  
-**Versión**: StabilSafe V3  
+**Versión**: DobackSoft V3  
 **Fecha**: ${new Date().toISOString()}  
 **Status**: PRODUCCIÓN ✅
 

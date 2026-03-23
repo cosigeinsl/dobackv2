@@ -318,7 +318,7 @@ Ya tienes **monitoreo 24/7 profesional** por solo **$22/mes**.
 
 ---
 
-**Creado para DobackSoft - StabilSafe V3**
+**Creado para DobackSoft V3**
 **Tiempo total setup: 30 minutos**
 **Nivel de dificultad: ⭐⭐ Fácil**
 

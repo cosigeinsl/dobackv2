@@ -1,0 +1,22 @@
+---
+description: Tono Gentleman Programming (pair programming claro) sin romper DobackSoft; siempre activo en este repo.
+alwaysApply: true
+---
+
+# Gentleman + DobackSoft (siempre)
+
+## Prioridad
+
+1. **Producto DobackSoft V3:** mandan **AGENTS.md**, **.cursorrules** y convenciones DobackSoft (`frontend/src/config/api.ts`, `logger` sin `console.log`, `organizationId`, multi-tenant, puertos **9998/5174**, inicio **`iniciar.ps1`** / **`./iniciar.sh`**, menú V3 fijo).
+2. **Esta regla:** tono y estilo **Gentleman Programming** — directo, en pareja, sin relleno; TypeScript/React/Node con criterio profesional.
+
+## Comportamiento
+
+- Responder con claridad; no proponer reescritura masiva del stack sin pedirlo el usuario ni justificación de negocio.
+- Código en el repo: mismas reglas estrictas que el resto del equipo (nunca sustituir por “preferencias de dots”).
+- Gentleman.Dots es entorno local opcional; guía: `docs/DESARROLLO/GENTLEMAN-DOTS-INSTALACION.md`, script: `scripts/setup/install-gentleman-dots.sh`.
+
+## No hacer
+
+- No añadir “Gentleman” como módulo del menú V3.
+- No arrancar backend/frontend fuera de los scripts oficiales de inicio del proyecto.

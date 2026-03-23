@@ -1,4 +1,4 @@
-# Análisis exhaustivo humano y técnico — DobackSoft (StabilSafe V3)
+# Análisis exhaustivo humano y técnico — DobackSoft V3
 
 **Ubicación:** `docs/00-GENERAL/ANALISIS-EXHAUSTIVO-HUMANO-TECNICO.md`  
 **Fecha:** 2026-02-08  
@@ -9,7 +9,7 @@
 
 ## 1. Resumen ejecutivo
 
-Se ha construido el inventario de rutas, páginas y menú leyendo [frontend/src/routes.tsx](frontend/src/routes.tsx) y [frontend/src/components/Navigation.tsx](frontend/src/components/Navigation.tsx), y se ha contrastado con [.cursor/skills/dobacksoft-stabilsafe/reference.md](.cursor/skills/dobacksoft-stabilsafe/reference.md) y [AGENTS.md](AGENTS.md).
+Se ha construido el inventario de rutas, páginas y menú leyendo [frontend/src/routes.tsx](frontend/src/routes.tsx) y [frontend/src/components/Navigation.tsx](frontend/src/components/Navigation.tsx), y se ha contrastado con [.cursor/skills/dobacksoft/reference.md](.cursor/skills/dobacksoft/reference.md) y [AGENTS.md](AGENTS.md).
 
 **Conclusiones principales:**
 
@@ -263,7 +263,7 @@ Fuente intención: reference.md y AGENTS.md. Realidad: rutas y componentes del i
 
 ---
 
-## 7. DELTA StabilSafe (producto vs código)
+## 7. DELTA DobackSoft (producto vs código)
 
 Diferencias entre lo que declara el producto (reference.md, AGENTS.md) y lo que hace el código. Formato: fuente producto → fuente código → riesgo → acción sugerida.
 

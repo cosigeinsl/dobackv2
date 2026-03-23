@@ -1,4 +1,4 @@
-# Verificación de Geocercas - DobackSoft StabilSafe V3
+# Verificación de Geocercas - DobackSoft V3
 
 ## 📋 Estado Actual de Geocercas
 

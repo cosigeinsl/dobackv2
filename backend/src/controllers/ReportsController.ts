@@ -877,7 +877,7 @@ export class ReportsController {
     <div class="footer">
         <p><strong>DobackSoft</strong></p>
         <p>Reporte generado automáticamente el ${reportDate}</p>
-        <p>Sistema de Gestión de Flotas - StabilSafe V3</p>
+        <p>Sistema de Gestión de Flotas - DobackSoft V3</p>
     </div>
 </body>
 </html>`;
@@ -1009,7 +1009,7 @@ export class ReportsController {
     <div class="footer">
         <p><strong>DobackSoft</strong></p>
         <p>Reporte generado automáticamente el ${reportDate}</p>
-        <p>Sistema de Gestión de Flotas - StabilSafe V3</p>
+        <p>Sistema de Gestión de Flotas - DobackSoft V3</p>
     </div>
 </body>
 </html>`;

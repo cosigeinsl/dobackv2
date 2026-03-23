@@ -670,7 +670,7 @@ Si quieres que te cree workflows específicos para:
 
 ---
 
-**Creado para DobackSoft - StabilSafe V3**
+**Creado para DobackSoft V3**
 **Versión: 1.0**
 **Última actualización: 2025-01-15**
 

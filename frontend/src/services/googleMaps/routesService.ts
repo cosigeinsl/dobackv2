@@ -292,7 +292,7 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
             duration: route.duration || 'PT0S',
             durationSeconds,
             polyline: route.polyline?.encodedPolyline || '',
-            legs: (route.legs || []).map((leg: any) => this.parseLeg(leg)),
+            legs: ((route.legs as Record<string, unknown>[]) || []).map((leg) => this.parseLeg(leg)),
             warnings: route.warnings || [],
             viewport: route.viewport
                 ? {

@@ -5,9 +5,8 @@ import CardContent from '@mui/material/CardContent';
 import Grid from '@mui/material/Grid';
 import Typography from '@mui/material/Typography';
 import React, { useState } from 'react';
-import { useDispatch } from 'react-redux';
 import { t } from "../i18n";
-import { addAlert } from '../store/slices/alertSlice';
+import { useAlertStore } from '../store/alertStore';
 
 /** Datos de telemetría en tiempo real usados para umbrales (speed, ángulos, aceleración) */
 interface TelemetryMonitorSnapshot {
@@ -55,7 +54,7 @@ const ALARM_THRESHOLDS = {
 
 export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId }) => {
     const [activeAlerts, setActiveAlerts] = useState<Alert[]>([]);
-    const dispatch = useDispatch();
+    const addAlert = useAlertStore((state) => state.addAlert);
 
     const _checkThresholds = (data: TelemetryMonitorSnapshot) => {
         const newAlerts: Alert[] = [];
@@ -90,14 +89,14 @@ export const TelemetryMonitor: React.FC<TelemetryMonitorProps> = ({ vehicleId })
 
         setActiveAlerts(newAlerts);
         newAlerts.forEach(alert => {
-            dispatch(addAlert({
+            addAlert({
                 id: alert.id.toString(),
                 type: alert.type === 'critical' ? 'error' : 'warning',
                 message: alert.message,
                 timestamp: alert.timestamp,
                 severity: alert.level === 'critical' ? 'critical' : 'high',
                 status: 'active'
-            }));
+            });
         });
     };
 

@@ -9,6 +9,18 @@ import Typography from '@mui/material/Typography';
 import React, { useEffect, useMemo, useState } from 'react';
 import { CircleMarker, MapContainer, TileLayer, Tooltip } from 'react-leaflet';
 import { useEventClusters } from '../hooks/useEventClusters';
+import type { ClusterEvent } from '../hooks/useEventClusters';
+
+interface Park {
+    id: string;
+    name: string;
+}
+
+interface Vehicle {
+    id: string;
+    identifier?: string;
+    licensePlate?: string;
+}
 
 /** Parque en selectores del mapa de clusters. */
 export interface EventClusterMapParkOption {
@@ -67,6 +79,8 @@ interface EventClusterMapProps {
     selectedEvent?: MapSelectableLocation | null;
     onSelectEvent?: (event: EventClusterMapCluster) => void;
 }
+
+export { ClusterEvent };
 
 const eventTypes = [
     { value: '', label: 'Todos' },

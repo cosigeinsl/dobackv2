@@ -1,7 +1,7 @@
 # 📋 ANÁLISIS COMPLETO: REGLAS DEL SISTEMA MASIVO DE SUBIDA
 
 **Fecha:** 14 de enero de 2025  
-**Analista:** Sistema de Auditoría StabilSafe  
+**Analista:** Sistema de Auditoría DobackSoft  
 **Objetivo:** Identificar todas las reglas utilizadas por el sistema de upload masivo  
 
 ---
@@ -585,6 +585,6 @@ El sistema de subida masiva utiliza **10 reglas inmutables** distribuidas en **4
 ---
 
 **Generado:** 14 de enero de 2025  
-**Por:** Sistema de Auditoría StabilSafe  
+**Por:** Sistema de Auditoría DobackSoft  
 **Versión:** 1.0.0  
 **Estado:** ✅ ANÁLISIS COMPLETO

@@ -10,7 +10,7 @@
 
 ## 🎯 MISIÓN COMPLETADA
 
-El sistema de **Guardrails** para DobackSoft/StabilSafe V2 está **completamente implementado** y listo para proteger permanentemente los invariantes críticos del proyecto.
+El sistema de **Guardrails** para DobackSoft V2 está **completamente implementado** y listo para proteger permanentemente los invariantes críticos del proyecto.
 
 ### Lo que se ha creado
 
@@ -522,7 +522,7 @@ Todos los componentes están implementados:
 
 **🛡️ GUARDRAILS SYSTEM v1.0**
 
-**DobackSoft / StabilSafe V2**
+**DobackSoft V2**
 
 **"Protegiendo los invariantes críticos desde el día 1"**
 

@@ -22,7 +22,7 @@ export async function generateReport(params: GenerateReportParams, token: string
     return (await res.json()) as GenerateReportResponse;
 }
 
-export async function downloadReport(reportId: string, token: string) {
+export async function downloadReport(reportId: string, token: string): Promise<Blob> {
     const res = await fetch(`${API_URL}/${reportId}/download`, {
         headers: { Authorization: `Bearer ${token}` },
     });

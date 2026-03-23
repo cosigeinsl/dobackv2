@@ -1,4 +1,4 @@
-# Script de Verificación de Configuración - Dashboard StabilSafe V3
+# Script de Verificación de Configuración - Dashboard DobackSoft V3
 # Verifica que todo esté listo para las pruebas de aceptación
 
 Write-Host "================================================" -ForegroundColor Cyan

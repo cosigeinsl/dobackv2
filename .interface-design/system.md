@@ -1,4 +1,4 @@
-# DobackSoft / StabilSafe — Sistema de interfaz
+# DobackSoft — Sistema de interfaz
 
 Decisiones de diseño aplicadas al Panel de Control y criterios para mantener consistencia en futuras sesiones.
 

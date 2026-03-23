@@ -378,4 +378,4 @@ Todos los puntos de entrada ejecutan correctamente el post-procesamiento:
 
 **Auditoría realizada por:** Auto (Cursor AI)  
 **Fecha:** 2025-12-11  
-**Versión del Sistema:** DobackSoft V3 (StabilSafe)
+**Versión del Sistema:** DobackSoft V3 (DobackSoft)

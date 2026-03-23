@@ -22,7 +22,11 @@ const { logger } = require('../utils/logger');
 // ===========================
 
 const API_BASE_URL = process.env.API_BASE_URL || 'http://localhost:9998';
-const GOOGLE_MAPS_API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY || 'AIzaSyCVVP_Qq-05sob_vPGWagkldD_bgVaxHiU';
+const GOOGLE_MAPS_API_KEY = process.env.REACT_APP_GOOGLE_MAPS_API_KEY;
+if (!GOOGLE_MAPS_API_KEY) {
+    console.error('Defina REACT_APP_GOOGLE_MAPS_API_KEY (sin clave en repo).');
+    process.exit(1);
+}
 
 // Colores para consola
 const colors = {

@@ -1,5 +1,5 @@
 ═══════════════════════════════════════════════════════════
-  DASHBOARD STABILSAFE V3 - TODO LISTO PARA PROBAR
+  DASHBOARD DOBACKSOFT V3 - TODO LISTO PARA PROBAR
 ═══════════════════════════════════════════════════════════
 
 ✅ IMPLEMENTACIÓN COMPLETADA: 73.3% (11/15 tareas)

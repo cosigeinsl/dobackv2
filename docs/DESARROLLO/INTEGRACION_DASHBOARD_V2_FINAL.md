@@ -1,8 +1,8 @@
-# ✅ Dashboard StabilSafe V2 - INTEGRACIÓN COMPLETA
+# ✅ Dashboard DobackSoft V2 - INTEGRACIÓN COMPLETA
 
 ## 📋 Resumen
 
-Se ha completado la **integración total** del Dashboard StabilSafe V2 en el dashboard principal existente. Las pestañas de **Puntos Negros** y **Velocidad** han sido actualizadas con funcionalidades avanzadas de clustering, mapas de calor y rankings interactivos.
+Se ha completado la **integración total** del Dashboard DobackSoft V2 en el dashboard principal existente. Las pestañas de **Puntos Negros** y **Velocidad** han sido actualizadas con funcionalidades avanzadas de clustering, mapas de calor y rankings interactivos.
 
 **Sistema:** TypeScript (Frontend y Backend)  
 **Estado:** ✅ Completamente funcional y registrado  
@@ -403,4 +403,4 @@ El sistema está **completamente integrado y funcional**. No se requiere configu
 
 **Autor:** Cursor AI  
 **Fecha:** 2025-10-07  
-**Versión:** StabilSafe V2
+**Versión:** DobackSoft V2

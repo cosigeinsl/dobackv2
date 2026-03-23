@@ -3,7 +3,7 @@
 
 ---
 
-# Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft StabilSafe V3
+# Sistema Integral de Análisis de Estabilidad y Telemetría para Flotas de Vehículos de Emergencia: DobackSoft V3
 
 **Autor:** [Nombre del estudiante]  
 **Tutor:** [Nombre del tutor]  
@@ -14,7 +14,7 @@
 
 ## RESUMEN
 
-Este trabajo presenta el desarrollo de DobackSoft StabilSafe V3, un sistema integral de análisis de estabilidad y telemetría diseñado específicamente para flotas de vehículos de emergencia. El sistema procesa automáticamente datos de múltiples sensores (GPS, acelerómetros, giroscopios, bus CAN y rotativo) y proporciona análisis en tiempo real y post-operativo de las sesiones de conducción.
+Este trabajo presenta el desarrollo de DobackSoft V3, un sistema integral de análisis de estabilidad y telemetría diseñado específicamente para flotas de vehículos de emergencia. El sistema procesa automáticamente datos de múltiples sensores (GPS, acelerómetros, giroscopios, bus CAN y rotativo) y proporciona análisis en tiempo real y post-operativo de las sesiones de conducción.
 
 El proyecto aborda las limitaciones de los sistemas existentes mediante una arquitectura modular integrada que correlaciona automáticamente datos de múltiples fuentes, implementa algoritmos basados en física para la detección de eventos críticos de estabilidad, y proporciona visualización avanzada con mapas interactivos y dashboards ejecutivos. El sistema integra inteligencia artificial para análisis predictivo y generación automática de reportes.
 
@@ -430,7 +430,7 @@ Todos los objetivos planteados han sido cumplidos exitosamente:
 
 ### 6.3. Conclusiones Finales
 
-El proyecto DobackSoft StabilSafe V3 ha demostrado ser un sistema completo, funcional y validado que cumple con todos los objetivos planteados. El sistema integra exitosamente procesamiento automático de múltiples fuentes de datos, algoritmos avanzados de detección de eventos basados en física, visualización avanzada con mapas interactivos, inteligencia artificial para análisis y recomendaciones, y arquitectura escalable y segura con multi-tenancy.
+El proyecto DobackSoft V3 ha demostrado ser un sistema completo, funcional y validado que cumple con todos los objetivos planteados. El sistema integra exitosamente procesamiento automático de múltiples fuentes de datos, algoritmos avanzados de detección de eventos basados en física, visualización avanzada con mapas interactivos, inteligencia artificial para análisis y recomendaciones, y arquitectura escalable y segura con multi-tenancy.
 
 **Validación con datos reales**: 178 sesiones procesadas, 2.8 millones de mediciones analizadas, 100% de precisión en detección de eventos validada, KPIs calculados correctamente desde datos crudos.
 

@@ -38,6 +38,56 @@ interface DailyReportMissionsResponse {
     missions?: unknown[];
 }
 
+interface DailySummary {
+    vehicleId: string;
+    date: string;
+    displayDate: string;
+    vehicleName: string;
+    sessionIds: string[];
+}
+
+interface Session {
+    id: string;
+    route?: Array<{ lat: number; lng: number; speed?: number; timestamp: string | Date }>;
+    events?: Record<string, unknown>[];
+    distance?: number;
+    durationSeconds?: number;
+    maxSpeed?: number;
+    severity?: { leve?: number; moderada?: number; grave?: number };
+    startTime?: string;
+    endTime?: string;
+}
+
+interface ExportContext {
+    mode: string;
+    vehicleId: string;
+    vehicleName: string;
+    date: string;
+    displayDate: string;
+    totalSessions: number;
+    sessionIds: string[];
+}
+
+interface RouteData {
+    route: Array<{ lat: number; lng: number; speed: number; timestamp: Date }>;
+    events: Record<string, unknown>[];
+    session: {
+        id: string;
+        vehicleName: string;
+        vehicleId: string;
+        startTime: string;
+        endTime: string;
+        sessionIds: string[];
+        totalSessions: number;
+        date: string;
+    };
+    stats: Record<string, unknown>;
+}
+
+interface User {
+    role?: string;
+}
+
 interface MonthlyReportGeneratorProps {
     selectedVehicleId: string;
     dateRangeStart: string | undefined;

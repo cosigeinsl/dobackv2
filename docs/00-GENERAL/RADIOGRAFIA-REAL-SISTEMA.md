@@ -1,4 +1,4 @@
-# RADIOGRAFIA REAL DEL SISTEMA -- DobackSoft (StabilSafe V3)
+# RADIOGRAFIA REAL DEL SISTEMA -- DobackSoft V3
 
 **Fecha:** 6 de febrero de 2026  
 **Objetivo:** Medir la realidad del sistema sin autoengano. Hechos, tablas, evidencias, lineas de codigo.

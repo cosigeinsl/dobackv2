@@ -9,7 +9,7 @@
 ### 1️⃣ **BACKUP (OBLIGATORIO)**
 
 ```powershell
-pg_dump -U usuario -d stabilsafe_dev > backup_pre_roles.sql
+pg_dump -U usuario -d dobacksoft_dev > backup_pre_roles.sql
 ```
 
 ### 2️⃣ **EJECUTAR MIGRACIONES**
@@ -94,7 +94,7 @@ npm install --save-dev @types/node-cron
 
 ```powershell
 # Restaurar backup
-psql -U usuario -d stabilsafe_dev < backup_pre_roles.sql
+psql -U usuario -d dobacksoft_dev < backup_pre_roles.sql
 
 # Reiniciar
 .\iniciar.ps1

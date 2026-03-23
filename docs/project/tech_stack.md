@@ -1,4 +1,4 @@
-# Tech stack — DobackSoft (StabilSafe V3)
+# Tech stack — DobackSoft V3
 
 **Propósito:** Metadatos para auditorías automatizadas (p. ej. ln-620-codebase-auditor). Resumen en [PROYECTO-REVISION-100.md](../00-GENERAL/PROYECTO-REVISION-100.md).
 

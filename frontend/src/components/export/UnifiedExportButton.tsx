@@ -16,7 +16,7 @@ import Tooltip from '@mui/material/Tooltip';
 import React, { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { usePDFExport } from '../../hooks/usePDFExport';
-import { useWordExport } from '../../hooks/useWordExport';
+import { useWordExport, type KPIRow, type SpeedViolationRow, type BlackSpotRow, type EventRow } from '../../hooks/useWordExport';
 import { logger } from '../../utils/logger';
 
 interface UnifiedExportButtonProps {
@@ -24,11 +24,11 @@ interface UnifiedExportButtonProps {
     tabName: string;
     title: string;
     data: {
-        kpis?: any[];
-        speedViolations?: any[];
-        blackSpots?: any[];
-        events?: any[];
-        filters?: Record<string, any>;
+        kpis?: KPIRow[];
+        speedViolations?: SpeedViolationRow[];
+        blackSpots?: BlackSpotRow[];
+        events?: EventRow[];
+        filters?: Record<string, unknown>;
     };
     onPDFExport?: () => Promise<void>;
     disabled?: boolean;
@@ -70,9 +70,10 @@ export const UnifiedExportButton: React.FC<UnifiedExportButtonProps> = ({
         if (onPDFExport) {
             try {
                 await onPDFExport();
-            } catch (error: any) {
-                logger.error('Error exportando PDF', { error: error.message });
-                toast.error(`Error al generar PDF: ${error.message}`);
+            } catch (err: unknown) {
+                const error = err as Error & { message?: string };
+                logger.error('Error exportando PDF', { error: error?.message });
+                toast.error(`Error al generar PDF: ${error?.message}`);
             }
         }
     };

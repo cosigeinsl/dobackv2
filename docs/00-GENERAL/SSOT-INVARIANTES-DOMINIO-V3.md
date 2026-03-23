@@ -1,8 +1,8 @@
-# SSOT — Invariantes y contratos de dominio (StabilSafe V3)
+# SSOT — Invariantes y contratos de dominio (DobackSoft V3)
 
 **Versión:** 1.0  
 **Estado:** fuente de verdad para reglas que el producto debe cumplir o explicitar como excepción documentada.  
-**Relacionado:** [Pipeline y capas](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md), [Mapa de dominios](MAPA-DOMINIOS-OWNERSHIP-V3.md), [Matriz KPI](MATRIZ-KPI-CONSUMIDORES-V3.md).
+**Relacionado:** [Pipeline y capas](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md), [Mapa de dominios](MAPA-DOMINIOS-OWNERSHIP-V3.md), [Matriz KPI](MATRIZ-KPI-CONSUMIDORES-V3.md).
 
 ---
 
@@ -92,7 +92,7 @@ Este documento no describe **qué pantallas existen**, sino **qué debe cumplirs
 | -- | ---------- |
 | RP-1 | `acquireRegenerationLock(orgId)` impide que la ingesta procese la misma org durante regeneración masiva. |
 | RP-2 | El lock es **por proceso Node** (no distribuido entre réplicas múltiples). |
-| RP-3 | Entradas de reprocesado documentadas: ver tabla en [pipeline-capas §3](../plans/2026-03-18-pipeline-capas-datos-stabilsafe.md). No invocar dos regeneraciones amplias concurrentes para la misma org sin coordinación. |
+| RP-3 | Entradas de reprocesado documentadas: ver tabla en [pipeline-capas §3](../plans/2026-03-18-pipeline-capas-datos-dobacksoft.md). No invocar dos regeneraciones amplias concurrentes para la misma org sin coordinación. |
 
 ---
 

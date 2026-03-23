@@ -1,6 +1,6 @@
 # =============================================================================
 # test-helpers.ps1
-# Funciones auxiliares para auditoría del Dashboard StabilSafe V3
+# Funciones auxiliares para auditoría del Dashboard DobackSoft V3
 # =============================================================================
 
 # Configuración global
@@ -369,7 +369,7 @@ function Export-TestResultsToMarkdown {
     Write-Log "Exporting test results to Markdown: $OutputPath" -Level "INFO"
     
     $md = @"
-# Audit Report - Dashboard StabilSafe V3
+# Audit Report - Dashboard DobackSoft V3
 
 **Generated:** $($Results.Timestamp)
 
@@ -463,7 +463,7 @@ function New-OutputDirectory {
 # Export-ModuleMember is only for modules (.psm1)
 
 
-# Funciones auxiliares para auditoría del Dashboard StabilSafe V3
+# Funciones auxiliares para auditoría del Dashboard DobackSoft V3
 # =============================================================================
 
 # Configuración global
@@ -832,7 +832,7 @@ function Export-TestResultsToMarkdown {
     Write-Log "Exporting test results to Markdown: $OutputPath" -Level "INFO"
     
     $md = @"
-# Audit Report - Dashboard StabilSafe V3
+# Audit Report - Dashboard DobackSoft V3
 
 **Generated:** $($Results.Timestamp)
 
@@ -926,7 +926,7 @@ function New-OutputDirectory {
 # Export-ModuleMember is only for modules (.psm1)
 
 # test-helpers.ps1
-# Funciones auxiliares para auditoría del Dashboard StabilSafe V3
+# Funciones auxiliares para auditoría del Dashboard DobackSoft V3
 # =============================================================================
 
 # Configuración global
@@ -1295,7 +1295,7 @@ function Export-TestResultsToMarkdown {
     Write-Log "Exporting test results to Markdown: $OutputPath" -Level "INFO"
     
     $md = @"
-# Audit Report - Dashboard StabilSafe V3
+# Audit Report - Dashboard DobackSoft V3
 
 **Generated:** $($Results.Timestamp)
 

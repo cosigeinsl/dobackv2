@@ -10,6 +10,21 @@ import type {
 } from '../types/uploads';
 import { logger } from '../utils/logger';
 
+export interface BatchConfig {
+    sourceType?: string;
+    sourcePath?: string;
+    schedule?: string;
+    enabled?: boolean;
+}
+
+export interface FTPConfig {
+    host?: string;
+    port?: number;
+    username?: string;
+    password?: string;
+    remotePath?: string;
+}
+
 export const useUploadsData = () => {
     const queryClient = useQueryClient();
 

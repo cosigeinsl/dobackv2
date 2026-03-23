@@ -1,8 +1,8 @@
-# Dashboard UI Validation Checklist - StabilSafe V3
+# Dashboard UI Validation Checklist - DobackSoft V3
 
 **Fecha:** _________________  
 **Auditor:** _________________  
-**Versión:** StabilSafe V3  
+**Versión:** DobackSoft V3  
 **URL Dashboard:** http://localhost:5174/dashboard
 
 ---
@@ -17,7 +17,7 @@
 
 ---
 
-## 1. Regla StabilSafe V2: Sin Scroll en Contenedor Principal
+## 1. Regla DobackSoft V2: Sin Scroll en Contenedor Principal
 
 ### 1.1 Inspección Visual
 
@@ -342,7 +342,7 @@ _____________________________________
 
 ### Evaluación Global
 
-- [ ] ✅ APROBADO: Dashboard cumple con todos los criterios StabilSafe V2
+- [ ] ✅ APROBADO: Dashboard cumple con todos los criterios DobackSoft V2
 - [ ] ⚠️  APROBADO CON RESERVAS: Algunos issues menores encontrados
 - [ ] ❌ NO APROBADO: Issues críticos que requieren corrección
 
@@ -367,7 +367,7 @@ _____________________________________
 
 **Fecha:** _________________  
 **Auditor:** _________________  
-**Versión:** StabilSafe V3  
+**Versión:** DobackSoft V3  
 **URL Dashboard:** http://localhost:5174/dashboard
 
 ---
@@ -382,7 +382,7 @@ _____________________________________
 
 ---
 
-## 1. Regla StabilSafe V2: Sin Scroll en Contenedor Principal
+## 1. Regla DobackSoft V2: Sin Scroll en Contenedor Principal
 
 ### 1.1 Inspección Visual
 
@@ -707,7 +707,7 @@ _____________________________________
 
 ### Evaluación Global
 
-- [ ] ✅ APROBADO: Dashboard cumple con todos los criterios StabilSafe V2
+- [ ] ✅ APROBADO: Dashboard cumple con todos los criterios DobackSoft V2
 - [ ] ⚠️  APROBADO CON RESERVAS: Algunos issues menores encontrados
 - [ ] ❌ NO APROBADO: Issues críticos que requieren corrección
 

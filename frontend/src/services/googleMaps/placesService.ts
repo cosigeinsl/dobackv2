@@ -61,17 +61,16 @@ class GooglePlacesService extends GoogleMapsServiceBase {
     async searchNearby(request: NearbySearchRequest): Promise<Place[]> {
         this.checkApiKey();
         
-        // Rate limiting
         await this.rateLimit(GOOGLE_MAPS_CONFIG.RATE_LIMITS.PLACES);
         
-        const body: any = {
+        const body: Record<string, unknown> = {
             locationRestriction: {
                 circle: {
                     center: {
                         latitude: request.location.lat,
                         longitude: request.location.lng,
                     },
-                    radius: Math.min(request.radius, 50000), // Máximo 50km
+                    radius: Math.min(request.radius, 50000),
                 },
             },
             maxResultCount: Math.min(request.maxResultCount || 20, 20),
@@ -125,10 +124,9 @@ class GooglePlacesService extends GoogleMapsServiceBase {
             return [];
         }
         
-        // Rate limiting
         await this.rateLimit(GOOGLE_MAPS_CONFIG.RATE_LIMITS.PLACES);
         
-        const body: any = {
+        const body: Record<string, unknown> = {
             textQuery: query.trim(),
             maxResultCount: 20,
             languageCode: GOOGLE_MAPS_CONFIG.LANGUAGE,

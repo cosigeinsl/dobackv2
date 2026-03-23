@@ -49,7 +49,7 @@ interface TelemetryZone {
     id: string;
     name: string;
     type: string;
-    geometry: any;
+    geometry: Record<string, unknown>;
     parkId?: string | null;
 }
 
@@ -119,7 +119,7 @@ export const useTelemetryDashboard = () => {
         try {
             const response = await apiService.get<TelemetryMapPoint[]>(`/api/telemetry/${sessionId}/gps`);
             if (response.success) {
-                const points = (response.data ?? []).map((point: any) => ({
+                const points = (response.data ?? []).map((point: TelemetryMapPoint & { latitude?: number; longitude?: number; recorded_at?: string; timestamp?: string }) => ({
                     lat: point.lat ?? point.latitude,
                     lng: point.lng ?? point.longitude,
                     recordedAt: point.recorded_at ?? point.timestamp ?? new Date().toISOString(),
@@ -131,9 +131,10 @@ export const useTelemetryDashboard = () => {
                 setMapPoints([]);
                 setError('No se pudieron cargar los puntos de la sesión seleccionada');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error cargando puntos GPS de la sesión', err);
-            setError(err?.message ?? 'Error al cargar datos de la sesión');
+            setError(error?.message ?? 'Error al cargar datos de la sesión');
             setMapPoints([]);
         } finally {
             setLoadingMap(false);
@@ -153,10 +154,11 @@ export const useTelemetryDashboard = () => {
                 setSessions([]);
                 setError('No se pudieron cargar las sesiones recientes');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error cargando sesiones de telemetría', err);
             setSessions([]);
-            setError(err?.message ?? 'Error al cargar sesiones');
+            setError(error?.message ?? 'Error al cargar sesiones');
         } finally {
             setLoadingSessions(false);
         }
@@ -203,9 +205,10 @@ export const useTelemetryDashboard = () => {
                 setParks([]);
                 setZones([]);
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
+            const error = err as Error & { message?: string };
             logger.error('Error cargando datos base del dashboard de telemetría', err);
-            setError(err?.message ?? 'Error al cargar datos de telemetría');
+            setError(error?.message ?? 'Error al cargar datos de telemetría');
         } finally {
             setLoading(false);
         }

@@ -57,7 +57,7 @@ Mejorar significativamente el sistema de generación de reportes PDF para que:
 
 - ✅ **Pie de Página Profesional**
   - Número de página en todas las hojas
-  - Marca de agua "StabilSafe V3"
+  - Marca de agua "DobackSoft V3"
   - Usuario que generó el reporte
   - Línea separadora elegante
 
@@ -382,7 +382,7 @@ BlackSpotDetail {
 │  ├─ Línea separadora                │
 │  ├─ Número de página (centro)       │
 │  ├─ Usuario generador (izquierda)   │
-│  └─ Marca "StabilSafe V3" (derecha) │
+│  └─ Marca "DobackSoft V3" (derecha) │
 └─────────────────────────────────────┘
 ```
 
