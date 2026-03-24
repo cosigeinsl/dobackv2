@@ -194,7 +194,7 @@ export const useReports = () => {
     // Mutation para generar análisis IA
     const useGenerateAIAnalysis = () => {
         return useMutation({
-            mutationFn: ({ module, data, prompt }: { module: string; data: any; prompt?: string }) =>
+            mutationFn: ({ module, data, prompt }: { module: string; data: Record<string, unknown>; prompt?: string }) =>
                 ReportsAPI.generateAIAnalysis(module, data, prompt),
         });
     };

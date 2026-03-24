@@ -1,6 +1,5 @@
 import { UPLOAD_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
-import { ApiResponse } from '../types/api';
 
 export interface SearchRelatedFilesRequest {
     vehicle: string;

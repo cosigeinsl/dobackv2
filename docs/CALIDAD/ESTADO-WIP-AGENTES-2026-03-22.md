@@ -82,8 +82,7 @@ Orden aproximado por **última modificación** del `.jsonl` (no implica pestaña
 
 | Fecha (aprox.) | UUID carpeta | Tema |
 |----------------|--------------|------|
-| 2026-03-22 | `30f613e0-d9df-4ab4-8823-63a98e03d300` | Historiales, TestSprite/gitignore/docs, commit/push, resolución conflicto `GlobalFiltersBar`. |
-| 2026-03-22 | `89b79c1a-d491-4cdf-8b75-c73845fd7d41` | Cursor: Enter para enviar mensaje en chat. |
+| 2026-03-22 | `30f613e0-d9df-4ab4-8823-63a98e03d300` | Historiales, TestSprite/gitignore/docs, commit/push, resolución conflicto `GlobalFiltersBar`. | 
 | 2026-03-18 | `b989ceb0-0bf4-4e35-a61f-7a2e19d82438` | TestSprite, integración MCP. |
 | 2026-03-18 | `fee2896a-8777-41d2-ad27-ec2179bb2ab6` | TestSprite, `iniciar.sh`, Docker. |
 | 2026-03-18 | `9d1fb076-669c-49d7-ad1b-952584323c03` | Contenido Gentleman + cierre post-auditoría en código. |

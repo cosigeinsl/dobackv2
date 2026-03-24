@@ -59,12 +59,23 @@ export const STABILITY_ENDPOINTS = {
     SESSIONS: `${API_BASE_URL}/api/stability/sessions`,
     EVENTS: `${API_BASE_URL}/api/stability/events`,
     SESSION_DATA: (sessionId: string) => `${API_BASE_URL}/api/stability/session/${sessionId}/data`,
+    SESSION_EVENTS: (sessionId: string) => `${API_BASE_URL}/api/stability/sessions/${sessionId}/events`,
+    EXPORT_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/stability/export/${sessionId}`,
 } as const;
 
 // Endpoints de reportes
 export const REPORTS_ENDPOINTS = {
     GENERATE_PDF: `${API_BASE_URL}/api/reports/generate-pdf`,
     DOWNLOAD_PDF: `${API_BASE_URL}/api/reports/download-pdf`,
+    DASHBOARD_PDF: `${API_BASE_URL}/api/reports/dashboard-pdf`,
+    SPEED_ANALYSIS_PDF: `${API_BASE_URL}/api/reports/speed-analysis-pdf`,
+    EVENTS_PDF: `${API_BASE_URL}/api/reports/events-pdf`,
+    KPIS_PDF: `${API_BASE_URL}/api/reports/kpis-pdf`,
+    HISTORY: `${API_BASE_URL}/api/reports/history`,
+    GENERATE: `${API_BASE_URL}/api/reports/generate`,
+    BY_ID_DOWNLOAD: (id: string) => `${API_BASE_URL}/api/reports/${id}/download`,
+    BY_ID_RETRY: (id: string) => `${API_BASE_URL}/api/reports/${id}/retry`,
+    BY_ID_FILE: (id: string) => `${API_BASE_URL}/api/reports/${id}/file`,
     /** Reporte organizacional: vehículos con incidencias de estabilidad y velocidad (from/to: YYYY-MM-DD, severity: all|moderada_grave|grave) */
     ORG_VEHICLES_INCIDENTS: (from: string, to: string, severity?: 'all' | 'moderada_grave' | 'grave') =>
         `${API_BASE_URL}/api/reports/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${severity && severity !== 'all' ? `&severity=${encodeURIComponent(severity)}` : ''}`,
@@ -77,6 +88,28 @@ export const REPORTS_ENDPOINTS = {
 export const DEVICE_ENDPOINTS = {
     STATUS: `${API_BASE_URL}/api/devices/status`,
     FILE_UPLOADS: `${API_BASE_URL}/api/devices/file-uploads`,
+} as const;
+
+// Endpoints de geocercas
+export const GEOFENCE_ENDPOINTS = {
+    LIST: `${API_BASE_URL}/api/geofences`,
+    BY_ID: (id: string) => `${API_BASE_URL}/api/geofences/${id}`,
+    IMPORT_RADAR: `${API_BASE_URL}/api/geofences/import-radar`,
+    EVENTS_BY_VEHICLE: (vehicleId: string) => `${API_BASE_URL}/api/geofences/events/${vehicleId}`,
+} as const;
+
+// Endpoints de KPIs y telemetría (usados por useFilteredData y useOptimizedDataFetching)
+export const KPI_ENDPOINTS = {
+    SUMMARY: `${API_BASE_URL}/api/kpis/summary`,
+    ADVANCED: `${API_BASE_URL}/api/kpi/advanced`,
+    PROCESSING_STATS: `${API_BASE_URL}/api/processing/stats`,
+    MAP_DATA: (mapType: 'heatmap' | 'speed' | 'geofences') => `${API_BASE_URL}/api/maps/${mapType}`,
+} as const;
+
+export const TELEMETRY_ENDPOINTS = {
+    DATA: `${API_BASE_URL}/api/telemetry/data`,
+    EVENTS: `${API_BASE_URL}/api/events`,
+    EXPORT_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/telemetry-v2/sessions/${sessionId}/export/pdf`,
 } as const;
 
 // Endpoints de velocidad
@@ -229,6 +262,17 @@ export const INGESTION_ENDPOINTS = {
 export const MAINTENANCE_MODE_ENDPOINTS = {
     GET: `${API_BASE_URL}/api/system/maintenance-mode`,
     SET: `${API_BASE_URL}/api/admin/maintenance-mode`,
+} as const;
+
+// Endpoints de autenticación y utilidades de administración (solo DEV)
+export const AUTH_ENDPOINTS = {
+    LOGIN: `${API_BASE_URL}/api/auth/login`,
+    LOGOUT: `${API_BASE_URL}/api/auth/logout`,
+    ME: `${API_BASE_URL}/api/auth/me`,
+    CREATE_SUPER_ADMIN: `${API_BASE_URL}/api/auth/create-superadmin`,
+    /** @deprecated Fallback para versión legacy sin prefijo /api */
+    CREATE_SUPER_ADMIN_LEGACY: `${API_BASE_URL}/create-superadmin`,
+    CREATE_TEST_ORG: `${API_BASE_URL}/api/auth/create-test-organization`,
 } as const;
 
 // Configuración de headers por defecto

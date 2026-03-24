@@ -270,7 +270,7 @@ const EstadosYTiemposTab: React.FC = () => {
         })
         : [];
 
-    const barOptions = {
+    const _barOptions = {
         responsive: true,
         maintainAspectRatio: false,
         scales: {
@@ -310,7 +310,7 @@ const EstadosYTiemposTab: React.FC = () => {
         }
     };
 
-    const pieOptions = {
+    const _pieOptions = {
         responsive: true,
         maintainAspectRatio: false,
         plugins: {

@@ -13,6 +13,7 @@ import { PDF_EVENT_LIMITS, PDF_OPERATIONAL_KEY_LIMITS } from '../utils/pdfLimits
 // ✅ CORRECCIÓN P1: Importar cache para gráficas y mapas
 import { chartMapCache } from '../utils/cache/chartMapCache';
 // ✅ CORRECCIÓN P2: Importar branding y estilos
+import { haversineDistance as geoHaversineDistance } from '../utils/geo';
 import { PDF_BRANDING, applyCoverBranding, applyFooter, applyPageHeader, applyTableStyle, applyVehicleFichaHeader, drawSectionBlockStart, drawSectionContentBox, drawTableRowWithBorders } from '../utils/pdfBranding';
 // eslint-disable-next-line @typescript-eslint/ban-ts-comment
 // @ts-ignore falta tipos
@@ -2127,17 +2128,10 @@ export class PDFExportService {
 
     /**
      * Calcula distancia entre dos puntos usando fórmula de Haversine
+     * @deprecated Usar haversineDistance de src/utils/geo.ts
      */
     private static haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-        const R = 6371; // Radio de la Tierra en km
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a =
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+        return geoHaversineDistance(lat1, lon1, lat2, lon2);
     }
 
     /**

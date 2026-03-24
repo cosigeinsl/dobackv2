@@ -19,6 +19,15 @@
 
 import { createLogger } from '../../utils/logger';
 import { haversineDistance } from './gpsUtils';
+import { 
+    SPAIN_BOUNDS, 
+    isInSpain, 
+    isValidGlobalCoordinate 
+} from '../../config/geoBounds';
+import { 
+    GPS_SPEEDS,
+    GPS_QUALITY 
+} from '../../config/thresholds';
 
 const logger = createLogger('RobustGPSParser');
 
@@ -461,35 +470,36 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                 continue;
             }
 
-            // ✅ VALIDACIÓN 4: Velocidad razonable (< 200 km/h)
-            if (!isNaN(speed) && speed > 200) {
+            // ✅ VALIDACIÓN 4: Velocidad razonable
+            // Usar GPS_SPEEDS.MAX_VALID desde config centralizada
+            if (!isNaN(speed) && speed > GPS_SPEEDS.MAX_VALID) {
                 contadores.coordenadasInvalidas++;
                 problemas.push({
                     tipo: 'VELOCIDAD_INVALIDA',
                     linea: i + 1,
-                    descripcion: `Velocidad imposible detectada (${speed.toFixed(2)} km/h). Datos corruptos de inicialización GPS.`
+                    descripcion: `Velocidad imposible detectada (${speed.toFixed(2)} km/h > ${GPS_SPEEDS.MAX_VALID}). Datos corruptos de inicialización GPS.`
                 });
                 continue;
             }
 
-            // ✅ VALIDACIÓN 5: Rango España (36-44°N, -10 a 5°E)
-            // Rechazar coordenadas fuera de España (filtrar datos corruptos)
-            if (lat < 36 || lat > 44) {
+            // ✅ VALIDACIÓN 5: Rango España
+            // Usar SPAIN_BOUNDS desde config centralizada
+            if (lat < SPAIN_BOUNDS.minLat || lat > SPAIN_BOUNDS.maxLat) {
                 contadores.coordenadasInvalidas++;
                 problemas.push({
                     tipo: 'LATITUD_FUERA_ESPAÑA',
                     linea: i + 1,
-                    descripcion: `Latitud ${lat} fuera del rango España (36-44). Datos corruptos.`
+                    descripcion: `Latitud ${lat} fuera del rango España (${SPAIN_BOUNDS.minLat}-${SPAIN_BOUNDS.maxLat}). Datos corruptos.`
                 });
                 continue; // ← Filtrar coordenadas fuera de España
             }
 
-            if (lon < -10 || lon > 5) {
+            if (lon < SPAIN_BOUNDS.minLon || lon > SPAIN_BOUNDS.maxLon) {
                 contadores.coordenadasInvalidas++;
                 problemas.push({
                     tipo: 'LONGITUD_FUERA_ESPAÑA',
                     linea: i + 1,
-                    descripcion: `Longitud ${lon} fuera del rango España (-10 a 5). Datos corruptos.`
+                    descripcion: `Longitud ${lon} fuera del rango España (${SPAIN_BOUNDS.minLon} a ${SPAIN_BOUNDS.maxLon}). Datos corruptos.`
                 });
                 continue; // ← Filtrar coordenadas fuera de España
             }

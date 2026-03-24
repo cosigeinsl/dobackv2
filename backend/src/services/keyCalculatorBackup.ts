@@ -7,18 +7,8 @@ import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { radarIntegration } from './radarIntegration';
+import { haversineDistance } from '../utils/geo';
 
-// Función haversineDistance movida aquí para evitar importación circular
-function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371; // Radio de la Tierra en kilómetros
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
-}
 const logger = createLogger('KeyCalculator');
 
 // Flag para usar Radar.com o fallback a BD local

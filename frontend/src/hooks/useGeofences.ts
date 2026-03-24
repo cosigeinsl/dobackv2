@@ -1,10 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
+import { GEOFENCE_ENDPOINTS } from '../config/api';
 import { Geofence, GeofenceEvent, GeofenceFormData, GeofenceStats } from '../types/geofence';
 import { useAuth } from './useAuth';
 import { logger } from '../utils/logger';
-import { API_CONFIG } from '@/config/api';
-
-const API_BASE_URL = import.meta.env.VITE_API_URL || `${API_CONFIG.BASE_URL}`;
 
 export const useGeofences = () => {
     const { token } = useAuth();
@@ -23,10 +21,10 @@ export const useGeofences = () => {
         setError(null);
 
         try {
-            logger.info('📡 Haciendo request a:', `${API_BASE_URL}/api/geofences`);
+            logger.info('📡 Haciendo request a:', GEOFENCE_ENDPOINTS.LIST);
             logger.info('🔑 Token:', token.substring(0, 20) + '...');
 
-            const response = await fetch(`${API_BASE_URL}/api/geofences`, {
+            const response = await fetch(GEOFENCE_ENDPOINTS.LIST, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json',
@@ -59,7 +57,7 @@ export const useGeofences = () => {
     const createGeofence = useCallback(async (geofenceData: GeofenceFormData): Promise<Geofence> => {
         if (!token) throw new Error('No hay token de autenticación');
 
-        const response = await fetch(`${API_BASE_URL}/api/geofences`, {
+        const response = await fetch(GEOFENCE_ENDPOINTS.LIST, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -79,7 +77,7 @@ export const useGeofences = () => {
     const updateGeofence = useCallback(async (id: string, geofenceData: Partial<GeofenceFormData>): Promise<Geofence> => {
         if (!token) throw new Error('No hay token de autenticación');
 
-        const response = await fetch(`${API_BASE_URL}/api/geofences/${id}`, {
+        const response = await fetch(GEOFENCE_ENDPOINTS.BY_ID(id), {
             method: 'PUT',
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -99,7 +97,7 @@ export const useGeofences = () => {
     const deleteGeofence = useCallback(async (id: string): Promise<void> => {
         if (!token) throw new Error('No hay token de autenticación');
 
-        const response = await fetch(`${API_BASE_URL}/api/geofences/${id}`, {
+        const response = await fetch(GEOFENCE_ENDPOINTS.BY_ID(id), {
             method: 'DELETE',
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -112,10 +110,10 @@ export const useGeofences = () => {
         }
     }, [token]);
 
-    const importFromRadar = useCallback(async (radarData: any): Promise<Geofence> => {
+    const importFromRadar = useCallback(async (radarData: Record<string, unknown>): Promise<Geofence> => {
         if (!token) throw new Error('No hay token de autenticación');
 
-        const response = await fetch(`${API_BASE_URL}/api/geofences/import-radar`, {
+        const response = await fetch(GEOFENCE_ENDPOINTS.IMPORT_RADAR, {
             method: 'POST',
             headers: {
                 'Authorization': `Bearer ${token}`,
@@ -165,7 +163,8 @@ export const useGeofenceEvents = (vehicleId?: string, from?: Date, to?: Date) =>
             if (from) params.append('from', from.toISOString());
             if (to) params.append('to', to.toISOString());
 
-            const response = await fetch(`${API_BASE_URL}/api/geofences/events/${vehicleId}?${params}`, {
+            const url = `${GEOFENCE_ENDPOINTS.EVENTS_BY_VEHICLE(vehicleId)}?${params}`;
+            const response = await fetch(url, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json',
@@ -213,7 +212,7 @@ export const useGeofenceStats = () => {
         try {
             // Por ahora calculamos las estadísticas desde los datos existentes
             // En el futuro se puede crear un endpoint específico para estadísticas
-            const response = await fetch(`${API_BASE_URL}/api/geofences`, {
+            const response = await fetch(GEOFENCE_ENDPOINTS.LIST, {
                 headers: {
                     'Authorization': `Bearer ${token}`,
                     'Content-Type': 'application/json',

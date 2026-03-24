@@ -109,7 +109,7 @@ export const useAIData = () => {
 
     const useCreateChatSession = () => {
         return useMutation({
-            mutationFn: ({ title, context }: { title: string; context?: any }) =>
+            mutationFn: ({ title, context }: { title: string; context?: Record<string, unknown> }) =>
                 AIAPI.createChatSession(title, context),
             onSuccess: (data) => {
                 logger.info('Sesión de chat creada', { sessionId: data.id });
@@ -123,7 +123,7 @@ export const useAIData = () => {
 
     const useSendChatMessage = () => {
         return useMutation({
-            mutationFn: ({ sessionId, content, context }: { sessionId: string; content: string; context?: any }) =>
+            mutationFn: ({ sessionId, content, context }: { sessionId: string; content: string; context?: Record<string, unknown> }) =>
                 AIAPI.sendChatMessage(sessionId, content, context),
             onSuccess: (data, { sessionId }) => {
                 logger.info('Mensaje enviado exitosamente', { messageId: data.id, sessionId });

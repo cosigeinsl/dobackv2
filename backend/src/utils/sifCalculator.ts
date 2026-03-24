@@ -1,3 +1,5 @@
+import { SIF_THRESHOLDS } from '../config/thresholds';
+
 /**
  * Calculador de SIF (Índice de Estabilidad Frontal)
  * 
@@ -87,8 +89,8 @@ export function calculateSIF(params: SIFCalculationParams): SIFCalculationResult
  * Determina si hay riesgo de vuelco frontal basado en SIF
  * 
  * @param sif Índice de Estabilidad Frontal
- * @returns true si hay riesgo crítico (SIF < 0.17 según firmware)
+ * @returns true si hay riesgo crítico (SIF < SIF_THRESHOLDS.CRITICAL)
  */
 export function isFrontalRolloverRisk(sif: number): boolean {
-    return sif < 0.17;
+    return sif < SIF_THRESHOLDS.CRITICAL;
 }

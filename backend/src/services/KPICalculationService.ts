@@ -1,6 +1,7 @@
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { haversineDistanceKm } from '../utils/geo';
 
 
 
@@ -544,6 +545,7 @@ export class KPICalculationService {
     /**
      * ✅ NUEVA FUNCIÓN: Calcula distancia entre dos puntos GPS usando fórmula Haversine
      * @returns Distancia en kilómetros
+     * @deprecated Usar haversineDistanceKm de src/utils/geo.ts
      */
     private static haversineDistance(
         lat1: number,
@@ -551,18 +553,7 @@ export class KPICalculationService {
         lat2: number,
         lon2: number
     ): number {
-        const R = 6371; // Radio de la Tierra en kilómetros
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        
-        const a = 
-            Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) * 
-            Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c; // Distancia en km
+        return haversineDistanceKm(lat1, lon1, lat2, lon2);
     }
 
     /**

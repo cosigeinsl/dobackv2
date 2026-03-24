@@ -22,7 +22,7 @@ interface AlertActions {
     setError: (error: string | null) => void;
 }
 
-export const useAlertStore = create<AlertState & AlertActions>((set, get) => ({
+export const useAlertStore = create<AlertState & AlertActions>((set, _get) => ({
     alerts: [],
     selectedAlert: null,
     isLoading: false,

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { TelemetryData, VehicleConfig } from '../types';
 import { DEFAULT_VEHICLE_CONFIG } from '../config/stabilityConfig';
+import { WS_ENDPOINTS } from '../config/api';
+import { logger } from '../utils/logger';
 
 interface UseTelemetryDataProps {
   vehicleId?: string;
@@ -100,8 +102,7 @@ export function useTelemetryData({
     if (!vehicleId || !isRunning || simulationMode) return;
     
     try {
-      // URL del WebSocket (ajustar según la implementación real)
-      const wsUrl = `wss://api.example.com/telemetry/${vehicleId}`;
+      const wsUrl = WS_ENDPOINTS.telemetry(vehicleId);
       
       // Cerrar conexión anterior si existe
       if (wsRef.current) {
@@ -112,7 +113,6 @@ export function useTelemetryData({
       wsRef.current = new WebSocket(wsUrl);
       
       wsRef.current.onopen = () => {
-        console.log('WebSocket connection established');
         setLastError(null);
       };
       
@@ -121,19 +121,17 @@ export function useTelemetryData({
           const data = JSON.parse(event.data) as TelemetryData;
           addNewData(data);
         } catch (error) {
-          console.error('Error parsing WebSocket data:', error);
+          logger.error('Error parsing WebSocket data:', error);
           setLastError(`Error al procesar datos: ${error instanceof Error ? error.message : String(error)}`);
         }
       };
       
       wsRef.current.onerror = (error) => {
-        console.error('WebSocket error:', error);
+        logger.error('WebSocket error:', error);
         setLastError(`Error de conexión WebSocket: ${String(error)}`);
       };
       
       wsRef.current.onclose = () => {
-        console.log('WebSocket connection closed');
-        
         // Intentar reconectar después de un retraso
         setTimeout(() => {
           if (isRunning && !simulationMode) {
@@ -142,7 +140,7 @@ export function useTelemetryData({
         }, 3000);
       };
     } catch (error) {
-      console.error('Error establishing WebSocket connection:', error);
+      logger.error('Error establishing WebSocket connection:', error);
       setLastError(`Error al establecer conexión: ${error instanceof Error ? error.message : String(error)}`);
     }
   }, [vehicleId, isRunning, simulationMode, addNewData]);
@@ -169,7 +167,7 @@ export function useTelemetryData({
         setVehicleConfig(config);
       }, 500);
     } catch (error) {
-      console.error('Error loading vehicle configuration:', error);
+      logger.error('Error loading vehicle configuration:', error);
       setLastError(`Error al cargar configuración: ${error instanceof Error ? error.message : String(error)}`);
       
       // En caso de error, usar configuración por defecto

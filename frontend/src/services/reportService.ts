@@ -1,7 +1,7 @@
 import axios from 'axios';
+import { REPORTS_ENDPOINTS } from '@/config/api';
 import { authService } from './auth';
 import { logger } from '../utils/logger';
-import { API_CONFIG } from '@/config/api';
 
 export interface Report {
     id: string;
@@ -43,11 +43,9 @@ export interface CreateReportRequest {
 }
 
 class ReportService {
-    private readonly basePath = '/api/reports';
-    private readonly baseURL = `${API_CONFIG.BASE_URL}`;
-
     private async getAuthHeaders() {
-        const token = authService.getToken() || 'test';
+        const token = authService.getToken();
+        if (!token) throw new Error('No hay token de autenticación');
         return {
             'Authorization': `Bearer ${token}`,
             'Content-Type': 'application/json'
@@ -60,7 +58,7 @@ class ReportService {
     async getReports(page = 1, limit = 20): Promise<ReportsResponse> {
         try {
             const headers = await this.getAuthHeaders();
-            const url = `${this.baseURL}${this.basePath}/history?page=${page}&limit=${limit}`;
+            const url = `${REPORTS_ENDPOINTS.HISTORY}?page=${page}&limit=${limit}`;
 
             const response = await axios.get<ReportsResponse>(url, { headers });
 
@@ -78,7 +76,7 @@ class ReportService {
     async createReport(request: CreateReportRequest): Promise<Report> {
         try {
             const headers = await this.getAuthHeaders();
-            const url = `${this.baseURL}${this.basePath}/generate`;
+            const url = REPORTS_ENDPOINTS.GENERATE;
 
             // El backend espera un formato específico
             const backendRequest = {
@@ -96,27 +94,27 @@ class ReportService {
                 }
             };
 
-            const response = await axios.post<{ success: boolean, data: any }>(url, backendRequest, { headers });
+            const response = await axios.post<{ success: boolean, data: Record<string, unknown> }>(url, backendRequest, { headers });
 
             if (!response.data.success) {
                 throw new Error('Error en la respuesta del servidor');
             }
 
             // Mapear la respuesta del backend al formato esperado por el frontend
-            const backendData = response.data.data;
+            const bd = response.data.data as Record<string, unknown>;
             const report: Report = {
-                id: backendData.id,
-                organizationId: backendData.orgId,
-                requestedById: backendData.createdBy,
+                id: String(bd.id ?? ''),
+                organizationId: String(bd.orgId ?? ''),
+                requestedById: String(bd.createdBy ?? ''),
                 filePath: '',
                 sizeBytes: 0,
-                params: backendData.input,
-                status: backendData.status === 'pending' ? 'PENDING' :
-                    backendData.status === 'completed' ? 'READY' : 'FAILED',
+                params: bd.input as Report['params'],
+                status: bd.status === 'pending' ? 'PENDING' :
+                    bd.status === 'completed' ? 'READY' : 'FAILED',
                 expiresAt: new Date(Date.now() + 180 * 24 * 60 * 60 * 1000).toISOString(), // 180 días
                 sha256: null,
-                createdAt: backendData.createdAt,
-                updatedAt: backendData.createdAt
+                createdAt: String(bd.createdAt ?? ''),
+                updatedAt: String(bd.createdAt ?? '')
             };
 
             return report;
@@ -132,7 +130,7 @@ class ReportService {
     async downloadReport(reportId: string): Promise<void> {
         try {
             const headers = await this.getAuthHeaders();
-            const url = `${this.baseURL}${this.basePath}/${reportId}/download`;
+            const url = REPORTS_ENDPOINTS.BY_ID_DOWNLOAD(reportId);
 
             const response = await axios.get(url, {
                 headers,
@@ -162,7 +160,7 @@ class ReportService {
     async retryReport(reportId: string): Promise<Report> {
         try {
             const headers = await this.getAuthHeaders();
-            const url = `${this.baseURL}${this.basePath}/${reportId}/retry`;
+            const url = REPORTS_ENDPOINTS.BY_ID_RETRY(reportId);
 
             const response = await axios.post<Report>(url, {}, { headers });
             return response.data;
@@ -178,7 +176,7 @@ class ReportService {
     async openReport(reportId: string): Promise<void> {
         try {
             const headers = await this.getAuthHeaders();
-            const url = `${this.baseURL}${this.basePath}/${reportId}/file`;
+            const url = REPORTS_ENDPOINTS.BY_ID_FILE(reportId);
 
             const response = await axios.get(url, {
                 headers,

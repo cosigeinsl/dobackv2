@@ -1,5 +1,5 @@
-// @ts-nocheck
-import { useCallback, useEffect, useRef, useState, type DependencyList } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { KPI_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import { logger } from '../utils/logger';
 import { useAuth } from './useAuth';
@@ -19,7 +19,8 @@ interface UseOptimizedDataFetchingOptions<T> {
     staleTime?: number; // tiempo antes de considerar los datos como stale
     onSuccess?: (data: T) => void;
     onError?: (error: Error) => void;
-    dependencies?: DependencyList;
+    /** Additional query params to merge into the request (optional) */
+    extraParams?: Record<string, string | number | boolean>;
 }
 
 interface UseOptimizedDataFetchingReturn<T> {
@@ -33,7 +34,7 @@ interface UseOptimizedDataFetchingReturn<T> {
     lastFetch: Date | null;
 }
 
-// Cache global para todos los hooks
+// Cache global para todos los hooks (heterogéneo: cada key almacena un tipo distinto)
 const globalCache = new Map<string, CacheEntry<unknown>>();
 
 export function useOptimizedDataFetching<T>({
@@ -45,7 +46,7 @@ export function useOptimizedDataFetching<T>({
     staleTime = 2 * 60 * 1000, // 2 minutos por defecto
     onSuccess,
     onError,
-    dependencies = []
+    extraParams
 }: UseOptimizedDataFetchingOptions<T>): UseOptimizedDataFetchingReturn<T> {
     const { user } = useAuth();
     const [data, setData] = useState<T | null>(null);
@@ -118,12 +119,10 @@ export function useOptimizedDataFetching<T>({
             setIsError(false);
             setError(null);
 
+            // organizationId is NOT passed as a query param — the backend resolves it via requireOrg middleware
             const response = await apiService.get(endpoint, {
                 signal: abortControllerRef.current.signal,
-                params: {
-                    organizationId: user.organizationId,
-                    ...dependencies
-                }
+                params: extraParams
             });
 
             if (response.success) {
@@ -164,7 +163,7 @@ export function useOptimizedDataFetching<T>({
             setIsLoading(false);
             abortControllerRef.current = null;
         }
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- cacheKey in dependencies
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- cacheKey in deps
     }, [
         enabled,
         user,
@@ -173,7 +172,7 @@ export function useOptimizedDataFetching<T>({
         setCachedData,
         onSuccess,
         onError,
-        dependencies
+        extraParams
     ]);
 
     // Función para refetch manual
@@ -238,7 +237,7 @@ export function useOptimizedDataFetching<T>({
 // Hook especializado para datos del dashboard
 export function useOptimizedDashboardData() {
     return useOptimizedDataFetching({
-        endpoint: '/api/kpis/summary',
+        endpoint: KPI_ENDPOINTS.SUMMARY,
         cacheKey: 'dashboard-data',
         cacheDuration: 2 * 60 * 1000, // 2 minutos
         staleTime: 1 * 60 * 1000, // 1 minuto
@@ -249,7 +248,7 @@ export function useOptimizedDashboardData() {
 // Hook especializado para datos de procesamiento
 export function useOptimizedProcessingData() {
     return useOptimizedDataFetching({
-        endpoint: '/api/processing/stats',
+        endpoint: KPI_ENDPOINTS.PROCESSING_STATS,
         cacheKey: 'processing-stats',
         cacheDuration: 1 * 60 * 1000, // 1 minuto
         staleTime: 30 * 1000, // 30 segundos
@@ -260,7 +259,7 @@ export function useOptimizedProcessingData() {
 // Hook especializado para datos de mapas
 export function useOptimizedMapData(mapType: 'heatmap' | 'speed' | 'geofences') {
     return useOptimizedDataFetching({
-        endpoint: `/api/maps/${mapType}`,
+        endpoint: KPI_ENDPOINTS.MAP_DATA(mapType),
         cacheKey: `map-data-${mapType}`,
         cacheDuration: 5 * 60 * 1000, // 5 minutos
         staleTime: 2 * 60 * 1000, // 2 minutos

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { KPI_ENDPOINTS, STABILITY_ENDPOINTS, TELEMETRY_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import type { FiltersApiQuery } from '../types/filters';
 import { logger } from '../utils/logger';
@@ -32,6 +33,7 @@ function buildFilteredQueryString(params: FiltersApiQuery): string {
     }
     return parts.length > 0 ? `?${parts.join('&')}` : '';
 }
+
 
 export const useFilteredData = <T = unknown>(options: UseFilteredDataOptions) => {
     const { endpoint, queryKey, enabled = true, refetchInterval, onError } = options;
@@ -104,7 +106,8 @@ export const useFilteredData = <T = unknown>(options: UseFilteredDataOptions) =>
             setError(errorMessage);
 
             if (onError) {
-                onError(queryResult.error);
+                const err = queryResult.error instanceof Error ? queryResult.error : new Error(String(queryResult.error));
+                onError(err);
             }
         }
         setIsLoading(queryResult.isLoading);
@@ -129,7 +132,7 @@ export const useFilteredData = <T = unknown>(options: UseFilteredDataOptions) =>
 // Hook específico para datos del dashboard
 export const useFilteredDashboardData = (enabled = true) => {
     return useFilteredData({
-        endpoint: '/api/kpis/summary',
+        endpoint: KPI_ENDPOINTS.SUMMARY,
         queryKey: 'dashboard-data',
         enabled,
         refetchInterval: enabled ? 60000 : undefined, // Refetch cada minuto solo si está habilitado
@@ -142,7 +145,7 @@ export const useFilteredDashboardData = (enabled = true) => {
 // Hook específico para datos de telemetría
 export const useFilteredTelemetryData = () => {
     return useFilteredData({
-        endpoint: '/telemetry/data',
+        endpoint: TELEMETRY_ENDPOINTS.DATA,
         queryKey: 'telemetry-data',
         refetchInterval: 30000, // Refetch cada 30 segundos
         onError: (error) => {
@@ -154,7 +157,7 @@ export const useFilteredTelemetryData = () => {
 // Hook específico para datos de estabilidad
 export const useFilteredStabilityData = () => {
     return useFilteredData({
-        endpoint: '/stability/sessions',
+        endpoint: STABILITY_ENDPOINTS.SESSIONS,
         queryKey: 'stability-data',
         refetchInterval: 60000, // Refetch cada minuto
         onError: (error) => {
@@ -166,7 +169,7 @@ export const useFilteredStabilityData = () => {
 // Hook específico para eventos
 export const useFilteredEventsData = () => {
     return useFilteredData({
-        endpoint: '/events',
+        endpoint: TELEMETRY_ENDPOINTS.EVENTS,
         queryKey: 'events-data',
         refetchInterval: 30000, // Refetch cada 30 segundos
         onError: (error) => {
@@ -178,7 +181,7 @@ export const useFilteredEventsData = () => {
 // Hook específico para KPIs
 export const useFilteredKPIData = () => {
     return useFilteredData({
-        endpoint: '/kpi/advanced',
+        endpoint: KPI_ENDPOINTS.ADVANCED,
         queryKey: 'kpi-data',
         refetchInterval: 120000, // Refetch cada 2 minutos
         onError: (error) => {

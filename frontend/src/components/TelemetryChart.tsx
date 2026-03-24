@@ -1,9 +1,7 @@
 import RestartAltIcon from '@mui/icons-material/RestartAlt';
 import Box from '@mui/material/Box';
 import IconButton from '@mui/material/IconButton';
-import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
-import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import { forwardRef, useCallback, useEffect, useMemo, useState } from 'react';
 import {
@@ -143,7 +141,7 @@ const TelemetryChart = forwardRef<unknown, TelemetryChartProps>(({
                         labelFormatter={(label) => `Tiempo: ${label}`}
                     />
                     <Legend />
-                    {series.map((s, idx) => (
+                    {series.map((s) => (
                         <Line
                             key={s.key}
                             yAxisId={s.yAxisId}

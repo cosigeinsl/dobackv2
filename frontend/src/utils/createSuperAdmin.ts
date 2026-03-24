@@ -1,5 +1,5 @@
+import { AUTH_ENDPOINTS } from '../config/api';
 import { logger } from '../utils/logger';
-import { API_CONFIG } from '@/config/api';
 
 
 export const createSuperAdmin = async () => {
@@ -10,7 +10,7 @@ export const createSuperAdmin = async () => {
         let response;
         try {
             // Hacer petición directa sin el wrapper de api para evitar autenticación
-            response = await fetch(`${API_CONFIG.BASE_URL}/api/auth/create-superadmin`, {
+            response = await fetch(AUTH_ENDPOINTS.CREATE_SUPER_ADMIN, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json'
@@ -28,9 +28,9 @@ export const createSuperAdmin = async () => {
         } catch (authError: unknown) {
             logger.info('Error con endpoint auth:', authError instanceof Error ? authError.message : String(authError));
 
-            // Intentar con el endpoint directo como fallback
+            // Intentar con el endpoint directo como fallback (legacy)
             try {
-                response = await fetch(`${API_CONFIG.BASE_URL}/create-superadmin`, {
+                response = await fetch(AUTH_ENDPOINTS.CREATE_SUPER_ADMIN_LEGACY, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json'
@@ -59,10 +59,12 @@ export const createSuperAdmin = async () => {
             }
 
             // Mostrar alerta con las credenciales
+            const email = response.data.credentials?.email ?? '(ver backend)';
+            const password = response.data.credentials?.password ?? '(ver backend)';
             alert(`✅ Usuario Super Admin creado exitosamente!
 
-📧 Email: ${response.data.credentials?.email || 'superadmin@dobacksoft.com'}
-🔑 Password: ${response.data.credentials?.password || 'superadmin123'}
+📧 Email: ${email}
+🔑 Password: ${password}
 
 Ahora puedes usar estas credenciales para iniciar sesión.`);
 
@@ -83,23 +85,20 @@ Ahora puedes usar estas credenciales para iniciar sesión.`);
 2. No haya problemas de CORS
 3. La base de datos esté funcionando correctamente
 
-📋 Query SQL manual:
-INSERT INTO "User" (id, email, name, password, "organizationId", "createdAt", "updatedAt", role, status) 
-VALUES (gen_random_uuid(), 'superadmin@dobacksoft.com', 'Super Administrador', '$2b$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2.uheWG/igi', NULL, NOW(), NOW(), 'ADMIN', 'ACTIVE') 
-ON CONFLICT (email) DO UPDATE SET password = EXCLUDED.password, "updatedAt" = NOW();
-
-Credenciales: superadmin@dobacksoft.com / superadmin123`);
+Consultá los logs del backend para más detalles.`);
         return null;
     }
 };
 
+// Augment global Window so we avoid (window as any)
+declare global {
+    interface Window {
+        createSuperAdmin: typeof createSuperAdmin;
+    }
+}
+
 // Exponer la función globalmente para poder usarla desde la consola del navegador
 if (typeof window !== 'undefined') {
     window.createSuperAdmin = createSuperAdmin;
-}
-
-declare global {
-    interface Window {
-        createSuperAdmin?: typeof createSuperAdmin;
-    }
+    // Funciones disponibles en consola: createSuperAdmin()
 }
