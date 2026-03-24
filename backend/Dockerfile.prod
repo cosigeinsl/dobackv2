@@ -82,7 +82,7 @@ COPY --from=builder /app/prisma ./prisma
 COPY --from=builder /app/backend/node_modules/.prisma ./node_modules/.prisma
 COPY --from=builder /app/backend/data ./data
 COPY --from=builder /app/backend/legacy-python ./legacy-python
-COPY --from=builder /app/backend/agrupar_sesiones.py ./agrupar_sesiones.py
+COPY --from=builder /app/backend/scripts/analysis/agrupar_sesiones.py ./agrupar_sesiones.py
 
 RUN mkdir -p uploads logs reports && chown -R nodejs:nodejs /app
 USER nodejs
