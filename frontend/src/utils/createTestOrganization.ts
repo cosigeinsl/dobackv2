@@ -1,6 +1,5 @@
-// @ts-nocheck
-import { API_CONFIG } from '@/config/api';
-import { logger } from './logger';
+import { AUTH_ENDPOINTS } from '../config/api';
+import { logger } from '../utils/logger';
 
 interface TestOrgUser {
     email: string;
@@ -43,7 +42,7 @@ export const createTestOrganization = async (): Promise<CreateTestOrgSuccessPayl
     try {
         logger.info('🏢 Creando organización de prueba...');
 
-        const response = await fetch(`${API_CONFIG.BASE_URL}/api/auth/create-test-organization`, {
+        const response = await fetch(AUTH_ENDPOINTS.CREATE_TEST_ORG, {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json'
@@ -89,8 +88,8 @@ ${data.vehicles.map((vehicle) => `🚙 ${vehicle.name} - ${vehicle.licensePlate}
         return null;
     } catch (error: unknown) {
         logger.error('❌ Error de conexión:', error);
-        const msg = error instanceof Error ? error.message : 'Error desconocido';
-        alert(`❌ Error de conexión: ${msg}
+        const errMessage = error instanceof Error ? error.message : String(error);
+        alert(`❌ Error de conexión: ${errMessage}
 
 💡 Asegúrate de que:
 1. El servidor backend esté corriendo en http://localhost:9998
@@ -100,9 +99,15 @@ ${data.vehicles.map((vehicle) => `🚙 ${vehicle.name} - ${vehicle.licensePlate}
     }
 };
 
+// Augment global Window so we avoid (window as any)
+declare global {
+    interface Window {
+        createTestOrganization: typeof createTestOrganization;
+    }
+}
+
 // Exponer la función globalmente para poder usarla desde la consola del navegador
 if (typeof window !== 'undefined') {
-    (window as Window & { createTestOrganization: typeof createTestOrganization }).createTestOrganization =
-        createTestOrganization;
+    window.createTestOrganization = createTestOrganization;
     // Funciones disponibles en consola: createTestOrganization()
 }

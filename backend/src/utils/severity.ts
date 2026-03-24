@@ -3,13 +3,14 @@
  * 
  * Centraliza toda la lógica de clasificación y normalización de severidades.
  * 
- * UMBRALES DE SEVERIDAD (FUENTE ÚNICA DE VERDAD):
+ * UMBRALES DE SEVERIDAD (FUENTE ÚNICA DE VERDAD - importado de config/thresholds.ts):
  *   - SI <= 0.20 → GRAVE
  *   - 0.20 < SI <= 0.35 → MODERADA
  *   - 0.35 < SI <= 0.50 → LEVE
  *   - SI > 0.50 → Sin evento (null)
  */
 
+import { SEVERITY_THRESHOLDS } from '../config/thresholds';
 import { createLogger } from './logger';
 
 const logger = createLogger('severity');
@@ -28,17 +29,11 @@ export enum Severity {
 }
 
 // ============================================================================
-// CONSTANTES DE SEVERIDAD
+// CONSTANTES DE SEVERIDAD (importadas de config/thresholds.ts)
 // ============================================================================
 
-export const SEVERITY_THRESHOLDS = {
-    /** SI menor o igual a este valor es GRAVE */
-    GRAVE_MAX: 0.20,
-    /** SI menor o igual a este valor (y mayor que GRAVE_MAX) es MODERADA */
-    MODERADA_MAX: 0.35,
-    /** SI menor o igual a este valor (y mayor que MODERADA_MAX) es LEVE */
-    LEVE_MAX: 0.50
-} as const;
+// RE-EXPORT from thresholds.ts for backwards compatibility
+export { SEVERITY_THRESHOLDS } from '../config/thresholds';
 
 /**
  * Configuración de severidades para UI
@@ -51,7 +46,7 @@ export const SEVERITY_CONFIG = {
     [Severity.LEVE]: {
         color: '#FCD34D',      // Amarillo
         bgColor: '#FEF3C7',
-        threshold: SEVERITY_THRESHOLDS.LEVE_MAX,
+        threshold: SEVERITY_THRESHOLDS.LEVE.max,
         label: 'Leve',
         priority: 1,
         icon: '🟡'
@@ -59,7 +54,7 @@ export const SEVERITY_CONFIG = {
     [Severity.MODERADA]: {
         color: '#FB923C',      // Naranja
         bgColor: '#FED7AA',
-        threshold: SEVERITY_THRESHOLDS.MODERADA_MAX,
+        threshold: SEVERITY_THRESHOLDS.MODERADA.max,
         label: 'Moderada',
         priority: 2,
         icon: '🟠'
@@ -67,7 +62,7 @@ export const SEVERITY_CONFIG = {
     [Severity.GRAVE]: {
         color: '#EF4444',      // Rojo
         bgColor: '#FEE2E2',
-        threshold: SEVERITY_THRESHOLDS.GRAVE_MAX,
+        threshold: SEVERITY_THRESHOLDS.GRAVE.max,
         label: 'Grave',
         priority: 3,
         icon: '🔴'
@@ -128,11 +123,11 @@ export function classifySeverityFromSI(
 ): NormalizedSeverity | null {
     // ✅ FASE 0: Si hay SI válido (incluyendo 0), usarlo como fuente de verdad
     if (si !== null && si !== undefined && !isNaN(si) && si >= 0) {
-        if (si <= SEVERITY_THRESHOLDS.GRAVE_MAX) {
+        if (si <= SEVERITY_THRESHOLDS.GRAVE.max) {
             return 'GRAVE';
-        } else if (si <= SEVERITY_THRESHOLDS.MODERADA_MAX) {
+        } else if (si <= SEVERITY_THRESHOLDS.MODERADA.max) {
             return 'MODERADA';
-        } else if (si <= SEVERITY_THRESHOLDS.LEVE_MAX) {
+        } else if (si <= SEVERITY_THRESHOLDS.LEVE.max) {
             return 'LEVE';
         } else {
             // SI >= 0.50: NORMAL, no guardar evento
@@ -200,8 +195,8 @@ export function getSeverityClassificationSQL(
                  AND ${siColumn} > 0 
                  AND ${siColumn} <= 1 THEN
                 CASE
-                    WHEN ${siColumn} <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
-                    WHEN ${siColumn} <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
+                    WHEN ${siColumn} <= ${SEVERITY_THRESHOLDS.GRAVE.max} THEN 'grave'
+                    WHEN ${siColumn} <= ${SEVERITY_THRESHOLDS.MODERADA.max} THEN 'moderada'
                     ELSE 'leve'
                 END
             -- SI almacenado como porcentaje (0-100)
@@ -209,8 +204,8 @@ export function getSeverityClassificationSQL(
                  AND ${siColumn} > 1 
                  AND ${siColumn} <= 120 THEN
                 CASE
-                    WHEN ${siColumn} / 100 <= ${SEVERITY_THRESHOLDS.GRAVE_MAX} THEN 'grave'
-                    WHEN ${siColumn} / 100 <= ${SEVERITY_THRESHOLDS.MODERADA_MAX} THEN 'moderada'
+                    WHEN ${siColumn} / 100 <= ${SEVERITY_THRESHOLDS.GRAVE.max} THEN 'grave'
+                    WHEN ${siColumn} / 100 <= ${SEVERITY_THRESHOLDS.MODERADA.max} THEN 'moderada'
                     ELSE 'leve'
                 END
             -- Fallback: usar severity string
@@ -230,10 +225,10 @@ export function getSeverityClassificationSQL(
  * Devuelve null si SI > 0.50 (no se genera evento)
  */
 export function clasificarSeveridadPorSI(si: number): Severity | null {
-    if (si > SEVERITY_THRESHOLDS.LEVE_MAX) return null; // Sin evento
-    if (si <= SEVERITY_THRESHOLDS.GRAVE_MAX) return Severity.GRAVE;
-    if (si <= SEVERITY_THRESHOLDS.MODERADA_MAX) return Severity.MODERADA;
-    if (si <= SEVERITY_THRESHOLDS.LEVE_MAX) return Severity.LEVE;
+    if (si > SEVERITY_THRESHOLDS.LEVE.max) return null; // Sin evento
+    if (si <= SEVERITY_THRESHOLDS.GRAVE.max) return Severity.GRAVE;
+    if (si <= SEVERITY_THRESHOLDS.MODERADA.max) return Severity.MODERADA;
+    if (si <= SEVERITY_THRESHOLDS.LEVE.max) return Severity.LEVE;
     return null;
 }
 

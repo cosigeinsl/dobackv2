@@ -1,3 +1,4 @@
+import { MAP_CONFIG } from '../config/api';
 import { logger } from '../utils/logger';
 
 /**
@@ -5,10 +6,10 @@ import { logger } from '../utils/logger';
  * Servicio completo para mapas, geocodificación, routing y geofences con TomTom
  */
 
-// Configuración de TomTom
+// Alias local — usa MAP_CONFIG.TOMTOM_KEY centralizado en api.ts
 const TOMTOM_CONFIG = {
-    apiKey: import.meta.env.VITE_TOMTOM_API_KEY || '',
-    baseUrl: 'https://api.tomtom.com',
+    apiKey: MAP_CONFIG.TOMTOM_KEY,
+    baseUrl: 'https://api.tomtom.com', // URL pública estable del SDK externo
     version: '1',
     mapStyles: {
         basic: 'basic/main',
@@ -70,6 +71,24 @@ interface TomTomGeocodeResult {
         topLeftPoint: TomTomLocation;
         btmRightPoint: TomTomLocation;
     };
+}
+
+interface TomTomPOIResult {
+    id: string;
+    type: string;
+    score: number;
+    poi?: {
+        name: string;
+        phone?: string;
+        categories?: string[];
+    };
+    address?: {
+        freeformAddress: string;
+        municipality?: string;
+        postalCode?: string;
+    };
+    position: TomTomLocation;
+    dist?: number;
 }
 
 interface TomTomTrafficIncident {
@@ -247,7 +266,7 @@ class TomTomService {
         query: string,
         radius = 1000,
         limit = 10
-    ): Promise<any[]> {
+    ): Promise<TomTomPOIResult[]> {
         try {
             const response = await fetch(
                 `${this.baseUrl}/search/${TOMTOM_CONFIG.version}/poiSearch/${query}.json?key=${this.apiKey}&lat=${lat}&lon=${lng}&radius=${radius}&limit=${limit}&language=es-ES`
@@ -273,9 +292,9 @@ class TomTomService {
         lng: number,
         radius = 5000
     ): Promise<{
-        hospitals: any[];
-        fireStations: any[];
-        policeStations: any[];
+        hospitals: TomTomPOIResult[];
+        fireStations: TomTomPOIResult[];
+        policeStations: TomTomPOIResult[];
     }> {
         try {
             const [hospitals, fireStations, policeStations] = await Promise.all([

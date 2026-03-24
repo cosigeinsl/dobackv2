@@ -2,6 +2,7 @@
  * Cálculos de estabilidad basados en DobackSoft V1
  * Implementación TypeScript de los algoritmos originales de cálculo
  */
+import { logger } from './logger';
 
 import { ALARM_THRESHOLDS, DANGER_WEIGHTS, GRAVITY } from '../config/stabilityConfig';
 import { Alarm, DangerInfo, StabilityMetrics, TelemetryData, TrendInfo } from '../types';
@@ -343,7 +344,7 @@ export function checkAlarms(
 
     return alarms;
   } catch (error) {
-    console.error('Error al verificar alarmas:', error);
+    logger.error('Error al verificar alarmas:', error);
 
     alarms.push({
       id: `system-${telemetryData.timestamp}`,
@@ -453,7 +454,7 @@ export function calculateDangerInfo(
       timestamp: telemetryData.timestamp
     };
   } catch (error) {
-    console.error('Error al calcular información de peligrosidad:', error);
+    logger.error('Error al calcular información de peligrosidad:', error);
 
     // Valor por defecto en caso de error
     return {

@@ -1,10 +1,41 @@
 // Servidor Express minimalista enfocado en autenticación y CORS
+// SOLO para uso en desarrollo local — NO ejecutar en producción
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
+
 const { logger } = require('./scripts/utils/logger');
+
+if (process.env.NODE_ENV === 'production') {
+    logger.error('FATAL: minimal-server.js no debe ejecutarse en producción.');
+    process.exit(1);
+}
 const express = require('express');
 const cors = require('cors');
 
+// Rate limiting básico para endpoints de autenticación (dev)
+const loginAttempts = new Map();
+const RATE_LIMIT_MAX = 10;
+const RATE_LIMIT_WINDOW_MS = 60_000;
+
+function authRateLimit(req, res, next) {
+    const ip = req.ip || req.socket.remoteAddress;
+    const now = Date.now();
+    const entry = loginAttempts.get(ip) || { count: 0, windowStart: now };
+    if (now - entry.windowStart > RATE_LIMIT_WINDOW_MS) {
+        entry.count = 0;
+        entry.windowStart = now;
+    }
+    entry.count += 1;
+    loginAttempts.set(ip, entry);
+    if (entry.count > RATE_LIMIT_MAX) {
+        return res.status(429).json({ success: false, message: 'Demasiados intentos. Esperá un minuto.' });
+    }
+    return next();
+}
+
 const app = express();
 const PORT = process.env.PORT || 9998;
+const DEV_ADMIN_EMAIL = process.env.DEV_ADMIN_EMAIL || '';
+const DEV_ADMIN_PASSWORD = process.env.DEV_ADMIN_PASSWORD || '';
 
 // Configuración CORS para desarrollo - acepta cualquier origen
 app.use(cors({
@@ -45,16 +76,20 @@ app.get('/health', (req, res) => {
     });
 });
 
+const jwt = require('jsonwebtoken');
+const JWT_SECRET = process.env.JWT_SECRET || '';
+
 // Ruta de endpoint directo de login
-app.post('/direct-login', (req, res) => {
+app.post('/direct-login', authRateLimit, (req, res) => {
     const { email, password } = req.body;
 
     logger.info(`Intento de login directo con: ${email}`);
 
-    // Verificar credenciales hardcodeadas para pruebas
-    if (email === 'admin@cosigein.com' && password === 'Cosigein25!') {
-        // Generar un token simple para pruebas (en producción usar JWT)
-        const token = 'test-token-' + Date.now();
+    // Verificar credenciales configuradas en .env
+    if (DEV_ADMIN_PASSWORD && email === DEV_ADMIN_EMAIL && password === DEV_ADMIN_PASSWORD) {
+        const token = JWT_SECRET
+            ? jwt.sign({ id: 'dev-admin', email: DEV_ADMIN_EMAIL, role: 'ADMIN' }, JWT_SECRET, { expiresIn: '1h' })
+            : 'dev-token-no-secret-configured';
 
         logger.info(`Login exitoso para: ${email}`);
 
@@ -64,7 +99,7 @@ app.post('/direct-login', (req, res) => {
                 token,
                 user: {
                     id: 1,
-                    email: 'admin@cosigein.com',
+                    email: DEV_ADMIN_EMAIL,
                     name: 'Administrador',
                     role: 'ADMIN'
                 }
@@ -80,15 +115,16 @@ app.post('/direct-login', (req, res) => {
 });
 
 // Ruta API de login tradicional
-app.post('/api/auth/login', (req, res) => {
+app.post('/api/auth/login', authRateLimit, (req, res) => {
     const { email, password } = req.body;
 
     logger.info(`Intento de login API tradicional con: ${email}`);
 
-    // Verificar credenciales hardcodeadas para pruebas
-    if (email === 'admin@cosigein.com' && password === 'Cosigein25!') {
-        // Generar un token simple para pruebas (en producción usar JWT)
-        const token = 'test-token-' + Date.now();
+    // Verificar credenciales configuradas en .env
+    if (DEV_ADMIN_PASSWORD && email === DEV_ADMIN_EMAIL && password === DEV_ADMIN_PASSWORD) {
+        const token = JWT_SECRET
+            ? jwt.sign({ id: 'dev-admin', email: DEV_ADMIN_EMAIL, role: 'ADMIN' }, JWT_SECRET, { expiresIn: '1h' })
+            : 'dev-token-no-secret-configured';
 
         logger.info(`Login exitoso para: ${email}`);
 
@@ -98,7 +134,7 @@ app.post('/api/auth/login', (req, res) => {
                 token,
                 user: {
                     id: 1,
-                    email: 'admin@cosigein.com',
+                    email: DEV_ADMIN_EMAIL,
                     name: 'Administrador',
                     role: 'ADMIN'
                 }
@@ -134,11 +170,7 @@ app.get('/', (req, res) => {
                     <li><b>/direct-login</b> - Endpoint directo para login (POST)</li>
                     <li><b>/api/auth/login</b> - Endpoint de API tradicional para login (POST)</li>
                 </ul>
-                <p>Credenciales de prueba:</p>
-                <ul>
-                    <li>Email: admin@cosigein.com</li>
-                    <li>Password: Cosigein25!</li>
-                </ul>
+                <p>Credenciales de prueba: configurar DEV_ADMIN_EMAIL y DEV_ADMIN_PASSWORD en .env</p>
             </body>
         </html>
     `);
@@ -153,7 +185,5 @@ app.listen(PORT, () => {
     logger.info("Configuración CORS:");
     logger.info("- Origen permitido: * (todos los orígenes)");
     logger.info("- Credenciales permitidas: false");
-    logger.info("\nCredenciales de prueba:");
-    logger.info("- Email: admin@cosigein.com");
-    logger.info("- Contraseña: Cosigein25!");
+    logger.info("\nCredenciales de prueba: DEV_ADMIN_EMAIL / DEV_ADMIN_PASSWORD (desde .env)");
 }); 

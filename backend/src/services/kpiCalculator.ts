@@ -30,19 +30,24 @@ import { calcularTiemposPorClave } from './keyCalculator';
 import { kpiCacheService } from './KPICacheService';
 import { speedAnalyzer } from './speedAnalyzer';
 
+// Importar configs centralizadas
+import { haversineDistance } from '../utils/geo';
+import { MADRID_BOUNDS } from '../config/geoBounds';
+import { SAMPLE_INTERVALS, GPS_SPEEDS, GPS_QUALITY } from '../config/thresholds';
+
 const logger = createLogger('KPICalculator');
 
 // ============================================================================
-// CONSTANTES
+// CONSTANTES (Legacy - mantener para compatibilidad, usar configs en su lugar)
 // ============================================================================
 
 const CONSTANTS = {
-    ROTATIVO_SAMPLE_INTERVAL: 15, // segundos
-    GPS_SAMPLE_INTERVAL: 5, // segundos aproximado
-    EARTH_RADIUS_METERS: 6371000,
-    MAX_JUMP_METERS: 100, // Máximo salto GPS válido en 5 segundos
-    MIN_GPS_SATELLITES: 4,
-    GPS_INTERPOLATION_THRESHOLD: 30 // segundos
+    ROTATIVO_SAMPLE_INTERVAL: SAMPLE_INTERVALS.ROTATIVO,
+    GPS_SAMPLE_INTERVAL: SAMPLE_INTERVALS.GPS,
+    EARTH_RADIUS_METERS: 6371000, // Legacy
+    MAX_JUMP_METERS: GPS_SPEEDS.MAX_JUMP_METERS,
+    MIN_GPS_SATELLITES: GPS_QUALITY.MIN_SATELLITES,
+    GPS_INTERPOLATION_THRESHOLD: 30 // Legacy - NO en configs
 };
 
 // ============================================================================
@@ -50,9 +55,9 @@ const CONSTANTS = {
 // ============================================================================
 
 /**
- * Calcular distancia entre dos puntos GPS (Haversine)
+ * @deprecated Usar haversineDistance de src/utils/geo.ts
  */
-export function haversineDistance(
+export function haversineDistanceLegacy(
     lat1: number,
     lon1: number,
     lat2: number,
@@ -146,6 +151,7 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
 
     // ✅ CORRECCIÓN CRÍTICA: Rechazar GPS fuera de Madrid
     // Solo aceptar GPS dentro de Madrid y alrededores (Comunidad de Madrid)
+    // Usar MADRID_BOUNDS desde config centralizada
     const gpsValidos = gpsData.filter(g => {
         const lat = Number(g.latitude);
         const lon = Number(g.longitude);
@@ -156,10 +162,9 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
             return false;
         }
 
-        // ✅ SOLO GPS dentro de Madrid: Límites de Comunidad de Madrid
-        // Latitud: 40.15° a 40.80° N
-        // Longitud: -4.10° a -3.30° W
-        const dentroMadrid = lat >= 40.15 && lat <= 40.80 && lon >= -4.10 && lon <= -3.30;
+        // ✅ SOLO GPS dentro de Madrid: Usar MADRID_BOUNDS desde config
+        const dentroMadrid = lat >= MADRID_BOUNDS.minLat && lat <= MADRID_BOUNDS.maxLat && 
+                            lon >= MADRID_BOUNDS.minLon && lon <= MADRID_BOUNDS.maxLon;
         if (!dentroMadrid) {
             // Rechazar GPS fuera de Madrid
             return false;
@@ -167,20 +172,21 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
 
         // GPS dentro de Madrid: Requerir satélites >= 4 o sin info
         const satelites = g.satellites || 0;
-        return satelites >= CONSTANTS.MIN_GPS_SATELLITES || satelites === 0;
+        return satelites >= GPS_QUALITY.MIN_SATELLITES || satelites === 0;
     });
     const gpsInvalidos = gpsData.length - gpsValidos.length;
 
     // Calcular calidad GPS y alertar si es baja
+    // Usar thresholds desde config centralizada
     const porcentajeCobertura = gpsData.length > 0 ? (gpsValidos.length / gpsData.length) * 100 : 0;
     let gpsQualityAlert: string | undefined;
 
-    if (porcentajeCobertura < 30) {
+    if (porcentajeCobertura < GPS_QUALITY.CRITICAL_COVERAGE_PERCENT) {
         gpsQualityAlert = 'GPS_CRITICO';
-        logger.error(`🚨 GPS CRÍTICO: ${porcentajeCobertura.toFixed(1)}% válido`);
-    } else if (porcentajeCobertura < 50) {
+        logger.error(`🚨 GPS CRÍTICO: ${porcentajeCobertura.toFixed(1)}% válido (< ${GPS_QUALITY.CRITICAL_COVERAGE_PERCENT}%)`);
+    } else if (porcentajeCobertura < GPS_QUALITY.MIN_COVERAGE_PERCENT) {
         gpsQualityAlert = 'GPS_BAJO';
-        logger.warn(`⚠️ GPS BAJO: ${porcentajeCobertura.toFixed(1)}% válido`);
+        logger.warn(`⚠️ GPS BAJO: ${porcentajeCobertura.toFixed(1)}% válido (< ${GPS_QUALITY.MIN_COVERAGE_PERCENT}%)`);
     }
 
     // ✅ CORRECCIÓN CRÍTICA: Eliminar duplicados GPS antes de calcular
@@ -225,9 +231,10 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
         // Calcular gap temporal
         const gapSegundos = (actual.timestamp.getTime() - anterior.timestamp.getTime()) / 1000;
 
-        // ✅ CORRECCIÓN CRÍTICA: Filtrar saltos imposibles (distancia >100m Y velocidad >200 km/h)
+        // ✅ CORRECCIÓN CRÍTICA: Filtrar saltos imposibles
+        // Usar GPS_SPEEDS desde config centralizada
         const velocidadKmh = gapSegundos > 0 ? (distancia / 1000) / (gapSegundos / 3600) : Infinity;
-        const esSaltoImposible = distancia > CONSTANTS.MAX_JUMP_METERS && velocidadKmh > 200;
+        const esSaltoImposible = distancia > GPS_SPEEDS.MAX_JUMP_METERS && velocidadKmh > GPS_SPEEDS.MAX_VALID;
 
         if (esSaltoImposible) {
             saltosFiltrados++;
@@ -235,17 +242,17 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
             continue;
         }
 
-        // Filtrar saltos razonables (>100m pero velocidad razonable)
-        if (distancia < CONSTANTS.MAX_JUMP_METERS) {
+        // Filtrar saltos razonables
+        if (distancia < GPS_SPEEDS.MAX_JUMP_METERS) {
             kmConGPS += distancia / 1000;
 
             // Actualizar velocidad promedio solo con velocidades razonables
-            if (actual.speed > 0 && actual.speed <= 200) {
+            if (actual.speed > 0 && actual.speed <= GPS_SPEEDS.MAX_VALID) {
                 velocidadPromedio = velocidadPromedio === 0
                     ? actual.speed
                     : (velocidadPromedio + actual.speed) / 2;
             }
-        } else if (gapSegundos > CONSTANTS.GPS_INTERPOLATION_THRESHOLD && velocidadPromedio > 0 && velocidadPromedio <= 200) {
+        } else if (gapSegundos > CONSTANTS.GPS_INTERPOLATION_THRESHOLD && velocidadPromedio > 0 && velocidadPromedio <= GPS_SPEEDS.MAX_VALID) {
             // Gap largo - interpolar solo si velocidad promedio es razonable
             const kmInterpolados = velocidadPromedio * (gapSegundos / 3600);
             // Limitar interpolación a máximo 5 km por gap
@@ -254,7 +261,7 @@ export async function calcularKilometrosRecorridos(sessionIds: string[]): Promis
     }
 
     if (saltosFiltrados > 0) {
-        logger.warn(`⚠️ Filtrados ${saltosFiltrados} saltos GPS imposibles (>100m y >200 km/h)`);
+        logger.warn(`⚠️ Filtrados ${saltosFiltrados} saltos GPS imposibles (>{GPS_SPEEDS.MAX_JUMP_METERS}m y >{GPS_SPEEDS.MAX_VALID} km/h)`);
     }
 
     const kmTotal = kmConGPS + kmEstimados;

@@ -194,3 +194,6 @@ deploy/version.env
 !.testsprite/config.example.json
 # Salida efímera de TestSprite MCP (reportes, code_summary, resultados)
 testsprite_tests/tmp/
+
+# Agent Teams Lite (skill registry, state, artifacts)
+.atl/

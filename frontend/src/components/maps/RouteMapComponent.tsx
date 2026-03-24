@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
     ArrowsPointingInIcon,
     ArrowsPointingOutIcon
@@ -15,10 +14,8 @@ import {
     Polyline,
     Popup,
     TileLayer,
-    useMap
 } from 'react-leaflet';
 import MarkerClusterGroup from 'react-leaflet-cluster';
-import { getSpeedSeverityColor, getStabilitySeverityColor } from '../../constants/severityColors';
 import { logger } from '../../utils/logger';
 import { filterPointsInMadridLatLng, isPointInMadrid } from '../../utils/mapHelpers';
 import ClusterPopup from '../ClusterPopup';

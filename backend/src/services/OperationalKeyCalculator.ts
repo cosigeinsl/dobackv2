@@ -16,7 +16,7 @@
 
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
-import { haversineDistance } from './parsers/gpsUtils';
+import { haversineDistance } from '../utils/geo';
 
 type OperationalKey = 0 | 1 | 2 | 3 | 5;
 

@@ -1,60 +1,45 @@
 /**
  * 📍 UTILIDADES GPS
  * 
- * Funciones para validación y cálculos GPS
+ * Funciones para validación y cálculos GPS.
  * 
- * @version 1.0
+ * NOTA: Las funciones principales están ahora centralizadas en:
+ * - src/utils/geo.ts (Haversine, calculateDistance)
+ * - src/config/geoBounds.ts (validaciones de coordenadas)
+ * 
+ * Este archivo mantiene las funciones legacy para compatibilidad.
+ * Migrar a las nuevas funciones cuando sea posible.
+ * 
+ * @version 1.1 (legacy)
  * @date 2025-10-11
  */
 
-const EARTH_RADIUS_KM = 6371;
+import { 
+    haversineDistance as geoHaversineDistance,
+    isValidCoordinate as geoIsValidCoordinate,
+    isInSpain as geoIsInSpain 
+} from '../../utils/geo';
+
+// ============================================================================
+// LEGACY FUNCTIONS - Usar src/utils/geo.ts en su lugar
+// ============================================================================
 
 /**
- * Calcula la distancia entre dos puntos GPS usando la fórmula de Haversine
- * 
- * @param lat1 Latitud del primer punto (grados)
- * @param lon1 Longitud del primer punto (grados)
- * @param lat2 Latitud del segundo punto (grados)
- * @param lon2 Longitud del segundo punto (grados)
- * @returns Distancia en metros
+ * @deprecated Usar haversineDistance de src/utils/geo.ts
  */
-export function haversineDistance(
-    lat1: number,
-    lon1: number,
-    lat2: number,
-    lon2: number
-): number {
-    const dLat = toRadians(lat2 - lat1);
-    const dLon = toRadians(lon2 - lon1);
-
-    const a =
-        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRadians(lat1)) * Math.cos(toRadians(lat2)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-
-    return EARTH_RADIUS_KM * c * 1000; // Convertir a metros
-}
+export const haversineDistance = geoHaversineDistance;
 
 /**
- * Convierte grados a radianes
- */
-function toRadians(degrees: number): number {
-    return degrees * (Math.PI / 180);
-}
-
-/**
- * Valida si las coordenadas están dentro de rangos válidos
+ * @deprecated Usar isValidCoordinate de src/config/geoBounds.ts
  */
 export function isValidCoordinate(lat: number, lon: number): boolean {
-    return lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+    return geoIsValidCoordinate(lat, lon);
 }
 
 /**
- * Valida si las coordenadas están dentro de España
+ * @deprecated Usar isInSpain de src/config/geoBounds.ts
  */
 export function isInSpain(lat: number, lon: number): boolean {
-    return lat >= 36 && lat <= 44 && lon >= -10 && lon <= 5;
+    return geoIsInSpain(lat, lon);
 }
 

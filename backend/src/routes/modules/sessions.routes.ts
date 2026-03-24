@@ -18,6 +18,7 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
+import { haversineDistance as geoHaversineDistance } from '../../utils/geo';
 import { requireFormacionCompleta } from '../../middleware/requireFormacionCompleta';
 import { unifiedCacheMiddleware } from '../../middleware/optimization';
 import { TelemetryV2Controller } from '../../controllers/TelemetryV2Controller';
@@ -25,6 +26,7 @@ import { CacheService } from '../../services/CacheService';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { parseDateRangeForFilter } from '../../utils/dateFormatters';
+import { isValidCoordinate } from '../../config/geoBounds';
 
 const router = Router();
 const telemetryV2Controller = new TelemetryV2Controller();
@@ -43,25 +45,43 @@ function formatDuration(totalSeconds: number): string {
     return parts.join(' ');
 }
 
+/**
+ * @deprecated Usar haversineDistance de src/utils/geo.ts
+ */
 function haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const R = 6371000;
-    const dLat = (lat2 - lat1) * Math.PI / 180;
-    const dLon = (lon2 - lon1) * Math.PI / 180;
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
+    return geoHaversineDistance(lat1, lon1, lat2, lon2);
 }
 
-function clusterEventsSpatialTemporal(events: any[], radiusMeters: number, timeWindowSeconds: number): any[] {
+interface ClusterEvent {
+    id: string;
+    lat: number;
+    lng: number;
+    timestamp: Date;
+    severity: string;
+    [key: string]: unknown;
+}
+
+interface SpatialCluster {
+    id: string;
+    events: ClusterEvent[];
+    lat: number;
+    lng: number;
+    severity_counts: { grave: number; moderada: number; leve: number };
+    timeSpan: { start: number | null; end: number | null };
+    frequency?: number;
+    dominantSeverity?: string;
+    location?: string;
+    durationSeconds?: number;
+}
+
+function clusterEventsSpatialTemporal(events: ClusterEvent[], radiusMeters: number, timeWindowSeconds: number): SpatialCluster[] {
     if (events.length === 0) return [];
-    const clusters: any[] = [];
+    const clusters: SpatialCluster[] = [];
     const visited = new Set<string>();
 
     for (let i = 0; i < events.length; i++) {
         if (visited.has(events[i].id)) continue;
-        const cluster: any = { id: `cluster_${clusters.length + 1}`, events: [], lat: 0, lng: 0, severity_counts: { grave: 0, moderada: 0, leve: 0 }, timeSpan: { start: null, end: null } };
+        const cluster: SpatialCluster = { id: `cluster_${clusters.length + 1}`, events: [], lat: 0, lng: 0, severity_counts: { grave: 0, moderada: 0, leve: 0 }, timeSpan: { start: null, end: null } };
         const stack = [i];
         visited.add(events[i].id);
 
@@ -90,8 +110,8 @@ function clusterEventsSpatialTemporal(events: any[], radiusMeters: number, timeW
         }
 
         if (cluster.events.length > 0) {
-            const sumLat = cluster.events.reduce((sum: number, e: any) => sum + e.lat, 0);
-            const sumLng = cluster.events.reduce((sum: number, e: any) => sum + e.lng, 0);
+            const sumLat = cluster.events.reduce((sum: number, e: Record<string, unknown>) => sum + Number(e.lat), 0);
+            const sumLng = cluster.events.reduce((sum: number, e: Record<string, unknown>) => sum + Number(e.lng), 0);
             cluster.lat = sumLat / cluster.events.length;
             cluster.lng = sumLng / cluster.events.length;
             cluster.frequency = cluster.events.length;
@@ -112,7 +132,7 @@ router.get('/', authenticate, requireOrg, unifiedCacheMiddleware, telemetryV2Con
 
 router.get('/ranking', authenticate, requireOrg, async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             logger.error('orgId requerido en /sessions/ranking');
             return res.status(400).json({ success: false, error: 'Organization ID requerido' });
@@ -126,13 +146,13 @@ router.get('/ranking', authenticate, requireOrg, async (req, res) => {
         const sessionIdsParam = req.query.sessionIds as string | undefined;
         const requestedSessionIds = sessionIdsParam ? sessionIdsParam.split(',').filter(Boolean) : undefined;
 
-        const whereClause: any = { organizationId: orgId };
+        const whereClause: Record<string, unknown> = { organizationId: orgId };
         if (requestedSessionIds?.length) whereClause.id = { in: requestedSessionIds };
         if (vehicleIds?.length) whereClause.vehicleId = { in: vehicleIds };
 
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
-        if (dateFrom) { whereClause.startTime = whereClause.startTime || {}; whereClause.startTime.gte = dateFrom; }
-        if (dateToExclusive) { whereClause.startTime = whereClause.startTime || {}; whereClause.startTime.lt = dateToExclusive; }
+        if (dateFrom) { whereClause.startTime = (whereClause.startTime as Record<string, unknown>) || {}; (whereClause.startTime as Record<string, unknown>).gte = dateFrom; }
+        if (dateToExclusive) { whereClause.startTime = (whereClause.startTime as Record<string, unknown>) || {}; (whereClause.startTime as Record<string, unknown>).lt = dateToExclusive; }
 
         const takeSessions = requestedSessionIds?.length ? undefined : Math.min(parseInt(req.query.limit as string) || 10000, 10000);
 
@@ -154,7 +174,7 @@ router.get('/ranking', authenticate, requireOrg, async (req, res) => {
             orderBy: { timestamp: 'asc' }
         });
 
-        const eventsWhere: any = { session_id: { in: sessionIds } };
+        const eventsWhere: Record<string, unknown> = { session_id: { in: sessionIds } };
         if (!requestedSessionIds?.length && dateFrom && dateToExclusive) eventsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
         const allEvents = await prisma.stability_events.findMany({
             where: eventsWhere,
@@ -218,15 +238,15 @@ router.get('/ranking', authenticate, requireOrg, async (req, res) => {
         }));
 
         res.json({ success: true, data: { ranking, total: sortedSessions.length, metric, filters: { metric, limit, vehicleIds: vehicleIds || [], startDate: startDate || null, endDate: endDate || null } } });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo ranking de sesiones:', error);
-        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error.message });
+        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error instanceof Error ? error.message : String(error) });
     }
 });
 
 router.get('/summary-by-session', authenticate, requireOrg, unifiedCacheMiddleware, async (req, res) => {
     try {
-        const orgId = (req as any).user?.organizationId || (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) return res.status(400).json({ success: false, error: 'Organization ID requerido' });
 
         const vehicleIds = req.query.vehicleIds ? (req.query.vehicleIds as string).split(',').filter(Boolean) : undefined;
@@ -236,11 +256,11 @@ router.get('/summary-by-session', authenticate, requireOrg, unifiedCacheMiddlewa
         const requestedSessionIds = sessionIdsParam ? sessionIdsParam.split(',').filter(Boolean) : undefined;
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
 
-        const whereClause: any = { organizationId: orgId };
+        const whereClause: Record<string, unknown> = { organizationId: orgId };
         if (requestedSessionIds?.length) whereClause.id = { in: requestedSessionIds };
         if (vehicleIds?.length) whereClause.vehicleId = { in: vehicleIds };
-        if (dateFrom) { whereClause.startTime = whereClause.startTime || {}; whereClause.startTime.gte = dateFrom; }
-        if (dateToExclusive) { whereClause.startTime = whereClause.startTime || {}; whereClause.startTime.lt = dateToExclusive; }
+        if (dateFrom) { whereClause.startTime = (whereClause.startTime as Record<string, unknown>) || {}; (whereClause.startTime as Record<string, unknown>).gte = dateFrom; }
+        if (dateToExclusive) { whereClause.startTime = (whereClause.startTime as Record<string, unknown>) || {}; (whereClause.startTime as Record<string, unknown>).lt = dateToExclusive; }
 
         const sessions = await prisma.session.findMany({
             where: whereClause,
@@ -252,12 +272,12 @@ router.get('/summary-by-session', authenticate, requireOrg, unifiedCacheMiddlewa
         if (sessions.length === 0) return res.json({ success: true, data: { bySession: [] } });
 
         const sessionIds = sessions.map(s => s.id);
-        const eventsWhere: any = { session_id: { in: sessionIds } };
+        const eventsWhere: Record<string, unknown> = { session_id: { in: sessionIds } };
         if (!requestedSessionIds?.length && dateFrom && dateToExclusive) eventsWhere.timestamp = { gte: dateFrom, lt: dateToExclusive };
-        const speedViolationWhere: any = { organizationId: orgId };
+        const speedViolationWhere: Record<string, unknown> = { organizationId: orgId };
         if (vehicleIds?.length) speedViolationWhere.vehicleId = { in: vehicleIds };
-        if (dateFrom) { speedViolationWhere.timestamp = speedViolationWhere.timestamp || {}; speedViolationWhere.timestamp.gte = dateFrom; }
-        if (dateToExclusive) { speedViolationWhere.timestamp = speedViolationWhere.timestamp || {}; speedViolationWhere.timestamp.lt = dateToExclusive; }
+        if (dateFrom) { speedViolationWhere.timestamp = (speedViolationWhere.timestamp as Record<string, unknown>) || {}; (speedViolationWhere.timestamp as Record<string, unknown>).gte = dateFrom; }
+        if (dateToExclusive) { speedViolationWhere.timestamp = (speedViolationWhere.timestamp as Record<string, unknown>) || {}; (speedViolationWhere.timestamp as Record<string, unknown>).lt = dateToExclusive; }
 
         const [allEvents, speedViolations] = await Promise.all([
             prisma.stability_events.findMany({ where: eventsWhere, select: { session_id: true, type: true, details: true, severity: true } }),
@@ -297,16 +317,16 @@ router.get('/summary-by-session', authenticate, requireOrg, unifiedCacheMiddlewa
         });
 
         res.json({ success: true, data: { bySession } });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en /sessions/summary-by-session:', error);
-        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error.message });
+        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error instanceof Error ? error.message : String(error) });
     }
 });
 
 router.get('/timeline', authenticate, requireOrg, async (req, res) => {
     try {
         const { sessionIds, minSeverity = 'all' } = req.query;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
 
         if (!sessionIds || typeof sessionIds !== 'string') {
             return res.status(400).json({ success: false, error: 'sessionIds es requerido (separados por comas)' });
@@ -319,11 +339,11 @@ router.get('/timeline', authenticate, requireOrg, async (req, res) => {
 
         const minSev = String(minSeverity || 'all').toLowerCase();
         const cacheKey = `timeline:${sessionIdArray.sort().join(',')}:${minSev}`;
-        const cached = cacheService.get<any>(cacheKey);
+        const cached = cacheService.get<unknown>(cacheKey);
 
         if (cached) {
             logger.info(`Timeline servido desde cache`, { sessionCount: sessionIdArray.length, cacheKey });
-            return res.json({ success: true, ...cached, cached: true });
+            return res.json({ success: true, ...(cached as Record<string, unknown>), cached: true });
         }
 
         logger.info(`Generando timeline para ${sessionIdArray.length} sesiones`, { sessionIds: sessionIdArray });
@@ -344,16 +364,16 @@ router.get('/timeline', authenticate, requireOrg, async (req, res) => {
         logger.info(`Timeline generado exitosamente`, { timelinePoints: timelineData.timeline.length });
         cacheService.set(cacheKey, timelineData, 30 * 60 * 1000);
         res.json({ success: true, ...timelineData, cached: false });
-    } catch (error: any) {
-        logger.error('Error generando timeline de sesiones:', { error, message: error?.message });
-        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error?.message || String(error) });
+    } catch (error: unknown) {
+        logger.error('Error generando timeline de sesiones:', { error, message: error instanceof Error ? error.message : undefined });
+        res.status(500).json({ success: false, error: 'Error interno del servidor', details: error instanceof Error ? error.message : String(error) });
     }
 });
 
 router.get('/timeline/narratives', authenticate, requireOrg, async (req, res) => {
     try {
         const { sessionIds } = req.query;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         let sessionIdArray: string[] = [];
 
         if (!sessionIds || typeof sessionIds !== 'string') {
@@ -366,7 +386,7 @@ router.get('/timeline/narratives', authenticate, requireOrg, async (req, res) =>
         }
 
         const narrativesCacheKey = `narratives:${sessionIdArray.sort().join(',')}`;
-        const cachedNarratives = cacheService.get<any>(narrativesCacheKey);
+        const cachedNarratives = cacheService.get<unknown>(narrativesCacheKey);
 
         if (cachedNarratives) {
             return res.json({ success: true, narrativas: cachedNarratives, cached: true });
@@ -426,16 +446,16 @@ router.get('/timeline/narratives', authenticate, requireOrg, async (req, res) =>
 
         cacheService.set(narrativesCacheKey, narrativas, 60 * 60 * 1000);
         res.json({ success: true, narrativas, cached: false });
-    } catch (error: any) {
-        logger.error('Error generando narrativas', { error: error.message, stack: error.stack });
-        res.status(500).json({ success: false, error: 'Error generando narrativas', details: error?.message || String(error) });
+    } catch (error: unknown) {
+        logger.error('Error generando narrativas', { error: error instanceof Error ? error.message : String(error), stack: error instanceof Error ? error.stack : undefined });
+        res.status(500).json({ success: false, error: 'Error generando narrativas', details: error instanceof Error ? error.message : String(error) });
     }
 });
 
 router.get('/daily-report', authenticate, requireOrg, async (req, res) => {
     try {
         const { vehicleId, date } = req.query;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
 
         if (!vehicleId || typeof vehicleId !== 'string') return res.status(400).json({ success: false, error: 'vehicleId requerido' });
         if (!date || typeof date !== 'string') return res.status(400).json({ success: false, error: 'date requerido (ISO)' });
@@ -456,15 +476,15 @@ router.get('/daily-report', authenticate, requireOrg, async (req, res) => {
         const missions = await analyzer.analyzeDay(vehicleId as string, parsedDate, orgId);
 
         res.json({ success: true, data: { missions } });
-    } catch (error: any) {
-        logger.error('Error generando reporte diario', { error: error.message });
-        res.status(500).json({ success: false, error: 'Error generando reporte diario', details: process.env.NODE_ENV === 'development' ? error.message : undefined });
+    } catch (error: unknown) {
+        logger.error('Error generando reporte diario', { error: error instanceof Error ? error.message : String(error) });
+        res.status(500).json({ success: false, error: 'Error generando reporte diario', details: process.env.NODE_ENV === 'development' && error instanceof Error ? error.message : undefined });
     }
 });
 
 router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const { sessionId, clusterRadius = '30', timeWindow = '60' } = req.query;
 
         if (!sessionId) return res.status(400).json({ success: false, error: 'sessionId es requerido' });
@@ -506,7 +526,7 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
             return res.json({ success: true, data: { clusters: [], totalEvents: 0, stats: { grave: 0, moderada: 0, leve: 0 } } });
         }
 
-        const normalizedEvents = stabilityEvents.map((e: any) => {
+        const normalizedEvents = stabilityEvents.map((e: Record<string, unknown>) => {
             const lat = e.lat;
             const lon = e.lon;
             const hasValidCoordinates = lat !== null && lat !== undefined && lon !== null && lon !== undefined && lat !== 0 && lon !== 0 && !isNaN(Number(lat)) && !isNaN(Number(lon));
@@ -516,8 +536,8 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
             if (si <= 0.20) severity = 'grave';
             else if (si <= 0.35) severity = 'moderada';
 
-            return { id: e.id, lat: hasValidCoordinates ? Number(lat) : null, lng: hasValidCoordinates ? Number(lon) : null, timestamp: e.timestamp, type: e.type || 'unknown', severity, speed: e.speed || 0, rotativoState: e.rotativoState, session_id: e.session_id, hasValidCoordinates };
-        }).filter((e: any) => e.hasValidCoordinates).map(({ hasValidCoordinates, ...event }) => event);
+            return { id: String(e.id), lat: hasValidCoordinates ? Number(lat) : null, lng: hasValidCoordinates ? Number(lon) : null, timestamp: e.timestamp as Date, type: e.type || 'unknown', severity, speed: e.speed || 0, rotativoState: e.rotativoState, session_id: e.session_id, hasValidCoordinates };
+        }).filter((e: Record<string, unknown>) => e.hasValidCoordinates).map(({ hasValidCoordinates, ...event }) => event);
 
         const radiusMeters = parseInt(clusterRadius as string) || 30;
         const timeWindowSeconds = parseInt(timeWindow as string) || 60;
@@ -530,8 +550,8 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
         };
 
         res.json({ success: true, data: { clusters, totalEvents: normalizedEvents.length, stats } });
-    } catch (error: any) {
-        logger.error('Error en /sessions/events-summary:', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error en /sessions/events-summary:', { error: error instanceof Error ? error.message : String(error) });
         res.status(500).json({ success: false, error: 'Error generando resumen de eventos' });
     }
 });
@@ -555,9 +575,9 @@ router.patch('/:id/conductor', authenticate, requireOrg, requireFormacionComplet
         const updated = await prisma.session.update({ where: { id }, data: { conductorId: conductorId || null } });
         logger.info('Conductor asignado a sesión', { sessionId: id, conductorId: conductorId || 'null' });
         res.json({ success: true, data: updated });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error asignando conductor:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -573,7 +593,7 @@ router.get('/route/:id', authenticate, requireOrg, async (req, res) => {
 
     try {
         const { id } = req.params;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
 
         const session = await prisma.session.findFirst({
             where: { id, organizationId: orgId },
@@ -598,21 +618,21 @@ router.get('/route/:id', authenticate, requireOrg, async (req, res) => {
         const filteredRoutePoints = filterRoutePoints(cleanedGpsPoints);
 
         const mappedEvents = stabilityEventsRaw
-            .filter((e: any) => e.lat && e.lon && e.lat !== 0 && e.lon !== 0)
-            .map((e: any) => ({
+            .filter((e: Record<string, unknown>) => e.lat && e.lon && e.lat !== 0 && e.lon !== 0)
+            .map((e: Record<string, unknown>) => ({
                 id: e.id, lat: Number(e.lat), lng: Number(e.lon), timestamp: e.timestamp,
                 type: e.type || 'unknown', severity: e.severity || 'leve', speed: e.speed || 0
             }));
 
         const routeData = {
-            route: filteredRoutePoints.map((p: any) => ({ lat: p.latitude, lng: p.longitude, speed: p.speed || 0, timestamp: p.timestamp })),
+            route: filteredRoutePoints.map((p: Record<string, unknown>) => ({ lat: p.latitude, lng: p.longitude, speed: p.speed || 0, timestamp: p.timestamp })),
             events: mappedEvents,
             session: { vehicleName: session.Vehicle?.name || 'Vehículo', startTime: session.startTime, endTime: session.endTime },
             stats: { validRoutePoints: filteredRoutePoints.length, validEvents: mappedEvents.length, totalGpsPoints: gpsPoints.length }
         };
 
         res.json({ success: true, data: routeData });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en /session-route/:id:', error);
         res.status(500).json({ success: false, error: 'Error cargando ruta de sesión' });
     }
@@ -662,9 +682,6 @@ router.get('/route/:id', authenticate, requireOrg, async (req, res) => {
         return filtered;
     }
 
-    function isValidCoordinate(lat: number, lng: number): boolean {
-        return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
-    }
 });
 
 export default router;
