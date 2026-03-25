@@ -10,7 +10,7 @@ export const kioskStartSchema = z.object({
 
 export const rfidLoginSchema = z.object({
     body: z.object({
-        uid: z.string().min(1, 'uid requerido').trim(),
+        uid: z.string().min(4).max(40).regex(/^[0-9A-Fa-f]+$/, 'UID debe ser hexadecimal').trim(),
         kioskCode: z.string().optional().transform((v) => (v ? v.trim() : undefined)),
     }),
 });
@@ -36,7 +36,7 @@ export const generateSessionPDFSchema = z.object({
 export const invalidateSessionSchema = z.object({
     params: z.object({ id: uuidSchema }),
     body: z.object({
-        reason: z.string().min(20, 'reason debe tener al menos 20 caracteres').trim(),
+        reason: z.string().min(5, 'El motivo debe tener al menos 5 caracteres').trim(),
         confirm: z.literal('ENTENDIDO', { errorMap: () => ({ message: 'confirm debe ser exactamente "ENTENDIDO"' }) }),
     }),
 });
@@ -59,7 +59,7 @@ export const startSessionSchema = z.object({
 
 export const createRfidSchema = z.object({
     body: z.object({
-        uid: z.string().min(1, 'UID requerido').trim(),
+        uid: z.string().min(4).max(40).regex(/^[0-9A-Fa-f]+$/, 'UID debe ser hexadecimal').trim(),
         trainingUserId: uuidSchema,
     }),
 });
@@ -105,7 +105,7 @@ export const createRouteSchema = z.object({
         order: z.number().int().min(0).optional().default(0),
         vehicleId: z.string().uuid().optional().nullable(),
         routeUrl: z.string().optional().nullable(),
-        kmzBase64: z.string().optional(),
+        kmzBase64: z.string().max(7340032, 'KMZ demasiado grande (máx 5MB)').optional(),
     }),
 });
 
