@@ -79,6 +79,10 @@
     "auditoria:doback024-entorno": "ts-node --transpile-only scripts/auditoria/verificacion-entorno-ingesta.ts",
     "auditoria:doback024-desde-cero": "npm run auditoria:doback024-entorno && npm run auditoria:doback024-multi && npm run auditoria:doback024-streaming && npm run auditoria:doback024-sesiones && npm run auditoria:doback024-gps && npm run auditoria:doback024-trazabilidad",
     "auditoria:conteo-pdf-1111": "ts-node --transpile-only scripts/auditoria/verificacion-conteo-eventos-rango-pdf.ts",
+    "auditoria:anomalias-horarias-1111": "ts-node --transpile-only scripts/auditoria/identificar-anomalias-horarias-doback024.ts",
+    "auditoria:informe-detallado-1111": "ts-node --transpile-only scripts/auditoria/informe-detallado-anomalias-doback024.ts",
+    "auditoria:exportar-crudos-1111": "ts-node --transpile-only scripts/auditoria/exportar-crudos-anomalias-doback024.ts",
+    "auditoria:excel-completo-1111": "ts-node --transpile-only scripts/auditoria/generar-excel-completo-doback024.ts",
     "migrate:sync-prod": "prisma db execute --file ../prisma/migrations/20260303160000_sync_production_schema/migration.sql --schema ../prisma/schema.prisma",
     "verificar:migracion-sync": "node scripts/verificar-migracion-sync.js"
   },
