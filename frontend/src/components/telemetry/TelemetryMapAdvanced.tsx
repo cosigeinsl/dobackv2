@@ -9,6 +9,10 @@ interface TelemetryMapAdvancedProps {
     events: EventDTO[];
     geofences: GeofenceDTO[];
     currentReplayPoint?: TelemetryPointDTO | null;
+    /** Inclina la cámara y sigue el punto de replay (estilo “persecución 3D”, sin APIs de pago extra). */
+    cinematicReplay?: boolean;
+    /** Si true, anima la cámara entre puntos; si false, salto instantáneo (p. ej. scrubber pausado). */
+    replayPlaying?: boolean;
     showHeatmap: boolean;
     heatmapLayer: 'speed' | 'events' | 'geofence_violations';
     onPointClick?: (point: TelemetryPointDTO) => void;
@@ -25,6 +29,58 @@ type TomTomPolygon = {
     on: (event: string, handler: () => void) => void;
     getBounds: () => LngLatBounds;
 };
+
+/** Rumbo geográfico en grados [0,360) desde (lat1,lon1) hacia (lat2,lon2). */
+function bearingDegrees(lat1: number, lon1: number, lat2: number, lon2: number): number {
+    const φ1 = (lat1 * Math.PI) / 180;
+    const φ2 = (lat2 * Math.PI) / 180;
+    const Δλ = ((lon2 - lon1) * Math.PI) / 180;
+    const y = Math.sin(Δλ) * Math.cos(φ2);
+    const x =
+        Math.cos(φ1) * Math.sin(φ2) -
+        Math.sin(φ1) * Math.cos(φ2) * Math.cos(Δλ);
+    return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+type GlMapish = {
+    easeTo?: (options: Record<string, unknown>) => void;
+    jumpTo?: (options: Record<string, unknown>) => void;
+    setCenter?: (c: [number, number]) => void;
+    setZoom?: (z: number) => void;
+    setBearing?: (b: number) => void;
+    setPitch?: (p: number) => void;
+};
+
+function applyChaseCamera(
+    map: TomTomMap,
+    center: { lng: number; lat: number },
+    bearingDeg: number,
+    opts: { zoom?: number; pitch?: number; durationMs: number }
+): void {
+    const m = map as unknown as GlMapish;
+    const lngLat: [number, number] = [center.lng, center.lat];
+    const zoom = opts.zoom ?? 17.2;
+    const pitch = opts.pitch ?? 56;
+    const bearing = ((bearingDeg % 360) + 360) % 360;
+
+    if (typeof m.easeTo === 'function' && opts.durationMs > 0) {
+        m.easeTo({
+            center: lngLat,
+            zoom,
+            bearing,
+            pitch,
+            duration: opts.durationMs,
+            essential: true,
+        });
+    } else if (typeof m.jumpTo === 'function') {
+        m.jumpTo({ center: lngLat, zoom, bearing, pitch });
+    } else {
+        m.setCenter?.(lngLat);
+        m.setZoom?.(zoom);
+        m.setBearing?.(bearing);
+        m.setPitch?.(pitch);
+    }
+}
 
 const severityColor = (severity: string): string => {
     switch (severity) {
@@ -54,6 +110,8 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
     events,
     geofences,
     currentReplayPoint,
+    cinematicReplay = false,
+    replayPlaying = false,
     showHeatmap,
     heatmapLayer,
     onPointClick,
@@ -62,6 +120,7 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
 }) => {
     const mapElement = useRef<HTMLDivElement | null>(null);
     const mapRef = useRef<TomTomMap | null>(null);
+    const lastReplayTsRef = useRef<string | null>(null);
     const geofenceLayerRef = useRef<TomTomPolygon[]>([]);
     const markerRef = useRef<tt.Marker[]>([]);
     const eventMarkerRef = useRef<tt.Marker[]>([]);
@@ -381,9 +440,15 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
 
     const renderReplayMarker = useCallback(
         (map: TomTomMap, point: TelemetryPointDTO | null) => {
-            clearReplayMarker();
+            if (!point) {
+                clearReplayMarker();
+                return;
+            }
 
-            if (!point) return;
+            if (replayMarkerRef.current) {
+                replayMarkerRef.current.setLngLat(new tt.LngLat(point.lng, point.lat));
+                return;
+            }
 
             const markerElement = document.createElement('div');
             markerElement.style.backgroundColor = '#ef4444';
@@ -422,6 +487,13 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
             clearReplayMarker();
             clearGeofences();
             clearHeatmap();
+            try {
+                const m = map as unknown as { removeLayer?: (id: string) => void; removeSource?: (id: string) => void };
+                m.removeLayer?.('telemetry-route-line');
+                m.removeSource?.('telemetry-route-line');
+            } catch {
+                // noop
+            }
             map.remove();
             mapRef.current = null;
         };
@@ -461,6 +533,107 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
         if (!map) return;
         renderReplayMarker(map, currentReplayPoint ?? null);
     }, [currentReplayPoint, renderReplayMarker]);
+
+    useEffect(() => {
+        lastReplayTsRef.current = null;
+    }, [points]);
+
+    // Línea de recorrido (GeoJSON) — visible en replay / mapa avanzado
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map) return;
+
+        const removeRoute = () => {
+            try {
+                const m = map as unknown as { removeLayer?: (id: string) => void; removeSource?: (id: string) => void };
+                m.removeLayer?.('telemetry-route-line');
+                m.removeSource?.('telemetry-route-line');
+            } catch {
+                // noop
+            }
+        };
+
+        if (points.length < 2) {
+            removeRoute();
+            return;
+        }
+
+        const lineGeo = {
+            type: 'Feature' as const,
+            properties: {},
+            geometry: {
+                type: 'LineString' as const,
+                coordinates: points.map((p) => [p.lng, p.lat]),
+            },
+        };
+
+        const sync = () => {
+            try {
+                const m = map as unknown as {
+                    getSource?: (id: string) => { setData?: (d: unknown) => void } | undefined;
+                    addSource?: (id: string, s: unknown) => void;
+                    getLayer?: (id: string) => unknown;
+                    addLayer?: (l: unknown) => void;
+                };
+                const src = m.getSource?.('telemetry-route-line');
+                if (src?.setData) {
+                    src.setData(lineGeo);
+                    return;
+                }
+                m.addSource?.('telemetry-route-line', {
+                    type: 'geojson',
+                    data: lineGeo,
+                });
+                if (!m.getLayer?.('telemetry-route-line')) {
+                    m.addLayer?.({
+                        id: 'telemetry-route-line',
+                        type: 'line',
+                        source: 'telemetry-route-line',
+                        layout: { 'line-cap': 'round', 'line-join': 'round' },
+                        paint: {
+                            'line-color': '#1d4ed8',
+                            'line-width': 5,
+                            'line-opacity': 0.75,
+                        },
+                    });
+                }
+            } catch (error) {
+                logger.debug('telemetry route line sync skipped', { error });
+            }
+        };
+
+        const styleMap = map as unknown as { isStyleLoaded?: () => boolean; once?: (ev: string, fn: () => void) => void };
+        if (styleMap.isStyleLoaded?.()) {
+            sync();
+        } else {
+            styleMap.once?.('load', sync);
+        }
+    }, [points]);
+
+    // Cámara “3D” persiguiendo el replay (pitch + bearing; TomTom / Mapbox GL)
+    useEffect(() => {
+        const map = mapRef.current;
+        if (!map || !cinematicReplay || !currentReplayPoint) return;
+        if (lastReplayTsRef.current === currentReplayPoint.ts) return;
+        lastReplayTsRef.current = currentReplayPoint.ts;
+
+        const idx = points.findIndex((p) => p.ts === currentReplayPoint.ts);
+        const prev = idx > 0 ? points[idx - 1] : null;
+        let bearing = 0;
+        const h = currentReplayPoint.heading;
+        if (typeof h === 'number' && Number.isFinite(h)) {
+            bearing = h;
+        } else if (prev) {
+            bearing = bearingDegrees(prev.lat, prev.lng, currentReplayPoint.lat, currentReplayPoint.lng);
+        }
+
+        const durationMs = replayPlaying ? 420 : 0;
+        applyChaseCamera(map, currentReplayPoint, bearing, {
+            zoom: 17.2,
+            pitch: 58,
+            durationMs,
+        });
+    }, [cinematicReplay, currentReplayPoint, points, replayPlaying]);
 
     return (
         <div style={{ position: 'relative', width: '100%', height: '100%' }}>

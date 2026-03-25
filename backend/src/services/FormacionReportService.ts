@@ -13,6 +13,7 @@ import jsPDF from 'jspdf';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { generateSIChart, generateRollPitchChart, generateAngularVelocityChart } from '../utils/report/chartGenerator';
+import { haversineDistanceKm as geoHaversineDistanceKm } from '../utils/geo';
 import { generateRouteMap } from '../utils/report/staticMap';
 import { getSystemVersion, generateReportId, formatFullDate } from '../utils/report/getSystemVersion';
 import { ReportCache } from '../utils/cache/ReportCache';
@@ -712,16 +713,10 @@ export class FormacionReportService {
 
     /**
      * Fórmula de Haversine para calcular distancia entre dos puntos GPS
+     * @deprecated Usar haversineDistance de src/utils/geo.ts
      */
     private static haversineDistance(lat1: number, lon1: number, lat2: number, lon2: number): number {
-        const R = 6371000; // Radio de la Tierra en metros
-        const dLat = (lat2 - lat1) * Math.PI / 180;
-        const dLon = (lon2 - lon1) * Math.PI / 180;
-        const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-            Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
-            Math.sin(dLon / 2) * Math.sin(dLon / 2);
-        const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-        return R * c;
+        return geoHaversineDistanceKm(lat1, lon1, lat2, lon2) * 1000; // Convert km to meters
     }
 
     /**

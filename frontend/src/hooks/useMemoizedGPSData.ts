@@ -30,7 +30,21 @@ interface _CANPoint {
     rotativo: boolean;
 }
 
-export const useMemoizedGPSData = (sessionData: any) => {
+interface CANDataRaw {
+    timestamp: string;
+    engineRPM?: number;
+    engine_rpm?: number;
+    vehicleSpeed?: number;
+    vehicle_speed?: number;
+}
+
+interface SessionDataInput {
+    id?: string | null;
+    gpsData?: GPSPoint[];
+    canData?: CANDataRaw[];
+}
+
+export const useMemoizedGPSData = (sessionData: SessionDataInput | null) => {
     const gpsTelemetryData = useMemo(() => {
         if (!sessionData) return [];
 
@@ -49,10 +63,10 @@ export const useMemoizedGPSData = (sessionData: any) => {
     const canTelemetryData = useMemo(() => {
         if (!sessionData) return [];
 
-        const rawCan = sessionData.canData as any[] | undefined;
+        const rawCan: CANDataRaw[] | undefined = sessionData.canData;
         if (!rawCan) return [];
 
-        return rawCan.map((cd: any) => ({
+        return rawCan.map((cd) => ({
             timestamp: cd.timestamp,
             engineRPM: cd.engineRPM ?? cd.engine_rpm ?? 0,
             vehicleSpeed: cd.vehicleSpeed ?? cd.vehicle_speed ?? 0,

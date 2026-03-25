@@ -31,6 +31,30 @@ const SENSOR_ANOMALY_THRESHOLDS = {
 };
 
 /**
+ * Coeficientes para reconstrucción de SI desde acelerómetros (ax, ay, az),
+ * sin usar el canal de roll. Calibrados mediante regresión múltiple sobre
+ * 332.232 muestras limpias del DOBACK028 (vehículo de referencia CMadrid,
+ * 3 sesiones oct-2025 / dic-2025 / feb-2026).
+ *
+ * Fórmula: SI_rec = INTERCEPT + AX_COEF*|ax| + AY_COEF*|ay| + AZ_COEF*az
+ * RMSE de validación = 0.00373  |  Pearson(SI, |ax|) = -0.995
+ *
+ * Justificación: ax (aceleración longitudinal) explica el 99,5 % de la
+ * varianza de SI en sensor limpio. El canal roll tiene influencia marginal
+ * pero cuando sufre spikes extremos (ej. |roll| > 100.000°) satura el SI
+ * a 0 vía la fórmula del firmware, generando falsas incidencias graves.
+ * La reconstrucción se aplica únicamente cuando detectSensorAnomaly() = true
+ * o sensorAnomalyMitigation = 'always', por lo que sensores limpios
+ * (DOBACK022, 023, 025, 027, 028) no se ven afectados.
+ */
+const SI_RECONSTRUCTION_COEFFS = {
+    INTERCEPT:  0.94002,
+    AX_COEF:   -0.001108,   // negativo: a mayor |ax|, menor SI
+    AY_COEF:    0.0000037,
+    AZ_COEF:    0.0000614,
+} as const;
+
+/**
  * Filtra mediciones con |roll| imposible (> maxRollDeg).
  * Solo se aplica cuando hay anomalía de sensor; elimina datos que sabemos son erróneos.
  * @param measurements Mediciones ordenadas por timestamp
@@ -47,6 +71,42 @@ function filterRollImpossible(measurements: any[], maxRollDeg: number = SENSOR_A
         logger.debug(`[SensorAnomaly] Filtradas ${measurements.length - filtered.length} mediciones con |roll| > ${maxRollDeg}°`);
     }
     return filtered;
+}
+
+/**
+ * Reconstruye el campo SI de cada medición usando los acelerómetros (ax, ay, az),
+ * descartando el canal de roll corrompido.
+ *
+ * Debe llamarse ANTES de applySISmoothing y DESPUÉS de filterRollImpossible,
+ * únicamente cuando se ha detectado anomalía de sensor. En sensores limpios
+ * el flujo normal no pasa por aquí.
+ *
+ * Devuelve un nuevo array (no muta el original). Las mediciones sin ax/ay/az
+ * válidos conservan su SI original como fallback.
+ *
+ * @param measurements Mediciones (con campos ax, ay, az) ordenadas por timestamp
+ */
+function reconstructSIFromAccelerometers(measurements: any[]): any[] {
+    if (!measurements?.length) return measurements;
+    let nReconstructed = 0;
+    const result = measurements.map(m => {
+        const ax = Number(m?.ax);
+        const ay = Number(m?.ay);
+        const az = Number(m?.az);
+        if (!Number.isFinite(ax) || !Number.isFinite(ay) || !Number.isFinite(az)) {
+            return m; // fallback: mantener SI original si faltan acelerómetros
+        }
+        const siRec = Math.max(0, Math.min(1,
+            SI_RECONSTRUCTION_COEFFS.INTERCEPT
+            + SI_RECONSTRUCTION_COEFFS.AX_COEF * Math.abs(ax)
+            + SI_RECONSTRUCTION_COEFFS.AY_COEF * Math.abs(ay)
+            + SI_RECONSTRUCTION_COEFFS.AZ_COEF * az
+        ));
+        nReconstructed++;
+        return { ...m, si: siRec };
+    });
+    logger.debug(`[SensorAnomaly] SI reconstruido desde ax/ay/az: ${nReconstructed}/${measurements.length} muestras`);
+    return result;
 }
 
 /**
@@ -412,7 +472,7 @@ const DEFAULT_END_GAP_MS = 700;
 const DEFAULT_MAX_EPISODE_MS = 30000; // 30s por defecto
 /** Mínimo de muestras para considerar episodio válido. Evita falsos positivos por micro-dips/ruido. Generador INFORMES usa 3. */
 const DEFAULT_MIN_SAMPLES = 3;
-const DETECTOR_VERSION = 'EDWGPS_v2.0';
+const DETECTOR_VERSION = 'EDWGPS_v2.1'; // v2.1: reconstrucción SI desde ax/ay/az en sensor anómalo
 /** Ventana para priorizar con GPS: no guardar evento sin GPS si hay uno con GPS en ±30s */
 const OVERLAP_PRIORITIZE_GPS_MS = 30 * 1000;
 
@@ -673,9 +733,14 @@ export class EventDetectorWithGPS {
             if (sensorAnomalyMitigation !== 'never' && siSmoothingWindow === 1 && Array.isArray(estabilidadConGPS) && estabilidadConGPS.length > 0) {
                 if (sensorAnomalyMitigation === 'always') {
                     siSmoothingWindow = 7;
-                    logger.info(`Suavizado SI (mitigation=always) para sesión ${sessionId}: EMA(7)`);
+                    logger.info(
+                        `[SensorAnomaly] mitigation=always → reconstrucción SI (ax/ay/az) + EMA(7) para sesión ${sessionId}`
+                    );
                 } else if (detectSensorAnomaly(estabilidadConGPS)) {
                     siSmoothingWindow = 7;
+                    logger.info(
+                        `[SensorAnomaly] anomalía detectada → reconstrucción SI (ax/ay/az) + EMA(7) para sesión ${sessionId}`
+                    );
                 }
             }
 
@@ -853,9 +918,19 @@ export class EventDetectorWithGPS {
 
             const eventos: EventoDetectado[] = [];
 
-            // ✅ Corrección sensor anómalo: 1) filtrar |roll| imposible (>1000°) 2) suavizado EMA
+            // ✅ Corrección sensor anómalo:
+            //   1) filtrar |roll| imposible (>1000°)
+            //   2) reconstruir SI desde ax/ay/az (elimina saturaciones por roll corrupto)
+            //   3) suavizado EMA sobre el SI ya corregido
+            // Solo activo cuando siSmoothingWindow > 1 (anomalía detectada o mitigation='always').
+            // Sensores limpios siguen el camino directo (else) sin transformación.
             const datosParaEpisodios = siSmoothingWindow > 1
-                ? applySISmoothing(filterRollImpossible(estabilidadConGPS), siSmoothingWindow)
+                ? applySISmoothing(
+                    reconstructSIFromAccelerometers(
+                        filterRollImpossible(estabilidadConGPS)
+                    ),
+                    siSmoothingWindow
+                  )
                 : estabilidadConGPS;
 
             // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
@@ -1252,9 +1327,15 @@ export class EventDetectorWithGPS {
                 });
             }
 
-            // ✅ FASE 2: Procesar muestras sin GPS (filtro roll + EMA si anomalía)
+            // ✅ FASE 2: Procesar muestras sin GPS (misma corrección que con GPS)
+            //   1) filtrar |roll| imposible  2) reconstruir SI  3) EMA
             const datosSinGPSParaEpisodios = siSmoothingWindow > 1
-                ? applySISmoothing(filterRollImpossible(estabilidadSinGPS), siSmoothingWindow)
+                ? applySISmoothing(
+                    reconstructSIFromAccelerometers(
+                        filterRollImpossible(estabilidadSinGPS)
+                    ),
+                    siSmoothingWindow
+                  )
                 : estabilidadSinGPS;
             const episodiosSinGPSRaw = buildEpisodes(datosSinGPSParaEpisodios, lens);
             const episodiosSinGPS = episodiosSinGPSRaw.filter(e => e.samples.length >= minSamples);

@@ -24,7 +24,7 @@ export const useKPIs = () => {
             rotativo: filters.rotativo || 'all',
             severity: filters.severity ? [...filters.severity].sort() : [],
             selectedFireStation: selectedFireStation || '',
-            vehiclesFromPark: selectedFireStation && vehicles ? vehicles.map((v: any) => v.id).sort() : []
+            vehiclesFromPark: selectedFireStation && vehicles ? vehicles.map((v) => v.id).sort() : []
         });
     }, [
         filterVersion,
@@ -51,7 +51,7 @@ export const useKPIs = () => {
                         return selectedId;
                     }
 
-                    const match = vehicleEntries.find((vehicle: any) => {
+                    const match = vehicleEntries.find((vehicle) => {
                         return (
                             vehicle.id === selectedId ||
                             vehicle.identifier === selectedId ||
@@ -72,7 +72,7 @@ export const useKPIs = () => {
 
         // ✅ Si no hay vehículos explícitos pero sí hay un parque seleccionado, usar los vehículos filtrados del parque
         if (selectedFireStation && vehicles && vehicles.length > 0) {
-            const vehicleIds = vehicles.map((v: any) => v.id).filter((id): id is string => Boolean(id));
+            const vehicleIds = vehicles.map((v) => v.id).filter((id): id is string => Boolean(id));
             logger.info('🏢 Usando vehículos del parque seleccionado:', { 
                 selectedFireStation, 
                 vehicleCount: vehicleIds.length 

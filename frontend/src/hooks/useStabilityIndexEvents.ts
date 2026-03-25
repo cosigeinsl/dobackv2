@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { STABILITY_ENDPOINTS } from '../config/api';
 import { api } from '../services/api';
 import { StabilityEvent } from '../types/stability';
 import { logger } from '../utils/logger';
@@ -29,6 +30,16 @@ export interface StabilityIndexEvent extends StabilityEvent {
     can?: { engineRPM?: number; vehicleSpeed?: number; rotativo?: boolean };
     vehicleId?: string;
     parkId?: string;
+}
+
+/** Raw event shape returned by the backend /stability/sessions/:id/events endpoint */
+interface RawStabilityEventBackend {
+    id: string;
+    timestamp: string;
+    type: string;
+    severity: string;
+    value?: number;
+    location?: { lat: number; lng: number };
 }
 
 interface EventFilters {
@@ -91,13 +102,13 @@ export const useStabilityIndexEvents = (
                 params.append('selectedTypes', filters.selectedTypes.join(','));
             }
 
-            const response = await api.get(`/api/stability/sessions/${sessionId}/events?${params.toString()}`);
+            const response = await api.get(`${STABILITY_ENDPOINTS.SESSION_EVENTS(sessionId)}?${params.toString()}`);
             const body = response.data as StabilityEventsApiBody;
 
             if (body.success) {
                 // Convertir eventos del backend al formato del frontend
                 const events: RawStabilitySessionEvent[] = Array.isArray(body.data) ? body.data : [];
-                const convertedEvents = events.map((event) => ({
+                const convertedEvents: StabilityIndexEvent[] = events.map((event) => ({
                     id: event.id,
                     lat: event.location?.lat || 0,
                     lon: event.location?.lng || 0,
@@ -106,12 +117,9 @@ export const useStabilityIndexEvents = (
                     perc: event.value ?? 0,
                     tipos: event.type ? [event.type] : [],
                     valores: event.type ? { [event.type]: event.value ?? 0 } : {},
-                    can: {
-                        engineRPM: Math.floor(Math.random() * 3000) + 1000,
-                        vehicleSpeed: Math.floor(Math.random() * 120) + 20,
-                        rotativo: Math.random() > 0.5
-                    }
-                })) as StabilityIndexEvent[];
+                    // TODO: type properly — backend should return real CAN data per event
+                    can: undefined
+                }));
 
                 // Logging detallado para debug
                 if (convertedEvents.length > 0) {

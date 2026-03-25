@@ -31,7 +31,7 @@ function smoothstep(t: number): number {
     return x * x * (3 - 2 * x);
 }
 
-function easeInOutCubic(t: number): number {
+function _easeInOutCubic(t: number): number {
     return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 }
 
@@ -76,7 +76,7 @@ export function generateStableDataset(): RolloverDataPoint[] {
 
     for (let i = 0; i < TOTAL_POINTS; i++) {
         const t = i / SAMPLE_RATE;
-        const phase = t / DURATION_S;
+        const _phase = t / DURATION_S;
 
         let speed: number;
         let ay: number;

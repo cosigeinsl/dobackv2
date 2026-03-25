@@ -826,6 +826,8 @@ const UnifiedTelemetria: React.FC = () => {
                                         events={Array.isArray(sessionEvents) ? sessionEvents : []}
                                         geofences={geofences}
                                         currentReplayPoint={currentPoint}
+                                        cinematicReplay={false}
+                                        replayPlaying={replayState.isPlaying}
                                         showHeatmap={showHeatmap}
                                         heatmapLayer={heatmapLayer}
                                         onPointClick={handlePointClick}
@@ -1167,6 +1169,31 @@ const UnifiedTelemetria: React.FC = () => {
                             <Typography variant="h6" gutterBottom>
                                 Replay de Sesión
                             </Typography>
+                            <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                                Vista 3D operativa: cámara inclinada siguiendo el recorrido (TomTom / motor mapa existente, sin coste extra de Street View).
+                            </Typography>
+
+                            <Box sx={{ height: 420, position: 'relative', mb: 2, borderRadius: 1, overflow: 'hidden' }}>
+                                <Suspense fallback={
+                                    <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: '100%' }}>
+                                        <CircularProgress />
+                                    </Box>
+                                }>
+                                    <TelemetryMapAdvanced
+                                        points={points}
+                                        events={Array.isArray(sessionEvents) ? sessionEvents : []}
+                                        geofences={geofences}
+                                        currentReplayPoint={currentPoint}
+                                        cinematicReplay
+                                        replayPlaying={replayState.isPlaying}
+                                        showHeatmap={false}
+                                        heatmapLayer={heatmapLayer}
+                                        onPointClick={handlePointClick}
+                                        onEventClick={handleEventClick}
+                                        onGeofenceClick={() => { /* noop */ }}
+                                    />
+                                </Suspense>
+                            </Box>
 
                             <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 2 }}>
                                 <IconButton onClick={play} disabled={replayState.isPlaying || points.length === 0}>

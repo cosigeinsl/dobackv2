@@ -18,6 +18,7 @@ export const ANALYSIS_VERSION = 'SE3.2';
 import { getSpeedLimitForRoadType } from '../config/speedLimits';
 import { mapValhallaRoadClassToTipoVia, isHighRoadClass, isLowRoadClass } from '../config/valhallaRoadClassMap';
 import { buildCorridors, assignCorridorToPoints, type TrajectoryPoint, type CorridorInfo } from './CorridorEngine';
+import { haversineDistanceKm } from '../utils/geo';
 import type { SpeedLimitDecision, LimitSource, LimitRule, PointAuditRecord, MatchQuality, ConfirmationStatus, ReasonCode, SegmentCandidate, SpatialCandidate } from '../types/speedLimit';
 
 const logger = createLogger('SpeedAnalyzer');
@@ -557,16 +558,11 @@ function distancia2(lat1: number, lon1: number, lat2: number, lon2: number): num
 }
 
 // Distancia Haversine en km
+/**
+ * @deprecated Usar haversineDistanceKm de src/utils/geo.ts
+ */
 function haversineKm(lat1: number, lon1: number, lat2: number, lon2: number): number {
-    const toRad = (deg: number) => (deg * Math.PI) / 180;
-    const R = 6371; // km
-    const dLat = toRad(lat2 - lat1);
-    const dLon = toRad(lon2 - lon1);
-    const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
-        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
-        Math.sin(dLon / 2) * Math.sin(dLon / 2);
-    const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return R * c;
+    return haversineDistanceKm(lat1, lon1, lat2, lon2);
 }
 
 interface SpeedLimitCacheEntry {

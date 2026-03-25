@@ -31,8 +31,8 @@ interface OptimizedDataState<T> {
     invalidateCache: () => void;
 }
 
-// Caché global en memoria para el frontend
-const frontendCache = new Map<string, CacheEntry<any>>();
+// Caché global en memoria para el frontend (heterogéneo: cada key almacena un tipo distinto)
+const frontendCache = new Map<string, CacheEntry<unknown>>();
 
 class FrontendCacheService {
     private static instance: FrontendCacheService;
@@ -167,9 +167,10 @@ export function useOptimizedData<T>(
             setLoading(false);
             setCached(false);
 
-        } catch (err: any) {
-            if (err.name !== 'AbortError') {
-                setError(err);
+        } catch (err: unknown) {
+            const isAbort = err instanceof Error && err.name === 'AbortError';
+            if (!isAbort) {
+                setError(err instanceof Error ? err : new Error(String(err)));
                 setLoading(false);
             }
         }
@@ -350,7 +351,7 @@ export function useOptimizedPaginatedData<T>(
  */
 export function useOptimizedParametricData<T>(
     endpoint: string,
-    params: Record<string, any>,
+    params: Record<string, string | number | boolean | null | undefined>,
     options: OptimizedDataOptions = {}
 ): OptimizedDataState<T> {
     const paramsString = useMemo(() =>

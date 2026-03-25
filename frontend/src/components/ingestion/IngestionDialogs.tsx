@@ -116,7 +116,7 @@ export const IngestionDialogs: React.FC<IngestionDialogsProps> = ({
     onOrgToggle,
     onCloseDeleteVehicleConfirm,
     onDeleteVehicleData,
-    onVehicleToDeleteChange,
+    onVehicleToDeleteChange: _onVehicleToDeleteChange,
 }) => {
     const isAdmin = userRole === 'ADMIN';
 

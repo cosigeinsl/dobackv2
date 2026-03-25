@@ -1,3 +1,5 @@
+import type { StabilityEventDTO } from '../types/stability';
+import { REPORTS_ENDPOINTS, STABILITY_ENDPOINTS, TELEMETRY_ENDPOINTS } from '../config/api';
 import { logger } from '../utils/logger';
 import { apiService } from './api';
 
@@ -13,7 +15,7 @@ export interface PDFExportOptions {
         start: string;
         end: string;
     };
-    filters?: Record<string, any>;
+    filters?: Record<string, string | number | boolean | null>;
     organizationId?: string;
 }
 
@@ -33,7 +35,7 @@ export class PDFExportService {
         try {
             logger.info('Exportando dashboard a PDF', { options });
 
-            const response = await apiService.post('/api/reports/dashboard-pdf', {
+            const response = await apiService.post(REPORTS_ENDPOINTS.DASHBOARD_PDF, {
                 type: 'executive_dashboard',
                 ...options
             }, {
@@ -68,7 +70,7 @@ export class PDFExportService {
         try {
             logger.info('Exportando telemetría a PDF', { sessionId, options });
 
-            const response = await apiService.post(`/api/telemetry-v2/sessions/${sessionId}/export/pdf`, {
+            const response = await apiService.post(TELEMETRY_ENDPOINTS.EXPORT_SESSION_PDF(sessionId), {
                 includeHeatmap: options.includeHeatmap ?? true,
                 includeEvents: options.includeEvents ?? true,
                 includeKPIs: options.includeKPIs ?? true,
@@ -105,7 +107,7 @@ export class PDFExportService {
         try {
             logger.info('Exportando estabilidad a PDF', { sessionId, options });
 
-            const response = await apiService.post(`/api/stability/export/${sessionId}`, {
+            const response = await apiService.post(STABILITY_ENDPOINTS.EXPORT_SESSION_PDF(sessionId), {
                 includeCharts: options.includeCharts ?? true,
                 includeEvents: options.includeEvents ?? true,
                 includeRecommendations: options.includeRecommendations ?? true,
@@ -138,11 +140,11 @@ export class PDFExportService {
     /**
      * Exporta análisis de velocidad a PDF
      */
-    static async exportSpeedAnalysisPDF(events: unknown[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
+    static async exportSpeedAnalysisPDF(events: StabilityEventDTO[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
         try {
             logger.info('Exportando análisis de velocidad a PDF', { eventsCount: events.length, options });
 
-            const response = await apiService.post('/api/reports/speed-analysis-pdf', {
+            const response = await apiService.post(REPORTS_ENDPOINTS.SPEED_ANALYSIS_PDF, {
                 events,
                 includeCharts: options.includeCharts ?? true,
                 includeMaps: options.includeMaps ?? true,
@@ -176,11 +178,11 @@ export class PDFExportService {
     /**
      * Exporta eventos a PDF
      */
-    static async exportEventsPDF(events: unknown[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
+    static async exportEventsPDF(events: StabilityEventDTO[], options: PDFExportOptions = {}): Promise<PDFExportResult> {
         try {
             logger.info('Exportando eventos a PDF', { eventsCount: events.length, options });
 
-            const response = await apiService.post('/api/reports/events-pdf', {
+            const response = await apiService.post(REPORTS_ENDPOINTS.EVENTS_PDF, {
                 events,
                 includeMaps: options.includeMaps ?? true,
                 includeCharts: options.includeCharts ?? true,
@@ -218,7 +220,7 @@ export class PDFExportService {
         try {
             logger.info('Exportando KPIs a PDF', { options });
 
-            const response = await apiService.post('/api/reports/kpis-pdf', {
+            const response = await apiService.post(REPORTS_ENDPOINTS.KPIS_PDF, {
                 includeCharts: options.includeCharts ?? true,
                 includeRecommendations: options.includeRecommendations ?? true,
                 dateRange: options.dateRange,
