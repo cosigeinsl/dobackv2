@@ -14,6 +14,7 @@
  * @date 2025-12-09
  */
 
+import { Prisma } from '@prisma/client';
 import { Request, Response, Router } from 'express';
 import multer from 'multer';
 import { prisma } from '../lib/prisma';
@@ -306,13 +307,13 @@ function normalizarGeocercasShared(raw: Array<{
     id: string;
     name: string;
     tag: string | null;
-    geometry: any;
-    geometryCenter: any;
+    geometry: Record<string, unknown> | null;
+    geometryCenter: Record<string, unknown> | null;
     geometryRadius: number | null;
 }>): GeofenceNormalizada[] {
     // ... existing code ...
     // cambio aquí
-    const toLatLonRings = (geometry: any): Array<Array<[number, number]>> | undefined => {
+    const toLatLonRings = (geometry: Record<string, unknown> | null): Array<Array<[number, number]>> | undefined => {
         if (!geometry || !geometry.type || !geometry.coordinates) return undefined;
 
         if (geometry.type === 'Polygon' && Array.isArray(geometry.coordinates)) {
@@ -454,7 +455,7 @@ async function calcularClavesOperativas(
             id: p.id,
             name: p.name,
             tag: p.tag || null,
-            geometry: null as any, // Se cargará desde BD si es necesario
+            geometry: null as Record<string, unknown> | null, // Se cargará desde BD si es necesario
             geometryCenter: { lat: p.centerLat, lon: p.centerLon },
             geometryRadius: p.radiusMeters
         })),
@@ -462,7 +463,7 @@ async function calcularClavesOperativas(
             id: t.id,
             name: t.name,
             tag: t.tag || null,
-            geometry: null as any,
+            geometry: null as Record<string, unknown> | null,
             geometryCenter: { lat: t.centerLat, lon: t.centerLon },
             geometryRadius: t.radiusMeters
         }))
@@ -473,7 +474,7 @@ async function calcularClavesOperativas(
         try {
             const geofenceIds = geofencesRaw.map(g => g.id);
             // Obtener geometría JSON y, si existe geometry_postgis, convertirla a GeoJSON
-            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: any; geometry_postgis_json: any }>>`
+            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: Record<string, unknown> | null; geometry_postgis_json: Record<string, unknown> | null }>>`
                 SELECT
                     id,
                     geometry,
@@ -693,7 +694,7 @@ router.post('/daily-analysis', upload.fields([
     const startTime = Date.now();
 
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN
         if (user.role !== 'ADMIN') {
@@ -957,7 +958,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  📍 GPS: ${gpsSessions.length} sesiones, ${gpsResult.puntos?.length || 0} puntos válidos`);
 
-            } catch (error: any) {
+            } catch (error) {
                 debugMetrics.gps.errors.push(error.message);
                 debugMetrics.errors.push(`Error parseando GPS: ${error.message}`);
                 logger.error('❌ Error parseando GPS:', error);
@@ -999,7 +1000,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  📊 ESTABILIDAD: ${estSessions.length} sesiones, ${estResult.mediciones?.length || 0} mediciones válidas`);
 
-            } catch (error: any) {
+            } catch (error) {
                 debugMetrics.estabilidad.errors.push(error.message);
                 debugMetrics.errors.push(`Error parseando ESTABILIDAD: ${error.message}`);
                 logger.error('❌ Error parseando ESTABILIDAD:', error);
@@ -1033,7 +1034,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  🔄 ROTATIVO: ${rotSessions.length} sesiones, ${rotResult.mediciones?.length || 0} intervalos`);
 
-            } catch (error: any) {
+            } catch (error) {
                 debugMetrics.rotativo.errors.push(error.message);
                 debugMetrics.errors.push(`Error parseando ROTATIVO: ${error.message}`);
                 logger.error('❌ Error parseando ROTATIVO:', error);
@@ -1114,7 +1115,7 @@ router.post('/daily-analysis', upload.fields([
 
             logger.info(`  ✅ VALIDACIÓN: ${validationResult.validSessions.length} válidas, ${validationResult.invalidSessions.length} inválidas`);
 
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error en correlación/validación: ${error.message}`);
             logger.error('❌ Error en correlación/validación:', error);
         }
@@ -1142,7 +1143,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  🚨 INCIDENCIAS: ${analisisEstabilidad.total} eventos (${analisisEstabilidad.timestampsUnicos} únicos), Agrupado: G=${analisisEstabilidad.porSeveridadAgrupada.GRAVE}, M=${analisisEstabilidad.porSeveridadAgrupada.MODERADA}, L=${analisisEstabilidad.porSeveridadAgrupada.LEVE}`);
             }
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error analizando incidencias: ${error.message}`);
             logger.error('❌ Error analizando incidencias:', error);
         }
@@ -1153,12 +1154,12 @@ router.post('/daily-analysis', upload.fields([
             if (gpsPuntos.length > 0) {
                 // ✅ CORRECCIÓN: Intentar primero usar segmentos persistidos (igual que Panel de Control)
                 let usarSegmentosPersistidos = false;
-                let tiemposDesdePersistidos: any = null;
+                let tiemposDesdePersistidos: { durations: Record<number, number>; counts: Record<number, number>; totalSeconds: number } | null = null;
 
                 // Obtener sessionIds buscando sesiones en BD por vehículo y fecha
                 let sessionIds: string[] = [];
                 try {
-                    const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+                    const organizationId = req.orgId || req.user?.organizationId;
                     const vehicleId = debugMetrics.vehicleId;
                     const dateStr = debugMetrics.date; // Formato: YYYY-MM-DD
 
@@ -1253,14 +1254,14 @@ router.post('/daily-analysis', upload.fields([
                     } else {
                         logger.warn(`  ⚠️ Faltan datos para buscar sesiones: orgId=${!!organizationId}, vehicleId=${!!vehicleId}, date=${!!dateStr}`);
                     }
-                } catch (error: any) {
+                } catch (error) {
                     logger.warn(`⚠️ Error buscando sesiones en BD: ${error.message}`, { error: error.stack });
                 }
 
                 if (sessionIds.length > 0) {
                     try {
                         // ✅ CORRECCIÓN CRÍTICA: Usar EXACTAMENTE la misma lógica que Panel de Control
-                        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+                        const organizationId = req.orgId || req.user?.organizationId;
                         const dateStr = debugMetrics.date;
 
                         if (organizationId) {
@@ -1324,7 +1325,7 @@ router.post('/daily-analysis', upload.fields([
                                 logger.info(`  ✅ CLAVES: Usando MISMA lógica que Panel de Control (${sessionIds.length} sesiones, ${totalSegundos}s total)`);
                             }
                         }
-                    } catch (error: any) {
+                    } catch (error) {
                         logger.warn(`⚠️ No se pudieron obtener segmentos persistidos, recalculando desde datos en bruto: ${error.message}`, { error: error.stack });
                     }
                 }
@@ -1394,16 +1395,16 @@ router.post('/daily-analysis', upload.fields([
                     // ✅ NUEVO: Obtener geofences de la organización (si están disponibles)
                     let geofences: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] } | undefined;
                     try {
-                        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+                        const organizationId = req.orgId || req.user?.organizationId;
                         if (organizationId) {
                             // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
                             const geofencesRawWithGeo = await prisma.$queryRaw<Array<{
                                 id: string;
                                 name: string;
                                 tag: string | null;
-                                geometry: any;
-                                geometry_postgis_json: any;
-                                geometryCenter: any;
+                                geometry: Record<string, unknown> | null;
+                                geometry_postgis_json: Record<string, unknown> | null;
+                                geometryCenter: Record<string, unknown> | null;
                                 geometryRadius: number | null;
                             }>>`
                                 SELECT
@@ -1497,12 +1498,12 @@ router.post('/daily-analysis', upload.fields([
                                 ];
                             }
                         }
-                    } catch (error: any) {
+                    } catch (error) {
                         logger.warn(`⚠️ No se pudieron cargar geocercas para Debug: ${error.message}`);
                         // Continuar sin geocercas (modo fallback)
                     }
 
-                    const orgId = (req as any).orgId ?? (req as any).user?.organizationId as string | undefined;
+                    const orgId = req.orgId ?? req.user?.organizationId as string | undefined;
                     const clavesAnalisis = await calcularClavesOperativas(gpsPuntos, rotMediciones, geofences, orgId);
 
                     // Calcular porcentajes
@@ -1534,7 +1535,7 @@ router.post('/daily-analysis', upload.fields([
                     logger.info(`  🔑 CLAVES (recalculadas): ${clavesAnalisis.segmentos.length} segmentos`, clavesAnalisis.distribucion);
                 }
             }
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error analizando claves: ${error.message}`);
             logger.error('❌ Error analizando claves:', error);
         }
@@ -1575,7 +1576,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  🚗 VELOCIDAD (PRODUCCIÓN): max=${velocidadAnalisis.velocidadMaxima} km/h, distancia=${velocidadAnalisis.distanciaTotal.toFixed(2)} km, excesos=${velocidadAnalisis.violaciones.length}`);
             }
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error analizando velocidad: ${error.message}`);
             logger.error('❌ Error analizando velocidad:', error);
         }
@@ -1603,13 +1604,13 @@ router.post('/daily-analysis', upload.fields([
                 let prevInGeofence = false;
                 let prevGeofenceId: string | undefined = undefined;
 
-                const isRotOn = (state: any): boolean => {
+                const isRotOn = (state: string | number): boolean => {
                     if (state === null || state === undefined) return false;
                     if (typeof state === 'string') {
                         const s = state.toLowerCase();
                         return s === 'on' || s === '1' || s === '2' || s === 'true';
                     }
-                    return state === 1 || state === 2 || state === true;
+                    return state === 1 || state === 2;
                 };
 
                 for (let i = 0; i < orderedGPS.length; i++) {
@@ -1621,7 +1622,7 @@ router.post('/daily-analysis', upload.fields([
                     const deltaTime = rawDeltaTime > 0 && rawDeltaTime <= 300 ? rawDeltaTime : 0;
 
                     while (rotIdx < orderedRot.length && orderedRot[rotIdx].timestamp.getTime() <= timeMs) {
-                        lastRot = isRotOn((orderedRot[rotIdx] as any).state) ? 'ON' : 'OFF';
+                        lastRot = isRotOn(orderedRot[rotIdx].state) ? 'ON' : 'OFF';
                         rotIdx++;
                     }
 
@@ -1906,7 +1907,7 @@ router.post('/daily-analysis', upload.fields([
 
                 debugMetrics.ruta = rutaEnriquecida as any;
             }
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error construyendo ruta: ${error.message}`);
             logger.error('❌ Error construyendo ruta:', error);
         }
@@ -2017,7 +2018,7 @@ router.post('/daily-analysis', upload.fields([
 
                 logger.info(`  📝 NARRATIVAS: ${narrativasResult.totalSalidas} salidas, ${narrativasResult.totalIntervenciones} intervenciones en ${Date.now() - narrativasStart}ms`);
             }
-        } catch (error: any) {
+        } catch (error) {
             debugMetrics.errors.push(`Error generando narrativas: ${error.message}`);
             logger.error('❌ Error generando narrativas:', error);
         }
@@ -2157,7 +2158,7 @@ router.post('/daily-analysis', upload.fields([
             data: debugMetrics
         });
 
-    } catch (error: any) {
+    } catch (error) {
         logger.error('❌ Error en análisis DEBUG:', error);
         return res.status(500).json({
             success: false,
@@ -2174,8 +2175,8 @@ router.post('/daily-analysis', upload.fields([
  */
 router.get('/pipeline-status', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const orgId = (req as any).orgId;
+        const user = req.user;
+        const orgId = req.orgId;
 
         // Verificar que sea ADMIN
         if (user.role !== 'ADMIN') {
@@ -2252,7 +2253,7 @@ router.get('/pipeline-status', async (req: Request, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error) {
         logger.error('❌ Error obteniendo estado del pipeline:', error);
         return res.status(500).json({
             success: false,
@@ -2605,7 +2606,7 @@ interface TimelinePoint {
  */
 router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         const dateStr = req.query.date as string; // YYYY-MM-DD
         const vehicleId = req.query.vehicleId as string;
 
@@ -2630,14 +2631,7 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
         });
 
         // 1. Buscar sesiones
-        const sessionsWhere: any = {
-            organizationId,
-            startTime: {
-                gte: dateFrom,
-                lt: dateToExclusive
-            }
-        };
-
+        let vehicleFilter: Prisma.SessionWhereInput['vehicleId'] | undefined;
         if (vehicleId) {
             // Intentar buscar por identifier/name primero
             const vehicle = await prisma.vehicle.findFirst({
@@ -2653,15 +2647,19 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
             });
 
             if (vehicle) {
-                sessionsWhere.vehicleId = vehicle.id;
+                vehicleFilter = vehicle.id;
                 logger.info(`✅ Vehículo encontrado: "${vehicleId}" -> ${vehicle.id} (${vehicle.identifier || vehicle.name})`);
             } else {
-                sessionsWhere.vehicleId = vehicleId;
+                vehicleFilter = vehicleId;
             }
         }
 
         const sessions = await prisma.session.findMany({
-            where: sessionsWhere,
+            where: {
+                organizationId,
+                startTime: { gte: dateFrom, lt: dateToExclusive },
+                ...(vehicleFilter ? { vehicleId: vehicleFilter } : {})
+            },
             select: {
                 id: true,
                 vehicleId: true,
@@ -2977,7 +2975,7 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
             data: resultadosFormateados
         });
 
-    } catch (error: any) {
+    } catch (error) {
         logger.error('❌ Error en diagnóstico de tiempos:', error);
         return res.status(500).json({
             success: false,

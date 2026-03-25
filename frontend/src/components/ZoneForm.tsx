@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import type { CreateZoneDTO, UpdateZoneDTO } from '../services/zones';
 import { createZone, updateZone } from '../services/zones';
 import { GeometryMapEditor } from './GeometryMapEditor';
 
+interface ZoneInitialData {
+    id?: string;
+    name?: string;
+    type?: string;
+    geometry?: { type: 'Point'; coordinates: [number, number]; radius: number };
+}
+
 interface ZoneFormProps {
     token: string;
-    initialData?: any;
+    initialData?: ZoneInitialData;
     onSubmit: () => void;
 }
 
@@ -33,13 +41,14 @@ export const ZoneForm: React.FC<ZoneFormProps> = ({ token, initialData, onSubmit
                 geometry,
             };
             if (initialData?.id) {
-                await updateZone(initialData.id, data, token);
+                // Form uses geometry/type fields that differ from DTO (organizationId from token) — pre-existing backend mismatch
+                await updateZone(initialData.id, data as unknown as UpdateZoneDTO, token);
             } else {
-                await createZone(data, token);
+                await createZone(data as unknown as CreateZoneDTO, token);
             }
             onSubmit();
-        } catch (err: any) {
-            setError(err.message || 'Error al guardar zona');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al guardar zona');
         } finally {
             setLoading(false);
         }

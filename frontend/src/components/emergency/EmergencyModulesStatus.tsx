@@ -103,7 +103,7 @@ export const EmergencyModulesStatus: React.FC<EmergencyModulesStatusProps> = ({
             const responseTime = Date.now() - startTime;
 
             // Si el endpoint no existe, consideramos el módulo como inactivo pero no error
-            if ((err as any)?.response?.status === 404) {
+            if ((err as { response?: { status?: number } })?.response?.status === 404) {
                 return {
                     ...module,
                     status: 'inactive',

@@ -1,5 +1,5 @@
-// @ts-nocheck
 import Box from '@mui/material/Box';
+import { SelectChangeEvent } from '@mui/material/Select';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -14,6 +14,14 @@ import React, { useEffect, useState } from 'react';
 import { useParkKPI } from '../hooks/useParkKPI';
 import { useParks } from '../hooks/useParks';
 import AdvancedTimeseriesChart from './AdvancedTimeseriesChart';
+
+interface ParkKPIData {
+    totalClave2?: number;
+    totalClave5?: number;
+    totalEventsHigh?: number;
+    totalEventsModerate?: number;
+    timeseries?: { timestamp: string; value: number }[];
+}
 
 interface ParkKPIWidgetProps {
     parkId?: string;
@@ -42,7 +50,8 @@ export const ParkKPIWidget: React.FC<ParkKPIWidgetProps> = ({ parkId, token, onP
         setFilters({ parkId: selectedParkId, date, eventType, severity });
     }, [selectedParkId, date, eventType, severity]);
 
-    const { kpi, loading, error, refetch } = useParkKPI(selectedParkId, token, date);
+    const { kpi: kpiRaw, loading, error, refetch } = useParkKPI(selectedParkId, token, date);
+    const kpi = kpiRaw as ParkKPIData | null;
 
     const handleParkChange = (newParkId: string) => {
         setSelectedParkId(newParkId);
@@ -149,13 +158,13 @@ export const ParkKPIWidget: React.FC<ParkKPIWidgetProps> = ({ parkId, token, onP
                                 <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: 2, mb: 2 }}>
                                     <Card sx={{ p: 1, textAlign: 'center', backgroundColor: '#e3f2fd' }}>
                                         <Typography variant="h6" color="primary">
-                                            {(kpi.totalClave2 / 60 || 0).toFixed(1)}h
+                                            {((kpi.totalClave2 ?? 0) / 60).toFixed(1)}h
                                         </Typography>
                                         <Typography variant="caption">Clave 2</Typography>
                                     </Card>
                                     <Card sx={{ p: 1, textAlign: 'center', backgroundColor: '#e8f5e8' }}>
                                         <Typography variant="h6" color="success.main">
-                                            {(kpi.totalClave5 / 60 || 0).toFixed(1)}h
+                                            {((kpi.totalClave5 ?? 0) / 60).toFixed(1)}h
                                         </Typography>
                                         <Typography variant="caption">Clave 5</Typography>
                                     </Card>

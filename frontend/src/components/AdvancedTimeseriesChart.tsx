@@ -7,7 +7,7 @@ import React, { useEffect, useRef } from 'react';
 interface DataPoint {
     timestamp: number | Date;
     value: number;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 interface AdvancedTimeseriesChartProps {
@@ -80,7 +80,7 @@ const AdvancedTimeseriesChart: React.FC<AdvancedTimeseriesChartProps> = ({
         // Convertir las marcas de tiempo a objetos Date si son números
         const processedData = limitedData.map((d) => ({
             ...d,
-            [xKey]: d[xKey] instanceof Date ? d[xKey] : new Date(d[xKey]),
+            [xKey]: d[xKey] instanceof Date ? d[xKey] : new Date(d[xKey] as string | number),
         }));
 
         // Escalas X e Y
@@ -101,7 +101,8 @@ const AdvancedTimeseriesChart: React.FC<AdvancedTimeseriesChartProps> = ({
         // Dibujar ejes si se solicita
         if (showAxes) {
             // Eje X
-            const xAxis = d3.axisBottom(xScale).tickFormat(d3.timeFormat(timeFormat) as any);
+            // d3.timeFormat returns (date: Date) => string, which satisfies axisBottom's tickFormat — cast through unknown to bypass the D3 overload mismatch
+            const xAxis = d3.axisBottom(xScale).tickFormat(d3.timeFormat(timeFormat) as unknown as (d: Date | d3.NumberValue) => string);
             g.append('g')
                 .attr('class', 'x-axis')
                 .attr('transform', `translate(0,${innerHeight})`)

@@ -5,11 +5,146 @@ import { AICacheService } from './AICacheService';
 
 
 
+interface AIStatistics {
+    totalSessions: number;
+    totalEvents: number;
+    totalMeasurements: number;
+    avgEventsPerSession: number;
+    criticalEvents: number;
+    eventsBySeverity: Record<string, number>;
+    eventsByType: Record<string, number>;
+    activeVehicles: number;
+    vehiclesWithEvents: number;
+    riskScore: number;
+}
+
 interface AIAnalysis {
-    insights: any[];
-    recommendations: any[];
-    patterns: any[];
-    statistics: any;
+    insights: InsightResult[];
+    recommendations: RecommendationResult[];
+    patterns: PatternResult[];
+    statistics: AIStatistics;
+}
+
+interface StabilityEventBase {
+    type: string;
+    severity: string;
+    timestamp: Date | string;
+    lat: number | null;
+    lon: number | null;
+    Session: { vehicleId: string; Vehicle?: { id: string; name: string | null } | null };
+}
+
+interface PatternResult {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    frequency: number;
+    confidence: number;
+    data: Record<string, unknown>;
+}
+
+interface InsightResult {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    severity: string;
+    confidence: number;
+    data: Record<string, unknown>;
+}
+
+interface RecommendationResult {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    priority: string;
+    actionable: boolean;
+    confidence: number;
+    reasoning: string[];
+    estimatedImpact: { metric: string; change: number; direction: string }[];
+    vehicleSpecific?: boolean;
+    vehicleId?: string;
+    vehicleName?: string;
+    steps?: string[];
+}
+
+interface ClusterResult {
+    lat: number;
+    lon: number;
+    count: number;
+    types: Record<string, number>;
+}
+
+interface VehicleEventAccum {
+    id: string;
+    name: string;
+    count: number;
+}
+
+interface CriticalEventsAnalysis {
+    summary: {
+        total: number;
+        trend: 'increasing' | 'decreasing' | 'stable';
+        changePercent: number;
+        period: string;
+    };
+    eventsByType: Record<string, number>;
+    topVehicles: VehicleEventAccum[];
+    criticalLocations: ClusterResult[];
+}
+
+interface ChatResponse {
+    text: string;
+    data: unknown;
+    suggestions: unknown[];
+}
+
+interface VehicleAnalysis {
+    text: string;
+    data: {
+        vehicleId: string;
+        vehicleName: string;
+        sessions: number;
+        totalEvents: number;
+        criticalEvents: number;
+        eventsByType: Record<string, number>;
+        avgEventsPerSession: string;
+    } | null;
+    suggestions: RecommendationResult[];
+}
+
+interface SuggestionExplanation {
+    suggestionId: string;
+    explanation: string;
+    detailedSteps: string[];
+    expectedResults: { metric: string; current: number; expected: number }[];
+    implementationTime: string;
+    resourcesNeeded: string[];
+    successCriteria: string;
+}
+
+interface AIStats {
+    totalSessions: number;
+    totalEvents: number;
+    patternsDetected: number;
+    recommendationsGenerated: number;
+    insightsGenerated: number;
+    avgEventsPerSession: string;
+    criticalEventsCount: number;
+    activeVehicles: number;
+    trend: string;
+    trendPercent: number;
+}
+
+interface OptimizedAnalysis {
+    timeWindow: string;
+    totalEvents: number;
+    criticalEvents: number;
+    riskLevel: 'HIGH' | 'MEDIUM' | 'LOW';
+    eventsByType: Record<string, number>;
+    eventsBySeverity: Record<string, number>;
 }
 
 export class AIService {
@@ -164,7 +299,7 @@ export class AIService {
         }
     }
 
-    async analyzeCriticalEvents(organizationId: string): Promise<any> {
+    async analyzeCriticalEvents(organizationId: string): Promise<CriticalEventsAnalysis> {
         try {
             const last7Days = new Date();
             last7Days.setDate(last7Days.getDate() - 7);
@@ -206,12 +341,12 @@ export class AIService {
             const trend = recentCount > olderCount ? 'increasing' : recentCount < olderCount ? 'decreasing' : 'stable';
             const changePercent = olderCount > 0 ? ((recentCount - olderCount) / olderCount * 100).toFixed(1) : '0';
 
-            const eventsByType = recentEvents.reduce((acc: any, event) => {
+            const eventsByType = recentEvents.reduce((acc: Record<string, number>, event) => {
                 acc[event.type] = (acc[event.type] || 0) + 1;
                 return acc;
             }, {});
 
-            const vehicleEvents = recentEvents.reduce((acc: any, event) => {
+            const vehicleEvents = recentEvents.reduce((acc: Record<string, VehicleEventAccum>, event) => {
                 const vehicleId = event.Session.vehicleId;
                 const vehicleName = event.Session.Vehicle?.name || 'Vehículo';
                 if (!acc[vehicleId]) {
@@ -222,7 +357,7 @@ export class AIService {
             }, {});
 
             const topVehicles = Object.values(vehicleEvents)
-                .sort((a: any, b: any) => b.count - a.count)
+                .sort((a, b) => b.count - a.count)
                 .slice(0, 5);
 
             return {
@@ -243,11 +378,11 @@ export class AIService {
         }
     }
 
-    async generateChatResponse(organizationId: string, message: string, context?: any): Promise<any> {
+    async generateChatResponse(organizationId: string, message: string, context?: unknown): Promise<ChatResponse> {
         try {
             const lowerMessage = message.toLowerCase();
 
-            let response: any = {
+            const response: ChatResponse = {
                 text: '',
                 data: null,
                 suggestions: []
@@ -408,7 +543,7 @@ export class AIService {
                 }
 
                 // Sesiones por veh�culo
-                const sessionsByVehicle = sessions.reduce((acc: any, session) => {
+                const sessionsByVehicle = sessions.reduce((acc: Record<string, number>, session) => {
                     const vehicleName = session.Vehicle?.name || 'Vehículo';
                     acc[vehicleName] = (acc[vehicleName] || 0) + 1;
                     return acc;
@@ -505,7 +640,7 @@ export class AIService {
         return null;
     }
 
-    private async analyzeSpecificVehicle(organizationId: string, vehicleId: string): Promise<any> {
+    private async analyzeSpecificVehicle(organizationId: string, vehicleId: string): Promise<VehicleAnalysis> {
         try {
             const vehicle = await prisma.vehicle.findFirst({
                 where: {
@@ -562,7 +697,7 @@ export class AIService {
                     });
             }
 
-            const suggestions: any[] = [];
+            const suggestions: RecommendationResult[] = [];
 
             if (criticalEvents.length > 5) {
                 suggestions.push({
@@ -620,12 +755,12 @@ export class AIService {
         }
     }
 
-    private detectPatterns(events: any[]): any[] {
-        const patterns: any[] = [];
+    private detectPatterns(events: StabilityEventBase[]): PatternResult[] {
+        const patterns: PatternResult[] = [];
 
         if (events.length === 0) return patterns;
 
-        const eventsByHour = events.reduce((acc: any, event) => {
+        const eventsByHour = events.reduce((acc: Record<number, number>, event) => {
             const hour = new Date(event.timestamp).getHours();
             acc[hour] = (acc[hour] || 0) + 1;
             return acc;
@@ -648,7 +783,7 @@ export class AIService {
             });
         }
 
-        const eventsByType = events.reduce((acc: any, event) => {
+        const eventsByType = events.reduce((acc: Record<string, number>, event) => {
             acc[event.type] = (acc[event.type] || 0) + 1;
             return acc;
         }, {});
@@ -684,8 +819,8 @@ export class AIService {
         return patterns;
     }
 
-    private generateInsights(sessions: any[], events: any[]): any[] {
-        const insights: any[] = [];
+    private generateInsights(sessions: unknown[], events: StabilityEventBase[]): InsightResult[] {
+        const insights: InsightResult[] = [];
 
         if (sessions.length === 0) return insights;
 
@@ -702,7 +837,7 @@ export class AIService {
             });
         }
 
-        const vehicleEvents = events.reduce((acc: any, event) => {
+        const vehicleEvents = events.reduce((acc: Record<string, number>, event) => {
             const vehicleId = event.Session.vehicleId;
             acc[vehicleId] = (acc[vehicleId] || 0) + 1;
             return acc;
@@ -727,8 +862,8 @@ export class AIService {
         return insights;
     }
 
-    private generateRecommendations(patterns: any[], insights: any[], organizationId?: string): any[] {
-        const recommendations: any[] = [];
+    private generateRecommendations(patterns: PatternResult[], insights: InsightResult[], organizationId?: string): RecommendationResult[] {
+        const recommendations: RecommendationResult[] = [];
 
         const temporalPattern = patterns.find(p => p.id === 'temporal-peak');
         if (temporalPattern) {
@@ -822,7 +957,7 @@ export class AIService {
         return recommendations;
     }
 
-    async generateVehicleSpecificRecommendations(organizationId: string): Promise<any[]> {
+    async generateVehicleSpecificRecommendations(organizationId: string): Promise<RecommendationResult[]> {
         try {
             const vehicles = await prisma.vehicle.findMany({
                 where: { organizationId, active: true },
@@ -840,7 +975,7 @@ export class AIService {
                 }
             });
 
-            const recommendations: any[] = [];
+            const recommendations: RecommendationResult[] = [];
 
             for (const vehicle of vehicles) {
                 const events = vehicle.Session.flatMap(s => s.stability_events);
@@ -967,7 +1102,7 @@ export class AIService {
         }
     }
 
-    async explainSuggestion(organizationId: string, suggestionId: string, context?: any): Promise<any> {
+    async explainSuggestion(organizationId: string, suggestionId: string, context?: unknown): Promise<SuggestionExplanation> {
         try {
             // Obtener datos actuales para contextualizar la explicaci�n
             const analysis = await this.analyzeStabilityData(organizationId, 7);
@@ -975,7 +1110,7 @@ export class AIService {
 
             let explanation = '';
             let detailedSteps: string[] = [];
-            let expectedResults: any[] = [];
+            let expectedResults: { metric: string; current: number; expected: number }[] = [];
 
             switch (suggestionId) {
                 case 'review-driving-patterns':
@@ -983,7 +1118,7 @@ export class AIService {
                     explanation += `?? **Situaci�n actual:** Se han detectado ${criticalEvents.summary.total} eventos cr�ticos en los �ltimos 7 d�as, con una tendencia ${criticalEvents.summary.trend === 'increasing' ? 'creciente' : 'estable'}.\n\n`;
                     explanation += `?? **An�lisis de causas:**\n`;
                     explanation += `� Los eventos se concentran principalmente en: ${Object.keys(criticalEvents.eventsByType).slice(0, 2).join(', ')}\n`;
-                    explanation += `� Los veh�culos m�s afectados son: ${criticalEvents.topVehicles.slice(0, 2).map((v: any) => v.name).join(', ')}\n\n`;
+                    explanation += `� Los veh�culos m�s afectados son: ${criticalEvents.topVehicles.slice(0, 2).map((v) => v.name).join(', ')}\n\n`;
                     explanation += `?? **Beneficios de implementar esta sugerencia:**\n`;
                     explanation += `� Reducci�n estimada del 20% en eventos cr�ticos\n`;
                     explanation += `� Mejora en la seguridad operativa\n`;
@@ -1092,10 +1227,10 @@ export class AIService {
         }
     }
 
-    private findCriticalLocations(events: any[]): any[] {
+    private findCriticalLocations(events: StabilityEventBase[]): ClusterResult[] {
         if (events.length === 0) return [];
 
-        const clusters: any = {};
+        const clusters: Record<string, ClusterResult> = {};
         const threshold = 0.001;
 
         events.forEach(event => {
@@ -1117,12 +1252,12 @@ export class AIService {
         });
 
         return Object.values(clusters)
-            .filter((c: any) => c.count >= 3)
-            .sort((a: any, b: any) => b.count - a.count)
+            .filter((c) => c.count >= 3)
+            .sort((a, b) => b.count - a.count)
             .slice(0, 10);
     }
 
-    async getAIStats(organizationId: string): Promise<any> {
+    async getAIStats(organizationId: string): Promise<AIStats> {
         try {
             const analysis = await this.analyzeStabilityData(organizationId, 30);
             const criticalAnalysis = await this.analyzeCriticalEvents(organizationId);
@@ -1147,7 +1282,7 @@ export class AIService {
     }
 
     // NUEVO: M�todo para calcular score de riesgo usando datos procesados
-    private calculateRiskScore(events: any[], totalSessions: number): number {
+    private calculateRiskScore(events: StabilityEventBase[], totalSessions: number): number {
         if (totalSessions === 0) return 0;
 
         const criticalEvents = events.filter(e =>
@@ -1168,7 +1303,7 @@ export class AIService {
     }
 
     // NUEVO: M�todo optimizado para an�lisis en tiempo real
-    async getOptimizedAnalysis(organizationId: string, timeWindow: '1h' | '24h' | '7d' | '30d' = '24h'): Promise<any> {
+    async getOptimizedAnalysis(organizationId: string, timeWindow: '1h' | '24h' | '7d' | '30d' = '24h'): Promise<OptimizedAnalysis> {
         try {
             // OPTIMIZACI�N: Verificar cach� primero (TTL m�s corto para an�lisis en tiempo real)
             const cacheKey = { timeWindow };

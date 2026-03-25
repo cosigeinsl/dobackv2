@@ -38,6 +38,7 @@ type ExecutiveHeatmapData = {
     points: Array<{
         lat: number;
         lng: number;
+
         intensity: number;
         timestamp: string;
         vehicleId: string;
@@ -49,7 +50,7 @@ type ExecutiveHeatmapData = {
         street: string;
     }>;
     routes: unknown[];
-    geofences: unknown[];
+    geofences: GeofenceData[];
 };
 
 function isPdfPayload(value: unknown): value is { pdfUrl: string } {
@@ -64,7 +65,7 @@ import { apiService } from '../../services/api';
 import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 import UnifiedMapComponent from '../maps/UnifiedMapComponent';
-import { AdvancedHeatmapView } from '../panel/AdvancedHeatmapView';
+import { AdvancedHeatmapView, GeofenceData } from '../panel/AdvancedHeatmapView';
 import { SpeedTab } from '../speed/SpeedTab';
 import { Button } from '../ui/Button';
 

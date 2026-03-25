@@ -22,6 +22,7 @@ import ListItemButton from '@mui/material/ListItemButton';
 import ListItemIcon from '@mui/material/ListItemIcon';
 import ListItemText from '@mui/material/ListItemText';
 import MenuItem from '@mui/material/MenuItem';
+import type { SelectChangeEvent } from '@mui/material/Select';
 import Select from '@mui/material/Select';
 import Typography from '@mui/material/Typography';
 import React, { useEffect, useState } from 'react';
@@ -73,7 +74,7 @@ const Sidebar: React.FC<SidebarProps> = ({ open, onClose }) => {
         }
     }, []);
 
-    const handleVehicleChange = (event: any) => {
+    const handleVehicleChange = (event: SelectChangeEvent<string>) => {
         const vehicleId = event.target.value;
         setSelectedVehicle(vehicleId);
         // Guardar en localStorage para sincronizar con otras páginas

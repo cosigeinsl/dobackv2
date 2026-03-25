@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 🗺️ GESTOR DE MAPA INTERACTIVO DE GEOCERCAS
  * 
@@ -140,9 +139,11 @@ export const GeofenceMapManager: React.FC = () => {
             map.addControl(drawControl);
 
             // Evento cuando se crea una nueva forma
-            map.on(L.Draw.Event.CREATED, (e: any) => {
-                const layer = e.layer;
-                const type = e.layerType;
+            // L.DrawEvents.Created no está en las sobrecargas de map.on() — type assertion necesaria
+            map.on(L.Draw.Event.CREATED, (e: L.LeafletEvent) => {
+                const event = e as L.DrawEvents.Created;
+                const layer = event.layer;
+                const type = event.layerType;
 
                 // Agregar al mapa temporalmente
                 drawnItemsRef.current.addLayer(layer);
@@ -180,8 +181,10 @@ export const GeofenceMapManager: React.FC = () => {
             });
 
             // Evento cuando se edita una forma
-            map.on(L.Draw.Event.EDITED, (e: any) => {
-                const layers = e.layers;
+            // L.DrawEvents.Edited no está en las sobrecargas de map.on() — type assertion necesaria
+            map.on(L.Draw.Event.EDITED, (e: L.LeafletEvent) => {
+                const event = e as L.DrawEvents.Edited;
+                const layers = event.layers;
                 layers.eachLayer((layer: L.Layer) => {
                     logger.info('Forma editada', { layer });
                     // Actualizar geocerca si está asociada
@@ -248,18 +251,24 @@ export const GeofenceMapManager: React.FC = () => {
                     color: geofence.enabled ? '#2ecc71' : '#95a5a6',
                     fillOpacity: 0.2
                 });
-            } else if (geofence.type === 'POLYGON' && geofence.geometry?.coordinates?.[0]) {
-                const coords = geofence.geometry.coordinates[0].map((c: number[]) => [c[1], c[0]]);
+            } else if (geofence.type === 'POLYGON') {
+                const polyCoords = (geofence.geometry?.coordinates as number[][][] | undefined)?.[0];
+                if (polyCoords) {
+                const coords = polyCoords.map((c: number[]) => [c[1], c[0]] as [number, number]);
                 layer = L.polygon(coords, {
                     color: geofence.enabled ? '#3498db' : '#95a5a6',
                     fillOpacity: 0.2
                 });
-            } else if (geofence.type === 'RECTANGLE' && geofence.geometry?.bounds) {
-                const { north, south, east, west } = geofence.geometry.bounds;
+                }
+            } else if (geofence.type === 'RECTANGLE') {
+                const rectBounds = geofence.geometry?.bounds as { north: number; south: number; east: number; west: number } | undefined;
+                if (rectBounds) {
+                const { north, south, east, west } = rectBounds;
                 layer = L.rectangle([[south, west], [north, east]], {
                     color: geofence.enabled ? '#f39c12' : '#95a5a6',
                     fillOpacity: 0.2
                 });
+                }
             }
 
             if (layer) {
@@ -559,7 +568,7 @@ export const GeofenceMapManager: React.FC = () => {
                                     <InputLabel>Modo</InputLabel>
                                     <Select
                                         value={formData.mode || 'CAR'}
-                                        onChange={(e) => setFormData({ ...formData, mode: e.target.value as any })}
+                                        onChange={(e) => setFormData({ ...formData, mode: e.target.value as 'CAR' | 'FOOT' | 'BIKE' | 'ALL' })}
                                         label="Modo"
                                     >
                                         <MenuItem value="CAR">Automóvil</MenuItem>

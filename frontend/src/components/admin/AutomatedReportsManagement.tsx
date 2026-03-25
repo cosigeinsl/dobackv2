@@ -207,11 +207,11 @@ const AutomatedReportsManagement: React.FC = () => {
                 message: 'Configuración guardada exitosamente'
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error guardando configuración', error);
             setAlert({
                 type: 'error',
-                message: error.message || 'Error al guardar la configuración'
+                message: error instanceof Error ? error.message : 'Error al guardar la configuración'
             });
         } finally {
             setSaving(false);
@@ -232,11 +232,11 @@ const AutomatedReportsManagement: React.FC = () => {
 
             setShowTestDialog(false);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error enviando reporte de prueba', error);
             setAlert({
                 type: 'error',
-                message: error.message || 'Error al enviar el reporte de prueba'
+                message: error instanceof Error ? error.message : 'Error al enviar el reporte de prueba'
             });
         } finally {
             setTesting(false);
@@ -255,11 +255,11 @@ const AutomatedReportsManagement: React.FC = () => {
                 message: `Reporte automático enviado exitosamente a ${(response.data as { recipients?: unknown[] })?.recipients?.length ?? 0} destinatarios`
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error enviando reporte automatico', error);
             setAlert({
                 type: 'error',
-                message: error.message || 'Error al enviar el reporte automatico'
+                message: error instanceof Error ? error.message : 'Error al enviar el reporte automatico'
             });
         } finally {
             setTestingAuto(false);
@@ -280,11 +280,11 @@ const AutomatedReportsManagement: React.FC = () => {
 
             await loadSchedulerStatus(); // Recargar estado
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error ejecutando tarea', error);
             setAlert({
                 type: 'error',
-                message: error.message || `Error al ejecutar la tarea ${taskId}`
+                message: error instanceof Error ? error.message : `Error al ejecutar la tarea ${taskId}`
             });
         } finally {
             setExecuting(null);

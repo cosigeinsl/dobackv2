@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 🪝 HOOK DE SUBIDA DE ARCHIVOS
  * 
@@ -120,7 +119,7 @@ export function useFileUpload() {
             });
 
             if (response.success) {
-                const transformed = transformUploadUnifiedResponse(response, selectedFiles.length);
+                const transformed = transformUploadUnifiedResponse(response as unknown as Record<string, unknown>, selectedFiles.length);
                 setUploadResult(transformed);
                 setSelectedFiles([]);
                 if (fileInputRef.current) {

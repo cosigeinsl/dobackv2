@@ -180,9 +180,9 @@ const DailyIngestionSummary: React.FC = () => {
             } else {
                 throw new Error(response.error || 'Error cargando resumen diario');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error cargando resumen diario', err);
-            setError(err.message || 'Error cargando datos');
+            setError(err instanceof Error ? err.message : 'Error cargando datos');
         } finally {
             setLoading(false);
         }

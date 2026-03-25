@@ -171,7 +171,7 @@ const UnifiedAdmin: React.FC = () => {
                 AdminAPI.getAdminStats().catch(() => null)
             ]);
 
-            const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: any) => ({
+            const mappedUsers: User[] = (Array.isArray(usersList) ? usersList : []).map((u: { id?: string; name?: string; email?: string; role?: string; organizationId?: string; orgId?: string; status?: string; lastLoginAt?: string; createdAt?: string }) => ({
                 id: u.id ?? '',
                 name: u.name ?? '',
                 email: u.email ?? '',
@@ -182,7 +182,7 @@ const UnifiedAdmin: React.FC = () => {
                 createdAt: u.createdAt ? new Date(u.createdAt).toISOString() : ''
             }));
 
-            const mappedDepartments: Department[] = (Array.isArray(orgsList) ? orgsList : []).map((o: any) => ({
+            const mappedDepartments: Department[] = (Array.isArray(orgsList) ? orgsList : []).map((o: { id?: string; name?: string; formacionHabilitada?: boolean }) => ({
                 id: o.id ?? '',
                 name: o.name ?? '',
                 code: o.id ?? o.name ?? '',

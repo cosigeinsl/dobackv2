@@ -1,4 +1,3 @@
-// @ts-nocheck
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { formatDate, formatDateTime, formatSeverityLabel, formatTimeOnly } from '../utils/formatters';
@@ -110,6 +109,42 @@ export interface BlackSpotDetail {
     frequency: number;
     dominantSeverity: string;
     coordinates?: { lat: number; lng: number };
+}
+
+interface GeocodableItem {
+    location?: string;
+    coordinates?: { lat: number; lng: number };
+    [key: string]: unknown;
+}
+
+interface GeocodeResult {
+    success: boolean;
+    address: string;
+}
+
+interface VehicleViolationStat {
+    vehicleName: string;
+    total: number;
+    grave: number;
+    moderada: number;
+    leve: number;
+    avgExcess: number;
+}
+
+interface StabilityEventItem {
+    severity?: string;
+    timestamp?: string;
+    type?: string;
+    location?: string;
+    lat?: number;
+    lng?: number;
+    si?: number | string;
+    lateralAccel?: number;
+    lateral_accel?: number;
+    ax?: number;
+    longitudinalAccel?: number;
+    longitudinal_accel?: number;
+    ay?: number;
 }
 
 export interface TimelineEvent {
@@ -283,9 +318,9 @@ class EnhancedPDFExportService {
      * Geocodifica ubicaciones antes de generar el PDF
      * ✅ OPTIMIZADO: Paralelización, cache y opción rápida
      */
-    private async geocodeLocations(items: unknown[], options?: { fastMode?: boolean }): Promise<unknown[]> {
+    private async geocodeLocations(items: GeocodableItem[], options?: { fastMode?: boolean }): Promise<GeocodableItem[]> {
         const _fastMode = options?.fastMode ?? false;
-        const geocodedItems: unknown[] = [];
+        const geocodedItems: GeocodableItem[] = [];
 
         // ✅ Cache de geocodificaciones en localStorage
         const cacheKey = 'dobacksoft_geocode_cache';
@@ -312,7 +347,7 @@ class EnhancedPDFExportService {
         };
 
         const cache = getCache();
-        const itemsToGeocode: Array<{ item: unknown; index: number; cacheKey: string }> = [];
+        const itemsToGeocode: Array<{ item: GeocodableItem; index: number; cacheKey: string }> = [];
 
         // Preparar items que necesitan geocodificación
         items.forEach((item, index) => {
@@ -409,7 +444,7 @@ class EnhancedPDFExportService {
 
                         if (data.results && Array.isArray(data.results)) {
                             // Mapear resultados a los items correspondientes
-                            data.results.forEach((result: unknown, resultIndex: number) => {
+                            data.results.forEach((result: GeocodeResult, resultIndex: number) => {
                                 const originalIndex = i + resultIndex;
                                 if (originalIndex < itemsToGeocode.length) {
                                     const { index, cacheKey } = itemsToGeocode[originalIndex];
@@ -1126,8 +1161,8 @@ class EnhancedPDFExportService {
     }
 
     // Helper: Agrupar excesos por vehículo
-    private groupViolationsByVehicle(violations: SpeedViolationDetail[]): unknown[] {
-        const grouped: Record<string, unknown> = {};
+    private groupViolationsByVehicle(violations: SpeedViolationDetail[]): VehicleViolationStat[] {
+        const grouped: Record<string, VehicleViolationStat & { totalExcess: number }> = {};
 
         violations.forEach(v => {
             if (!grouped[v.vehicleName]) {
@@ -3097,7 +3132,7 @@ class EnhancedPDFExportService {
      */
     private renderEventsByTypeAndSeverity(
         pdf: jsPDF,
-        events: unknown[],
+        events: StabilityEventItem[],
         sectionTitle: string,
         margin: number,
         contentWidth: number,
@@ -3160,7 +3195,7 @@ class EnhancedPDFExportService {
      */
     private renderEventsTable(
         pdf: jsPDF,
-        events: unknown[],
+        events: StabilityEventItem[],
         margin: number,
         contentWidth: number,
         yPosition: number,
@@ -3414,20 +3449,20 @@ class EnhancedPDFExportService {
         yPosition = renderSectionHeader(pdf, 'GRÁFICAS DE ANÁLISIS', margin, contentWidth, yPosition, this.colors.info, pdfTheme);
 
         // Separar eventos de estabilidad y velocidad
-        const eventsList = routeData.events || [];
+        const eventsList = (routeData.events as Array<Record<string, unknown>>) || [];
         const stabilityEvents = eventsList.filter((e: Record<string, unknown>) => {
-            const type = (e.type || '').toLowerCase();
+            const type = String(e.type || '').toLowerCase();
             return !type.includes('velocidad') && !type.includes('speed') && !type.includes('violation');
         });
         const _speedEvents = eventsList.filter((e: Record<string, unknown>) => {
-            const type = (e.type || '').toLowerCase();
+            const type = String(e.type || '').toLowerCase();
             return type.includes('velocidad') || type.includes('speed') || type.includes('violation');
         });
 
         // Gráfica de distribución de eventos por severidad (estabilidad)
         if (stabilityEvents.length > 0) {
-            const graveCount = stabilityEvents.filter((e: Record<string, unknown>) => (e.severity || '').toLowerCase() === 'grave').length;
-            const moderadaCount = stabilityEvents.filter((e: Record<string, unknown>) => (e.severity || '').toLowerCase() === 'moderada').length;
+            const graveCount = stabilityEvents.filter((e: Record<string, unknown>) => String(e.severity || '').toLowerCase() === 'grave').length;
+            const moderadaCount = stabilityEvents.filter((e: Record<string, unknown>) => String(e.severity || '').toLowerCase() === 'moderada').length;
             const leveCount = stabilityEvents.length - graveCount - moderadaCount;
 
             if (graveCount > 0 || moderadaCount > 0 || leveCount > 0) {
@@ -3631,12 +3666,13 @@ class EnhancedPDFExportService {
         }
 
         // Gráfica de velocidad durante el recorrido
-        if (routeData.route && routeData.route.length > 0) {
+        const routeArr = routeData.route as Array<Record<string, unknown>> | undefined;
+        if (routeArr && routeArr.length > 0) {
             try {
                 // Muestrear puntos para la gráfica (máximo 50 puntos)
-                const sampleSize = Math.min(50, routeData.route.length);
-                const step = Math.floor(routeData.route.length / sampleSize);
-                const sampledRoute = routeData.route.filter((_: unknown, i: number) => i % step === 0).slice(0, sampleSize);
+                const sampleSize = Math.min(50, routeArr.length);
+                const step = Math.floor(routeArr.length / sampleSize);
+                const sampledRoute = routeArr.filter((_: unknown, i: number) => i % step === 0).slice(0, sampleSize);
 
                 const speeds = sampledRoute.map((point: Record<string, unknown>) => (point.speed as number) || 0);
                 const labels = sampledRoute.map((_: unknown, i: number) => `${i * step}`);

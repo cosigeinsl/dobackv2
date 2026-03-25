@@ -70,14 +70,14 @@ const UnifiedGeofences: React.FC = () => {
         });
     };
 
-    const handleRuleCreated = (rule: any) => {
+    const handleRuleCreated = (rule: { id: string }) => {
         logger.info('Nueva regla de geocerca creada', {
             ruleId: rule.id,
             userId: user?.id
         });
     };
 
-    const handleRuleUpdated = (rule: any) => {
+    const handleRuleUpdated = (rule: { id: string }) => {
         logger.info('Regla de geocerca actualizada', {
             ruleId: rule.id,
             userId: user?.id

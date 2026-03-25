@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
@@ -133,25 +132,31 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
 
             // Prioridad 2: calcular centro desde geometría
             switch (geofence.type) {
-                case 'CIRCLE':
-                    if (geofence.geometry?.center) {
-                        return geofence.geometry.center;
+                case 'CIRCLE': {
+                    const circleCenter = geofence.geometry?.center as [number, number] | undefined;
+                    if (circleCenter) {
+                        return circleCenter;
                     }
                     break;
-                case 'POLYGON':
-                    if (geofence.geometry?.coordinates?.[0]) {
-                        const coords = geofence.geometry.coordinates[0];
+                }
+                case 'POLYGON': {
+                    const polyCoords = geofence.geometry?.coordinates as number[][][] | undefined;
+                    if (polyCoords?.[0]) {
+                        const coords = polyCoords[0];
                         const sumLat = coords.reduce((sum: number, coord: number[]) => sum + coord[1], 0);
                         const sumLng = coords.reduce((sum: number, coord: number[]) => sum + coord[0], 0);
                         return [sumLat / coords.length, sumLng / coords.length];
                     }
                     break;
-                case 'RECTANGLE':
-                    if (geofence.geometry?.bounds) {
-                        const { north, south, east, west } = geofence.geometry.bounds;
+                }
+                case 'RECTANGLE': {
+                    const rectBounds = geofence.geometry?.bounds as { north: number; south: number; east: number; west: number } | undefined;
+                    if (rectBounds) {
+                        const { north, south, east, west } = rectBounds;
                         return [(north + south) / 2, (east + west) / 2];
                     }
                     break;
+                }
             }
 
             // Fallback: coordenadas por defecto de Madrid si no hay datos
@@ -240,9 +245,10 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                     }
                     break;
 
-                case 'POLYGON':
-                    if (geofence.geometry?.coordinates?.[0] && geofence.geometry.coordinates[0].length > 2) {
-                        const coords = geofence.geometry.coordinates[0].map((coord: number[]) => [coord[1], coord[0]]);
+                case 'POLYGON': {
+                    const polyCoords2 = geofence.geometry?.coordinates as number[][][] | undefined;
+                    if (polyCoords2?.[0] && polyCoords2[0].length > 2) {
+                        const coords = polyCoords2[0].map((coord: number[]) => [coord[1], coord[0]] as [number, number]);
                         const polygon = L.polygon(coords, {
                             color: color,
                             weight: 3,
@@ -253,10 +259,12 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                         polygon.addTo(markersRef.current);
                     }
                     break;
+                }
 
-                case 'RECTANGLE':
-                    if (geofence.geometry?.bounds) {
-                        const { north, south, east, west } = geofence.geometry.bounds;
+                case 'RECTANGLE': {
+                    const rectBounds2 = geofence.geometry?.bounds as { north: number; south: number; east: number; west: number } | undefined;
+                    if (rectBounds2) {
+                        const { north, south, east, west } = rectBounds2;
                         const rectangle = L.rectangle([[south, west], [north, east]], {
                             color: color,
                             weight: 3,
@@ -267,6 +275,7 @@ export const GeofenceMap: React.FC<GeofenceMapProps> = ({
                         rectangle.addTo(markersRef.current);
                     }
                     break;
+                }
             }
         } catch (err) {
             logger.error(`Error renderizando geometría para ${geofence.name}:`, err);

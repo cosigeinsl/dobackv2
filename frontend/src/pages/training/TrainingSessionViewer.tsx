@@ -408,8 +408,27 @@ export const TrainingSessionViewer: React.FC = () => {
                     overflow: 'hidden',
                     border: designTokens.paper.border,
                     boxShadow: designTokens.shadows.sm,
+                    position: 'relative',
                 }}
             >
+                {polylinePositions.length === 0 && (
+                    <Box
+                        sx={{
+                            position: 'absolute',
+                            inset: 0,
+                            zIndex: 1000,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            bgcolor: 'rgba(250,249,248,0.92)',
+                            pointerEvents: 'none',
+                        }}
+                    >
+                        <Typography variant="body2" color="text.secondary">
+                            Sin datos GPS para esta sesión
+                        </Typography>
+                    </Box>
+                )}
                 <MapContainer
                     center={center}
                     zoom={13}

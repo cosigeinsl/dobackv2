@@ -67,7 +67,7 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
             if (user.role === 'ADMIN') {
                 req.orgId = undefined;
                 req.org = { id: '', fromToken: true };
-                (req as any).user.organizationId = undefined;
+                if (req.user) req.user.organizationId = null;
                 return next();
             }
             logger.warn('❌ requireOrg: Usuario sin organización', {
@@ -129,7 +129,7 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
         };
 
         // 6. También asignar a user para compatibilidad con código existente
-        (req as any).user.organizationId = finalOrgId;
+        if (req.user) req.user.organizationId = finalOrgId;
 
         next();
 

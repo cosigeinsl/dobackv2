@@ -38,9 +38,9 @@ class WebSocketService {
 
     private constructor() {
         this.messageHandlers = new Map();
-        this.messageHandlers.set('telemetry', (data) => useTelemetryStore.getState().addTelemetryData(data as Parameters<ReturnType<typeof useTelemetryStore>['addTelemetryData']>[0]));
-        this.messageHandlers.set('stability', (data) => useStabilityStore.getState().addStabilityData(data as Parameters<ReturnType<typeof useStabilityStore>['addStabilityData']>[0]));
-        this.messageHandlers.set('alert', (data) => useAlertStore.getState().addAlert(data as Parameters<ReturnType<typeof useAlertStore>['addAlert']>[0]));
+        this.messageHandlers.set('telemetry', (data) => useTelemetryStore.getState().addTelemetryData(data as Parameters<ReturnType<typeof useTelemetryStore.getState>['addTelemetryData']>[0]));
+        this.messageHandlers.set('stability', (data) => useStabilityStore.getState().addStabilityData(data as Parameters<ReturnType<typeof useStabilityStore.getState>['addStabilityData']>[0]));
+        this.messageHandlers.set('alert', (data) => useAlertStore.getState().addAlert(data as Parameters<ReturnType<typeof useAlertStore.getState>['addAlert']>[0]));
         this.messageHandlers.set('welcome', (data) => logger.info('Conexión WebSocket establecida:', data));
         this.messageHandlers.set('pong', (data) => logger.info('Pong recibido:', data));
         this.messageHandlers.set('error', (data) => {
@@ -240,7 +240,7 @@ class WebSocketService {
         }
         this.simulationInterval = setInterval(() => {
             const data = this.generateSimulatedData();
-            useTelemetryStore.getState().addTelemetryData(data as unknown as Parameters<ReturnType<typeof useTelemetryStore>['addTelemetryData']>[0]);
+            useTelemetryStore.getState().addTelemetryData(data as unknown as Parameters<ReturnType<typeof useTelemetryStore.getState>['addTelemetryData']>[0]);
         }, 100);
     }
 

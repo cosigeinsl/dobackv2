@@ -115,7 +115,7 @@ export interface SessionDetail {
     durationFormatted: string;
 
     measurements: number;
-    status: 'CREADA' | 'OMITIDA';
+    status: 'CREADA' | 'OMITIDA' | 'RECHAZADA';
     reason: string;
 
     /** ✅ NUEVO: Detalles por archivo con horarios y duraciones */

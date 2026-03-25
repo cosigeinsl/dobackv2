@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { ChartBarIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useState } from 'react';
 import { getOrganizationId } from '../../../config/organization';
@@ -84,7 +83,7 @@ export const ExecutiveDashboard: React.FC = () => {
         try {
             if (activeTab === 4 && selectedSessionData) {
                 // Exportar recorrido (tab 4)
-                exportRouteFunction(selectedSessionData.session, selectedSessionData.routeData);
+                exportRouteFunction(selectedSessionData.session as { id: string }, selectedSessionData.routeData as { route?: unknown[]; events?: unknown[] });
             } else {
                 // Exportar tab actual
                 await exportTab(activeTab, {
@@ -219,7 +218,7 @@ export const ExecutiveDashboard: React.FC = () => {
                     <div className="h-full w-full overflow-auto" style={{ backgroundColor: '#ffffff' }}>
                         <SessionsAndRoutesView
                             onSessionDataChange={(session, routeData) => {
-                                setSelectedSessionData({ session, routeData });
+                                setSelectedSessionData({ session: session as unknown as Record<string, unknown>, routeData: (routeData ?? {}) as Record<string, unknown> });
                             }}
                         />
                     </div>

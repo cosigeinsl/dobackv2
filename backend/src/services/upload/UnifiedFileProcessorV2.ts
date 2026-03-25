@@ -17,6 +17,7 @@
  */
 
 import { createHash, randomUUID } from 'crypto';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../../lib/prisma';
 import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca } from '../../utils/geofencePointCheck';
 import { debugLogAfter, debugLogBefore, debugLogBranch, debugLogEntry, debugLogError, debugLogExit } from '../../utils/debugLogger';
@@ -24,7 +25,7 @@ import { createLogger } from '../../utils/logger';
 import { SessionDetectorV2 } from './SessionDetectorV2';
 import { TemporalCorrelator } from './TemporalCorrelator';
 import { CorrelatedSession } from './types/CorrelatedSession';
-import { FileDetail, ProcessingResult } from './types/ProcessingResult';
+import { FileDetail, ProcessingResult, SessionDetail } from './types/ProcessingResult';
 import { ForeignKeyValidator } from './validators/ForeignKeyValidator';
 import { SessionValidator } from './validators/SessionValidator';
 
@@ -68,15 +69,24 @@ function generateDeterministicUUID(content: string): string {
 }
 
 // Parsers robustos existentes
-import { interpolarGPS, parseGPSRobust } from '../parsers/RobustGPSParser';
-import { parseRotativoRobust } from '../parsers/RobustRotativoParser';
-import { parseEstabilidadRobust } from '../parsers/RobustStabilityParser';
+import { GPSPoint, interpolarGPS, parseGPSRobust } from '../parsers/RobustGPSParser';
+import { RotativoMeasurement, parseRotativoRobust } from '../parsers/RobustRotativoParser';
+import { StabilityMeasurement, parseEstabilidadRobust } from '../parsers/RobustStabilityParser';
 
 // ✅ NUEVO: Utilidades y configuración
 import { VehicleStateTracker } from '../VehicleStateTracker';
 import { calculateDuration, formatDuration, formatTime } from './utils/formatters';
 
 const logger = createLogger('UnifiedFileProcessor-V2');
+
+interface ProcessingConfig {
+    requiredFiles?: { gps?: boolean; estabilidad?: boolean; rotativo?: boolean };
+    minSessionDuration?: number;
+    maxSessionDuration?: number;
+    allowedVehicles?: string[];
+    allowedDates?: string[];
+    trainingMode?: boolean;
+}
 
 /**
  * 🛠️ Convertir DetectedSession a FileDetail
@@ -152,7 +162,7 @@ export class UnifiedFileProcessorV2 {
         archivos: ArchivoSubida[],
         organizationId: string,
         userId: string,
-        customConfig?: any, // ✅ NUEVO: Configuración personalizada del frontend
+        customConfig?: ProcessingConfig, // ✅ NUEVO: Configuración personalizada del frontend
         existingSessionId?: string // ✅ TRAINING: Merge into existing session instead of creating
     ): Promise<ProcessingResult> {
         // #region agent log - Entry point
@@ -333,7 +343,7 @@ export class UnifiedFileProcessorV2 {
 
             let totalSesionesCreadas = 0;
             const sessionIds: string[] = [];
-            const sessionDetails: any[] = []; // ✅ NUEVO: Acumular sessionDetails
+            const sessionDetails: SessionDetail[] = []; // ✅ NUEVO: Acumular sessionDetails
             const estadisticas = {
                 gpsValido: 0,
                 gpsInterpolado: 0,
@@ -407,8 +417,8 @@ export class UnifiedFileProcessorV2 {
 
                         // ✅ MEJORA: Agrupar sesiones omitidas por razón
                         resultado.sessionDetails
-                            .filter((s: any) => s.status === 'OMITIDA' && s.reason)
-                            .forEach((s: any) => {
+                            .filter((s) => s.status === 'OMITIDA' && s.reason)
+                            .forEach((s) => {
                                 const razon = s.reason || 'Razón desconocida';
                                 sesionesOmitidasPorRazon.set(razon, (sesionesOmitidasPorRazon.get(razon) || 0) + 1);
                             });
@@ -422,7 +432,7 @@ export class UnifiedFileProcessorV2 {
                     estadisticas.rotativoValido += resultado.estadisticas.rotativoValido;
                     estadisticas.totalMediciones += resultado.estadisticas.totalMediciones;
 
-                } catch (error: any) {
+                } catch (error) {
                     // #region agent log - Group processing error
                     debugLogError(
                         'UnifiedFileProcessorV2.ts:224',
@@ -520,7 +530,7 @@ export class UnifiedFileProcessorV2 {
                 } : undefined
             };
 
-        } catch (error: any) {
+        } catch (error) {
             // #region agent log - Critical error
             debugLogError(
                 'UnifiedFileProcessorV2.ts:272',
@@ -546,7 +556,7 @@ export class UnifiedFileProcessorV2 {
         grupo: GrupoArchivos,
         organizationId: string,
         userId: string,
-        config?: any, // ✅ NUEVO: Configuración personalizada
+        config?: ProcessingConfig, // ✅ NUEVO: Configuración personalizada
         metrics?: { parseTime: number; insertTime: number; postProcessTime: number }, // ✅ MEJORA: Métricas compartidas
         existingSessionId?: string // ✅ TRAINING: Merge into existing session
     ): Promise<ProcessingResult> {
@@ -784,7 +794,7 @@ export class UnifiedFileProcessorV2 {
         // PASO 3.5: Guardar sesiones válidas en BD
         const sessionIds: string[] = [];
         let sesionesCreadasCount = 0; // Solo sesiones nuevas (no duplicados)
-        const sessionDetails: any[] = []; // ✅ NUEVO: Detalles por sesión
+        const sessionDetails: SessionDetail[] = []; // ✅ NUEVO: Detalles por sesión
         const estadisticas = {
             gpsValido: 0,
             gpsInterpolado: 0,
@@ -979,7 +989,7 @@ export class UnifiedFileProcessorV2 {
                 logger.debug(`⏭️ Post-procesamiento omitido aquí (se ejecuta en UploadPostProcessor)`);
 
                 sessionIndex++;
-            } catch (error: any) {
+            } catch (error) {
                 // Distinguir entre errores de filtro automático y otros errores
                 if (error.message && error.message.includes('Filtro automático')) {
                     sesionesRechazadasPorFiltro++;
@@ -1294,9 +1304,9 @@ export class UnifiedFileProcessorV2 {
         const parseStart = Date.now();
 
         // Parsear datos ANTES de insertar (para tener todo preparado)
-        const puntosGPS: any[] = [];
-        const medicionesEstabilidad: any[] = [];
-        const medicionesRotativo: any[] = [];
+        const puntosGPS: GPSPoint[] = [];
+        const medicionesEstabilidad: StabilityMeasurement[] = [];
+        const medicionesRotativo: RotativoMeasurement[] = [];
 
         // ✅ NUEVO: Capturar estadísticas de GPS parsing por sesión
         let gpsParsingStats: {
@@ -1350,7 +1360,7 @@ export class UnifiedFileProcessorV2 {
                         source: 'GPS'
                     };
                 }
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ⚠️ Error parseando GPS para sesión ${session.sessionNumber}:`, error);
                 hasErrors = true;
                 errors.push(`Error parseando GPS: ${error.message}`);
@@ -1429,7 +1439,7 @@ export class UnifiedFileProcessorV2 {
                     session.endTime,
                     vehicleState.lastKnownPosition
                 );
-                puntosGPS.push(...inferidos);
+                puntosGPS.push(...(inferidos as unknown as GPSPoint[]));
                 gpsInferenceApplied = true;
                 gpsLastPoint = {
                     latitude: vehicleState.lastKnownPosition.latitude,
@@ -1454,7 +1464,7 @@ export class UnifiedFileProcessorV2 {
                     session.endTime,
                     referencePosition
                 );
-                puntosGPS.push(...inferidos);
+                puntosGPS.push(...(inferidos as unknown as GPSPoint[]));
                 gpsLastPoint = {
                     latitude: referencePosition.latitude,
                     longitude: referencePosition.longitude,
@@ -1534,7 +1544,7 @@ export class UnifiedFileProcessorV2 {
                     // ✅ PR-M2.5-1: Incluir primer batch de metadata en la misma transacción (atomicidad sesión + metadata mínima)
                     const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
                     if (firstGps.length > 0) {
-                        const data = firstGps.map((p: Record<string, unknown>) => ({
+                        const data = firstGps.map((p) => ({
                             sessionId: created.id,
                         timestamp: p.timestamp as Date,
                         latitude: p.latitude as number,
@@ -1566,7 +1576,7 @@ export class UnifiedFileProcessorV2 {
                     maxWait: 10000, // ✅ AUMENTADO: 10 segundos (antes: 5s)
                     isolationLevel: 'ReadCommitted' // ✅ NUEVO: Evitar deadlocks
                 });
-            } catch (error: any) {
+            } catch (error) {
             // ✅ CRÍTICO: Manejar race condition (P2002 = unique constraint violation)
             if (error.code === 'P2002') {
                 // Otro request creó la sesión simultáneamente, buscar de nuevo
@@ -1609,7 +1619,7 @@ export class UnifiedFileProcessorV2 {
         // ✅ TRAINING merge: insertar primer batch de GPS (no está en transacción)
         if (mergeSessionId && puntosGPS.length > 0) {
             const firstGps = puntosGPS.slice(0, FIRST_METADATA_BATCH_SIZE);
-            const data = firstGps.map((p: Record<string, unknown>) => ({
+            const data = firstGps.map((p) => ({
                 sessionId: dbSession.id,
                 timestamp: p.timestamp as Date,
                 latitude: p.latitude as number,
@@ -1662,7 +1672,7 @@ export class UnifiedFileProcessorV2 {
                 if (medicionesSesion.length > 0) {
                     medicionesEstabilidad.push(...medicionesSesion);
                 }
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ⚠️ Error parseando Estabilidad para sesión ${session.sessionNumber}:`, error);
                 hasErrors = true;
                 errors.push(`Error parseando Estabilidad: ${error.message}`);
@@ -1678,7 +1688,7 @@ export class UnifiedFileProcessorV2 {
                 if (medicionesSesion.length > 0) {
                     medicionesRotativo.push(...medicionesSesion);
                 }
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ⚠️ Error parseando Rotativo para sesión ${session.sessionNumber}:`, error);
                 hasErrors = true;
                 errors.push(`Error parseando Rotativo: ${error.message}`);
@@ -1698,7 +1708,7 @@ export class UnifiedFileProcessorV2 {
                 await this.guardarMedicionesGPSArray(dbSession.id, puntosGPS.slice(FIRST_METADATA_BATCH_SIZE));
                 measurementCount += puntosGPS.length - FIRST_METADATA_BATCH_SIZE;
                 logger.info(`   ✅ ${puntosGPS.length} mediciones GPS guardadas (${firstGpsCount} en tx + ${puntosGPS.length - FIRST_METADATA_BATCH_SIZE} restantes)`);
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ❌ Error guardando mediciones GPS restantes para sesión ${session.sessionNumber}:`, error);
                 hasErrors = true;
                 errors.push(`Error guardando GPS restantes: ${error.message}`);
@@ -1713,7 +1723,7 @@ export class UnifiedFileProcessorV2 {
                 await this.guardarMedicionesEstabilidadArray(dbSession.id, medicionesEstabilidad);
                 measurementCount += medicionesEstabilidad.length;
                 logger.debug(`   ✅ ${medicionesEstabilidad.length} mediciones Estabilidad guardadas`); // ✅ Cambiado a debug
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ❌ Error guardando mediciones Estabilidad para sesión ${session.sessionNumber}:`, error);
                 // ✅ CRÍTICO: Estabilidad es requerida, pero no eliminamos sesión si falla
                 // (puede haber sesiones solo con GPS para análisis de ruta)
@@ -1728,7 +1738,7 @@ export class UnifiedFileProcessorV2 {
                 await this.guardarMedicionesRotativoArray(dbSession.id, medicionesRotativo);
                 measurementCount += medicionesRotativo.length;
                 logger.debug(`   ✅ ${medicionesRotativo.length} mediciones Rotativo guardadas`); // ✅ Cambiado a debug
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ❌ Error guardando mediciones Rotativo para sesión ${session.sessionNumber}:`, error);
                 // ✅ Rotativo no es crítico, solo marcamos error
                 hasErrors = true;
@@ -1747,7 +1757,7 @@ export class UnifiedFileProcessorV2 {
                     }
                 });
                 logger.warn(`   ⚠️ Sesión ${session.sessionNumber} marcada como ERROR debido a errores: ${errors.join('; ')}`);
-            } catch (error: any) {
+            } catch (error) {
                 logger.error(`   ❌ Error marcando sesión como ERROR:`, error);
             }
         }
@@ -1953,7 +1963,7 @@ export class UnifiedFileProcessorV2 {
             const memUsage = process.memoryUsage();
             // ✅ CORRECCIÓN: heapAvailable puede no existir en todas las versiones de Node.js
             // Usar heapUsed y heapTotal como fallback
-            const availableMemory = (memUsage as any).heapAvailable ||
+            const availableMemory = (memUsage as NodeJS.MemoryUsage & { heapAvailable?: number }).heapAvailable ||
                 (memUsage.heapTotal - memUsage.heapUsed) ||
                 memUsage.heapTotal;
 
@@ -1991,9 +2001,9 @@ export class UnifiedFileProcessorV2 {
         maxRetries: number = 3,
         operation: string = 'insert'
     ): Promise<T> {
-        const getFullErrorText = (err: any): string => {
+        const getFullErrorText = (err: unknown): string => {
             const parts: string[] = [];
-            let e: any = err;
+            let e = err as { message?: string; cause?: unknown } | null;
             while (e) {
                 if (e?.message) parts.push(String(e.message));
                 e = e?.cause;
@@ -2004,7 +2014,7 @@ export class UnifiedFileProcessorV2 {
         for (let attempt = 0; attempt < maxRetries; attempt++) {
             try {
                 return await insertFn();
-            } catch (error: any) {
+            } catch (error) {
                 // Si es último intento o error no es recuperable, lanzar error
                 if (attempt === maxRetries - 1) {
                     throw error;
@@ -2056,7 +2066,7 @@ export class UnifiedFileProcessorV2 {
      */
     private async guardarMedicionesGPSArray(
         sessionId: string,
-        puntos: any[]
+        puntos: GPSPoint[]
     ): Promise<void> {
         if (puntos.length === 0) return;
 
@@ -2070,16 +2080,16 @@ export class UnifiedFileProcessorV2 {
             // ✅ MEJORA: Retry logic
             await this.insertWithRetry(async () => {
                 // ✅ Solo campos del schema: evita columna "existe" u otras que no existan en BD
-                const data = batch.map((p: Record<string, unknown>) => ({
+                const data = batch.map((p) => ({
                     sessionId,
-                    timestamp: p.timestamp as Date,
-                    latitude: p.latitude as number,
-                    longitude: p.longitude as number,
-                    altitude: p.altitude as number,
-                    hdop: (p.hdop as number) || 0,
-                    speed: p.speed as number,
-                    satellites: p.satellites as number,
-                    confidence: p.confidence as number | undefined,
+                    timestamp: p.timestamp,
+                    latitude: p.latitude,
+                    longitude: p.longitude,
+                    altitude: p.altitude,
+                    hdop: p.hdop || 0,
+                    speed: p.speed,
+                    satellites: p.satellites,
+                    confidence: p.confidence,
                     updatedAt: new Date()
                 }));
                 await prisma.gpsMeasurement.createMany({
@@ -2101,7 +2111,7 @@ export class UnifiedFileProcessorV2 {
                           AND longitude BETWEEN -180 AND 180
                           AND geog IS NULL
                     `;
-                } catch (error: any) {
+                } catch (error) {
                     // Si falla, no es crítico (el trigger debería hacerlo)
                     logger.debug(`   ⚠️ Error poblando geog (no crítico): ${error.message}`);
                 }
@@ -2116,7 +2126,7 @@ export class UnifiedFileProcessorV2 {
      */
     private async guardarMedicionesEstabilidadArray(
         sessionId: string,
-        mediciones: any[]
+        mediciones: StabilityMeasurement[]
     ): Promise<void> {
         if (mediciones.length === 0) return;
 
@@ -2130,33 +2140,33 @@ export class UnifiedFileProcessorV2 {
             // ✅ MEJORA: Retry logic
             await this.insertWithRetry(async () => {
                 // ✅ Solo campos del schema: evita columna "existe" u otras que no existan en BD
-                const data = batch.map((m: Record<string, unknown>) => ({
+                const data = batch.map((m) => ({
                     sessionId,
-                    timestamp: m.timestamp as Date,
-                    ax: m.ax as number,
-                    ay: m.ay as number,
-                    az: m.az as number,
-                    gx: m.gx as number,
-                    gy: m.gy as number,
-                    gz: m.gz as number,
-                    roll: m.roll as number | null,
+                    timestamp: m.timestamp,
+                    ax: m.ax,
+                    ay: m.ay,
+                    az: m.az,
+                    gx: m.gx,
+                    gy: m.gy,
+                    gz: m.gz,
+                    roll: m.roll ?? null,
                     updatedAt: new Date(),
-                    pitch: m.pitch as number | null,
-                    yaw: m.yaw as number | null,
-                    timeantwifi: m.timeantwifi as number | null,
-                    si: (m.si as number) || 0,
-                    sif: (m.sif as number | null) ?? null,
-                    accmag: (m.accmag as number) || 0,
-                    microsds: (m.microsds as number) || 0,
-                    usciclo1: (m.usciclo1 as number) || 0,
-                    usciclo2: (m.usciclo2 as number) || 0,
-                    usciclo3: (m.usciclo3 as number) || 0,
-                    usciclo4: (m.usciclo4 as number) || 0,
-                    usciclo5: (m.usciclo5 as number) || 0,
-                    usciclo6: (m.usciclo6 as number) || 0,
-                    usciclo7: (m.usciclo7 as number) || 0,
-                    usciclo8: (m.usciclo8 as number) || 0,
-                    confidence: m.confidence as number | undefined
+                    pitch: m.pitch ?? null,
+                    yaw: m.yaw ?? null,
+                    timeantwifi: m.timeantwifi ?? null,
+                    si: m.si || 0,
+                    sif: m.sif ?? null,
+                    accmag: m.accmag || 0,
+                    microsds: m.microsds || 0,
+                    usciclo1: m.usciclo1 || 0,
+                    usciclo2: m.usciclo2 || 0,
+                    usciclo3: m.usciclo3 || 0,
+                    usciclo4: m.usciclo4 || 0,
+                    usciclo5: m.usciclo5 || 0,
+                    usciclo6: 0,
+                    usciclo7: 0,
+                    usciclo8: 0,
+                    confidence: m.confidence
                 }));
                 await prisma.stabilityMeasurement.createMany({
                     data,
@@ -2173,7 +2183,7 @@ export class UnifiedFileProcessorV2 {
      */
     private async guardarMedicionesRotativoArray(
         sessionId: string,
-        mediciones: any[]
+        mediciones: RotativoMeasurement[]
     ): Promise<void> {
         if (mediciones.length === 0) return;
 
@@ -2270,7 +2280,7 @@ export class UnifiedFileProcessorV2 {
                 const eventDetector = new EventDetectorWithGPS();
                 const resultado = await eventDetector.detectarYGuardarEventos(sessionId);
                 logger.info(`✅ ${resultado.guardados} eventos de estabilidad guardados de ${resultado.total} detectados para sesión ${sessionId}`);
-            } catch (error: any) {
+            } catch (error) {
                 logger.warn(`⚠️ Error generando eventos de estabilidad para sesión ${sessionId}:`, error?.message);
             }
 
@@ -2281,7 +2291,7 @@ export class UnifiedFileProcessorV2 {
                 const { generateOperationalSegments } = await import('../OperationalKeyCalculator');
                 const segmentos = await generateOperationalSegments(sessionId);
                 logger.info(`✅ ${segmentos.length} segmentos de claves generados para sesión ${sessionId}`);
-            } catch (error: any) {
+            } catch (error) {
                 logger.warn(`⚠️ Error calculando segmentos de claves para sesión ${sessionId}:`, error?.message);
             }
 
@@ -2317,7 +2327,7 @@ export class UnifiedFileProcessorV2 {
                         });
 
                         // ✅ Filtrar excesos dentro de geocercas (verificación en memoria, sin N consultas SQL)
-                        const speedViolationsData: any[] = [];
+                        const speedViolationsData: Prisma.SpeedViolationCreateManyInput[] = [];
                         let descartadasPorGeocerca = 0;
 
                         const geocercasCheck = mapGeofencesToCheck(geofences);
@@ -2397,7 +2407,7 @@ export class UnifiedFileProcessorV2 {
                                         WHERE "sessionId" = ${sessionId}
                                     `;
                                 }
-                            } catch (deleteError: any) {
+                            } catch (deleteError) {
                                 // Ignorar errores si no existen registros previos
                                 logger.debug(`⚠️ Error eliminando excesos previos para sesión ${sessionId}:`, deleteError?.message);
                             }
@@ -2427,7 +2437,7 @@ export class UnifiedFileProcessorV2 {
                                         `;
                                     }
                                 }
-                            } catch (createError: any) {
+                            } catch (createError) {
                                 // Si es error de duplicado (P2002), ignorar (idempotencia)
                                 if (createError?.code === 'P2002') {
                                     logger.debug(`ℹ️ Excesos duplicados para sesión ${sessionId}, omitiendo.`);
@@ -2446,7 +2456,7 @@ export class UnifiedFileProcessorV2 {
                 } else {
                     logger.debug(`   ℹ️ No se detectaron excesos de velocidad para sesión ${sessionId}`);
                 }
-            } catch (error: any) {
+            } catch (error) {
                 logger.warn(`⚠️ Error analizando excesos de velocidad para sesión ${sessionId}:`, error?.message);
                 // No fallar el procesamiento completo por un error en velocidad
             }
@@ -2477,7 +2487,7 @@ export class UnifiedFileProcessorV2 {
             //         );
             //         logger.info(`✅ KPIs calculados para sesión ${sessionId}`);
             //     }
-            // } catch (error: any) {
+            // } catch (error) {
             //     logger.warn(`⚠️ Error calculando KPIs para sesión ${sessionId}:`, error?.message);
             // }
 
@@ -2512,13 +2522,13 @@ export class UnifiedFileProcessorV2 {
             //             logger.info(`✅ Geocercas procesadas para sesión ${sessionId} (${gpsPoints.length} puntos GPS)`);
             //         }
             //     }
-            // } catch (error: any) {
+            // } catch (error) {
             //     logger.warn(`⚠️ Error procesando geocercas para sesión ${sessionId}:`, error?.message);
             // }
 
             logger.info(`✅ Post-procesamiento completado para sesión ${sessionId}`);
 
-        } catch (error: any) {
+        } catch (error) {
             logger.error(`❌ Error crítico en post-procesamiento para sesión ${sessionId}:`, error?.message);
             // No lanzar error para no fallar la subida completa
         }
@@ -2634,7 +2644,7 @@ export class UnifiedFileProcessorV2 {
                 velocidadMaximaKmh
             };
 
-        } catch (error: any) {
+        } catch (error) {
             logger.warn(`⚠️ Error validando distancia/velocidad para sesión ${session.sessionNumber}:`, error);
             // Si hay error al validar, permitir la sesión (no bloquear por error técnico)
             return { valida: true };

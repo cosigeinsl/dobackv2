@@ -50,7 +50,7 @@ const createCustomIcon = (color: string, iconType: 'vehicle' | 'fire' | 'mainten
 };
 
 // Tipos de datos
-interface MapPoint {
+export interface MapPoint {
     id: string;
     lat: number;
     lng: number;
@@ -78,7 +78,7 @@ interface MapLayer {
     name: string;
     visible: boolean;
     type: 'vehicles' | 'geofences' | 'routes' | 'heatmap';
-    data: any[];
+    data: unknown[];
 }
 
 interface UnifiedMapProps {

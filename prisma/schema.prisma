@@ -17,6 +17,8 @@ model AccionDisparada {
   createdAt       DateTime        @default(now())
   updatedAt       DateTime
   EjecucionEvento EjecucionEvento @relation(fields: [ejecucionId], references: [id])
+
+  @@index([ejecucionId], map: "idx_AccionDisparada_ejecucionId")
 }
 
 model AdvancedVehicleKPI {
@@ -101,6 +103,9 @@ model ArchivoSubido {
   problemasDetectados Json?    @default("[]")
   Session             Session? @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle             Vehicle? @relation(fields: [vehiculoId], references: [id])
+
+  @@index([sessionId], map: "idx_ArchivoSubido_sessionId")
+  @@index([vehiculoId], map: "idx_ArchivoSubido_vehiculoId")
 }
 
 model CanMeasurement {
@@ -137,6 +142,8 @@ model DailyProcessingReport {
   createdAt          DateTime     @default(now())
   updatedAt          DateTime
   Organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId], map: "idx_DailyProcessingReport_organizationId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -160,25 +167,23 @@ model DataQualityMetrics {
   @@index([sessionId], map: "idx_data_quality_session")
 }
 
-// ✅ PLASMA: Tabla de Evidencia para persistir evidencia calculada
 model Evidence {
-  id                     String   @id @default(dbgenerated("gen_random_uuid()"))
+  id                     String                @id @default(dbgenerated("gen_random_uuid()"))
   sessionId              String
-  gpsMeasurementId       String? // GpsMeasurement.id (si es evidencia de GPS)
-  stabilityMeasurementId String? // StabilityMeasurement.id (si es evidencia de Estabilidad)
-  eventId                String? // stability_events.id (si es evidencia de evento)
-  type                   String // "TEMPORAL_CORRELATION", "GPS_QUALITY", "SI_VALIDATION", "GPS_CORRELATION"
+  gpsMeasurementId       String?
+  stabilityMeasurementId String?
+  eventId                String?
+  type                   String
   confidence             Float
-  method                 String // "OFFSET_MEDIAN", "HAVERSINE", "TEMPORAL_WINDOW", etc.
-  source                 Json? // { sensor: "GPS", calibration: "...", accuracy: "..." }
-  validated              Json? // { passed: true, validations: [...], timestamp: "..." }
-  metadata               Json? // Datos adicionales (offsetMs, proximitySeconds, etc.)
-  createdAt              DateTime @default(now())
-
-  Session              Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  GpsMeasurement       GpsMeasurement?       @relation(fields: [gpsMeasurementId], references: [id], map: "Evidence_gpsMeasurementId_fkey")
-  StabilityMeasurement StabilityMeasurement? @relation(fields: [stabilityMeasurementId], references: [id], map: "Evidence_stabilityMeasurementId_fkey")
-  stability_events     stability_events?     @relation(fields: [eventId], references: [id], map: "Evidence_eventId_fkey")
+  method                 String
+  source                 Json?
+  validated              Json?
+  metadata               Json?
+  createdAt              DateTime              @default(now())
+  stability_events       stability_events?     @relation(fields: [eventId], references: [id], map: "Evidence_eventId_fkey")
+  GpsMeasurement         GpsMeasurement?       @relation(fields: [gpsMeasurementId], references: [id], map: "Evidence_gpsMeasurementId_fkey")
+  Session                Session               @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  StabilityMeasurement   StabilityMeasurement? @relation(fields: [stabilityMeasurementId], references: [id], map: "Evidence_stabilityMeasurementId_fkey")
 
   @@index([sessionId])
   @@index([eventId])
@@ -187,19 +192,17 @@ model Evidence {
   @@index([type])
 }
 
-// ✅ PLASMA: Lentes de Interpretación (configurables)
 model Lens {
-  id             String   @id @default(dbgenerated("gen_random_uuid()"))
-  name           String // "STABILITY_LENS_V1", "CONSERVATIVE_LENS", "AGGRESSIVE_LENS"
-  version        String   @default("1.0")
-  description    String?
-  config         Json // { thresholds: { event: 0.50, grave: 0.20, ... }, rules: [...] }
-  isActive       Boolean  @default(true)
-  isDefault      Boolean  @default(false)
-  organizationId String?
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-
+  id               String             @id @default(dbgenerated("gen_random_uuid()"))
+  name             String
+  version          String             @default("1.0")
+  description      String?
+  config           Json
+  isActive         Boolean            @default(true)
+  isDefault        Boolean            @default(false)
+  organizationId   String?
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime           @updatedAt
   Organization     Organization?      @relation(fields: [organizationId], references: [id])
   stability_events stability_events[]
 
@@ -209,20 +212,18 @@ model Lens {
   @@index([isDefault])
 }
 
-// ✅ PLASMA: Auditoría de Decisiones
 model AuditLog {
-  id             String   @id @default(dbgenerated("gen_random_uuid()"))
-  decision       String // "VALIDATE_SESSION", "DETECT_EVENT", "APPLY_OFFSET", "CALCULATE_KPI"
-  who            String? // userId o "SYSTEM"
-  when           DateTime @default(now())
-  what           Json // { sessionId: "...", result: "...", details: {...} }
-  why            String? // Razón de la decisión
-  confidence     Float? // Confianza de la decisión (0-1)
+  id             String        @id @default(dbgenerated("gen_random_uuid()"))
+  decision       String
+  who            String?
+  when           DateTime      @default(now())
+  what           Json
+  why            String?
+  confidence     Float?
   organizationId String?
   sessionId      String?
-
-  Organization Organization? @relation(fields: [organizationId], references: [id])
-  Session      Session?      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Organization   Organization? @relation(fields: [organizationId], references: [id])
+  Session        Session?      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
 
   @@index([decision])
   @@index([when(sort: Desc)])
@@ -248,6 +249,10 @@ model EjecucionEvento {
   Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle         Vehicle           @relation(fields: [vehicleId], references: [id])
   InformeGenerado InformeGenerado[]
+
+  @@index([eventId], map: "idx_EjecucionEvento_eventId")
+  @@index([sessionId], map: "idx_EjecucionEvento_sessionId")
+  @@index([vehicleId], map: "idx_EjecucionEvento_vehicleId")
 }
 
 model Event {
@@ -273,6 +278,8 @@ model Event {
   @@index([timestamp])
   @@index([type])
   @@index([organizationId, timestamp(sort: Desc)], map: "idx_event_orgid_timestamp")
+  @@index([parkId], map: "idx_Event_parkId")
+  @@index([zoneId], map: "idx_Event_zoneId")
 }
 
 model EventCondition {
@@ -287,6 +294,8 @@ model EventCondition {
   createdAt      DateTime               @default(now())
   updatedAt      DateTime
   GestorDeEvento GestorDeEvento         @relation(fields: [eventId], references: [id])
+
+  @@index([eventId], map: "idx_EventCondition_eventId")
 }
 
 model EventVehicle {
@@ -311,6 +320,8 @@ model EventoVariableVisible {
   createdAt      DateTime       @default(now())
   updatedAt      DateTime
   GestorDeEvento GestorDeEvento @relation(fields: [eventoId], references: [id])
+
+  @@index([eventoId], map: "idx_EventoVariableVisible_eventoId")
 }
 
 model FileState {
@@ -334,6 +345,7 @@ model FileState {
   Vehicle          Vehicle      @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([fileHash, organizationId])
+  @@index([vehicleId], map: "idx_FileState_vehicleId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -387,7 +399,6 @@ model GeofenceEvent {
   geofenceId     String
   vehicleId      String
   organizationId String
-  sessionId      String?
   type           GeofenceEventType
   status         GeofenceEventStatus @default(ACTIVE)
   timestamp      DateTime
@@ -399,9 +410,10 @@ model GeofenceEvent {
   processed      Boolean             @default(false)
   createdAt      DateTime            @default(now())
   updatedAt      DateTime
+  sessionId      String?
   Geofence       Geofence            @relation(fields: [geofenceId], references: [id])
   Organization   Organization        @relation(fields: [organizationId], references: [id])
-  Session        Session?            @relation(fields: [sessionId], references: [id], onDelete: SetNull)
+  Session        Session?            @relation(fields: [sessionId], references: [id])
   Vehicle        Vehicle             @relation(fields: [vehicleId], references: [id])
 
   @@index([geofenceId])
@@ -429,6 +441,10 @@ model GeofenceRule {
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Park           Park?        @relation(fields: [parkId], references: [id], onDelete: Cascade)
   Zone           Zone?        @relation(fields: [zoneId], references: [id], onDelete: Cascade)
+
+  @@index([organizationId], map: "idx_GeofenceRule_organizationId")
+  @@index([parkId], map: "idx_GeofenceRule_parkId")
+  @@index([zoneId], map: "idx_GeofenceRule_zoneId")
 }
 
 model GeofenceVehicleState {
@@ -446,6 +462,7 @@ model GeofenceVehicleState {
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([vehicleId, organizationId])
+  @@index([geofenceId], map: "idx_GeofenceVehicleState_geofenceId")
 }
 
 model GestorDeEvento {
@@ -470,6 +487,9 @@ model GestorDeEvento {
   User                  User                    @relation(fields: [createdById], references: [id])
   Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_gestorevento_organization")
   GestorDeEventoVehicle GestorDeEventoVehicle[]
+
+  @@index([createdById], map: "idx_GestorDeEvento_createdById")
+  @@index([organizationId], map: "idx_GestorDeEvento_organizationId")
 }
 
 model GestorDeEventoVehicle {
@@ -503,10 +523,10 @@ model GpsMeasurement {
   fix        String?
   heading    Float?
   accuracy   Float?
-  confidence Float? // ✅ PLASMA: Confianza de la medición GPS (0-1)
   geog       Unsupported("geography")?
+  confidence Float?
+  Evidence   Evidence[]
   Session    Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Evidence   Evidence[] // ✅ PLASMA: Evidencia vinculada a esta medición
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
@@ -533,6 +553,12 @@ model InformeGenerado {
   SugerenciaIA      SugerenciaIA?    @relation(fields: [sugerenciaIAId], references: [id])
   User              User             @relation(fields: [userId], references: [id])
   Vehicle           Vehicle?         @relation(fields: [vehicleId], references: [id])
+
+  @@index([ejecucionEventoId], map: "idx_InformeGenerado_ejecucionEventoId")
+  @@index([sessionId], map: "idx_InformeGenerado_sessionId")
+  @@index([sugerenciaIAId], map: "idx_InformeGenerado_sugerenciaIAId")
+  @@index([userId], map: "idx_InformeGenerado_userId")
+  @@index([vehicleId], map: "idx_InformeGenerado_vehicleId")
 }
 
 model IngestionJob {
@@ -573,6 +599,8 @@ model LogAuditoria {
   details   String
   createdAt DateTime @default(now())
   User      User?    @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "idx_LogAuditoria_userId")
 }
 
 model MaintenanceRecord {
@@ -592,22 +620,25 @@ model MaintenanceRecord {
   updatedAt   DateTime
   User        User?               @relation(fields: [userId], references: [id])
   Vehicle     Vehicle             @relation(fields: [vehicleId], references: [id])
+
+  @@index([userId], map: "idx_MaintenanceRecord_userId")
+  @@index([vehicleId], map: "idx_MaintenanceRecord_vehicleId")
 }
 
 model MaintenanceSchedule {
-  id             String    @id @default(dbgenerated("gen_random_uuid()"))
-  vehicleId      String
-  type           String    // preventive | inspection | service
-  interval       String    // daily | weekly | monthly | quarterly | yearly
-  intervalValue  Int       @default(1)
-  lastPerformed  DateTime?
-  nextDue        DateTime
-  isActive       Boolean   @default(true)
-  description    String?
-  department     String?
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime
-  Vehicle        Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
+  id            String    @id @default(dbgenerated("gen_random_uuid()"))
+  vehicleId     String
+  type          String
+  interval      String
+  intervalValue Int       @default(1)
+  lastPerformed DateTime?
+  nextDue       DateTime
+  isActive      Boolean   @default(true)
+  description   String?
+  department    String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime
+  Vehicle       Vehicle   @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([vehicleId])
 }
@@ -637,10 +668,11 @@ model MissingFileAlert {
   @@index([organizationId, date, status])
   @@index([status])
   @@index([vehicleId, date])
+  @@index([resolvedBy], map: "idx_MissingFileAlert_resolvedBy")
 }
 
 model Alert {
-  id              String    @id @default(dbgenerated("gen_random_uuid()"))
+  id              String       @id @default(dbgenerated("gen_random_uuid()"))
   type            String
   severity        String
   title           String
@@ -649,14 +681,14 @@ model Alert {
   vehicleName     String?
   location        Json?
   organizationId  String
-  acknowledged    Boolean   @default(false)
+  acknowledged    Boolean      @default(false)
   acknowledgedBy  String?
   acknowledgedAt  DateTime?
-  escalationLevel Int      @default(0)
-  autoResolved    Boolean   @default(false)
+  escalationLevel Int          @default(0)
+  autoResolved    Boolean      @default(false)
   resolvedAt      DateTime?
   metadata        Json?
-  createdAt       DateTime  @default(now())
+  createdAt       DateTime     @default(now())
   updatedAt       DateTime
   Organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
@@ -667,19 +699,19 @@ model Alert {
 }
 
 model AlertRule {
-  id                String   @id @default(dbgenerated("gen_random_uuid()"))
-  name              String
-  description       String?
-  type              String
-  conditions        Json
-  severity          String
-  enabled           Boolean  @default(true)
-  organizationId   String
-  escalationConfig  Json?
+  id                 String       @id @default(dbgenerated("gen_random_uuid()"))
+  name               String
+  description        String?
+  type               String
+  conditions         Json
+  severity           String
+  enabled            Boolean      @default(true)
+  organizationId     String
+  escalationConfig   Json?
   notificationConfig Json?
-  createdAt         DateTime @default(now())
-  updatedAt         DateTime
-  Organization      Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  createdAt          DateTime     @default(now())
+  updatedAt          DateTime
+  Organization       Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@index([organizationId, enabled])
@@ -697,6 +729,8 @@ model Notification {
   createdAt  DateTime            @default(now())
   updatedAt  DateTime
   User       User                @relation(fields: [userId], references: [id])
+
+  @@index([userId], map: "idx_Notification_userId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -731,12 +765,15 @@ model Organization {
   id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
   name                  String
   apiKey                String                  @unique
+  createdAt             DateTime                @default(now())
+  updatedAt             DateTime
   formacionHabilitada   Boolean                 @default(false)
   viewMode              String                  @default("STANDARD")
   anonymize             Boolean                 @default(false)
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime
   AdvancedVehicleKPI    AdvancedVehicleKPI[]
+  Alert                 Alert[]
+  AlertRule             AlertRule[]
+  AuditLog              AuditLog[]
   DailyProcessingReport DailyProcessingReport[]
   Event                 Event[]
   FileState             FileState[]
@@ -744,10 +781,10 @@ model Organization {
   GeofenceEvent         GeofenceEvent[]
   GeofenceRule          GeofenceRule[]
   GeofenceVehicleState  GeofenceVehicleState[]
-  Alert                 Alert[]
-  AlertRule             AlertRule[]
   GestorDeEvento        GestorDeEvento[]
   IngestionJob          IngestionJob[]
+  KnowledgeDocument     KnowledgeDocument[]
+  Lens                  Lens[]
   MissingFileAlert      MissingFileAlert[]
   OrganizationConfig    OrganizationConfig?
   Park                  Park[]
@@ -755,35 +792,32 @@ model Organization {
   Report                Report[]
   ScheduledReport       ScheduledReport[]
   Session               Session[]
+  TrainingAuditLog      TrainingAuditLog[]
+  TrainingExamConfig    TrainingExamConfig[]
+  TrainingKiosk         TrainingKiosk[]
+  TrainingRoute         TrainingRoute[]
+  TrainingUser          TrainingUser[]
   User                  User[]
   Vehicle               Vehicle[]
   Zone                  Zone[]
   case_studies          case_studies[]
+  conductor_exercises   conductor_exercises[]
+  conductores           conductores[]
   daily_kpi             daily_kpi[]
   evaluations           evaluations[]
-  speed_violations      SpeedViolation[]
-  conductores           conductores[]
-  conductor_exercises   conductor_exercises[]
-  Lens                  Lens[] // ✅ PLASMA: Lentes de interpretación de la organización
-  AuditLog              AuditLog[] // ✅ PLASMA: Auditoría de decisiones de la organización
-  KnowledgeDocument     KnowledgeDocument[] // Base de conocimiento por organización
-  TrainingRoute         TrainingRoute[]
-  TrainingUser          TrainingUser[]
-  TrainingKiosk         TrainingKiosk[]
-  TrainingExamConfig    TrainingExamConfig[]
-  TrainingAuditLog      TrainingAuditLog[]
   ObservabilitySettings ObservabilitySettings?
+  speed_violations      SpeedViolation[]
 }
 
 model ObservabilitySettings {
-  id             String   @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId String   @unique
-  logging        Json     // Configuración de logging (level, format, retention, etc.)
-  metrics        Json     // Configuración de métricas
-  alerts         Json     // Configuración de alertas
-  retention      Json     // Configuración de retención
-  updatedAt      DateTime @updatedAt
-  createdAt      DateTime @default(now())
+  id             String       @id
+  organizationId String       @unique
+  logging        Json
+  metrics        Json
+  alerts         Json
+  retention      Json
+  updatedAt      DateTime     @updatedAt
+  createdAt      DateTime     @default(now())
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@map("observability_settings")
@@ -792,9 +826,9 @@ model ObservabilitySettings {
 model KnowledgeDocument {
   id             String       @id @default(dbgenerated("gen_random_uuid()"))
   name           String
-  type           String       // categoría: Estabilidad, Seguridad, Mecánica
+  type           String
   organizationId String
-  filePath       String       // ruta relativa al archivo en disco
+  filePath       String
   mimeType       String?      @default("application/pdf")
   createdAt      DateTime     @default(now())
   updatedAt      DateTime
@@ -835,6 +869,8 @@ model Park {
   Session          Session[]
   Vehicle          Vehicle[]
   Zone             Zone[]
+
+  @@index([organizationId], map: "idx_Park_organizationId")
 }
 
 model ParkKPI {
@@ -848,6 +884,8 @@ model ParkKPI {
   createdAt           DateTime @default(now())
   updatedAt           DateTime
   Park                Park     @relation(fields: [parkId], references: [id])
+
+  @@index([parkId], map: "idx_ParkKPI_parkId")
 }
 
 model ProcessingEvent {
@@ -944,6 +982,8 @@ model RealtimePosition {
   hdop      Float?
   source    String
   Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId], map: "idx_RealtimePosition_vehicleId")
 }
 
 model Report {
@@ -963,6 +1003,7 @@ model Report {
 
   @@index([organizationId])
   @@index([status])
+  @@index([requestedById], map: "idx_Report_requestedById")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1014,21 +1055,22 @@ model ScheduledReport {
   @@index([isActive, nextRunAt])
   @@index([nextRunAt])
   @@index([organizationId, isActive])
+  @@index([createdBy], map: "idx_ScheduledReport_createdBy")
+  @@index([userId], map: "idx_ScheduledReport_userId")
 }
 
 model Session {
-  id                         String                       @id @default(dbgenerated("gen_random_uuid()"))
+  id                         String                    @id @default(dbgenerated("gen_random_uuid()"))
   vehicleId                  String
   userId                     String
-  conductorId                String?                      @db.Uuid
   endTime                    DateTime?
   startTime                  DateTime
-  createdAt                  DateTime                     @default(now())
+  createdAt                  DateTime                  @default(now())
   sequence                   Int
   sessionNumber              Int
-  status                     SessionStatus                @default(ACTIVE)
+  status                     SessionStatus             @default(ACTIVE)
   updatedAt                  DateTime
-  type                       SessionType                  @default(ROUTINE)
+  type                       SessionType               @default(ROUTINE)
   weatherConditions          Json?
   organizationId             String
   parkId                     String?
@@ -1038,36 +1080,37 @@ model Session {
   matchedduration            Float?
   matchedgeometry            String?
   matchedconfidence          Float?
-  processingversion          String?                      @default("1.0") @db.VarChar(20)
+  processingversion          String?                   @default("1.0") @db.VarChar(20)
   trainingMetadata           Json?
+  conductorId                String?                   @db.Uuid
   trainingRouteId            String?
   trainingStudentId          String?
   trainingStatus             TrainingStatus?
   trainingInvalidatedAt      DateTime?
   trainingInvalidatedById    String?
   trainingInvalidationReason String?
-  trainingKioskCode          String?                      // trazabilidad: kiosk que inició la sesión
-  trainingRoute              TrainingRoute?               @relation("TrainingRouteSessions", fields: [trainingRouteId], references: [id], onDelete: SetNull)
-  trainingStudent            TrainingUser?                @relation("TrainingStudentSessions", fields: [trainingStudentId], references: [id], onDelete: SetNull)
-  trainingInvalidatedBy      TrainingUser?                @relation("TrainingInvalidatedBy", fields: [trainingInvalidatedById], references: [id], onDelete: SetNull)
+  trainingKioskCode          String?
   ArchivoSubido              ArchivoSubido[]
+  AuditLog                   AuditLog[]
   CanMeasurement             CanMeasurement[]
   DataQualityMetrics         DataQualityMetrics?
   EjecucionEvento            EjecucionEvento[]
-  GpsMeasurement             GpsMeasurement[]
+  Evidence                   Evidence[]
   GeofenceEvent              GeofenceEvent[]
+  GpsMeasurement             GpsMeasurement[]
   InformeGenerado            InformeGenerado[]
   OperationalKey             OperationalKey[]
   ProcessingLog              ProcessingLog[]
   RotativoMeasurement        RotativoMeasurement[]
-  Evidence                   Evidence[] // ✅ PLASMA: Evidencia de esta sesión
-  AuditLog                   AuditLog[] // ✅ PLASMA: Auditoría de decisiones de esta sesión
-  Organization               Organization                 @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  Park                       Park?                        @relation(fields: [parkId], references: [id])
-  User                       User                         @relation(fields: [userId], references: [id])
-  Vehicle                    Vehicle                      @relation(fields: [vehicleId], references: [id], onDelete: Restrict)
-  conductores                conductores?                 @relation(fields: [conductorId], references: [id], onDelete: SetNull)
-  Zone                       Zone?                        @relation(fields: [zoneId], references: [id])
+  conductores                conductores?              @relation(fields: [conductorId], references: [id], onUpdate: NoAction)
+  Organization               Organization              @relation(fields: [organizationId], references: [id])
+  Park                       Park?                     @relation(fields: [parkId], references: [id])
+  trainingInvalidatedBy      TrainingUser?             @relation("TrainingInvalidatedBy", fields: [trainingInvalidatedById], references: [id])
+  trainingRoute              TrainingRoute?            @relation("TrainingRouteSessions", fields: [trainingRouteId], references: [id])
+  trainingStudent            TrainingUser?             @relation("TrainingStudentSessions", fields: [trainingStudentId], references: [id])
+  User                       User                      @relation(fields: [userId], references: [id])
+  Vehicle                    Vehicle                   @relation(fields: [vehicleId], references: [id])
+  Zone                       Zone?                     @relation(fields: [zoneId], references: [id])
   SessionProcessingReport    SessionProcessingReport?
   SessionUploadLog           SessionUploadLog[]
   StabilityMeasurement       StabilityMeasurement[]
@@ -1078,7 +1121,6 @@ model Session {
   processing_log             processing_log[]
   speed_violations           SpeedViolation[]
   stability_events           stability_events[]
-  TrainingAuditLogAsSession  TrainingAuditLog[] @relation("TrainingAuditLogSession")
 
   @@index([organizationId])
   @@index([organizationId, startTime])
@@ -1092,25 +1134,29 @@ model Session {
   @@index([organizationId, trainingStatus, startTime(sort: Desc)], map: "idx_session_org_trainingstatus_starttime")
   @@index([organizationId, trainingStudentId, startTime(sort: Desc)], map: "idx_session_org_student_starttime")
   @@index([organizationId, trainingRouteId, startTime(sort: Desc)], map: "idx_session_org_route_starttime")
+  @@index([parkId], map: "idx_Session_parkId")
+  @@index([userId], map: "idx_Session_userId")
+  @@index([zoneId], map: "idx_Session_zoneId")
+  @@index([conductorId], map: "idx_session_conductor")
   @@map("Session")
 }
 
 model TrainingUser {
-  id                String        @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId    String
-  role              TrainingRole
-  displayName       String
-  identifier        String
-  active            Boolean       @default(true)
-  createdAt         DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
-  defaultVehicleId  String?
-  Organization      Organization  @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  defaultVehicle    Vehicle?      @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id], onDelete: SetNull)
-  TrainingRfidCard  TrainingRfidCard[]
+  id                      String             @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId          String
+  role                    TrainingRole
+  displayName             String
+  identifier              String
+  active                  Boolean            @default(true)
+  createdAt               DateTime           @default(now())
+  defaultVehicleId        String?
+  updatedAt               DateTime           @default(now()) @updatedAt
+  SessionsInvalidated     Session[]          @relation("TrainingInvalidatedBy")
+  SessionsAsStudent       Session[]          @relation("TrainingStudentSessions")
   TrainingAuditLogAsActor TrainingAuditLog[] @relation("AuditActor")
-  SessionsAsStudent Session[]     @relation("TrainingStudentSessions")
-  SessionsInvalidated Session[]   @relation("TrainingInvalidatedBy")
+  TrainingRfidCard        TrainingRfidCard[]
+  defaultVehicle          Vehicle?           @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id])
+  Organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, identifier])
   @@index([organizationId])
@@ -1120,35 +1166,35 @@ model TrainingUser {
 
 /// UID es único globalmente (no por org). Tarjetas RFID físicas no se comparten entre organizaciones.
 model TrainingRfidCard {
-  id              String       @id @default(dbgenerated("gen_random_uuid()"))
-  uid             String       @unique
-  trainingUserId  String
-  active          Boolean      @default(true)
-  assignedAt      DateTime     @default(now())
-  updatedAt       DateTime     @updatedAt
-  TrainingUser    TrainingUser @relation(fields: [trainingUserId], references: [id], onDelete: Cascade)
+  id             String       @id @default(dbgenerated("gen_random_uuid()"))
+  uid            String       @unique
+  trainingUserId String
+  active         Boolean      @default(true)
+  assignedAt     DateTime     @default(now())
+  updatedAt      DateTime     @default(now()) @updatedAt
+  TrainingUser   TrainingUser @relation(fields: [trainingUserId], references: [id], onDelete: Cascade)
 
   @@index([trainingUserId])
 }
 
 model TrainingRoute {
-  id              String    @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId  String
-  code            String
-  name            String
-  description     String?
-  order           Int       @default(0)
-  active          Boolean   @default(true)
-  createdAt       DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
-  vehicleId       String?
-  routeUrl        String?   // Google Maps / MyMaps URL
-  geometry        Json?     // GeoJSON LineString extraído del KMZ
-  kmzFileKey      String?   // referencia S3 opcional
-  Organization    Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  vehicle         Vehicle?  @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
-  Session         Session[] @relation("TrainingRouteSessions")
+  id                 String               @id @default(dbgenerated("gen_random_uuid()"))
+  code               String
+  name               String
+  description        String?
+  order              Int                  @default(0)
+  active             Boolean              @default(true)
+  createdAt          DateTime             @default(now())
+  organizationId     String
+  routeUrl           String?
+  geometry           Json?
+  kmzFileKey         String?
+  vehicleId          String?
+  updatedAt          DateTime             @default(now()) @updatedAt
+  Session            Session[]            @relation("TrainingRouteSessions")
   TrainingExamConfig TrainingExamConfig[]
+  Organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  vehicle            Vehicle?             @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id])
 
   @@unique([organizationId, code])
   @@index([organizationId])
@@ -1166,8 +1212,8 @@ model TrainingKiosk {
   lastSeenAt     DateTime?
   createdAt      DateTime     @default(now())
   updatedAt      DateTime     @updatedAt
-  Vehicle        Vehicle      @relation("TrainingKioskVehicle", fields: [vehicleId], references: [id], onDelete: Cascade)
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Vehicle        Vehicle      @relation("TrainingKioskVehicle", fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@index([organizationId])
   @@index([vehicleId], map: "idx_training_kiosk_vehicle")
@@ -1175,40 +1221,38 @@ model TrainingKiosk {
 }
 
 model TrainingAuditLog {
-  id                  String             @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId      String?            // Nullable: RFID_LOGIN_FAIL may have no org context
+  id                  String              @id @default(dbgenerated("gen_random_uuid()"))
   action              TrainingAuditAction
   actorTrainingUserId String?
   sessionId           String?
-  metadata            Json               @default("{}")
-  createdAt           DateTime           @default(now())
-  Actor               TrainingUser?      @relation("AuditActor", fields: [actorTrainingUserId], references: [id], onDelete: SetNull)
-  Session             Session?           @relation("TrainingAuditLogSession", fields: [sessionId], references: [id], onDelete: SetNull)
-  Organization        Organization?      @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  metadata            Json                @default("{}")
+  createdAt           DateTime            @default(now())
+  organizationId      String?
+  Actor               TrainingUser?       @relation("AuditActor", fields: [actorTrainingUserId], references: [id])
+  Organization        Organization?       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
 
   @@index([action])
   @@index([sessionId])
   @@index([createdAt])
   @@index([organizationId])
-  @@index([actorTrainingUserId])
 }
 
 /// trainingRouteId null = config default de la org (max 1 por org, índice parcial en BBDD).
 /// maxStabilityLeve: convención sin acento en nombres de campo (Leve = severidad leve).
 model TrainingExamConfig {
-  id                     String          @id @default(dbgenerated("gen_random_uuid()"))
-  organizationId         String
-  trainingRouteId        String?
-  maxStabilityLeve       Int             @default(10)
-  maxStabilityModerada   Int             @default(3)
-  maxStabilityGrave      Int             @default(1)
-  maxSpeedLeveSeconds    Int             @default(60)
+  id                      String         @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId          String
+  trainingRouteId         String?
+  maxStabilityLeve        Int            @default(10)
+  maxStabilityModerada    Int            @default(3)
+  maxStabilityGrave       Int            @default(1)
+  maxSpeedLeveSeconds     Int            @default(60)
   maxSpeedModeradaSeconds Int            @default(30)
-  maxSpeedGraveSeconds   Int             @default(10)
-  createdAt              DateTime        @default(now())
-  updatedAt              DateTime        @updatedAt
-  Organization           Organization    @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  TrainingRoute          TrainingRoute?  @relation(fields: [trainingRouteId], references: [id], onDelete: Cascade)
+  maxSpeedGraveSeconds    Int            @default(10)
+  createdAt               DateTime       @default(now())
+  updatedAt               DateTime       @updatedAt
+  Organization            Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  TrainingRoute           TrainingRoute? @relation(fields: [trainingRouteId], references: [id], onDelete: Cascade)
 
   @@unique([organizationId, trainingRouteId])
   @@index([organizationId])
@@ -1248,6 +1292,9 @@ model SessionUploadLog {
   source    String
   Session   Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   User      User     @relation(fields: [userId], references: [id])
+
+  @@index([sessionId], map: "idx_SessionUploadLog_sessionId")
+  @@index([userId], map: "idx_SessionUploadLog_userId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1283,9 +1330,9 @@ model StabilityMeasurement {
   usciclo7            Float      @default(0)
   usciclo8            Float      @default(0)
   sif                 Float?
-  confidence          Float? // ✅ PLASMA: Confianza de la medición de estabilidad (0-1)
+  confidence          Float?
+  Evidence            Evidence[]
   Session             Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Evidence            Evidence[] // ✅ PLASMA: Evidencia vinculada a esta medición
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
   @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
@@ -1306,47 +1353,50 @@ model SugerenciaIA {
   InformeGenerado InformeGenerado[]
   Session         Session?          @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   Vehicle         Vehicle?          @relation(fields: [vehicleId], references: [id])
+
+  @@index([sessionId], map: "idx_SugerenciaIA_sessionId")
+  @@index([vehicleId], map: "idx_SugerenciaIA_vehicleId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model User {
-  id                                                    String              @id @default(dbgenerated("gen_random_uuid()"))
-  email                                                 String              @unique
-  name                                                  String
-  password                                              String
-  organizationId                                        String?
-  createdAt                                             DateTime            @default(now())
-  updatedAt                                             DateTime
-  role                                                  UserRole            @default(VIEWER)
-  status                                                String              @default("ACTIVE")
-  permissions                                           String[]            @default([])
-  managedParks                                          String[]            @default([])
-  viewModeOverride                                      String?
-  lastLoginAt                                           DateTime?
-  passwordChangedAt                                     DateTime?
-  failedLoginAttempts                                   Int                 @default(0)
-  lockedUntil                                           DateTime?
-  googleId                                              String?             @unique
-  GestorDeEvento                                        GestorDeEvento[]
-  InformeGenerado                                       InformeGenerado[]
-  LogAuditoria                                          LogAuditoria[]
-  MaintenanceRecord                                     MaintenanceRecord[]
-  MissingFileAlert                                      MissingFileAlert[]
-  Notification                                          Notification[]
-  Report                                                Report[]
-  ScheduledReport_ScheduledReport_createdByToUser       ScheduledReport[]   @relation("ScheduledReport_createdByToUser")
-  ScheduledReport_ScheduledReport_userIdToUser          ScheduledReport[]   @relation("ScheduledReport_userIdToUser")
-  Session                                               Session[]
-  SessionUploadLog                                      SessionUploadLog[]
-  Organization                                          Organization?       @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  UserConfig                                            UserConfig?
-  Vehicle                                               Vehicle[]
-  ZoneAudit                                             ZoneAudit[]
-  case_studies                                          case_studies[]
-  evaluations                                           evaluations[]
-  conductor_exercises_reviewed_byToUser conductor_exercises[] @relation("conductor_exercises_reviewed_byToUser")
-  conductor_exercises_conductor_idToUser conductor_exercises[] @relation("conductor_exercises_conductor_idToUser")
-  conductores                           conductores[]
+  id                                              String                @id @default(dbgenerated("gen_random_uuid()"))
+  email                                           String                @unique
+  name                                            String
+  password                                        String
+  organizationId                                  String?
+  createdAt                                       DateTime              @default(now())
+  updatedAt                                       DateTime
+  role                                            UserRole              @default(VIEWER)
+  status                                          String                @default("ACTIVE")
+  permissions                                     String[]              @default([])
+  managedParks                                    String[]              @default([])
+  lastLoginAt                                     DateTime?
+  passwordChangedAt                               DateTime?
+  failedLoginAttempts                             Int                   @default(0)
+  lockedUntil                                     DateTime?
+  googleId                                        String?               @unique
+  viewModeOverride                                String?
+  GestorDeEvento                                  GestorDeEvento[]
+  InformeGenerado                                 InformeGenerado[]
+  LogAuditoria                                    LogAuditoria[]
+  MaintenanceRecord                               MaintenanceRecord[]
+  MissingFileAlert                                MissingFileAlert[]
+  Notification                                    Notification[]
+  Report                                          Report[]
+  ScheduledReport_ScheduledReport_createdByToUser ScheduledReport[]     @relation("ScheduledReport_createdByToUser")
+  ScheduledReport_ScheduledReport_userIdToUser    ScheduledReport[]     @relation("ScheduledReport_userIdToUser")
+  Session                                         Session[]
+  SessionUploadLog                                SessionUploadLog[]
+  Organization                                    Organization?         @relation(fields: [organizationId], references: [id], onDelete: Restrict)
+  UserConfig                                      UserConfig?
+  Vehicle                                         Vehicle[]
+  ZoneAudit                                       ZoneAudit[]
+  case_studies                                    case_studies[]
+  conductor_exercises_reviewed_byToUser           conductor_exercises[] @relation("conductor_exercises_reviewed_byToUser")
+  conductor_exercises_conductor_idToUser          conductor_exercises[] @relation("conductor_exercises_conductor_idToUser")
+  conductores                                     conductores[]
+  evaluations                                     evaluations[]
 
   @@index([email])
   @@index([organizationId, role])
@@ -1366,48 +1416,50 @@ model UserConfig {
 }
 
 model Vehicle {
-  id                    String                  @id @default(dbgenerated("gen_random_uuid()"))
-  name                  String
-  model                 String
-  licensePlate          String                  @unique
-  brand                 String?
-  organizationId        String
-  createdAt             DateTime                @default(now())
-  updatedAt             DateTime
-  userId                String?
-  identifier            String                  @unique
-  type                  VehicleType
-  status                VehicleStatus           @default(ACTIVE)
-  parkId                String?
-  active                Boolean                 @default(true)
-  AdvancedVehicleKPI    AdvancedVehicleKPI[]
-  ArchivoSubido         ArchivoSubido[]
-  EjecucionEvento       EjecucionEvento[]
-  EventVehicle          EventVehicle[]
-  FileState             FileState[]
-  GeofenceEvent         GeofenceEvent[]
-  GestorDeEventoVehicle GestorDeEventoVehicle[]
-  InformeGenerado       InformeGenerado[]
-  IngestionJob          IngestionJob[]
-  MaintenanceRecord     MaintenanceRecord[]
-  MaintenanceSchedule   MaintenanceSchedule[]
-  MissingFileAlert      MissingFileAlert[]
-  ProcessingEvent       ProcessingEvent[]
-  RealtimePosition      RealtimePosition[]
-  Session               Session[]
-  SugerenciaIA          SugerenciaIA[]
-  Organization          Organization            @relation(fields: [organizationId], references: [id], onDelete: Restrict)
-  Park                  Park?                   @relation(fields: [parkId], references: [id])
-  User                  User?                   @relation(fields: [userId], references: [id])
-  VehicleConfiguration  VehicleConfiguration?
-  VehicleKPI            VehicleKPI[]
-  daily_kpi             daily_kpi[]
-  speed_violations      SpeedViolation[]
-  TrainingRoutesAsVehicle TrainingRoute[] @relation("TrainingRouteVehicle")
-  TrainingUsersAsDefault  TrainingUser[]  @relation("TrainingUserDefaultVehicle")
-  TrainingKiosks         TrainingKiosk[] @relation("TrainingKioskVehicle")
+  id                      String                  @id @default(dbgenerated("gen_random_uuid()"))
+  name                    String
+  model                   String
+  licensePlate            String                  @unique
+  brand                   String?
+  organizationId          String
+  createdAt               DateTime                @default(now())
+  updatedAt               DateTime
+  userId                  String?
+  identifier              String                  @unique
+  type                    VehicleType
+  status                  VehicleStatus           @default(ACTIVE)
+  parkId                  String?
+  active                  Boolean                 @default(true)
+  AdvancedVehicleKPI      AdvancedVehicleKPI[]
+  ArchivoSubido           ArchivoSubido[]
+  EjecucionEvento         EjecucionEvento[]
+  EventVehicle            EventVehicle[]
+  FileState               FileState[]
+  GeofenceEvent           GeofenceEvent[]
+  GestorDeEventoVehicle   GestorDeEventoVehicle[]
+  InformeGenerado         InformeGenerado[]
+  IngestionJob            IngestionJob[]
+  MaintenanceRecord       MaintenanceRecord[]
+  MaintenanceSchedule     MaintenanceSchedule[]
+  MissingFileAlert        MissingFileAlert[]
+  ProcessingEvent         ProcessingEvent[]
+  RealtimePosition        RealtimePosition[]
+  Session                 Session[]
+  SugerenciaIA            SugerenciaIA[]
+  TrainingKiosks          TrainingKiosk[]         @relation("TrainingKioskVehicle")
+  TrainingRoutesAsVehicle TrainingRoute[]         @relation("TrainingRouteVehicle")
+  TrainingUsersAsDefault  TrainingUser[]          @relation("TrainingUserDefaultVehicle")
+  Organization            Organization            @relation(fields: [organizationId], references: [id])
+  Park                    Park?                   @relation(fields: [parkId], references: [id])
+  User                    User?                   @relation(fields: [userId], references: [id])
+  VehicleConfiguration    VehicleConfiguration?
+  VehicleKPI              VehicleKPI[]
+  daily_kpi               daily_kpi[]
+  speed_violations        SpeedViolation[]
 
   @@index([identifier, organizationId], map: "idx_vehicle_identifier")
+  @@index([parkId], map: "idx_Vehicle_parkId")
+  @@index([userId], map: "idx_Vehicle_userId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
@@ -1450,6 +1502,8 @@ model VehicleKPI {
   createdAt        DateTime @default(now())
   updatedAt        DateTime
   Vehicle          Vehicle  @relation(fields: [vehicleId], references: [id])
+
+  @@index([vehicleId], map: "idx_VehicleKPI_vehicleId")
 }
 
 model Zone {
@@ -1468,6 +1522,9 @@ model Zone {
   Organization     Organization   @relation(fields: [organizationId], references: [id])
   Park             Park?          @relation(fields: [parkId], references: [id])
   ZoneAudit        ZoneAudit[]
+
+  @@index([organizationId], map: "idx_Zone_organizationId")
+  @@index([parkId], map: "idx_Zone_parkId")
 }
 
 model ZoneAudit {
@@ -1480,6 +1537,9 @@ model ZoneAudit {
   newValue   Json?
   User       User     @relation(fields: [userId], references: [id])
   Zone       Zone     @relation(fields: [zoneId], references: [id])
+
+  @@index([userId], map: "idx_ZoneAudit_userId")
+  @@index([zoneId], map: "idx_ZoneAudit_zoneId")
 }
 
 model application_logs {
@@ -1504,32 +1564,32 @@ model application_logs {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model case_studies {
-  id                String              @id @default(dbgenerated("(gen_random_uuid())::text"))
-  title             String              @db.VarChar(200)
-  description       String?
-  type              String              @db.VarChar(50)
-  tags              String[]
-  score             Int?
-  session_id        String?
-  vehicle_id        String              @db.VarChar(50)
-  vehicle_name      String?             @db.VarChar(200)
-  event_count       Int?                @default(0)
-  duration          Int?
-  distance          Decimal?            @db.Decimal(10, 2)
-  avg_speed         Decimal?            @db.Decimal(6, 2)
-  max_speed         Decimal?            @db.Decimal(6, 2)
-  rotativo_time     Int?
-  session_date      DateTime?           @db.Timestamp(6)
-  thumbnail_url     String?
-  is_favorite       Boolean?            @default(false)
-  created_by        String?
-  organization_id   String
-  created_at        DateTime?           @default(now()) @db.Timestamp(6)
-  updated_at        DateTime?           @default(now()) @db.Timestamp(6)
-  correct_answers   Json?
-  User              User?               @relation(fields: [created_by], references: [id], onUpdate: NoAction)
-  Organization      Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Session           Session?            @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id                  String                @id @default(dbgenerated("(gen_random_uuid())::text"))
+  title               String                @db.VarChar(200)
+  description         String?
+  type                String                @db.VarChar(50)
+  tags                String[]
+  score               Int?
+  session_id          String?
+  vehicle_id          String                @db.VarChar(50)
+  vehicle_name        String?               @db.VarChar(200)
+  event_count         Int?                  @default(0)
+  duration            Int?
+  distance            Decimal?              @db.Decimal(10, 2)
+  avg_speed           Decimal?              @db.Decimal(6, 2)
+  max_speed           Decimal?              @db.Decimal(6, 2)
+  rotativo_time       Int?
+  session_date        DateTime?             @db.Timestamp(6)
+  thumbnail_url       String?
+  is_favorite         Boolean?              @default(false)
+  created_by          String?
+  organization_id     String
+  created_at          DateTime?             @default(now()) @db.Timestamp(6)
+  updated_at          DateTime?             @default(now()) @db.Timestamp(6)
+  correct_answers     Json?
+  User                User?                 @relation(fields: [created_by], references: [id], onUpdate: NoAction)
+  Organization        Organization          @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session             Session?              @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
   conductor_exercises conductor_exercises[]
 
   @@index([created_by], map: "idx_case_studies_created_by")
@@ -1606,30 +1666,30 @@ model error_events {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model evaluations {
-  id                  String              @id @default(dbgenerated("(gen_random_uuid())::text"))
+  id                  String               @id @default(dbgenerated("(gen_random_uuid())::text"))
   session_id          String
   instructor_id       String
   conductor_id        String?
-  conductor_name      String?             @db.VarChar(200)
+  conductor_name      String?              @db.VarChar(200)
   score               Int
-  status              String             @db.VarChar(50)
-  event_count         Int?                @default(0)
+  status              String               @db.VarChar(50)
+  event_count         Int?                 @default(0)
   duration            Int?
   notes               String
   rating              Int?
   strong_points       String[]
   improvement_areas   String[]
-  vehicle_id          String?             @db.VarChar(50)
-  vehicle_name        String?             @db.VarChar(200)
-  session_date        DateTime?           @db.Timestamp(6)
+  vehicle_id          String?              @db.VarChar(50)
+  vehicle_name        String?              @db.VarChar(200)
+  session_date        DateTime?            @db.Timestamp(6)
   organization_id     String
-  created_at          DateTime?           @default(now()) @db.Timestamp(6)
+  created_at          DateTime?            @default(now()) @db.Timestamp(6)
   updated_at          DateTime?            @default(now()) @db.Timestamp(6)
   exercise_id         String?
   conductor_exercises conductor_exercises? @relation(fields: [exercise_id], references: [id], onUpdate: NoAction)
-  User                User                @relation(fields: [instructor_id], references: [id], onDelete: Restrict, onUpdate: NoAction)
-  Organization        Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Session             Session             @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  User                User                 @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
+  Organization        Organization         @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Session             Session              @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
 
   @@index([session_date], map: "idx_evaluations_date")
   @@index([instructor_id], map: "idx_evaluations_instructor")
@@ -1697,10 +1757,10 @@ model OperationalStateSegment {
   updatedAt       DateTime @default(now()) @db.Timestamptz(6)
   Session         Session  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_operational_state_segments_session")
 
-  @@map("operational_state_segments")
   @@index([sessionId], map: "idx_operational_state_segments_session")
   @@index([sessionId, clave], map: "idx_operational_state_segments_session_clave")
   @@index([sessionId, startTime], map: "idx_operational_state_segments_session_start")
+  @@map("operational_state_segments")
 }
 
 model performance_alerts {
@@ -1777,49 +1837,50 @@ model speed_limits_config {
 }
 
 model SpeedViolation {
-  id               String    @id @default(dbgenerated("(gen_random_uuid())::text"))
-  sessionId        String
-  timestamp        DateTime  @db.Timestamptz(6)
-  lat              Float
-  lon              Float
-  speed            Float
-  speedLimit       Float
-  excess           Float
-  violationType    String
-  roadType         String
-  rotativoOn       Boolean
-  inPark           Boolean
-  createdAt        DateTime  @default(now()) @db.Timestamptz(6)
-  vehicleId        String
-  organizationId   String
-  confidence       String?
-  source           String?
-  reviewStatus     String?   @db.VarChar(20)
-  confidenceScore  Float?
-  startTime        DateTime? @db.Timestamptz(6)
-  endTime          DateTime? @db.Timestamptz(6)
+  id                                  String       @id @default(dbgenerated("(gen_random_uuid())::text"))
+  sessionId                           String
+  timestamp                           DateTime     @db.Timestamptz(6)
+  lat                                 Float
+  lon                                 Float
+  speed                               Float
+  speedLimit                          Float
+  excess                              Float
+  violationType                       String
+  roadType                            String
+  rotativoOn                          Boolean
+  inPark                              Boolean
+  createdAt                           DateTime     @default(now()) @db.Timestamptz(6)
+  vehicleId                           String
+  organizationId                      String
+  confidence                          String?
+  source                              String?
+  limitSource                         String?      @db.VarChar(20)
+  edgeId                              String?
+  ruleApplied                         String?
+  rawOsmTags                          Json?
+  valhallaSnippet                     Json?
+  limitResolutionMs                   Int?
+  analysisVersion                     String?      @db.VarChar(20)
+  reviewStatus                        String?      @db.VarChar(20)
+  confidenceScore                     Float?
+  segmentId                           String?
+  startTime                           DateTime?    @db.Timestamptz(6)
+  endTime                             DateTime?    @db.Timestamptz(6)
+  osmWayId                            BigInt?
+  confirmationStatus                  String?      @db.VarChar(20)
+  gpsFix                              String?      @db.VarChar(10)
+  gpsHdop                             Float?
+  gpsNumSats                          Int?
+  gpsQuality                          String?      @db.VarChar(10)
+  matchDistance                       Float?
+  matchType                           String?      @db.VarChar(20)
+  reasonCodes                         Json?
+  speedQuality                        String?      @db.VarChar(10)
+  valhallaRoadClass                   String?
   durationConsecutiveIntervalsSeconds Int?
-  osmWayId         BigInt?
-  limitSource      String?   @db.VarChar(20)
-  edgeId           String?
-  ruleApplied      String?
-  rawOsmTags       Json?
-  valhallaSnippet  Json?
-  limitResolutionMs Int?
-  analysisVersion  String?   @db.VarChar(20)
-  valhallaRoadClass String?
-  matchDistance    Float?
-  matchType        String?   @db.VarChar(20)
-  gpsHdop          Float?
-  gpsNumSats       Int?
-  gpsFix           String?   @db.VarChar(10)
-  gpsQuality       String?   @db.VarChar(10)
-  speedQuality     String?   @db.VarChar(10)
-  confirmationStatus String? @db.VarChar(20)
-  reasonCodes      Json?
-  Organization   Organization @relation(fields: [organizationId], references: [id])
-  Session        Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  Vehicle        Vehicle      @relation(fields: [vehicleId], references: [id])
+  Organization                        Organization @relation(fields: [organizationId], references: [id])
+  Session                             Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  Vehicle                             Vehicle      @relation(fields: [vehicleId], references: [id])
 
   @@index([organizationId, violationType, timestamp(sort: Desc)], map: "idx_speed_org_type_time")
   @@index([sessionId], map: "idx_speed_violations_session")
@@ -1844,7 +1905,6 @@ model stability_events {
   rotativoState      Int?
   speed              Float?
   severity           String?                   @default("LEVE") @db.VarChar(20)
-  confidence         Float? // ✅ PLASMA: Confianza del evento (0-1)
   keyType            Int?
   interpolatedGPS    Boolean?                  @default(false)
   turn_direction     String?                   @db.VarChar(10)
@@ -1853,11 +1913,12 @@ model stability_events {
   vertical_accel     Float?
   angular_velocity   Float?
   geog               Unsupported("geography")?
-  dedupeKey          String? // ✅ FASE 4: Clave de deduplicación para idempotencia
-  lensId             String? // ✅ PLASMA: Lente de interpretación usada
+  dedupeKey          String?
+  confidence         Float?
+  lensId             String?
+  Evidence           Evidence[]
   Session            Session                   @relation(fields: [session_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "fk_session")
   Lens               Lens?                     @relation(fields: [lensId], references: [id], map: "stability_events_lensId_fkey")
-  Evidence           Evidence[] // ✅ PLASMA: Evidencia vinculada a este evento
 
   @@unique([session_id, dedupeKey], map: "unique_event_per_session_dedup")
   @@index([dedupeKey], map: "idx_stability_events_dedupekey")
@@ -1875,20 +1936,21 @@ model stability_events {
   @@index([session_id, severity, timestamp(sort: Desc)], map: "idx_stability_session_sev_time")
   @@index([session_id], map: "stability_events_session_idx")
   @@index([timestamp], map: "stability_events_time_idx")
+  @@index([lensId], map: "idx_stability_events_lensId")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conductor_badges {
-  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  conductor_id      String       @db.Uuid
-  badge_code        String       @db.VarChar(50)
-  badge_name        String       @db.VarChar(100)
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conductor_id      String      @db.Uuid
+  badge_code        String      @db.VarChar(50)
+  badge_name        String      @db.VarChar(100)
   badge_description String?
-  badge_icon        String?      @db.VarChar(50)
-  badge_category    String?      @db.VarChar(50)
-  earned_at         DateTime?    @default(now()) @db.Timestamp(6)
+  badge_icon        String?     @db.VarChar(50)
+  badge_category    String?     @db.VarChar(50)
+  earned_at         DateTime?   @default(now()) @db.Timestamp(6)
   session_id        String?
-  conductores       conductores  @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  conductores       conductores @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_badges_student_id_fkey")
 
   @@unique([conductor_id, badge_code], map: "conductor_badges_unique")
   @@index([badge_code], map: "idx_conductor_badges_code")
@@ -1898,52 +1960,53 @@ model conductor_badges {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conductor_exercises {
-  id                                String        @id @default(dbgenerated("(gen_random_uuid())::text"))
-  case_study_id                     String
-  conductor_id                      String?
-  conductor_name                    String?       @db.VarChar(200)
-  identified_events                 String[]
-  identified_issues                 String[]
-  status                            String?       @default("pending") @db.VarChar(50)
-  organization_id                  String
-  submitted_at                      DateTime?     @default(now()) @db.Timestamp(6)
-  reviewed_at                       DateTime?     @db.Timestamp(6)
-  reviewed_by                       String?
-  created_at                        DateTime?     @default(now()) @db.Timestamp(6)
-  updated_at                        DateTime?     @default(now()) @db.Timestamp(6)
-  evaluations                      evaluations[]
-  case_studies                      case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  Organization                      Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
-  User_reviewed_by                  User?         @relation("conductor_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onDelete: SetNull, onUpdate: NoAction)
-  User_conductor_id                 User?         @relation("conductor_exercises_conductor_idToUser", fields: [conductor_id], references: [id], onUpdate: NoAction)
+  id                String        @id @default(dbgenerated("(gen_random_uuid())::text"))
+  case_study_id     String
+  conductor_id      String?
+  conductor_name    String?       @db.VarChar(200)
+  identified_events String[]
+  identified_issues String[]
+  status            String?       @default("pending") @db.VarChar(50)
+  organization_id   String
+  submitted_at      DateTime?     @default(now()) @db.Timestamp(6)
+  reviewed_at       DateTime?     @db.Timestamp(6)
+  reviewed_by       String?
+  created_at        DateTime?     @default(now()) @db.Timestamp(6)
+  updated_at        DateTime?     @default(now()) @db.Timestamp(6)
+  case_studies      case_studies  @relation(fields: [case_study_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_exercises_case_study_id_fkey")
+  Organization      Organization  @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_exercises_organization_id_fkey")
+  User_reviewed_by  User?         @relation("conductor_exercises_reviewed_byToUser", fields: [reviewed_by], references: [id], onUpdate: NoAction, map: "student_exercises_reviewed_by_fkey")
+  User_conductor_id User?         @relation("conductor_exercises_conductor_idToUser", fields: [conductor_id], references: [id], onUpdate: NoAction, map: "student_exercises_student_id_fkey")
+  evaluations       evaluations[]
 
   @@index([case_study_id], map: "idx_conductor_exercises_case")
   @@index([organization_id], map: "idx_conductor_exercises_org")
   @@index([status], map: "idx_conductor_exercises_status")
   @@index([submitted_at(sort: Desc)], map: "idx_conductor_exercises_submitted")
+  @@index([reviewed_by], map: "idx_conductor_exercises_reviewed_by")
 }
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conductor_progress {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  conductor_id       String    @unique(map: "conductor_progress_unique") @db.Uuid
-  total_hours        Decimal?  @default(0) @db.Decimal(8, 2)
-  total_km           Decimal?  @default(0) @db.Decimal(10, 2)
-  total_sessions     Int?      @default(0)
-  total_evaluations  Int?      @default(0)
-  average_score      Decimal?  @db.Decimal(5, 2)
+  id                 String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  conductor_id       String      @unique(map: "conductor_progress_unique") @db.Uuid
+  total_hours        Decimal?    @default(0) @db.Decimal(8, 2)
+  total_km           Decimal?    @default(0) @db.Decimal(10, 2)
+  total_sessions     Int?        @default(0)
+  total_evaluations  Int?        @default(0)
+  average_score      Decimal?    @db.Decimal(5, 2)
   best_score         Int?
   worst_score        Int?
   last_score         Int?
-  approved_sessions  Int?      @default(0)
-  failed_sessions    Int?      @default(0)
-  improvement_rate   Decimal?  @db.Decimal(5, 2)
-  xp_points          Int?      @default(0)
-  badges             String[]  @default([])
-  first_session_date DateTime? @db.Timestamp(6)
-  last_session_date  DateTime? @db.Timestamp(6)
-  updated_at         DateTime? @default(now()) @db.Timestamp(6)
-  conductores        conductores @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  approved_sessions  Int?        @default(0)
+  failed_sessions    Int?        @default(0)
+  improvement_rate   Decimal?    @db.Decimal(5, 2)
+  xp_points          Int?        @default(0)
+  badges             String[]    @default([])
+  first_session_date DateTime?   @db.Timestamp(6)
+  last_session_date  DateTime?   @db.Timestamp(6)
+  updated_at         DateTime?   @default(now()) @db.Timestamp(6)
+  conductores        conductores @relation(fields: [conductor_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "student_progress_student_id_fkey")
 
   @@index([average_score], map: "idx_conductor_progress_score")
   @@index([conductor_id], map: "idx_conductor_progress_conductor")
@@ -1952,27 +2015,27 @@ model conductor_progress {
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model conductores {
-  id                 String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  name               String             @db.VarChar(200)
-  email              String?            @db.VarChar(200)
-  phone              String?            @db.VarChar(50)
-  dni                String?            @db.VarChar(20)
-  license_type       String?            @db.VarChar(50)
-  license_number     String?            @db.VarChar(50)
-  license_expiry     DateTime?          @db.Date
-  status             String?           @default("activo") @db.VarChar(50)
-  level              String?           @default("novato") @db.VarChar(50)
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name               String              @db.VarChar(200)
+  email              String?             @db.VarChar(200)
+  phone              String?             @db.VarChar(50)
+  dni                String?             @db.VarChar(20)
+  license_type       String?             @db.VarChar(50)
+  license_number     String?             @db.VarChar(50)
+  license_expiry     DateTime?           @db.Date
+  status             String?             @default("activo") @db.VarChar(50)
+  level              String?             @default("novato") @db.VarChar(50)
   notes              String?
   photo_url          String?
   organization_id    String
   instructor_id      String?
-  created_at         DateTime?         @default(now()) @db.Timestamp(6)
-  updated_at         DateTime?         @default(now()) @db.Timestamp(6)
+  created_at         DateTime?           @default(now()) @db.Timestamp(6)
+  updated_at         DateTime?           @default(now()) @db.Timestamp(6)
+  Session            Session[]
   conductor_badges   conductor_badges[]
   conductor_progress conductor_progress?
-  Session           Session[]
-  User               User?             @relation(fields: [instructor_id], references: [id], onUpdate: NoAction)
-  Organization       Organization      @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  User               User?               @relation(fields: [instructor_id], references: [id], onUpdate: NoAction, map: "students_instructor_id_fkey")
+  Organization       Organization        @relation(fields: [organization_id], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "students_organization_id_fkey")
 
   @@index([instructor_id], map: "idx_conductores_instructor")
   @@index([level], map: "idx_conductores_level")
@@ -1991,6 +2054,20 @@ model web_vitals {
 
   @@index([name, timestamp])
   @@index([organizationId, timestamp])
+}
+
+/// This model contains an expression index which requires additional setup for migrations. Visit https://pris.ly/d/expression-indexes for more info.
+model road_speed_limits {
+  id            Int                      @id @default(autoincrement())
+  geom          Unsupported("geometry")?
+  maxspeed      Int?
+  road_type     String?                  @db.VarChar(50)
+  highway       String?                  @db.VarChar(50)
+  zone_maxspeed String?                  @db.VarChar(50)
+  osm_way_id    BigInt?
+  created_at    DateTime?                @default(now()) @db.Timestamp(6)
+
+  @@index([geom], map: "idx_road_speed_limits_geom", type: Gist)
 }
 
 enum AlertSeverity {
@@ -2224,14 +2301,14 @@ enum TrainingAuditAction {
   SESSION_ALREADY_PROCESSED
   PDF_GENERATED
   SESSION_INVALIDATED
-  SESSION_VALIDATED
-  SESSION_UNASSIGNED
-  SESSION_ASSIGNED
-  SESSION_AUTO_INVALIDATED
   REPROCESS_REQUESTED
   KIOSK_REPAIRED
   MANUAL_UPLOAD_USED
   AMBIGUOUS_MATCH
+  SESSION_UNASSIGNED
+  SESSION_ASSIGNED
+  SESSION_AUTO_INVALIDATED
+  SESSION_VALIDATED
 }
 
 enum UserRole {

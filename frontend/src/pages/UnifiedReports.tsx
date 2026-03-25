@@ -84,7 +84,7 @@ interface ReportParameter {
     label: string;
     required: boolean;
     options?: string[];
-    defaultValue?: any;
+    defaultValue?: string | boolean | null;
 }
 
 interface GeneratedReport {

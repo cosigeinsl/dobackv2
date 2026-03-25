@@ -47,7 +47,8 @@ export class DataController {
                 return;
             }
 
-            const { organizationId, vehicleId, date } = req.body;
+            const { vehicleId, date } = req.body;
+            const organizationId = req.orgId;
             if (!organizationId || !vehicleId || !date) {
                 res.status(400).json({
                     error: 'Missing required fields: organizationId, vehicleId, date'

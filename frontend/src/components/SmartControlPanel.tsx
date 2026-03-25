@@ -370,7 +370,7 @@ function getPatternDescription(type: string, count: number, total: number): stri
 
 function generateRecommendations(
     events: StabilityIndexEvent[],
-    patterns: any[],
+    patterns: { type?: string; frequency?: number }[],
     riskLevel: string
 ): SmartAnalysis['recommendations'] {
     const recommendations: SmartAnalysis['recommendations'] = [];

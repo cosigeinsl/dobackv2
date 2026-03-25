@@ -1,4 +1,3 @@
-// @ts-nocheck
 import React, { useMemo } from 'react';
 import { SEVERITY_COLORS_SPEED } from '../constants/severityColors';
 import { useGeocoding } from '../hooks/useGeocoding';

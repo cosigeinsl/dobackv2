@@ -40,7 +40,7 @@ export const Login: React.FC = () => {
 
     useEffect(() => {
         if (isAuthenticated) {
-            const from = (location.state as any)?.from?.pathname || '/dashboard';
+            const from = (location.state as { from?: { pathname?: string } } | null)?.from?.pathname || '/dashboard';
             navigate(from, { replace: true });
         }
     }, [isAuthenticated, navigate, location]);
@@ -494,7 +494,7 @@ const LoginForm: React.FC<LoginFormProps> = ({ mounted }) => {
             } else {
                 localStorage.removeItem('rememberedEmail');
             }
-        } catch (err: any) {
+        } catch (err: unknown) {
             logger.error('Error en login:', err);
             setError('Credenciales incorrectas');
         }

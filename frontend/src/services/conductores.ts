@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Conductores API Service
  *
@@ -295,7 +294,7 @@ export const conductoresService = {
 
             if (response.success) {
                 logger.info('✅ Estadísticas obtenidas', response.data);
-                return response.data;
+                return response.data as Record<string, unknown>;
             }
 
             throw new Error(response.message || 'Error obteniendo estadísticas');

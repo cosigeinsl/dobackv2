@@ -81,7 +81,7 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
         return value.toFixed(2);
     };
 
-    const handleBrushChange = (newDomain: any) => {
+    const handleBrushChange = (newDomain: { startIndex?: number; endIndex?: number } | null) => {
         if (newDomain && newDomain.startIndex !== undefined && newDomain.endIndex !== undefined) {
             const start = measurements[newDomain.startIndex].timestamp;
             const end = measurements[newDomain.endIndex].timestamp;
@@ -107,8 +107,10 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
         try {
             const res = await axios.post(`/api/stability/session/${sessionId}/regenerate-events`);
             setRegenFeedback(`Eventos regenerados: ${res.data.eventsCount}`);
-        } catch (err: any) {
-            setRegenFeedback(err.response?.data?.error || 'Error al regenerar eventos');
+        } catch (err: unknown) {
+            // Axios errors tienen .response?.data?.error; usamos acceso seguro con unknown
+            const axiosErr = err as { response?: { data?: { error?: string } } };
+            setRegenFeedback(axiosErr.response?.data?.error || 'Error al regenerar eventos');
         } finally {
             setRegenLoading(false);
         }

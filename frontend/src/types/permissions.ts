@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Sistema de Permisos Granulares - Frontend
  * 
@@ -380,7 +379,7 @@ export function getRolePermissions(role: UserRole): Permission[] {
  * Obtener descripción legible de un permiso
  */
 export function getPermissionDescription(permission: Permission): string {
-    const descriptions: Record<Permission, string> = {
+    const descriptions: Partial<Record<Permission, string>> = {
         // Dashboard
         [Permission.DASHBOARD_VIEW_EXECUTIVE]: 'Ver dashboard ejecutivo completo',
         [Permission.DASHBOARD_VIEW_MANAGER]: 'Ver dashboard operativo',

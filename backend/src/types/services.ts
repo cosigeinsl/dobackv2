@@ -83,7 +83,7 @@ export interface UserService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: User[];
         total: number;
@@ -110,7 +110,7 @@ export interface OrganizationService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Organization[];
         total: number;
@@ -145,7 +145,7 @@ export interface VehicleService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Vehicle[];
         total: number;
@@ -172,7 +172,7 @@ export interface SessionService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Session[];
         total: number;
@@ -206,7 +206,7 @@ export interface EventService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Event[];
         total: number;
@@ -246,7 +246,7 @@ export interface TelemetryService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Telemetry[];
         total: number;
@@ -287,7 +287,7 @@ export interface RuleService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Rule[];
         total: number;
@@ -320,7 +320,7 @@ export interface AlarmService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Alarm[];
         total: number;
@@ -359,7 +359,7 @@ export interface MaintenanceService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: MaintenanceRequest[];
         total: number;
@@ -377,7 +377,7 @@ export interface AuditService {
         entityId: number;
         userId: number;
         organizationId: number;
-        details?: any;
+        details?: unknown;
     }): Promise<AuditLog>;
     findById(id: number): Promise<AuditLog>;
     findAll(options: {
@@ -385,7 +385,7 @@ export interface AuditService {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: AuditLog[];
         total: number;
@@ -402,7 +402,7 @@ export interface NotificationService {
         recipient: string;
         subject: string;
         message: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -412,7 +412,7 @@ export interface ReportService {
         type: string;
         startDate: Date;
         endDate: Date;
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
         format?: 'csv' | 'excel' | 'pdf';
     }): Promise<{
         url: string;
@@ -422,19 +422,19 @@ export interface ReportService {
 
 // Interfaz para el servicio de configuración
 export interface ConfigService {
-    get(key: string): Promise<any>;
-    set(key: string, value: any, description?: string): Promise<void>;
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown, description?: string): Promise<void>;
     delete(key: string): Promise<void>;
     findAll(options: {
         page?: number;
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Array<{
             key: string;
-            value: any;
+            value: unknown;
             description?: string;
         }>;
         total: number;
@@ -447,8 +447,8 @@ export interface ConfigService {
 // Interfaz para el servicio de validación
 export interface ValidationService {
     validate(
-        data: any,
-        rules: Record<string, any>
+        data: unknown,
+        rules: Record<string, unknown>
     ): Promise<{
         isValid: boolean;
         errors?: Record<string, string[]>;
@@ -457,8 +457,8 @@ export interface ValidationService {
 
 // Interfaz para el servicio de caché
 export interface CacheService {
-    get(key: string): Promise<any>;
-    set(key: string, value: any, ttl?: number): Promise<void>;
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown, ttl?: number): Promise<void>;
     delete(key: string): Promise<void>;
     clear(pattern?: string): Promise<void>;
 }
@@ -468,17 +468,17 @@ export interface BackupService {
     create(data: {
         type: 'full' | 'incremental';
         destination: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         id: string;
         url: string;
     }>;
-    restore(data: { source: string; options?: Record<string, any> }): Promise<void>;
+    restore(data: { source: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de sincronización
 export interface SyncService {
-    sync(data: { type: 'push' | 'pull' | 'both'; options?: Record<string, any> }): Promise<void>;
+    sync(data: { type: 'push' | 'pull' | 'both'; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de actualización
@@ -486,7 +486,7 @@ export interface UpdateService {
     update(data: {
         type: 'system' | 'application' | 'database';
         version: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -494,7 +494,7 @@ export interface UpdateService {
 export interface DiagnosticService {
     diagnose(data: {
         type: 'system' | 'application' | 'database' | 'network';
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         status: 'healthy' | 'degraded' | 'unhealthy';
         details: Record<string, any>;
@@ -505,14 +505,14 @@ export interface DiagnosticService {
 export interface MonitoringService {
     monitor(data: {
         type: 'performance' | 'health' | 'security' | 'usage';
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         metrics: Record<string, number>;
         alerts: Array<{
             type: string;
             severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
             message: string;
-            data?: Record<string, any>;
+            data?: Record<string, unknown>;
         }>;
     }>;
 }
@@ -523,7 +523,7 @@ export interface AlertService {
         type: string;
         severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
         message: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -542,7 +542,7 @@ export interface LogService {
     log(data: {
         level: 'debug' | 'info' | 'warn' | 'error' | 'fatal';
         message: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
         timestamp?: Date;
     }): Promise<void>;
 }
@@ -557,7 +557,7 @@ export interface SpanService {
     span(data: {
         name: string;
         parentId?: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
         timestamp?: Date;
     }): Promise<void>;
 }
@@ -584,18 +584,18 @@ export interface EventService {
 
 // Interfaz para el servicio de mensajes
 export interface MessageService {
-    publish(data: { topic: string; payload: any; options?: Record<string, any> }): Promise<void>;
-    subscribe(data: { topic: string; options?: Record<string, any> }): Promise<void>;
+    publish(data: { topic: string; payload: unknown; options?: Record<string, unknown> }): Promise<void>;
+    subscribe(data: { topic: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de consultas
 export interface QueryService {
-    query(data: { query: string; params?: any[]; options?: Record<string, any> }): Promise<any[]>;
+    query(data: { query: string; params?: unknown[]; options?: Record<string, unknown> }): Promise<unknown[]>;
 }
 
 // Interfaz para el servicio de ejecución
 export interface ExecuteService {
-    execute(data: { sql: string; params?: any[]; options?: Record<string, any> }): Promise<void>;
+    execute(data: { sql: string; params?: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de transacciones
@@ -603,9 +603,9 @@ export interface TransactionService {
     transaction(data: {
         queries: {
             sql: string;
-            params?: any[];
+            params?: unknown[];
         }[];
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -615,43 +615,43 @@ export interface MigrationService {
         name: string;
         up: string;
         down: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
 // Interfaz para el servicio de seeds
 export interface SeedService {
-    seed(data: { name: string; data: any[]; options?: Record<string, any> }): Promise<void>;
+    seed(data: { name: string; data: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de fixtures
 export interface FixtureService {
-    fixture(data: { name: string; data: any[]; options?: Record<string, any> }): Promise<void>;
+    fixture(data: { name: string; data: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de factories
 export interface FactoryService {
-    factory(data: { name: string; count: number; options?: Record<string, any> }): Promise<any[]>;
+    factory(data: { name: string; count: number; options?: Record<string, unknown> }): Promise<unknown[]>;
 }
 
 // Interfaz para el servicio de seeders
 export interface SeederService {
-    seeder(data: { name: string; options?: Record<string, any> }): Promise<void>;
+    seeder(data: { name: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el servicio de fakers
 export interface FakerService {
-    faker(data: { type: string; options?: Record<string, any> }): Promise<any>;
+    faker(data: { type: string; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de generadores
 export interface GeneratorService {
-    generator(data: { type: string; options?: Record<string, any> }): Promise<any>;
+    generator(data: { type: string; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de validadores
 export interface ValidatorService {
-    validator(data: { type: string; data: any; options?: Record<string, any> }): Promise<{
+    validator(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<{
         isValid: boolean;
         errors?: Record<string, string[]>;
     }>;
@@ -659,114 +659,114 @@ export interface ValidatorService {
 
 // Interfaz para el servicio de transformadores
 export interface TransformerService {
-    transformer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    transformer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de serializadores
 export interface SerializerService {
-    serializer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    serializer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de deserializadores
 export interface DeserializerService {
-    deserializer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    deserializer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de normalizadores
 export interface NormalizerService {
-    normalizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    normalizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de denormalizadores
 export interface DenormalizerService {
-    denormalizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    denormalizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de formateadores
 export interface FormatterService {
-    formatter(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    formatter(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de parsers
 export interface ParserService {
-    parser(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    parser(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de encoders
 export interface EncoderService {
-    encoder(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    encoder(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de decoders
 export interface DecoderService {
-    decoder(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decoder(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de compressors
 export interface CompressorService {
-    compressor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    compressor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de decompressors
 export interface DecompressorService {
-    decompressor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decompressor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de hashers
 export interface HasherService {
-    hasher(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    hasher(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el servicio de verificadores
 export interface VerifierService {
-    verifier(data: { type: string; data: any; options?: Record<string, any> }): Promise<boolean>;
+    verifier(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<boolean>;
 }
 
 // Interfaz para el servicio de firmadores
 export interface SignerService {
-    signer(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    signer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el servicio de verificadores de firma
 export interface SignatureVerifierService {
     signatureVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
 // Interfaz para el servicio de encriptadores
 export interface EncryptorService {
-    encryptor(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    encryptor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el servicio de desencriptadores
 export interface DecryptorService {
-    decryptor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decryptor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de tokenizadores
 export interface TokenizerService {
-    tokenizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    tokenizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el servicio de detokenizadores
 export interface DetokenizerService {
-    detokenizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    detokenizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de sanitizadores
 export interface SanitizerService {
-    sanitizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    sanitizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de validadores de sanitización
 export interface SanitizationValidatorService {
     sanitizationValidator(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<{
         isValid: boolean;
         errors?: Record<string, string[]>;
@@ -777,71 +777,71 @@ export interface SanitizationValidatorService {
 export interface SanitizationNormalizerService {
     sanitizationNormalizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de formateadores de sanitización
 export interface SanitizationFormatterService {
     sanitizationFormatter(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de parsers de sanitización
 export interface SanitizationParserService {
     sanitizationParser(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de encoders de sanitización
 export interface SanitizationEncoderService {
     sanitizationEncoder(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de decoders de sanitización
 export interface SanitizationDecoderService {
     sanitizationDecoder(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de compressors de sanitización
 export interface SanitizationCompressorService {
     sanitizationCompressor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de decompressors de sanitización
 export interface SanitizationDecompressorService {
     sanitizationDecompressor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de hashers de sanitización
 export interface SanitizationHasherService {
     sanitizationHasher(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -849,8 +849,8 @@ export interface SanitizationHasherService {
 export interface SanitizationVerifierService {
     sanitizationVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
@@ -858,8 +858,8 @@ export interface SanitizationVerifierService {
 export interface SanitizationSignerService {
     sanitizationSigner(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -867,8 +867,8 @@ export interface SanitizationSignerService {
 export interface SanitizationSignatureVerifierService {
     sanitizationSignatureVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
@@ -876,8 +876,8 @@ export interface SanitizationSignatureVerifierService {
 export interface SanitizationEncryptorService {
     sanitizationEncryptor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -885,17 +885,17 @@ export interface SanitizationEncryptorService {
 export interface SanitizationDecryptorService {
     sanitizationDecryptor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el servicio de tokenizadores de sanitización
 export interface SanitizationTokenizerService {
     sanitizationTokenizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -903,7 +903,7 @@ export interface SanitizationTokenizerService {
 export interface SanitizationDetokenizerService {
     sanitizationDetokenizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }

@@ -122,8 +122,8 @@ const SystemStatusPage: React.FC = () => {
             if (!response.ok) throw new Error('Error al obtener estado del sistema');
             const data = await response.json();
             setStatus(data);
-        } catch (err: any) {
-            setError(err.message || 'Error al obtener estado del sistema');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al obtener estado del sistema');
         } finally {
             setLoading(false);
         }

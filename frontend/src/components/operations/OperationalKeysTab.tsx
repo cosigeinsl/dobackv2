@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 🔑 TAB DE CLAVES OPERACIONALES
  * 
@@ -179,8 +178,8 @@ export const OperationalKeysTab: React.FC<Props> = ({
                 )
             ]);
 
-            setResumen(resumenData);
-            setTimeline(Array.isArray(timelineData.timeline) ? timelineData.timeline : []);
+            setResumen(resumenData.data ?? null);
+            setTimeline(Array.isArray(timelineData.data?.timeline) ? timelineData.data.timeline! : []);
 
         } catch (err: unknown) {
             logger.error('Error cargando claves operacionales:', err);
@@ -228,7 +227,7 @@ export const OperationalKeysTab: React.FC<Props> = ({
 
     // Preparar puntos para mapa
     const puntosInicio = timeline
-        .filter((c) => isLonLatPoint(c.inicio))
+        .filter((c): c is typeof c & { inicio: { lat: number; lon: number } } => isLonLatPoint(c.inicio))
         .map((c) => ({
             lat: c.inicio.lat,
             lon: c.inicio.lon,

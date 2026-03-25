@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Routes API Service
  * 
@@ -285,72 +284,81 @@ class GoogleRoutesService extends GoogleMapsServiceBase {
      * Parsea ruta de la respuesta de la API
      */
     private parseRoute(route: Record<string, unknown>): RouteDetail {
-        const durationSeconds = this.parseDuration(route.duration || 'PT0S');
-        
+        const durationSeconds = this.parseDuration((route.duration as string) || 'PT0S');
+        const viewport = route.viewport as { low: { latitude: number; longitude: number }; high: { latitude: number; longitude: number } } | undefined;
+        const polyline = route.polyline as { encodedPolyline?: string } | undefined;
+
         return {
-            distanceMeters: route.distanceMeters || 0,
-            duration: route.duration || 'PT0S',
+            distanceMeters: (route.distanceMeters as number) || 0,
+            duration: (route.duration as string) || 'PT0S',
             durationSeconds,
-            polyline: route.polyline?.encodedPolyline || '',
+            polyline: polyline?.encodedPolyline || '',
             legs: ((route.legs as Record<string, unknown>[]) || []).map((leg) => this.parseLeg(leg)),
-            warnings: route.warnings || [],
-            viewport: route.viewport
+            warnings: (route.warnings as string[] | undefined) || [],
+            viewport: viewport
                 ? {
                       low: {
-                          lat: route.viewport.low.latitude,
-                          lng: route.viewport.low.longitude,
+                          lat: viewport.low.latitude,
+                          lng: viewport.low.longitude,
                       },
                       high: {
-                          lat: route.viewport.high.latitude,
-                          lng: route.viewport.high.longitude,
+                          lat: viewport.high.latitude,
+                          lng: viewport.high.longitude,
                       },
                   }
                 : undefined,
         };
     }
-    
+
     /**
      * Parsea leg de la ruta
      */
     private parseLeg(leg: Record<string, unknown>): RouteLeg {
-        const durationSeconds = this.parseDuration(leg.duration || 'PT0S');
-        
+        const durationSeconds = this.parseDuration((leg.duration as string) || 'PT0S');
+        type LatLngWrapper = { latLng?: { latitude?: number; longitude?: number } };
+        const startLoc = leg.startLocation as LatLngWrapper | undefined;
+        const endLoc = leg.endLocation as LatLngWrapper | undefined;
+
         return {
-            distanceMeters: leg.distanceMeters || 0,
-            duration: leg.duration || 'PT0S',
+            distanceMeters: (leg.distanceMeters as number) || 0,
+            duration: (leg.duration as string) || 'PT0S',
             durationSeconds,
             startLocation: {
-                lat: leg.startLocation?.latLng?.latitude || 0,
-                lng: leg.startLocation?.latLng?.longitude || 0,
+                lat: startLoc?.latLng?.latitude || 0,
+                lng: startLoc?.latLng?.longitude || 0,
             },
             endLocation: {
-                lat: leg.endLocation?.latLng?.latitude || 0,
-                lng: leg.endLocation?.latLng?.longitude || 0,
+                lat: endLoc?.latLng?.latitude || 0,
+                lng: endLoc?.latLng?.longitude || 0,
             },
             steps: ((leg.steps as Record<string, unknown>[]) || []).map((step) => this.parseStep(step)),
         };
     }
-    
+
     /**
      * Parsea step de la ruta
      */
     private parseStep(step: Record<string, unknown>): RouteStep {
-        const durationSeconds = this.parseDuration(step.duration || 'PT0S');
-        
+        const durationSeconds = this.parseDuration((step.duration as string) || 'PT0S');
+        type LatLngWrapper = { latLng?: { latitude?: number; longitude?: number } };
+        const startLoc = step.startLocation as LatLngWrapper | undefined;
+        const endLoc = step.endLocation as LatLngWrapper | undefined;
+        const stepPolyline = step.polyline as { encodedPolyline?: string } | undefined;
+
         return {
-            distanceMeters: step.distanceMeters || 0,
-            duration: step.duration || 'PT0S',
+            distanceMeters: (step.distanceMeters as number) || 0,
+            duration: (step.duration as string) || 'PT0S',
             durationSeconds,
             startLocation: {
-                lat: step.startLocation?.latLng?.latitude || 0,
-                lng: step.startLocation?.latLng?.longitude || 0,
+                lat: startLoc?.latLng?.latitude || 0,
+                lng: startLoc?.latLng?.longitude || 0,
             },
             endLocation: {
-                lat: step.endLocation?.latLng?.latitude || 0,
-                lng: step.endLocation?.latLng?.longitude || 0,
+                lat: endLoc?.latLng?.latitude || 0,
+                lng: endLoc?.latLng?.longitude || 0,
             },
-            navigationInstruction: step.navigationInstruction,
-            polyline: step.polyline?.encodedPolyline || '',
+            navigationInstruction: step.navigationInstruction as { maneuver?: string; instructions?: string } | undefined,
+            polyline: stepPolyline?.encodedPolyline || '',
         };
     }
 }

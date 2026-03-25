@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useCallback } from 'react';
 import { toast } from 'react-hot-toast';
 import { usePDFExport } from './usePDFExport';
@@ -17,7 +16,7 @@ interface UseDashboardExportProps {
     activeTab: number;
     kpisData: Record<string, unknown>;
     heatmapData: Record<string, unknown>;
-    speedViolations: unknown[];
+    speedViolations: Record<string, unknown>[];
     blackSpotsData: Record<string, unknown>;
     vehicleFilterLabel: string;
     selectedSessionData: {
@@ -62,54 +61,57 @@ export const useDashboardExport = ({
             };
 
             const normalizedSpeedViolations = (speedViolations || []).map((v: Record<string, unknown>, idx: number) => ({
-                timestamp: v.timestamp || v.time || new Date().toISOString(),
-                vehicleName: v.vehicleName || v.vehicle || 'Vehículo',
-                vehicleIdentifier: v.vehicleIdentifier,
-                vehicleLicensePlate: v.vehicleLicensePlate,
-                location: v.location || (v.lat && v.lng ? `Coordenadas: ${v.lat}, ${v.lng}` : 'Ubicación no disponible'),
+                timestamp: String(v.timestamp || v.time || new Date().toISOString()),
+                vehicleName: String(v.vehicleName || v.vehicle || 'Vehículo'),
+                vehicleIdentifier: v.vehicleIdentifier as string | undefined,
+                vehicleLicensePlate: v.vehicleLicensePlate as string | undefined,
+                location: String(v.location || (v.lat && v.lng ? `Coordenadas: ${v.lat}, ${v.lng}` : 'Ubicación no disponible')),
                 speed: Number(v.speed ?? 0),
                 speedLimit: Number(v.speedLimit ?? v.limit ?? 0),
-                excess: Number(v.excess ?? ((v.speed ?? 0) - (v.speedLimit ?? v.limit ?? 0))),
-                violationType: (v.violationType === 'grave' || v.violationType === 'moderada' || v.violationType === 'leve') ? v.violationType : 'leve',
+                excess: Number(v.excess ?? (Number(v.speed ?? 0) - Number(v.speedLimit ?? v.limit ?? 0))),
+                violationType: (['grave', 'moderada', 'leve'].includes(v.violationType as string) ? v.violationType : 'leve') as 'grave' | 'moderada' | 'leve',
                 rotativoOn: Boolean(v.rotativoOn),
-                roadType: v.roadType || 'N/D',
+                roadType: String(v.roadType || 'N/D'),
                 coordinates: (Number.isFinite(Number(v.lat)) && Number.isFinite(Number(v.lng)))
                     ? { lat: Number(v.lat), lng: Number(v.lng) }
                     : undefined,
-                id: v.id || `v-${idx}`
+                id: String(v.id || `v-${idx}`)
             }));
 
-            const normalizedBlackSpots = ((blackSpotsData as { ranking?: unknown[] })?.ranking || []).map((spot: Record<string, unknown>, idx: number) => ({
+            const normalizedBlackSpots = ((blackSpotsData as { ranking?: Record<string, unknown>[] })?.ranking || []).map((spot, idx: number) => ({
                 rank: Number(spot.rank ?? idx + 1),
-                location: spot.location || spot.name || 'Ubicación no disponible',
+                location: String(spot.location || spot.name || 'Ubicación no disponible'),
                 totalEvents: Number(spot.totalEvents ?? spot.count ?? 0),
                 grave: Number(spot.grave ?? 0),
                 moderada: Number(spot.moderada ?? 0),
                 leve: Number(spot.leve ?? 0),
                 frequency: Number(spot.frequency ?? 0),
-                dominantSeverity: spot.dominantSeverity || 'leve',
-                coordinates: spot.coordinates && Number.isFinite(Number(spot.coordinates.lat)) && Number.isFinite(Number(spot.coordinates.lng))
-                    ? { lat: Number(spot.coordinates.lat), lng: Number(spot.coordinates.lng) }
-                    : undefined
+                dominantSeverity: String(spot.dominantSeverity || 'leve'),
+                coordinates: ((): { lat: number; lng: number } | undefined => {
+                    const coords = spot.coordinates as { lat?: unknown; lng?: unknown } | null | undefined;
+                    return coords && Number.isFinite(Number(coords.lat)) && Number.isFinite(Number(coords.lng))
+                        ? { lat: Number(coords.lat), lng: Number(coords.lng) }
+                        : undefined;
+                })()
             }));
 
             let exportData: EnhancedTabExportData;
 
             switch (activeTab) {
                 case 0: { // Estados & Tiempos
-                    const activity = kpisData?.activity;
-                    const stability = kpisData?.stability;
+                    const activity = kpisData?.activity as Record<string, unknown> | undefined;
+                    const stability = kpisData?.stability as Record<string, unknown> | undefined;
                     const avgSpeed = activity?.km_total && activity?.driving_hours
-                        ? (activity.km_total / activity.driving_hours).toFixed(2)
+                        ? (Number(activity.km_total) / Number(activity.driving_hours)).toFixed(2)
                         : '0';
 
                     const kpisEstados: EnhancedKPIData[] = [
-                        { title: 'Horas de Conducción', value: activity?.driving_hours_formatted || '00:00', category: 'info' },
-                        { title: 'Kilómetros Recorridos', value: `${activity?.km_total || 0} km`, category: 'success' },
-                        { title: 'Tiempo en Parque', value: activity?.time_in_park_formatted || '00:00', category: 'info' },
-                        { title: '% Rotativo', value: `${activity?.rotativo_on_percentage || 0}%`, category: 'warning' },
-                        { title: 'Total Incidencias', value: stability?.total_incidents || 0, category: 'danger' },
-                        { title: 'Incidencias Graves', value: stability?.critical || 0, category: 'danger' }
+                        { title: 'Horas de Conducción', value: (activity?.driving_hours_formatted as string) || '00:00', category: 'info' },
+                        { title: 'Kilómetros Recorridos', value: `${Number(activity?.km_total) || 0} km`, category: 'success' },
+                        { title: 'Tiempo en Parque', value: (activity?.time_in_park_formatted as string) || '00:00', category: 'info' },
+                        { title: '% Rotativo', value: `${Number(activity?.rotativo_on_percentage) || 0}%`, category: 'warning' },
+                        { title: 'Total Incidencias', value: Number(stability?.total_incidents) || 0, category: 'danger' },
+                        { title: 'Incidencias Graves', value: Number(stability?.critical) || 0, category: 'danger' }
                     ];
 
                     exportData = {
@@ -128,12 +130,12 @@ export const useDashboardExport = ({
                                 title: 'Comentarios y Recomendaciones',
                                 type: 'text',
                                 content: generateKPIAnalysisComment(
-                                    activity?.driving_hours || 0,
-                                    activity?.km_total || 0,
+                                    Number(activity?.driving_hours) || 0,
+                                    Number(activity?.km_total) || 0,
                                     parseFloat(avgSpeed),
-                                    activity?.rotativo_on_percentage || 0,
-                                    stability?.total_incidents || 0,
-                                    stability?.critical || 0
+                                    Number(activity?.rotativo_on_percentage) || 0,
+                                    Number(stability?.total_incidents) || 0,
+                                    Number(stability?.critical) || 0
                                 )
                             }
                         ],
@@ -158,15 +160,15 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined,
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: undefined,
                         appliedFilters
                     };
                     break;
                 }
 
                 case 1: { // Puntos Negros
-                    const ranking = blackSpotsData?.ranking || [];
+                    const ranking = ((blackSpotsData?.ranking || []) as Record<string, unknown>[]);
                     const totalBlackSpotsEvents = ranking.reduce((sum: number, spot: Record<string, unknown>) => sum + (Number(spot.totalEvents) || 0), 0);
                     const graveSpots = ranking.filter((spot: Record<string, unknown>) => (spot.grave as number) > 0).length;
 
@@ -213,8 +215,8 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined,
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: undefined,
                         appliedFilters
                     };
                     break;
@@ -277,8 +279,8 @@ export const useDashboardExport = ({
                         // ✅ NUEVO: Metadatos del reporte
                         reportId: generateReportId(),
                         generatedAt: new Date(),
-                        generatedBy: user?.name || user?.email || 'Sistema',
-                        organizationName: user?.organizationName || undefined,
+                        generatedBy: user?.email || 'Sistema',
+                        organizationName: undefined,
                         appliedFilters
                     };
                     break;

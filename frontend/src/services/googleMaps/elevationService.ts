@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Elevation API Service
  * 
@@ -80,7 +79,7 @@ class GoogleElevationService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.results.map((result: Record<string, unknown>) => ({
+            return response.results.map((result: { location: { lat: number; lng: number }; elevation: number; resolution: number }) => ({
                 location: {
                     lat: result.location.lat,
                     lng: result.location.lng,

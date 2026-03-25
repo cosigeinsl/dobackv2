@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Geocoding API Service
  * 
@@ -255,11 +254,11 @@ class GoogleGeocodingService extends GoogleMapsServiceBase {
             postalCode: getComponent(['postal_code']),
             country: getShortComponent(['country']),
             location: {
-                lat: result.geometry.location.lat,
-                lng: result.geometry.location.lng,
+                lat: (result.geometry as { location: { lat: number; lng: number } }).location.lat,
+                lng: (result.geometry as { location: { lat: number; lng: number } }).location.lng,
             },
-            placeId: result.place_id,
-            types: result.types || [],
+            placeId: result.place_id as string | undefined,
+            types: (result.types as string[] | undefined) || [],
         };
     }
 }

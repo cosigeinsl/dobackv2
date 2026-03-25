@@ -10,6 +10,9 @@ export interface Vehicle {
     longitude?: number;
     lastUpdate?: string;
     organizationId?: string;
+    identifier?: string;
+    type?: string;
+    status?: string;
 }
 
 export const useVehicles = () => {

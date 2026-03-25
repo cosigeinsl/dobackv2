@@ -74,7 +74,7 @@ export const ParkList: React.FC<ParkListProps> = ({ token, onEdit, onDelete }) =
                         </TableRow>
                     </TableHead>
                     <TableBody>
-                        {filteredParks.map((park: any) => (
+                        {filteredParks.map((park: Park & { identifier?: string }) => (
                             <TableRow key={park.id}>
                                 <TableCell>{getParkDisplayName(park, anonymize, parkIndexMap.get(park.id))}</TableCell>
                                 <TableCell>{park.identifier}</TableCell>

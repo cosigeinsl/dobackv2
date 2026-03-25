@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 🗺️ GESTIÓN DE GEOCERCAS - BOMBEROS MADRID
  * CRUD completo con sincronización desde Radar.com
@@ -141,7 +140,7 @@ export const GeofencesManagement: React.FC = () => {
         id: g.id,
         name: g.name,
         type: g.type.toLowerCase() as 'polygon' | 'circle',
-        coordinates: g.geometry?.coordinates?.[0] || [],
+        coordinates: (g.geometry?.coordinates as number[][][] | undefined)?.[0] || [],
         center: g.geometryCenter?.coordinates || [0, 0],
         radius: g.geometryRadius || 0,
         color: g.enabled ? '#2563eb' : '#9ca3af',

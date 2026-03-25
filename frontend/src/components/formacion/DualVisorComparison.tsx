@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * DualVisorComparison - Comparador Dual REAL de Sesiones
  * 
@@ -62,7 +61,17 @@ interface DualVisorComparisonProps {
 
 /** Evento en ruta para filtrado por tiempo de reproducción */
 interface DualVisorRouteEvent {
+    id?: string;
+    lat?: number;
+    lng?: number;
+    type?: string;
+    severity?: string;
     timestamp?: string | Date | number;
+    si?: number;
+    roll?: number;
+    ay?: number;
+    gx?: number;
+    speed?: number;
 }
 
 interface SessionData {
@@ -641,7 +650,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                             zoom={14}
                                             height="100%"
                                             route={sessionDataA.route.slice(0, currentPositionA + 1)}
-                                            events={visibleEventsA}
+                                            events={visibleEventsA as Parameters<typeof RouteMapComponent>[0]['events']}
                                             vehicleName={sessionDataA.vehicleName}
                                         />
                                     ) : (
@@ -777,7 +786,7 @@ export const DualVisorComparison: React.FC<DualVisorComparisonProps> = ({
                                             zoom={14}
                                             height="100%"
                                             route={sessionDataB.route.slice(0, currentPositionB + 1)}
-                                            events={visibleEventsB}
+                                            events={visibleEventsB as Parameters<typeof RouteMapComponent>[0]['events']}
                                             vehicleName={sessionDataB.vehicleName}
                                         />
                                     ) : (

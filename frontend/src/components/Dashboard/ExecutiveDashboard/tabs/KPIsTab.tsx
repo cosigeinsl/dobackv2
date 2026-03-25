@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
     ChartBarIcon,
     ClockIcon,
@@ -13,8 +12,7 @@ import { useTheme } from '@mui/material/styles';
 import { format } from 'date-fns';
 import { es } from 'date-fns/locale';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import type { TooltipItem } from 'chart.js';
-import { Bar, Pie } from 'react-chartjs-2';
+import { Bar, BarChart, CartesianGrid, Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { toast } from 'react-hot-toast';
 import { useAppMode } from '../../../../contexts/AppModeContext';
 import { useAuth } from '../../../../contexts/AuthContext';
@@ -23,7 +21,7 @@ import { usePDFExportOptions } from '../../../../contexts/PDFExportOptionsContex
 import { useGlobalFilters } from '../../../../hooks/useGlobalFilters';
 import { usePDFExport } from '../../../../hooks/usePDFExport';
 import { useKPIsData, useTimeDistribution } from '../../../../hooks/useUnifiedDataLoader';
-import { EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
+import { ChartData, EnhancedKPIData, EnhancedTabExportData, EnhancedTableData, PDFSection } from '../../../../services/enhancedPDFExportService';
 import { ActivityMetrics, EventDetail, StatesSummary } from '../../../../services/kpiService';
 import { getVehicleDisplayName } from '../../../../utils/displayNames';
 import { logger } from '../../../../utils/logger';
@@ -527,12 +525,12 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             },
             tooltip: {
                 callbacks: {
-                    label: function (this: unknown, context: TooltipItem<'pie'>) {
+                    label: function (this: unknown, context: { label?: string; parsed: number; dataIndex: number }) {
                         const label = context.label || '';
                         const raw = context.parsed;
                         const value = typeof raw === 'number' ? raw : 0;
                         const index = context.dataIndex;
-                        const interval = pieDataMap[index];
+                        const interval = _pieDataMap[index];
                         const hours = interval ? (interval.duration_seconds / 3600).toFixed(2) : '0';
                         return `${label}: ${value.toFixed(2)}% (${hours}h)`;
                     }
@@ -558,7 +556,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             tooltip: {
                 enabled: true,
                 callbacks: {
-                    label: function (this: unknown, context: TooltipItem<'bar'>) {
+                    label: function (this: unknown, context: { parsed: { y: number } }) {
                         const y = context.parsed.y;
                         const n = typeof y === 'number' ? y : Number(y);
                         return `Eventos: ${Number.isFinite(n) ? n : 0}`;
@@ -602,19 +600,20 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         }
 
         return timeDistribution.map(d => {
+            const item = d as { date?: string; parque?: number; taller?: number; emergencia?: number; incendio?: number; regreso?: number };
             try {
-                const date = new Date(d.date);
+                const date = new Date(item.date ?? '');
                 const dateStr = date.toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit' });
                 return {
                     name: dateStr,
-                    Parque: formatHours(d.parque),
-                    Taller: formatHours(d.taller),
-                    Emergencia: formatHours(d.emergencia),
-                    Incendio: formatHours(d.incendio),
-                    'Fuera Parque sin Rotativo': formatHours(d.regreso)
+                    Parque: formatHours(item.parque),
+                    Taller: formatHours(item.taller),
+                    Emergencia: formatHours(item.emergencia),
+                    Incendio: formatHours(item.incendio),
+                    'Fuera Parque sin Rotativo': formatHours(item.regreso)
                 };
             } catch {
-                return { name: d.date };
+                return { name: item.date };
             }
         });
     }, [timeDistribution, hasTimeDistribution]);
@@ -650,7 +649,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
             },
             tooltip: {
                 callbacks: {
-                    label: function (this: unknown, context: TooltipItem<'bar'>) {
+                    label: function (this: unknown, context: { parsed: { y: number }; dataset: { label?: string } }) {
                         const y = context.parsed.y;
                         const n = typeof y === 'number' ? y : Number(y);
                         const label = context.dataset.label ?? '';
@@ -861,12 +860,12 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                     ? `Todos los vehículos (${vehicleCount})`
                     : (() => {
                         const selected = vehicles.filter(v =>
-                            filters.vehicles.includes(v.id) ||
-                            filters.vehicles.includes(v.identifier) ||
-                            filters.vehicles.includes(v.dobackId)
+                            (v.id !== undefined && filters.vehicles.includes(v.id)) ||
+                            (v.identifier !== undefined && filters.vehicles.includes(v.identifier)) ||
+                            (v.dobackId !== undefined && filters.vehicles.includes(v.dobackId))
                         );
                         if (selected.length === 1) {
-                            const v = selected[0];
+                            const v = selected[0] as { id: string; identifier?: string; dobackId?: string; name?: string };
                             return v.name || v.identifier || v.id;
                         }
                         return `${selected.length} vehículos seleccionados`;
@@ -1223,7 +1222,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                                         <XAxis dataKey="name" />
                                         <YAxis />
                                         <Tooltip />
-                                        <BarLegend />
+                                        <Legend />
                                         <Bar dataKey="Parque" stackId="a" fill={theme.palette.info.main} />
                                         <Bar dataKey="Taller" stackId="a" fill={theme.palette.warning.main} />
                                         <Bar dataKey="Emergencia" stackId="a" fill={theme.palette.error.main} />

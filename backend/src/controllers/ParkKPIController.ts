@@ -44,7 +44,8 @@ export class ParkKPIController {
     async calculateParkKPI(req: Request, res: Response): Promise<void> {
         try {
             const { parkId } = req.params;
-            const { date, organizationId } = req.body;
+            const { date } = req.body;
+            const organizationId = req.orgId;
 
             if (!parkId || !organizationId) {
                 res.status(400).json({ success: false, message: 'Se requiere parkId y organizationId' });
@@ -72,7 +73,8 @@ export class ParkKPIController {
      */
     async calculateAllParksKPI(req: Request, res: Response): Promise<void> {
         try {
-            const { organizationId, date } = req.body;
+            const { date } = req.body;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(400).json({ success: false, message: 'Se requiere organizationId' });
@@ -99,7 +101,8 @@ export class ParkKPIController {
      */
     async getParkKPIStats(req: Request, res: Response): Promise<void> {
         try {
-            const { organizationId, dateFrom, dateTo } = req.query;
+            const { dateFrom, dateTo } = req.query;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(400).json({ success: false, message: 'Se requiere organizationId' });

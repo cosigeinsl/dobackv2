@@ -28,7 +28,15 @@ type TomTomPolygon = {
     remove: () => void;
     on: (event: string, handler: () => void) => void;
     getBounds: () => LngLatBounds;
+    addTo: (map: unknown) => TomTomPolygon;
 };
+
+/** TomTom SDK runtime APIs ausentes en los tipos oficiales del paquete */
+type TomTomExtended = {
+    Polygon: new (options: Record<string, unknown>) => TomTomPolygon;
+    circle: (center: [number, number], radius: number) => { toGeoJSON: () => unknown };
+};
+const ttExt = tt as unknown as TomTomExtended;
 
 /** Rumbo geográfico en grados [0,360) desde (lat1,lon1) hacia (lat2,lon2). */
 function bearingDegrees(lat1: number, lon1: number, lat2: number, lon2: number): number {
@@ -173,7 +181,7 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
                         const mainRing = rings[0];
                         if (!mainRing || mainRing.length === 0) return;
 
-                        const polygon = new (tt as any).Polygon({
+                        const polygon = new ttExt.Polygon({
                             positions: mainRing.map(([lng, lat]) => [lng, lat] as LngLatLike),
                             color: '#2563eb',
                             fillColor: 'rgba(37,99,235,0.25)',
@@ -202,8 +210,8 @@ const TelemetryMapAdvanced: React.FC<TelemetryMapAdvancedProps> = ({
                         const { latitude, longitude } = geofence.geometry.center;
                         const radiusMeters = geofence.geometry.radius;
 
-                        const circle = new (tt as any).Polygon({
-                            geoJson: (tt as any).circle([longitude, latitude], radiusMeters).toGeoJSON(),
+                        const circle = new ttExt.Polygon({
+                            geoJson: ttExt.circle([longitude, latitude], radiusMeters).toGeoJSON(),
                             color: '#2563eb',
                             fillColor: 'rgba(37,99,235,0.25)',
                             fillOpacity: 0.35

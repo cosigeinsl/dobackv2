@@ -186,7 +186,7 @@ const MassUpload: React.FC = () => {
 
             if (response.success) {
                 setSuccess(response.message || 'Archivos subidos correctamente');
-                setUploadResults((response as any).results || []);
+                setUploadResults((response as { results?: UploadResult[] }).results || []);
                 setFiles([]);
                 setVehicleGroups([]);
             } else {

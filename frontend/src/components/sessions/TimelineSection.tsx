@@ -10,10 +10,10 @@ import CircularProgress from '@mui/material/CircularProgress';
 import Typography from '@mui/material/Typography';
 import React, { useRef } from 'react';
 import { logger } from '../../utils/logger';
-import { OperationalTimelinePlayer, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
+import { OperationalTimelinePlayer, OperationalTimelinePlayerProps, OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 
 interface TimelineSectionProps {
-    timelineData: any;
+    timelineData: Partial<OperationalTimelinePlayerProps> | null | undefined;
     loadingTimeline: boolean;
     onInstantClick?: (anchorIdx: number) => void;
 }

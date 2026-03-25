@@ -37,7 +37,7 @@ export interface UserRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: User[];
         total: number;
@@ -61,7 +61,7 @@ export interface OrganizationRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Organization[];
         total: number;
@@ -97,7 +97,7 @@ export interface VehicleRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Vehicle[];
         total: number;
@@ -124,7 +124,7 @@ export interface SessionRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Session[];
         total: number;
@@ -154,7 +154,7 @@ export interface EventRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Event[];
         total: number;
@@ -181,7 +181,7 @@ export interface TelemetryRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Telemetry[];
         total: number;
@@ -207,7 +207,7 @@ export interface RuleRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Rule[];
         total: number;
@@ -233,7 +233,7 @@ export interface AlarmRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Alarm[];
         total: number;
@@ -272,7 +272,7 @@ export interface MaintenanceRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: MaintenanceRequest[];
         total: number;
@@ -298,7 +298,7 @@ export interface AuditRepository {
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: AuditLog[];
         total: number;
@@ -310,19 +310,19 @@ export interface AuditRepository {
 
 // Interfaz para el repositorio de configuración
 export interface ConfigRepository {
-    get(key: string): Promise<any>;
-    set(key: string, value: any, description?: string): Promise<void>;
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown, description?: string): Promise<void>;
     delete(key: string): Promise<void>;
     findAll(options: {
         page?: number;
         limit?: number;
         sortBy?: string;
         sortOrder?: 'asc' | 'desc';
-        filters?: Record<string, any>;
+        filters?: Record<string, unknown>;
     }): Promise<{
         items: Array<{
             key: string;
-            value: any;
+            value: unknown;
             description?: string;
         }>;
         total: number;
@@ -334,8 +334,8 @@ export interface ConfigRepository {
 
 // Interfaz para el repositorio de caché
 export interface CacheRepository {
-    get(key: string): Promise<any>;
-    set(key: string, value: any, ttl?: number): Promise<void>;
+    get(key: string): Promise<unknown>;
+    set(key: string, value: unknown, ttl?: number): Promise<void>;
     delete(key: string): Promise<void>;
     clear(pattern?: string): Promise<void>;
 }
@@ -345,17 +345,17 @@ export interface BackupRepository {
     create(data: {
         type: 'full' | 'incremental';
         destination: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         id: string;
         url: string;
     }>;
-    restore(data: { source: string; options?: Record<string, any> }): Promise<void>;
+    restore(data: { source: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de sincronización
 export interface SyncRepository {
-    sync(data: { type: 'push' | 'pull' | 'both'; options?: Record<string, any> }): Promise<void>;
+    sync(data: { type: 'push' | 'pull' | 'both'; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de actualización
@@ -363,7 +363,7 @@ export interface UpdateRepository {
     update(data: {
         type: 'system' | 'application' | 'database';
         version: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -371,7 +371,7 @@ export interface UpdateRepository {
 export interface DiagnosticRepository {
     diagnose(data: {
         type: 'system' | 'application' | 'database' | 'network';
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         status: 'healthy' | 'degraded' | 'unhealthy';
         details: Record<string, any>;
@@ -382,14 +382,14 @@ export interface DiagnosticRepository {
 export interface MonitoringRepository {
     monitor(data: {
         type: 'performance' | 'health' | 'security' | 'usage';
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<{
         metrics: Record<string, number>;
         alerts: Array<{
             type: string;
             severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
             message: string;
-            data?: Record<string, any>;
+            data?: Record<string, unknown>;
         }>;
     }>;
 }
@@ -400,7 +400,7 @@ export interface AlertRepository {
         type: string;
         severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
         message: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -419,7 +419,7 @@ export interface LogRepository {
     log(data: {
         level: 'debug' | 'info' | 'warn' | 'error' | 'fatal';
         message: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
         timestamp?: Date;
     }): Promise<void>;
 }
@@ -434,7 +434,7 @@ export interface SpanRepository {
     span(data: {
         name: string;
         parentId?: string;
-        data?: Record<string, any>;
+        data?: Record<string, unknown>;
         timestamp?: Date;
     }): Promise<void>;
 }
@@ -461,18 +461,18 @@ export interface EventRepository {
 
 // Interfaz para el repositorio de mensajes
 export interface MessageRepository {
-    publish(data: { topic: string; payload: any; options?: Record<string, any> }): Promise<void>;
-    subscribe(data: { topic: string; options?: Record<string, any> }): Promise<void>;
+    publish(data: { topic: string; payload: unknown; options?: Record<string, unknown> }): Promise<void>;
+    subscribe(data: { topic: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de consultas
 export interface QueryRepository {
-    query(data: { query: string; params?: any[]; options?: Record<string, any> }): Promise<any[]>;
+    query(data: { query: string; params?: unknown[]; options?: Record<string, unknown> }): Promise<unknown[]>;
 }
 
 // Interfaz para el repositorio de ejecución
 export interface ExecuteRepository {
-    execute(data: { sql: string; params?: any[]; options?: Record<string, any> }): Promise<void>;
+    execute(data: { sql: string; params?: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de transacciones
@@ -480,9 +480,9 @@ export interface TransactionRepository {
     transaction(data: {
         queries: {
             sql: string;
-            params?: any[];
+            params?: unknown[];
         }[];
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
@@ -492,43 +492,43 @@ export interface MigrationRepository {
         name: string;
         up: string;
         down: string;
-        options?: Record<string, any>;
+        options?: Record<string, unknown>;
     }): Promise<void>;
 }
 
 // Interfaz para el repositorio de seeds
 export interface SeedRepository {
-    seed(data: { name: string; data: any[]; options?: Record<string, any> }): Promise<void>;
+    seed(data: { name: string; data: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de fixtures
 export interface FixtureRepository {
-    fixture(data: { name: string; data: any[]; options?: Record<string, any> }): Promise<void>;
+    fixture(data: { name: string; data: unknown[]; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de factories
 export interface FactoryRepository {
-    factory(data: { name: string; count: number; options?: Record<string, any> }): Promise<any[]>;
+    factory(data: { name: string; count: number; options?: Record<string, unknown> }): Promise<unknown[]>;
 }
 
 // Interfaz para el repositorio de seeders
 export interface SeederRepository {
-    seeder(data: { name: string; options?: Record<string, any> }): Promise<void>;
+    seeder(data: { name: string; options?: Record<string, unknown> }): Promise<void>;
 }
 
 // Interfaz para el repositorio de fakers
 export interface FakerRepository {
-    faker(data: { type: string; options?: Record<string, any> }): Promise<any>;
+    faker(data: { type: string; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de generadores
 export interface GeneratorRepository {
-    generator(data: { type: string; options?: Record<string, any> }): Promise<any>;
+    generator(data: { type: string; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de validadores
 export interface ValidatorRepository {
-    validator(data: { type: string; data: any; options?: Record<string, any> }): Promise<{
+    validator(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<{
         isValid: boolean;
         errors?: Record<string, string[]>;
     }>;
@@ -536,114 +536,114 @@ export interface ValidatorRepository {
 
 // Interfaz para el repositorio de transformadores
 export interface TransformerRepository {
-    transformer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    transformer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de serializadores
 export interface SerializerRepository {
-    serializer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    serializer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de deserializadores
 export interface DeserializerRepository {
-    deserializer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    deserializer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de normalizadores
 export interface NormalizerRepository {
-    normalizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    normalizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de denormalizadores
 export interface DenormalizerRepository {
-    denormalizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    denormalizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de formateadores
 export interface FormatterRepository {
-    formatter(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    formatter(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de parsers
 export interface ParserRepository {
-    parser(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    parser(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de encoders
 export interface EncoderRepository {
-    encoder(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    encoder(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de decoders
 export interface DecoderRepository {
-    decoder(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decoder(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de compressors
 export interface CompressorRepository {
-    compressor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    compressor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de decompressors
 export interface DecompressorRepository {
-    decompressor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decompressor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de hashers
 export interface HasherRepository {
-    hasher(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    hasher(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el repositorio de verificadores
 export interface VerifierRepository {
-    verifier(data: { type: string; data: any; options?: Record<string, any> }): Promise<boolean>;
+    verifier(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<boolean>;
 }
 
 // Interfaz para el repositorio de firmadores
 export interface SignerRepository {
-    signer(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    signer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el repositorio de verificadores de firma
 export interface SignatureVerifierRepository {
     signatureVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
 // Interfaz para el repositorio de encriptadores
 export interface EncryptorRepository {
-    encryptor(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    encryptor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el repositorio de desencriptadores
 export interface DecryptorRepository {
-    decryptor(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    decryptor(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de tokenizadores
 export interface TokenizerRepository {
-    tokenizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<string>;
+    tokenizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<string>;
 }
 
 // Interfaz para el repositorio de detokenizadores
 export interface DetokenizerRepository {
-    detokenizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    detokenizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de sanitizadores
 export interface SanitizerRepository {
-    sanitizer(data: { type: string; data: any; options?: Record<string, any> }): Promise<any>;
+    sanitizer(data: { type: string; data: unknown; options?: Record<string, unknown> }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de validadores de sanitización
 export interface SanitizationValidatorRepository {
     sanitizationValidator(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<{
         isValid: boolean;
         errors?: Record<string, string[]>;
@@ -654,71 +654,71 @@ export interface SanitizationValidatorRepository {
 export interface SanitizationNormalizerRepository {
     sanitizationNormalizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de formateadores de sanitización
 export interface SanitizationFormatterRepository {
     sanitizationFormatter(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de parsers de sanitización
 export interface SanitizationParserRepository {
     sanitizationParser(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de encoders de sanitización
 export interface SanitizationEncoderRepository {
     sanitizationEncoder(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de decoders de sanitización
 export interface SanitizationDecoderRepository {
     sanitizationDecoder(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de compressors de sanitización
 export interface SanitizationCompressorRepository {
     sanitizationCompressor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de decompressors de sanitización
 export interface SanitizationDecompressorRepository {
     sanitizationDecompressor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de hashers de sanitización
 export interface SanitizationHasherRepository {
     sanitizationHasher(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -726,8 +726,8 @@ export interface SanitizationHasherRepository {
 export interface SanitizationVerifierRepository {
     sanitizationVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
@@ -735,8 +735,8 @@ export interface SanitizationVerifierRepository {
 export interface SanitizationSignerRepository {
     sanitizationSigner(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -744,8 +744,8 @@ export interface SanitizationSignerRepository {
 export interface SanitizationSignatureVerifierRepository {
     sanitizationSignatureVerifier(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<boolean>;
 }
 
@@ -753,8 +753,8 @@ export interface SanitizationSignatureVerifierRepository {
 export interface SanitizationEncryptorRepository {
     sanitizationEncryptor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -762,17 +762,17 @@ export interface SanitizationEncryptorRepository {
 export interface SanitizationDecryptorRepository {
     sanitizationDecryptor(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }
 
 // Interfaz para el repositorio de tokenizadores de sanitización
 export interface SanitizationTokenizerRepository {
     sanitizationTokenizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
+        data: unknown;
+        options?: Record<string, unknown>;
     }): Promise<string>;
 }
 
@@ -780,7 +780,7 @@ export interface SanitizationTokenizerRepository {
 export interface SanitizationDetokenizerRepository {
     sanitizationDetokenizer(data: {
         type: string;
-        data: any;
-        options?: Record<string, any>;
-    }): Promise<any>;
+        data: unknown;
+        options?: Record<string, unknown>;
+    }): Promise<unknown>;
 }

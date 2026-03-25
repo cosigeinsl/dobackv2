@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * 📄 MonthlyReportGenerator
  * 
@@ -20,11 +19,10 @@ import LinearProgress from '@mui/material/LinearProgress';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useState } from 'react';
 import { apiService } from '../../services/api';
-import type { User } from '../../types/auth';
 import { UserRole } from '../../types/auth';
 import { formatDuration } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
-import type { DailySummary, Session as SessionRow } from './SessionsUtils';
+import type { Session as SessionRow } from './SessionsUtils';
 
 /** Punto de ruta mínimo en sesiones agregadas para PDF mensual */
 interface RoutePointInput {
@@ -196,7 +194,7 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                 for (const session of sessionsForDay) {
                     if (session.route && Array.isArray(session.route)) {
                         aggregatedRoute.push(
-                            ...session.route.map((p: RoutePointInput) => ({
+                            ...(session.route as RoutePointInput[]).map((p) => ({
                                 lat: Number(p.lat),
                                 lng: Number(p.lng),
                                 speed: p.speed || 0,
@@ -205,16 +203,17 @@ export const MonthlyReportGenerator: React.FC<MonthlyReportGeneratorProps> = ({
                         );
                     }
                     if (session.events && Array.isArray(session.events)) {
-                        aggregatedEvents.push(...session.events);
+                        aggregatedEvents.push(...(session.events as Record<string, unknown>[]));
                     }
                     totalDistanceKm += session.distance || 0;
                     totalDurationSeconds += session.durationSeconds || 0;
                     totalEvents += (session.events || []).length;
                     maxSpeed = Math.max(maxSpeed, session.maxSpeed || 0);
-                    if (session.severity) {
-                        severity.leve += session.severity.leve || 0;
-                        severity.moderada += session.severity.moderada || 0;
-                        severity.grave += session.severity.grave || 0;
+                    const sessionWithSeverity = session as { severity?: { leve?: number; moderada?: number; grave?: number } };
+                    if (sessionWithSeverity.severity) {
+                        severity.leve += sessionWithSeverity.severity.leve || 0;
+                        severity.moderada += sessionWithSeverity.severity.moderada || 0;
+                        severity.grave += sessionWithSeverity.severity.grave || 0;
                     }
                 }
 

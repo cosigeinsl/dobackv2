@@ -1,4 +1,3 @@
-import { format } from 'date-fns';
 import { StabilityDataPoint, StabilityEvent } from '../types/stability';
 // Función para añadir ruido controlado a un valor
 const addNoise = (value: number, amplitude = 0.1): number => {
@@ -516,8 +515,8 @@ export const generateStabilityData = (startTime: Date, durationMinutes: number) 
         currentSi += (targetSi - currentSi) * 0.1;
         currentSi = Math.max(75, Math.min(95, currentSi));
 
+        // time es opcional y numeric; la hora formateada se representa sólo en timestamp
         data.push({
-            time: format(currentTime, 'HH:mm') as any,
             timestamp: currentTime.toISOString(),
             ax: currentAx,
             ay: currentAy,
@@ -540,10 +539,13 @@ export const generateStabilityData = (startTime: Date, durationMinutes: number) 
 
             events.push({
                 id: String(events.length + 1),
-                type: 'ROLL_CRITICAL' as any,
+                sessionId: 'simulation',
+                type: 'combined_instability',
                 severity: currentSi < 78 ? 'high' : 'medium',
                 timestamp: currentTime.toISOString(),
-            } as any);
+                duration: 1,
+                maxAcceleration: Math.abs(currentAx),
+            });
         }
     }
 

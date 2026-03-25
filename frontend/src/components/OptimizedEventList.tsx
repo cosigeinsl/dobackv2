@@ -23,14 +23,25 @@ import { FixedSizeList as List } from 'react-window';
 import { exportToExcel } from '../utils/excelExport';
 import { StabilityIndexEvent } from '../hooks/useStabilityIndexEvents';
 
+interface ParkOption {
+    id: string;
+    name: string;
+}
+
+interface VehicleOption {
+    id: string;
+    identifier?: string;
+    licensePlate?: string;
+}
+
 interface OptimizedEventListProps {
     events: StabilityIndexEvent[];
     height: number;
     width?: number;
     onEventClick?: (event: StabilityIndexEvent) => void;
     selectedEventId?: string | null;
-    parks?: any[];
-    vehicles?: any[];
+    parks?: ParkOption[];
+    vehicles?: VehicleOption[];
 }
 
 interface EventItemProps {
@@ -232,7 +243,8 @@ export const OptimizedEventList: React.FC<OptimizedEventListProps> = ({
             'can.vehicleSpeed': ev.can?.vehicleSpeed,
             'can.engineRPM': ev.can?.engineRPM
         }));
-        (doc as any).autoTable({ columns, body: rows });
+        // jsPDF-autoTable plugin is not in the @types/jspdf declarations — cast to access it
+        (doc as unknown as { autoTable: (opts: { columns: typeof columns; body: typeof rows }) => void }).autoTable({ columns, body: rows });
         doc.save('eventos.pdf');
     };
 

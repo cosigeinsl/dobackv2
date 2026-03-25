@@ -1,11 +1,12 @@
 import { Router } from 'express';
 import { parkKPIController } from '../controllers/ParkKPIController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 
-// Aplicar autenticación a todas las rutas
-router.use(authenticate);
+// Aplicar autenticación y organización a todas las rutas
+router.use(authenticate, requireOrg);
 
 // Obtener KPI de un parque específico
 router.get('/:parkId', parkKPIController.getParkKPI.bind(parkKPIController));

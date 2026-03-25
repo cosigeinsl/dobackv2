@@ -39,7 +39,8 @@ export class BeepEngine {
 
         try {
             // Crear AudioContext solo cuando se arma (requiere interacción del usuario)
-            this.audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+            const AudioCtx = window.AudioContext || (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+            this.audioContext = new AudioCtx!();
             this.isArmed = true;
         } catch (error) {
             logger.error('Error arming BeepEngine:', error);

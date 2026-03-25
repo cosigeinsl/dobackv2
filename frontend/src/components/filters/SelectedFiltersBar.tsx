@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import Typography from '@mui/material/Typography';
@@ -184,7 +183,7 @@ const SelectedFiltersBar: React.FC<SelectedFiltersBarProps> = ({ className, hide
         if (!selectedFireStation) {
             return null;
         }
-        const station = fireStations.find(fs => fs.id === selectedFireStation || fs.identifier === selectedFireStation);
+        const station = fireStations.find(fs => fs.id === selectedFireStation || (fs as { id?: string; name?: string; identifier?: string }).identifier === selectedFireStation);
         return station?.name || selectedFireStation;
     }, [selectedFireStation, fireStations]);
 

@@ -36,7 +36,7 @@ router.use(requireOrg);
  */
 router.get('/summary', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const today = new Date();
         today.setHours(0, 0, 0, 0);
         const tomorrow = new Date(today);
@@ -68,7 +68,7 @@ router.get('/summary', async (req: Request, res: Response) => {
         try {
             // Intentar una consulta simple para verificar si la tabla existe
             await prisma.ingestionJob.findFirst({ take: 1 });
-        } catch (tableError: any) {
+        } catch (tableError) {
             // Si la tabla no existe, devolver datos vacíos
             if (tableError.message?.includes('does not exist') ||
                 tableError.message?.includes('Unknown model') ||
@@ -195,7 +195,7 @@ router.get('/summary', async (req: Request, res: Response) => {
                 byType: byTypeStats
             }
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error obteniendo resumen de ingesta', {
             error: error.message,
             code: error.code,
@@ -240,7 +240,7 @@ router.get('/summary', async (req: Request, res: Response) => {
  */
 router.get('/jobs', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const {
             status,
             vehicleId,
@@ -266,7 +266,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
         // Verificar si la tabla existe
         try {
             await prisma.ingestionJob.findFirst({ take: 1 });
-        } catch (tableError: any) {
+        } catch (tableError) {
             if (tableError.message?.includes('does not exist') ||
                 tableError.message?.includes('Unknown model') ||
                 tableError.code === 'P2021') {
@@ -284,7 +284,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
             throw tableError;
         }
 
-        const where: any = {
+        const where: Record<string, unknown> = {
             organizationId: orgId
         };
 
@@ -330,7 +330,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
                 offset: parseInt(offset as string, 10)
             }
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error obteniendo jobs', {
             error: error.message,
             code: error.code,
@@ -368,7 +368,7 @@ router.get('/jobs', async (req: Request, res: Response) => {
  */
 router.post('/scan', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
@@ -382,7 +382,7 @@ router.post('/scan', async (req: Request, res: Response) => {
             });
         }
 
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         let { folderPath, startDate, organizationIds, scanAll, ingestIntoAllOrgs } = req.body;
         if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
 
@@ -408,7 +408,7 @@ router.post('/scan', async (req: Request, res: Response) => {
                 }
                 // Escanear solo las orgs indicadas (cada una su carpeta)
                 logger.info('Ejecutando escaneo manual (múltiples organizaciones)', { userId: user.id, organizationIds, folderPath, startDate });
-                const results: any[] = [];
+                const results: { orgId: string; filesDetected: number; jobsCreated: number; errors?: string[] }[] = [];
                 for (const oid of organizationIds) {
                     const r = await ingestionService.scanAndEnqueue(folderPath, oid, startDate);
                     results.push({ orgId: oid, ...r });
@@ -431,7 +431,7 @@ router.post('/scan', async (req: Request, res: Response) => {
             success: true,
             data: result
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error ejecutando escaneo manual', error);
         res.status(500).json({
             success: false,
@@ -446,7 +446,7 @@ router.post('/scan', async (req: Request, res: Response) => {
  */
 router.post('/process', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
@@ -520,7 +520,7 @@ router.post('/process', async (req: Request, res: Response) => {
             pendingJobsRemaining,
             suggestContinue: pendingJobsRemaining > 0
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error ejecutando procesamiento manual', error);
         res.status(500).json({
             success: false,
@@ -535,7 +535,7 @@ router.post('/process', async (req: Request, res: Response) => {
  */
 router.post('/force-rescan', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
@@ -549,7 +549,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
             });
         }
 
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         let { folderPath, startDate, organizationIds, scanAll, ingestIntoAllOrgs } = req.body;
         // Si startDate viene vacío o solo espacios, no aplicar filtro de fecha (reprocesar todos los archivos)
         if (typeof startDate === 'string' && startDate.trim() === '') startDate = undefined;
@@ -582,7 +582,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
                     });
                 }
                 logger.info('Ejecutando force rescan (múltiples organizaciones)', { userId: user.id, organizationIds, folderPath, startDate });
-                const results: any[] = [];
+                const results: { orgId: string; filesDetected: number; jobsCreated: number; errors?: string[] }[] = [];
                 for (const oid of organizationIds) {
                     const r = await ingestionService.forceRescan(folderPath, oid, startDate);
                     results.push({ orgId: oid, ...r });
@@ -610,7 +610,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
             data: result,
             message: `Force rescan completado: ${result.filesDetected} archivos detectados, ${result.jobsCreated} jobs creados`
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error ejecutando force rescan', error);
         res.status(500).json({
             success: false,
@@ -625,7 +625,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
  */
 router.delete('/cleanup-can', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
 
         // Eliminar todos los jobs CAN con status PENDING o FAILED
         const deleted = await prisma.ingestionJob.deleteMany({
@@ -647,7 +647,7 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
             message: `Se eliminaron ${deleted.count} jobs CAN`,
             deleted: deleted.count
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error limpiando jobs CAN', error);
         return res.status(500).json({
             success: false,
@@ -663,7 +663,7 @@ router.delete('/cleanup-can', async (req: Request, res: Response) => {
  */
 router.post('/fix-pending', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
@@ -688,7 +688,7 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
             message: `Corrección completada: ${result.fixed} archivos corregidos`,
             data: result
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error ejecutando corrección de archivos PENDING', error);
         return res.status(500).json({
             success: false,
@@ -708,8 +708,8 @@ async function handleFullRegenerationStart(
     routeLabel: 'regenerate-all' | 'regenerate-stability-full'
 ): Promise<void> {
     try {
-        const user = (req as any).user;
-        const orgId = (req as any).orgId;
+        const user = req.user;
+        const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
@@ -783,7 +783,7 @@ async function handleFullRegenerationStart(
             fromDate: fromDate || null,
             route: routeLabel
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error iniciando regeneración', error);
         res.status(500).json({
             success: false,
@@ -816,8 +816,8 @@ router.post('/regenerate-stability-full', (req: Request, res: Response) => {
  */
 router.post('/regenerate-events', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const orgId = (req as any).orgId;
+        const user = req.user;
+        const orgId = req.orgId;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
@@ -861,7 +861,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
                         const r = await detector.detectarYGuardarEventos(s.id);
                         totalGuardados += r.guardados;
                         sesionesProcesadas++;
-                    } catch (err: any) {
+                    } catch (err) {
                         errores++;
                         logger.error(`Error regenerando eventos sesión ${s.id}: ${err?.message}`);
                     }
@@ -872,7 +872,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
                     totalGuardados,
                     errores
                 });
-            } catch (err: any) {
+            } catch (err) {
                 logger.error('❌ Error en regeneración de eventos', { orgId, error: err?.message });
             } finally {
                 releaseRegenerationLock(orgId);
@@ -883,7 +883,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
             success: true,
             message: 'Regeneración de eventos iniciada en segundo plano. Aplica filtro minSamples (episodios <3 muestras se descartan). Revisa los logs del backend.'
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error iniciando regeneración de eventos', error);
         res.status(500).json({
             success: false,
@@ -900,7 +900,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
  */
 router.post('/backup-db', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
@@ -939,7 +939,7 @@ router.post('/backup-db', async (req: Request, res: Response) => {
             success: true,
             message: 'Backup iniciado en segundo plano. El archivo se guardará en backups/'
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error iniciando backup', error);
         res.status(500).json({
             success: false,
@@ -955,8 +955,8 @@ router.post('/backup-db', async (req: Request, res: Response) => {
  */
 router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const orgId = (req as any).orgId;
+        const user = req.user;
+        const orgId = req.orgId;
         const { vehicleId } = req.body;
 
         const isAdmin = user.role === 'ADMIN';
@@ -999,7 +999,7 @@ router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
             vehicleName: result.vehicleName,
             vehicleIdentifier: result.vehicleIdentifier
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error eliminando datos del vehículo', error);
         return res.status(500).json({
             success: false,
@@ -1026,7 +1026,7 @@ router.get('/dashboard/status', IngestionController.getStatus);
  */
 router.post('/filewatcher/start', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
         const { autoProcess } = req.body;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
@@ -1048,7 +1048,7 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
             message: 'FileWatcher iniciado exitosamente',
             status: ingestionService.getFileWatcherStatus()
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error iniciando FileWatcher', error);
         res.status(500).json({
             success: false,
@@ -1063,7 +1063,7 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
  */
 router.post('/filewatcher/stop', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
@@ -1084,7 +1084,7 @@ router.post('/filewatcher/stop', async (req: Request, res: Response) => {
             message: 'FileWatcher detenido exitosamente',
             status: ingestionService.getFileWatcherStatus()
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error deteniendo FileWatcher', error);
         res.status(500).json({
             success: false,
@@ -1105,7 +1105,7 @@ router.get('/filewatcher/status', async (req: Request, res: Response) => {
             success: true,
             status
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error obteniendo estado de FileWatcher', error);
         res.status(500).json({
             success: false,
@@ -1120,7 +1120,7 @@ router.get('/filewatcher/status', async (req: Request, res: Response) => {
  */
 router.get('/daily-summary', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
 
         // ✅ Validar que orgId existe
         if (!orgId) {
@@ -1162,7 +1162,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 },
                 orderBy: { detectedAt: 'desc' }
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.warn('Error obteniendo jobs de ingestion (posiblemente tabla no existe)', error.message);
         }
 
@@ -1228,7 +1228,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                 },
                 orderBy: { createdAt: 'desc' }
             });
-        } catch (sessionError: any) {
+        } catch (sessionError) {
             logger.error('Error obteniendo sesiones (posible desincronización de schema)', {
                 error: sessionError.message,
                 code: sessionError.code,
@@ -1248,7 +1248,18 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             missingFiles: string[];
             sessionIds: string[];
             uploadedFiles: { type: string; filename: string; uploadedAt: string }[];
-            ingestionJobs: any[];
+            ingestionJobs: {
+                id: string;
+                fileName: string;
+                fileType: string;
+                status: string;
+                errorMessage: string | null;
+                detectedAt: string;
+                completedAt?: string;
+                sessionIds: string[];
+                originalSessionIdsCount: number;
+                validSessionIdsCount: number;
+            }[];
             lastActivity: string;
         }>();
 
@@ -1437,7 +1448,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
                         orderBy: { createdAt: 'desc' },
                         select: { createdAt: true }
                     });
-                } catch (sessionError: any) {
+                } catch (sessionError) {
                     logger.warn('Error buscando sesión reciente (posible desincronización de schema)', {
                         error: sessionError.message
                     });
@@ -1499,7 +1510,7 @@ router.get('/daily-summary', async (req: Request, res: Response) => {
             data: response
         });
 
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error obteniendo resumen diario de ingesta', error);
         res.status(500).json({
             success: false,

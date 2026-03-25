@@ -25,7 +25,7 @@ export const theme = createTheme({
 export const configureStyledComponents = () => {
     if (typeof window !== 'undefined') {
         // Configurar Emotion cache globalmente
-        (window as any).__EMOTION_CACHE__ = emotionCache;
+        (window as Window & { __EMOTION_CACHE__?: unknown }).__EMOTION_CACHE__ = emotionCache;
     }
 };
 

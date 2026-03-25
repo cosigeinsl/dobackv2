@@ -2,9 +2,29 @@ import React from 'react';
 import { SEVERITY_COLORS_STABILITY } from '../constants/severityColors';
 import { useGeocoding } from '../hooks/useGeocoding';
 
+interface ClusterEvent {
+    vehicleName?: string;
+    vehicleId?: string;
+}
+
+interface ClusterData {
+    lat: number;
+    lng: number;
+    location?: string;
+    frequency: number;
+    vehicleIds?: string[];
+    severity_counts?: {
+        grave?: number;
+        moderada?: number;
+        leve?: number;
+    };
+    events?: ClusterEvent[];
+    lastOccurrence?: string;
+}
+
 interface ClusterPopupProps {
-    cluster: any;
-    onShowDetails: (cluster: any) => void;
+    cluster: ClusterData;
+    onShowDetails: (cluster: ClusterData) => void;
 }
 
 const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) => {
@@ -134,7 +154,7 @@ const ClusterPopup: React.FC<ClusterPopupProps> = ({ cluster, onShowDetails }) =
                         🚒 Vehículos Involucrados
                     </div>
                     <div style={{ maxHeight: '80px', overflowY: 'auto' }}>
-                        {[...new Set(cluster.events.map((e: any) => e.vehicleName || e.vehicleId))].map((vehicleName: any, idx: number) => (
+                        {[...new Set(cluster.events.map((e: ClusterEvent) => e.vehicleName || e.vehicleId))].map((vehicleName, idx: number) => (
                             <div key={idx} style={{
                                 background: '#ffffff',
                                 borderRadius: '4px',

@@ -199,7 +199,7 @@ export const forceSpanish = (): void => {
 };
 
 // Función para obtener la traducción con mejor manejo de errores
-export const t = (key: string, options?: any): string => {
+export const t = (key: string, options?: Record<string, unknown>): string => {
     try {
         const translation = i18n.t(key, options);
         return translation as string;
@@ -219,7 +219,7 @@ export const getAvailableLanguages = (): { code: string; name: string; flag: str
 
 // Exponer funciones para debugging en consola (solo en desarrollo)
 if (typeof window !== 'undefined' && import.meta.env.DEV) {
-    (window as any).dobackDebug = {
+    (window as Window & { dobackDebug?: unknown }).dobackDebug = {
         forceSpanish,
         clearAllLanguageSettings,
         showCurrentLanguage: () => {

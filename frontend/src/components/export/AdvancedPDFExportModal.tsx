@@ -247,7 +247,7 @@ const AdvancedPDFExportModal: React.FC<AdvancedPDFExportModalProps> = ({
             await exportPDF();
             logger.info('✅ [MODAL] Exportación PDF avanzada completada');
             onClose();
-        } catch (error: any) {
+        } catch (error: unknown) {
             const errorMessage = error instanceof Error ? error.message : String(error);
             const errorStack = error instanceof Error ? error.stack : undefined;
 

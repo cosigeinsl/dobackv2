@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
     BookOpenIcon,
     ChartBarIcon,
@@ -23,7 +22,7 @@ import DiagnosticPanel from '../DiagnosticPanel';
 import OperationalKeysTab from '../operations/OperationalKeysTab';
 import DeviceMonitoringPanel from '../panel/DeviceMonitoringPanel';
 import { ProcessingTrackingDashboard } from '../processing/ProcessingTrackingDashboard';
-import { DashboardReportsTab } from '../reports/DashboardReportsTab';
+import { DashboardReportsTab } from './DashboardReportsTab';
 import { SessionsAndRoutesView } from '../sessions/SessionsAndRoutesView';
 import SpeedAnalysisTab from '../speed/SpeedAnalysisTab';
 import BlackSpotsTab from '../stability/BlackSpotsTab';
@@ -72,10 +71,10 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
         isExporting
     } = useDashboardExport({
         activeTab,
-        kpisData,
-        heatmapData,
-        speedViolations,
-        blackSpotsData,
+        kpisData: kpisData as unknown as Record<string, unknown>,
+        heatmapData: heatmapData as unknown as Record<string, unknown>,
+        speedViolations: speedViolations as unknown as Record<string, unknown>[],
+        blackSpotsData: blackSpotsData as unknown as Record<string, unknown>,
         vehicleFilterLabel,
         selectedSessionData
     });
@@ -169,8 +168,8 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 <EstadosTiemposTab
                     states={states}
                     activity={activity}
-                    stability={stability}
-                    quality={quality}
+                    stability={stability as Parameters<typeof EstadosTiemposTab>[0]['stability']}
+                    quality={quality as Parameters<typeof EstadosTiemposTab>[0]['quality']}
                     getStateDuration={getStateDuration}
                 />
                 <div className="mt-6">

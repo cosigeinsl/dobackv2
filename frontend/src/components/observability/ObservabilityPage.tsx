@@ -1,4 +1,3 @@
-// @ts-nocheck
 import BugReport from '@mui/icons-material/BugReport';
 import CheckCircle from '@mui/icons-material/CheckCircle';
 import DeleteForever from '@mui/icons-material/DeleteForever';
@@ -411,7 +410,7 @@ export const ObservabilityPage: React.FC<ObservabilityPageProps> = ({
             alert(`✅ ${result.message}\n\nEliminados:\n${Object.entries(result.deleted).map(([key, value]) => `- ${key}: ${value}`).join('\n')}`);
         } catch (error: unknown) {
             logger.error('Error borrando sesiones', { error });
-            const msg = error instanceof Error ? error.message : 'Error al borrar sesiones';
+            const msg = (error as { message?: string })?.message ?? 'Error al borrar sesiones';
             alert(`❌ Error: ${msg}`);
         } finally {
             setDeletingSessions(false);

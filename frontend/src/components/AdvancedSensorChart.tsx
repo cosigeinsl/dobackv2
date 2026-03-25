@@ -222,7 +222,7 @@ const AdvancedSensorChart: React.FC<AdvancedSensorChartProps> = ({
 
             if (timeDiff === 0) continue;
 
-            const dataPoint: any = {
+            const dataPoint: { timestamp: number; timeFormatted: string; [key: string]: unknown } = {
                 timestamp: current.timestamp,
                 timeFormatted: current.timeFormatted
             };

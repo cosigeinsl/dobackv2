@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Box from '@mui/material/Box';
 import Card from '@mui/material/Card';
 import CardContent from '@mui/material/CardContent';
@@ -6,13 +5,23 @@ import Typography from '@mui/material/Typography';
 import React from 'react';
 import { useVehicleKPI } from '../hooks/useVehicleKPI';
 
+interface VehicleKPI {
+    clave2Minutes?: number;
+    clave5Minutes?: number;
+    outOfParkMinutes?: number;
+    timeInWorkshop?: number;
+    eventsHigh?: number;
+    eventsModerate?: number;
+}
+
 interface VehicleKPIWidgetProps {
     vehicleId?: string;
     token: string;
 }
 
 export const VehicleKPIWidget: React.FC<VehicleKPIWidgetProps> = ({ vehicleId, token }) => {
-    const { kpi, loading, error } = useVehicleKPI(vehicleId || '', token);
+    const { kpi: kpiRaw, loading, error } = useVehicleKPI(vehicleId || '', token);
+    const kpi = kpiRaw as VehicleKPI | null;
 
     if (!vehicleId) {
         return (

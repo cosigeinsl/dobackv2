@@ -56,7 +56,7 @@ const EventFilterSidebar: React.FC<EventFilterSidebarProps> = ({
                 <Select
                     label={t('velocidad')}
                     value={speedFilter}
-                    onChange={(e) => onSpeedFilterChange(e.target.value as any)}
+                    onChange={(e) => onSpeedFilterChange(e.target.value as 'all' | '40' | '60' | '80' | '100' | '120' | '140')}
                 >
                     <MenuItem value="all">{t('todos')}</MenuItem>
                     <MenuItem value="40">&gt; 40 km/h</MenuItem>
@@ -73,7 +73,7 @@ const EventFilterSidebar: React.FC<EventFilterSidebarProps> = ({
                 <Select
                     label="RPM"
                     value={rpmFilter}
-                    onChange={(e) => onRpmFilterChange(e.target.value as any)}
+                    onChange={(e) => onRpmFilterChange(e.target.value as 'all' | '1500' | '2000' | '2500')}
                 >
                     <MenuItem value="all">Todas</MenuItem>
                     <MenuItem value="1500">&gt; 1500</MenuItem>

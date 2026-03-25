@@ -1,10 +1,18 @@
 import React, { useState } from 'react';
+import type { CreateParkDTO, UpdateParkDTO } from '../services/parks';
 import { createPark, updatePark } from '../services/parks';
 import { GeometryMapEditor } from './GeometryMapEditor';
 
+interface ParkInitialData {
+    id?: string;
+    name?: string;
+    identifier?: string;
+    geometry?: { type: 'Point'; coordinates: [number, number]; radius: number };
+}
+
 interface ParkFormProps {
     token: string;
-    initialData?: any;
+    initialData?: ParkInitialData;
     onSubmit: () => void;
 }
 
@@ -33,13 +41,14 @@ export const ParkForm: React.FC<ParkFormProps> = ({ token, initialData, onSubmit
                 geometry,
             };
             if (initialData?.id) {
-                await updatePark(initialData.id, data, token);
+                // Form uses geometry/identifier fields that differ from DTO (organizationId from token) — pre-existing backend mismatch
+                await updatePark(initialData.id, data as unknown as UpdateParkDTO, token);
             } else {
-                await createPark(data, token);
+                await createPark(data as unknown as CreateParkDTO, token);
             }
             onSubmit();
-        } catch (err: any) {
-            setError(err.message || 'Error al guardar parque');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al guardar parque');
         } finally {
             setLoading(false);
         }

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Assessment from '@mui/icons-material/Assessment';
 import CompareArrows from '@mui/icons-material/CompareArrows';
 import Description from '@mui/icons-material/Description';
@@ -559,7 +558,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                 );
 
                 if (aiResponse.success && aiResponse.data) {
-                    const aiData = aiResponse.data as AIAnalysisApiPayload;
+                    const aiData = aiResponse.data as unknown as AIAnalysisApiPayload;
                     setAiAnalysis({
                         summary: aiData.explanation || aiData.summary || 'Análisis no disponible',
                         insights: aiData.insights || [],
@@ -789,7 +788,7 @@ export const DailyOperativeReportTab: React.FC = () => {
                             height: 800,
                             padding: 50,
                             mapElement: mapElement as HTMLElement || null,
-                            leafletMap: leafletMap || null
+                            leafletMap: (leafletMap || null) as import('leaflet').Map | null
                         }
                     );
 
@@ -943,12 +942,12 @@ interface ExportData {
                     image: mapImage,
                     title: 'Mapa Unificado del Día',
                     description: 'Recorridos y eventos del día'
-                } : undefined,
+                } as unknown as import('../../services/enhancedPDFExportService').MapExportData : undefined,
                 exportOptions,
                 filters: {
                     vehicle: vehicleName,
                     date: dateStr
-                }
+                } as unknown as import('../../services/enhancedPDFExportService').FilterData
             };
 
             await exportEnhancedTabToPDF(exportData);

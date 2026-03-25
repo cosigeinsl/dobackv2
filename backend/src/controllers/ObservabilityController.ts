@@ -3,6 +3,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { AuthRequest } from '../types/auth';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 import { ErrorTrackingService } from '../services/ErrorTrackingService';
 import { redisService } from '../services/redisService';
 import { kpiCacheService } from '../services/KPICacheService';
@@ -1362,14 +1363,15 @@ export class ObservabilityController {
 
             const validated = this.validateObservabilitySettings(rawSettings);
 
-            const logging = (validated.logging as object) ?? {};
-            const metrics = (validated.metrics as object) ?? {};
-            const alerts = (validated.alerts as object) ?? {};
-            const retention = (validated.retention as object) ?? {};
+            const logging = (validated.logging ?? {}) as Prisma.InputJsonValue;
+            const metrics = (validated.metrics ?? {}) as Prisma.InputJsonValue;
+            const alerts = (validated.alerts ?? {}) as Prisma.InputJsonValue;
+            const retention = (validated.retention ?? {}) as Prisma.InputJsonValue;
 
             const saved = await prisma.observabilitySettings.upsert({
                 where: { organizationId: orgId },
                 create: {
+                    id: uuidv4(),
                     organizationId: orgId,
                     logging,
                     metrics,

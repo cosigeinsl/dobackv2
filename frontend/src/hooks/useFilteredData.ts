@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { KPI_ENDPOINTS, STABILITY_ENDPOINTS, TELEMETRY_ENDPOINTS } from '../config/api';
@@ -50,9 +49,9 @@ export const useFilteredData = <T = unknown>(options: UseFilteredDataOptions) =>
             const query = getApiQuery();
             const sortedQuery = Object.keys(query)
                 .sort()
-                .reduce<Record<string, FiltersApiQuery[keyof FiltersApiQuery]>>((acc, key) => {
+                .reduce<Record<string, string | string[] | undefined>>((acc, key) => {
                     const k = key as keyof FiltersApiQuery;
-                    acc[key] = query[k];
+                    acc[key] = query[k] as string | string[] | undefined;
                     return acc;
                 }, {});
             return JSON.stringify(sortedQuery);

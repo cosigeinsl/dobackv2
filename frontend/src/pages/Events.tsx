@@ -141,7 +141,7 @@ const Events = () => {
         }
     };
 
-    const submitEvent = async (eventData: any) => {
+    const submitEvent = async (eventData: Record<string, unknown>) => {
         try {
             await api.post('/events', eventData);
             setSuccess('Evento creado correctamente');

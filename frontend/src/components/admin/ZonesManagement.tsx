@@ -31,7 +31,7 @@ interface Zone {
     id: string;
     name: string;
     type: string;
-    geometry: any;
+    geometry: { type: string; coordinates: unknown; radius?: number } | null;
     organizationId: string;
     parkId?: string;
     park?: {

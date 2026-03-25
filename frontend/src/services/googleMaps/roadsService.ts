@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Roads API Service
  * 
@@ -81,7 +80,7 @@ class GoogleRoadsService extends GoogleMapsServiceBase {
                 return [];
             }
             
-            return response.snappedPoints.map((point: Record<string, unknown>) => ({
+            return response.snappedPoints.map((point: { location: { latitude: number; longitude: number }; originalIndex?: number; placeId: string }) => ({
                 location: {
                     lat: point.location.latitude,
                     lng: point.location.longitude,

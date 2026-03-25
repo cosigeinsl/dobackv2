@@ -1,7 +1,7 @@
-// @ts-nocheck
 import { useState } from 'react';
 import { toast } from 'react-hot-toast';
 import { ReportsAPI } from '../api/reports';
+import { ReportGenerationOptions } from '../types/reports';
 
 interface UseReportExportOptions {
     onSuccess?: (result: unknown) => void;
@@ -12,14 +12,14 @@ export const useReportExport = (options?: UseReportExportOptions) => {
     const [isExporting, setIsExporting] = useState(false);
     const [exportProgress, setExportProgress] = useState(0);
 
-    const exportStabilityReport = async (config: Record<string, unknown>) => {
+    const exportStabilityReport = async (config: Partial<ReportGenerationOptions>) => {
         setIsExporting(true);
         setExportProgress(0);
 
         try {
             toast.loading('Generando reporte de estabilidad...', { id: 'stability-report' });
 
-            const result = await ReportsAPI.generateReport('stability', config, { from: '', to: '' });
+            const result = await ReportsAPI.generateReport('stability', config as ReportGenerationOptions, { from: '', to: '' });
 
             toast.dismiss('stability-report');
             toast.success('Reporte de estabilidad generado correctamente');
@@ -38,14 +38,14 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportTelemetryReport = async (config: Record<string, unknown>) => {
+    const exportTelemetryReport = async (config: Partial<ReportGenerationOptions>) => {
         setIsExporting(true);
         setExportProgress(0);
 
         try {
             toast.loading('Generando reporte de telemetría...', { id: 'telemetry-report' });
 
-            const result = await ReportsAPI.generateReport('telemetry', config, { from: '', to: '' });
+            const result = await ReportsAPI.generateReport('telemetry', config as ReportGenerationOptions, { from: '', to: '' });
 
             toast.dismiss('telemetry-report');
             toast.success('Reporte de telemetría generado correctamente');
@@ -64,14 +64,14 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportKpiReport = async (config: Record<string, unknown>) => {
+    const exportKpiReport = async (config: Partial<ReportGenerationOptions>) => {
         setIsExporting(true);
         setExportProgress(0);
 
         try {
             toast.loading('Generando reporte de KPIs...', { id: 'kpi-report' });
 
-            const result = await ReportsAPI.generateReport('panel', config, { from: '', to: '' });
+            const result = await ReportsAPI.generateReport('panel', config as ReportGenerationOptions, { from: '', to: '' });
 
             toast.dismiss('kpi-report');
             toast.success('Reporte de KPIs generado correctamente');
@@ -90,14 +90,14 @@ export const useReportExport = (options?: UseReportExportOptions) => {
         }
     };
 
-    const exportComparisonReport = async (sessionId1: string, sessionId2: string, config?: Record<string, unknown>) => {
+    const exportComparisonReport = async (sessionId1: string, sessionId2: string, config?: Partial<ReportGenerationOptions>) => {
         setIsExporting(true);
         setExportProgress(0);
 
         try {
             toast.loading('Generando reporte de comparación...', { id: 'comparison-report' });
 
-            const result = await ReportsAPI.generateReport('comparative', config || {}, { from: '', to: '' });
+            const result = await ReportsAPI.generateReport('comparative', (config || {}) as ReportGenerationOptions, { from: '', to: '' });
 
             toast.dismiss('comparison-report');
             toast.success('Reporte de comparación generado correctamente');

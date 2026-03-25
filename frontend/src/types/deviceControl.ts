@@ -89,4 +89,10 @@ export interface SpeedViolation {
     durationSeconds?: number;
     /** Distancia del episodio en km */
     distanceKm?: number;
+    /** Número total de puntos GPS de la violación (datos agregados) */
+    totalViolations?: number;
+    /** Exceso máximo de velocidad sobre el límite (km/h) */
+    excess?: number;
+    /** Exceso promedio de velocidad (km/h) */
+    avgExcess?: number;
 }

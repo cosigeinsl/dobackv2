@@ -1,10 +1,21 @@
 import React, { useState } from 'react';
+import type { CreateVehicleDTO, UpdateVehicleDTO } from '../services/vehicles';
 import { createVehicle, updateVehicle } from '../services/vehicles';
+
+interface VehicleInitialData {
+    id?: string;
+    name?: string;
+    identifier?: string;
+    licensePlate?: string;
+    model?: string;
+    type?: string;
+    status?: string;
+}
 
 interface VehicleFormProps {
     token: string;
     parkId?: string;
-    initialData?: any;
+    initialData?: VehicleInitialData;
     onSubmit: () => void;
 }
 
@@ -23,23 +34,24 @@ export const VehicleForm: React.FC<VehicleFormProps> = ({ token, parkId, initial
         setLoading(true);
         setError(null);
         try {
-            const data: any = {
+            const data = {
                 name,
                 identifier,
                 licensePlate,
                 model,
                 type,
                 status,
+                ...(parkId ? { parkId } : {}),
             };
-            if (parkId) data.parkId = parkId;
             if (initialData?.id) {
-                await updateVehicle(initialData.id, data, token);
+                // Form fields differ from DTO (licensePlate vs plate, extra identifier) — pre-existing backend mismatch
+                await updateVehicle(initialData.id, data as unknown as UpdateVehicleDTO, token);
             } else {
-                await createVehicle(data, token);
+                await createVehicle(data as unknown as CreateVehicleDTO, token);
             }
             onSubmit();
-        } catch (err: any) {
-            setError(err.message || 'Error al guardar vehículo');
+        } catch (err: unknown) {
+            setError(err instanceof Error ? err.message : 'Error al guardar vehículo');
         } finally {
             setLoading(false);
         }

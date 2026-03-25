@@ -7,7 +7,7 @@
  * @date 2025-01-15
  */
 
-import { ProcessingFileType } from '@prisma/client';
+import { ProcessingFileType, Vehicle } from '@prisma/client';
 import * as crypto from 'crypto';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -21,6 +21,7 @@ import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { IngestionHistoryService } from './IngestionHistoryService';
 import { parseGPSRobust } from './parsers/RobustGPSParser';
 import { UnifiedFileProcessorV2 } from './upload/UnifiedFileProcessorV2';
+import { SessionDetail } from './upload/types/ProcessingResult';
 
 interface ParsedFileName {
     type: ProcessingFileType;
@@ -109,7 +110,7 @@ export class IngestionService {
             // Intentar conectar si no está conectado
             try {
                 await prisma.$connect();
-            } catch (connectError: any) {
+            } catch (connectError) {
                 // Si ya está conectado, ignorar el error
                 if (!connectError.message?.includes('already connected')) {
                     logger.warn('⚠️ Prisma no estaba conectado, intentando reconectar...');
@@ -157,7 +158,7 @@ export class IngestionService {
                     // ✅ Eliminar log individual - se mostrará resumen al final
 
                     await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
-                } catch (error: any) {
+                } catch (error) {
                     logger.error(`Error escaneando organización ${org.id}`, error);
                     result.errors.push(`Error en organización ${org.id}: ${error.message}`);
                 }
@@ -172,7 +173,7 @@ export class IngestionService {
                 });
             }
             return result;
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en scanAndEnqueue', error);
             result.errors.push(`Error general: ${error.message}`);
             return result;
@@ -241,7 +242,7 @@ export class IngestionService {
                     });
 
                     await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
-                } catch (error: any) {
+                } catch (error) {
                     logger.error(`Error en forceRescan para organización ${org.id}`, error);
                     result.errors.push(`Error en organización ${org.id}: ${error.message}`);
                 }
@@ -249,7 +250,7 @@ export class IngestionService {
 
             logger.info('Force rescan completado', result);
             return result;
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en forceRescan', error);
             result.errors.push(`Error general: ${error.message}`);
             return result;
@@ -323,7 +324,7 @@ export class IngestionService {
             });
             logger.info('Parque por defecto creado para ingesta', { organizationId, parkId: park.id, name: parkName });
             return park;
-        } catch (e: any) {
+        } catch (e) {
             logger.warn('No se pudo crear parque por defecto', { organizationId, error: e?.message });
             return null;
         }
@@ -371,7 +372,7 @@ export class IngestionService {
                 data: createData,
                 select: { id: true, name: true }
             });
-        } catch (e: any) {
+        } catch (e) {
             if (e?.code === 'P2002' && e?.meta?.target?.includes?.('identifier')) {
                 vehicle = await prisma.vehicle.create({
                     data: {
@@ -464,7 +465,7 @@ export class IngestionService {
                         });
                         result.jobsCreated++;
                     }
-                } catch (error: any) {
+                } catch (error) {
                     result.errors.push(`Error en ${path.basename(filePath)}: ${error?.message || 'Error desconocido'}`);
                 }
             }
@@ -628,7 +629,7 @@ export class IngestionService {
                         vehicleId: vehicle.id,
                         fileType: parsed.type
                     });
-                } catch (error: any) {
+                } catch (error) {
                     // ✅ Mejorar el manejo de errores para identificar problemas con prisma
                     const errorMessage = error?.message || 'Error desconocido';
                     const isPrismaError = errorMessage.includes('findUnique') || errorMessage.includes('prisma') || errorMessage.includes('undefined');
@@ -673,7 +674,7 @@ export class IngestionService {
 
         // ✅ NUEVO: Acumulador de logs detallados para el archivo
         const detailedLogs: string[] = [];
-        const addLog = (message: string, data?: any) => {
+        const addLog = (message: string, data?: unknown) => {
             const timestamp = new Date().toISOString();
             if (data) {
                 detailedLogs.push(`[${timestamp}] ${message} ${JSON.stringify(data, null, 2)}`);
@@ -811,7 +812,7 @@ export class IngestionService {
             // Objeto colector para evitar condiciones de carrera en procesamiento paralelo
             type GroupCollector = {
                 result: ProcessResult;
-                addLog: (msg: string, data?: any) => void;
+                addLog: (msg: string, data?: unknown) => void;
                 logs: string[];
                 vehicleSummaryMap: Map<string, VehicleProcessingSummary>;
                 completed: number;
@@ -822,7 +823,7 @@ export class IngestionService {
                 return {
                     result: { jobsProcessed: 0, jobsCompleted: 0, jobsFailed: 0, sessionIds: [], errors: [] },
                     logs,
-                    addLog: (msg: string, data?: any) => {
+                    addLog: (msg: string, data?: unknown) => {
                         const timestamp = new Date().toISOString();
                         logs.push(data ? `[${timestamp}] ${msg} ${JSON.stringify(data, null, 2)}` : `[${timestamp}] ${msg}`);
                     },
@@ -835,7 +836,7 @@ export class IngestionService {
             const mainCollector = createCollector();
             mainCollector.result = result;
             mainCollector.addLog = addLog;
-            (mainCollector as any).logs = detailedLogs;
+            mainCollector.logs = detailedLogs;
             mainCollector.vehicleSummaryMap = vehicleSummaryMap;
 
             const processGroup = async (
@@ -884,7 +885,7 @@ export class IngestionService {
                                 }
                             });
                             logger.debug(`Marcados ${canJobs.length} jobs CAN como COMPLETED (ignorados)`);
-                        } catch (err: any) {
+                        } catch (err) {
                             logger.debug(`Error actualizando jobs CAN: ${err?.message || 'Error desconocido'}`);
                         }
                     }
@@ -1357,7 +1358,7 @@ export class IngestionService {
                                 'COMPLETED'
                             );
                             return;
-                        } catch (err: any) {
+                        } catch (err) {
                             logger.error('UploadPostProcessor failed on training session', {
                                 sessionId: existingTrainingSession!.id,
                                 err: err?.message
@@ -1553,7 +1554,7 @@ export class IngestionService {
                                 'COMPLETED'
                             );
                             return;
-                        } catch (err: any) {
+                        } catch (err) {
                             logger.error('UploadPostProcessor failed on UNASSIGNED training session', {
                                 sessionId: unassignedSession.id,
                                 err: err?.message
@@ -1677,10 +1678,10 @@ export class IngestionService {
                         const rejectedDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'RECHAZADA_FILTRO_AUTOMATICO') || [];
 
                         // ✅ MEJORA: Si hay sesiones rechazadas pero no están en problemas, buscar en sessionDetails
-                        let rejectedSessionsFromDetails: any[] = [];
+                        let rejectedSessionsFromDetails: SessionDetail[] = [];
                         if (rejectedDetails.length === 0 && processingResult.sessionDetails) {
                             // Buscar sesiones con estado "OMITIDA" o que no tengan sessionId
-                            rejectedSessionsFromDetails = processingResult.sessionDetails.filter((s: any) =>
+                            rejectedSessionsFromDetails = processingResult.sessionDetails.filter((s) =>
                                 s.status === 'OMITIDA' || !s.sessionId || s.reason?.includes('Filtro automático')
                             );
                         }
@@ -1694,7 +1695,7 @@ export class IngestionService {
                             detalles: rejectedDetails.length > 0 ? rejectedDetails.map((s) => {
                                 const d = s as ProblemDetail;
                                 return { sesion: d.archivo || d.descripcion || 'Sesión desconocida', razon: d.error || d.descripcion || 'Razón no especificada', tipo: d.tipo };
-                            }) : rejectedSessionsFromDetails.map((s: any) => ({
+                            }) : rejectedSessionsFromDetails.map((s) => ({
                                 sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
                                 razon: s.reason || 'Filtro automático aplicado',
                                 tipo: 'RECHAZADA_FILTRO_AUTOMATICO',
@@ -1723,9 +1724,9 @@ export class IngestionService {
                     const invalidDetails = processingResult.problemas?.filter((p) => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
 
                     // ✅ MEJORA: También buscar sesiones omitidas en sessionDetails
-                    let invalidSessionsFromDetails: any[] = [];
+                    let invalidSessionsFromDetails: SessionDetail[] = [];
                     if (processingResult.sessionDetails) {
-                        invalidSessionsFromDetails = processingResult.sessionDetails.filter((s: any) =>
+                        invalidSessionsFromDetails = processingResult.sessionDetails.filter((s) =>
                             s.status === 'OMITIDA' && s.reason && !s.reason.includes('Filtro automático')
                         );
                     }
@@ -1739,7 +1740,7 @@ export class IngestionService {
                             detalles: invalidDetails.length > 0 ? invalidDetails.map((s) => {
                                 const d = s as ProblemDetail;
                                 return { sesion: d.archivo || d.descripcion || 'Sesión desconocida', razon: d.error || d.descripcion || 'Razón no especificada', tipo: d.tipo };
-                            }) : invalidSessionsFromDetails.map((s: any) => ({
+                            }) : invalidSessionsFromDetails.map((s) => ({
                                 sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
                                 razon: s.reason || 'Sesión inválida',
                                 tipo: 'INVALIDA_ESTRUCTURA',
@@ -1903,7 +1904,7 @@ export class IngestionService {
                             let postProcessResult: Awaited<ReturnType<typeof UploadPostProcessor.process>>;
                             try {
                                 postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
-                            } catch (firstError: any) {
+                            } catch (firstError) {
                                 logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`, { error: firstError?.message });
                                 collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Post-proceso falló, reintentando una vez...`);
                                 postProcessResult = await UploadPostProcessor.process(processingResult.sessionIds);
@@ -1920,7 +1921,7 @@ export class IngestionService {
                                 if (violResult.errors.length > 0) {
                                     logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Errores en violaciones avanzadas:`, violResult.errors);
                                 }
-                            } catch (violError: any) {
+                            } catch (violError) {
                                 logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Error en violaciones motor avanzado (no bloqueante):`, violError?.message);
                                 collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] Violaciones avanzadas omitidas: ${violError?.message}`);
                             }
@@ -1933,7 +1934,7 @@ export class IngestionService {
                                 await kpiService.calculateAndStoreDailyKPIs(vehicle.id, sessionDate, firstJob.organizationId);
                                 logger.info(`✅ [${vehicleId}] [${dateFormatted}] KPIs avanzados recalculados`);
                                 collector.addLog(`✅ [${vehicleId}] [${dateFormatted}] KPIs avanzados recalculados`);
-                            } catch (kpiError: any) {
+                            } catch (kpiError) {
                                 logger.warn(`⚠️ [${vehicleId}] [${dateFormatted}] Error recalculando KPIs (no bloqueante):`, kpiError?.message);
                                 collector.addLog(`⚠️ [${vehicleId}] [${dateFormatted}] KPIs omitidos: ${kpiError?.message}`);
                             }
@@ -1996,7 +1997,7 @@ export class IngestionService {
                                             `;
                                             segmentsCount = Number(result[0]?.count || 0);
                                         }
-                                    } catch (segError: any) {
+                                    } catch (segError) {
                                         logger.debug(`Error obteniendo conteo de segmentos para sesión ${sessionId}:`, segError?.message);
                                         segmentsCount = 0;
                                     }
@@ -2011,7 +2012,7 @@ export class IngestionService {
                                         eventos_estabilidad: eventCounts,
                                         segmentos_operacionales: segmentsCount
                                     });
-                                } catch (detailError: any) {
+                                } catch (detailError) {
                                     logger.warn(`⚠️ Error obteniendo detalles de sesión ${sessionId}:`, detailError);
                                     collector.addLog(`  ⚠️ Error obteniendo detalles de sesión ${sessionId}: ${detailError.message}`);
                                 }
@@ -2031,7 +2032,7 @@ export class IngestionService {
                                 duration: postProcessResult.duration,
                                 sessionDetails
                             });
-                        } catch (postProcessError: any) {
+                        } catch (postProcessError) {
                             logger.error(`❌ [${vehicleId}] [${dateFormatted}] Error en post-procesamiento:`, {
                                 error: postProcessError.message,
                                 stack: postProcessError.stack,
@@ -2060,7 +2061,7 @@ export class IngestionService {
                     const invalidSessionsDetails = processingResult.problemas?.filter(p => (p as ProblemDetail).tipo === 'INVALIDA_ESTRUCTURA') || [];
 
                     // ✅ NUEVO: Capturar sesiones omitidas desde sessionDetails
-                    const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s: any) =>
+                    const omittedSessionsFromDetails = processingResult.sessionDetails?.filter((s) =>
                         s.status === 'OMITIDA' || (!s.sessionId && s.reason?.includes('ya existe'))
                     ) || [];
 
@@ -2083,10 +2084,10 @@ export class IngestionService {
                         collector.addLog(`  ⏭️ Sesiones omitidas (duplicados): ${totalOmitted}`, {
                             total_omitidas: totalOmitted,
                             contador_sistema: sessionsOmitted,
-                            detalles: omittedSessionsFromDetails.map((s: any) => ({
+                            detalles: omittedSessionsFromDetails.map((s) => ({
                                 sesion: `Sesión ${s.sessionNumber || 'desconocida'}`,
                                 razon: s.reason || 'Sesión ya existe',
-                                sessionId_existente: s.existingSessionId || 'N/A'
+                                sessionId_existente: s.sessionId || 'N/A'
                             }))
                         });
                     }
@@ -2143,7 +2144,7 @@ export class IngestionService {
                         sessionsOmitted,  // ✅ NUEVO
                         sessionIds: processingResult.sessionIds
                     });
-                } catch (error: any) {
+                } catch (error) {
                     // ✅ Usar jobsToProcess si está definido, sino usar jobsWithParsed original
                     const jobsForError = jobsToProcess.length > 0 ? jobsToProcess : jobsWithParsed.map(item => item.job);
 
@@ -2546,7 +2547,7 @@ export class IngestionService {
                                         `;
                                         segmentsCount = Number(result[0]?.count || 0);
                                     }
-                                } catch (segError: any) {
+                                } catch (segError) {
                                     logger.debug(`Error obteniendo conteo de segmentos para sesión ${sessionId}:`, segError?.message);
                                     segmentsCount = 0;
                                 }
@@ -2554,7 +2555,7 @@ export class IngestionService {
                                 logLines.push(`       📊 Sesión ${sessionId.substring(0, 8)}...:`);
                                 logLines.push(`          - Eventos de estabilidad: ${eventCounts.total} (GRAVE: ${eventCounts.grave}, MODERADA: ${eventCounts.moderada}, LEVE: ${eventCounts.leve})`);
                                 logLines.push(`          - Segmentos operacionales: ${segmentsCount}`);
-                            } catch (detailError: any) {
+                            } catch (detailError) {
                                 logLines.push(`       ⚠️ Error obteniendo detalles de sesión ${sessionId.substring(0, 8)}...: ${detailError.message}`);
                             }
                         }
@@ -2776,7 +2777,7 @@ export class IngestionService {
                         logger.info(`  Promedio por sesión: ${(eventsSummary.total / totalSesiones).toFixed(1)}`);
                         logger.info('');
                     }
-                } catch (eventsError: any) {
+                } catch (eventsError) {
                     logger.warn(`⚠️ Error obteniendo resumen de eventos: ${eventsError.message}`);
                 }
             }
@@ -2818,7 +2819,7 @@ export class IngestionService {
 
             logger.info('Procesamiento completado', result);
             return result;
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en processPendingJobs', error);
             result.errors.push(`Error general: ${error.message}`);
             return result;
@@ -2844,7 +2845,7 @@ export class IngestionService {
             }
 
             return { valid: true, size: stats.size };
-        } catch (error: any) {
+        } catch (error) {
             return { valid: false, error: error.message };
         }
     }
@@ -2936,7 +2937,7 @@ export class IngestionService {
     /**
      * Obtiene o crea un vehículo
      */
-    async getOrCreateVehicle(identifier: string, organizationId: string): Promise<any> {
+    async getOrCreateVehicle(identifier: string, organizationId: string): Promise<Vehicle | null> {
         // Corregir si se invocó con argumentos invertidos (organizationId, identifier)
         const a = (identifier ?? '').trim();
         const b = (organizationId ?? '').trim();
@@ -2993,7 +2994,7 @@ export class IngestionService {
                     identifier: idUpper
                 }
             });
-        } catch (e: any) {
+        } catch (e) {
             if (e?.code === 'P2002' && e?.meta?.target?.includes('identifier')) {
                 const existing = await prisma.vehicle.findFirst({
                     where: { identifier: idUpper }
@@ -3065,7 +3066,7 @@ export class IngestionService {
                     }
                 }
             }
-        } catch (error: any) {
+        } catch (error) {
             logger.warn(`Error leyendo directorio ${dir}`, error);
         }
 
@@ -3280,7 +3281,7 @@ export class IngestionService {
                     } else {
                         logger.debug(`⏳ Grupo ${groupKey} no tiene suficientes archivos COMPLETED (${completedInSameGroup.length}/2). Manteniendo PENDING.`);
                     }
-                } catch (error: any) {
+                } catch (error) {
                     const errorMsg = `Error procesando grupo ${groupKey}: ${error.message}`;
                     logger.error(errorMsg, error);
                     result.errors.push(errorMsg);
@@ -3293,7 +3294,7 @@ export class IngestionService {
             });
 
             return result;
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en fixPendingFilesInCompletedGroups', error);
             result.errors.push(`Error general: ${error.message}`);
             return result;
@@ -3326,13 +3327,13 @@ export class IngestionService {
 
                         // Procesar jobs pendientes (sin límite)
                         await this.processPendingJobs();
-                    } catch (error: any) {
+                    } catch (error) {
                         logger.error('Error procesando archivo detectado automáticamente', error);
                     }
                 }
             });
 
-            this.fileWatcher.on('fileError', (error: any) => {
+            this.fileWatcher.on('fileError', (error: unknown) => {
                 logger.error('Error en FileWatcher', error);
             });
 
@@ -3345,7 +3346,7 @@ export class IngestionService {
                 dataFolder: this.dataFolder,
                 autoProcess: this.autoProcessEnabled
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error iniciando FileWatcher', error);
             throw error;
         }
@@ -3367,7 +3368,7 @@ export class IngestionService {
             this.autoProcessEnabled = false;
 
             logger.info('✅ FileWatcher detenido');
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error deteniendo FileWatcher', error);
             throw error;
         }
