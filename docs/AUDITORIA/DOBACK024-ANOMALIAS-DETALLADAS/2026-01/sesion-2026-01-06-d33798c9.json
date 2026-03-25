@@ -1,0 +1,2310 @@
+{
+  "meta": {
+    "vehiculo": "11.11",
+    "dispositivo": "DOBACK024",
+    "organizacion": "CMadrid",
+    "session_id": "d33798c9-94a4-4393-9a02-48a847b35395",
+    "inicio_madrid": "2026-01-06 17:58:51",
+    "fin_madrid": "2026-01-06 18:25:26",
+    "total_mediciones": 2149,
+    "anomaly_flags": "stddev_SI_alto",
+    "resumen_sensor": {
+      "roll_gt_1k": 146,
+      "roll_gt_10k": 0,
+      "max_abs_roll": 7139.46,
+      "stddev_si": 0.128326,
+      "avg_si": 0.8615,
+      "min_si": 0.31,
+      "si_critical_lt020": 0
+    },
+    "eventos": {
+      "grave": 0,
+      "moderada": 1,
+      "leve": 2
+    }
+  },
+  "leyenda": {
+    "minuto": "Timestamp truncado al minuto (Europe/Madrid)",
+    "meds": "Mediciones en ese minuto",
+    "roll": "Ángulo inclinación lateral (°) — valores >1000° son físicamente imposibles",
+    "pitch": "Ángulo inclinación frontal (°)",
+    "yaw": "Ángulo de guiñada (°)",
+    "si": "Índice de estabilidad (0=máximo riesgo, 1=estable). >0.50 = normal",
+    "sif": "SI frontal",
+    "accmag": "Magnitud de aceleración resultante",
+    "aceleracion": "ax/ay/az en m/s²: lateral, longitudinal, vertical",
+    "velocidad_angular_deg_s": "gx/gy/gz en °/s (giroscopio)",
+    "flags_activos": "Conteo de muestras donde el flag era TRUE en ese minuto",
+    "confidence": "Confianza del detector (0-1)"
+  },
+  "agregados_por_minuto": [
+    {
+      "minuto": "2026-01-06 16:58:00",
+      "meds": 10,
+      "roll": {
+        "min": -1.99,
+        "avg": -1.38,
+        "max": -0.66,
+        "stddev": 0.46,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": 8.16,
+        "avg": 8.871,
+        "max": 9.34
+      },
+      "yaw": {
+        "min": -171.42,
+        "avg": -171.06,
+        "max": -170.59
+      },
+      "si": {
+        "min": 0.89,
+        "avg": 0.903,
+        "max": 0.92,
+        "stddev": 0.0119,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2972,
+        "avg": 0.3821,
+        "max": 0.464
+      },
+      "accmag": {
+        "min": 10.2583,
+        "avg": 10.5723,
+        "max": 10.9687
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.6954,
+          "avg": -0.5619,
+          "max": -0.4587
+        },
+        "ay": {
+          "min": 2.0301,
+          "avg": 2.2487,
+          "max": 2.4815
+        },
+        "az": {
+          "min": 9.9418,
+          "avg": 10.3128,
+          "max": 10.7567
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -7249.55,
+          "avg": -225.927,
+          "max": 3954.82
+        },
+        "gy": {
+          "min": -7416.15,
+          "avg": -924.524,
+          "max": 5275.73
+        },
+        "gz": {
+          "min": -3271.54,
+          "avg": -120.663,
+          "max": 2687.21
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 16:59:00",
+      "meds": 70,
+      "roll": {
+        "min": -2.58,
+        "avg": -0.13,
+        "max": 1.4,
+        "stddev": 1.04,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": 4.11,
+        "avg": 6.977,
+        "max": 9.8
+      },
+      "yaw": {
+        "min": -208.55,
+        "avg": -188.256,
+        "max": -171.61
+      },
+      "si": {
+        "min": 0.55,
+        "avg": 0.7241,
+        "max": 1,
+        "stddev": 0.1079,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2054,
+        "avg": 0.5958,
+        "max": 0.979
+      },
+      "accmag": {
+        "min": 9.3844,
+        "avg": 10.371,
+        "max": 11.4543
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.6376,
+          "avg": -1.5766,
+          "max": 0.2367
+        },
+        "ay": {
+          "min": -0.8674,
+          "avg": 1.1377,
+          "max": 2.8987
+        },
+        "az": {
+          "min": 9.1988,
+          "avg": 10.0975,
+          "max": 11.2752
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -13580.17,
+          "avg": -273.175,
+          "max": 8867.95
+        },
+        "gy": {
+          "min": -13335.53,
+          "avg": -3387.8993,
+          "max": 7485.1
+        },
+        "gz": {
+          "min": -12117.79,
+          "avg": -4047.85,
+          "max": 8799.09
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:00:00",
+      "meds": 570,
+      "roll": {
+        "min": -14.03,
+        "avg": 3.05,
+        "max": 14.47,
+        "stddev": 6.61,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -3.41,
+        "avg": 0.719,
+        "max": 5.79
+      },
+      "yaw": {
+        "min": -239.52,
+        "avg": -194.327,
+        "max": -172.19
+      },
+      "si": {
+        "min": 0.48,
+        "avg": 0.8305,
+        "max": 1,
+        "stddev": 0.1444,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 5
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.807,
+        "max": 0.9983
+      },
+      "accmag": {
+        "min": 8.723,
+        "avg": 10.2395,
+        "max": 11.5382
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -3.0781,
+          "avg": -0.7836,
+          "max": 2.0996
+        },
+        "ay": {
+          "min": -1.6995,
+          "avg": -0.225,
+          "max": 3.6624
+        },
+        "az": {
+          "min": 8.2984,
+          "avg": 10.1206,
+          "max": 11.4802
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -16953.3,
+          "avg": -181.2,
+          "max": 15496.08
+        },
+        "gy": {
+          "min": -28608.65,
+          "avg": 161.3654,
+          "max": 20719.47
+        },
+        "gz": {
+          "min": -12572.79,
+          "avg": -214.7328,
+          "max": 18380.34
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:01:00",
+      "meds": 600,
+      "roll": {
+        "min": -13.88,
+        "avg": -1.47,
+        "max": 6.51,
+        "stddev": 5.61,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -4.48,
+        "avg": -1.606,
+        "max": 0.91
+      },
+      "yaw": {
+        "min": -232.07,
+        "avg": -181.085,
+        "max": -157.69
+      },
+      "si": {
+        "min": 0.46,
+        "avg": 0.8545,
+        "max": 1,
+        "stddev": 0.1158,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 1
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.7769,
+        "max": 0.9989
+      },
+      "accmag": {
+        "min": 9.0661,
+        "avg": 10.2001,
+        "max": 11.8474
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.0825,
+          "avg": -0.1848,
+          "max": 2.9231
+        },
+        "ay": {
+          "min": -1.3786,
+          "avg": 0.1231,
+          "max": 4.6189
+        },
+        "az": {
+          "min": 8.8426,
+          "avg": 10.074,
+          "max": 11.6632
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -6650.17,
+          "avg": -157.3177,
+          "max": 7901.08
+        },
+        "gy": {
+          "min": -12561.15,
+          "avg": 862.0576,
+          "max": 14695.1
+        },
+        "gz": {
+          "min": -6500.29,
+          "avg": 503.9198,
+          "max": 10194.71
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:02:00",
+      "meds": 500,
+      "roll": {
+        "min": -5.45,
+        "avg": 9.08,
+        "max": 15.99,
+        "stddev": 5.03,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -6.3,
+        "avg": -0.354,
+        "max": 5.26
+      },
+      "yaw": {
+        "min": -185.68,
+        "avg": -147.432,
+        "max": -111.69
+      },
+      "si": {
+        "min": 0.31,
+        "avg": 0.9018,
+        "max": 1,
+        "stddev": 0.1425,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 25
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.7268,
+        "max": 1
+      },
+      "accmag": {
+        "min": 9.2145,
+        "avg": 10.2259,
+        "max": 11.2466
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -4.0101,
+          "avg": -0.1353,
+          "max": 3.1232
+        },
+        "ay": {
+          "min": -1.5665,
+          "avg": -0.0712,
+          "max": 5.8767
+        },
+        "az": {
+          "min": 8.4119,
+          "avg": 10.0893,
+          "max": 10.991
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -9349.55,
+          "avg": 192.2285,
+          "max": 12927.95
+        },
+        "gy": {
+          "min": -19359.9,
+          "avg": -483.9535,
+          "max": 14428.22
+        },
+        "gz": {
+          "min": -25553.41,
+          "avg": 416.5699,
+          "max": 8549.71
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:03:00",
+      "meds": 20,
+      "roll": {
+        "min": -24.05,
+        "avg": 19.01,
+        "max": 44.11,
+        "stddev": 18.24,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -15.11,
+        "avg": 2.153,
+        "max": 20.27
+      },
+      "yaw": {
+        "min": -215.62,
+        "avg": -175.576,
+        "max": -138.05
+      },
+      "si": {
+        "min": 0.73,
+        "avg": 0.887,
+        "max": 1,
+        "stddev": 0.0633,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2136,
+        "avg": 0.8162,
+        "max": 0.9757
+      },
+      "accmag": {
+        "min": 9.5409,
+        "avg": 10.1622,
+        "max": 11.0389
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.5421,
+          "avg": -0.5065,
+          "max": 1.3164
+        },
+        "ay": {
+          "min": -1.0931,
+          "avg": -0.0546,
+          "max": 2.8206
+        },
+        "az": {
+          "min": 9.538,
+          "avg": 10.0962,
+          "max": 10.9495
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1640.8,
+          "avg": 197.575,
+          "max": 3657.32
+        },
+        "gy": {
+          "min": -9314.9,
+          "avg": -919.275,
+          "max": 8381.97
+        },
+        "gz": {
+          "min": -4619.04,
+          "avg": 1758.8365,
+          "max": 14998.46
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:04:00",
+      "meds": 20,
+      "roll": {
+        "min": 28.47,
+        "avg": 36.78,
+        "max": 43.9,
+        "stddev": 3.61,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": 5.08,
+        "avg": 8.478,
+        "max": 12.88
+      },
+      "yaw": {
+        "min": -142.76,
+        "avg": -140.903,
+        "max": -138.94
+      },
+      "si": {
+        "min": 0.87,
+        "avg": 0.8985,
+        "max": 1,
+        "stddev": 0.0498,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2902,
+        "avg": 0.6857,
+        "max": 0.9128
+      },
+      "accmag": {
+        "min": 10.0805,
+        "avg": 10.1482,
+        "max": 10.299
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.7552,
+          "avg": -0.5294,
+          "max": 0.1976
+        },
+        "ay": {
+          "min": -0.8613,
+          "avg": 0.055,
+          "max": 2.5181
+        },
+        "az": {
+          "min": 9.8112,
+          "avg": 10.0416,
+          "max": 10.1345
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1807.05,
+          "avg": -310.142,
+          "max": 839.83
+        },
+        "gy": {
+          "min": -1098.65,
+          "avg": 530.5975,
+          "max": 9978.85
+        },
+        "gz": {
+          "min": -2239.04,
+          "avg": -213.4125,
+          "max": 1295.96
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:05:00",
+      "meds": 20,
+      "roll": {
+        "min": -18.85,
+        "avg": 19.66,
+        "max": 32.26,
+        "stddev": 14.02,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -10.42,
+        "avg": 1.847,
+        "max": 9.14
+      },
+      "yaw": {
+        "min": -220.87,
+        "avg": -162.543,
+        "max": -142.49
+      },
+      "si": {
+        "min": 0.81,
+        "avg": 0.8935,
+        "max": 0.94,
+        "stddev": 0.0261,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.1814,
+        "avg": 0.8033,
+        "max": 0.9997
+      },
+      "accmag": {
+        "min": 9.8217,
+        "avg": 10.1118,
+        "max": 10.3212
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0626,
+          "avg": -0.4665,
+          "max": 0.5063
+        },
+        "ay": {
+          "min": -1.3579,
+          "avg": 0.2646,
+          "max": 2.8267
+        },
+        "az": {
+          "min": 9.5868,
+          "avg": 10.0242,
+          "max": 10.2297
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -988.92,
+          "avg": -258.297,
+          "max": 809.2
+        },
+        "gy": {
+          "min": -3544.27,
+          "avg": -651.7455,
+          "max": 4295.73
+        },
+        "gz": {
+          "min": -11172.79,
+          "avg": -1403.1935,
+          "max": 2779.09
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:06:00",
+      "meds": 10,
+      "roll": {
+        "min": -30.08,
+        "avg": -12.39,
+        "max": 3.38,
+        "stddev": 10.28,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -51.37,
+        "avg": -34.066,
+        "max": 0.94
+      },
+      "yaw": {
+        "min": -211.06,
+        "avg": -144.075,
+        "max": -113.69
+      },
+      "si": {
+        "min": 0.63,
+        "avg": 0.833,
+        "max": 0.91,
+        "stddev": 0.1057,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.5969,
+        "avg": 0.8605,
+        "max": 0.9959
+      },
+      "accmag": {
+        "min": 9.8037,
+        "avg": 10.1987,
+        "max": 10.4808
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.0899,
+          "avg": -0.58,
+          "max": 1.8764
+        },
+        "ay": {
+          "min": -0.3831,
+          "avg": 0.3268,
+          "max": 1.425
+        },
+        "az": {
+          "min": 9.6795,
+          "avg": 10.1118,
+          "max": 10.3114
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1684.55,
+          "avg": -501.55,
+          "max": 1281.7
+        },
+        "gy": {
+          "min": -8024.27,
+          "avg": 544.162,
+          "max": 12861.97
+        },
+        "gz": {
+          "min": -10324.04,
+          "avg": -262.414,
+          "max": 18227.21
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:07:00",
+      "meds": 20,
+      "roll": {
+        "min": -17.26,
+        "avg": 53.94,
+        "max": 86.04,
+        "stddev": 36.8,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -54.37,
+        "avg": -29.313,
+        "max": -11.37
+      },
+      "yaw": {
+        "min": -128.53,
+        "avg": -62.964,
+        "max": -39.12
+      },
+      "si": {
+        "min": 0.82,
+        "avg": 0.866,
+        "max": 0.92,
+        "stddev": 0.0325,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.8202,
+        "max": 0.9972
+      },
+      "accmag": {
+        "min": 10.0802,
+        "avg": 10.1469,
+        "max": 10.2543
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0333,
+          "avg": -0.6432,
+          "max": 0.6881
+        },
+        "ay": {
+          "min": -0.7588,
+          "avg": 0.4717,
+          "max": 3.8003
+        },
+        "az": {
+          "min": 9.311,
+          "avg": 10.0629,
+          "max": 10.2138
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1041.43,
+          "avg": 51.89,
+          "max": 2147.95
+        },
+        "gy": {
+          "min": -1413.65,
+          "avg": 622.473,
+          "max": 8574.47
+        },
+        "gz": {
+          "min": -2978.41,
+          "avg": 1262.275,
+          "max": 18686.59
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:08:00",
+      "meds": 20,
+      "roll": {
+        "min": 66.64,
+        "avg": 79.73,
+        "max": 87.82,
+        "stddev": 6.24,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -33.54,
+        "avg": -22.832,
+        "max": -16.72
+      },
+      "yaw": {
+        "min": -43.28,
+        "avg": -35.38,
+        "max": -29.16
+      },
+      "si": {
+        "min": 0.84,
+        "avg": 0.8845,
+        "max": 0.93,
+        "stddev": 0.0285,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.6619,
+        "avg": 0.7575,
+        "max": 0.8149
+      },
+      "accmag": {
+        "min": 10.0986,
+        "avg": 10.1374,
+        "max": 10.2356
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.9004,
+          "avg": -0.6598,
+          "max": -0.4111
+        },
+        "ay": {
+          "min": 0.6503,
+          "avg": 0.8528,
+          "max": 1.1846
+        },
+        "az": {
+          "min": 10.0199,
+          "avg": 10.0777,
+          "max": 10.148
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1076.43,
+          "avg": -239.7045,
+          "max": 577.33
+        },
+        "gy": {
+          "min": -3133.02,
+          "avg": -247.7145,
+          "max": 1500.1
+        },
+        "gz": {
+          "min": -4352.16,
+          "avg": 369.3375,
+          "max": 4988.46
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:09:00",
+      "meds": 20,
+      "roll": {
+        "min": 69.68,
+        "avg": 74.16,
+        "max": 77.95,
+        "stddev": 2.32,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -30.97,
+        "avg": -26.57,
+        "max": -23.12
+      },
+      "yaw": {
+        "min": -27.81,
+        "avg": -23.021,
+        "max": -15.92
+      },
+      "si": {
+        "min": 0.8,
+        "avg": 0.913,
+        "max": 0.94,
+        "stddev": 0.0269,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.7079,
+        "max": 0.9295
+      },
+      "accmag": {
+        "min": 9.5585,
+        "avg": 10.1101,
+        "max": 10.2233
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.5441,
+          "avg": -0.3823,
+          "max": 1.0321
+        },
+        "ay": {
+          "min": 0.2477,
+          "avg": 1.0153,
+          "max": 3.2611
+        },
+        "az": {
+          "min": 8.9255,
+          "avg": 10.0289,
+          "max": 10.1748
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -993.3,
+          "avg": -148.9225,
+          "max": 1920.45
+        },
+        "gy": {
+          "min": -2196.77,
+          "avg": 170.318,
+          "max": 3875.73
+        },
+        "gz": {
+          "min": -1224.04,
+          "avg": -31.4125,
+          "max": 2770.34
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:10:00",
+      "meds": 20,
+      "roll": {
+        "min": 37.89,
+        "avg": 54.81,
+        "max": 78.81,
+        "stddev": 8.62,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -44.22,
+        "avg": -33.746,
+        "max": -20.32
+      },
+      "yaw": {
+        "min": -34.57,
+        "avg": -20.767,
+        "max": -7.82
+      },
+      "si": {
+        "min": 0.82,
+        "avg": 0.8705,
+        "max": 0.94,
+        "stddev": 0.0275,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.497,
+        "avg": 0.7431,
+        "max": 0.891
+      },
+      "accmag": {
+        "min": 9.9435,
+        "avg": 10.1311,
+        "max": 10.3399
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0028,
+          "avg": -0.7352,
+          "max": -0.3123
+        },
+        "ay": {
+          "min": 0.3831,
+          "avg": 0.9023,
+          "max": 1.7605
+        },
+        "az": {
+          "min": 9.893,
+          "avg": 10.0587,
+          "max": 10.2553
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1688.93,
+          "avg": -347.5485,
+          "max": 1036.7
+        },
+        "gy": {
+          "min": -4318.65,
+          "avg": 106.661,
+          "max": 2213.23
+        },
+        "gz": {
+          "min": -5669.04,
+          "avg": -566.694,
+          "max": 3675.96
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:11:00",
+      "meds": 20,
+      "roll": {
+        "min": 42.96,
+        "avg": 47.69,
+        "max": 53.2,
+        "stddev": 2.16,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -35.46,
+        "avg": -32.135,
+        "max": -27.04
+      },
+      "yaw": {
+        "min": -12.29,
+        "avg": -9.567,
+        "max": -7.75
+      },
+      "si": {
+        "min": 0.89,
+        "avg": 0.917,
+        "max": 0.93,
+        "stddev": 0.0119,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.7372,
+        "avg": 0.7623,
+        "max": 0.8819
+      },
+      "accmag": {
+        "min": 9.9048,
+        "avg": 10.1181,
+        "max": 10.1565
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.5978,
+          "avg": -0.456,
+          "max": -0.3904
+        },
+        "ay": {
+          "min": 0.416,
+          "avg": 0.8353,
+          "max": 0.9248
+        },
+        "az": {
+          "min": 9.8625,
+          "avg": 10.0722,
+          "max": 10.1162
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -840.17,
+          "avg": -214.3285,
+          "max": 572.95
+        },
+        "gy": {
+          "min": -2319.27,
+          "avg": -121.4965,
+          "max": 2226.35
+        },
+        "gz": {
+          "min": -1867.16,
+          "avg": -94.631,
+          "max": 1912.84
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:12:00",
+      "meds": 20,
+      "roll": {
+        "min": 35.6,
+        "avg": 39.17,
+        "max": 43.8,
+        "stddev": 2.57,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -37.24,
+        "avg": -35.55,
+        "max": -33.35
+      },
+      "yaw": {
+        "min": -9.57,
+        "avg": -8.537,
+        "max": -7.74
+      },
+      "si": {
+        "min": 0.92,
+        "avg": 0.9225,
+        "max": 0.93,
+        "stddev": 0.0043,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.7402,
+        "avg": 0.7418,
+        "max": 0.7436
+      },
+      "accmag": {
+        "min": 10.1087,
+        "avg": 10.1282,
+        "max": 10.1511
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.4343,
+          "avg": -0.4276,
+          "max": -0.4221
+        },
+        "ay": {
+          "min": 0.904,
+          "avg": 0.9081,
+          "max": 0.9126
+        },
+        "az": {
+          "min": 10.0589,
+          "avg": 10.0783,
+          "max": 10.1016
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -822.67,
+          "avg": -100.5785,
+          "max": 778.58
+        },
+        "gy": {
+          "min": -1514.28,
+          "avg": -135.2765,
+          "max": 1386.35
+        },
+        "gz": {
+          "min": -939.66,
+          "avg": -42.569,
+          "max": 805.96
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:13:00",
+      "meds": 20,
+      "roll": {
+        "min": 25.3,
+        "avg": 31.99,
+        "max": 48.08,
+        "stddev": 5.95,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -51.41,
+        "avg": -37.404,
+        "max": -33.62
+      },
+      "yaw": {
+        "min": -7.64,
+        "avg": -6.328,
+        "max": -0.68
+      },
+      "si": {
+        "min": 0.92,
+        "avg": 0.925,
+        "max": 0.93,
+        "stddev": 0.005,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.736,
+        "avg": 0.7414,
+        "max": 0.743
+      },
+      "accmag": {
+        "min": 10.1077,
+        "avg": 10.1294,
+        "max": 10.1536
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.4721,
+          "avg": -0.4251,
+          "max": -0.377
+        },
+        "ay": {
+          "min": 0.904,
+          "avg": 0.9096,
+          "max": 0.9296
+        },
+        "az": {
+          "min": 10.0577,
+          "avg": 10.0795,
+          "max": 10.1028
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1220.8,
+          "avg": -189.1725,
+          "max": 866.08
+        },
+        "gy": {
+          "min": -7914.9,
+          "avg": -553.9645,
+          "max": 1740.72
+        },
+        "gz": {
+          "min": -786.54,
+          "avg": -32.5065,
+          "max": 788.46
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:14:00",
+      "meds": 20,
+      "roll": {
+        "min": -113.03,
+        "avg": -17.73,
+        "max": 44.7,
+        "stddev": 64.13,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -64.92,
+        "avg": -53.563,
+        "max": -39.56
+      },
+      "yaw": {
+        "min": -121.87,
+        "avg": -49.044,
+        "max": -1.19
+      },
+      "si": {
+        "min": 0.81,
+        "avg": 0.899,
+        "max": 0.93,
+        "stddev": 0.0325,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.5801,
+        "avg": 0.7793,
+        "max": 0.9686
+      },
+      "accmag": {
+        "min": 9.4277,
+        "avg": 10.1431,
+        "max": 10.4649
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0809,
+          "avg": -0.571,
+          "max": -0.3758
+        },
+        "ay": {
+          "min": -1.5152,
+          "avg": 0.4637,
+          "max": 1.3774
+        },
+        "az": {
+          "min": 9.3977,
+          "avg": 10.0875,
+          "max": 10.4322
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -2765.18,
+          "avg": -442.4875,
+          "max": 1811.07
+        },
+        "gy": {
+          "min": -4397.4,
+          "avg": -144.4615,
+          "max": 7730.1
+        },
+        "gz": {
+          "min": -13552.79,
+          "avg": -781.9445,
+          "max": 3015.34
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:15:00",
+      "meds": 20,
+      "roll": {
+        "min": -113.92,
+        "avg": -43.08,
+        "max": 95.41,
+        "stddev": 64.14,
+        "cnt_gt_1k": 0,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -149.87,
+        "avg": -94.838,
+        "max": -43.38
+      },
+      "yaw": {
+        "min": -137.8,
+        "avg": -80.103,
+        "max": 21.46
+      },
+      "si": {
+        "min": 0.54,
+        "avg": 0.8795,
+        "max": 0.96,
+        "stddev": 0.0877,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.7414,
+        "max": 0.971
+      },
+      "accmag": {
+        "min": 9.5848,
+        "avg": 10.1919,
+        "max": 10.8298
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.5693,
+          "avg": -0.487,
+          "max": 1.0333
+        },
+        "ay": {
+          "min": -1.3566,
+          "avg": 0.6971,
+          "max": 3.865
+        },
+        "az": {
+          "min": 9.4574,
+          "avg": 10.0615,
+          "max": 10.7738
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -3618.3,
+          "avg": -44.8005,
+          "max": 5284.83
+        },
+        "gy": {
+          "min": -5548.02,
+          "avg": 77.3495,
+          "max": 8325.1
+        },
+        "gz": {
+          "min": -16260.91,
+          "avg": -921.506,
+          "max": 15396.59
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:16:00",
+      "meds": 10,
+      "roll": {
+        "min": 116.57,
+        "avg": 1803.02,
+        "max": 2469.26,
+        "stddev": 983.65,
+        "cnt_gt_1k": 7,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -105.36,
+        "avg": -85.318,
+        "max": -66.7
+      },
+      "yaw": {
+        "min": 29.9,
+        "avg": 1719.936,
+        "max": 2382.86
+      },
+      "si": {
+        "min": 0.55,
+        "avg": 0.842,
+        "max": 0.93,
+        "stddev": 0.1078,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2371,
+        "avg": 0.7696,
+        "max": 0.938
+      },
+      "accmag": {
+        "min": 9.9232,
+        "avg": 10.1132,
+        "max": 10.4771
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.22,
+          "avg": -0.3966,
+          "max": 2.4473
+        },
+        "ay": {
+          "min": -1.0541,
+          "avg": 0.5416,
+          "max": 2.5669
+        },
+        "az": {
+          "min": 9.4391,
+          "avg": 10.003,
+          "max": 10.4322
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -883.92,
+          "avg": 953.137,
+          "max": 3184.82
+        },
+        "gy": {
+          "min": -22995.53,
+          "avg": -1190.963,
+          "max": 6872.6
+        },
+        "gz": {
+          "min": -3936.54,
+          "avg": 1218.961,
+          "max": 15221.59
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:17:00",
+      "meds": 20,
+      "roll": {
+        "min": 2289.91,
+        "avg": 2347.21,
+        "max": 2415.76,
+        "stddev": 50.44,
+        "cnt_gt_1k": 20,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -68.92,
+        "avg": -63.052,
+        "max": -48.58
+      },
+      "yaw": {
+        "min": 2325.5,
+        "avg": 2360.272,
+        "max": 2394.9
+      },
+      "si": {
+        "min": 0.79,
+        "avg": 0.9065,
+        "max": 0.99,
+        "stddev": 0.0445,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0,
+        "avg": 0.8582,
+        "max": 0.9972
+      },
+      "accmag": {
+        "min": 9.2453,
+        "avg": 10.0357,
+        "max": 10.4586
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.1492,
+          "avg": -0.4896,
+          "max": 0.3904
+        },
+        "ay": {
+          "min": -1.4396,
+          "avg": 0.2687,
+          "max": 3.4941
+        },
+        "az": {
+          "min": 9.2427,
+          "avg": 9.9753,
+          "max": 10.4261
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -4392.67,
+          "avg": -773.6755,
+          "max": 3512.95
+        },
+        "gy": {
+          "min": -6383.65,
+          "avg": 1472.099,
+          "max": 16900.1
+        },
+        "gz": {
+          "min": -4697.79,
+          "avg": -568.2245,
+          "max": 3540.34
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:18:00",
+      "meds": 20,
+      "roll": {
+        "min": 2200.86,
+        "avg": 2570.59,
+        "max": 3244.83,
+        "stddev": 414.69,
+        "cnt_gt_1k": 20,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -86.74,
+        "avg": -51.614,
+        "max": -33.15
+      },
+      "yaw": {
+        "min": 2310.84,
+        "avg": 2594.147,
+        "max": 3205.04
+      },
+      "si": {
+        "min": 0.71,
+        "avg": 0.901,
+        "max": 0.97,
+        "stddev": 0.0579,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.0112,
+        "avg": 0.5984,
+        "max": 0.9943
+      },
+      "accmag": {
+        "min": 9.476,
+        "avg": 10.0674,
+        "max": 10.9701
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.6153,
+          "avg": -0.0013,
+          "max": 0.8503
+        },
+        "ay": {
+          "min": -0.4746,
+          "avg": 1.2968,
+          "max": 3.4977
+        },
+        "az": {
+          "min": 9.0573,
+          "avg": 9.8386,
+          "max": 10.4713
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -8050.17,
+          "avg": 406.4805,
+          "max": 6199.2
+        },
+        "gy": {
+          "min": -14053.03,
+          "avg": 1607.724,
+          "max": 17184.47
+        },
+        "gz": {
+          "min": -10472.79,
+          "avg": -432.163,
+          "max": 6073.46
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:19:00",
+      "meds": 20,
+      "roll": {
+        "min": 3216.22,
+        "avg": 3237.75,
+        "max": 3278.44,
+        "stddev": 15.2,
+        "cnt_gt_1k": 20,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -35.32,
+        "avg": -29.243,
+        "max": -19.54
+      },
+      "yaw": {
+        "min": 3204.13,
+        "avg": 3231.722,
+        "max": 3245.49
+      },
+      "si": {
+        "min": 0.73,
+        "avg": 0.911,
+        "max": 1,
+        "stddev": 0.0589,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.0962,
+        "avg": 0.7737,
+        "max": 0.9989
+      },
+      "accmag": {
+        "min": 9.8809,
+        "avg": 10.1223,
+        "max": 10.2947
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.5091,
+          "avg": -0.2916,
+          "max": 0.8882
+        },
+        "ay": {
+          "min": -1.1029,
+          "avg": 0.5653,
+          "max": 3.1086
+        },
+        "az": {
+          "min": 9.555,
+          "avg": 10.0384,
+          "max": 10.2761
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -4628.92,
+          "avg": -475.7365,
+          "max": 7314.83
+        },
+        "gy": {
+          "min": -19141.15,
+          "avg": 312.5045,
+          "max": 20640.72
+        },
+        "gz": {
+          "min": -6102.16,
+          "avg": 552.6505,
+          "max": 7609.09
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:20:00",
+      "meds": 10,
+      "roll": {
+        "min": 3181.27,
+        "avg": 5124.74,
+        "max": 7073.73,
+        "stddev": 1926.56,
+        "cnt_gt_1k": 10,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -81.9,
+        "avg": -35.018,
+        "max": -11.36
+      },
+      "yaw": {
+        "min": 3166.77,
+        "avg": 5141.937,
+        "max": 7107.62
+      },
+      "si": {
+        "min": 0.7,
+        "avg": 0.847,
+        "max": 1,
+        "stddev": 0.0816,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.5137,
+        "avg": 0.871,
+        "max": 0.9778
+      },
+      "accmag": {
+        "min": 9.9352,
+        "avg": 10.181,
+        "max": 10.4094
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0016,
+          "avg": -0.0233,
+          "max": 1.7544
+        },
+        "ay": {
+          "min": -0.1342,
+          "avg": 0.3488,
+          "max": 1.7226
+        },
+        "az": {
+          "min": 9.921,
+          "avg": 10.1083,
+          "max": 10.3041
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1492.05,
+          "avg": 764.573,
+          "max": 3018.57
+        },
+        "gy": {
+          "min": -7494.9,
+          "avg": -74.026,
+          "max": 7393.23
+        },
+        "gz": {
+          "min": -3814.04,
+          "avg": 2824.149,
+          "max": 13327.21
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:21:00",
+      "meds": 20,
+      "roll": {
+        "min": 7001.14,
+        "avg": 7030.38,
+        "max": 7071.13,
+        "stddev": 22.11,
+        "cnt_gt_1k": 20,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -14.98,
+        "avg": 6.399,
+        "max": 28.76
+      },
+      "yaw": {
+        "min": 7105.72,
+        "avg": 7132.427,
+        "max": 7153.04
+      },
+      "si": {
+        "min": 0.73,
+        "avg": 0.8655,
+        "max": 0.96,
+        "stddev": 0.0543,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2871,
+        "avg": 0.8751,
+        "max": 0.9885
+      },
+      "accmag": {
+        "min": 9.7327,
+        "avg": 10.1175,
+        "max": 10.5622
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -1.0968,
+          "avg": -0.5512,
+          "max": 1.5555
+        },
+        "ay": {
+          "min": -1.0468,
+          "avg": 0.1507,
+          "max": 2.4522
+        },
+        "az": {
+          "min": 9.6795,
+          "avg": 10.0596,
+          "max": 10.5042
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -4659.55,
+          "avg": -176.7055,
+          "max": 4379.2
+        },
+        "gy": {
+          "min": -30568.65,
+          "avg": -585.2435,
+          "max": 8963.85
+        },
+        "gz": {
+          "min": -5568.41,
+          "avg": -440.9115,
+          "max": 14591.59
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:22:00",
+      "meds": 10,
+      "roll": {
+        "min": 6983.14,
+        "avg": 6997.82,
+        "max": 7006.96,
+        "stddev": 8.33,
+        "cnt_gt_1k": 10,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": -0.44,
+        "avg": 7.593,
+        "max": 14.24
+      },
+      "yaw": {
+        "min": 7138.73,
+        "avg": 7155.776,
+        "max": 7170.11
+      },
+      "si": {
+        "min": 0.59,
+        "avg": 0.861,
+        "max": 0.96,
+        "stddev": 0.1016,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.5877,
+        "avg": 0.8675,
+        "max": 0.9951
+      },
+      "accmag": {
+        "min": 10.094,
+        "avg": 10.2348,
+        "max": 10.6879
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.3058,
+          "avg": -0.7918,
+          "max": -0.2513
+        },
+        "ay": {
+          "min": -0.621,
+          "avg": 0.1015,
+          "max": 1.4811
+        },
+        "az": {
+          "min": 9.9247,
+          "avg": 10.1667,
+          "max": 10.6262
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -2559.55,
+          "avg": 82.075,
+          "max": 6216.7
+        },
+        "gy": {
+          "min": -21840.53,
+          "avg": -2067.713,
+          "max": 9475.72
+        },
+        "gz": {
+          "min": -12130.91,
+          "avg": -2434.6,
+          "max": 3225.34
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:23:00",
+      "meds": 20,
+      "roll": {
+        "min": 6942.53,
+        "avg": 7041.15,
+        "max": 7139.46,
+        "stddev": 74.18,
+        "cnt_gt_1k": 20,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": 8.3,
+        "avg": 47.677,
+        "max": 99.9
+      },
+      "yaw": {
+        "min": 7013.33,
+        "avg": 7115.562,
+        "max": 7198.51
+      },
+      "si": {
+        "min": 0.56,
+        "avg": 0.8535,
+        "max": 0.97,
+        "stddev": 0.1021,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.2635,
+        "avg": 0.8673,
+        "max": 0.9935
+      },
+      "accmag": {
+        "min": 9.581,
+        "avg": 10.0808,
+        "max": 10.4631
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -2.3912,
+          "avg": -0.6801,
+          "max": 0.8491
+        },
+        "ay": {
+          "min": -0.5588,
+          "avg": 0.2667,
+          "max": 2.5754
+        },
+        "az": {
+          "min": 9.5514,
+          "avg": 10.0052,
+          "max": 10.4517
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -3530.8,
+          "avg": 99.3575,
+          "max": 2550.45
+        },
+        "gy": {
+          "min": -14849.28,
+          "avg": -162.6195,
+          "max": 8403.85
+        },
+        "gz": {
+          "min": -18220.91,
+          "avg": 752.8065,
+          "max": 24518.46
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    },
+    {
+      "minuto": "2026-01-06 17:24:00",
+      "meds": 19,
+      "roll": {
+        "min": 7108.96,
+        "avg": 7120.99,
+        "max": 7130.25,
+        "stddev": 6.51,
+        "cnt_gt_1k": 19,
+        "cnt_gt_10k": 0
+      },
+      "pitch": {
+        "min": 38.8,
+        "avg": 40.866,
+        "max": 43.47
+      },
+      "yaw": {
+        "min": 7036.18,
+        "avg": 7041.378,
+        "max": 7048.03
+      },
+      "si": {
+        "min": 0.87,
+        "avg": 0.8953,
+        "max": 0.9,
+        "stddev": 0.0075,
+        "cnt_critical_lt020": 0,
+        "cnt_below_leve_lt050": 0
+      },
+      "sif": {
+        "min": 0.9061,
+        "avg": 0.945,
+        "max": 0.992
+      },
+      "accmag": {
+        "min": 10.1018,
+        "avg": 10.1304,
+        "max": 10.1931
+      },
+      "aceleracion": {
+        "ax": {
+          "min": -0.7332,
+          "avg": -0.6,
+          "max": -0.5685
+        },
+        "ay": {
+          "min": 0.0281,
+          "avg": 0.1935,
+          "max": 0.3294
+        },
+        "az": {
+          "min": 10.076,
+          "avg": 10.1106,
+          "max": 10.1736
+        }
+      },
+      "velocidad_angular_deg_s": {
+        "gx": {
+          "min": -1255.8,
+          "avg": -100.1068,
+          "max": 914.2
+        },
+        "gy": {
+          "min": -5399.27,
+          "avg": -271.5474,
+          "max": 1994.47
+        },
+        "gz": {
+          "min": -944.04,
+          "avg": 225.0089,
+          "max": 1939.09
+        }
+      },
+      "flags_activos": {
+        "isDRSHigh": 0,
+        "isLTRCritical": 0,
+        "isLateralGForceHigh": 0
+      },
+      "confidence": {
+        "min": null,
+        "avg": null,
+        "max": null
+      }
+    }
+  ]
+}
