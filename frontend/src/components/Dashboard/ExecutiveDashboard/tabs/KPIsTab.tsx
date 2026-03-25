@@ -472,7 +472,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     const stateIntervals = useMemo(() => (states as StatesSummary | undefined)?.states ?? [], [states]);
 
     // ✅ OPTIMIZACIÓN: Datos para gráfica de pastel de claves operacionales (ya memoizado)
-    const { pieData, pieDataMap } = useMemo(() => {
+    const { pieData, pieDataMap: _pieDataMap } = useMemo(() => {
         const orderedKeys = [0, 1, 2, 3, 5];
         const keyColorMap: { [key: number]: string } = {
             0: theme.palette.error.main,
@@ -484,7 +484,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
 
         const pieDataArray: { name: string; value: number; color: string }[] = [];
         const dataMap: { [index: number]: typeof stateIntervals[number] } = {};
-        let totalDuration = 0;
+        let _totalDuration = 0;
         let index = 0;
 
         orderedKeys.forEach(key => {
@@ -496,7 +496,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
                     value: (interval.duration_seconds / 3600),
                     color: keyColorMap[key] || theme.palette.grey?.[400] || '#9E9E9E'
                 });
-                totalDuration += interval.duration_seconds;
+                _totalDuration += interval.duration_seconds;
                 dataMap[index] = interval;
                 index++;
             }
@@ -509,7 +509,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     }, [stateIntervals, theme]);
 
     // ✅ OPTIMIZACIÓN: Opciones de gráfica de pastel para Recharts
-    const pieOptions = useMemo(() => ({
+    const _pieOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
@@ -548,7 +548,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
         { name: 'Leves', value: stabilityNormalized.light || 0, fill: `${theme.palette.success.main}CC`, stroke: theme.palette.success.main }
     ], [stabilityNormalized, theme]);
 
-    const barOptions = useMemo(() => ({
+    const _barOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         plugins: {
@@ -620,7 +620,7 @@ export const KPIsTab: React.FC<{ tvWallMode?: boolean }> = ({ tvWallMode = false
     }, [timeDistribution, hasTimeDistribution]);
 
     // ✅ OPTIMIZACIÓN: Memoizar opciones de gráfica temporal
-    const temporalBarOptions = useMemo(() => ({
+    const _temporalBarOptions = useMemo(() => ({
         responsive: true,
         maintainAspectRatio: false,
         scales: {

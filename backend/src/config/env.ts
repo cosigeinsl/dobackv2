@@ -339,7 +339,7 @@ const rateLimitConfig = {
 // Configuración de seguridad
 const securityConfig = {
     bcryptRounds: 10,
-    jwtSecret: env.JWT_SECRET || 'your-secret-key',
+    jwtSecret: env.JWT_SECRET,
     rateLimit: rateLimitConfig
 };
 

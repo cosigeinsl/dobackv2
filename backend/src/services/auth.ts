@@ -42,23 +42,30 @@ interface RefreshTokenResponse {
     message?: string;
 }
 
+interface TokenPayload {
+    id: string;
+    email: string;
+    role: string;
+    organizationId: string;
+}
+
 export class AuthService {
     private jwtSecret: string;
+    private jwtRefreshSecret: string;
     private jwtExpiresIn: string;
 
     constructor() {
-        this.jwtSecret = process.env.JWT_SECRET || 'DobackSoft-jwt-secret-key-cosigein';
-        this.jwtExpiresIn = process.env.JWT_EXPIRES_IN || '24h';
+        if (!process.env.JWT_SECRET) throw new Error('JWT_SECRET no definido en variables de entorno');
+        this.jwtSecret = process.env.JWT_SECRET;
+        this.jwtRefreshSecret = process.env.JWT_REFRESH_SECRET ?? this.jwtSecret;
+        this.jwtExpiresIn = process.env.JWT_EXPIRES_IN ?? '24h';
     }
 
     async login(email: string, password: string): Promise<LoginResponse> {
         try {
             // Buscar usuario por email
             const user = await prisma.user.findUnique({
-                where: { email },
-                include: {
-                    Organization: true
-                }
+                where: { email }
             });
 
             if (!user) {
@@ -97,7 +104,7 @@ export class AuthService {
                 expiresIn: this.jwtExpiresIn
             } as jwt.SignOptions);
 
-            const refresh_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
+            const refresh_token = jwt.sign(tokenPayload, this.jwtRefreshSecret as jwt.Secret, {
                 expiresIn: '7d'
             } as jwt.SignOptions);
 
@@ -116,7 +123,7 @@ export class AuthService {
                     status: user.status
                 }
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error en login:', error);
             return {
                 success: false,
@@ -127,7 +134,7 @@ export class AuthService {
 
     async verifyToken(token: string): Promise<VerifyTokenResponse> {
         try {
-            const decoded = jwt.verify(token, this.jwtSecret) as any;
+            const decoded = jwt.verify(token, this.jwtSecret) as TokenPayload;
 
             const user = await prisma.user.findUnique({
                 where: { id: decoded.id }
@@ -153,7 +160,7 @@ export class AuthService {
                     token
                 }
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error verificando token:', error);
             return {
                 success: false,
@@ -164,7 +171,7 @@ export class AuthService {
 
     async refreshToken(refresh_token: string): Promise<RefreshTokenResponse> {
         try {
-            const decoded = jwt.verify(refresh_token, this.jwtSecret) as any;
+            const decoded = jwt.verify(refresh_token, this.jwtRefreshSecret) as TokenPayload;
 
             const user = await prisma.user.findUnique({
                 where: { id: decoded.id }
@@ -189,7 +196,7 @@ export class AuthService {
                 expiresIn: this.jwtExpiresIn
             } as jwt.SignOptions);
 
-            const new_refresh_token = jwt.sign(tokenPayload, this.jwtSecret as jwt.Secret, {
+            const new_refresh_token = jwt.sign(tokenPayload, this.jwtRefreshSecret as jwt.Secret, {
                 expiresIn: '7d'
             } as jwt.SignOptions);
 
@@ -200,7 +207,7 @@ export class AuthService {
                     refresh_token: new_refresh_token
                 }
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error refrescando token:', error);
             return {
                 success: false,
@@ -227,21 +234,26 @@ export class AuthService {
         };
         error?: string;
     }> {
-        const user = await prisma.user.findUnique({ where: { id: userId } });
-        if (!user) return { success: false, error: 'Usuario no encontrado' };
-        return {
-            success: true,
-            data: {
-                id: user.id,
-                email: user.email,
-                name: user.name,
-                role: user.role,
-                organizationId: user.organizationId,
-                status: user.status,
-                createdAt: user.createdAt,
-                updatedAt: user.updatedAt,
-            },
-        };
+        try {
+            const user = await prisma.user.findUnique({ where: { id: userId } });
+            if (!user) return { success: false, error: 'Usuario no encontrado' };
+            return {
+                success: true,
+                data: {
+                    id: user.id,
+                    email: user.email,
+                    name: user.name,
+                    role: user.role,
+                    organizationId: user.organizationId,
+                    status: user.status,
+                    createdAt: user.createdAt,
+                    updatedAt: user.updatedAt,
+                },
+            };
+        } catch (error: unknown) {
+            logger.error('Error obteniendo usuario actual:', error);
+            return { success: false, error: 'Error al obtener usuario' };
+        }
     }
 }
 

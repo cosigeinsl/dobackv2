@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
+import { STABILITY_ENDPOINTS } from '../config/api';
 import { DATA_CONFIG } from '../config/constants';
 import { apiService } from '../services/api';
-import { StabilityDataPoint } from '../types/stability';
+import { StabilityDataPoint, StabilityEventDTO } from '../types/stability';
 import { logger } from '../utils/logger';
 
 // Import dinámico del worker sólo en cliente (Vite resolverá la URL del worker).
@@ -86,7 +87,7 @@ interface _Session {
     gpsData: GPSData[];
     stabilityData: StabilityData[];
     metrics: TelemetryMetrics;
-    events: any[];
+    events: StabilityEventDTO[];
 }
 
 interface StabilitySessionResponse {
@@ -121,7 +122,7 @@ interface StabilitySessionResponse {
             heading: number;
             accuracy: number;
         }>;
-        events: any[];
+        events: StabilityEventDTO[];
     };
 }
 
@@ -130,8 +131,8 @@ export const useStabilityData = (vehicleId: string | null, _sessionId: string | 
     const [gpsData, setGpsData] = useState<GPSData[]>([]);
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const [criticalEvents, setCriticalEvents] = useState<any[]>([]);
-    const [acknowledgedEvents, _setAcknowledgedEvents] = useState<any[]>([]);
+    const [criticalEvents, setCriticalEvents] = useState<StabilityEventDTO[]>([]);
+    const [acknowledgedEvents, _setAcknowledgedEvents] = useState<StabilityEventDTO[]>([]);
 
     const loadSessionData = useCallback(async (sessionId: string) => {
         if (!vehicleId || !sessionId) {
@@ -145,13 +146,13 @@ export const useStabilityData = (vehicleId: string | null, _sessionId: string | 
         try {
             logger.info('Iniciando carga de datos de estabilidad', { vehicleId, sessionId });
 
-            const response = await apiService.get<StabilitySessionResponse>(`/api/stability/session/${sessionId}/data`);
+            const response = await apiService.get<StabilitySessionResponse>(STABILITY_ENDPOINTS.SESSION_DATA(sessionId));
 
             if (!response.success || !response.data) {
                 throw new Error(response.error || 'Formato de respuesta inválido');
             }
 
-            const sessionData = response.data as any;
+            const sessionData = response.data;
             const { measurements, gpsData, events } = sessionData;
 
             if (!measurements || !Array.isArray(measurements) || measurements.length === 0) {
@@ -164,7 +165,7 @@ export const useStabilityData = (vehicleId: string | null, _sessionId: string | 
             let sampledMeasurements = measurements;
             if (measurements.length > DATA_CONFIG.MAX_POINTS) {
                 const step = Math.ceil(measurements.length / DATA_CONFIG.MAX_POINTS);
-                sampledMeasurements = measurements.filter((_: any, idx: number) => idx % step === 0);
+                sampledMeasurements = measurements.filter((_: unknown, idx: number) => idx % step === 0);
                 logger.info(`Aplicado downsampling: original=${measurements.length}, muestreados=${sampledMeasurements.length}, step=${step}`);
             }
 
@@ -201,7 +202,7 @@ export const useStabilityData = (vehicleId: string | null, _sessionId: string | 
                     StabilityWorker.postMessage({ measurements: sampledMeasurements });
                 });
             } else {
-                transformedData = sampledMeasurements.map((data: any) => {
+                transformedData = sampledMeasurements.map((data) => {
                     const timestamp = typeof data.timestamp === 'number' ? data.timestamp : new Date(data.timestamp).getTime();
                     return {
                         timestamp: timestamp.toString(),

@@ -6,7 +6,7 @@
 
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
-import { haversineDistance } from './kpiCalculator';
+import { haversineDistance } from '../utils/geo';
 
 
 const logger = createLogger('EmergencyDetector');

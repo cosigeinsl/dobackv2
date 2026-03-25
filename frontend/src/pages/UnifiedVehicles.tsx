@@ -35,7 +35,7 @@ import Tabs from '@mui/material/Tabs';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
-import { useTheme } from '@mui/material/styles';
+import { keyframes, useTheme } from '@mui/material/styles';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
@@ -58,6 +58,17 @@ function apiErrorMessage(error: unknown, fallback: string): string {
     if (error instanceof Error) return error.message;
     return fallback;
 }
+
+const vehiclesPageEnter = keyframes`
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+`;
 
 const vehicleTypes: { value: VehicleType; label: string }[] = [
     { value: 'TRUCK', label: 'Camión' },
@@ -503,7 +514,15 @@ const UnifiedVehicles = () => {
 
     return (
         <ErrorBoundary>
-            <Box sx={{ p: { xs: 2, sm: 3 } }}>
+            <Box
+                sx={{
+                    p: { xs: 2, sm: 3 },
+                    animation: `${vehiclesPageEnter} 0.55s ease-out both`,
+                    '@media (prefers-reduced-motion: reduce)': {
+                        animation: 'none',
+                    },
+                }}
+            >
                 <Box sx={{
                     display: 'flex',
                     flexDirection: { xs: 'column', sm: 'row' },

@@ -1,7 +1,26 @@
 import { useEffect, useState } from 'react';
+import { STABILITY_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 import { StabilityEvent } from '../types/stability';
 import { logger } from '../utils/logger';
+
+/** Raw event shape from /stability/sessions/:id/events */
+interface RawSessionEvent {
+    id?: string;
+    timestamp?: string;
+    triggeredAt?: string;
+    type?: string;
+    level?: string;
+    lat?: number;
+    latitude?: number;
+    lon?: number;
+    longitude?: number;
+    tipos?: string[];
+    valores?: Record<string, number>;
+    can?: unknown;
+    perc?: number;
+    value?: number;
+}
 
 /**
  * Hook para obtener eventos de una sesión específica
@@ -22,12 +41,11 @@ export const useVehicleEvents = (vehicleId: string | null, sessionId: string | n
             setLoading(true);
             try {
                 // Usar el endpoint correcto que filtra por sesión
-                const query = `/api/stability/sessions/${sessionId}/events`;
-                const response = await apiService.get<any>(query);
+                const response = await apiService.get<{ success: boolean; data: RawSessionEvent[] } | RawSessionEvent[]>(STABILITY_ENDPOINTS.SESSION_EVENTS(sessionId));
 
-                let eventsArr: any[] = [];
+                let eventsArr: RawSessionEvent[] = [];
 
-                if (response.data.success && Array.isArray(response.data.data)) {
+                if (!Array.isArray(response.data) && response.data.success && Array.isArray(response.data.data)) {
                     eventsArr = response.data.data;
                 } else if (Array.isArray(response.data)) {
                     eventsArr = response.data;

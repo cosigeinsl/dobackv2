@@ -11,7 +11,7 @@
 import { prisma } from '../lib/prisma';
 import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
-import { haversineDistance } from '../services/parsers/gpsUtils';
+import { haversineDistance } from '../utils/geo';
 import { processGPSRotativoArrays } from '../services/OperationalKeyCalculator';
 
 // ✅ Constante configurable para gap máximo en JOIN temporal SI

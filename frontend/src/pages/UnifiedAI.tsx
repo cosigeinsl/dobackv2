@@ -50,7 +50,7 @@ import ErrorBoundary from '../components/ErrorBoundary';
 import { AI_ENDPOINTS } from '../config/api';
 import { useAuth } from '../contexts/AuthContext';
 import { apiService } from '../services/api';
-import type { AIChatMessage, AIExplanationDTO, AISuggestion, AIPattern, AIRecommendation } from '../types/ai';
+import type { AIChatMessage, AIExplanationDTO, AIPattern, AIRecommendation } from '../types/ai';
 import { logger } from '../utils/logger';
 
 type AiChipColor = NonNullable<ChipProps['color']>;
