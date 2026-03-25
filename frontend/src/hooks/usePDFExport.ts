@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useCallback, useMemo, useState } from 'react';
 import { enhancedPDFExportService, EnhancedTabExportData } from '../services/enhancedPDFExportService';
 import { pdfExportService, TabExportData } from '../services/pdfExportService';
@@ -19,7 +18,7 @@ const formatVehicleFilterLabel = (selectedIds?: string[], vehiclesList?: Array<R
             if (!vehicle) {
                 return id;
             }
-            const name = getVehicleDisplayName(vehicle, anonymize);
+            const name = getVehicleDisplayName(vehicle as { id: string; name?: string | null }, anonymize);
             const plate = vehicle.licensePlate || vehicle.plate;
             if (name && plate) {
                 return `${name} (${plate})`;
@@ -38,7 +37,7 @@ export const usePDFExport = () => {
     const { user } = useAuth();
     const { anonymize } = useAppMode();
     const vehicleFilterLabel = useMemo(
-        () => formatVehicleFilterLabel(filters.vehicles, vehicles, anonymize),
+        () => formatVehicleFilterLabel(filters.vehicles, vehicles as unknown as Array<Record<string, unknown>>, anonymize),
         [filters.vehicles, vehicles, anonymize]
     );
 
@@ -138,7 +137,7 @@ export const usePDFExport = () => {
      */
     const exportToCSV = useCallback((data: unknown[], filename: string) => {
         try {
-            pdfExportService.exportToCSV(data, filename);
+            pdfExportService.exportToCSV(data as Record<string, unknown>[], filename);
             logger.info('Datos exportados a CSV', { filename });
         } catch (error) {
             logger.error('Error exportando a CSV', { error });
@@ -151,7 +150,7 @@ export const usePDFExport = () => {
      */
     const exportToExcel = useCallback(async (data: unknown[], filename: string) => {
         try {
-            await pdfExportService.exportToExcel(data, filename);
+            await pdfExportService.exportToExcel(data as Record<string, unknown>[], filename);
             logger.info('Datos exportados a Excel', { filename });
         } catch (error) {
             logger.error('Error exportando a Excel', { error });
@@ -188,7 +187,7 @@ export const usePDFExport = () => {
                 } : undefined
             };
 
-            exportData.generatedBy = user?.name || user?.email || 'Usuario';
+            exportData.generatedBy = user?.email || 'Usuario';
 
             await enhancedPDFExportService.generateEnhancedTabPDF(exportData);
 
@@ -237,7 +236,7 @@ export const usePDFExport = () => {
             setIsExporting(true);
             setExportError(null);
 
-            await enhancedPDFExportService.generateVehicleReport(vehicleData);
+            await enhancedPDFExportService.generateVehicleReport(vehicleData as Parameters<typeof enhancedPDFExportService.generateVehicleReport>[0]);
 
             logger.info('PDF de vehiculo exportado exitosamente', { vehicleName: vehicleData.vehicleName });
         } catch (error) {

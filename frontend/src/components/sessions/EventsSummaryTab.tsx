@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { MapIcon } from '@heroicons/react/24/outline';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -27,13 +26,26 @@ interface SummaryMapEvent {
     lat: number;
     lng: number;
     severity?: string;
+    type?: string;
+    si?: number;
+    roll?: number;
+    ay?: number;
+    gx?: number;
+    speed?: number;
+    rotativoState?: number;
+    timestamp?: string | number | Date;
 }
 
 interface EventsSummaryCluster {
+    id?: string;
     lat: number;
     lng: number;
     dominantSeverity?: string;
     events?: SummaryMapEvent[];
+    location?: string;
+    frequency?: number;
+    durationSeconds?: number;
+    severity_counts?: { grave?: number; moderada?: number; leve?: number };
 }
 
 const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
@@ -126,8 +138,8 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
                         center={[event.lat, event.lng]}
                         radius={8}
                         pathOptions={{
-                            color: getSeverityColor(event.severity || cluster.dominantSeverity),
-                            fillColor: getSeverityColor(event.severity || cluster.dominantSeverity),
+                            color: getSeverityColor(event.severity || cluster.dominantSeverity || ''),
+                            fillColor: getSeverityColor(event.severity || cluster.dominantSeverity || ''),
                             fillOpacity: 0.7,
                             weight: 2
                         }}
@@ -411,10 +423,10 @@ const EventsSummaryTab: React.FC<EventsSummaryTabProps> = ({ sessionId }) => {
                                                         <span className="font-bold">{cluster.frequency}</span>
                                                     </div>
 
-                                                    {cluster.durationSeconds > 0 && (
+                                                    {(cluster.durationSeconds || 0) > 0 && (
                                                         <div className="flex justify-between">
                                                             <span>Duración:</span>
-                                                            <span className="font-bold">{cluster.durationSeconds.toFixed(1)}s</span>
+                                                            <span className="font-bold">{(cluster.durationSeconds || 0).toFixed(1)}s</span>
                                                         </div>
                                                     )}
 

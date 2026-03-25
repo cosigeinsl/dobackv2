@@ -1,4 +1,3 @@
-// @ts-nocheck
 import Alert from '@mui/material/Alert';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
@@ -40,7 +39,7 @@ export const GeofenceForm: React.FC<GeofenceFormProps> = ({
         mode: 'CAR',
         enabled: true,
         live: true,
-        geometry: null,
+        geometry: {} as Record<string, unknown>,
         geometryCenter: undefined,
         geometryRadius: undefined,
     });
@@ -188,7 +187,7 @@ export const GeofenceForm: React.FC<GeofenceFormProps> = ({
                         <InputLabel>{t('geofences.form.type', 'Tipo')}</InputLabel>
                         <Select
                             value={formData.type}
-                            onChange={(e) => handleInputChange('type', e.target.value)}
+                            onChange={(e) => handleInputChange('type', e.target.value as 'POLYGON' | 'CIRCLE' | 'RECTANGLE')}
                             label={t('geofences.form.type', 'Tipo')}
                         >
                             <MenuItem value="POLYGON">{t('geofences.form.types.polygon', 'Polígono')}</MenuItem>
@@ -203,7 +202,7 @@ export const GeofenceForm: React.FC<GeofenceFormProps> = ({
                         <InputLabel>{t('geofences.form.mode', 'Modo')}</InputLabel>
                         <Select
                             value={formData.mode}
-                            onChange={(e) => handleInputChange('mode', e.target.value)}
+                            onChange={(e) => handleInputChange('mode', e.target.value as 'CAR' | 'ALL' | 'FOOT' | 'BIKE')}
                             label={t('geofences.form.mode', 'Modo')}
                         >
                             <MenuItem value="CAR">{t('geofences.form.modes.car', 'Automóvil')}</MenuItem>

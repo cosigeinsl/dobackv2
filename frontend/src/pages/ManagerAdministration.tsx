@@ -170,7 +170,7 @@ const ManagerAdministration: React.FC = () => {
             if (response.success && response.data) {
                 const data = response.data as { users?: unknown[] } | unknown[];
                 const list = Array.isArray(data) ? data : (data as { users?: unknown[] }).users ?? [];
-                setUsers(list.filter((u: any) => u.role === 'MANAGER') as ManagerUser[]);
+                setUsers(list.filter((u: unknown) => (u as { role?: string }).role === 'MANAGER') as ManagerUser[]);
             }
         } catch (error) {
             logger.error('Error cargando usuarios', error);

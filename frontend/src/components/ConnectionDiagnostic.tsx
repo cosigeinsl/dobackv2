@@ -58,9 +58,10 @@ export const ConnectionDiagnostic: React.FC<ConnectionDiagnosticProps> = ({
                 logger.error('Backend respondió con error', { status: response.status });
                 alert(`❌ Backend respondió con error: ${response.status}`);
             }
-        } catch (error: any) {
-            logger.error('No se puede conectar al backend', { error: error.message });
-            alert(`❌ No se puede conectar al backend: ${error.message}`);
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            logger.error('No se puede conectar al backend', { error: msg });
+            alert(`❌ No se puede conectar al backend: ${msg}`);
         } finally {
             setIsChecking(false);
         }

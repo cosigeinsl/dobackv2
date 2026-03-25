@@ -13,11 +13,11 @@ import { getOrganizationId } from '../../config/organization';
 import { apiService } from '../../services/api';
 import { SpeedViolation } from '../../types/deviceControl';
 import { logger } from '../../utils/logger';
-import UnifiedMapComponent from '../maps/UnifiedMapComponent';
+import UnifiedMapComponent, { MapPoint } from '../maps/UnifiedMapComponent';
 
 interface VelocityMapWithDGTFiltersProps {
     events?: StabilityEvent[]; // Hacer opcional para cargar desde backend
-    onPointClick?: (point: any) => void;
+    onPointClick?: (point: MapPoint) => void;
     vehicleIds?: string[];
     startDate?: string;
     endDate?: string;
@@ -77,7 +77,7 @@ const VelocityMapWithDGTFilters: React.FC<VelocityMapWithDGTFiltersProps> = ({
             );
 
             if (response.success && response.data) {
-                const violations = (response.data as any).violations || [];
+                const violations = (response.data as { violations?: SpeedViolation[] }).violations || [];
                 setSpeedViolations(violations);
                 logger.info(`Cargadas ${violations.length} excesos de velocidad`);
             }

@@ -39,8 +39,12 @@ export interface SessionListApiRow {
     startedAt?: string;
     endTime?: string;
     endedAt?: string;
+    startDateIso?: string;
+    endDateIso?: string;
+    dateKey?: string;
+    duration?: string;
     status?: 'completed' | 'active' | 'interrupted';
-    summary?: { km?: number; durationMinutes?: number; durationSeconds?: number; distanceKm?: number; avgSpeed?: number; maxSpeed?: number };
+    summary?: { km?: number; durationMinutes?: number; durationSeconds?: number; distanceKm?: number; avgSpeed?: number; maxSpeed?: number; duration?: string };
     durationSeconds?: number;
     distance?: number;
     route?: RoutePoint[];

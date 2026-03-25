@@ -1,4 +1,3 @@
-// @ts-nocheck
 import AddIcon from '@mui/icons-material/Add';
 import BuildIcon from '@mui/icons-material/Build';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -151,7 +150,7 @@ const CANAlarmConfig: React.FC = () => {
                                     <Select
                                         value={alarm.condition}
                                         label="Condición"
-                                        onChange={(e) => handleAlarmChange(alarm.id, 'condition', e.target.value)}
+                                        onChange={(e) => handleAlarmChange(alarm.id, 'condition', e.target.value as AlarmConfig['condition'])}
                                     >
                                         <MenuItem value="greater">{t('ygt_mayor_que')}</MenuItem>
                                         <MenuItem value="less">{t('ylt_menor_que')}</MenuItem>

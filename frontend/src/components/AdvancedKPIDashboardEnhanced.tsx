@@ -119,7 +119,7 @@ interface AdvancedKPIDashboardEnhancedProps {
 
 
 // Componentes estilizados
-const DashboardContainer = (props: any) => (
+const DashboardContainer = (props: React.ComponentPropsWithoutRef<typeof Box>) => (
     <Box
         sx={{
             padding: 3,
@@ -210,7 +210,16 @@ export const AdvancedKPIDashboardEnhanced: React.FC<AdvancedKPIDashboardEnhanced
 
             if (response.success && response.data) {
                 // El backend devuelve datos en formato dashboard, necesitamos adaptarlos
-                const dashboardData = response.data as any;
+                type DashBoxArray = { value?: number }[] | undefined;
+                const dashboardData = response.data as {
+                    mainBoxes?: DashBoxArray;
+                    operationalKeys?: DashBoxArray;
+                    statsBoxes?: DashBoxArray;
+                    speedBoxes?: DashBoxArray;
+                    speedExcessBoxes?: DashBoxArray;
+                    eventBoxes?: DashBoxArray;
+                    rawData?: Record<string, unknown>;
+                };
 
                 // Adaptar los datos del backend al formato esperado por el componente
                 const timeInParque = dashboardData.mainBoxes?.[0]?.value || 0; // Tiempo en Parque
@@ -247,7 +256,7 @@ export const AdvancedKPIDashboardEnhanced: React.FC<AdvancedKPIDashboardEnhanced
                 const eventosLeves = dashboardData.eventBoxes?.[3]?.value || 0;
 
                 // Obtener datos adicionales del rawData si está disponible
-                const rawData = dashboardData.rawData || {};
+                const rawData = (dashboardData.rawData ?? {}) as Record<string, number | undefined>;
 
                 const adaptedData: AdvancedKPIData = {
                     vehicleStatus: {

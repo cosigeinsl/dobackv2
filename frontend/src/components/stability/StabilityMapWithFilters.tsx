@@ -10,11 +10,11 @@ import { StabilityEvent } from '../../api/kpi';
 import { apiService } from '../../services/api';
 import { CriticalPoint } from '../../types/deviceControl';
 import { logger } from '../../utils/logger';
-import UnifiedMapComponent from '../maps/UnifiedMapComponent';
+import UnifiedMapComponent, { MapPoint } from '../maps/UnifiedMapComponent';
 
 interface StabilityMapWithFiltersProps {
     events?: StabilityEvent[]; // Hacer opcional para cargar desde backend
-    onPointClick?: (point: any) => void;
+    onPointClick?: (point: MapPoint) => void;
     vehicleIds?: string[];
     startDate?: string;
     endDate?: string;
@@ -67,23 +67,23 @@ const StabilityMapWithFilters: React.FC<StabilityMapWithFiltersProps> = ({
             if (parkId) params.append('parkId', parkId);
 
             // Cargar eventos de estabilidad
-            const eventsResponse = await apiService.get<{ success: boolean; data: { events: StabilityEvent[] } }>(
+            const eventsResponse = await apiService.get<{ events: StabilityEvent[] }>(
                 `/api/stability-filters/events?${params.toString()}`
             );
 
             if (eventsResponse.success && eventsResponse.data) {
-                const events = (eventsResponse.data as any).events || [];
+                const events = eventsResponse.data.events || [];
                 setEvents(events);
                 logger.info(`Cargados ${events.length} eventos de estabilidad`);
             }
 
             // Cargar puntos críticos
-            const criticalPointsResponse = await apiService.get<{ success: boolean; data: { criticalPoints: CriticalPoint[] } }>(
+            const criticalPointsResponse = await apiService.get<{ criticalPoints: CriticalPoint[] }>(
                 `/api/stability-filters/critical-points?${params.toString()}`
             );
 
             if (criticalPointsResponse.success && criticalPointsResponse.data) {
-                const criticalPoints = (criticalPointsResponse.data as any).criticalPoints || [];
+                const criticalPoints = criticalPointsResponse.data.criticalPoints || [];
                 setCriticalPoints(criticalPoints);
                 logger.info(`Cargados ${criticalPoints.length} puntos críticos`);
             }

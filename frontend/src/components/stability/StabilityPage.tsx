@@ -208,7 +208,7 @@ export const StabilityPage: React.FC<StabilityPageProps> = ({
                                 <InputLabel>Nivel de Riesgo</InputLabel>
                                 <Select
                                     value={filters.riskLevel || ''}
-                                    onChange={(e) => setFilters(prev => ({ ...prev, riskLevel: e.target.value as any }))}
+                                    onChange={(e) => setFilters(prev => ({ ...prev, riskLevel: e.target.value as 'low' | 'medium' | 'high' | 'critical' | undefined }))}
                                     label="Nivel de Riesgo"
                                 >
                                     <MenuItem value="">Todos</MenuItem>

@@ -36,7 +36,7 @@ interface SimpleMapProps {
         startPoint?: [number, number];
         endPoint?: [number, number];
     }>;
-    onPointClick?: (point: any) => void;
+    onPointClick?: (point: Record<string, unknown>) => void;
 }
 
 const SimpleMapComponent: React.FC<SimpleMapProps> = ({

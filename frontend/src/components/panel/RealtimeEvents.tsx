@@ -1,4 +1,3 @@
-// @ts-nocheck
 import CheckCircle from '@mui/icons-material/CheckCircle';
 import Error from '@mui/icons-material/Error';
 import Info from '@mui/icons-material/Info';
@@ -294,7 +293,7 @@ export const RealtimeEvents: React.FC<RealtimeEventsProps> = ({
                                         secondary={
                                             <Box>
                                                 <Typography variant="body2" className="mb-1">
-                                                    {event.data?.message || `Evento ${event.type}`}
+                                                    {(event.data?.message as string | undefined) || `Evento ${event.type}`}
                                                 </Typography>
                                                 <Box className="flex items-center gap-2 text-sm text-gray-500">
                                                     <Schedule fontSize="small" />

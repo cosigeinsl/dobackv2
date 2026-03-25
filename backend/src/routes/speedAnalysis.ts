@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
@@ -397,7 +398,7 @@ router.get('/violations',
                 endDate: req.query.endDate
             });
 
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+            const organizationId = req.orgId || req.user?.organizationId;
 
             if (!organizationId) {
                 logger.error('❌ Organization ID not found in speed violations endpoint');
@@ -419,9 +420,9 @@ router.get('/violations',
             };
 
             const filters: SpeedFilters = {
-                rotativoFilter: req.query.rotativoOn as any || 'all',
-                parkFilter: req.query.inPark as any || 'all',
-                violationFilter: req.query.violationType as any || 'all',
+                rotativoFilter: (req.query.rotativoOn as SpeedFilters['rotativoFilter']) || 'all',
+                parkFilter: (req.query.inPark as SpeedFilters['parkFilter']) || 'all',
+                violationFilter: (req.query.violationType as SpeedFilters['violationFilter']) || 'all',
                 roadTypeFilter: normalizeRoadTypeQuery(req.query.roadType),
                 vehicleIds: req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined,
                 startDate: from,
@@ -431,33 +432,23 @@ router.get('/violations',
 
             logger.info('Obteniendo excesos de velocidad', { organizationId, from, to, filters });
 
-            const baseViolationWhere: any = {
-                organizationId
+            const baseViolationWhere: Prisma.SpeedViolationWhereInput = {
+                organizationId,
+                // ✅ CORRECCIÓN: Incluir todo el día final (hasta 23:59:59.999)
+                ...(dateFrom || dateToExclusive ? {
+                    timestamp: {
+                        ...(dateFrom ? { gte: dateFrom } : {}),
+                        ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                    }
+                } : {}),
+                ...(filters.vehicleIds && filters.vehicleIds.length > 0 ? { vehicleId: { in: filters.vehicleIds } } : {}),
+                // ✅ Aplicar filtro de rotativo en la consulta a BD (Con Rotativo / Sin Rotativo)
+                ...(filters.rotativoFilter && filters.rotativoFilter !== 'all' ? { rotativoOn: filters.rotativoFilter === 'on' } : {}),
+                // Plan PR4: Por defecto solo CONFIRMED; ?includeAudit=true incluye NOT_CONFIRMED/REJECTED
+                ...(req.query.includeAudit !== 'true' ? {
+                    AND: [{ OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }] }]
+                } : {})
             };
-
-            // ✅ CORRECCIÓN: Incluir todo el día final (hasta 23:59:59.999)
-            // Usar UTC explícitamente para evitar problemas de zona horaria
-            if (dateFrom) {
-                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: dateFrom });
-            }
-            if (dateToExclusive) {
-                // dateToExclusive ya es el día siguiente a las 00:00:00 UTC
-                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { lt: dateToExclusive });
-            }
-            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                baseViolationWhere.vehicleId = { in: filters.vehicleIds };
-            }
-            // ✅ Aplicar filtro de rotativo en la consulta a BD (Con Rotativo / Sin Rotativo)
-            if (filters.rotativoFilter && filters.rotativoFilter !== 'all') {
-                baseViolationWhere.rotativoOn = filters.rotativoFilter === 'on';
-            }
-            // Plan PR4: Por defecto solo CONFIRMED; ?includeAudit=true incluye NOT_CONFIRMED/REJECTED
-            if (req.query.includeAudit !== 'true') {
-                baseViolationWhere.AND = baseViolationWhere.AND || [];
-                baseViolationWhere.AND.push({
-                    OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }]
-                });
-            }
 
             logger.debug(`Filtros de fecha aplicados:`, {
                 dateFrom: dateFrom?.toISOString(),
@@ -560,12 +551,12 @@ router.get('/violations',
                     lng: v.lon,
                     speed: v.speed,
                     speedLimit: v.speedLimit,
-                    violationType: (v.violationType as any) ?? 'correcto',
+                    violationType: (v.violationType as SpeedViolation['violationType']) ?? 'correcto',
                     rotativoOn: v.rotativoOn ?? false,
                     inPark: v.inPark ?? false,
                     roadType: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as RoadTypeCode : 'RESTO_VIAS_FUERA_POBLADO',
                     excess: v.excess ?? 0,
-                    source: (v as any).source
+                    source: v.source ?? undefined
                 }));
 
                 // Si las violaciones ya están almacenadas como episodios (startTime/endTime), mapear directamente
@@ -597,8 +588,8 @@ router.get('/violations',
 
                 if (isEpisodeFormat) {
                     episodiosFromStored = storedViolations
-                        .filter((v: any) => v.startTime && v.endTime)
-                        .map((v: any) => {
+                        .filter(v => v.startTime && v.endTime)
+                        .map(v => {
                             const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime);
                             const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime);
                             const durationFromRange = Math.round((end.getTime() - start.getTime()) / 1000);
@@ -642,7 +633,7 @@ router.get('/violations',
                                 limite: v.speedLimit ?? 0,
                                 exceso: v.excess ?? 0,
                                 porcentajeExceso: v.speedLimit && v.speedLimit > 0 ? ((v.excess ?? 0) / v.speedLimit) * 100 : 0,
-                                tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as any : 'RESTO_VIAS_FUERA_POBLADO',
+                                tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as RoadTypeCode : 'RESTO_VIAS_FUERA_POBLADO',
                                 rotativoOn: v.rotativoOn ?? false,
                                 justificado: false,
                                 severidad: v.violationType === 'grave' ? 'GRAVE' as const : v.violationType === 'moderada' ? 'MODERADA' as const : 'LEVE' as const,
@@ -695,7 +686,7 @@ router.get('/violations',
                         totalViolations: episodio.totalViolations,
                         avgExcess: episodio.avgExcess,
                         avgSpeed: episodio.avgSpeed
-                    } as any));
+                    } as SpeedViolation));
 
                 logger.info('🔍 SPEED VIOLATIONS DEBUG - Applying filters', {
                     totalViolations: violationsFromEpisodios.length,
@@ -752,7 +743,7 @@ router.get('/violations',
             }
 
             // Construir filtros para sesiones
-            const sessionsWhere: any = { organizationId };
+            const sessionsWhere: Record<string, unknown> = { organizationId };
 
             if (filters.vehicleIds && filters.vehicleIds.length > 0) {
                 sessionsWhere.vehicleId = { in: filters.vehicleIds };
@@ -762,15 +753,16 @@ router.get('/violations',
 
             // Obtener sesiones con puntos GPS en el rango para evitar analizar sesiones vacías
 
-            const gpsSessionWhere: any = {
-                timestamp: {},
-                Session: { organizationId }  // ✅ Mayúscula
+            const gpsSessionWhere = {
+                timestamp: {
+                    ...(dateFrom ? { gte: dateFrom } : {}),
+                    ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                },
+                Session: {
+                    organizationId,
+                    ...(filters.vehicleIds && filters.vehicleIds.length > 0 ? { vehicleId: { in: filters.vehicleIds } } : {})
+                }
             };
-            if (dateFrom) (gpsSessionWhere.timestamp as any).gte = dateFrom;
-            if (dateToExclusive) (gpsSessionWhere.timestamp as any).lt = dateToExclusive;
-            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                (gpsSessionWhere.Session as any).vehicleId = { in: filters.vehicleIds };  // ✅ Mayúscula
-            }
             // MANDAMIENTO M6.5: Sin límites artificiales
             const gpsSessions = await prisma.gpsMeasurement.findMany({
                 where: gpsSessionWhere,
@@ -875,7 +867,7 @@ router.get('/violations',
                         avgExcess: episodio.avgExcess,
                         avgSpeed: episodio.avgSpeed,
                         limitSource: episodio.limitSource // Para auditoría ante reclamaciones
-                    } as any; // Usar 'as any' para incluir campos adicionales
+                    } as SpeedViolation;
                 });
 
             logger.info(`Excesos convertidos (filtrados por rango): ${speedViolations.length}`);
@@ -996,11 +988,11 @@ router.get('/violations',
                                 source: lim.source
                             });
                             diagnostics.push({ ts: p.timestamp.toISOString(), speed: speedVal, limit: limitVal, excess, lat: p.latitude as number, lon: p.longitude as number, source: lim.source });
-                        } catch (e: any) {
+                        } catch (e) {
                             logger.warn('[DiagSpeed] Error obteniendo límite', { error: e?.message });
                         }
                     }
-                } catch (e: any) {
+                } catch (e) {
                     logger.warn('[DiagSpeed] Error muestreando puntos', { error: e?.message });
                 }
             }
@@ -1018,7 +1010,7 @@ router.get('/violations',
             });
 
         } catch (error) {
-            const orgId = (req as any).orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
             logger.error('Error obteniendo violaciones de velocidad:', {
                 error: error instanceof Error ? error.message : String(error),
                 stack: error instanceof Error ? error.stack : undefined,
@@ -1042,7 +1034,7 @@ router.get('/summary',
     async (req, res) => {
         const t0 = Date.now();
         try {
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+            const organizationId = req.orgId || req.user?.organizationId;
             if (!organizationId) {
                 logger.error('❌ Organization ID not found in speed summary endpoint');
                 return sendValidationError(res, 'Organization ID required');
@@ -1056,9 +1048,9 @@ router.get('/summary',
                 return isRoadTypeCode(upper) ? upper : 'all';
             };
             const filters: SpeedFilters = {
-                rotativoFilter: req.query.rotativoOn as any || 'all',
-                parkFilter: req.query.inPark as any || 'all',
-                violationFilter: req.query.violationType as any || 'all',
+                rotativoFilter: (req.query.rotativoOn as SpeedFilters['rotativoFilter']) || 'all',
+                parkFilter: (req.query.inPark as SpeedFilters['parkFilter']) || 'all',
+                violationFilter: (req.query.violationType as SpeedFilters['violationFilter']) || 'all',
                 roadTypeFilter: normalizeRoadTypeQuery(req.query.roadType),
                 vehicleIds: req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined,
                 startDate: from,
@@ -1069,25 +1061,20 @@ router.get('/summary',
             const offsetNum = Math.max(0, parseInt(req.query.offset as string) || 0);
             const zonesLimitNum = parseInt(req.query.zonesLimit as string) || DEFAULT_ZONES_LIMIT;
 
-            const baseViolationWhere: any = { organizationId };
-            if (dateFrom) {
-                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { gte: dateFrom });
-            }
-            if (dateToExclusive) {
-                baseViolationWhere.timestamp = Object.assign(baseViolationWhere.timestamp || {}, { lt: dateToExclusive });
-            }
-            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                baseViolationWhere.vehicleId = { in: filters.vehicleIds };
-            }
-            if (filters.rotativoFilter && filters.rotativoFilter !== 'all') {
-                baseViolationWhere.rotativoOn = filters.rotativoFilter === 'on';
-            }
-            if (req.query.includeAudit !== 'true') {
-                baseViolationWhere.AND = baseViolationWhere.AND || [];
-                baseViolationWhere.AND.push({
-                    OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }]
-                });
-            }
+            const baseViolationWhere: Prisma.SpeedViolationWhereInput = {
+                organizationId,
+                ...(dateFrom || dateToExclusive ? {
+                    timestamp: {
+                        ...(dateFrom ? { gte: dateFrom } : {}),
+                        ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                    }
+                } : {}),
+                ...(filters.vehicleIds && filters.vehicleIds.length > 0 ? { vehicleId: { in: filters.vehicleIds } } : {}),
+                ...(filters.rotativoFilter && filters.rotativoFilter !== 'all' ? { rotativoOn: filters.rotativoFilter === 'on' } : {}),
+                ...(req.query.includeAudit !== 'true' ? {
+                    AND: [{ OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }] }]
+                } : {})
+            };
 
             const tDb = Date.now();
             const storedViolations = await prisma.speedViolation.findMany({
@@ -1130,7 +1117,7 @@ router.get('/summary',
                 lng: v.lon,
                 speed: v.speed,
                 speedLimit: v.speedLimit,
-                violationType: (v.violationType as any) ?? 'correcto',
+                violationType: (v.violationType as SpeedViolation['violationType']) ?? 'correcto',
                 rotativoOn: v.rotativoOn ?? false,
                 inPark: v.inPark ?? false,
                 roadType: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as RoadTypeCode : 'RESTO_VIAS_FUERA_POBLADO',
@@ -1144,7 +1131,7 @@ router.get('/summary',
                     return {
                         lat: v.lat, lon: v.lng, velocidad: v.speed ?? 0, limite: v.speedLimit ?? 0, exceso: v.excess ?? 0,
                         porcentajeExceso: v.speedLimit && v.speedLimit > 0 ? ((v.excess ?? 0) / v.speedLimit) * 100 : 0,
-                        tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as any : 'RESTO_VIAS_FUERA_POBLADO',
+                        tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as RoadTypeCode : 'RESTO_VIAS_FUERA_POBLADO',
                         rotativoOn: v.rotativoOn ?? false, justificado: false,
                         severidad: v.violationType === 'grave' ? 'GRAVE' as const : v.violationType === 'moderada' ? 'MODERADA' as const : 'LEVE' as const,
                         timestamp, vehicleId: v.vehicleId, sessionId: v.sessionId || ''
@@ -1218,7 +1205,7 @@ router.get('/summary',
 router.get('/statistics', authenticate, requireOrg, async (req, res) => {
     try {
         // ✅ SEGURIDAD: Usar organizationId validado por middleware requireOrg
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         if (!organizationId) {
             logger.error('❌ Organization ID not found in /statistics');
             return sendValidationError(res, 'Organization ID required');
@@ -1230,26 +1217,17 @@ router.get('/statistics', authenticate, requireOrg, async (req, res) => {
         logger.info('Obteniendo estadísticas de velocidad', { organizationId, vehicleId });
 
         // Construir condiciones
-        const whereConditions: any = {
+        const dateRange = startDate && endDate ? parseDateRangeForFilter(startDate, endDate) : null;
+        const whereConditions: Prisma.stability_eventsWhereInput = {
             Session: {
-                organizationId
+                organizationId,
+                ...(vehicleId ? { vehicleId } : {})
             },
-            speed: { not: null }
+            speed: { not: null },
+            ...(dateRange?.dateFrom && dateRange.dateToExclusive ? {
+                timestamp: { gte: dateRange.dateFrom, lt: dateRange.dateToExclusive }
+            } : {})
         };
-
-        if (vehicleId) {
-            whereConditions.session.vehicleId = vehicleId;
-        }
-
-        if (startDate && endDate) {
-            const { dateFrom, dateToExclusive } = parseDateRangeForFilter(startDate, endDate);
-            if (dateFrom && dateToExclusive) {
-                whereConditions.timestamp = {
-                    gte: dateFrom,
-                    lt: dateToExclusive
-                };
-            }
-        }
 
         // Obtener eventos de estabilidad con velocidad
 
@@ -1274,7 +1252,7 @@ router.get('/statistics', authenticate, requireOrg, async (req, res) => {
             speeds: number[];
         }>();
 
-        events.forEach((event: any) => {
+        events.forEach((event) => {
             const rotativoOn = event.rotativoState ? event.rotativoState > 0 : false;
             const key = `${event.Session.vehicleId}-${rotativoOn}`;
 
@@ -1341,7 +1319,7 @@ router.get('/critical-zones',
     async (req, res) => {
         const t0 = Date.now();
         try {
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+            const organizationId = req.orgId || req.user?.organizationId;
 
             if (!organizationId) {
                 logger.error('❌ Organization ID not found in speed critical-zones endpoint');
@@ -1362,37 +1340,28 @@ router.get('/critical-zones',
             const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
             const filters: SpeedFilters = {
-                rotativoFilter: rotativoFilter as any || 'all',
-                violationFilter: violationFilter as any || 'all',
+                rotativoFilter: (rotativoFilter as SpeedFilters['rotativoFilter']) || 'all',
+                violationFilter: (violationFilter as SpeedFilters['violationFilter']) || 'all',
                 vehicleIds: vehicleIds,
                 startDate: from,
                 endDate: to
             };
 
             // ✅ OPTIMIZACIÓN CRÍTICA: Usar datos guardados en speed_violations (igual que /violations)
-            const baseViolationWhere: any = {
-                organizationId
+            const baseViolationWhere: Prisma.SpeedViolationWhereInput = {
+                organizationId,
+                // ✅ CORRECCIÓN: Incluir todo el día final (parseDateRangeForFilter → Madrid para un día)
+                ...(dateFrom || dateToExclusive ? {
+                    timestamp: {
+                        ...(dateFrom ? { gte: dateFrom } : {}),
+                        ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                    }
+                } : {}),
+                ...(filters.vehicleIds && filters.vehicleIds.length > 0 ? { vehicleId: { in: filters.vehicleIds } } : {}),
+                ...(req.query.includeAudit !== 'true' ? {
+                    AND: [{ OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }] }]
+                } : {})
             };
-
-            // ✅ CORRECCIÓN: Incluir todo el día final (parseDateRangeForFilter → Madrid para un día)
-            if (dateFrom || dateToExclusive) {
-                baseViolationWhere.timestamp = {};
-                if (dateFrom) {
-                    baseViolationWhere.timestamp.gte = dateFrom;
-                }
-                if (dateToExclusive) {
-                    baseViolationWhere.timestamp.lt = dateToExclusive;
-                }
-            }
-            if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-                baseViolationWhere.vehicleId = { in: filters.vehicleIds };
-            }
-            if (req.query.includeAudit !== 'true') {
-                baseViolationWhere.AND = baseViolationWhere.AND || [];
-                baseViolationWhere.AND.push({
-                    OR: [{ confirmationStatus: 'CONFIRMED' }, { confirmationStatus: null }]
-                });
-            }
 
             const storedViolations = await prisma.speedViolation.findMany({
                 where: baseViolationWhere,
@@ -1467,8 +1436,8 @@ router.get('/critical-zones',
 
             if (isEpisodeFormat) {
                 episodios = storedViolations
-                    .filter((v: any) => v.startTime && v.endTime)
-                    .map((v: any) => {
+                    .filter(v => v.startTime && v.endTime)
+                    .map(v => {
                         const start = v.startTime instanceof Date ? v.startTime : new Date(v.startTime);
                         const end = v.endTime instanceof Date ? v.endTime : new Date(v.endTime);
                         const durationSeconds = Math.round((end.getTime() - start.getTime()) / 1000);
@@ -1506,7 +1475,7 @@ router.get('/critical-zones',
                             limite: v.speedLimit ?? 0,
                             exceso: v.excess ?? 0,
                             porcentajeExceso: v.speedLimit && v.speedLimit > 0 ? ((v.excess ?? 0) / v.speedLimit) * 100 : 0,
-                            tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as any : 'RESTO_VIAS_FUERA_POBLADO',
+                            tipoVia: (v.roadType && isRoadTypeCode(v.roadType)) ? v.roadType as RoadTypeCode : 'RESTO_VIAS_FUERA_POBLADO',
                             rotativoOn: v.rotativoOn ?? false,
                             justificado: false,
                             severidad: v.violationType === 'grave' ? 'GRAVE' as const :
@@ -1578,7 +1547,7 @@ router.get('/critical-zones',
                         totalViolations: episodio.totalViolations,
                         avgExcess: episodio.avgExcess,
                         avgSpeed: episodio.avgSpeed
-                    } as any;
+                    } as SpeedViolation;
                 });
 
             // ✅ CORRECCIÓN CRÍTICA: Aplicar filtros (igual que /violations)
@@ -1607,8 +1576,8 @@ router.get('/critical-zones',
                     if (distance < clusterRadius) {
                         cluster.violations.push(violation);
                         // Actualizar centro del cluster (promedio)
-                        cluster.lat = cluster.violations.reduce((sum: any, v: any) => sum + v.lat, 0) / cluster.violations.length;
-                        cluster.lng = cluster.violations.reduce((sum: any, v: any) => sum + v.lng, 0) / cluster.violations.length;
+                        cluster.lat = cluster.violations.reduce((sum, v) => sum + v.lat, 0) / cluster.violations.length;
+                        cluster.lng = cluster.violations.reduce((sum, v) => sum + v.lng, 0) / cluster.violations.length;
                         addedToCluster = true;
                         break;
                     }
@@ -1628,16 +1597,16 @@ router.get('/critical-zones',
 
             // Procesar clusters para obtener estadísticas + primera fecha/hora y vehículo (para el ranking en frontend)
             const zonesWithStats = clusters.map(cluster => {
-                const graveCount = cluster.violations.filter((v: any) => v.violationType === 'grave').length;
-                const moderadaCount = cluster.violations.filter((v: any) => v.violationType === 'moderada').length;
-                const leveCount = cluster.violations.filter((v: any) => v.violationType === 'leve').length;
+                const graveCount = cluster.violations.filter(v => v.violationType === 'grave').length;
+                const moderadaCount = cluster.violations.filter(v => v.violationType === 'moderada').length;
+                const leveCount = cluster.violations.filter(v => v.violationType === 'leve').length;
                 const totalViolations = graveCount + moderadaCount + leveCount;
 
                 // ✅ CORRECCIÓN: Calcular exceso promedio desde episodios (no desde puntos individuales)
                 const avgExcess = totalViolations > 0
                     ? cluster.violations
-                        .filter((v: any) => v.violationType !== 'correcto')
-                        .reduce((sum: any, v: any) => sum + (v.avgExcess || v.excess || 0), 0) / totalViolations
+                        .filter(v => v.violationType !== 'correcto')
+                        .reduce((sum, v) => sum + ((v as SpeedViolation & { avgExcess?: number }).avgExcess || v.excess || 0), 0) / totalViolations
                     : 0;
 
                 // Primera violación del cluster para Fecha, Hora y Vehículo en el ranking
@@ -1704,7 +1673,7 @@ router.get('/critical-zones',
             });
 
         } catch (error) {
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+            const organizationId = req.orgId || req.user?.organizationId;
             logger.error('Error obteniendo zonas críticas de velocidad:', {
                 error: error instanceof Error ? error.message : String(error),
                 stack: error instanceof Error ? error.stack : undefined,
@@ -1759,7 +1728,7 @@ export default router;
 // ⚠️ DEPRECATED: Endpoint legacy no usado
 router.get('/diagnostics', authenticate, requireOrg, async (req, res) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         if (!organizationId) {
             return res.status(400).json({ success: false, error: 'Organization ID required' });
         }

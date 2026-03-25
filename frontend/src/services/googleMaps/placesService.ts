@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Places API (New) Service
  * 
@@ -98,12 +97,13 @@ class GooglePlacesService extends GoogleMapsServiceBase {
                 GOOGLE_MAPS_CONFIG.CACHE_TTL.PLACES
             );
             
-            if (!response.places || response.places.length === 0) {
+            const places = response.places as Array<Record<string, unknown>> | undefined;
+            if (!places || places.length === 0) {
                 return [];
             }
-            
-            return response.places.map((place: Record<string, unknown>) => this.parsePlace(place));
-            
+
+            return places.map((place) => this.parsePlace(place));
+
         } catch (error: unknown) {
             const err = error as { message?: string };
             logger.error('Places: Error en búsqueda cercana', {
@@ -161,12 +161,13 @@ class GooglePlacesService extends GoogleMapsServiceBase {
                 GOOGLE_MAPS_CONFIG.CACHE_TTL.PLACES
             );
             
-            if (!response.places || response.places.length === 0) {
+            const places = response.places as Array<Record<string, unknown>> | undefined;
+            if (!places || places.length === 0) {
                 return [];
             }
-            
-            return response.places.map((place: Record<string, unknown>) => this.parsePlace(place));
-            
+
+            return places.map((place) => this.parsePlace(place));
+
         } catch (error: unknown) {
             const err = error as { message?: string };
             logger.error('Places: Error en búsqueda de texto', {
@@ -275,25 +276,28 @@ class GooglePlacesService extends GoogleMapsServiceBase {
      * Parsea respuesta de lugar a nuestro formato
      */
     private parsePlace(place: Record<string, unknown>): Place {
+        const displayName = place.displayName as { text?: string } | undefined;
+        const location = place.location as { latitude?: number; longitude?: number } | undefined;
+        const openingHours = place.currentOpeningHours as { openNow?: boolean; weekdayDescriptions?: string[] } | undefined;
         return {
-            id: place.id,
-            displayName: place.displayName?.text || 'Sin nombre',
-            formattedAddress: place.formattedAddress,
+            id: place.id as string,
+            displayName: displayName?.text || 'Sin nombre',
+            formattedAddress: place.formattedAddress as string | undefined,
             location: {
-                lat: place.location?.latitude || 0,
-                lng: place.location?.longitude || 0,
+                lat: location?.latitude || 0,
+                lng: location?.longitude || 0,
             },
-            types: place.types || [],
-            rating: place.rating,
-            userRatingCount: place.userRatingCount,
-            businessStatus: place.businessStatus,
-            priceLevel: place.priceLevel,
-            websiteUri: place.websiteUri,
-            phoneNumber: place.nationalPhoneNumber,
-            openingHours: place.currentOpeningHours
+            types: (place.types as string[] | undefined) || [],
+            rating: place.rating as number | undefined,
+            userRatingCount: place.userRatingCount as number | undefined,
+            businessStatus: place.businessStatus as Place['businessStatus'],
+            priceLevel: place.priceLevel as Place['priceLevel'],
+            websiteUri: place.websiteUri as string | undefined,
+            phoneNumber: place.nationalPhoneNumber as string | undefined,
+            openingHours: openingHours
                 ? {
-                      openNow: place.currentOpeningHours.openNow,
-                      weekdayDescriptions: place.currentOpeningHours.weekdayDescriptions,
+                      openNow: openingHours.openNow,
+                      weekdayDescriptions: openingHours.weekdayDescriptions,
                   }
                 : undefined,
         };

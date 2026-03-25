@@ -87,7 +87,7 @@ export function generateKPIAnalysisComment(
  */
 export function formatSelectedVehicleLabel(
     selectedIds: string[] | undefined,
-    vehiclesList: any[] | undefined,
+    vehiclesList: { id: string; identifier?: string; dobackId?: string; name?: string; vehicleName?: string; licensePlate?: string; plate?: string }[] | undefined,
     anonymize?: boolean
 ): string {
     if (!selectedIds || selectedIds.length === 0) {

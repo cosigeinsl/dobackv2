@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { ApiResponse } from '../types/api';
 import { logger } from '../utils/logger';
 import { apiService } from './api';
@@ -144,7 +143,7 @@ export async function loadKPIData(options: UnifiedDataOptions): Promise<KPIData>
                 throw new Error(resp.message || 'Invalid response format');
             }
         } else {
-            data = response as CompleteSummary;
+            data = response as unknown as CompleteSummary;
         }
 
         // ✅ LOG: Verificar qué datos se están recibiendo del backend

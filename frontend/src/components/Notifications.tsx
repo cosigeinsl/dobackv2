@@ -179,7 +179,7 @@ export const PersistentNotification: React.FC<PersistentNotificationProps> = ({
 export const useApiNotifications = () => {
     const { success, error: showError, warning, info } = useNotifications();
 
-    const handleApiSuccess = useCallback((message: string, data?: any) => {
+    const handleApiSuccess = useCallback((message: string, data?: unknown) => {
         success(message);
         if (data && process.env.NODE_ENV === 'development') {
             logger.info('API Success:', data);
@@ -205,14 +205,14 @@ export const useApiNotifications = () => {
         }
     }, [showError]);
 
-    const handleApiWarning = useCallback((message: string, data?: any) => {
+    const handleApiWarning = useCallback((message: string, data?: unknown) => {
         warning(message);
         if (data && process.env.NODE_ENV === 'development') {
             logger.warn('API Warning:', data);
         }
     }, [warning]);
 
-    const handleApiInfo = useCallback((message: string, data?: any) => {
+    const handleApiInfo = useCallback((message: string, data?: unknown) => {
         info(message);
         if (data && process.env.NODE_ENV === 'development') {
             logger.info('API Info:', data);

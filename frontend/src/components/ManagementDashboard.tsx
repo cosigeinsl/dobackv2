@@ -1,4 +1,3 @@
-// @ts-nocheck
 import CloseIcon from '@mui/icons-material/Close';
 import Alert from '@mui/material/Alert';
 import Avatar from '@mui/material/Avatar';
@@ -25,7 +24,7 @@ import { authService } from '../services/auth';
 import { deletePark } from '../services/parks';
 import { deleteVehicle } from '../services/vehicles';
 import { deleteZone } from '../services/zones';
-import { EventClusterMap, type EventClusterMapCluster } from './EventClusterMap';
+import { EventClusterMap, type EventClusterMapCluster, type MapSelectableLocation } from './EventClusterMap';
 import { OptimizedEventList } from './OptimizedEventList';
 import { ParkForm } from './ParkForm';
 import { ParkKPIWidget } from './ParkKPIWidget';
@@ -79,7 +78,7 @@ export const ManagementDashboard: React.FC = () => {
 
     const handleTabChange = (_event: SyntheticEvent, newValue: number) => setTab(newValue);
     const handleCreate = () => { setEditData(null); setShowForm(true); };
-    const handleEdit = (data: unknown) => { setEditData(data); setShowForm(true); };
+    const handleEdit = (data: unknown) => { setEditData(data as Record<string, unknown>); setShowForm(true); };
     const handleFormSubmit = () => { setShowForm(false); setEditData(null); setRefreshKey(k => k + 1); };
     const handleSnackbar = (message: string, severity: 'success' | 'error') => setSnackbar({ open: true, message, severity });
 
@@ -289,7 +288,7 @@ export const ManagementDashboard: React.FC = () => {
                                     token={token}
                                     parks={parks}
                                     vehicles={vehicles}
-                                    selectedEvent={selectedEvent}
+                                    selectedEvent={selectedEvent as MapSelectableLocation | null}
                                     onSelectEvent={setSelectedEvent}
                                 />
                             </CardContent>
@@ -304,12 +303,12 @@ export const ManagementDashboard: React.FC = () => {
                                 {errorEventos && <div style={{ color: 'red' }}>Error: {errorEventos}</div>}
                                 {!loadingEventos && !errorEventos && (
                                     <OptimizedEventList
-                                        events={eventos || []}
+                                        events={(eventos || []) as unknown as StabilityIndexEvent[]}
                                         height={600}
                                         parks={parks}
                                         vehicles={vehicles}
                                         onEventClick={setSelectedEvent}
-                                        selectedEventId={selectedEvent ? (selectedEvent.id || `${selectedEvent.timestamp}-${selectedEvent.lat}-${selectedEvent.lon}`) : null}
+                                        selectedEventId={selectedEvent ? (selectedEvent.id || `${'timestamp' in selectedEvent ? String(selectedEvent.timestamp) : ''}-${selectedEvent.lat}-${selectedEvent.lon}`) : null}
                                     />
                                 )}
                             </CardContent>
@@ -329,8 +328,8 @@ export const ManagementDashboard: React.FC = () => {
                             <IconButton onClick={() => setShowForm(false)}><CloseIcon /></IconButton>
                         </Box>
                         {tab === 1 && <ParkForm token={token} initialData={editData} onSubmit={handleFormSubmit} />}
-                        {tab === 2 && <ZoneForm token={token} initialData={editData} onSubmit={handleFormSubmit} />}
-                        {tab === 3 && <VehicleForm token={token} initialData={editData} onSubmit={handleFormSubmit} />}
+                        {tab === 2 && <ZoneForm token={token} initialData={editData as Parameters<typeof ZoneForm>[0]['initialData']} onSubmit={handleFormSubmit} />}
+                        {tab === 3 && <VehicleForm token={token} initialData={editData as Parameters<typeof VehicleForm>[0]['initialData']} onSubmit={handleFormSubmit} />}
                     </Box>
                 </Drawer>
             )}
@@ -344,7 +343,7 @@ export const ManagementDashboard: React.FC = () => {
                     </Box>
                     {selectedEvent && (
                         <>
-                            <Typography variant="subtitle2" sx={{ mt: 2 }}>Tipo: {selectedEvent.tipos?.join(', ') ?? ('type' in selectedEvent ? selectedEvent.type : '—')}</Typography>
+                            <Typography variant="subtitle2" sx={{ mt: 2 }}>Tipo: {('tipos' in selectedEvent ? (selectedEvent as unknown as { tipos?: string[] }).tipos?.join(', ') : undefined) ?? ('type' in selectedEvent ? selectedEvent.type : '—')}</Typography>
                             <Typography variant="body2">Severidad: {'level' in selectedEvent && selectedEvent.level ? selectedEvent.level : 'severity' in selectedEvent ? selectedEvent.severity : '—'}</Typography>
                             <Typography variant="body2">Vehículo: {'vehicleId' in selectedEvent ? selectedEvent.vehicleId : 'vehicleIdentifier' in selectedEvent ? selectedEvent.vehicleIdentifier : '—'}</Typography>
                             <Typography variant="body2">Parque: {'parkId' in selectedEvent ? selectedEvent.parkId : '—'}</Typography>

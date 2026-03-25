@@ -17,7 +17,7 @@ function csrfTokenUrl(): string {
     if (typeof window !== 'undefined') {
         return `${window.location.origin}/api/csrf-token`;
     }
-    return 'http://localhost:9998/api/csrf-token';
+    return '/api/csrf-token';
 }
 
 /**

@@ -86,9 +86,10 @@ export const UnifiedExportButton: React.FC<UnifiedExportButtonProps> = ({
                 tabName,
                 data
             });
-        } catch (error: any) {
-            logger.error('Error generando Word', { error: error.message });
-            toast.error(`Error al generar Word: ${error.message}`);
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            logger.error('Error generando Word', { error: msg });
+            toast.error(`Error al generar Word: ${msg}`);
         }
     };
 

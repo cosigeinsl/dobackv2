@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useCallback, useEffect, useState } from 'react';
 import { getOrganizationId } from '../config/organization';
 import { useAuth } from './useAuth';
@@ -221,7 +220,7 @@ export const useExecutiveDashboardData = () => {
                             intensity,
                             timestamp: event.timestamp,
                             vehicleId: event.vehicleId,
-                            vehicleName: event.vehicleName || event.vehicleId,
+                            vehicleName: String(event.vehicleName || event.vehicleId || 'Desconocido'),
                             eventType: event.eventType,
                             severity: sev,
                             speed: event.speed || 0,

@@ -2,6 +2,7 @@ import { Router } from 'express';
 import multer from 'multer';
 import { DataController } from '../controllers/dataController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 
 const router = Router();
 const dataController = new DataController();
@@ -16,17 +17,19 @@ const upload = multer({
 router.post(
     '/upload',
     authenticate,
+    requireOrg,
     upload.single('file'),
     dataController.uploadFile.bind(dataController)
 );
 
 // Get sessions
-router.get('/sessions', authenticate, dataController.getSessions.bind(dataController));
+router.get('/sessions', authenticate, requireOrg, dataController.getSessions.bind(dataController));
 
 // Get session details
 router.get(
     '/sessions/:sessionId',
     authenticate,
+    requireOrg,
     dataController.getSessionDetails.bind(dataController)
 );
 

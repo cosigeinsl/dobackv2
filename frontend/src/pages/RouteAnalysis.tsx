@@ -28,6 +28,7 @@ import TableRow from '@mui/material/TableRow';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
+import type { SelectChangeEvent } from '@mui/material/Select';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import React, { useEffect, useState } from 'react';
@@ -99,11 +100,11 @@ const RouteAnalysis: React.FC = () => {
     const mapZoom = 11;
 
     // Handlers
-    const handleTimeRangeChange = (event: any) => {
-        setTimeRange(event.target.value);
+    const handleTimeRangeChange = (event: SelectChangeEvent<'week' | 'month' | 'quarter'>) => {
+        setTimeRange(event.target.value as 'week' | 'month' | 'quarter');
     };
 
-    const _handleRouteChange = (event: any) => {
+    const _handleRouteChange = (event: SelectChangeEvent<string>) => {
         setSelectedRoute(event.target.value);
     };
 
@@ -141,8 +142,8 @@ const RouteAnalysis: React.FC = () => {
                 `/api/route-analysis/summary?timeRange=${timeRange}`
             )
             .then((res) => {
-                const payload = (res as any)?.data ?? res;
-                const data = payload?.data;
+                // ApiResponse<T>.data contains the backend envelope; .data.data has the payload
+                const data = res.data?.data;
                 if (cancelled || !data) return;
                 setRoutes(data.routes ?? []);
                 setBottlenecks(data.bottlenecks ?? []);

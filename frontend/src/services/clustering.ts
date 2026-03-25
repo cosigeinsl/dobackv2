@@ -1,8 +1,10 @@
-// @ts-nocheck
 const API_URL = '/api/events/cluster';
 
-export async function getEventClusters(params: Record<string, string | number | boolean>, token: string) {
-    const query = new URLSearchParams(params).toString();
+export async function getEventClusters(params: Record<string, string | number | boolean>, token: string): Promise<unknown> {
+    const stringParams: Record<string, string> = Object.fromEntries(
+        Object.entries(params).map(([k, v]) => [k, String(v)])
+    );
+    const query = new URLSearchParams(stringParams).toString();
     const url = `${API_URL}?${query}`;
     const res = await fetch(url, {
         headers: { Authorization: `Bearer ${token}` },

@@ -79,7 +79,7 @@ export const KioskPage: React.FC = () => {
     }, [uid, loginRfid, kioskCode]);
 
     useEffect(() => {
-        if (uid.endsWith('\n') || (uid.length > 5 && uid.includes('\n'))) {
+        if (uid.includes('\n') && uid.replace(/\n/g, '').trim().length >= 4) {
             const clean = uid.replace(/\n/g, '').trim();
             if (clean) {
                 setUid(clean);

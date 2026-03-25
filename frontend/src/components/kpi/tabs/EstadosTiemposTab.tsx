@@ -18,19 +18,28 @@ interface ActivityData {
     km_total?: number;
     driving_hours?: number;
     rotativo_on_seconds?: number;
+    rotativo_on_percentage?: number;
 }
 
 interface StabilityData {
     stability_score?: number;
     critical_events?: number;
+    total_incidents?: number;
+    critical?: number;
+    moderate?: number;
+    light?: number;
+    por_tipo?: Record<string, number>;
 }
 
 interface QualityData {
     avg_response_time?: number;
+    indice_promedio?: number;
+    calificacion?: string;
+    estrellas?: number;
 }
 
 interface EstadosTiemposTabProps {
-    states?: { states?: StateInterval[] };
+    states?: { states?: StateInterval[]; time_outside_formatted?: string };
     activity?: ActivityData;
     stability?: StabilityData;
     quality?: QualityData;

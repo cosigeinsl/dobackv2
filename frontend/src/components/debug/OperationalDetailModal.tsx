@@ -64,7 +64,7 @@ interface OperationalDetailModalProps {
         lat?: number;
         lon?: number;
         anchorIdx?: number;
-        [key: string]: any;
+        [key: string]: unknown;
     }>;
     segments?: Array<{
         clave: number;
@@ -137,7 +137,7 @@ export const OperationalDetailModal: React.FC<OperationalDetailModalProps> = ({
         });
 
         // Si no encontramos segmento exacto, buscar por timeline
-        let activeSegment: any = null;
+        let activeSegment: { startTime: string; endTime: string; duration: number; points: [number, number][] } | null = null;
         if (!currentSegment) {
             const window = 10; // ±10 puntos
             const startIdx = Math.max(0, instant.idx - window);

@@ -16,7 +16,8 @@ interface MetricsPanelProps {
     };
 }
 
-const Grid = MuiGrid as any; // Temporal fix para los errores de tipo
+// MUI v5 Grid has complex overload types — cast to avoid React 18 children prop incompatibility
+const Grid = MuiGrid as unknown as React.FC<React.ComponentPropsWithoutRef<typeof MuiGrid>>;
 
 const MetricsPanel: React.FC<MetricsPanelProps> = ({ metrics }) => {
     const getStabilityColor = (si: number) => {

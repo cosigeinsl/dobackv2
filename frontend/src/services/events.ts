@@ -1,4 +1,3 @@
-// @ts-nocheck
 import type { Event, EventCondition } from '../types/events';
 import { EventStatus, EventType } from '../types/events';
 import { logger } from '../utils/logger.js';

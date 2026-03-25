@@ -66,6 +66,7 @@ export interface EventCondition {
     value: string;
     value2?: string;
     unit?: string;
+    type?: string;
     createdAt?: Date;
     updatedAt?: Date;
 }

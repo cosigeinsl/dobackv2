@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import { useOptionalFiltersContext } from '../contexts/FiltersContext';
@@ -105,7 +104,7 @@ export const useGlobalFilters = () => {
                 // Usar parkId que ya devuelve el backend; no reasignar por nombre
                 logger.info('🔄 useGlobalFilters: Actualizando estado de vehículos', {
                     count: vehicleList.length,
-                    vehicleIds: vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean)
+                    vehicleIds: vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id))
                 });
 
                 setVehicles(vehicleList);
@@ -131,7 +130,7 @@ export const useGlobalFilters = () => {
                     const currentVehicles = prev.filters.vehicles || [];
                     if (currentVehicles.length === 0 && vehicleList.length > 0) {
                         // Obtener todos los IDs de vehículos disponibles
-                        const allVehicleIds = vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                        const allVehicleIds = vehicleList.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id));
                         logger.info('✅ Auto-seleccionando todos los vehículos:', allVehicleIds.length);
                         return {
                             ...prev,
@@ -358,7 +357,7 @@ export const useGlobalFilters = () => {
         if (vehicles.length > 0) {
             logger.info('✅ useGlobalFilters: Estado de vehículos actualizado', {
                 count: vehicles.length,
-                vehicleIds: vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean).slice(0, 5)
+                vehicleIds: vehicles.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id)).slice(0, 5)
             });
         }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- vehicles stable; length sufficient for debug
@@ -371,7 +370,7 @@ export const useGlobalFilters = () => {
 
         // Solo ejecutar si hay vehículos disponibles, no hay selección, y no se ha auto-seleccionado ya
         if (vehicles.length > 0 && state.filters.vehicles.length === 0 && !hasAutoSelectedRef.current) {
-            const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
+            const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id));
             if (allVehicleIds.length > 0) {
                 logger.info('✅ Auto-seleccionando todos los vehículos (useEffect):', allVehicleIds.length);
                 hasAutoSelectedRef.current = true;
@@ -412,7 +411,7 @@ export const useGlobalFilters = () => {
             // ✅ NUEVO: Si se intenta establecer un array vacío de vehículos, seleccionar todos automáticamente
             let finalVehicles = newFilters.vehicles;
             if (newFilters.vehicles !== undefined && newFilters.vehicles.length === 0 && vehicles.length > 0) {
-                const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                const allVehicleIds = vehicles.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id));
                 if (allVehicleIds.length > 0) {
                     logger.info('✅ Auto-seleccionando todos los vehículos (updateFilters):', allVehicleIds.length);
                     finalVehicles = allVehicleIds;
@@ -481,7 +480,7 @@ export const useGlobalFilters = () => {
             setState(prev => {
                 const currentVehicles = prev.filters.vehicles || [];
                 if (currentVehicles.length === 0 && allVehicles.length > 0) {
-                    const allVehicleIds = allVehicles.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    const allVehicleIds = allVehicles.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id));
                     logger.info('✅ Auto-seleccionando todos los vehículos tras cambiar parque:', allVehicleIds.length);
                     return {
                         ...prev,
@@ -513,7 +512,7 @@ export const useGlobalFilters = () => {
             if (!preserveVehicles) {
                 setState(prev => {
                     // ✅ NUEVO: Si se limpian los vehículos, seleccionar todos los del parque filtrado
-                    const allFilteredVehicleIds = filtered.map((v) => v.id || v.identifier || v.dobackId).filter(Boolean);
+                    const allFilteredVehicleIds = filtered.map((v) => v.id || v.identifier || v.dobackId).filter((id): id is string => Boolean(id));
                     logger.info('✅ Auto-seleccionando todos los vehículos del parque:', allFilteredVehicleIds.length);
                     return {
                         ...prev,
@@ -670,7 +669,7 @@ export const useGlobalFilters = () => {
         // ✅ NUEVO: Solo enviar filtro de vehículos si hay selección específica
         // Si todos los vehículos disponibles están seleccionados, no enviar filtro (equivalente a "todos")
         const currentVehicles = state.filters.vehicles || [];
-        const availableVehicleIds = vehicles.map((v) => v.id || v.identifier).filter(Boolean);
+        const availableVehicleIds = vehicles.map((v) => v.id || v.identifier).filter((id): id is string => Boolean(id));
         
         // Verificar si todos los vehículos disponibles están seleccionados
         const allVehiclesSelected = currentVehicles.length > 0 &&

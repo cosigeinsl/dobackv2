@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * SessionsSimpleView - Versión Simple de Sesiones y Recorridos
  * 
@@ -157,7 +156,8 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
     const isMobile = useMediaQuery(theme.breakpoints.down('md'));
     const listHeight = isMobile ? Math.min(400, typeof window !== 'undefined' ? window.innerHeight - 420 : 400) : 600;
     const { user: _user } = useAuth();
-    const { filters, vehicles } = useGlobalFilters();
+    const { filters, vehicles: _rawVehicles } = useGlobalFilters();
+    const vehicles = _rawVehicles as Array<{ id: string; name?: string; identifier?: string; dobackId?: string; parkId?: string }>;
     const [selectedSessionId, setSelectedSessionId] = useState<string>('');
     const [page, setPage] = useState(1);
     const [sortBy, setSortBy] = useState<SortOption>('default');
@@ -242,7 +242,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                     summaryParams.set('startDate', from);
                     summaryParams.set('endDate', to);
                     const summaryRes = await apiService
-                        .get<{ success: boolean; data?: { bySession: SummaryBySessionRow[] } }>(
+                        .get<{ bySession: SummaryBySessionRow[] }>(
                             `/api/sessions/summary-by-session?${summaryParams.toString()}`
                         )
                         .catch(() => ({ success: false as const, data: undefined }));
@@ -411,7 +411,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                         speedEvents = violations
                             .filter((v) => {
                                 // Validar coordenadas
-                                const hasValidCoords = v.lat && v.lng && !isNaN(parseFloat(v.lat)) && !isNaN(parseFloat(v.lng));
+                                const hasValidCoords = v.lat && v.lng && !isNaN(parseFloat(String(v.lat))) && !isNaN(parseFloat(String(v.lng)));
                                 if (!hasValidCoords) return false;
 
                                 // Si el evento tiene sessionId, debe coincidir exactamente
@@ -422,7 +422,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                 // Si no tiene sessionId, verificar que esté en el rango de tiempo de la sesión
                                 if (session.startTime && session.endTime) {
                                     try {
-                                        const eventTime = new Date(v.timestamp);
+                                        const eventTime = new Date(v.timestamp as string | number);
                                         const sessionStart = new Date(session.startTime);
                                         const sessionEnd = new Date(session.endTime);
 
@@ -698,7 +698,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                     height="100%"
                     route={routeData.route}
                     events={routeData.events}
-                    vehicleName={routeData.session?.vehicleName || 'Vehículo'}
+                    vehicleName={(routeData.session?.vehicleName as string | undefined) || 'Vehículo'}
                 />
             </div>
         );
@@ -781,7 +781,7 @@ export const SessionsSimpleView: React.FC<SessionsSimpleViewProps> = ({ tvWallMo
                                         height="100%"
                                         route={routeData.route}
                                         events={routeData.events}
-                                        vehicleName={routeData.session?.vehicleName || 'Vehículo'}
+                                        vehicleName={(routeData.session?.vehicleName as string | undefined) || 'Vehículo'}
                                     />
 
                                     {/* Leyenda abajo del mapa - Arreglada para que no se corte */}

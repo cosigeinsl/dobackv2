@@ -1,4 +1,3 @@
-// @ts-nocheck
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import TableChartIcon from '@mui/icons-material/TableChart';
 import Accordion from '@mui/material/Accordion';
@@ -78,6 +77,9 @@ type SessionsTimelineLike = {
         tMs?: number;
         timestamp?: string;
         speedKmh?: number;
+        lat?: number;
+        lon?: number;
+        heading?: number;
         stability?: { lateralAccel?: number; longitudinalAccel?: number };
     }>;
     stabilityEvents?: Array<{ anchorIdx?: number; lateralAccel?: number; longitudinalAccel?: number }>;
@@ -261,14 +263,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
         ? bootstrapSessions
         : (Array.isArray(sessionsDataFromApi)
             ? sessionsDataFromApi
-            : (sessionsDataFromApi?.sessions ?? []));
+            : ((sessionsDataFromApi as { sessions?: unknown[] } | null | undefined)?.sessions ?? []));
     // #region agent log
     useEffect(() => {
         const _rawLen = Array.isArray(sessionsDataRaw) ? sessionsDataRaw.length : (sessionsDataRaw ? -1 : 0);
     }, [useBootstrap, filters.dateRange?.start, filters.dateRange?.end, selectedVehicleId, sessionsDataRaw, bootstrapData, bootstrapSessions]);
     // #endregion
     const sessionsLoading = useBootstrap && bootstrapLoading ? bootstrapLoading : sessionsLoadingFromApi;
-    const pagination = useBootstrap && bootstrapPagination ? bootstrapPagination : paginationFromApi;
+    const pagination = (useBootstrap && bootstrapPagination ? bootstrapPagination : paginationFromApi) as { page?: number; limit?: number; total?: number; totalPages?: number; hasMore?: boolean } | null;
     const hasMore = useBootstrap && bootstrapPagination ? (bootstrapPagination.hasMore ?? false) : hasMoreFromApi;
 
     // ✅ CORRECCIÓN: Asegurar que sessionsData siempre sea un array
@@ -1675,7 +1677,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             response = {
                                 success: true,
                                 data: {
-                                    route: overview.data.map((p: { lat: number; lng: number; speed?: number; ts: number }) => ({
+                                    route: overview.data.map((p) => ({
                                         lat: p.lat,
                                         lng: p.lng,
                                         speed: p.speed || 0,
@@ -1701,13 +1703,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
 
                             // Fallback a endpoint legacy
                             const legacy = await apiService.get<{
-                                success: boolean;
-                                data?: {
-                                    route?: Array<Record<string, unknown>>;
-                                    events?: Array<Record<string, unknown>>;
-                                    session?: Record<string, unknown>;
-                                    stats?: CachedRouteEntry['stats'];
-                                };
+                                route?: Array<Record<string, unknown>>;
+                                events?: Array<Record<string, unknown>>;
+                                session?: Record<string, unknown>;
+                                stats?: CachedRouteEntry['stats'];
                             }>(`/api/session-route/${session.id}`);
                             if (legacy.success && legacy.data) {
                                 const d = legacy.data;
@@ -1977,9 +1976,14 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     vehicleName: currentDailySummary.vehicleName,
                     startTime: new Date(`${currentDailySummary.date}T00:00:00`).toISOString(),
                     endTime: new Date(`${currentDailySummary.date}T23:59:59`).toISOString(),
+                    startDateIso: new Date(`${currentDailySummary.date}T00:00:00`).toISOString(),
+                    endDateIso: new Date(`${currentDailySummary.date}T23:59:59`).toISOString(),
+                    dateKey: currentDailySummary.date,
                     duration: formatDuration(currentDailySummary.totalDurationSeconds),
+                    durationSeconds: currentDailySummary.totalDurationSeconds,
                     distance: Number(currentDailySummary.totalDistanceKm.toFixed(2)),
                     status: 'completed',
+                    route: [],
                     events: [],
                     avgSpeed: Number(currentDailySummary.avgSpeed.toFixed(1)),
                     maxSpeed: currentDailySummary.maxSpeed
@@ -2080,7 +2084,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 currentRouteData = {
                     route: routeFromTimeline,
                     events: eventsForExport,
-                    session: null,
+                    session: {},
                     stats: {
                         validRoutePoints: routeFromTimeline.length,
                         validEvents: eventsForExport.length,
@@ -2265,11 +2269,11 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     // Calcular métricas desde routeData
                     const routePoints = currentRouteData.route;
                     const validSpeeds = routePoints
-                        .filter((p): p is RoutePoint & { speed: number } => {
+                        .filter((p) => {
                             const sp = p.speed;
                             return sp != null && sp > 0 && sp < 200;
                         })
-                        .map((p) => p.speed);
+                        .map((p) => p.speed as number);
                     const avgSpeed = validSpeeds.length > 0
                         ? validSpeeds.reduce((sum: number, s: number) => sum + s, 0) / validSpeeds.length
                         : 0;
@@ -2362,9 +2366,9 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                 if (exportOpts?.includeNarratives && !narrativasForExport && sessionsToInclude.length > 0) {
                     try {
                         const sessionIdsParam = sessionsToInclude.map(s => s.id).join(',');
-                        const raw = await apiService.get<{ success: boolean; narrativas?: typeof narrativas }>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`, { timeout: 120000 });
-                        if (raw?.success && raw.narrativas) {
-                            narrativasForExport = raw.narrativas;
+                        const raw = await apiService.get<{ narrativas?: typeof narrativas }>(`/api/sessions/timeline/narratives?sessionIds=${sessionIdsParam}`, { timeout: 120000 });
+                        if (raw?.success && raw.data?.narrativas) {
+                            narrativasForExport = raw.data.narrativas;
                             logger.info('Narrativas cargadas para exportación', { salidas: narrativasForExport?.totalSalidas });
                         }
                     } catch (err) {
@@ -2664,7 +2668,7 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 response = {
                                     success: true,
                                     data: {
-                                        route: overview.data.map((p: { lat: number; lng: number; speed?: number; ts: number }) => ({
+                                        route: overview.data.map((p) => ({
                                             lat: p.lat,
                                             lng: p.lng,
                                             speed: p.speed || 0,
@@ -2676,13 +2680,10 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                                 };
                             } catch {
                                 const legacy = await apiService.get<{
-                                    success: boolean;
-                                    data?: {
-                                        route?: Array<Record<string, unknown>>;
-                                        events?: SessionMapEvent[];
-                                        session?: Record<string, unknown>;
-                                        stats?: CachedRouteEntry['stats'];
-                                    };
+                                    route?: Array<Record<string, unknown>>;
+                                    events?: SessionMapEvent[];
+                                    session?: Record<string, unknown>;
+                                    stats?: CachedRouteEntry['stats'];
                                 }>(`/api/session-route/${session.id}`);
                                 if (legacy.success && legacy.data) {
                                     const d = legacy.data;
@@ -2819,15 +2820,13 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                             vehicleId: selectedVehicleId,
                             date: dayInfo.date
                         });
-                        const reportResponse = await apiService.get<{
-                            success: boolean;
-                            data?: { missions?: DailyReportMission[] };
-                        }>(`/api/sessions/daily-report?${reportParams.toString()}`, {
+                        const reportResponse = await apiService.get<{ missions?: DailyReportMission[] }>(
+                            `/api/sessions/daily-report?${reportParams.toString()}`, {
                             timeout: 120000 // 2 minutos para geocodificación
                         });
 
                         if (reportResponse.success && Array.isArray(reportResponse.data?.missions)) {
-                            dailyMissionsForExport = reportResponse.data.missions;
+                            dailyMissionsForExport = reportResponse.data!.missions!;
                             logger.info(`Informe diario obtenido para ${dayInfo.date}`, {
                                 missionsCount: dailyMissionsForExport.length
                             });

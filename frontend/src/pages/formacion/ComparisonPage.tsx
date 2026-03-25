@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * ComparisonPage - Comparador Dual - Estructura Idéntica al Visor Operativo
  * 
@@ -384,7 +383,7 @@ export const ComparisonPage: React.FC = () => {
                     const ev = e && typeof e === 'object' ? (e as Record<string, unknown>) : {};
                     const details = ev.details && typeof ev.details === 'object' ? (ev.details as Record<string, unknown>) : {};
                     return {
-                        timestamp: ev.timestamp,
+                        timestamp: String(ev.timestamp ?? ''),
                         type: String(ev.type ?? ev.tipo ?? 'N/D').split(',')[0]?.trim() || 'N/D',
                         severity: String(ev.severity ?? ev.severidad ?? 'leve').split(',')[0]?.trim() || 'leve',
                         si: Number(ev.si ?? details.si ?? 0)
@@ -395,7 +394,7 @@ export const ComparisonPage: React.FC = () => {
                     const speed = Number(ev.speed ?? ev.velocidad ?? 0);
                     const limit = Number(ev.speedLimit ?? ev.limite ?? 0);
                     return {
-                        timestamp: ev.timestamp,
+                        timestamp: String(ev.timestamp ?? ''),
                         speed,
                         limit,
                         excess: Number(ev.excess ?? speed - limit),
@@ -407,8 +406,8 @@ export const ComparisonPage: React.FC = () => {
                 const geofenceEvents = asUnknownArray(geofenceSrc).map((e) => {
                     const ev = e && typeof e === 'object' ? (e as Record<string, unknown>) : {};
                     return {
-                        timestamp: ev.timestamp,
-                        action: ev.type ?? 'N/D',
+                        timestamp: String(ev.timestamp ?? ''),
+                        action: String(ev.type ?? 'N/D'),
                         geofenceName: String(ev.geofenceName ?? 'N/D')
                     };
                 });

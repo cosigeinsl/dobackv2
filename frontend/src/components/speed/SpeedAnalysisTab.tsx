@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
     ExclamationTriangleIcon,
     InformationCircleIcon,
@@ -73,6 +72,9 @@ interface SpeedCriticalZoneRow {
     totalViolations?: number;
     avgExcess?: number;
     grave?: number;
+    moderada?: number;
+    leve?: number;
+    location?: string;
 }
 
 // ✅ P0 CRÍTICO: MapUpdater movido a componente compartido en components/maps/MapUpdater.tsx
@@ -227,12 +229,13 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { anonymize } = useAppMode();
-    const { filters, vehicles, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
+    const { filters, vehicles: _rawVehicles, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
+    const vehicles = _rawVehicles as Array<{ id?: string; name?: string; identifier?: string; dobackId?: string; parkId?: string; park?: { id?: string; identifier?: string } }>;
 
     const getViolationVehicleDisplayName = useCallback((v: SpeedViolation) => {
         const vehicle = vehicles.find(ve => ve.id === v.vehicleId || ve.identifier === v.vehicleId);
         return getVehicleDisplayName(
-            vehicle ? { id: vehicle.id, name: vehicle.name } : { id: v.vehicleId, name: v.vehicleName },
+            vehicle ? { id: vehicle.id ?? v.vehicleId, name: vehicle.name } : { id: v.vehicleId, name: v.vehicleName },
             anonymize
         );
     }, [vehicles, anonymize]);
@@ -317,14 +320,27 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
         }
     });
 
+    const typedBackendStats = backendStats as {
+        total?: number;
+        graves?: number;
+        moderadas?: number;
+        leves?: number;
+        withRotativo?: number;
+        withoutRotativo?: number;
+        avgSpeedExcess?: number;
+    } | undefined;
+
+    const typedViolationsData = violationsData as unknown[] | undefined;
+    const typedCriticalZonesData = criticalZonesData as unknown[] | undefined;
+
     // Extraer datos del hook y normalizar excesos
     const violations = useMemo(() => {
-        if (!violationsData || violationsData.length === 0) return [];
-        return normalizeBackendViolations(violationsData as SpeedViolation[]);
-    }, [violationsData]);
+        if (!typedViolationsData || typedViolationsData.length === 0) return [];
+        return normalizeBackendViolations(typedViolationsData as SpeedViolation[]);
+    }, [typedViolationsData]);
 
     // eslint-disable-next-line react-hooks/exhaustive-deps -- criticalZonesRaw derived
-    const criticalZonesRaw = criticalZonesData || [];
+    const criticalZonesRaw = typedCriticalZonesData || [];
     const criticalZones = useMemo((): SpeedCriticalZoneRow[] => {
         const list = [...criticalZonesRaw] as SpeedCriticalZoneRow[];
         switch (speedRankingSort) {
@@ -525,12 +541,12 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                     try {
                         // ✅ No bloquear el hilo principal: agregaciones y generación PDF en idle o timeout
                         // ✅ Usar backend stats/summary cuando existan (evitar reduce/filter sobre lista grande)
-                        const totalCount = backendStats?.total ?? violations.length;
-                        const graveCount = backendStats?.graves ?? violations.filter(v => v.violationType === 'grave').length;
-                        const moderadaCount = backendStats?.moderadas ?? violations.filter(v => v.violationType === 'moderada').length;
-                        const leveCount = backendStats?.leves ?? violations.filter(v => v.violationType === 'leve').length;
-                        const withRotativoCount = backendStats?.withRotativo ?? violations.filter(v => v.rotativoOn).length;
-                        const avgExcess = backendStats?.avgSpeedExcess ?? (violations.length > 0
+                        const totalCount = typedBackendStats?.total ?? violations.length;
+                        const graveCount = typedBackendStats?.graves ?? violations.filter(v => v.violationType === 'grave').length;
+                        const moderadaCount = typedBackendStats?.moderadas ?? violations.filter(v => v.violationType === 'moderada').length;
+                        const leveCount = typedBackendStats?.leves ?? violations.filter(v => v.violationType === 'leve').length;
+                        const withRotativoCount = typedBackendStats?.withRotativo ?? violations.filter(v => v.rotativoOn).length;
+                        const avgExcess = typedBackendStats?.avgSpeedExcess ?? (violations.length > 0
                             ? violations.reduce((sum, v) => sum + (v.speed - v.speedLimit), 0) / violations.length
                             : 0);
 
@@ -621,7 +637,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
                                         getViolationVehicleDisplayName(v) || 'N/A',
-                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        (v as SpeedViolation & { location?: string }).location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
                                         `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
@@ -645,7 +661,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
                                         getViolationVehicleDisplayName(v) || 'N/A',
-                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        (v as SpeedViolation & { location?: string }).location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
                                         `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
@@ -669,7 +685,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                     .map(v => [
                                         formatTimestamp(v.timestamp),
                                         getViolationVehicleDisplayName(v) || 'N/A',
-                                        v.location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
+                                        (v as SpeedViolation & { location?: string }).location || `${v.lat?.toFixed(4)}, ${v.lng?.toFixed(4)}`,
                                         `${v.speed} km/h`,
                                         `${v.speedLimit} km/h`,
                                         `+${(v.speed - v.speedLimit).toFixed(1)} km/h`,
@@ -886,16 +902,16 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
     // ✅ CORRECCIÓN P1: Usar estadísticas del backend si están disponibles (evitar cálculos redundantes)
     const stats = useMemo(() => {
         // ✅ CORRECCIÓN P1: Usar estadísticas del backend si están disponibles
-        if (backendStats) {
+        if (typedBackendStats) {
             return {
-                total: backendStats.total || violations.length,
+                total: typedBackendStats.total || violations.length,
                 // ✅ CORRECCIÓN P1: Mapear nombres del backend (graves, moderadas, leves) a nombres del frontend
-                grave: backendStats.graves || 0,
-                moderada: backendStats.moderadas || 0,
-                leve: backendStats.leves || 0,
-                withRotativo: backendStats.withRotativo || 0,
-                withoutRotativo: backendStats.withoutRotativo || 0,
-                avgExcess: backendStats.avgSpeedExcess || 0
+                grave: typedBackendStats.graves || 0,
+                moderada: typedBackendStats.moderadas || 0,
+                leve: typedBackendStats.leves || 0,
+                withRotativo: typedBackendStats.withRotativo || 0,
+                withoutRotativo: typedBackendStats.withoutRotativo || 0,
+                avgExcess: typedBackendStats.avgSpeedExcess || 0
             };
         }
 
@@ -1370,7 +1386,7 @@ const SpeedAnalysisTab: React.FC<SpeedAnalysisTabProps> = ({ tvWallMode = false 
                                                             <div className="mt-1 pt-1 border-t border-slate-200">
                                                                 <div className="flex items-center gap-1.5 flex-wrap">
                                                                     <span className="text-xs text-slate-500">🔵 Vel:</span>
-                                                                    {zone.grave > 0 && (
+                                                                    {(zone.grave || 0) > 0 && (
                                                                         <span className="px-1.5 py-0.5 rounded text-xs font-medium flex items-center gap-0.5" style={{ backgroundColor: SEVERITY_COLORS_SPEED.grave.bg, color: SEVERITY_COLORS_SPEED.grave.main, border: `1px solid ${SEVERITY_COLORS_SPEED.grave.border}` }}>
                                                                             <div className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: SEVERITY_COLORS_SPEED.grave.main }}></div>
                                                                             graves {zone.grave}

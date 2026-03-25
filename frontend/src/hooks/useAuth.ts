@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiService } from '../services/api';
@@ -17,6 +16,7 @@ interface AuthVerifyResponse {
         id: string;
         email: string;
         role: string;
+        organizationId?: string;
     };
 }
 
@@ -27,12 +27,13 @@ interface LoginResponse {
         id: string;
         email: string;
         role: string;
+        organizationId?: string;
     };
 }
 
 interface AuthState {
     isAuthenticated: boolean;
-    user: { id: string; email: string; role: string } | null;
+    user: { id: string; email: string; role: string; organizationId?: string } | null;
     isLoading: boolean;
     isInitialized: boolean;
 }
@@ -66,7 +67,7 @@ export const useAuth = () => {
             isVerifying.current = true;
             lastVerificationTime.current = now;
 
-            const response = await apiService.get<ApiResponse<AuthVerifyResponse>>('/api/auth/verify');
+            const response = await apiService.get<AuthVerifyResponse>('/api/auth/verify');
 
             if (response.success && mounted.current) {
                 const authResponse = response.data;
@@ -111,13 +112,13 @@ export const useAuth = () => {
 
     const login = useCallback(async (email: string, password: string) => {
         try {
-            const response = await apiService.post<ApiResponse<LoginResponse>>('/api/auth/login', { email, password });
-            if (response.success && (response.data as { access_token?: string })?.access_token) {
+            const response = await apiService.post<LoginResponse>('/api/auth/login', { email, password });
+            if (response.success && response.data?.access_token) {
                 await authService.login(email, password);
                 setAuthState(prev => ({
                     ...prev,
                     isAuthenticated: true,
-                    user: (response.data as { user?: { id: string; email: string; role: string } })?.user ?? null,
+                    user: response.data?.user ?? null,
                     isLoading: false,
                     isInitialized: true
                 }));

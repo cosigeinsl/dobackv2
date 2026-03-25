@@ -1,6 +1,7 @@
 import fs from 'fs';
 import path from 'path';
 import { Request, Response } from 'express';
+import { EventType, Prisma } from '@prisma/client';
 import { RadarAdapter } from '../adapters/radar.adapter';
 import {
     EventDTO,
@@ -18,6 +19,20 @@ function appendDebugLog(payload: Record<string, unknown>): void {
 }
 
 import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
+
+type GpsPoint = { latitude?: number | null; longitude?: number | null; speed?: number | null; timestamp?: Date | string | number | null };
+type SessionLike = {
+    id?: string;
+    GpsMeasurement?: GpsPoint[];
+    matchedgeometry?: unknown;
+    matchedGeometry?: unknown;
+    matcheddistance?: number | null;
+    matchedduration?: number | null;
+    matchedconfidence?: number | null;
+    _count?: Record<string, number>;
+    [key: string]: unknown;
+};
+type RouteLike = { source?: string; distanceMeters?: number | null; durationSeconds?: number | null } | undefined;
 
 export class TelemetryV2Controller {
     /**
@@ -149,7 +164,7 @@ export class TelemetryV2Controller {
                     speed_violations: violationCountMap.get(row.id) ?? 0
                 }
             };
-        }) as any[];
+        });
 
         const totalPages = Math.ceil(total / Number(limit));
         const getLocalDateKey = (date: Date): string => {
@@ -163,7 +178,7 @@ export class TelemetryV2Controller {
         };
         const sessionsDTO: TelemetrySessionDTO[] = sessions.map(session => {
             const bbox = this.calculateBbox(session.GpsMeasurement || []);
-            const sessionCounts = (session as any)._count || {};
+            const sessionCounts = (session._count ?? {}) as Record<string, number>;
             const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? sessionCounts.speed_violations ?? 0;
             const route = this.buildRouteSummary(session, persistedViolations);
             const summary = this.calculateSessionSummary(session, route, persistedViolations);
@@ -207,7 +222,7 @@ export class TelemetryV2Controller {
                 ? vehicleIdsParam.flatMap((s: string) => String(s).split(',').map((x: string) => x.trim()).filter(Boolean))
                 : String(vehicleIdsParam).split(',').map((s: string) => s.trim()).filter(Boolean))
             : [];
-        const orgId = req.orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId || req.user?.organizationId;
 
         appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'entry', data: { from, to, vehicleId, vehicleIds, page: Number(page), limit: Number(limit), hasOrgId: !!orgId } });
 
@@ -234,7 +249,7 @@ export class TelemetryV2Controller {
                 data: result.sessionsDTO,
                 pagination: result.pagination
             });
-        } catch (error: any) {
+        } catch (error) {
             appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'error', data: { error: error?.message } });
             logger.error('Error en TelemetryV2Controller.getSessions', {
                 error: error.message,
@@ -259,7 +274,7 @@ export class TelemetryV2Controller {
             const { from, to, vehicleId } = req.query;
 
             // ✅ FALLBACK completo para orgId
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -288,20 +303,17 @@ export class TelemetryV2Controller {
                 }
             }
 
-            const where: any = {
-                organizationId: orgId
+            const { dateFrom, dateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
+            const where: Prisma.SessionWhereInput = {
+                organizationId: orgId,
+                ...(vehicleUuid ? { vehicleId: vehicleUuid } : {}),
+                ...((dateFrom || dateToExclusive) ? {
+                    startTime: {
+                        ...(dateFrom ? { gte: dateFrom } : {}),
+                        ...(dateToExclusive ? { lt: dateToExclusive } : {})
+                    }
+                } : {})
             };
-
-            if (vehicleUuid) {
-                where.vehicleId = vehicleUuid;
-            }
-
-            if (from || to) {
-                const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from as string, to as string);
-                where.startTime = {};
-                if (dateFrom) where.startTime.gte = dateFrom;
-                if (dateToExclusive) where.startTime.lt = dateToExclusive;
-            }
 
             logger.info('Consultando TODAS las sesiones sin filtros', { where });
 
@@ -341,7 +353,7 @@ export class TelemetryV2Controller {
                 }
             });
 
-            const sessions = sessionsRaw as any[];
+            const sessions = sessionsRaw;
 
             logger.info('Sesiones encontradas (sin filtros)', {
                 count: sessions.length
@@ -360,7 +372,7 @@ export class TelemetryV2Controller {
                 // Calcular bbox de los puntos GPS
                 const bbox = this.calculateBbox(session.GpsMeasurement || []);
 
-                const sessionCounts = (session as any)._count || {};
+                const sessionCounts = (session._count ?? {}) as Record<string, number>;
                 const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
                 const route = this.buildRouteSummary(session, persistedViolations);
                 const summary = this.calculateSessionSummary(session, route, persistedViolations);
@@ -372,8 +384,8 @@ export class TelemetryV2Controller {
 
                 // Calcular velocidad máxima
                 const speeds = (session.GpsMeasurement || [])
-                    .map((m: any) => m.speed)
-                    .filter((s: any): s is number => s !== null && s !== undefined);
+                    .map((m) => m.speed)
+                    .filter((s): s is number => s !== null && s !== undefined);
                 const maxSpeed = speeds.length > 0 ? Math.max(...speeds) * 3.6 : 0; // m/s a km/h
 
                 // Flags para identificar sesiones raras
@@ -404,7 +416,7 @@ export class TelemetryV2Controller {
                 data: sessionsDTO,
                 total: sessionsDTO.length
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getAllSessions', {
                 error: error.message,
                 stack: error.stack,
@@ -427,7 +439,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             // ✅ FALLBACK para orgId
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 logger.error('Organization ID no encontrado en getSession');
@@ -461,8 +473,8 @@ export class TelemetryV2Controller {
                 });
             }
 
-            const bbox = this.calculateBbox((session as any).GpsMeasurement || []);
-            const sessionCounts = (session as any)._count || {};
+            const bbox = this.calculateBbox(session.GpsMeasurement || []);
+            const sessionCounts = (session._count ?? {}) as Record<string, number>;
             const persistedViolations = sessionCounts.speedViolations ?? sessionCounts.SpeedViolation ?? 0;
             const route = this.buildRouteSummary(session, persistedViolations);
             const summary = this.calculateSessionSummary(session, route, persistedViolations);
@@ -483,7 +495,7 @@ export class TelemetryV2Controller {
                 success: true,
                 data: sessionDTO
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getSession', {
                 error: error.message,
                 stack: error.stack,
@@ -506,7 +518,7 @@ export class TelemetryV2Controller {
             const { id } = req.params;
             const { downsample = '10s' } = req.query;
             // ✅ FALLBACK para orgId
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 logger.error('Organization ID no encontrado en getSessionPoints');
@@ -541,7 +553,7 @@ export class TelemetryV2Controller {
 
             // Aplicar downsample si es necesario
             if (downsample !== 'none') {
-                points = this.applyDownsample(points, downsample as string);
+                points = this.applyDownsample(points, downsample as string) as typeof points;
             }
 
             const pointsDTO: TelemetryPointDTO[] = points.map(point => ({
@@ -557,7 +569,7 @@ export class TelemetryV2Controller {
                 success: true,
                 data: pointsDTO
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getSessionPoints', {
                 error: error.message,
                 stack: error.stack,
@@ -579,7 +591,7 @@ export class TelemetryV2Controller {
     getRouteOverview = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -663,7 +675,7 @@ export class TelemetryV2Controller {
                 simplifiedPoints: simplifiedPoints.length,
                 compressionRatio: (allPoints.length / simplifiedPoints.length).toFixed(2)
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getRouteOverview', {
                 error: error.message,
                 stack: error.stack,
@@ -686,7 +698,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             const { from, to } = req.query;
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -757,7 +769,7 @@ export class TelemetryV2Controller {
                 to: toDate.toISOString(),
                 count: points.length
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getRouteRange', {
                 error: error.message,
                 stack: error.stack,
@@ -781,7 +793,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             const { from, to, severity, source } = req.query;
-            const orgId = req.orgId || (req as any).user?.organizationId;
+            const orgId = req.orgId || req.user?.organizationId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -790,26 +802,20 @@ export class TelemetryV2Controller {
                 });
             }
 
-            const where: any = {
+            const where: Prisma.SpeedViolationWhereInput = {
                 sessionId: id,
-                organizationId: orgId
+                organizationId: orgId,
+                ...(severity ? { violationType: severity as string } : {}),
+                ...(source ? { source: source as string } : {}),
+                ...((from || to) ? {
+                    timestamp: {
+                        ...(from ? { gte: new Date(from as string) } : {}),
+                        ...(to ? { lte: new Date(to as string) } : {})
+                    }
+                } : {})
             };
 
-            if (severity) {
-                where.violationType = severity as string;
-            }
-
-            if (source) {
-                where.source = source as string;
-            }
-
-            if (from || to) {
-                where.timestamp = {} as any;
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
-            }
-
-            const violations = await (prisma as any).speedViolation.findMany({
+            const violations = await prisma.speedViolation.findMany({
                 where,
                 orderBy: { timestamp: 'asc' }
             });
@@ -822,17 +828,17 @@ export class TelemetryV2Controller {
                 timestamp: violation.timestamp.toISOString(),
                 lat: violation.lat,
                 lon: violation.lon,
-                snappedLat: violation.snappedLat ?? undefined,
-                snappedLon: violation.snappedLon ?? undefined,
+                snappedLat: undefined,
+                snappedLon: undefined,
                 speed: violation.speed,
                 speedLimit: violation.speedLimit,
                 excess: violation.excess,
                 violationType: violation.violationType,
                 roadType: violation.roadType,
-                source: violation.source,
-                confidence: violation.confidence,
-                placeId: violation.placeId ?? undefined,
-                metadata: violation.metadata ?? undefined
+                source: violation.source ?? '',
+                confidence: violation.confidence ?? '',
+                placeId: undefined,
+                metadata: undefined
             }));
 
             return res.json({
@@ -840,7 +846,7 @@ export class TelemetryV2Controller {
                 count: dto.length,
                 data: dto
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error obteniendo excesos de velocidad', {
                 error: error.message,
                 sessionId: req.params.id
@@ -861,27 +867,20 @@ export class TelemetryV2Controller {
             const { sessionId, type, severity, geofenceId, from, to, vehicleId } = req.query;
             const orgId = req.orgId;
 
-            const where: any = {
-                organizationId: orgId
-            };
-
-            if (sessionId) where.sessionId = sessionId;
-            if (type) where.type = type;
-            if (severity) where.severity = severity;
-            if (vehicleId) {
-                where.EventVehicle = {
-                    some: {
-                        vehicleId: vehicleId as string
+            const { dateFrom: evDateFrom, dateToExclusive: evDateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
+            const where: Prisma.EventWhereInput = {
+                organizationId: orgId,
+                ...(sessionId ? { sessionId: sessionId as string } : {}),
+                ...(type ? { type: type as EventType } : {}),
+                ...(severity ? { severity: severity as string } : {}),
+                ...(vehicleId ? { EventVehicle: { some: { vehicleId: vehicleId as string } } } : {}),
+                ...((evDateFrom || evDateToExclusive) ? {
+                    timestamp: {
+                        ...(evDateFrom ? { gte: evDateFrom } : {}),
+                        ...(evDateToExclusive ? { lt: evDateToExclusive } : {})
                     }
-                };
-            }
-
-            if (from || to) {
-                const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from as string, to as string);
-                where.timestamp = {};
-                if (dateFrom) where.timestamp.gte = dateFrom;
-                if (dateToExclusive) where.timestamp.lt = dateToExclusive;
-            }
+                } : {})
+            };
 
             const events = await prisma.event.findMany({
                 where,
@@ -899,7 +898,7 @@ export class TelemetryV2Controller {
 
             const eventsDTO: EventDTO[] = events.map(event => {
                 // Extraer datos del JSON si existen
-                const eventData: any = typeof event.data === 'string' ? JSON.parse(event.data) : event.data;
+                const eventData: Record<string, unknown> = typeof event.data === 'string' ? JSON.parse(event.data) as Record<string, unknown> : (event.data as Record<string, unknown> | null) ?? {};
 
                 return {
                     id: event.id,
@@ -907,10 +906,10 @@ export class TelemetryV2Controller {
                     ts: event.timestamp.toISOString(),
                     type: event.type as string,
                     severity: (eventData?.severity || 'MEDIUM') as 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL',
-                    sessionId: eventData?.sessionId || event.id,
-                    vehicleId: eventData?.vehicleId || event.EventVehicle?.[0]?.vehicleId || '',
-                    lat: eventData?.latitude || eventData?.lat || 0,
-                    lng: eventData?.longitude || eventData?.lon || 0,
+                    sessionId: (eventData?.sessionId as string | undefined) || event.id,
+                    vehicleId: (eventData?.vehicleId as string | undefined) || event.EventVehicle?.[0]?.vehicleId || '',
+                    lat: (eventData?.latitude as number | undefined) || (eventData?.lat as number | undefined) || 0,
+                    lng: (eventData?.longitude as number | undefined) || (eventData?.lon as number | undefined) || 0,
                     meta: eventData
                 };
             });
@@ -1235,7 +1234,7 @@ export class TelemetryV2Controller {
     };
 
     // Métodos auxiliares
-    private calculateBbox(points: any[]): { minLat: number; maxLat: number; minLng: number; maxLng: number } {
+    private calculateBbox(points: GpsPoint[]): { minLat: number; maxLat: number; minLng: number; maxLng: number } {
         if (points.length === 0) {
             return { minLat: 0, maxLat: 0, minLng: 0, maxLng: 0 };
         }
@@ -1255,7 +1254,7 @@ export class TelemetryV2Controller {
         return { minLat, maxLat, minLng, maxLng };
     }
 
-    private buildRouteSummary(session: any, persistedViolations: number) {
+    private buildRouteSummary(session: SessionLike, persistedViolations: number) {
         try {
             const geometryRaw = session.matchedgeometry || session.matchedGeometry;
             const parsedGeometry = geometryRaw
@@ -1288,7 +1287,7 @@ export class TelemetryV2Controller {
                     }
                     : null
             };
-        } catch (error: any) {
+        } catch (error) {
             logger.warn('⚠️ Error parseando geometry de la sesión', {
                 sessionId: session.id,
                 error: error.message
@@ -1305,8 +1304,8 @@ export class TelemetryV2Controller {
         }
     }
 
-    private calculateSessionSummary(session: any, route?: any, persistedViolations: number = 0): any {
-        const points = (session as any).GpsMeasurement || [];
+    private calculateSessionSummary(session: SessionLike, route?: RouteLike, persistedViolations: number = 0) {
+        const points: GpsPoint[] = session.GpsMeasurement || [];
 
         if (points.length === 0) {
             return {
@@ -1314,7 +1313,7 @@ export class TelemetryV2Controller {
                 avgSpeed: 0,
                 maxSpeed: 0,
                 durationMinutes: 0,
-                source: route?.source || 'raw',
+                source: (route?.source || 'raw') as 'raw' | 'google' | 'osrm',
                 violationsCount: persistedViolations,
                 eventsBySeverity: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 }
             };
@@ -1378,13 +1377,13 @@ export class TelemetryV2Controller {
             avgSpeed: avgSpeedFromRoute,
             maxSpeed: Math.round(maxSpeed * 100) / 100,
             durationMinutes: finalDurationMinutes,
-            source: route?.source || 'raw',
+            source: (route?.source || 'raw') as 'raw' | 'google' | 'osrm',
             violationsCount: persistedViolations,
             eventsBySeverity: { LOW: 0, MEDIUM: 0, HIGH: 0, CRITICAL: 0 }
         };
     }
 
-    private estimateDurationFromPoints(points: any[]): number {
+    private estimateDurationFromPoints(points: GpsPoint[]): number {
         if (points.length < 2) {
             return 0;
         }
@@ -1423,7 +1422,7 @@ export class TelemetryV2Controller {
         const vehicleId = req.query.vehicleId as string | undefined;
         const page = Number(req.query.page) || 1;
         const limit = Number(req.query.limit) || 50;
-        const orgId = req.orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId || req.user?.organizationId;
 
         appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'entry', data: { from, to, vehicleId, page, limit, hasOrgId: !!orgId } });
 
@@ -1471,7 +1470,7 @@ export class TelemetryV2Controller {
                     dailySummary
                 }
             });
-        } catch (error: any) {
+        } catch (error) {
             appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'error', data: { error: error?.message } });
             logger.error('Error en TelemetryV2Controller.getVisorBootstrap', {
                 error: error.message,
@@ -1526,7 +1525,7 @@ export class TelemetryV2Controller {
      */
     getDailySummary = async (req: Request, res: Response) => {
         const { from, to, vehicleId } = req.query;
-        const orgId = req.orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId || req.user?.organizationId;
 
         if (!orgId) {
             return res.status(400).json({
@@ -1548,7 +1547,7 @@ export class TelemetryV2Controller {
                     summaries
                 }
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getDailySummary', {
                 error: error.message,
                 stack: error.stack,
@@ -1573,7 +1572,7 @@ export class TelemetryV2Controller {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const vehicleId = req.query.vehicleId as string | undefined;
-        const orgId = req.orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId || req.user?.organizationId;
 
         if (!orgId) {
             return res.status(400).json({ success: false, error: 'Organization ID requerido' });
@@ -1633,7 +1632,7 @@ export class TelemetryV2Controller {
                 success: true,
                 dates: Array.from(dateSet).sort()
             });
-        } catch (error: any) {
+        } catch (error) {
             logger.error('Error en TelemetryV2Controller.getAvailableDates', {
                 error: error.message,
                 stack: error.stack,
@@ -1655,7 +1654,7 @@ export class TelemetryV2Controller {
         return degrees * (Math.PI / 180);
     }
 
-    private applyDownsample(points: any[], downsample: string): any[] {
+    private applyDownsample(points: GpsPoint[], downsample: string): GpsPoint[] {
         if (downsample === 'none' || points.length === 0) {
             return points;
         }

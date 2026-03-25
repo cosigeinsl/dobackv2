@@ -1,4 +1,4 @@
-export const BOMBEROS_MADRID_VEHICLE_DETAILS: { [key: string]: any } = {
+export const BOMBEROS_MADRID_VEHICLE_DETAILS: { [key: string]: Record<string, unknown> } = {
     1: {
         id: 1,
         name: "Bomba Escalera 1",

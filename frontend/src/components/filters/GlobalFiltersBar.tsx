@@ -1,4 +1,3 @@
-// @ts-nocheck
 import AddCircleOutlineIcon from '@mui/icons-material/AddCircleOutline';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import DeleteIcon from '@mui/icons-material/Delete';
@@ -98,8 +97,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
     const isManager = user?.role === 'MANAGER';
     const {
         filters,
-        vehicles,
-        fireStations,
+        vehicles: _rawVehicles,
+        fireStations: _rawFireStations,
         selectedFireStation,
         updateFilters,
         createPreset,
@@ -109,6 +108,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
         applyPreset,
         activePreset
     } = useGlobalFilters();
+    const vehicles = _rawVehicles as FilterVehicleOption[];
+    const fireStations = _rawFireStations as FilterFireStationOption[];
 
     // 🔍 DEBUG: Ver qué datos tenemos
     useEffect(() => {
@@ -281,8 +282,8 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
 
         const selectedVehiclesList = vehicles.filter(v =>
             filters.vehicles.includes(v.id) ||
-            filters.vehicles.includes(v.identifier) ||
-            filters.vehicles.includes(v.dobackId)
+            (v.identifier !== undefined && filters.vehicles.includes(v.identifier)) ||
+            (v.dobackId !== undefined && filters.vehicles.includes(v.dobackId))
         );
 
         if (selectedVehiclesList.length === 0) {
@@ -636,7 +637,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                 multiple={!singleVehicle}
                                 value={(() => {
                                     const selectedIds = filters.vehicles || [];
-                                    if (selectedIds.length === 0) return singleVehicle ? null : [];
+                                    if (selectedIds.length === 0) return singleVehicle ? undefined : [];
                                     const match = (v: FilterVehicleOption, id: string) =>
                                         String(v.id) === String(id) ||
                                         String(v.identifier) === String(id) ||
@@ -647,7 +648,7 @@ const GlobalFiltersBar: React.FC<GlobalFiltersBarProps> = ({
                                     return selectedIds.map(id =>
                                         vehicles.find(v => match(v, id)) || { id, name: `Vehículo ${id}`, licensePlate: '' }
                                     );
-                                })()}
+                                })() as FilterVehicleOption | FilterVehicleOption[] | undefined}
                                 options={vehicles}
                                 getOptionLabel={(vehicle: FilterVehicleOption) =>
                                     `${getVehicleDisplayName(vehicle, anonymize)} ${vehicle.licensePlate ? `(${vehicle.licensePlate})` : ''}`

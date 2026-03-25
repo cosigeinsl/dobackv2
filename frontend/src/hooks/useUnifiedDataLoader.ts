@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Hooks unificados para carga de datos (KPIs, sesiones, timeline, rutas, estabilidad, daily report).
  * Plan de división: extraer por dominio a useUnifiedDataLoader/sessions.ts, daily.ts, stability.ts, kpis.ts
@@ -34,14 +33,14 @@ export function useKPIsData(options?: {
     const forceNextRefetchRef = useRef(false);
 
     const apiQuery = getApiQuery();
-    const vehicleIdsFromArray = apiQuery['vehicleIds[]'];
-    const vehicleIdsFromField = apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds : [apiQuery.vehicleIds]) : undefined;
-    const vehicleIdsFromVehicles = apiQuery.vehicles ? apiQuery.vehicles.split(',').map((s: string) => s.trim()).filter(Boolean) : undefined;
+    const vehicleIdsFromArray = apiQuery['vehicleIds[]'] as string[] | undefined;
+    const vehicleIdsFromField = apiQuery.vehicleIds ? (Array.isArray(apiQuery.vehicleIds) ? apiQuery.vehicleIds as string[] : [apiQuery.vehicleIds as string]) : undefined;
+    const vehicleIdsFromVehicles = apiQuery.vehicles ? (apiQuery.vehicles as string).split(',').map((s: string) => s.trim()).filter(Boolean) : undefined;
     const vehicleIds = vehicleIdsFromArray || vehicleIdsFromField || vehicleIdsFromVehicles;
     const queryOptions: UnifiedDataOptions = {
         organizationId: user?.organizationId ?? undefined,
-        startDate: apiQuery.startDate || apiQuery.from,
-        endDate: apiQuery.endDate || apiQuery.to,
+        startDate: (apiQuery.startDate || apiQuery.from) as string | undefined,
+        endDate: (apiQuery.endDate || apiQuery.to) as string | undefined,
         vehicleIds
     };
     const startDate = apiQuery.startDate || apiQuery.from;
@@ -113,7 +112,7 @@ export function useBlackSpotsData(options?: {
         ...(apiQuery.startDate || apiQuery.from ? { startDate: apiQuery.startDate || apiQuery.from } : {}),
         ...(apiQuery.endDate || apiQuery.to ? { endDate: apiQuery.endDate || apiQuery.to } : {}),
         ...(apiQuery.vehicles
-            ? { vehicleIds: apiQuery.vehicles.split(',') }
+            ? { vehicleIds: (apiQuery.vehicles as string).split(',') }
             : {})
     };
 
@@ -160,12 +159,12 @@ export function useBlackSpotsData(options?: {
             try {
                 const summaryUrl = `/api/hotspots/summary?${summaryParams.toString()}${summarySuffix}`;
                 const summaryRaw = await apiService.get(summaryUrl) as { data?: Record<string, unknown> } | Record<string, unknown>;
-                const summaryResponse = summaryRaw?.data ?? summaryRaw;
+                const summaryResponse = (summaryRaw?.data ?? summaryRaw) as Record<string, unknown>;
                 if (summaryResponse && Array.isArray(summaryResponse.clusters)) {
-                    const stats = summaryResponse.statistics || {};
+                    const stats = (summaryResponse.statistics || {}) as Record<string, unknown>;
                     if (import.meta.env.DEV) logger.info('✅ Puntos negros desde GET /summary (1 request)', {
                         clustersCount: summaryResponse.clusters?.length ?? 0,
-                        rankingCount: summaryResponse.ranking?.length ?? 0
+                        rankingCount: (summaryResponse.ranking as unknown[] | undefined)?.length ?? 0
                     });
                     return {
                         clusters: summaryResponse.clusters || [],
@@ -215,8 +214,8 @@ export function useBlackSpotsData(options?: {
             });
 
             // Cargar ambos endpoints en paralelo (sin forceRefresh en carga normal para usar caché backend)
-            let clustersResponse: Record<string, unknown> | undefined;
-            let rankingResponse: Record<string, unknown> | undefined;
+            let clustersResponse: unknown;
+            let rankingResponse: unknown;
 
             try {
                 const criticalPointsUrl = `/api/hotspots/critical-points?${criticalPointsParams.toString()}${criticalPointsSuffix}`;
@@ -289,26 +288,28 @@ export function useBlackSpotsData(options?: {
             }
 
             // 🔍 DEBUG CRÍTICO: Log completo de respuestas sin procesar
+            const _clustersRespDebug = clustersResponse as ApiResponse<unknown> | null | undefined;
+            const _rankingRespDebug = rankingResponse as ApiResponse<unknown> | null | undefined;
             if (import.meta.env.DEV) logger.info('🔍 Hotspots API responses RAW:', {
                 clustersResponseType: typeof clustersResponse,
-                clustersResponseKeys: clustersResponse ? Object.keys(clustersResponse) : 'null/undefined',
-                clustersResponseSuccess: clustersResponse?.success,
-                clustersResponseHasData: !!clustersResponse?.data,
-                clustersResponseDataKeys: clustersResponse?.data ? Object.keys(clustersResponse.data as Record<string, unknown>) : 'no data',
-                clustersResponseDataClusters: (clustersResponse?.data as Record<string, unknown>)?.clusters,
-                clustersResponseDataClustersLength: Array.isArray((clustersResponse?.data as Record<string, unknown>)?.clusters) ? ((clustersResponse.data as Record<string, unknown>).clusters as unknown[]).length : 'not array',
+                clustersResponseKeys: _clustersRespDebug ? Object.keys(_clustersRespDebug) : 'null/undefined',
+                clustersResponseSuccess: _clustersRespDebug?.success,
+                clustersResponseHasData: !!_clustersRespDebug?.data,
+                clustersResponseDataKeys: _clustersRespDebug?.data ? Object.keys(_clustersRespDebug.data as Record<string, unknown>) : 'no data',
+                clustersResponseDataClusters: (_clustersRespDebug?.data as Record<string, unknown>)?.clusters,
+                clustersResponseDataClustersLength: Array.isArray((_clustersRespDebug?.data as Record<string, unknown>)?.clusters) ? ((_clustersRespDebug!.data as Record<string, unknown>).clusters as unknown[]).length : 'not array',
                 rankingResponseType: typeof rankingResponse,
-                rankingResponseKeys: rankingResponse ? Object.keys(rankingResponse) : 'null/undefined',
-                rankingResponseSuccess: rankingResponse?.success,
-                rankingResponseHasData: !!rankingResponse?.data,
-                rankingResponseDataKeys: rankingResponse?.data ? Object.keys(rankingResponse.data as Record<string, unknown>) : 'no data',
-                rankingResponseDataRanking: (rankingResponse?.data as Record<string, unknown>)?.ranking,
-                rankingResponseDataRankingLength: Array.isArray((rankingResponse?.data as Record<string, unknown>)?.ranking) ? ((rankingResponse.data as Record<string, unknown>).ranking as unknown[]).length : 'not array'
+                rankingResponseKeys: _rankingRespDebug ? Object.keys(_rankingRespDebug) : 'null/undefined',
+                rankingResponseSuccess: _rankingRespDebug?.success,
+                rankingResponseHasData: !!_rankingRespDebug?.data,
+                rankingResponseDataKeys: _rankingRespDebug?.data ? Object.keys(_rankingRespDebug.data as Record<string, unknown>) : 'no data',
+                rankingResponseDataRanking: (_rankingRespDebug?.data as Record<string, unknown>)?.ranking,
+                rankingResponseDataRankingLength: Array.isArray((_rankingRespDebug?.data as Record<string, unknown>)?.ranking) ? ((_rankingRespDebug!.data as Record<string, unknown>).ranking as unknown[]).length : 'not array'
             });
 
             // Extraer datos de clusters
-            let clustersData: unknown;
-            const clustersResp = clustersResponse;
+            let clustersData: { clusters: Record<string, unknown>[]; statistics: Record<string, unknown>; eventsWithoutCoords?: unknown[]; eventsWithoutCoordsList?: unknown[] } | undefined;
+            const clustersResp = clustersResponse as ApiResponse<unknown> & Record<string, unknown>;
 
             // ✅ CORRECCIÓN: Verificar si la respuesta está vacía o es null/undefined
             if (!clustersResp || (typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0)) {
@@ -318,15 +319,15 @@ export function useBlackSpotsData(options?: {
                     isEmpty: typeof clustersResp === 'object' && Object.keys(clustersResp).length === 0,
                     type: typeof clustersResp
                 });
-                clustersData = { clusters: [], statistics: null };
+                clustersData = { clusters: [], statistics: {} as Record<string, unknown> };
             } else if (clustersResp?.success !== undefined) {
                 // Formato: { success: true, data: { clusters: [...], statistics: {...} } }
                 if (clustersResp.success && clustersResp.data) {
-                    clustersData = clustersResp.data;
+                    clustersData = clustersResp.data as unknown as typeof clustersData;
                     if (import.meta.env.DEV) logger.info('✅ Clusters data extraído (formato success/data)', {
-                        hasClusters: !!clustersData.clusters,
-                        clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array',
-                        hasStatistics: !!clustersData.statistics
+                        hasClusters: !!clustersData!.clusters,
+                        clustersLength: Array.isArray(clustersData!.clusters) ? clustersData!.clusters.length : 'not array',
+                        hasStatistics: !!clustersData!.statistics
                     });
                 } else if (!clustersResp.success) {
                     logger.warn('⚠️ Clusters response con success=false', {
@@ -334,21 +335,21 @@ export function useBlackSpotsData(options?: {
                         message: clustersResp.message,
                         details: clustersResp.details
                     });
-                    clustersData = { clusters: [], statistics: null };
+                    clustersData = { clusters: [], statistics: {} as Record<string, unknown> };
                 } else {
                     logger.warn('⚠️ Clusters response sin data', {
                         success: clustersResp.success,
                         keys: Object.keys(clustersResp),
                         hasData: !!clustersResp.data
                     });
-                    clustersData = { clusters: [], statistics: null };
+                    clustersData = { clusters: [], statistics: {} as Record<string, unknown> };
                 }
             } else if (clustersResp?.clusters !== undefined) {
                 // Formato: { clusters: [...], statistics: {...} } (sin wrapper success/data)
-                clustersData = clustersResp;
+                clustersData = clustersResp as unknown as typeof clustersData;
                 if (import.meta.env.DEV) logger.info('✅ Clusters data extraído (formato directo)', {
-                    hasClusters: !!clustersData.clusters,
-                    clustersLength: Array.isArray(clustersData.clusters) ? clustersData.clusters.length : 'not array'
+                    hasClusters: !!clustersData!.clusters,
+                    clustersLength: Array.isArray(clustersData!.clusters) ? clustersData!.clusters.length : 'not array'
                 });
             } else {
                 // Formato desconocido, intentar usar directamente
@@ -357,39 +358,39 @@ export function useBlackSpotsData(options?: {
                     type: typeof clustersResp,
                     value: JSON.stringify(clustersResp).substring(0, 200)
                 });
-                clustersData = clustersResp || { clusters: [], statistics: null };
+                clustersData = (clustersResp as unknown as typeof clustersData) || { clusters: [], statistics: {} as Record<string, unknown> };
             }
 
             // Extraer datos de ranking
-            let rankingData: unknown;
-            const rankingResp = rankingResponse;
+            let rankingData: { ranking: Record<string, unknown>[]; statistics: Record<string, unknown> } | undefined;
+            const rankingResp = rankingResponse as ApiResponse<unknown> & Record<string, unknown>;
 
             // ✅ CORRECCIÓN: Verificar múltiples formatos de respuesta
             if (rankingResp?.success !== undefined) {
                 // Formato: { success: true, data: { ranking: [...], statistics: {...} } }
                 if (rankingResp.success && rankingResp.data) {
-                    rankingData = rankingResp.data;
+                    rankingData = rankingResp.data as unknown as typeof rankingData;
                     if (import.meta.env.DEV) logger.info('✅ Ranking data extraído (formato success/data)', {
-                        hasRanking: !!rankingData.ranking,
-                        rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array',
-                        hasStatistics: !!rankingData.statistics
+                        hasRanking: !!rankingData!.ranking,
+                        rankingLength: Array.isArray(rankingData!.ranking) ? rankingData!.ranking.length : 'not array',
+                        hasStatistics: !!rankingData!.statistics
                     });
                 } else if (!rankingResp.success) {
                     logger.warn('⚠️ Ranking response con success=false', {
                         error: rankingResp.error,
                         message: rankingResp.message
                     });
-                    rankingData = { ranking: [], statistics: null };
+                    rankingData = { ranking: [], statistics: {} as Record<string, unknown> };
                 } else {
                     logger.warn('⚠️ Ranking response sin data', rankingResp);
-                    rankingData = { ranking: [], statistics: null };
+                    rankingData = { ranking: [], statistics: {} as Record<string, unknown> };
                 }
             } else if (rankingResp?.ranking !== undefined) {
                 // Formato: { ranking: [...], statistics: {...} } (sin wrapper success/data)
-                rankingData = rankingResp;
+                rankingData = rankingResp as unknown as typeof rankingData;
                 if (import.meta.env.DEV) logger.info('✅ Ranking data extraído (formato directo)', {
-                    hasRanking: !!rankingData.ranking,
-                    rankingLength: Array.isArray(rankingData.ranking) ? rankingData.ranking.length : 'not array'
+                    hasRanking: !!rankingData!.ranking,
+                    rankingLength: Array.isArray(rankingData!.ranking) ? rankingData!.ranking.length : 'not array'
                 });
             } else {
                 // Formato desconocido, intentar usar directamente
@@ -397,7 +398,7 @@ export function useBlackSpotsData(options?: {
                     keys: Object.keys(rankingResp || {}),
                     type: typeof rankingResp
                 });
-                rankingData = rankingResp || { ranking: [], statistics: null };
+                rankingData = (rankingResp as unknown as typeof rankingData) || { ranking: [], statistics: {} as Record<string, unknown> };
             }
 
             // Extraer ranking de la respuesta (usar rankingData que ya está procesado)
@@ -543,7 +544,7 @@ export function useSpeedData(options?: {
             if (resp.success !== undefined && !resp.success) {
                 throw new Error(resp.error || resp.message || 'Invalid speed summary response');
             }
-            const data = resp.data ?? response;
+            const data = (resp.data ?? response) as Record<string, unknown>;
             const violations = data.violations ?? [];
             const stats = data.stats ?? {};
             const summary = data.summary ?? {};
@@ -650,8 +651,8 @@ export function useSessionsData(options?: {
             // ✅ ESTANDARIZADO: Usar startDate/endDate para consistencia con otras APIs
             ...(apiQuery.startDate ? { startDate: apiQuery.startDate } : {}),
             ...(apiQuery.endDate ? { endDate: apiQuery.endDate } : {}),
-            ...(apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0
-                ? { vehicleId: apiQuery['vehicleIds[]'][0] } // Solo primer vehículo para compatibilidad
+            ...((apiQuery['vehicleIds[]'] as string[] | undefined)?.length ?? 0 > 0
+                ? { vehicleId: (apiQuery['vehicleIds[]'] as string[])[0] } // Solo primer vehículo para compatibilidad
                 : {})
         };
 
@@ -702,7 +703,7 @@ export function useSessionsData(options?: {
             }
 
             // Extraer datos de la respuesta
-            let data: unknown;
+            let data: { sessions?: unknown[]; pagination?: unknown } | undefined;
             if (resp.success !== undefined) {
                 const respTyped = response as { success: boolean; data?: unknown; pagination?: unknown };
                 if (respTyped.success) {
@@ -765,8 +766,8 @@ export function useSessionsData(options?: {
                 };
                 if (process.env.NODE_ENV === 'development') {
                     logger.info('✅ useSessionsData - Respuesta directa (sin success):', {
-                        hasSessions: !!data.sessions,
-                        sessionsCount: Array.isArray(data.sessions) ? data.sessions.length : 'N/A'
+                        hasSessions: !!data?.sessions,
+                        sessionsCount: Array.isArray(data?.sessions) ? data!.sessions!.length : 'N/A'
                     });
                 }
             }
@@ -785,6 +786,8 @@ export function useSessionsData(options?: {
         if (!query.data) {
             return [];
         }
+        // Snapshot sin narrowing excesivo para uso en logs
+        const queryDataRaw = query.data as Record<string, unknown>;
 
         // Caso 1: query.data tiene sessions (formato estándar)
         if ('sessions' in query.data && Array.isArray(query.data.sessions)) {
@@ -831,8 +834,8 @@ export function useSessionsData(options?: {
         if (process.env.NODE_ENV === 'development') {
             logger.debug('⚠️ useSessionsData: Formato no reconocido, retornando array vacío', {
                 dataType: typeof query.data,
-                dataKeys: typeof query.data === 'object' ? Object.keys(query.data) : 'N/A',
-                dataSample: typeof query.data === 'object' ? JSON.stringify(query.data).substring(0, 200) : query.data
+                dataKeys: typeof queryDataRaw === 'object' ? Object.keys(queryDataRaw) : 'N/A',
+                dataSample: typeof queryDataRaw === 'object' ? JSON.stringify(queryDataRaw).substring(0, 200) : String(queryDataRaw)
             });
         }
         return [];
@@ -843,7 +846,7 @@ export function useSessionsData(options?: {
         data: sessionsData,
         pagination: query.data?.pagination || null,
         meta: query.data?.pagination || null,
-        hasMore: query.data?.pagination?.hasMore || false
+        hasMore: (query.data?.pagination as Record<string, unknown> | undefined)?.hasMore || false
     };
 }
 
@@ -955,8 +958,9 @@ export function useSessionsRanking(options?: {
     };
 
     // Agregar filtros de vehículos
-    if (apiQuery['vehicleIds[]'] && apiQuery['vehicleIds[]'].length > 0) {
-        queryParams.vehicleIds = apiQuery['vehicleIds[]'].join(',');
+    const vehicleIdsArr = apiQuery['vehicleIds[]'] as string[] | undefined;
+    if (vehicleIdsArr && vehicleIdsArr.length > 0) {
+        queryParams.vehicleIds = vehicleIdsArr.join(',');
     } else if (filters.vehicles && filters.vehicles.length > 0) {
         queryParams.vehicleIds = filters.vehicles.join(',');
     }
@@ -985,7 +989,7 @@ export function useSessionsRanking(options?: {
                 const nested = resp.data.data as Record<string, unknown> | undefined;
                 data = (nested && nested.ranking) ? nested : resp.data;
             } else if (resp.success === undefined) {
-                data = (response as Record<string, unknown>) ?? {};
+                data = (response as unknown as Record<string, unknown>) ?? {};
             } else {
                 throw new Error('Invalid response format');
             }
@@ -1551,7 +1555,7 @@ export function useDailyReport(options?: {
                 date
             });
 
-            const response = await apiService.get<{ success?: boolean; data?: { missions?: unknown[] } }>(`/api/sessions/daily-report?${params.toString()}`, {
+            const response = await apiService.get<{ missions?: unknown[]; [key: string]: unknown }>(`/api/sessions/daily-report?${params.toString()}`, {
                 timeout: 120000 // 2 minutos
             });
 

@@ -464,9 +464,9 @@ export const useSpeedPDFExport = () => {
             const generator = new SpeedPDFGenerator(events, filters, metrics);
             await generator.exportToPDF();
             toast.success('PDF exportado correctamente');
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error en exportación PDF:', error);
-            toast.error('Error exportando PDF: ' + error.message);
+            toast.error('Error exportando PDF: ' + (error instanceof Error ? error.message : String(error)));
         }
     };
 

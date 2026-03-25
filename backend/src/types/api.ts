@@ -28,7 +28,7 @@ export interface ApiErrorResponse {
     success: false;
     error: string;
     message?: string;
-    details?: any;
+    details?: unknown;
 }
 
 // Interfaz para la respuesta de éxito de la API
@@ -195,13 +195,13 @@ export interface CreateAuditLogRequest {
     action: string;
     entity: string;
     entityId: number;
-    details?: any;
+    details?: unknown;
 }
 
 // Interfaz para la solicitud de búsqueda
 export interface SearchRequest {
     query: string;
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     page?: number;
     limit?: number;
     sortBy?: string;
@@ -211,7 +211,7 @@ export interface SearchRequest {
 // Interfaz para la solicitud de exportación
 export interface ExportRequest {
     format: 'csv' | 'excel' | 'pdf';
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     fields?: string[];
 }
 
@@ -219,7 +219,7 @@ export interface ExportRequest {
 export interface ImportRequest {
     format: 'csv' | 'excel';
     file: File;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de notificación
@@ -228,7 +228,7 @@ export interface NotificationRequest {
     recipient: string;
     subject: string;
     message: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de reporte
@@ -236,27 +236,27 @@ export interface ReportRequest {
     type: string;
     startDate: Date;
     endDate: Date;
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     format?: 'csv' | 'excel' | 'pdf';
 }
 
 // Interfaz para la solicitud de configuración
 export interface ConfigRequest {
     key: string;
-    value: any;
+    value: unknown;
     description?: string;
 }
 
 // Interfaz para la solicitud de validación
 export interface ValidationRequest {
-    data: any;
+    data: unknown;
     rules: Record<string, any>;
 }
 
 // Interfaz para la solicitud de caché
 export interface CacheRequest {
     key: string;
-    value?: any;
+    value?: unknown;
     ttl?: number;
 }
 
@@ -269,38 +269,38 @@ export interface CacheClearRequest {
 export interface BackupRequest {
     type: 'full' | 'incremental';
     destination: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de restauración
 export interface RestoreRequest {
     source: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de sincronización
 export interface SyncRequest {
     type: 'push' | 'pull' | 'both';
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de actualización
 export interface UpdateRequest {
     type: 'system' | 'application' | 'database';
     version: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de diagnóstico
 export interface DiagnosticRequest {
     type: 'system' | 'application' | 'database' | 'network';
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de monitoreo
 export interface MonitoringRequest {
     type: 'performance' | 'health' | 'security' | 'usage';
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de alerta
@@ -308,7 +308,7 @@ export interface AlertRequest {
     type: string;
     severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
     message: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de métrica
@@ -323,14 +323,14 @@ export interface MetricRequest {
 export interface LogRequest {
     level: 'debug' | 'info' | 'warn' | 'error' | 'fatal';
     message: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
     timestamp?: Date;
 }
 
 // Interfaz para la solicitud de trace
 export interface TraceRequest {
     name: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
     timestamp?: Date;
 }
 
@@ -338,7 +338,7 @@ export interface TraceRequest {
 export interface SpanRequest {
     name: string;
     parentId?: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
     timestamp?: Date;
 }
 
@@ -366,51 +366,51 @@ export interface AnnotationRequest {
 // Interfaz para la solicitud de evento
 export interface EventRequest {
     name: string;
-    data?: Record<string, any>;
+    data?: Record<string, unknown>;
     timestamp?: Date;
 }
 
 // Interfaz para la solicitud de mensaje
 export interface MessageRequest {
     topic: string;
-    payload: any;
-    options?: Record<string, any>;
+    payload: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de suscripción
 export interface SubscriptionRequest {
     topic: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de publicación
 export interface PublishRequest {
     topic: string;
-    payload: any;
-    options?: Record<string, any>;
+    payload: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de consulta
 export interface QueryRequest {
     query: string;
-    params?: any[];
-    options?: Record<string, any>;
+    params?: unknown[];
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de ejecución
 export interface ExecuteRequest {
     sql: string;
-    params?: any[];
-    options?: Record<string, any>;
+    params?: unknown[];
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de transacción
 export interface TransactionRequest {
     queries: {
         sql: string;
-        params?: any[];
+        params?: unknown[];
     }[];
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de migración
@@ -418,303 +418,303 @@ export interface MigrationRequest {
     name: string;
     up: string;
     down: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de seed
 export interface SeedRequest {
     name: string;
-    data: any[];
-    options?: Record<string, any>;
+    data: unknown[];
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de fixture
 export interface FixtureRequest {
     name: string;
-    data: any[];
-    options?: Record<string, any>;
+    data: unknown[];
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de factory
 export interface FactoryRequest {
     name: string;
     count: number;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de seeder
 export interface SeederRequest {
     name: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de faker
 export interface FakerRequest {
     type: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de generador
 export interface GeneratorRequest {
     type: string;
-    options?: Record<string, any>;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de validador
 export interface ValidatorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de transformador
 export interface TransformerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de serializador
 export interface SerializerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de deserializador
 export interface DeserializerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de normalizador
 export interface NormalizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de denormalizador
 export interface DenormalizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de formateador
 export interface FormatterRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de parser
 export interface ParserRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de encoder
 export interface EncoderRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de decoder
 export interface DecoderRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de compressor
 export interface CompressorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de decompressor
 export interface DecompressorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de hasher
 export interface HasherRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de verificador
 export interface VerifierRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de firmador
 export interface SignerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de verificador de firma
 export interface SignatureVerifierRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de encriptador
 export interface EncryptorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de desencriptador
 export interface DecryptorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de tokenizador
 export interface TokenizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de detokenizador
 export interface DetokenizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de sanitizador
 export interface SanitizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de validador de sanitización
 export interface SanitizationValidatorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de normalizador de sanitización
 export interface SanitizationNormalizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de formateador de sanitización
 export interface SanitizationFormatterRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de parser de sanitización
 export interface SanitizationParserRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de encoder de sanitización
 export interface SanitizationEncoderRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de decoder de sanitización
 export interface SanitizationDecoderRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de compressor de sanitización
 export interface SanitizationCompressorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de decompressor de sanitización
 export interface SanitizationDecompressorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de hasher de sanitización
 export interface SanitizationHasherRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de verificador de sanitización
 export interface SanitizationVerifierRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de firmador de sanitización
 export interface SanitizationSignerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de verificador de firma de sanitización
 export interface SanitizationSignatureVerifierRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de encriptador de sanitización
 export interface SanitizationEncryptorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de desencriptador de sanitización
 export interface SanitizationDecryptorRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de tokenizador de sanitización
 export interface SanitizationTokenizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }
 
 // Interfaz para la solicitud de detokenizador de sanitización
 export interface SanitizationDetokenizerRequest {
     type: string;
-    data: any;
-    options?: Record<string, any>;
+    data: unknown;
+    options?: Record<string, unknown>;
 }

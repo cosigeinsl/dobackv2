@@ -1,4 +1,3 @@
-// @ts-nocheck
 import AddIcon from '@mui/icons-material/Add';
 import AssessmentIcon from '@mui/icons-material/Assessment';
 import ReportIcon from '@mui/icons-material/Assignment';
@@ -219,7 +218,8 @@ const ReportesUnificadosPage: React.FC = () => {
     const [loading, setLoading] = useState(true);
 
     // Reporte organizacional: vehículos e incidencias
-    const { vehicles: orgVehicles = [] } = useGlobalFilters();
+    const { vehicles: _rawOrgVehicles = [] } = useGlobalFilters();
+    const orgVehicles = _rawOrgVehicles as Array<{ id: string; name?: string; identifier?: string }>;
     const [showOrgIncidentsDialog, setShowOrgIncidentsDialog] = useState(false);
     const [orgIncidentsFrom, setOrgIncidentsFrom] = useState('2025-10-01');
     const [orgIncidentsTo, setOrgIncidentsTo] = useState('2026-03-01');

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
     ArrowPathIcon,
     MapIcon
@@ -30,7 +29,7 @@ import { captureMapElement } from '../../services/mapCaptureService';
 import { staticMapService } from '../../services/staticMapService';
 import { getSeverityColor } from '../../utils/formatters';
 import { logger } from '../../utils/logger';
-import { getVehicleParkCenter } from '../../utils/mapHelpers';
+import { getVehicleParkCenter, VehicleParkLookup } from '../../utils/mapHelpers';
 import { PDF_BLACKSPOT_LIMITS } from '../../utils/pdfLimits';
 import ClusterPopup from '../ClusterPopup';
 import EventDetailsErrorBoundary from '../EventDetailsErrorBoundary';
@@ -170,10 +169,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
     // ✅ P0 CRÍTICO: Usar useGlobalFilters() en lugar de recibir props
     const { user } = useAuth();
     const { anonymize } = useAppMode();
-    const { filters, vehicles, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
+    const { filters, vehicles: vehiclesRaw, filterVersion: _filterVersion, updateTrigger: _updateTrigger } = useGlobalFilters();
+    const vehicles = vehiclesRaw as VehicleParkLookup[];
 
     const vehicleFilterLabel = useMemo(
-        () => formatSelectedVehicleLabel(filters.vehicles, vehicles, anonymize),
+        () => formatSelectedVehicleLabel(filters.vehicles, vehicles as { id: string; identifier?: string; dobackId?: string; name?: string }[], anonymize),
         [filters.vehicles, vehicles, anonymize]
     );
 
@@ -258,9 +258,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
         isFetching,
         error: queryError,
         refetch: _refetch,
-        eventsWithoutCoords, // ✅ MEJORA: Eventos sin coordenadas
-        totalEventsIncludingNoCoords, // ✅ MEJORA: Total incluyendo eventos sin coordenadas
-        eventsWithoutCoordsList // ✅ MEJORA: Lista de eventos sin coordenadas GPS válidas
+        eventsWithoutCoords: eventsWithoutCoordsRaw, // ✅ MEJORA: Eventos sin coordenadas
+        totalEventsIncludingNoCoords: totalEventsIncludingNoCoordsRaw, // ✅ MEJORA: Total incluyendo eventos sin coordenadas
+        eventsWithoutCoordsList: eventsWithoutCoordsListRaw // ✅ MEJORA: Lista de eventos sin coordenadas GPS válidas
     } = useBlackSpotsData({
         enabled: !!user?.organizationId,
         forceRefresh: doForceRefresh,
@@ -274,6 +274,9 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
             eventType: filtersState.eventType
         }
     });
+    const eventsWithoutCoords = (eventsWithoutCoordsRaw as number) || 0;
+    const totalEventsIncludingNoCoords = (totalEventsIncludingNoCoordsRaw as number) || 0;
+    const eventsWithoutCoordsList = (eventsWithoutCoordsListRaw as BlackSpotMapEvent[]) || [];
 
     useEffect(() => {
         if (!isFetching && doForceRefresh) {
@@ -283,8 +286,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
 
     // Extraer datos del hook (clustersData/rankingData from hook; logical expr creates new ref each render)
     /* eslint-disable react-hooks/exhaustive-deps */
-    const clusters = clustersData || [];
-    const rankingRaw = rankingData || [];
+    const clusters = (clustersData as BlackSpotCluster[]) || [];
+    const rankingRaw: BlackSpotRankingItem[] = (rankingData as BlackSpotRankingItem[]) || [];
     /* eslint-enable react-hooks/exhaustive-deps */
     const ranking = useMemo(() => {
         const list = [...rankingRaw];
@@ -1231,14 +1234,15 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                         }}
                         eventHandlers={{
                             click: (_e) => {
-                                handleClusterClick(cluster);
+                                handleClusterClick(cluster as unknown as BlackSpotCluster);
                             }
                         }}
                     >
                         <Popup maxWidth={400} className="custom-popup" autoPan={true}>
+                            {/* eslint-disable-next-line @typescript-eslint/no-explicit-any */}
                             <ClusterPopup
-                                cluster={cluster}
-                                onShowDetails={handleShowEventDetails}
+                                cluster={cluster as unknown as React.ComponentProps<typeof ClusterPopup>['cluster']}
+                                onShowDetails={handleShowEventDetails as unknown as React.ComponentProps<typeof ClusterPopup>['onShowDetails']}
                             />
                         </Popup>
                         <LeafletTooltip>
@@ -1259,11 +1263,11 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                 .map((event, eventIndex) => {
                     const eventLng = event.lng || event.lon || cluster.lng;
                     const eventLat = event.lat || cluster.lat;
-                    const popupContent = React.createElement(StabilityEventPopup, { event: event as Record<string, unknown> });
+                    const popupContent = React.createElement(StabilityEventPopup, { event: event as unknown as React.ComponentProps<typeof StabilityEventPopup>['event'] });
                     return (
                         <CircleMarker
                             key={`event-${clusterIndex}-${eventIndex}-${event.id || eventIndex}`}
-                            center={[eventLat, eventLng]}
+                            center={[eventLat ?? 0, eventLng ?? 0]}
                             radius={8}
                             pathOptions={{
                                 color: getSeverityColorSafe(event.severity || cluster.dominantSeverity),
@@ -1290,7 +1294,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 e.preventDefault();
-                                                handleShowEventDetails(cluster);
+                                                handleShowEventDetails(cluster as unknown as BlackSpotCluster);
                                             }}
                                             style={{
                                                 padding: '6px 12px',
@@ -1309,7 +1313,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 ))}
                             </Popup>
                             <LeafletTooltip>
-                                {event.vehicleName || 'Evento'} - {event.severity || cluster.dominantSeverity}
+                                {String(event.vehicleName || 'Evento')} - {event.severity || cluster.dominantSeverity}
                             </LeafletTooltip>
                         </CircleMarker>
                     );
@@ -1528,8 +1532,8 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                                 onClick={() => {
                                     setSelectedCluster({
                                         events: eventsWithoutCoordsList,
-                                        lat: null,
-                                        lng: null,
+                                        lat: 0,
+                                        lng: 0,
                                         location: 'Eventos sin coordenadas GPS válidas',
                                         frequency: eventsWithoutCoordsList.length
                                     });
@@ -1905,7 +1909,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     <EventDetailsModal
                         open={showEventDetails}
                         onClose={handleCloseEventDetails}
-                        events={selectedCluster.events || []}
+                        events={(selectedCluster.events || []) as React.ComponentProps<typeof EventDetailsModal>['events']}
                         location={selectedCluster.location || (() => {
                             const formatCoord = (coord: number | string | null | undefined): string => {
                                 if (coord == null || isNaN(Number(coord))) return 'N/A';
@@ -1927,7 +1931,7 @@ const BlackSpotsTab: React.FC<BlackSpotsTabProps> = ({
                     <StabilityEventDetailModal
                         open={showIndividualEventDetail}
                         onClose={handleCloseIndividualEventDetail}
-                        event={selectedIndividualEvent}
+                        event={selectedIndividualEvent as React.ComponentProps<typeof StabilityEventDetailModal>['event']}
                     />
                 </EventDetailsErrorBoundary>
             )}

@@ -33,7 +33,7 @@ import { t } from "../../i18n";
 import { apiService } from '../../services/api.js';
 import { eventService } from '../../services/events.js';
 import type { Event } from '../../types/events.js';
-import { EventStatus, EventType } from '../../types/events.js';
+import { EventCondition, EventStatus, EventType } from '../../types/events.js';
 import type { Vehicle } from '../../types/vehicle.js';
 import { logger } from '../../utils/logger.js';
 import type { MuiChipColor } from '@/utils/muiChipColor';
@@ -46,7 +46,7 @@ interface EventFormData {
     tipo: EventType;
     isPredefined: boolean;
     autoEvaluate: boolean;
-    conditions: any[];
+    conditions: EventCondition[];
     vehicles: string[];
     type?: EventType;
     status?: EventStatus;
@@ -259,10 +259,11 @@ export const GestorEventos = () => {
             setErrorMessage(null);
             setSuccessMessage(null);
 
-            const eventData: any = {
+            const eventData = {
                 ...formData,
                 type: formData.tipo,
-                status: formData.estado
+                status: formData.estado,
+                organizationId: user?.organizationId || '',
             };
 
             if (editingEvent?.id) {

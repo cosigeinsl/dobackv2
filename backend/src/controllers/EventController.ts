@@ -11,7 +11,8 @@ const eventService = new EventService();
 export class EventController {
     async createEvent(req: Request, res: Response): Promise<void> {
         try {
-            const { type, status, organizationId, data, displayData, vehicleIds } = req.body;
+            const { type, status, data, displayData, vehicleIds } = req.body;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 res.status(400).json({ success: false, message: 'ID de organización no válido' });

@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import { ZodError, z } from 'zod';
+import bcrypt from 'bcrypt';
 import { config } from '../../config/env';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
@@ -56,10 +57,15 @@ export async function reprocessSession(req: Request, res: Response) {
 
         try {
             await UploadPostProcessor.process([id]);
+            let speedWarning: string | undefined;
             try {
                 const { processSessionsWithAdvancedViolations } = await import('../../services/SpeedViolationPostProcessor');
                 await processSessionsWithAdvancedViolations([id]);
-            } catch (_) {}
+            } catch (speedErr) {
+                logger.warn('SpeedViolationPostProcessor failed during reprocess', { sessionId: id, error: speedErr });
+                // Continuar — el reproceso principal fue exitoso
+                speedWarning = 'Las violaciones de velocidad no se actualizaron correctamente';
+            }
             const updated = await prisma.session.findUnique({
                 where: { id },
                 select: { trainingStatus: true },
@@ -96,7 +102,12 @@ export async function reprocessSession(req: Request, res: Response) {
                     organizationId: orgId,
                 },
             });
-            res.json({ success: true, trainingStatus: updated?.trainingStatus ?? session.trainingStatus });
+            const responsePayload: Record<string, unknown> = {
+                success: true,
+                trainingStatus: updated?.trainingStatus ?? session.trainingStatus,
+            };
+            if (speedWarning) responsePayload.warning = speedWarning;
+            res.json(responsePayload);
         } catch (err: unknown) {
             logger.error('Training reprocess error', { sessionId: id, error: (err as Error)?.message });
             await prisma.session.updateMany({
@@ -370,7 +381,16 @@ export async function repairKiosk(req: Request, res: Response) {
             }
             return res.status(403).json({ error: 'Reparación de kiosk no disponible. Configure TRAINING_ADMIN_PIN.' });
         }
-        if (pin !== expectedPin) {
+        // Si el valor en config ya está hasheado con bcrypt (comienza con $2b$), comparar con bcrypt.
+        // Si no está hasheado (setup legacy), comparar directo como fallback.
+        // TODO: migrar todos los setups a almacenar TRAINING_ADMIN_PIN como hash bcrypt.
+        let pinValid: boolean;
+        if (expectedPin.startsWith('$2b$')) {
+            pinValid = await bcrypt.compare(pin, expectedPin);
+        } else {
+            pinValid = pin === expectedPin;
+        }
+        if (!pinValid) {
             return res.status(403).json({ error: 'PIN incorrecto' });
         }
         const vehicle = await prisma.vehicle.findFirst({
@@ -813,21 +833,7 @@ export async function assignSession(req: Request, res: Response) {
             }
             throw e;
         }
-        const session = await prisma.session.findFirst({
-            where: {
-                id,
-                organizationId: orgId,
-                OR: [
-                    { type: 'TRAINING', trainingStatus: 'UNASSIGNED' },
-                    { type: 'ROUTINE' }, // duplicado de subida previa: convertir a TRAINING y asignar
-                ],
-            },
-            include: { Vehicle: { select: { organizationId: true } } },
-        });
-        if (!session) return res.status(404).json({ error: 'Sesión no encontrada o ya asignada' });
-        if (session.Vehicle?.organizationId !== orgId) {
-            return res.status(403).json({ error: 'El vehículo de la sesión no pertenece a la organización' });
-        }
+        // Validaciones previas fuera de la transacción (lectura barata)
         const route = await prisma.trainingRoute.findFirst({
             where: { id: routeId, organizationId: orgId, active: true },
         });
@@ -836,28 +842,61 @@ export async function assignSession(req: Request, res: Response) {
             where: { id: studentId, organizationId: orgId, role: 'ALUMNO' },
         });
         if (!student) return res.status(404).json({ error: 'Alumno no encontrado' });
-        const r = await prisma.session.updateMany({
-            where: { id, organizationId: orgId },
-            data: {
-                type: 'TRAINING',
-                trainingRouteId: routeId,
-                trainingStudentId: studentId,
-                trainingStatus: 'FINISHED',
-            },
-        });
-        if (r.count === 0) return res.status(404).json({ error: 'Sesión no encontrada' });
-        await prisma.trainingAuditLog.create({
-            data: {
 
-                action: 'SESSION_ASSIGNED',
-                actorTrainingUserId: actorId,
-                sessionId: id,
-                metadata: { routeId, studentId } as object,
-                organizationId: orgId,
-            },
-        });
+        // Importar hasMetrics antes de la transacción
+        const { hasMetrics } = await import('../../services/TrainingService');
+
+        await prisma.$transaction(async (tx) => {
+            const session = await tx.session.findFirst({
+                where: {
+                    id,
+                    organizationId: orgId,
+                    OR: [
+                        { type: 'TRAINING', trainingStatus: 'UNASSIGNED' },
+                        { type: 'ROUTINE' }, // duplicado de subida previa: convertir a TRAINING y asignar
+                    ],
+                },
+                include: { Vehicle: { select: { organizationId: true } } },
+            });
+            if (!session) {
+                throw Object.assign(new Error('Sesión no encontrada o ya asignada'), { statusCode: 404 });
+            }
+            if (session.Vehicle?.organizationId !== orgId) {
+                throw Object.assign(new Error('El vehículo de la sesión no pertenece a la organización'), { statusCode: 403 });
+            }
+            if (session.trainingStudentId) {
+                throw Object.assign(new Error('Sesión ya asignada'), { statusCode: 409 });
+            }
+
+            const metricsExist = await hasMetrics(id);
+            const newStatus = metricsExist ? 'FINISHED' : 'UNASSIGNED';
+
+            await tx.session.update({
+                where: { id },
+                data: {
+                    type: 'TRAINING',
+                    trainingRouteId: routeId,
+                    trainingStudentId: studentId,
+                    trainingStatus: newStatus,
+                },
+            });
+            await tx.trainingAuditLog.create({
+                data: {
+                    action: 'SESSION_ASSIGNED',
+                    actorTrainingUserId: actorId,
+                    sessionId: id,
+                    metadata: { routeId, studentId } as object,
+                    organizationId: orgId,
+                },
+            });
+        }, { isolationLevel: 'Serializable' });
+
         res.json({ success: true });
     } catch (err: unknown) {
+        const statusCode = (err as { statusCode?: number })?.statusCode;
+        if (statusCode === 404) return res.status(404).json({ error: (err as Error).message });
+        if (statusCode === 403) return res.status(403).json({ error: (err as Error).message });
+        if (statusCode === 409) return res.status(409).json({ error: (err as Error).message });
         logger.error('Training assignSession error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al asignar sesión' });
     }

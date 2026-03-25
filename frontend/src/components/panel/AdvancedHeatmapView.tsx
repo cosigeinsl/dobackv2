@@ -38,17 +38,40 @@ import { getVehicleDisplayName } from '../../utils/displayNames';
 import { logger } from '../../utils/logger';
 // import { VehicleSelector } from './VehicleSelector';
 
+export interface GeofenceData {
+    id?: string;
+    name?: string;
+    type?: string;
+    coordinates: [number, number][];
+    color?: string;
+}
+
+interface VehicleData {
+    id: string;
+    gpsData?: {
+        latitude?: number;
+        longitude?: number;
+        speed?: number;
+    };
+    status?: {
+        status?: string;
+        lastUpdate?: string;
+    };
+    /** Otros campos pasados a getVehicleDisplayName */
+    [key: string]: unknown;
+}
+
 interface AdvancedHeatmapViewProps {
     data: {
         points: HeatmapPoint[];
-        routes: any[];
-        geofences: any[];
+        routes: unknown[];
+        geofences: GeofenceData[];
     };
     loading?: boolean;
     error?: string;
-    onPointClick?: (point: any) => void;
+    onPointClick?: (point: HeatmapPoint) => void;
     onExportPDF?: () => void;
-    vehicles?: any[];
+    vehicles?: VehicleData[];
     selectedVehicles?: string[];
     onVehicleSelectionChange?: (vehicles: string[]) => void;
 }

@@ -55,9 +55,9 @@ interface GeofenceCondition {
     type: 'TIME_WINDOW' | 'VEHICLE_TYPE' | 'SPEED_LIMIT' | 'DURATION' | 'FREQUENCY' | 'CUSTOM';
     operator: 'EQUALS' | 'NOT_EQUALS' | 'GREATER_THAN' | 'LESS_THAN' | 'BETWEEN' | 'IN' | 'NOT_IN';
     field: string;
-    value: any;
-    secondaryValue?: any;
-    metadata?: Record<string, any>;
+    value: string | number | boolean;
+    secondaryValue?: string | number | boolean;
+    metadata?: Record<string, unknown>;
 }
 
 interface GeofenceAction {
@@ -114,7 +114,7 @@ export const GeofenceRulesManager: React.FC<GeofenceRulesManagerProps> = ({
                 setRules(rulesData as GeofenceRule[]);
                 logger.info('Reglas de geocercas cargadas', { count: rulesData.length });
             } else {
-                throw new Error((response as any).message || 'Error cargando reglas');
+                throw new Error(response.message || 'Error cargando reglas');
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
@@ -150,7 +150,7 @@ export const GeofenceRulesManager: React.FC<GeofenceRulesManagerProps> = ({
                 onRuleCreated?.(newRule);
                 logger.info('Regla de geocerca creada', { ruleId: newRule.id });
             } else {
-                throw new Error((response as any).message || 'Error creando regla');
+                throw new Error(response.message || 'Error creando regla');
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error desconocido';
@@ -175,7 +175,7 @@ export const GeofenceRulesManager: React.FC<GeofenceRulesManagerProps> = ({
                 onRuleUpdated?.(updatedRule);
                 logger.info('Regla de geocerca actualizada', { ruleId });
             } else {
-                throw new Error((response as any).message || 'Error actualizando regla');
+                throw new Error(response.message || 'Error actualizando regla');
             }
         } catch (err) {
             const errorMessage = err instanceof Error ? err.message : 'Error desconocido';

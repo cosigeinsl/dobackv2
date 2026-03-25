@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Maps Distance Matrix API Service
  * 
@@ -122,9 +121,9 @@ class GoogleDistanceMatrixService extends GoogleMapsServiceBase {
             }
             
             return {
-                originAddresses: response.origin_addresses || [],
-                destinationAddresses: response.destination_addresses || [],
-                rows: response.rows || [],
+                originAddresses: (response.origin_addresses as string[]) || [],
+                destinationAddresses: (response.destination_addresses as string[]) || [],
+                rows: (response.rows as DistanceMatrixRow[]) || [],
             };
             
         } catch (error: unknown) {

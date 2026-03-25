@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AIAPI } from '../api/ai';
 import { logger } from '../utils/logger';
@@ -153,7 +152,7 @@ export const useAIData = () => {
         return useMutation({
             mutationFn: ({ suggestionId, parameters }: { suggestionId: string; parameters?: Record<string, unknown> }) =>
                 AIAPI.applySuggestion(suggestionId, parameters),
-            onSuccess: (data) => {
+            onSuccess: (data: Record<string, unknown>) => {
                 logger.info('Sugerencia aplicada exitosamente', { suggestionId: data.id });
                 queryClient.invalidateQueries({ queryKey: ['ai-explanations'] });
             },

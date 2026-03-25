@@ -124,7 +124,7 @@ export const useRealKPICalculation = (options: UseRealKPICalculationOptions = {}
  * Hook para obtener resumen de KPIs en múltiples períodos
  */
 export const useKPISummary = (vehicleIds?: string[]) => {
-    const [summary, setSummary] = useState<any[]>([]);
+    const [summary, setSummary] = useState<unknown[]>([]);
     const [isLoading, setIsLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -141,7 +141,7 @@ export const useKPISummary = (vehicleIds?: string[]) => {
             const response = await apiService.get('/api/kpis-calculation/calculate/summary', { params });
 
             if (response.success && response.data) {
-                setSummary(response.data as any[]);
+                setSummary(response.data as unknown[]);
             } else {
                 throw new Error(response.message || 'Error calculando resumen de KPIs');
             }

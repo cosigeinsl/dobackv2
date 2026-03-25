@@ -2,8 +2,39 @@ import React, { useMemo } from 'react';
 import { useGeocoding } from '../hooks/useGeocoding';
 import { logger } from '../utils/logger';
 
+/** Forma conocida del objeto details que puede venir como string JSON o como objeto ya parseado */
+interface EventDetails {
+    velocity?: number;
+    si?: number;
+    valores?: {
+        velocity?: number;
+        si?: number;
+    };
+    can?: {
+        vehicleSpeed?: number;
+    };
+}
+
+interface StabilityEvent {
+    id: string | number;
+    lat?: number;
+    lng?: number;
+    speed?: number | null;
+    /** Puede venir como string JSON o ya parseado */
+    details?: string | EventDetails;
+    si?: number | null;
+    severity?: string;
+    timestamp: string | number | Date;
+    type: string;
+    vehicleName?: string;
+    vehicleId?: string;
+    category?: string;
+    rotativoState?: number;
+    rotativo?: boolean;
+}
+
 interface StabilityEventPopupProps {
-    event: any;
+    event: StabilityEvent;
 }
 
 const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }): React.ReactElement | null => {
@@ -46,7 +77,7 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }): Rea
         
         // Intentar desde details.velocity o details.valores.velocity
         if ((speed === null || speed === 0) && details && typeof details === 'object') {
-            const detailsObj = details as any;
+            const detailsObj = details as EventDetails;
             
             // Intentar desde details.velocity directamente
             if (detailsObj.velocity !== undefined && detailsObj.velocity !== null) {
@@ -84,9 +115,9 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }): Rea
                 eventId: event.id,
                 eventSpeed: event.speed,
                 details: event.details,
-                detailsVelocity: (event.details as any)?.velocity,
-                detallesValoresVelocity: (event.details as any)?.valores?.velocity,
-                detailsCanVehicleSpeed: (event.details as any)?.can?.vehicleSpeed
+                detailsVelocity: (event.details as EventDetails)?.velocity,
+                detallesValoresVelocity: (event.details as EventDetails)?.valores?.velocity,
+                detailsCanVehicleSpeed: (event.details as EventDetails)?.can?.vehicleSpeed
             });
         }
         
@@ -109,7 +140,7 @@ const StabilityEventPopup: React.FC<StabilityEventPopupProps> = ({ event }): Rea
         if (event.si !== undefined && event.si !== null) {
             si = Number(event.si);
         } else if (event.details) {
-            const details = event.details as any;
+            const details = event.details as EventDetails;
             if (details.si !== undefined && details.si !== null) {
                 si = Number(details.si);
             } else if (details.valores?.si !== undefined && details.valores?.si !== null) {

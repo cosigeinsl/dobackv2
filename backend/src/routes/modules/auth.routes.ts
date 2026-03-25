@@ -7,7 +7,7 @@
  * - userProfile.ts
  */
 
-import { Router } from 'express';
+import { Router, Request, Response } from 'express';
 import { AuthController } from '../../controllers/AuthController';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
@@ -103,13 +103,18 @@ router.post('/register', async (req, res) => {
             });
         }
 
+        // Whitelist de roles permitidos en registro público — ADMIN nunca desde body
+        const ALLOWED_REGISTER_ROLES = ['MANAGER', 'VIEWER'] as const;
+        type AllowedRegisterRole = typeof ALLOWED_REGISTER_ROLES[number];
+        const safeRole: AllowedRegisterRole = ALLOWED_REGISTER_ROLES.includes(role) ? role : 'VIEWER';
+
         const hashedPassword = await bcrypt.hash(password, 10);
         const newUser = await prisma.user.create({
             data: {
                 name,
                 email,
                 password: hashedPassword,
-                role: (role || 'VIEWER') as 'ADMIN' | 'MANAGER' | 'VIEWER',
+                role: safeRole,
                 status: 'ACTIVE',
                 Organization: { connect: { id: organization.id } },
                 updatedAt: new Date()
@@ -143,7 +148,7 @@ router.get('/google', passport.authenticate('google', { scope: ['profile', 'emai
 
 router.get('/google/callback', passport.authenticate('google', { session: false, failureRedirect: '/login?error=oauth_failed' }), async (req, res) => {
     try {
-        const user = req.user as any;
+        const user = req.user;
         if (!user) {
             logger.error('Usuario no encontrado después de OAuth');
             return res.redirect('http://localhost:5174/login?error=user_not_found');
@@ -286,7 +291,7 @@ router.get('/me', authenticate, authController.getCurrentUser);
 
 router.put('/me/organization-settings', authenticate, async (req, res) => {
     try {
-        const orgId = (req as any).user?.organizationId;
+        const orgId = req.user?.organizationId;
         if (!orgId) {
             return res.status(403).json({ success: false, error: 'Usuario sin organización asignada' });
         }
@@ -315,7 +320,7 @@ router.put('/me/organization-settings', authenticate, async (req, res) => {
         });
 
         return res.json({ success: true, data: organization });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error actualizando configuración de organización', { error });
         sendError(res, error?.message || 'Error interno del servidor', 500);
     }
@@ -327,17 +332,17 @@ router.put('/me/organization-settings', authenticate, async (req, res) => {
 
 router.get('/users', authenticate, requireOrg, async (req, res) => {
     try {
-        const user = (req as any).user;
-        if (user.role !== 'ADMIN') {
+        const user = req.user;
+        if (user?.role !== 'ADMIN') {
             return res.status(403).json({ error: 'Solo administradores pueden ver usuarios' });
         }
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const users = await prisma.user.findMany({
             where: { organizationId: orgId },
             select: { id: true, email: true, name: true, role: true, status: true, createdAt: true }
         });
         res.json({ success: true, users });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error obteniendo usuarios:', error);
         res.status(500).json({ error: 'Error obteniendo usuarios' });
     }
@@ -354,7 +359,7 @@ router.post('/change-password', authenticate, authController.updatePassword);
 router.post('/switch-role', authenticate, async (req, res) => {
     try {
         const { role } = req.body;
-        const user = req.user as any;
+        const user = req.user;
 
         if (!user) {
             return sendUnauthorizedError(res, 'Usuario no autenticado');
@@ -407,7 +412,7 @@ router.post('/switch-role', authenticate, async (req, res) => {
                 accessToken: newToken
             }
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error cambiando rol temporalmente:', error);
         sendError(res, 'Error interno del servidor', 500);
     }
@@ -419,7 +424,7 @@ router.post('/switch-role', authenticate, async (req, res) => {
 
 router.get('/diagnose', authenticate, async (req, res) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
         const userFromDB = await prisma.user.findUnique({
             where: { id: user?.id },
             select: { id: true, email: true, name: true, role: true, organizationId: true, status: true }
@@ -442,7 +447,7 @@ router.get('/diagnose', authenticate, async (req, res) => {
 });
 
 // Dev-only endpoints
-const devOnlyWithSecret = (req: any, res: any): boolean => {
+const devOnlyWithSecret = (req: Request, res: Response): boolean => {
     if (process.env.NODE_ENV === 'production') {
         sendNotFoundError(res, 'Endpoint');
         return false;
@@ -486,7 +491,7 @@ router.post('/create-superadmin', async (req, res) => {
             user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: superAdmin.role },
             credentials: { email: 'superadmin@dobacksoft.com', password: 'superadmin123' }
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error creando Super Admin:', error);
         sendError(res, error?.message || 'Error al crear usuario Super Admin', 500);
     }
@@ -579,7 +584,7 @@ router.post('/create-test-organization', async (req, res) => {
             vehicles: createdVehicles.map((v) => ({ name: v.name, licensePlate: v.licensePlate, model: v.model })),
             testInstructions: { loginAs: 'usuario@pruebas.com / user123', shouldOnlySee: 'Vehículos de "Empresa de Pruebas S.L."', compareWith: 'Otros usuarios de otras organizaciones' }
         });
-    } catch (error: any) {
+    } catch (error) {
         logger.error('Error creando organización de prueba:', error);
         sendError(res, error?.message || 'Error al crear organización de prueba', 500);
     }

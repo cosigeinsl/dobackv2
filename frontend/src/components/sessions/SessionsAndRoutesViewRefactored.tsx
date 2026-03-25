@@ -1,4 +1,3 @@
-// @ts-nocheck
 import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
@@ -20,6 +19,7 @@ import { NarrativeViewer } from '../debug/NarrativeViewer';
 import { OperationalTimelinePlayerRef } from '../debug/OperationalTimelinePlayer';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 import { generateSessionDayIdentifier, getCurrentDailySummary, getTimelineSessionIds, normalizeSessionData } from './SessionsUtils';
+import type { DailySummary, Session as NormalizedSessionRow } from './SessionsUtils';
 import { DailySummaryDisplay } from './components/DailySummaryDisplay';
 import { SessionActions } from './components/SessionActions';
 import { SessionFilters } from './components/SessionFilters';
@@ -108,7 +108,7 @@ export const SessionsAndRoutesViewRefactored: React.FC<SessionsAndRoutesViewProp
     }, [sessions, selectedVehicleId, selectedDay]);
 
     const currentDailySummary = useMemo(() => {
-        return getCurrentDailySummary(dailySummaries, selectedVehicleId, selectedDay);
+        return getCurrentDailySummary(dailySummaries as DailySummary[], selectedVehicleId, selectedDay);
     }, [dailySummaries, selectedVehicleId, selectedDay]);
 
     const _sessionDayIdentifier = useMemo(() => {

@@ -252,6 +252,17 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
         });
     }, []);
 
+    useEffect(() => {
+        const handleStorageChange = (e: StorageEvent) => {
+            if (e.key === TRAINING_TOKEN_KEY && !e.newValue) {
+                // Otra pestaña hizo logout — limpiar estado local
+                logout();
+            }
+        };
+        window.addEventListener('storage', handleStorageChange);
+        return () => window.removeEventListener('storage', handleStorageChange);
+    }, [logout]);
+
     const setKioskInfo = useCallback((vehicleId: string, kioskCode: string) => {
         localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, vehicleId);
         localStorage.setItem(TRAINING_KIOSK_CODE_KEY, kioskCode);

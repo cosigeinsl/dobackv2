@@ -38,11 +38,19 @@ type TomTomPolygon = {
     remove: () => void;
     on: (event: string, handler: () => void) => void;
     getBounds: () => LngLatBounds;
+    addTo: (map: unknown) => TomTomPolygon;
 };
 
 type TomTomMap = tt.Map & {
     addLayer?: (layer: unknown) => void;
 };
+
+/** TomTom SDK runtime APIs ausentes en los tipos oficiales del paquete */
+type TomTomExtended = {
+    Polygon: new (options: Record<string, unknown>) => TomTomPolygon;
+    circle: (center: [number, number], radius: number) => { toGeoJSON: () => unknown };
+};
+const ttExt = tt as unknown as TomTomExtended;
 
 const isSupportedGeometry = (geometry: unknown): geometry is SupportedRadarGeometry => {
     if (!geometry || typeof geometry !== 'object') {
@@ -92,7 +100,7 @@ export const TelemetryMap: React.FC<TelemetryMapProps> = ({ points, geofences = 
                         if (!mainRing || mainRing.length === 0) {
                             return;
                         }
-                        const polygon = new (tt as any).Polygon({
+                        const polygon = new ttExt.Polygon({
                             positions: mainRing.map(([lng, lat]) => [lng, lat] as LngLatLike),
                             color: '#2563eb',
                             fillColor: 'rgba(37,99,235,0.25)',
@@ -113,8 +121,8 @@ export const TelemetryMap: React.FC<TelemetryMapProps> = ({ points, geofences = 
                         if (typeof latitude !== 'number' || typeof longitude !== 'number' || typeof radiusMeters !== 'number') {
                             return;
                         }
-                        const circle = new (tt as any).Polygon({
-                            geoJson: (tt as any).circle([longitude, latitude], radiusMeters).toGeoJSON(),
+                        const circle = new ttExt.Polygon({
+                            geoJson: ttExt.circle([longitude, latitude], radiusMeters).toGeoJSON(),
                             color: '#2563eb',
                             fillColor: 'rgba(37,99,235,0.25)',
                             fillOpacity: 0.35

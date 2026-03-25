@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Verificador de Consistencia de Datos
  * 
@@ -96,13 +95,13 @@ export const DataConsistencyChecker: React.FC = () => {
 
         missions.forEach(mission => {
             // Kilómetros (desde totalDistanceMeters)
-            totalKm += (mission.totalDistanceMeters || 0) / 1000; // Convertir metros a km
+            totalKm += (Number(mission.totalDistanceMeters) || 0) / 1000; // Convertir metros a km
 
             // Horas (desde totalDurationSeconds)
-            totalHours += (mission.totalDurationSeconds || 0) / 3600; // Convertir segundos a horas
+            totalHours += (Number(mission.totalDurationSeconds) || 0) / 3600; // Convertir segundos a horas
 
             // Incidencias (desde stabilityEvents)
-            totalIncidents += mission.stabilityEvents?.length || 0;
+            totalIncidents += (mission.stabilityEvents as unknown[] | undefined)?.length || 0;
         });
 
         return {
@@ -125,7 +124,10 @@ export const DataConsistencyChecker: React.FC = () => {
 
         // ✅ 1. KILÓMETROS RECORRIDOS
         const kmFromDailyReport = dailyReportMetrics.totalKm;
-        const kmFromPanel = panelKPIData.activity?.km_total || 0;
+        const _panelActivity = panelKPIData.activity as { km_total?: number; driving_hours?: number; rotativo_on_percentage?: number } | undefined;
+        const _panelStability = panelKPIData.stability as { total_incidents?: number } | undefined;
+        const _panelMetadata = panelKPIData.metadata as { sesiones_analizadas?: number; cobertura_gps?: number } | undefined;
+        const kmFromPanel = _panelActivity?.km_total || 0;
         const kmDiff = Math.abs(kmFromDailyReport - kmFromPanel);
         const kmDiffPercent = kmFromPanel > 0 ? (kmDiff / kmFromPanel) * 100 : 0;
 
@@ -140,7 +142,7 @@ export const DataConsistencyChecker: React.FC = () => {
 
         // ✅ 2. HORAS DE CONDUCCIÓN
         const hoursFromDailyReport = dailyReportMetrics.totalHours;
-        const hoursFromPanel = panelKPIData.activity?.driving_hours || 0;
+        const hoursFromPanel = _panelActivity?.driving_hours || 0;
         const hoursDiff = Math.abs(hoursFromDailyReport - hoursFromPanel);
         const hoursDiffPercent = hoursFromPanel > 0 ? (hoursDiff / hoursFromPanel) * 100 : 0;
 
@@ -155,7 +157,7 @@ export const DataConsistencyChecker: React.FC = () => {
 
         // ✅ 3. INCIDENCIAS DETECTADAS
         const incidentsFromDailyReport = dailyReportMetrics.totalIncidents;
-        const incidentsFromPanel = panelKPIData.stability?.total_incidents || 0;
+        const incidentsFromPanel = _panelStability?.total_incidents || 0;
         const incidentsDiff = Math.abs(incidentsFromDailyReport - incidentsFromPanel);
 
         results.push({
@@ -169,7 +171,7 @@ export const DataConsistencyChecker: React.FC = () => {
 
         // ✅ 4. NÚMERO DE SESIONES
         const sessionsCount = dailyReportMetrics.totalSessions;
-        const sessionsFromPanel = panelKPIData.metadata?.sesiones_analizadas || 0;
+        const sessionsFromPanel = _panelMetadata?.sesiones_analizadas || 0;
         const sessionsDiff = Math.abs(sessionsCount - sessionsFromPanel);
 
         results.push({
@@ -182,7 +184,7 @@ export const DataConsistencyChecker: React.FC = () => {
         });
 
         // ✅ 5. PORCENTAJE ROTATIVO
-        const rotativoFromPanel = panelKPIData.activity?.rotativo_on_percentage || 0;
+        const rotativoFromPanel = _panelActivity?.rotativo_on_percentage || 0;
 
         results.push({
             metric: 'Porcentaje Rotativo',
@@ -194,7 +196,7 @@ export const DataConsistencyChecker: React.FC = () => {
         });
 
         // ✅ 6. COBERTURA GPS
-        const gpsFromPanel = panelKPIData.metadata?.cobertura_gps || 0;
+        const gpsFromPanel = _panelMetadata?.cobertura_gps || 0;
 
         results.push({
             metric: 'Cobertura GPS',
@@ -225,7 +227,7 @@ export const DataConsistencyChecker: React.FC = () => {
             logger.info('Iniciando verificación de consistencia', { vehicleId: selectedVehicleId, date: selectedDate });
 
             // 1️⃣ Obtener reporte diario (contiene las misiones con métricas)
-            const dailyReportResponse = await apiService.get<{ success: boolean; data?: { missions?: Record<string, unknown>[] } }>(
+            const dailyReportResponse = await apiService.get<{ missions?: Record<string, unknown>[] }>(
                 '/api/sessions/daily-report', {
                 params: {
                     vehicleId: selectedVehicleId,
@@ -242,7 +244,7 @@ export const DataConsistencyChecker: React.FC = () => {
             logger.info('Reporte diario obtenido', { missions: missions.length });
 
             // 2️⃣ Obtener KPIs del Panel
-            const panelKPIResponse = await apiService.get<{ success: boolean; data?: Record<string, unknown> }>(
+            const panelKPIResponse = await apiService.get<Record<string, unknown>>(
                 `/api/kpis/summary?from=${selectedDate}T00:00:00Z&to=${selectedDate}T23:59:59Z&vehicleIds=${selectedVehicleId}`);
 
             if (!panelKPIResponse.success || !panelKPIResponse.data) {
@@ -260,7 +262,7 @@ export const DataConsistencyChecker: React.FC = () => {
             const results = compareMetrics(dailyReportMetrics, dailyReportData, panelKPIData);
 
             // 5️⃣ Preparar datos de comparación
-            const vehicleName = vehicles.find(v => v.id === selectedVehicleId)?.name || selectedVehicleId;
+            const vehicleName = (vehicles as Array<{ id?: string; name?: string }>).find(v => v.id === selectedVehicleId)?.name || selectedVehicleId;
 
             setComparisonData({
                 vehicleId: selectedVehicleId,
@@ -343,7 +345,7 @@ export const DataConsistencyChecker: React.FC = () => {
                                 <MenuItem value="">
                                     <em>Seleccionar vehículo</em>
                                 </MenuItem>
-                                {vehicles.map((vehicle) => (
+                                {(vehicles as Array<{ id?: string; name?: string }>).map((vehicle) => (
                                     <MenuItem key={vehicle.id} value={vehicle.id}>
                                         {vehicle.name}
                                     </MenuItem>

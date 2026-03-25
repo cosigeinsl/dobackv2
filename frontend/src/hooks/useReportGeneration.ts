@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState } from 'react';
 import { downloadReport, generateReport } from '../services/reports';
 
@@ -13,7 +12,7 @@ export function useReportGeneration(token: string) {
         setReportId(null);
         try {
             const result = await generateReport(params, token);
-            setReportId(result.id || result.reportId);
+            setReportId(result.id ?? result.reportId ?? null);
         } catch (err: unknown) {
             const msg = err instanceof Error ? err.message : 'Error al generar informe';
             setError(msg);

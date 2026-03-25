@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AdminAPI } from '../api/admin';
 import { logger } from '../utils/logger';
@@ -188,7 +187,7 @@ export const useAdminData = () => {
 
     const useUpdateSecuritySettings = () => {
         return useMutation({
-            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateSecuritySettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateSecuritySettings(settings as unknown as Parameters<typeof AdminAPI.updateSecuritySettings>[0]),
             onSuccess: (data) => {
                 logger.info('Configuración de seguridad actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['admin-security-settings'] });
@@ -255,7 +254,7 @@ export const useAdminData = () => {
 
     const useUpdateAdminSettings = () => {
         return useMutation({
-            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateAdminSettings(settings),
+            mutationFn: (settings: Record<string, unknown>) => AdminAPI.updateAdminSettings(settings as unknown as Parameters<typeof AdminAPI.updateAdminSettings>[0]),
             onSuccess: (data) => {
                 logger.info('Configuración de administración actualizada', { settings: data });
                 queryClient.invalidateQueries({ queryKey: ['admin-settings'] });

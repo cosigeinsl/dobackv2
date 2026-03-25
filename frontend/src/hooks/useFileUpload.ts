@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { useState } from 'react';
 import { UPLOAD_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
@@ -48,15 +47,15 @@ export function transformUploadUnifiedResponse(
 
     const byVehicle = new Map<string, { date: string; sessions: Record<string, unknown>[] }>();
     for (const s of sessionDetails) {
-        const vid = s.vehicleIdentifier || s.vehicle_id || 'Desconocido';
-        const date = s.startTime ? new Date(s.startTime).toISOString().slice(0, 10) : '';
+        const vid = String(s.vehicleIdentifier || s.vehicle_id || 'Desconocido');
+        const date = s.startTime ? new Date(s.startTime as string).toISOString().slice(0, 10) : '';
         if (!byVehicle.has(vid)) byVehicle.set(vid, { date, sessions: [] });
         const entry = byVehicle.get(vid);
         if (entry) entry.sessions.push(s);
     }
 
     const results: UploadResult['results'] = Array.from(byVehicle.entries()).map(([vehicleId, { date, sessions }]) => {
-        const totalMeasurements = sessions.reduce((sum, s) => sum + (s.measurements || 0), 0);
+        const totalMeasurements = sessions.reduce((sum, s) => sum + ((s.measurements as number) || 0), 0);
         const files: Record<string, { fileName: string; sessionsCount: number; measurementsCount: number; fileSize: number }> = {};
         ['estabilidad', 'gps', 'rotativo'].forEach((t) => {
             files[t] = { fileName: 'Procesado', sessionsCount: sessions.length, measurementsCount: totalMeasurements, fileSize: 0 };
@@ -128,7 +127,7 @@ export const useFileUpload = () => {
             });
 
             if (response.success) {
-                const transformed = transformUploadUnifiedResponse(response, files.length);
+                const transformed = transformUploadUnifiedResponse(response as unknown as Record<string, unknown>, files.length);
                 setUploadResult(transformed);
                 logger.info('✅ Archivos subidos correctamente');
                 return transformed;

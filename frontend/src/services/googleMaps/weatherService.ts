@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Google Weather API Service (Beta)
  * 
@@ -252,12 +251,12 @@ class GoogleWeatherService extends GoogleMapsServiceBase {
         return {
             location: { lat, lng },
             timestamp: new Date(),
-            temperature: response.temperature?.value,
-            humidity: response.humidity?.value,
-            precipitation: response.precipitation?.value,
-            windSpeed: response.wind?.speed,
-            condition: response.condition,
-            description: response.description,
+            temperature: (response.temperature as { value?: number } | undefined)?.value,
+            humidity: (response.humidity as { value?: number } | undefined)?.value,
+            precipitation: (response.precipitation as { value?: number } | undefined)?.value,
+            windSpeed: (response.wind as { speed?: number } | undefined)?.speed,
+            condition: response.condition as string | undefined,
+            description: response.description as string | undefined,
         };
     }
     

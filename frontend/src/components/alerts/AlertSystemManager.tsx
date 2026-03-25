@@ -88,7 +88,7 @@ interface MissingFileAlert {
 const AlertSystemManager: React.FC = () => {
     const [loading, setLoading] = useState(true);
     const [alerts, setAlerts] = useState<MissingFileAlert[]>([]);
-    const [stats, setStats] = useState<any>(null);
+    const [stats, setStats] = useState<{ totalAlerts?: number; pendingAlerts?: number; criticalAlerts?: number; resolvedLast7Days?: number } | null>(null);
     const [activeTab, setActiveTab] = useState(0);
     const [selectedAlert, setSelectedAlert] = useState<MissingFileAlert | null>(null);
     const [resolveDialogOpen, setResolveDialogOpen] = useState(false);
@@ -117,7 +117,7 @@ const AlertSystemManager: React.FC = () => {
             }
 
             if (statsResponse.success) {
-                setStats(statsResponse.data as any);
+                setStats(statsResponse.data as { totalAlerts?: number; pendingAlerts?: number; criticalAlerts?: number; resolvedLast7Days?: number });
             }
         } catch (error) {
             logger.error('Error cargando alertas', error);
