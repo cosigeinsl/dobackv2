@@ -25,7 +25,7 @@ export function compressionMiddleware(req: Request, res: Response, next: NextFun
 }
 
 // Middleware para caché de respuestas API
-export function cacheMiddleware(cacheInstance: any, ttl?: number) {
+export function cacheMiddleware(cacheInstance: { get: (key: string) => unknown; set: (key: string, value: unknown, ttl?: number) => void }, ttl?: number) {
     return (req: Request, res: Response, next: NextFunction) => {
         // Solo cachear GET requests
         if (req.method !== 'GET') {
@@ -266,13 +266,13 @@ function generateCacheKey(req: Request): string {
 
     // ⚠️ SEGURIDAD: NUNCA usar fallback 'unknown' - podría mezclar datos cross-org
     // Si no hay orgId, el request NO debe ser cacheado
-    const orgId = (req as any).orgId;
+    const orgId = req.orgId;
 
     if (!orgId) {
         // Retornar key única no-cacheable para evitar colisiones
         logger.warn('⚠️ generateCacheKey: orgId no definido, cache deshabilitado para este request', {
             path,
-            hasUser: !!(req as any).user
+            hasUser: !!req.user
         });
         return `__NO_CACHE__:${Date.now()}:${Math.random()}`;
     }
@@ -302,7 +302,7 @@ export function cacheInvalidationMiddleware(req: Request, res: Response, next: N
 
                 if (responseData.success) {
                     // Invalidar cachés relevantes basado en el endpoint
-                    invalidateRelevantCaches(req.path, (req as any).orgId);
+                    invalidateRelevantCaches(req.path, req.orgId);
                 }
             } catch (error) {
                 // Ignorar errores de parsing

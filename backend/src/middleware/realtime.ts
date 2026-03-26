@@ -13,7 +13,7 @@ interface RealtimeConfig {
 
 interface RealtimeMessage {
     type: string;
-    data: any;
+    data: unknown;
     timestamp: Date;
 }
 
@@ -48,7 +48,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
         const config: RealtimeConfig = {
             type: req.query.type as 'stability' | 'telemetry' | 'event' | 'all',
             vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
-            organizationId: (req as any).orgId ?? (req as any).user?.organizationId ?? undefined
+            organizationId: req.orgId ?? req.user?.organizationId ?? undefined
         };
 
         if (!config.type) {
@@ -62,7 +62,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
         // Manejar mensajes
         ws.on('message', async (message: string) => {
             try {
-                const data = JSON.parse(message);
+                const data = JSON.parse(message) as { type?: unknown; data?: Record<string, unknown> };
 
                 // Validar mensaje
                 if (!data.type || !data.data) {
@@ -85,7 +85,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
                 }
             } catch (error) {
                 logger.error('Error procesando mensaje en tiempo real', { error });
-                ws.send(JSON.stringify({ error: error.message }));
+                ws.send(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
             }
         });
 
@@ -112,7 +112,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
 };
 
 // Procesar datos de estabilidad
-const processStabilityData = async (data: any, config: RealtimeConfig) => {
+const processStabilityData = async (data: Record<string, unknown>, config: RealtimeConfig) => {
     try {
         const displayData = {
             severity: data.severity,
@@ -154,7 +154,7 @@ const processStabilityData = async (data: any, config: RealtimeConfig) => {
 };
 
 // Procesar datos de telemetría
-const processTelemetryData = async (data: any, config: RealtimeConfig) => {
+const processTelemetryData = async (data: Record<string, unknown>, config: RealtimeConfig) => {
     try {
         // Validar sesión activa
         const session = await prisma.session.findFirst({
@@ -187,7 +187,7 @@ const processTelemetryData = async (data: any, config: RealtimeConfig) => {
 };
 
 // Procesar datos de eventos (Event: data/displayData; vehículo vía EventVehicle)
-const processEventData = async (data: any, config: RealtimeConfig) => {
+const processEventData = async (data: Record<string, unknown>, config: RealtimeConfig) => {
     try {
         const displayData = {
             severity: data.severity,

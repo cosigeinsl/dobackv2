@@ -28,7 +28,7 @@ async function startServer() {
             // ✅ Reducir logs de inicio - solo información esencial
             logger.info(`🚀 Servidor iniciado en 0.0.0.0:${PORT}`);
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error crítico iniciando servidor:', error);
         process.exit(1);
     }
@@ -64,8 +64,8 @@ app.use(
     express.json({
         limit: '10mb',
         strict: false,
-        verify: (req: any, res, buf) => {
-            (req as any).rawBody = buf;
+        verify: (req: express.Request & { rawBody?: Buffer }, _res, buf) => {
+            req.rawBody = buf;
         }
     })
 );
@@ -73,8 +73,8 @@ app.use(
     express.urlencoded({
         extended: true,
         limit: '10mb',
-        verify: (req: any, res, buf) => {
-            (req as any).rawBody = buf;
+        verify: (req: express.Request & { rawBody?: Buffer }, _res, buf) => {
+            req.rawBody = buf;
         }
     })
 );
@@ -89,7 +89,7 @@ app.use((req, res, next) => {
             path: req.path,
             body: req.body,
             contentType: req.headers['content-type'],
-            rawBody: (req as any).rawBody ? (req as any).rawBody.toString() : null
+            rawBody: (req as express.Request & { rawBody?: Buffer }).rawBody ? (req as express.Request & { rawBody?: Buffer }).rawBody!.toString() : null
         });
     }
     next();

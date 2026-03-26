@@ -11,7 +11,7 @@ import { logger } from '../utils/logger';
 const cacheService = new CacheService();
 
 interface OptimizedResponse {
-    data: any;
+    data: unknown;
     metadata: {
         cached: boolean;
         timestamp: number;
@@ -64,7 +64,7 @@ export const apiCacheMiddleware = (ttl: number = 300000) => { // 5 minutos por d
             req.headers.authorization?.split(' ')[1] || 'anonymous'
         );
 
-        const cached = cacheService.get<any>(cacheKey);
+        const cached = cacheService.get<unknown>(cacheKey);
         if (cached) {
             const response: OptimizedResponse = {
                 data: cached,
@@ -82,7 +82,7 @@ export const apiCacheMiddleware = (ttl: number = 300000) => { // 5 minutos por d
 
         // Interceptar la respuesta original
         const originalSend = res.json;
-        res.json = function (body: any) {
+        res.json = function (body: unknown) {
             // Guardar en caché solo si la respuesta es exitosa
             if (res.statusCode >= 200 && res.statusCode < 300) {
                 cacheService.set(cacheKey, body, ttl);

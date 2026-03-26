@@ -8,7 +8,13 @@ export class RadarAdapter {
      */
     static webhookToEventDTO(payload: unknown): EventDTO {
         try {
-            const data = payload as any;
+            const data = payload as Record<string, unknown> & {
+                id?: string; timestamp?: string; created_at?: string; type?: string; severity?: string;
+                organizationId?: string; vehicleId?: string; latitude?: number; longitude?: number;
+                user?: { metadata?: { orgId?: string; sessionId?: string; vehicleId?: string } };
+                location?: { coordinates?: [number, number] };
+                geofence?: { id?: string; name?: string };
+            };
 
             // Mapeo de tipos de eventos de Radar
             const eventTypeMap: Record<string, string> = {
@@ -53,7 +59,14 @@ export class RadarAdapter {
     /**
      * Convierte geocerca de Radar a GeofenceDTO
      */
-    static geofenceToDTO(geofence: any, orgId: string): GeofenceDTO {
+    static geofenceToDTO(geofence: {
+        id: string;
+        name?: string;
+        description?: string;
+        tags?: string[];
+        version?: number;
+        geometry?: { type?: string; coordinates?: unknown; center?: unknown; radius?: number };
+    }, orgId: string): GeofenceDTO {
         try {
             return {
                 id: geofence.id,
@@ -62,9 +75,9 @@ export class RadarAdapter {
                 provider: 'RADAR',
                 type: geofence.geometry?.type === 'Circle' ? 'CIRCLE' : 'POLYGON',
                 geometry: {
-                    type: geofence.geometry?.type || 'Polygon',
-                    coordinates: geofence.geometry?.coordinates,
-                    center: geofence.geometry?.center,
+                    type: (geofence.geometry?.type || 'Polygon') as 'Polygon' | 'Circle',
+                    coordinates: geofence.geometry?.coordinates as [number, number][][] | undefined,
+                    center: geofence.geometry?.center as { latitude: number; longitude: number } | undefined,
                     radius: geofence.geometry?.radius
                 },
                 tags: geofence.tags || [],
@@ -79,7 +92,7 @@ export class RadarAdapter {
     /**
      * Convierte lista de geocercas de Radar
      */
-    static geofencesToDTOs(geofences: any[], orgId: string): GeofenceDTO[] {
+    static geofencesToDTOs(geofences: Parameters<typeof RadarAdapter.geofenceToDTO>[0][], orgId: string): GeofenceDTO[] {
         return geofences
             .map(geofence => {
                 try {
@@ -97,11 +110,11 @@ export class RadarAdapter {
      */
     static isValidWebhookPayload(payload: unknown): boolean {
         try {
-            const data = payload as any;
+            const data = payload as Record<string, unknown>;
             return !!(
                 data &&
                 (data.id || data.timestamp) &&
-                (data.location?.coordinates || data.latitude) &&
+                ((data.location as Record<string, unknown> | undefined)?.coordinates || data.latitude) &&
                 (data.type || data.event_type)
             );
         } catch {

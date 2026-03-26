@@ -37,10 +37,10 @@ const createAuditLog = async (data: AuditLogData) => {
 // Middleware de auditoría
 export const auditMiddleware = (resourceType: string) => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const user = (req as any).user;
+        const user = req.user;
         const originalEnd = res.end.bind(res);
 
-        res.end = function (this: Response, ...args: any[]) {
+        res.end = function (this: Response, ...args: unknown[]) {
             const runAudit = () => {
                 try {
                     const auditData: AuditLogData = {
@@ -74,7 +74,7 @@ export const auditMiddleware = (resourceType: string) => {
 // Middleware para auditar cambios sensibles
 export const auditSensitiveChanges = () => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const user = (req as any).user;
+        const user = req.user;
         const originalBody = { ...req.body };
         const details: { before?: unknown; after?: unknown } = {
             before: originalBody,
@@ -90,7 +90,7 @@ export const auditSensitiveChanges = () => {
         };
 
         const originalSend = res.send.bind(res);
-        res.send = function (this: Response, body: any) {
+        res.send = function (this: Response, body: unknown) {
             details.after = body;
             createAuditLog({ ...auditData, details }).catch((err) =>
                 logger.error('Error auditando cambio sensible', { error: err })
@@ -105,7 +105,7 @@ export const auditSensitiveChanges = () => {
 // Middleware para auditar accesos
 export const auditAccess = () => {
     return async (req: Request, res: Response, next: NextFunction) => {
-        const user = (req as any).user;
+        const user = req.user;
 
         const auditData: AuditLogData = {
             userId: user?.id as string | undefined,

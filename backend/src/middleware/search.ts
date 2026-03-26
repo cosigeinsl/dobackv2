@@ -13,7 +13,7 @@ interface SearchConfig {
 
 interface SearchResult {
     total: number;
-    results: any[];
+    results: unknown[];
     type: string;
 }
 
@@ -137,7 +137,7 @@ const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
 // Middleware de búsqueda. En rutas autenticadas usar req.orgId/req.user; no confiar en query para organizationId.
 export const searchMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const config: SearchConfig = {
             query: String(req.query.q ?? ''),
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'all',
@@ -177,7 +177,7 @@ export const searchMiddleware = async (req: Request, res: Response, next: NextFu
         }
 
         // Almacenar resultados en la respuesta
-        (req as any).searchResults = results;
+        (req as Request & { searchResults?: SearchResult[] }).searchResults = results;
         next();
     } catch (error) {
         next(error);

@@ -2,20 +2,24 @@ import { PrismaClient } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 // Tipos y funciones importadas dinámicamente
-let GeofenceRuleController: any;
-let RealTimeGeofenceController: any;
-let createGeofenceRulesRouter: any;
-let createRealTimeGeofenceRouter: any;
-let RealTimeGeofenceService: any;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyConstructor = new (...args: any[]) => unknown;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type AnyFactory = (...args: any[]) => unknown;
+let GeofenceRuleController: AnyConstructor | undefined;
+let RealTimeGeofenceController: AnyConstructor | undefined;
+let createGeofenceRulesRouter: AnyFactory | undefined;
+let createRealTimeGeofenceRouter: AnyFactory | undefined;
+let RealTimeGeofenceService: AnyConstructor | undefined;
 
 // Instancias globales de servicios de geocercas
-let geofenceRuleEngine: any;
-let geofenceRuleController: any;
-let realTimeGeofenceController: any;
-let realTimeGeofenceService: any;
-let webSocketGeofenceService: any;
-let geofenceRulesRouter: any;
-let realTimeGeofenceRouter: any;
+let geofenceRuleEngine: unknown;
+let geofenceRuleController: unknown;
+let realTimeGeofenceController: unknown;
+let realTimeGeofenceService: unknown;
+let webSocketGeofenceService: unknown;
+let geofenceRulesRouter: unknown;
+let realTimeGeofenceRouter: unknown;
 
 export const initializeGeofenceServices = async (prisma: PrismaClient) => {
     try {
@@ -71,8 +75,8 @@ export const initializeGeofenceServices = async (prisma: PrismaClient) => {
             geofenceRulesRouter,
             realTimeGeofenceRouter
         };
-    } catch (error: any) {
-        logger.error('❌ Error inicializando servicios de geocercas:', error?.message || String(error));
+    } catch (error: unknown) {
+        logger.error('❌ Error inicializando servicios de geocercas:', (error as Error)?.message || String(error));
         logger.warn('⚠️ Continuando sin algunos servicios de geocercas');
         return null;
     }

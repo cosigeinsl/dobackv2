@@ -13,7 +13,7 @@ interface SessionData {
     userId: string;
     organizationId: string;
     lastActivity: Date;
-    data: any;
+    data: Record<string, unknown>;
 }
 
 // Almacenamiento de sesiones
@@ -50,8 +50,8 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
     return async (req: Request, res: Response, next: NextFunction) => {
         try {
             const sessionId = req.headers['session-id'] as string;
-            const userId = (req as any).user?.id;
-            const organizationId = (req as any).user?.organizationId;
+            const userId = req.user?.id;
+            const organizationId = req.user?.organizationId;
 
             if (!userId || !organizationId) {
                 return next(new AppError('Usuario no autenticado', 401));
@@ -61,7 +61,7 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
                 // Actualizar sesión existente
                 const session = sessions.get(sessionId)!;
                 session.lastActivity = new Date();
-                (req as any).session = session;
+                (req as Request & { session?: SessionData }).session = session;
             } else {
                 // Verificar límite de sesiones
                 const userSessions = Array.from(sessions.values()).filter(
@@ -92,7 +92,7 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
                 };
 
                 sessions.set(newSessionId, newSession);
-                (req as any).session = newSession;
+                (req as Request & { session?: SessionData }).session = newSession;
 
                 // Establecer header de sesión
                 res.setHeader('Session-Id', newSessionId);
@@ -107,15 +107,15 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
 
 // Middleware para datos de sesión
 export const sessionDataMiddleware = (req: Request, res: Response, next: NextFunction) => {
-    const session = (req as any).session;
+    const session = (req as Request & { session?: SessionData }).session;
     if (!session) {
         return next(new AppError('Sesión no encontrada', 401));
     }
 
     // Métodos para manejar datos de sesión
-    (req as any).sessionData = {
+    (req as Request & { sessionData?: unknown }).sessionData = {
         get: (key: string) => session.data[key],
-        set: (key: string, value: any) => {
+        set: (key: string, value: unknown) => {
             session.data[key] = value;
             session.lastActivity = new Date();
         },
@@ -134,7 +134,7 @@ export const sessionDataMiddleware = (req: Request, res: Response, next: NextFun
 
 // Middleware para verificar sesión activa
 export const requireActiveSession = (req: Request, res: Response, next: NextFunction) => {
-    const session = (req as any).session;
+    const session = (req as Request & { session?: SessionData }).session;
     if (!session) {
         return next(new AppError('Sesión no encontrada', 401));
     }

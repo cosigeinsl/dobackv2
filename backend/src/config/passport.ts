@@ -110,7 +110,7 @@ export const configurePassport = () => {
     );
 
     // Serialización (no necesaria para JWT pero requerida por Passport)
-    passport.serializeUser((user: any, done) => {
+    passport.serializeUser((user: Express.User, done) => {
         done(null, user.id);
     });
 

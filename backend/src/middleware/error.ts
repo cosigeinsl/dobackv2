@@ -5,9 +5,9 @@ import { logger } from '../utils/logger';
 
 export class AppError extends Error {
     public readonly statusCode: number;
-    public readonly details?: any;
+    public readonly details?: unknown;
 
-    constructor(message: string, statusCode = 500, details?: any) {
+    constructor(message: string, statusCode = 500, details?: unknown) {
         super(message);
         this.statusCode = statusCode;
         this.details = details;
@@ -17,7 +17,7 @@ export class AppError extends Error {
 
 interface ErrorResponse {
     error: string;
-    details?: any;
+    details?: unknown;
     stack?: string;
 }
 
@@ -176,7 +176,7 @@ export const permissionErrorMiddleware = (
             message: error.message,
             path: req.path,
             method: req.method,
-            user: (req as any).user?.id
+            user: req.user?.id
         });
 
         return res.status(403).json({
@@ -271,7 +271,7 @@ export const jsonSyntaxErrorMiddleware = (
             message: error.message,
             path: req.path,
             method: req.method,
-            body: (req as any).body
+            body: req.body as unknown
         });
 
         return res.status(400).json({

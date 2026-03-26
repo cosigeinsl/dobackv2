@@ -1,3 +1,4 @@
+import { PrismaClient } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { RequestUser } from '../types/auth';
 import { logger } from '../utils/logger';
@@ -25,10 +26,10 @@ export function requireOrganizationAccess(
     }
 
     // ✅ Evitar inyección: limpiar query/body y propagar por res.locals
-    if ('organizationId' in req.query) delete (req.query as any).organizationId;
-    if (req.body && 'organizationId' in req.body) delete (req.body as any).organizationId;
+    if ('organizationId' in req.query) delete (req.query as Record<string, unknown>).organizationId;
+    if (req.body && 'organizationId' in req.body) delete (req.body as Record<string, unknown>).organizationId;
 
-    (res.locals as any).organizationId = userOrgId;
+    res.locals.organizationId = userOrgId;
 
     logger.debug('Acceso validado', {
         userId: req.user.id,
@@ -42,7 +43,7 @@ export function requireOrganizationAccess(
 /**
  * Middleware: Valida que una geocerca pertenezca a la organización del usuario
  */
-export function validateGeofenceAccess(prisma: any) {
+export function validateGeofenceAccess(prisma: PrismaClient) {
     return async (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
         const geofenceId = req.params.id;
         const userOrgId = req.orgId;
@@ -68,7 +69,7 @@ export function validateGeofenceAccess(prisma: any) {
             }
 
             next();
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error validando acceso a geocerca:', error);
             return res.status(500).json({ error: 'Error interno del servidor' });
         }

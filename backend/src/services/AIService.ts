@@ -1,5 +1,5 @@
 
-import { prisma } from '../utils/db';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { AICacheService } from './AICacheService';
 
@@ -155,7 +155,7 @@ export class AIService {
             const cachedData = await AICacheService.getFromCache(organizationId, 'stability_analysis', cacheKey);
             if (cachedData) {
                 logger.info('Retornando análisis de estabilidad desde caché', { organizationId, days });
-                return cachedData;
+                return cachedData as AIAnalysis;
             }
 
             const startDate = new Date();
@@ -1310,7 +1310,7 @@ export class AIService {
             const cachedData = await AICacheService.getFromCache(organizationId, 'optimized_analysis', cacheKey);
             if (cachedData) {
                 logger.info('Retornando análisis optimizado desde caché', { organizationId, timeWindow });
-                return cachedData;
+                return cachedData as OptimizedAnalysis;
             }
 
             const now = new Date();

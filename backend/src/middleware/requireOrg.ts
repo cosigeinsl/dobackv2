@@ -44,7 +44,7 @@ declare global {
  */
 export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
         // 1. Verificar que el usuario esté autenticado
         if (!user) {
@@ -133,10 +133,11 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
 
         next();
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const appError = error instanceof Error ? error : null;
         logger.error('❌ Error en requireOrg', {
-            error: error.message,
-            stack: error.stack,
+            error: appError?.message,
+            stack: appError?.stack,
             path: req.path
         });
         return res.status(500).json({
