@@ -4,7 +4,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { prisma } from '../lib/prisma';
 import { kpiCalculator } from '../services/kpiCalculator';
-import { PDFExportService } from '../services/PDFExportService';
+import { PDFExportService, PDFExportConfig } from '../services/PDFExportService';
 import { generateOrgVehiclesIncidentsReport } from '../services/OrgVehiclesIncidentsReportService';
 import { logger } from '../utils/logger';
 // ✅ CORRECCIÓN P1: Importar límites unificados para PDFs
@@ -17,7 +17,7 @@ export class PDFExportController {
      */
     static async exportDashboardPDF(req: Request, res: Response) {
         try {
-            const organizationId = req.orgId || req.user?.organizationId;
+            const organizationId = req.orgId;
             const userId = req.user?.id;
 
             logger.info('Generando PDF del dashboard', {
@@ -51,7 +51,7 @@ export class PDFExportController {
             };
 
             // Generar PDF
-            const pdfBuffer = await PDFExportService.generateDashboardPDF(config as any);
+            const pdfBuffer = await PDFExportService.generateDashboardPDF(config as PDFExportConfig);
 
             // Guardar PDF en disco
             const fileName = `dashboard-${organizationId}-${Date.now()}.pdf`;
@@ -88,8 +88,8 @@ export class PDFExportController {
      */
     static async exportSpeedAnalysisPDF(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId;
-            const userId = (req as any).user?.id;
+            const organizationId = req.orgId;
+            const userId = req.user?.id;
 
             logger.info('Generando PDF de análisis de velocidad', {
                 organizationId,
@@ -113,9 +113,10 @@ export class PDFExportController {
             }
 
             if (filters.from || filters.to) {
-                whereConditions.timestamp = {};
-                if (filters.from) whereConditions.timestamp.gte = filters.from;
-                if (filters.to) whereConditions.timestamp.lte = filters.to;
+                whereConditions.timestamp = {
+                    ...(filters.from ? { gte: filters.from } : {}),
+                    ...(filters.to ? { lte: filters.to } : {})
+                };
             }
 
             const speedEvents = await prisma.$queryRaw<Array<{
@@ -203,8 +204,8 @@ export class PDFExportController {
      */
     static async exportEventsPDF(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId;
-            const userId = (req as any).user?.id;
+            const organizationId = req.orgId;
+            const userId = req.user?.id;
 
             logger.info('Generando PDF de eventos', {
                 organizationId,
@@ -388,8 +389,8 @@ export class PDFExportController {
      */
     static async exportKPIsPDF(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId;
-            const userId = (req as any).user?.id;
+            const organizationId = req.orgId;
+            const userId = req.user?.id;
 
             logger.info('Generando PDF de KPIs', {
                 organizationId,
@@ -458,8 +459,8 @@ export class PDFExportController {
      */
     static async exportOrgVehiclesIncidentsPDF(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
-            const userId = (req as any).user?.id;
+            const organizationId = req.orgId;
+            const userId = req.user?.id;
 
             if (!organizationId) {
                 return res.status(400).json({

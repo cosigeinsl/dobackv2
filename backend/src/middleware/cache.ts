@@ -120,10 +120,9 @@ function buildCacheKey(req: Request, prefix: string, varyBy: string[]): string {
         }
     }
     
-    // Agregar organizationId si está en el user
-    const user = req.user;
-    if (user?.organizationId) {
-        parts.push(`org:${user.organizationId}`);
+    // Agregar organizationId desde req.orgId (fuente canónica — asignado por requireOrg middleware)
+    if (req.orgId) {
+        parts.push(`org:${req.orgId}`);
     }
     
     return parts.join(':');
@@ -172,16 +171,14 @@ export function invalidateOrgCache() {
     return async (req: Request, res: Response, next: NextFunction) => {
         res.on('finish', async () => {
             if (res.statusCode >= 200 && res.statusCode < 300) {
-                const user = req.user;
-
-                if (user?.organizationId) {
+                if (req.orgId) {
                     try {
-                        const pattern = `*:org:${user.organizationId}*`;
+                        const pattern = `*:org:${req.orgId}*`;
                         const deleted = await redisService.delPattern(pattern);
-                        
+
                         if (deleted > 0) {
                             logger.info('🗑️ Caché de organización invalidado', {
-                                organizationId: user.organizationId,
+                                organizationId: req.orgId,
                                 deleted
                             });
                         }

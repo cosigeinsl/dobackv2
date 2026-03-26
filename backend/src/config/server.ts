@@ -328,13 +328,13 @@ app.use((err: Error, req: express.Request, res: express.Response, _next: express
 
     // AppError (middleware/error)
     if (err instanceof AppError) {
-        const code = (err as any).code ?? (err.statusCode === 400 ? 'BAD_REQUEST' : err.statusCode === 401 ? 'UNAUTHORIZED' : err.statusCode === 403 ? 'FORBIDDEN' : err.statusCode === 404 ? 'NOT_FOUND' : `ERR_${err.statusCode}`);
+        const code = err.statusCode === 400 ? 'BAD_REQUEST' : err.statusCode === 401 ? 'UNAUTHORIZED' : err.statusCode === 403 ? 'FORBIDDEN' : err.statusCode === 404 ? 'NOT_FOUND' : `ERR_${err.statusCode}`;
         return sendError(res, err.message, err.statusCode, code, { ...context, details: err.details as import('../utils/apiResponse').ErrorDetail[] | undefined });
     }
 
     // Validación (p. ej. Mongoose/Zod)
     if (err.name === 'ValidationError') {
-        return sendError(res, (err as any).message || 'Error de validación', 400, 'VALIDATION_ERROR', context);
+        return sendError(res, err.message || 'Error de validación', 400, 'VALIDATION_ERROR', context);
     }
 
     // JWT

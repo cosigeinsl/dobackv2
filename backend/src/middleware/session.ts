@@ -51,7 +51,7 @@ export const sessionMiddleware = (config: SessionConfig = defaultConfig) => {
         try {
             const sessionId = req.headers['session-id'] as string;
             const userId = req.user?.id;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!userId || !organizationId) {
                 return next(new AppError('Usuario no autenticado', 401));

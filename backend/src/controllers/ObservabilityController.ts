@@ -14,7 +14,7 @@ export class ObservabilityController {
     // Gestión de logs
     getLogs = async (req: Request, res: Response) => {
         try {
-            const { level, orgId, userId, route, from, to, search, limit = 20, offset = 0 } = req.query;
+            const { level, userId, route, from, to, search, limit = 20, offset = 0 } = req.query;
             const currentOrgId = req.orgId!;
 
             const where: Record<string, unknown> = {
@@ -34,9 +34,10 @@ export class ObservabilityController {
             }
 
             if (from || to) {
-                where.timestamp = {};
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
+                where.timestamp = {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                };
             }
 
             // Búsqueda en mensaje (si se proporciona)
@@ -133,9 +134,10 @@ export class ObservabilityController {
             }
 
             if (from || to) {
-                where.timestamp = {};
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
+                where.timestamp = {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                };
             }
 
             const logs = await prisma.application_logs.findMany({
@@ -427,9 +429,10 @@ export class ObservabilityController {
             }
 
             if (from || to) {
-                where.timestamp = {};
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
+                where.timestamp = {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                };
             }
 
             const metrics = await prisma.metrics.findMany({
@@ -606,13 +609,10 @@ export class ObservabilityController {
             }
 
             if (from || to) {
-                where.createdAt = {};
-                if (from) {
-                    where.createdAt.gte = new Date(from as string);
-                }
-                if (to) {
-                    where.createdAt.lte = new Date(to as string);
-                }
+                where.createdAt = {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                };
             }
 
             // ✅ Verificar si el modelo performance_alerts existe en Prisma
@@ -1416,7 +1416,7 @@ export class ObservabilityController {
     captureError = async (req: Request, res: Response) => {
         try {
             const errorData = req.body;
-            const userId = (req as any).userId;
+            const userId = req.user?.id;
             const orgId = req.orgId!;
 
             await errorTrackingService.captureError(
@@ -1554,8 +1554,8 @@ export class ObservabilityController {
         
         try {
             ({ name, value, route } = req.body);
-            const userId = (req as any).userId;
-            const orgId = (req as any).orgId;
+            const userId = req.user?.id;
+            const orgId = req.orgId;
 
             // Validar datos requeridos
             if (!name || value === undefined) {

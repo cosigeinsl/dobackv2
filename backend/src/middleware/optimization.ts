@@ -327,7 +327,8 @@ function invalidateRelevantCaches(path: string, orgId?: string) {
     patterns.forEach(({ pattern, cache }) => {
         if (pattern.test(path)) {
             // Invalidar todas las entradas que empiecen con el orgId
-            const entries = Array.from((cache as any).cache.keys());
+            // CacheService expone internamente un Map — no hay typing público para esta propiedad
+            const entries = Array.from((cache as { cache?: Map<string, unknown> }).cache?.keys() ?? []);
             entries.forEach((key: unknown) => {
                 if (typeof key === 'string' && (!orgId || key.startsWith(orgId))) {
                     cache.delete(key);
