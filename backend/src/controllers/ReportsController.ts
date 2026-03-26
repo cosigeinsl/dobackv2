@@ -3,7 +3,7 @@ import fs from 'fs/promises';
 import path from 'path';
 import puppeteer, { type PaperFormat } from 'puppeteer';
 import { v4 as uuidv4 } from 'uuid';
-import { Prisma } from '@prisma/client';
+import { Prisma, ReportStatus } from '@prisma/client';
 import { AuthRequest } from '../types/auth';
 import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
@@ -323,7 +323,7 @@ export class ReportsController {
             const where: Prisma.ReportWhereInput = {
                 organizationId: orgId,
                 ...(module ? { params: { path: ['module'], equals: module } } : {}),
-                ...(status ? { status: status as Prisma.$Enums.ReportStatus } : {}),
+                ...(status ? { status: status as ReportStatus } : {}),
                 ...((from || to) ? {
                     createdAt: {
                         ...(from ? { gte: new Date(from as string) } : {}),
@@ -357,7 +357,7 @@ export class ReportsController {
                 createdAt: report.createdAt.toISOString(),
                 scheduledAt: undefined, // No hay campo scheduledAt en Report
                 status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: report.params as Record<string, unknown>,
+                input: report.params as unknown as ReportJobDTO['input'],
                 output: report.filePath ? {
                     url: report.filePath,
                     pages: 1,
@@ -409,7 +409,7 @@ export class ReportsController {
                 createdAt: report.createdAt.toISOString(),
                 scheduledAt: undefined,
                 status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: report.params as Record<string, unknown>,
+                input: report.params as unknown as ReportJobDTO['input'],
                 output: report.filePath ? {
                     url: report.filePath,
                     pages: 1,
@@ -854,11 +854,11 @@ export class ReportsController {
             </tr>
             ${(dashboardData.vehicles || []).map(vehicle => `
                 <tr>
-                    <td>${vehicle.name}</td>
-                    <td>${vehicle.status}</td>
-                    <td>${vehicle.hoursActive}</td>
-                    <td>${vehicle.km} km</td>
-                    <td>${vehicle.events}</td>
+                    <td>${escapeHtml(vehicle.name)}</td>
+                    <td>${escapeHtml(vehicle.status)}</td>
+                    <td>${escapeHtml(vehicle.hoursActive)}</td>
+                    <td>${escapeHtml(vehicle.km)} km</td>
+                    <td>${escapeHtml(vehicle.events)}</td>
                 </tr>
             `).join('')}
         </table>
@@ -986,11 +986,11 @@ export class ReportsController {
             </tr>
             ${(dashboardData.vehicles || []).map(vehicle => `
                 <tr>
-                    <td style="padding: 10px;">${vehicle.name}</td>
-                    <td style="padding: 10px;">${vehicle.status}</td>
-                    <td style="padding: 10px;">${vehicle.hoursActive}</td>
-                    <td style="padding: 10px;">${vehicle.km} km</td>
-                    <td style="padding: 10px;">${vehicle.events}</td>
+                    <td style="padding: 10px;">${escapeHtml(vehicle.name)}</td>
+                    <td style="padding: 10px;">${escapeHtml(vehicle.status)}</td>
+                    <td style="padding: 10px;">${escapeHtml(vehicle.hoursActive)}</td>
+                    <td style="padding: 10px;">${escapeHtml(vehicle.km)} km</td>
+                    <td style="padding: 10px;">${escapeHtml(vehicle.events)}</td>
                 </tr>
             `).join('')}
         </table>
@@ -1233,7 +1233,7 @@ export class ReportsController {
                 content = await this.generateStabilityContent(template, { ...params, organizationId: reportOrganizationId }, options);
                 break;
             case 'panel':
-                content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId || params.organizationId }, options);
+                content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId }, options);
                 break;
             case 'comparative':
                 content = await this.generateComparativeContent(template, params, options, reportOrganizationId);
@@ -1346,7 +1346,7 @@ export class ReportsController {
 
                 content += `
                     <tr>
-                        <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
+                        <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
                         <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
                         <td>${duration} h</td>
                         <td>${distance} km</td>
@@ -1455,7 +1455,7 @@ export class ReportsController {
 
             return `
                                 <tr>
-                                    <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
+                                    <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
                                     <td>${new Date(session.startTime).toLocaleDateString('es-ES')}</td>
                                     <td>${measurements.length}</td>
                                     <td>${avgSessionLTR.toFixed(2)}</td>
@@ -1562,7 +1562,7 @@ export class ReportsController {
 
             return `
                                 <tr>
-                                    <td>${session.Vehicle?.licensePlate || 'N/A'}</td>
+                                    <td>${escapeHtml(session.Vehicle?.licensePlate || 'N/A')}</td>
                                     <td>${new Date(session.startTime).toLocaleString('es-ES')}</td>
                                     <td>${duration} h</td>
                                     <td>${distance} km</td>
@@ -1587,6 +1587,8 @@ export class ReportsController {
         }
         const compareOrgIds = [requesterOrgId];
 
+        // Intencional: cross-org comparison requiere lógica ADMIN no implementada aún.
+        // Por seguridad multi-tenant, compareOrgIds siempre es [requesterOrgId] (1 elemento).
         if (!compareOrgIds || compareOrgIds.length < 2) {
             return `
                 <div class="section">
@@ -2053,7 +2055,7 @@ export class ReportsController {
         Object.values(vehicleStats).forEach((stats) => {
             content += `
                 <tr>
-                    <td>${stats.vehicle?.licensePlate || 'N/A'} - ${stats.vehicle?.model || 'N/A'}</td>
+                    <td>${escapeHtml(stats.vehicle?.licensePlate || 'N/A')} - ${escapeHtml(stats.vehicle?.model || 'N/A')}</td>
                     <td>${stats.sessions.length}</td>
                     <td>${stats.totalDistance.toFixed(1)}</td>
                     <td>${(stats.totalDuration / 3600).toFixed(1)}</td>
@@ -2098,10 +2100,10 @@ export class ReportsController {
                     content += `
                         <tr>
                             <td>${new Date(event.timestamp).toLocaleString('es-ES')}</td>
-                            <td>${(session as { Vehicle?: { licensePlate?: string } } | undefined)?.Vehicle?.licensePlate || 'N/A'}</td>
-                            <td>${event.type}</td>
+                            <td>${escapeHtml((session as { Vehicle?: { licensePlate?: string } } | undefined)?.Vehicle?.licensePlate || 'N/A')}</td>
+                            <td>${escapeHtml(event.type)}</td>
                             <td>${event.latitude ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : 'N/A'}</td>
-                            <td>${JSON.stringify(event.data || {})}</td>
+                            <td>${escapeHtml(JSON.stringify(event.data || {}))}</td>
                         </tr>
                     `;
                 });

@@ -1,6 +1,7 @@
 
 import fs from 'fs/promises';
 import { prisma } from '../utils/db';
+import { Prisma } from '@prisma/client';
 import * as cron from 'node-cron';
 import path from 'path';
 import { logger } from '../utils/logger';
@@ -208,7 +209,7 @@ export class DailyProcessingService {
             const failedVehicles = results.filter(r => !r.success).length;
             const totalDataPoints = results
                 .filter(r => r.success && r.report)
-                .reduce((sum, r) => sum + (r.report?.totalDataPoints || 0), 0);
+                .reduce((sum, r) => sum + ((r.report?.totalDataPoints as number) || 0), 0);
 
             // Crear entrada en la tabla de reportes de procesamiento diario
             await prisma.dailyProcessingReport.create({
@@ -232,7 +233,7 @@ export class DailyProcessingService {
                                 totalDataPoints: r.report.totalDataPoints
                             } : null
                         }))
-                    },
+                    } as unknown as Prisma.InputJsonValue,
                     createdAt: new Date(),
                     updatedAt: new Date()
                 }
