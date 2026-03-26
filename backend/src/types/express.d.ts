@@ -16,6 +16,10 @@ declare global {
                 id: string;
                 name: string;
             };
+            /** ID de request asignado por middleware de logging/trazabilidad. */
+            requestId?: string;
+            /** Estadísticas de compresión asignadas por compressionStatsMiddleware. */
+            compressionStats?: Record<string, unknown>;
         }
         interface User {
             /** Rol original antes de cambio temporal (modo "switch-role"). */

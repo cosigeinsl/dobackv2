@@ -94,7 +94,7 @@ export class GeofenceRuleController {
             logger.error('Error creando regla de geocerca:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -129,7 +129,7 @@ export class GeofenceRuleController {
             logger.error('Error obteniendo reglas:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -163,7 +163,7 @@ export class GeofenceRuleController {
             logger.error('Error obteniendo regla:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -222,7 +222,7 @@ export class GeofenceRuleController {
             logger.error('Error actualizando regla:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -258,7 +258,7 @@ export class GeofenceRuleController {
             logger.error('Error eliminando regla:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -306,7 +306,7 @@ export class GeofenceRuleController {
             logger.error('Error cambiando estado de regla:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -323,6 +323,10 @@ export class GeofenceRuleController {
                 return;
             }
 
+            if (!this.ruleEngine) {
+                res.status(503).json({ success: false, error: 'Motor de reglas no inicializado' });
+                return;
+            }
             const stats = this.ruleEngine.getStats();
 
             res.json({
@@ -333,7 +337,7 @@ export class GeofenceRuleController {
             logger.error('Error obteniendo estadísticas del motor de reglas:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -350,6 +354,10 @@ export class GeofenceRuleController {
                 return;
             }
 
+            if (!this.ruleEngine) {
+                res.status(503).json({ success: false, error: 'Motor de reglas no inicializado' });
+                return;
+            }
             this.ruleEngine.cleanup();
 
             res.json({
@@ -362,7 +370,7 @@ export class GeofenceRuleController {
             logger.error('Error ejecutando limpieza del motor de reglas:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -436,7 +444,7 @@ export class GeofenceRuleController {
             logger.error('Error validando regla:', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                details: process.env.NODE_ENV === 'development' ? error.message : undefined
+                details: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
             });
         }
     }
@@ -465,10 +473,10 @@ export class GeofenceRuleController {
 
         // Validar tipos específicos
         if (condition.type === 'TIME_WINDOW') {
-            if (!this.isValidTimeFormat(condition.value)) {
+            if (!this.isValidTimeFormat(String(condition.value ?? ''))) {
                 errors.push(`Condición ${index + 1}: formato de tiempo inválido (use HH:MM)`);
             }
-            if (condition.operator === 'BETWEEN' && !this.isValidTimeFormat(condition.secondaryValue)) {
+            if (condition.operator === 'BETWEEN' && !this.isValidTimeFormat(String(condition.secondaryValue ?? ''))) {
                 errors.push(`Condición ${index + 1}: valor secundario de tiempo inválido para operador BETWEEN`);
             }
         }

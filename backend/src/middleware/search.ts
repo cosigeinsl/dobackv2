@@ -1,4 +1,4 @@
-import { EventSeverity, EventType } from '@prisma/client';
+import { EventType } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AppError } from './error';
@@ -137,7 +137,7 @@ const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
 // Middleware de búsqueda. En rutas autenticadas usar req.orgId/req.user; no confiar en query para organizationId.
 export const searchMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? undefined;
         const config: SearchConfig = {
             query: String(req.query.q ?? ''),
             type: req.query.type as 'vehicle' | 'event' | 'session' | 'all',

@@ -127,7 +127,7 @@ const processTelemetryData = async (data: TelemetryData, organizationId?: string
 export const telemetryMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const telemetryData = validateTelemetryData(req.body);
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId;
         await processTelemetryData(telemetryData, organizationId);
         next();
     } catch (error) {

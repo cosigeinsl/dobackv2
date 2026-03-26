@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { GestorDeEventoService } from '../services/GestorDeEventoService';
+import { GestorDeEventoService, EventoRecord } from '../services/GestorDeEventoService';
 import { logger } from '../utils/logger';
 
 export class GestorDeEventoController {
@@ -12,8 +12,8 @@ export class GestorDeEventoController {
     // Métodos principales de eventos
     async crearEvento(req: Request, res: Response) {
         try {
-            const userId = (req as any).user?.id || (req as any).user?.sub;
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const userId = req.user?.id;
+            const organizationId = req.orgId;
 
             if (!userId || !organizationId) {
                 return res.status(401).json({
@@ -46,7 +46,7 @@ export class GestorDeEventoController {
 
     async listarEventos(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(401).json({
                     success: false,
@@ -70,7 +70,7 @@ export class GestorDeEventoController {
 
     async obtenerEvento(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId;
             const event = await this.gestorDeEventoService.obtenerEvento(req.params.id, organizationId);
             if (!event) {
                 return res.status(404).json({
@@ -93,7 +93,7 @@ export class GestorDeEventoController {
 
     async actualizarEvento(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId;
             const event = await this.gestorDeEventoService.actualizarEvento(
                 req.params.id,
                 req.body,
@@ -115,7 +115,7 @@ export class GestorDeEventoController {
 
     async eliminarEvento(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId;
             await this.gestorDeEventoService.eliminarEvento(req.params.id, organizationId);
             res.json({
                 success: true,
@@ -132,7 +132,7 @@ export class GestorDeEventoController {
 
     async eliminarTodosLosEventos(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId;
             await this.gestorDeEventoService.eliminarTodosEventos(organizationId);
             res.json({
                 success: true,
@@ -152,7 +152,7 @@ export class GestorDeEventoController {
         try {
             const { data } = req.body;
             const result = await this.gestorDeEventoService.evaluarCondicionesEvento(
-                req.params.id,
+                req.params.id as unknown as EventoRecord,
                 data
             );
             res.json({

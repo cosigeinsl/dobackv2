@@ -81,7 +81,7 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
         }
         const contentLength = parseInt(res.getHeader('Content-Length') as string, 10) || 0;
         compressedSize = contentLength;
-        (req as any).compressionStats = {
+        req.compressionStats = {
             uncompressedSize,
             compressedSize,
             ratio: compressedSize > 0 ? (1 - compressedSize / uncompressedSize) * 100 : 0
@@ -90,7 +90,7 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
             path: req.path,
             uncompressedSize,
             compressedSize,
-            ratio: ((req as any).compressionStats?.ratio ?? 0).toFixed(2) + '%'
+            ratio: ((req.compressionStats?.ratio as number) ?? 0).toFixed(2) + '%'
         });
         const enc = typeof encodingOrCallback === 'string' ? encodingOrCallback : undefined;
         const cb = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;

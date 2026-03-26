@@ -142,9 +142,10 @@ export class StabilityController {
             }
 
             if (from || to) {
-                where.startTime = {};
-                if (from) where.startTime.gte = new Date(from as string);
-                if (to) where.startTime.lte = new Date(to as string);
+                where.startTime = {
+                    ...(from ? { gte: new Date(from as string) } : {}),
+                    ...(to ? { lte: new Date(to as string) } : {})
+                };
             }
 
             if (status) {
@@ -390,9 +391,9 @@ export class StabilityController {
                 orderBy: { timestamp: 'asc' }
             });
 
-            // Obtener eventos de estabilidad
+            // Obtener eventos de estabilidad (org scoping vía relación Session)
             const stabilityEvents = await prisma.stability_events.findMany({
-                where: { session_id: id },
+                where: { session_id: id, Session: { organizationId: orgId } },
                 orderBy: { timestamp: 'asc' }
             });
 
@@ -499,7 +500,7 @@ export class StabilityController {
             });
 
             const formattedEvents = events.map(e => {
-                const details = (typeof e.details === 'object' ? e.details : {}) as any;
+                const details = (typeof e.details === 'object' ? e.details : {}) as Record<string, unknown>;
                 return {
                     id: e.id,
                     sessionId: id,
@@ -966,6 +967,22 @@ export class StabilityController {
     getRealtimeData = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const orgId = req.orgId;
+
+            if (!orgId) {
+                res.status(401).json({ success: false, error: 'Usuario no autenticado' });
+                return;
+            }
+
+            // Verificar que la sesión pertenece a la organización
+            const session = await prisma.session.findFirst({
+                where: { id, organizationId: orgId }
+            });
+
+            if (!session) {
+                res.status(404).json({ success: false, error: 'Sesión no encontrada' });
+                return;
+            }
 
             // Retornar los eventos mas recientes de la sesion como aproximacion
             const recentEvents = await prisma.stability_events.findMany({

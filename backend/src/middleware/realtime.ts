@@ -48,7 +48,7 @@ export const realtimeMiddleware = (ws: WebSocket, req: Request) => {
         const config: RealtimeConfig = {
             type: req.query.type as 'stability' | 'telemetry' | 'event' | 'all',
             vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
-            organizationId: req.orgId ?? req.user?.organizationId ?? undefined
+            organizationId: req.orgId ?? undefined
         };
 
         if (!config.type) {
