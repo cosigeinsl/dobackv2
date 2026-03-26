@@ -144,7 +144,7 @@ class RedisService {
                 // Ignorar si Redis no permite cambiar la política (ej. config restringida)
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.warn('⚠️ Redis no disponible - Sistema funcionando sin caché');
             this.client = null;
             this.connected = false;
