@@ -1,7 +1,7 @@
 
 import fs from 'fs/promises';
-import { prisma } from '../lib/prisma';
-import cron from 'node-cron';
+import { prisma } from '../utils/db';
+import * as cron from 'node-cron';
 import path from 'path';
 import { logger } from '../utils/logger';
 import { IndependentDataProcessor } from './IndependentDataProcessor';
@@ -13,7 +13,7 @@ interface ProcessingResult {
     vehicleName: string;
     success: boolean;
     error?: string;
-    report?: any;
+    report?: Record<string, unknown>;
 }
 
 interface DailyProcessingConfig {
@@ -25,7 +25,8 @@ interface DailyProcessingConfig {
 
 export class DailyProcessingService {
     private config: DailyProcessingConfig;
-    private isRunning: boolean = false;
+    private isRunning: boolean = false;    // true cuando el servicio (cron) está activo
+    private isProcessing: boolean = false; // true cuando hay un procesamiento en curso
     private cronJob: cron.ScheduledTask | null = null;
 
     constructor(config: DailyProcessingConfig) {
@@ -55,7 +56,6 @@ export class DailyProcessingService {
         this.cronJob = cron.schedule(this.config.scheduleTime, async () => {
             await this.processDailyData();
         }, {
-            scheduled: true,
             timezone: "Europe/Madrid"
         });
 
@@ -79,12 +79,12 @@ export class DailyProcessingService {
      * Procesa los datos del día actual
      */
     public async processDailyData(): Promise<ProcessingResult[]> {
-        if (this.isRunning && this.cronJob) {
+        if (this.isProcessing) {
             logger.warn('Procesamiento diario ya está en ejecución, saltando...');
             return [];
         }
 
-        this.isRunning = true;
+        this.isProcessing = true;
         const results: ProcessingResult[] = [];
 
         try {
@@ -132,7 +132,7 @@ export class DailyProcessingService {
         } catch (error) {
             logger.error('Error en procesamiento diario:', error);
         } finally {
-            this.isRunning = false;
+            this.isProcessing = false;
         }
 
         return results;
@@ -309,7 +309,7 @@ export class DailyProcessingService {
     /**
      * Obtiene los reportes de procesamiento recientes
      */
-    public async getRecentReports(limit: number = 10): Promise<any[]> {
+    public async getRecentReports(limit: number = 10): Promise<Record<string, unknown>[]> {
         try {
             const reports = await prisma.dailyProcessingReport.findMany({
                 where: {

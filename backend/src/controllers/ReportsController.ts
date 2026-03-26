@@ -1,7 +1,7 @@
 import { Request, Response } from 'express';
 import fs from 'fs/promises';
 import path from 'path';
-import puppeteer from 'puppeteer';
+import puppeteer, { type PaperFormat } from 'puppeteer';
 import { v4 as uuidv4 } from 'uuid';
 import { Prisma } from '@prisma/client';
 import { AuthRequest } from '../types/auth';
@@ -10,6 +10,15 @@ import { logger } from '../utils/logger';
 import { parseDateRangeForFilter } from '../utils/dateFormatters';
 import { kpisRepository } from '../repositories/KPIsRepository';
 import { kpisSummaryService } from '../services/kpis/KPIsSummaryService';
+
+function escapeHtml(value: unknown): string {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
 
 interface DashboardFilters {
     from?: string;
@@ -110,6 +119,49 @@ interface ReportTemplate {
 }
 
 export class ReportsController {
+    private readonly REPORT_TEMPLATES: ReportTemplate[] = [
+        {
+            id: 'telemetry-basic',
+            name: 'Reporte Básico de Telemetría',
+            module: 'telemetry',
+            description: 'Resumen de sesión con ruta y eventos',
+            fields: ['sessionId', 'includePoints', 'includeEvents'],
+            defaultOptions: { includePoints: true, includeEvents: true, includeHeatmap: false }
+        },
+        {
+            id: 'telemetry-executive',
+            name: 'Reporte Ejecutivo de Telemetría',
+            module: 'telemetry',
+            description: 'Análisis ejecutivo con KPIs y recomendaciones',
+            fields: ['sessionId', 'dateRange', 'includeKPIs', 'includeAI'],
+            defaultOptions: { includeKPIs: true, includeAI: true, includeHeatmap: true }
+        },
+        {
+            id: 'stability-basic',
+            name: 'Reporte Básico de Estabilidad',
+            module: 'stability',
+            description: 'Análisis de estabilidad con métricas',
+            fields: ['sessionId', 'includeMetrics', 'includeEvents'],
+            defaultOptions: { includeMetrics: true, includeEvents: true }
+        },
+        {
+            id: 'panel-overview',
+            name: 'Resumen del Panel',
+            module: 'panel',
+            description: 'KPIs y estadísticas del panel',
+            fields: ['dateRange', 'includeKPIs', 'includeHeatmap'],
+            defaultOptions: { includeKPIs: true, includeHeatmap: true }
+        },
+        {
+            id: 'comparative-multi-org',
+            name: 'Comparativo Multi-Organización',
+            module: 'comparative',
+            description: 'Comparación entre organizaciones',
+            fields: ['orgIds', 'dateRange', 'metrics'],
+            defaultOptions: { metrics: ['km', 'events', 'efficiency'] }
+        }
+    ];
+
     // Generar reporte inmediato
     generateReport = async (req: Request, res: Response) => {
         try {
@@ -242,7 +294,7 @@ export class ReportsController {
             } catch (error) {
                 logger.error('⚠️ Error programando reporte en BullMQ (continuando sin programación)', {
                     jobId,
-                    error: error.message
+                    error: error instanceof Error ? error.message : String(error)
                 });
                 // No fallar el endpoint si BullMQ no está disponible
             }
@@ -271,7 +323,7 @@ export class ReportsController {
             const where: Prisma.ReportWhereInput = {
                 organizationId: orgId,
                 ...(module ? { params: { path: ['module'], equals: module } } : {}),
-                ...(status ? { status: status as string } : {}),
+                ...(status ? { status: status as Prisma.$Enums.ReportStatus } : {}),
                 ...((from || to) ? {
                     createdAt: {
                         ...(from ? { gte: new Date(from as string) } : {}),
@@ -305,7 +357,7 @@ export class ReportsController {
                 createdAt: report.createdAt.toISOString(),
                 scheduledAt: undefined, // No hay campo scheduledAt en Report
                 status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: JSON.parse(report.params as string),
+                input: report.params as Record<string, unknown>,
                 output: report.filePath ? {
                     url: report.filePath,
                     pages: 1,
@@ -357,7 +409,7 @@ export class ReportsController {
                 createdAt: report.createdAt.toISOString(),
                 scheduledAt: undefined,
                 status: report.status.toLowerCase() as ReportJobDTO['status'],
-                input: JSON.parse(report.params as string),
+                input: report.params as Record<string, unknown>,
                 output: report.filePath ? {
                     url: report.filePath,
                     pages: 1,
@@ -452,7 +504,7 @@ export class ReportsController {
             } catch (error) {
                 logger.error('⚠️ Error cancelando reporte en BullMQ (continuando)', {
                     id,
-                    error: error.message
+                    error: error instanceof Error ? error.message : String(error)
                 });
                 // No fallar el endpoint si BullMQ no está disponible
             }
@@ -477,70 +529,10 @@ export class ReportsController {
             const { module } = req.query;
             const orgId = req.orgId!;
 
-            // Plantillas predefinidas
-            const templates: ReportTemplate[] = [
-                {
-                    id: 'telemetry-basic',
-                    name: 'Reporte Básico de Telemetría',
-                    module: 'telemetry',
-                    description: 'Resumen de sesión con ruta y eventos',
-                    fields: ['sessionId', 'includePoints', 'includeEvents'],
-                    defaultOptions: {
-                        includePoints: true,
-                        includeEvents: true,
-                        includeHeatmap: false
-                    }
-                },
-                {
-                    id: 'telemetry-executive',
-                    name: 'Reporte Ejecutivo de Telemetría',
-                    module: 'telemetry',
-                    description: 'Análisis ejecutivo con KPIs y recomendaciones',
-                    fields: ['sessionId', 'dateRange', 'includeKPIs', 'includeAI'],
-                    defaultOptions: {
-                        includeKPIs: true,
-                        includeAI: true,
-                        includeHeatmap: true
-                    }
-                },
-                {
-                    id: 'stability-basic',
-                    name: 'Reporte Básico de Estabilidad',
-                    module: 'stability',
-                    description: 'Análisis de estabilidad con métricas',
-                    fields: ['sessionId', 'includeMetrics', 'includeEvents'],
-                    defaultOptions: {
-                        includeMetrics: true,
-                        includeEvents: true
-                    }
-                },
-                {
-                    id: 'panel-overview',
-                    name: 'Resumen del Panel',
-                    module: 'panel',
-                    description: 'KPIs y estadísticas del panel',
-                    fields: ['dateRange', 'includeKPIs', 'includeHeatmap'],
-                    defaultOptions: {
-                        includeKPIs: true,
-                        includeHeatmap: true
-                    }
-                },
-                {
-                    id: 'comparative-multi-org',
-                    name: 'Comparativo Multi-Organización',
-                    module: 'comparative',
-                    description: 'Comparación entre organizaciones',
-                    fields: ['orgIds', 'dateRange', 'metrics'],
-                    defaultOptions: {
-                        metrics: ['km', 'events', 'efficiency']
-                    }
-                }
-            ];
-
             // Filtrar por módulo si se especifica
             const filteredTemplates = module
-                ? templates.filter(t => t.module === module)
-                : templates;
+                ? this.REPORT_TEMPLATES.filter(t => t.module === module)
+                : this.REPORT_TEMPLATES;
 
             res.json({
                 success: true,
@@ -562,67 +554,7 @@ export class ReportsController {
             const { id } = req.params;
             const orgId = req.orgId!;
 
-            // Buscar plantilla por ID
-            const templates: ReportTemplate[] = [
-                {
-                    id: 'telemetry-basic',
-                    name: 'Reporte Básico de Telemetría',
-                    module: 'telemetry',
-                    description: 'Resumen de sesión con ruta y eventos',
-                    fields: ['sessionId', 'includePoints', 'includeEvents'],
-                    defaultOptions: {
-                        includePoints: true,
-                        includeEvents: true,
-                        includeHeatmap: false
-                    }
-                },
-                {
-                    id: 'telemetry-executive',
-                    name: 'Reporte Ejecutivo de Telemetría',
-                    module: 'telemetry',
-                    description: 'Análisis ejecutivo con KPIs y recomendaciones',
-                    fields: ['sessionId', 'dateRange', 'includeKPIs', 'includeAI'],
-                    defaultOptions: {
-                        includeKPIs: true,
-                        includeAI: true,
-                        includeHeatmap: true
-                    }
-                },
-                {
-                    id: 'stability-basic',
-                    name: 'Reporte Básico de Estabilidad',
-                    module: 'stability',
-                    description: 'Análisis de estabilidad con métricas',
-                    fields: ['sessionId', 'includeMetrics', 'includeEvents'],
-                    defaultOptions: {
-                        includeMetrics: true,
-                        includeEvents: true
-                    }
-                },
-                {
-                    id: 'panel-overview',
-                    name: 'Resumen del Panel',
-                    module: 'panel',
-                    description: 'KPIs y estadísticas del panel',
-                    fields: ['dateRange', 'includeKPIs', 'includeHeatmap'],
-                    defaultOptions: {
-                        includeKPIs: true,
-                        includeHeatmap: true
-                    }
-                },
-                {
-                    id: 'comparative-multi-org',
-                    name: 'Comparativo Multi-Organización',
-                    module: 'comparative',
-                    description: 'Comparación entre organizaciones',
-                    fields: ['orgIds', 'dateRange', 'metrics'],
-                    defaultOptions: {
-                        metrics: ['km', 'events', 'efficiency']
-                    }
-                }
-            ];
-
-            const template = templates.find(t => t.id === id);
+            const template = this.REPORT_TEMPLATES.find(t => t.id === id);
 
             if (!template) {
                 return res.status(404).json({
@@ -697,7 +629,7 @@ export class ReportsController {
                 }, {} as Record<string, number>),
                 recent: recent.map(report => ({
                     id: report.id,
-                    module: JSON.parse(report.params as string).module,
+                    module: (report.params as Record<string, unknown>).module,
                     status: report.status,
                     createdAt: report.createdAt.toISOString()
                 }))
@@ -846,7 +778,7 @@ export class ReportsController {
         try {
             logger.info('📊 Generando reporte del dashboard...');
             const { filters, includeCharts = true, includeMaps = true } = req.body;
-            const orgId = req.orgId || (req as AuthRequest).user?.organizationId;
+            const orgId = req.orgId;
             if (!orgId) {
                 return res.status(400).json({ success: false, error: 'Organización requerida' });
             }
@@ -889,9 +821,9 @@ export class ReportsController {
     
     <div class="content">
         <p><strong>Generado:</strong> ${reportDate}</p>
-        <p><strong>Período:</strong> ${filters?.timePreset || 'Día actual'}</p>
-        <p><strong>Alcance:</strong> ${filters?.scope || 'Todos los vehículos'}</p>
-        <p><strong>Organización:</strong> ${dashboardData.organization?.name || 'DobackSoft'}</p>
+        <p><strong>Período:</strong> ${escapeHtml(filters?.timePreset || 'Día actual')}</p>
+        <p><strong>Alcance:</strong> ${escapeHtml(filters?.scope || 'Todos los vehículos')}</p>
+        <p><strong>Organización:</strong> ${escapeHtml(dashboardData.organization?.name || 'DobackSoft')}</p>
         
         <h2>📊 Indicadores Clave de Rendimiento</h2>
         <div class="kpi">
@@ -965,7 +897,7 @@ export class ReportsController {
             logger.error('❌ Error generando reporte del dashboard:', error);
             res.status(500).json({
                 success: false,
-                error: `Error interno del servidor: ${error.message}`
+                error: 'Error interno del servidor'
             });
         }
     };
@@ -976,7 +908,7 @@ export class ReportsController {
 
         try {
             const { filters, includeCharts = true, includeMaps = true } = params;
-            const orgId = reportOrgId || filters?.organizationId;
+            const orgId = reportOrgId;
             if (!orgId) {
                 logger.error('generateDashboardReportHTML sin organizationId');
                 throw new Error('organizationId requerido para reporte ejecutivo');
@@ -1021,9 +953,9 @@ export class ReportsController {
     
     <div class="content">
         <p><strong>Generado:</strong> ${reportDate}</p>
-        <p><strong>Período:</strong> ${filters?.timePreset || 'Día actual'}</p>
-        <p><strong>Alcance:</strong> ${filters?.scope || 'Todos los vehículos'}</p>
-        <p><strong>Organización:</strong> ${dashboardData.organization?.name || 'DobackSoft'}</p>
+        <p><strong>Período:</strong> ${escapeHtml(filters?.timePreset || 'Día actual')}</p>
+        <p><strong>Alcance:</strong> ${escapeHtml(filters?.scope || 'Todos los vehículos')}</p>
+        <p><strong>Organización:</strong> ${escapeHtml(dashboardData.organization?.name || 'DobackSoft')}</p>
         
         <h2>📊 Indicadores Clave de Rendimiento</h2>
         <div class="kpi">
@@ -1291,7 +1223,7 @@ export class ReportsController {
         // Contenido específico del módulo
         let content = '';
 
-        const reportOrganizationId = reportOrgId || params.organizationId;
+        const reportOrganizationId = reportOrgId;
 
         switch (module) {
             case 'telemetry':
@@ -1304,7 +1236,7 @@ export class ReportsController {
                 content = await this.generatePanelContent(template, { ...params, organizationId: reportOrganizationId || params.organizationId }, options);
                 break;
             case 'comparative':
-                content = await this.generateComparativeContent(template, params, options);
+                content = await this.generateComparativeContent(template, params, options, reportOrganizationId);
                 break;
             default:
                 content = '<div class="section"><p>Módulo no soportado</p></div>';
@@ -1543,9 +1475,12 @@ export class ReportsController {
         // Obtener datos reales del panel
         const { from, to, organizationId } = params;
 
-        // Construir filtros para la consulta (multi-tenant: sin organizationId no devolver datos de otras orgs)
+        if (!organizationId) {
+            throw new Error('organizationId requerido para reporte de panel');
+        }
+
         const where: Prisma.SessionWhereInput = {
-            organizationId: organizationId ?? '00000000-0000-0000-0000-000000000000',
+            organizationId,
             ...(from && to ? { startTime: { gte: new Date(from as string), lte: new Date(to as string) } } : {})
         };
 
@@ -1643,9 +1578,14 @@ export class ReportsController {
     }
 
     // Generar contenido comparativo
-    private async generateComparativeContent(template: string, params: ReportParams, options: ReportOptions): Promise<string> {
+    private async generateComparativeContent(template: string, params: ReportParams, options: ReportOptions, requesterOrgId?: string): Promise<string> {
         // Obtener datos comparativos de organizaciones
-        const { from, to, compareOrgIds } = params;
+        const { from, to } = params;
+        // Restringir compareOrgIds al orgId del solicitante autenticado — cross-org requiere lógica ADMIN
+        if (!requesterOrgId) {
+            throw new Error('organizationId del solicitante requerido para comparativa');
+        }
+        const compareOrgIds = [requesterOrgId];
 
         if (!compareOrgIds || compareOrgIds.length < 2) {
             return `
@@ -2158,7 +2098,7 @@ export class ReportsController {
                     content += `
                         <tr>
                             <td>${new Date(event.timestamp).toLocaleString('es-ES')}</td>
-                            <td>${session?.vehicle?.licensePlate || 'N/A'}</td>
+                            <td>${(session as { Vehicle?: { licensePlate?: string } } | undefined)?.Vehicle?.licensePlate || 'N/A'}</td>
                             <td>${event.type}</td>
                             <td>${event.latitude ? `${event.latitude.toFixed(4)}, ${event.longitude.toFixed(4)}` : 'N/A'}</td>
                             <td>${JSON.stringify(event.data || {})}</td>
@@ -2235,7 +2175,7 @@ export class ReportsController {
         await page.setContent(html, { waitUntil: 'networkidle0' });
 
         const pdfBuffer = await page.pdf({
-            format: options.format || 'A4',
+            format: (options.format || 'A4') as PaperFormat,
             printBackground: true,
             margin: options.margin || {
                 top: '20mm',
