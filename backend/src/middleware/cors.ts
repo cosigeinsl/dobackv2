@@ -4,7 +4,11 @@ import { config } from '../config/env';
 import { logger } from '../utils/logger';
 
 // Configuración del middleware CORS
-const allowedOrigins = ['http://localhost:5174', 'http://31.97.54.148:5174'];
+// Leer origins adicionales de env (e.g. CORS_EXTRA_ORIGINS=http://1.2.3.4:5174,http://otro.com)
+const extraOrigins = process.env.CORS_EXTRA_ORIGINS
+    ? process.env.CORS_EXTRA_ORIGINS.split(',').map(o => o.trim())
+    : [];
+const allowedOrigins = ['http://localhost:5174', ...extraOrigins];
 export const corsMiddleware = cors({
     origin: (origin, callback) => {
         if (!origin || allowedOrigins.includes(origin)) {
@@ -46,7 +50,7 @@ export const ensureCorsHeaders = (req: Request, res: Response, next: NextFunctio
 };
 
 // Manejador de errores CORS
-export const corsErrorHandler = (err: any, req: Request, res: Response, next: NextFunction) => {
+export const corsErrorHandler = (err: Error, req: Request, res: Response, next: NextFunction) => {
     if (err.name === 'CORSError') {
         logger.error('Error CORS', {
             error: err,

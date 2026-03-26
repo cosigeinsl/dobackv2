@@ -58,7 +58,7 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
     // Capturar tamaño sin comprimir (firmas compatibles con Express Response.write)
     const writeWrapper = function (
         this: Response,
-        chunk: any,
+        chunk: string | Buffer | Uint8Array,
         encodingOrCallback?: BufferEncoding | ((error?: Error) => void),
         callback?: (error?: Error) => void
     ): boolean {
@@ -72,7 +72,7 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
     // Capturar tamaño comprimido y calcular estadísticas (firmas compatibles con Express Response.end)
     const endWrapper = function (
         this: Response,
-        chunk?: any,
+        chunk?: string | Buffer | Uint8Array,
         encodingOrCallback?: BufferEncoding | (() => void),
         callback?: () => void
     ): Response {
@@ -96,7 +96,7 @@ export const compressionStatsMiddleware = (req: Request, res: Response, next: Ne
         const cb = typeof encodingOrCallback === 'function' ? encodingOrCallback : callback;
         return originalEnd.call(this, chunk, enc, cb) as Response;
     };
-    res.end = endWrapper;
+    res.end = endWrapper as unknown as typeof res.end;
 
     next();
 };

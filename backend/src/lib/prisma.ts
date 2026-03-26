@@ -30,9 +30,10 @@ try {
         errorFormat: 'pretty',
     });
     logger.info('Prisma Client inicializado (esperando conexión desde server.ts)');
-} catch (error: any) {
+} catch (error: unknown) {
     // ✅ MEJORA: Mensaje más descriptivo para errores de inicialización
-    if (error.message && error.message.includes('did not initialize')) {
+    const errMsg = error instanceof Error ? error.message : '';
+    if (errMsg.includes('did not initialize')) {
         logger.error('ERROR CRITICO: Prisma Client no está generado. Ejecuta: npx prisma generate --schema=./prisma/schema.prisma');
         logger.error('Si el servidor está corriendo, deténlo primero y luego regenera Prisma Client');
     } else {
@@ -54,7 +55,7 @@ export async function withPrismaReconnect<T>(
     operation: () => Promise<T>,
     retries: number = 3
 ): Promise<T> {
-    let lastError: any;
+    let lastError: unknown;
 
     // ✅ CRÍTICO: Verificar y forzar conexión ANTES del primer intento
     try {
@@ -66,14 +67,15 @@ export async function withPrismaReconnect<T>(
     for (let attempt = 0; attempt <= retries; attempt++) {
         try {
             return await operation();
-        } catch (error: any) {
+        } catch (error: unknown) {
             lastError = error;
 
             // Verificar si es un error de conexión
-            const isConnectionError = error.message && (
-                error.message.includes('not yet connected') ||
-                error.message.includes('Engine is not yet connected') ||
-                error.message.includes('Response from the Engine was empty')
+            const errorMsg = error instanceof Error ? error.message : '';
+            const isConnectionError = errorMsg && (
+                errorMsg.includes('not yet connected') ||
+                errorMsg.includes('Engine is not yet connected') ||
+                errorMsg.includes('Response from the Engine was empty')
             );
 
             if (isConnectionError && attempt < retries) {
@@ -109,8 +111,8 @@ export async function disconnectPrisma() {
     try {
         await _prismaClient.$disconnect();
         logger.info('Prisma desconectado exitosamente');
-    } catch (error: any) {
-        logger.error('Error al desconectar Prisma', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error al desconectar Prisma', { error: error instanceof Error ? error.message : String(error) });
     }
 }
 

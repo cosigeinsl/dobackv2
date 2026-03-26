@@ -60,15 +60,15 @@ app.get('/health', (req, res) => {
 });
 
 // Error handling (unificado: formato api-response con requestId/path/method; logging por severidad)
-app.use((err: any, req: express.Request, res: express.Response, _next: express.NextFunction) => {
+app.use((err: { statusCode?: number; status?: number; code?: string; name?: string; message?: string; details?: unknown; stack?: string }, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (res.headersSent) return;
     const statusCode = err?.statusCode ?? err?.status ?? 500;
     const code = err?.code ?? err?.name ?? 'INTERNAL_ERROR';
     const message = statusCode >= 500 && process.env.NODE_ENV === 'production'
         ? 'Error interno del servidor'
         : (err?.message || 'Error interno del servidor');
-    const requestId = (req as any).requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
-    const context = { requestId, path: req.path, method: req.method, details: err?.details };
+    const requestId = req.requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
+    const context = { requestId, path: req.path, method: req.method, details: err?.details as import('./utils/apiResponse').ErrorDetail[] | undefined };
     if (statusCode >= 500) {
         logger.error('Error no manejado', { error: err?.message, stack: err?.stack, path: req.path, method: req.method, requestId });
     } else {
@@ -79,7 +79,7 @@ app.use((err: any, req: express.Request, res: express.Response, _next: express.N
 
 // 404 handler (formato estándar con requestId/path/method)
 app.use('*', (req, res) => {
-    const requestId = (req as any).requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
+    const requestId = req.requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
     sendError(res, 'Endpoint no encontrado', 404, 'NOT_FOUND', { requestId, path: req.path, method: req.method });
 });
 

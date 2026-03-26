@@ -20,7 +20,7 @@ const logger = winston.createLogger({
 });
 
 // Interceptar logs de Express
-const expressLogger = (req: any, res: any, next: any) => {
+const expressLogger = (req: import('express').Request, res: import('express').Response, next: import('express').NextFunction) => {
     const start = Date.now();
     res.on('finish', () => {
         const duration = Date.now() - start;

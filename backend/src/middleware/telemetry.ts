@@ -11,28 +11,29 @@ interface TelemetryData {
         ltr: number;
         ssf: number;
         drs: number;
-        [key: string]: any;
+        [key: string]: unknown;
     };
 }
 
 // Validar datos de telemetría
-const validateTelemetryData = (data: any): TelemetryData => {
+const validateTelemetryData = (data: Record<string, unknown>): TelemetryData => {
     if (!data.vehicleId || !data.timestamp || !data.data) {
         throw new AppError('Datos de telemetría inválidos', 400);
     }
 
+    const metrics = data.data as Record<string, unknown>;
     if (
-        typeof data.data.ltr !== 'number' ||
-        typeof data.data.ssf !== 'number' ||
-        typeof data.data.drs !== 'number'
+        typeof metrics.ltr !== 'number' ||
+        typeof metrics.ssf !== 'number' ||
+        typeof metrics.drs !== 'number'
     ) {
         throw new AppError('Métricas de estabilidad inválidas', 400);
     }
 
     return {
-        vehicleId: data.vehicleId,
-        timestamp: new Date(data.timestamp),
-        data: data.data
+        vehicleId: data.vehicleId as string,
+        timestamp: new Date(data.timestamp as string | number),
+        data: metrics as TelemetryData['data']
     };
 };
 
@@ -126,7 +127,7 @@ const processTelemetryData = async (data: TelemetryData, organizationId?: string
 export const telemetryMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const telemetryData = validateTelemetryData(req.body);
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId;
         await processTelemetryData(telemetryData, organizationId);
         next();
     } catch (error) {

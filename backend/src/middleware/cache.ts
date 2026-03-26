@@ -52,7 +52,7 @@ export function cacheMiddleware(options: CacheMiddlewareOptions = {}) {
             const cacheKey = buildCacheKey(req, keyPrefix, varyBy);
             
             // Intentar obtener de caché
-            const cached = await redisService.get<any>(cacheKey);
+            const cached = await redisService.get<unknown>(cacheKey);
             
             if (cached) {
                 logger.info('✅ Cache HIT', { key: cacheKey });
@@ -71,7 +71,7 @@ export function cacheMiddleware(options: CacheMiddlewareOptions = {}) {
             // Interceptar el response para guardarlo en caché
             const originalJson = res.json.bind(res);
             
-            res.json = function(data: any) {
+            res.json = function(data: unknown) {
                 // Guardar en caché de forma asíncrona (no bloqueante)
                 redisService.set(cacheKey, data, { ttl })
                     .then(() => {
@@ -86,8 +86,8 @@ export function cacheMiddleware(options: CacheMiddlewareOptions = {}) {
             
             next();
             
-        } catch (error: any) {
-            logger.error('Error en cache middleware', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error en cache middleware', { error: error instanceof Error ? error.message : String(error) });
             // En caso de error, continuar sin caché
             next();
         }
@@ -121,7 +121,7 @@ function buildCacheKey(req: Request, prefix: string, varyBy: string[]): string {
     }
     
     // Agregar organizationId si está en el user
-    const user = (req as any).user;
+    const user = req.user;
     if (user?.organizationId) {
         parts.push(`org:${user.organizationId}`);
     }
@@ -153,8 +153,8 @@ export function invalidateCachePattern(pattern: string) {
                     if (deleted > 0) {
                         logger.info('🗑️ Caché invalidado', { pattern, deleted });
                     }
-                } catch (error: any) {
-                    logger.error('Error invalidando caché', { pattern, error: error.message });
+                } catch (error: unknown) {
+                    logger.error('Error invalidando caché', { pattern, error: error instanceof Error ? error.message : String(error) });
                 }
             }
         });
@@ -172,8 +172,8 @@ export function invalidateOrgCache() {
     return async (req: Request, res: Response, next: NextFunction) => {
         res.on('finish', async () => {
             if (res.statusCode >= 200 && res.statusCode < 300) {
-                const user = (req as any).user;
-                
+                const user = req.user;
+
                 if (user?.organizationId) {
                     try {
                         const pattern = `*:org:${user.organizationId}*`;
@@ -185,8 +185,8 @@ export function invalidateOrgCache() {
                                 deleted
                             });
                         }
-                    } catch (error: any) {
-                        logger.error('Error invalidando caché de organización', { error: error.message });
+                    } catch (error: unknown) {
+                        logger.error('Error invalidando caché de organización', { error: error instanceof Error ? error.message : String(error) });
                     }
                 }
             }
@@ -217,11 +217,11 @@ export async function cacheHealthCheck(req: Request, res: Response) {
                 hitRate: stats.hitRate ? `${stats.hitRate.toFixed(2)}%` : 'N/A'
             }
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         res.status(500).json({
             success: false,
             message: 'Error obteniendo estado de Redis',
-            error: error.message,
+            error: error instanceof Error ? error.message : String(error),
             redis: { connected: false }
         });
     }

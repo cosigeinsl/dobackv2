@@ -32,7 +32,7 @@ interface DocumentEvent {
 }
 
 // Generar nombre de archivo
-const generateFileName = (config: DocumentConfig, data: any): string => {
+const generateFileName = (config: DocumentConfig, data: Record<string, unknown>): string => {
     const timestamp = new Date().toISOString().replace(/[:.]/g, '-');
     const prefix = config.type === 'manual' ? 'MAN' : config.type === 'report' ? 'REP' : 'MNT';
     const identifier = data.id || data.vehicleId || data.organizationId || 'GEN';
@@ -40,13 +40,13 @@ const generateFileName = (config: DocumentConfig, data: any): string => {
 };
 
 // Generar documento HTML
-const generateHtmlDocument = (data: any, template: string): string => {
+const generateHtmlDocument = (data: Record<string, unknown>, template: string): string => {
     // Aquí iría la lógica para generar HTML usando un motor de plantillas
-    return template.replace(/\{\{(\w+)\}\}/g, (match, key) => data[key] || '');
+    return template.replace(/\{\{(\w+)\}\}/g, (match, key) => (data[key] as string | undefined) || '');
 };
 
 // Generar documento JSON
-const generateJsonDocument = (data: any): string => {
+const generateJsonDocument = (data: unknown): string => {
     return JSON.stringify(data, null, 2);
 };
 
@@ -59,6 +59,7 @@ export const documentGeneratorMiddleware = async (
     try {
         const config: DocumentConfig = req.body;
         const data = req.body.data;
+        const organizationId = req.orgId ?? '';
 
         // Validar configuración
         if (!config.type || !config.format) {
@@ -95,13 +96,13 @@ export const documentGeneratorMiddleware = async (
             format: config.format.toUpperCase(),
             path: filePath,
             ...(config.vehicleId && { vehicleId: config.vehicleId }),
-            ...(config.organizationId && { organizationId: config.organizationId })
+            ...(organizationId && { organizationId })
         };
         const documentEvent = await prisma.event.create({
             data: {
                 type: EventType.CUSTOM,
                 status: EventStatus.ACTIVE,
-                organizationId: config.organizationId || '',
+                organizationId,
                 timestamp: new Date(),
                 updatedAt: new Date(),
                 data: payload,
@@ -109,7 +110,7 @@ export const documentGeneratorMiddleware = async (
             }
         });
 
-        (req as any).document = {
+        (req as Request & { document?: unknown }).document = {
             id: documentEvent.id,
             path: filePath,
             type: config.type,
@@ -127,7 +128,7 @@ export const documentGeneratorMiddleware = async (
 export const documentListMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const type = req.query.type as string;
 
         // Buscar documentos (Event: CUSTOM; documentType en data/displayData)
@@ -162,7 +163,7 @@ export const documentListMiddleware = async (req: Request, res: Response, next: 
         ).then((docs) => docs.filter((doc): doc is NonNullable<typeof doc> => doc !== null));
 
         // Almacenar documentos en la respuesta
-        (req as any).documents = validDocuments;
+        (req as Request & { documents?: unknown[] }).documents = validDocuments;
         next();
     } catch (error) {
         next(error);

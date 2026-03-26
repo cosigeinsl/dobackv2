@@ -18,8 +18,8 @@ try {
                 error: error?.message ?? String(error)
             });
         });
-} catch (error: any) {
-    logger.debug('⚠️ Error importando report worker', { error: error.message });
+} catch (error: unknown) {
+    logger.debug('⚠️ Error importando report worker', { error: error instanceof Error ? error.message : String(error) });
 }
 // Crear servidor HTTP
 const server = createServer(app);

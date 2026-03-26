@@ -82,8 +82,8 @@ export const trainingAuth = async (req: Request, res: Response, next: NextFuncti
         };
         req.trainingOrgId = user.organizationId;
         next();
-    } catch (err: any) {
-        logger.warn('Training auth error', { error: err?.message });
+    } catch (err: unknown) {
+        logger.warn('Training auth error', { error: err instanceof Error ? err.message : String(err) });
         return res.status(401).json({ error: 'Token inválido' });
     }
 };

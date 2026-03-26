@@ -28,8 +28,8 @@ interface ResponseMetadata {
 }
 
 // Transformar respuesta
-const transformResponse = (data: any, pagination?: PaginationData, metadata?: ResponseMetadata) => {
-    const response: any = {
+const transformResponse = (data: unknown, pagination?: PaginationData, metadata?: ResponseMetadata) => {
+    const response: Record<string, unknown> = {
         success: true,
         data
     };
@@ -55,7 +55,7 @@ export const responseMiddleware = (config: ResponseConfig = {}) => {
         const originalSend = res.send;
 
         // Sobreescribir método json
-        res.json = function (body: any): Response {
+        res.json = function (body: unknown): Response {
             // ✅ MEJORA P1: Normalizar respuesta si no está en formato estándar
             if (config.transform) {
                 const metadata: ResponseMetadata = {
@@ -65,10 +65,11 @@ export const responseMiddleware = (config: ResponseConfig = {}) => {
                     duration: Date.now() - startTime
                 };
 
-                if (config.cache && (req as any).cache) {
+                const reqCache = (req as Request & { cache?: { key: string } }).cache;
+                if (config.cache && reqCache) {
                     metadata.cache = {
                         hit: true,
-                        key: (req as any).cache.key
+                        key: reqCache.key
                     };
                 }
 
@@ -96,7 +97,7 @@ export const responseMiddleware = (config: ResponseConfig = {}) => {
         };
 
         // Sobreescribir método send
-        res.send = function (body: any): Response {
+        res.send = function (body: unknown): Response {
             if (typeof body === 'object') {
                 return res.json(body);
             }
@@ -114,27 +115,28 @@ export const errorResponseMiddleware = (config: ResponseConfig = {}) => {
             timestamp: new Date().toISOString(),
             path: req.path,
             method: req.method,
-            duration: Date.now() - (req as any).startTime
+            duration: Date.now() - ((req as Request & { startTime?: number }).startTime ?? 0)
         };
 
-        const response = {
+        const appError = error as Error & { statusCode?: number };
+        const response: Record<string, unknown> = {
             success: false,
             error: {
                 message: error.message,
-                code: (error as any).statusCode || 500,
+                code: appError.statusCode || 500,
                 type: error.name
             }
         };
 
         if (config.metadata) {
-            (response as any).metadata = metadata;
+            response.metadata = metadata;
         }
 
         if (process.env.NODE_ENV === 'development') {
-            (response as any).error.stack = error.stack;
+            (response.error as Record<string, unknown>).stack = error.stack;
         }
 
-        res.status((error as any).statusCode || 500).json(response);
+        res.status(appError.statusCode || 500).json(response);
     };
 };
 

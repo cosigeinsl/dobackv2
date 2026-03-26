@@ -6,7 +6,7 @@ interface NotificationData {
     type: string;
     title: string;
     message: string;
-    data?: any;
+    data?: unknown;
 }
 
 // Cola de notificaciones

@@ -48,7 +48,7 @@ export const createRouter = (config: RouterConfig): Router => {
         };
 
         // Registrar ruta
-        (router as any)[method](path, ...middleware, wrappedHandler);
+        (router as unknown as Record<string, (...args: unknown[]) => unknown>)[method](path, ...middleware, wrappedHandler);
 
         logger.info('Ruta registrada', {
             path,
@@ -64,16 +64,16 @@ export const createRouter = (config: RouterConfig): Router => {
 
 // Middleware para documentación de rutas
 export const routeDocsMiddleware = (router: Router) => {
-    const routes = (router as any).stack
-        .filter((layer: any) => layer.route)
-        .map((layer: any) => {
-            const route = layer.route;
+    const routes = (router as unknown as { stack: { route?: { path: string; methods: Record<string, boolean>; stack: { name: string }[]; deprecated?: boolean; version?: string; description?: string } }[] }).stack
+        .filter((layer) => layer.route)
+        .map((layer) => {
+            const route = layer.route!;
             return {
                 path: route.path,
                 methods: Object.keys(route.methods),
                 middleware: route.stack
-                    .filter((s: any) => s.name !== '<anonymous>')
-                    .map((s: any) => s.name),
+                    .filter((s) => s.name !== '<anonymous>')
+                    .map((s) => s.name),
                 deprecated: route.deprecated,
                 version: route.version,
                 description: route.description
@@ -91,7 +91,7 @@ export const routeDocsMiddleware = (router: Router) => {
 
 // Middleware para rutas deprecadas
 export const deprecatedRouteMiddleware = (req: Request, res: Response, next: NextFunction) => {
-    const route = (req as any).route;
+    const route = (req as Request & { route?: { deprecated?: boolean; version?: string } }).route;
     if (route && route.deprecated) {
         logger.warn('Ruta deprecada accedida', {
             path: req.path,
@@ -117,7 +117,7 @@ export const apiVersionMiddleware = (supportedVersions: string[]) => {
             return next(new AppError('Versión de API no soportada', 400));
         }
 
-        (req as any).apiVersion = version;
+        (req as Request & { apiVersion?: string }).apiVersion = version;
         next();
     };
 };

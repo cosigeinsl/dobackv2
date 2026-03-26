@@ -11,7 +11,7 @@ const logger = createLogger('requireFormacion');
 
 export const requireFormacion = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -41,8 +41,8 @@ export const requireFormacion = async (req: Request, res: Response, next: NextFu
         }
 
         next();
-    } catch (error: any) {
-        logger.error('Error en requireFormacion', { error: error.message, path: req.path });
+    } catch (error: unknown) {
+        logger.error('Error en requireFormacion', { error: error instanceof Error ? error.message : String(error), path: req.path });
         return res.status(500).json({
             success: false,
             error: 'Error interno'

@@ -44,12 +44,12 @@ app.use(passport.initialize());
         } else {
             logger.warn('⚠️ Servicios de geocercas no disponibles');
         }
-    } catch (error: any) {
-        logger.error('❌ Error inicializando servicios de geocercas:', error?.message || String(error));
+    } catch (error: unknown) {
+        logger.error('❌ Error inicializando servicios de geocercas:', (error as Error)?.message || String(error));
         logger.warn('⚠️ Continuando sin servicios de geocercas');
     }
-})().catch((error: any) => {
-    logger.error('❌ Error no capturado en inicialización de geocercas:', error?.message || String(error));
+})().catch((error: unknown) => {
+    logger.error('❌ Error no capturado en inicialización de geocercas:', (error as Error)?.message || String(error));
 });
 
 // Importar rutas y middleware CSRF DESPUÉS de inicializar servicios
@@ -248,8 +248,8 @@ app.use((req: express.Request & { requestId?: string; startTime?: number }, res,
         const durationMs = Date.now() - (req.startTime ?? 0);
         logger.info('request', {
             requestId: req.requestId,
-            organizationId: (req as any).orgId ?? undefined,
-            userId: (req as any).user?.id ?? undefined,
+            organizationId: req.orgId ?? undefined,
+            userId: req.user?.id ?? undefined,
             durationMs,
             method: req.method,
             url: req.url,
@@ -318,7 +318,7 @@ app.get('/api/health', healthCheck);
 // Error handling unificado (formato api-error-handling: requestId, path, method, code; sin exponer stack al cliente)
 app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {
     if (res.headersSent) return;
-    const requestId = String((req as any).requestId || req.headers['x-request-id'] || '');
+    const requestId = String(req.requestId || req.headers['x-request-id'] || '');
     const context = { requestId: requestId || undefined, path: req.path, method: req.method };
 
     // Parsing JSON inválido
@@ -329,7 +329,7 @@ app.use((err: Error, req: express.Request, res: express.Response, _next: express
     // AppError (middleware/error)
     if (err instanceof AppError) {
         const code = (err as any).code ?? (err.statusCode === 400 ? 'BAD_REQUEST' : err.statusCode === 401 ? 'UNAUTHORIZED' : err.statusCode === 403 ? 'FORBIDDEN' : err.statusCode === 404 ? 'NOT_FOUND' : `ERR_${err.statusCode}`);
-        return sendError(res, err.message, err.statusCode, code, { ...context, details: err.details });
+        return sendError(res, err.message, err.statusCode, code, { ...context, details: err.details as import('../utils/apiResponse').ErrorDetail[] | undefined });
     }
 
     // Validación (p. ej. Mongoose/Zod)

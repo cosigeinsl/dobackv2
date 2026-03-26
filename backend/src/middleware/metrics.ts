@@ -168,7 +168,7 @@ async function persistMetric(metric: RequestMetrics, req: Request) {
             return;
         }
 
-        const orgId = (req as any).orgId || null;
+        const orgId = req.orgId || null;
         
         // Generar ID único para metrics (requerido, no tiene default)
         const crypto = await import('crypto');
@@ -229,7 +229,7 @@ export const metricsEndpointMiddleware = (req: Request, res: Response) => {
 };
 
 // Suscribirse a eventos de métricas
-export const onMetrics = (callback: (metrics: any) => void) => {
+export const onMetrics = (callback: (metrics: unknown) => void) => {
     metricsEmitter.on('metrics', callback);
     return () => metricsEmitter.off('metrics', callback);
 };
