@@ -116,8 +116,6 @@ export class ReportScheduler {
       // Crear tarea programada
       const scheduledTask = cron.schedule(task.cronExpression, async () => {
         await this.executeTask(task);
-      }, {
-        scheduled: false // No ejecutar inmediatamente
       });
 
       // Guardar referencia

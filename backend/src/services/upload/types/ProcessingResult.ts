@@ -97,6 +97,9 @@ export interface FileDetail {
 
     /** Número de mediciones en el archivo */
     measurements: number;
+
+    /** ✅ Estadísticas opcionales del parser GPS */
+    parsingStats?: unknown;
 }
 
 /**
@@ -122,6 +125,15 @@ export interface SessionDetail {
     estabilidad?: FileDetail;
     gps?: FileDetail;
     rotativo?: FileDetail;
+
+    /** ✅ Continuidad de tiempo aplicada entre sesiones */
+    continuityApplied?: boolean;
+    continuitySeconds?: number;
+    continuityNotes?: string[];
+
+    /** ✅ GPS inferido o interpolado */
+    gpsInferred?: boolean;
+    gpsInferenceNotes?: string[];
 
     /** @deprecated Usar estabilidad.fileName, gps.fileName, rotativo.fileName */
     archivos: {
