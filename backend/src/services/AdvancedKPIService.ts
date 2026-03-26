@@ -5,6 +5,33 @@ import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity
 
 
 
+interface GeofenceZone {
+    id?: string;
+    type?: string;
+    name?: string;
+    geometry?: {
+        coordinates: number[][][];
+    };
+}
+
+interface StabilityEventRaw {
+    timestamp: Date;
+    severity?: string;
+    type?: string;
+    raw_si?: number;
+    details?: unknown;
+}
+
+interface SessionRaw {
+    startTime?: Date;
+    endTime?: Date;
+}
+
+interface RotativoEventRaw {
+    timestamp: Date;
+    state: string | number | boolean;
+}
+
 interface VehicleState {
     timestamp: Date;
     lat: number;
@@ -313,7 +340,7 @@ export class AdvancedKPIService {
     /**
      * Calcula los estados del vehículo en cada punto GPS
      */
-    private calculateVehicleStates(sessionData: any, zones: any[]): VehicleState[] {
+    private calculateVehicleStates(sessionData: { gpsPoints: { timestamp: Date; latitude: number; longitude: number; speed: number | null }[]; rotativoEvents: RotativoEventRaw[]; canMeasurements: unknown[] }, zones: GeofenceZone[]): VehicleState[] {
         const { gpsPoints, rotativoEvents, canMeasurements } = sessionData;
         const states: VehicleState[] = [];
 
@@ -394,7 +421,7 @@ export class AdvancedKPIService {
     /**
      * Calcula los KPIs avanzados basándose en los estados del vehículo
      */
-    private calculateAdvancedKPIs(vehicleStates: VehicleState[], stabilityEvents: any[]): AdvancedKPICalculationResult {
+    private calculateAdvancedKPIs(vehicleStates: VehicleState[], stabilityEvents: StabilityEventRaw[]): AdvancedKPICalculationResult {
         let tiempoEnParque = 0, tiempoEnTaller = 0, tiempoFueraParque = 0, tiempoEnZonaSensible = 0;
         let tiempoEnParqueConRotativo = 0, tiempoEnParqueSinRotativo = 0;
         let tiempoFueraParqueConRotativo = 0, tiempoFueraParqueSinRotativo = 0;
@@ -567,7 +594,7 @@ export class AdvancedKPIService {
     /**
      * Calcula estadísticas de eventos por tipo y ubicación
      */
-    private calculateEventStatistics(stabilityEvents: any[], vehicleStates: VehicleState[]) {
+    private calculateEventStatistics(stabilityEvents: StabilityEventRaw[], vehicleStates: VehicleState[]) {
         let eventosCriticos = 0, eventosPeligrosos = 0, eventosModerados = 0, eventosLeves = 0;
         let eventosCriticosEnParque = 0, eventosCriticosFueraParque = 0, eventosCriticosEnTaller = 0;
         let eventosPeligrososEnParque = 0, eventosPeligrososFueraParque = 0, eventosPeligrososEnTaller = 0;
@@ -646,7 +673,7 @@ export class AdvancedKPIService {
     /**
      * Determina la zona para un punto GPS
      */
-    private getZoneForPoint(lat: number, lon: number, zones: any[]): any | null {
+    private getZoneForPoint(lat: number, lon: number, zones: GeofenceZone[]): GeofenceZone | null {
         for (const zone of zones) {
             if (!zone.geometry || !zone.geometry.coordinates) continue;
 
@@ -672,7 +699,7 @@ export class AdvancedKPIService {
     /**
      * Obtiene el estado del rotativo para un timestamp
      */
-    private getRotativoState(timestamp: Date, rotativoEvents: any[]): 'ON' | 'OFF' {
+    private getRotativoState(timestamp: Date, rotativoEvents: RotativoEventRaw[]): 'ON' | 'OFF' {
         let state: 'ON' | 'OFF' = 'OFF';
 
         for (const event of rotativoEvents) {
@@ -802,7 +829,7 @@ export class AdvancedKPIService {
     /**
      * Calcula el tiempo total para todo el tiempo
      */
-    private calculateTotalTimeAllTime(sessions: any[], calculatedTime: number): number {
+    private calculateTotalTimeAllTime(sessions: SessionRaw[], calculatedTime: number): number {
         if (sessions.length === 0) return 0;
 
         // Calcular el tiempo total basado en las sesiones reales
@@ -1047,7 +1074,7 @@ export class AdvancedKPIService {
     /**
      * Convierte los datos del nuevo servicio al formato esperado por el frontend
      */
-    private convertToAdvancedKPICalculationResult(kpiData: any): AdvancedKPICalculationResult {
+    private convertToAdvancedKPICalculationResult(kpiData: Partial<AdvancedKPICalculationResult> & Record<string, unknown>): AdvancedKPICalculationResult {
         return {
             // Estados básicos
             tiempoEnParque: kpiData.tiempoEnParque || 0,

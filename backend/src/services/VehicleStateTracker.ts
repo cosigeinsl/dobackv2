@@ -101,8 +101,8 @@ class VehicleStateTrackerService {
                         `;
                         return result[0] || null;
                     }
-                } catch (error: any) {
-                    logger.debug('ℹ️ Error obteniendo último segmento operacional:', error?.message);
+                } catch (error: unknown) {
+                    logger.debug('ℹ️ Error obteniendo último segmento operacional:', (error as { message?: string })?.message);
                     return null;
                 }
             })(),
@@ -136,8 +136,8 @@ class VehicleStateTrackerService {
                         `;
                         return result[0] || null;
                     }
-                } catch (error: any) {
-                    logger.debug('ℹ️ Error obteniendo último GPS:', error?.message);
+                } catch (error: unknown) {
+                    logger.debug('ℹ️ Error obteniendo último GPS:', (error as { message?: string })?.message);
                     return null;
                 }
             })(),
@@ -167,8 +167,8 @@ class VehicleStateTrackerService {
                         `;
                         return result[0] || null;
                     }
-                } catch (error: any) {
-                logger.debug('ℹ️ geofenceEvent no disponible, continuando sin geocerca', { error: error?.message });
+                } catch (error: unknown) {
+                logger.debug('ℹ️ geofenceEvent no disponible, continuando sin geocerca', { error: (error as { message?: string })?.message });
                 return null;
                 }
             })()
@@ -273,8 +273,8 @@ class VehicleStateTrackerService {
                             `;
                             return result[0] || null;
                         }
-                    } catch (error: any) {
-                        logger.debug('ℹ️ Error obteniendo último segmento operacional:', error?.message);
+                    } catch (error: unknown) {
+                        logger.debug('ℹ️ Error obteniendo último segmento operacional:', (error as { message?: string })?.message);
                         return null;
                     }
                 })(),
@@ -308,8 +308,8 @@ class VehicleStateTrackerService {
                             `;
                             return result[0] || null;
                         }
-                    } catch (error: any) {
-                        logger.debug('ℹ️ Error obteniendo último GPS:', error?.message);
+                    } catch (error: unknown) {
+                        logger.debug('ℹ️ Error obteniendo último GPS:', (error as { message?: string })?.message);
                         return null;
                     }
                 })(),
@@ -339,8 +339,8 @@ class VehicleStateTrackerService {
                             `;
                             return result[0] || null;
                         }
-                    } catch (error: any) {
-                    logger.debug('ℹ️ geofenceEvent no disponible al cargar estado', { error: error?.message });
+                    } catch (error: unknown) {
+                    logger.debug('ℹ️ geofenceEvent no disponible al cargar estado', { error: (error as { message?: string })?.message });
                     return null;
                     }
                 })()
@@ -361,8 +361,8 @@ class VehicleStateTrackerService {
                 lastGeofenceId: lastGeofence?.geofenceId ?? null,
                 inferred: false
             };
-        } catch (error: any) {
-            logger.error('❌ Error cargando VehicleState desde BD', { vehicleId, error: error?.message });
+        } catch (error: unknown) {
+            logger.error('❌ Error cargando VehicleState desde BD', { vehicleId, error: (error as { message?: string })?.message });
             return {
                 vehicleId,
                 lastState: null,

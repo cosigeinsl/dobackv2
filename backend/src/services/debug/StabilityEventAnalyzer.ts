@@ -10,6 +10,19 @@
 import { clasificarSeveridadPorSI } from '../../utils/severity';
 import { logger } from '../../utils/logger';
 
+interface StabilityMeasurementInput {
+    timestamp: Date;
+    si?: number | null;
+    ax?: number | null;
+    ay?: number | null;
+    az?: number | null;
+    gx?: number | null;
+    gy?: number | null;
+    gz?: number | null;
+    roll?: number | null;
+    pitch?: number | null;
+}
+
 /**
  * Normaliza el SI a rango [0, 1]
  */
@@ -60,7 +73,7 @@ export interface EventoDetectado {
 /**
  * Detecta RIESGO_VUELCO
  */
-function detectarRiesgoVuelco(m: any): EventoDetectado | null {
+function detectarRiesgoVuelco(m: StabilityMeasurementInput): EventoDetectado | null {
     const si = normalizeSI(m.si);
     const severidad = clasificarSeveridadPorSI(si);
     if (!severidad) return null;
@@ -77,7 +90,7 @@ function detectarRiesgoVuelco(m: any): EventoDetectado | null {
 /**
  * Detecta VUELCO_INMINENTE
  */
-function detectarVuelcoInminente(m: any): EventoDetectado | null {
+function detectarVuelcoInminente(m: StabilityMeasurementInput): EventoDetectado | null {
     const si = normalizeSI(m.si);
     const roll = m.roll || 0;
     const gx = m.gx || 0;
@@ -97,7 +110,7 @@ function detectarVuelcoInminente(m: any): EventoDetectado | null {
 /**
  * Detecta DERIVA_PELIGROSA
  */
-function detectarDerivaPeligrosa(m: any): EventoDetectado | null {
+function detectarDerivaPeligrosa(m: StabilityMeasurementInput): EventoDetectado | null {
     const gx = m.gx || 0;
     const si = normalizeSI(m.si);
 
@@ -119,7 +132,7 @@ function detectarDerivaPeligrosa(m: any): EventoDetectado | null {
 /**
  * Detecta MANIOBRA_BRUSCA
  */
-function detectarManiobraBrusca(m: any, gxAnterior?: number): EventoDetectado | null {
+function detectarManiobraBrusca(m: StabilityMeasurementInput, gxAnterior?: number): EventoDetectado | null {
     const ay = m.ay || 0;
     const gx = m.gx || 0;
     const si = normalizeSI(m.si);
@@ -145,7 +158,7 @@ function detectarManiobraBrusca(m: any, gxAnterior?: number): EventoDetectado | 
 /**
  * Detecta CURVA_INESTABLE
  */
-function detectarCurvaInestable(m: any): EventoDetectado | null {
+function detectarCurvaInestable(m: StabilityMeasurementInput): EventoDetectado | null {
     const gx = m.gx || 0;
     const roll = m.roll || 0;
     const si = normalizeSI(m.si);
@@ -169,7 +182,7 @@ function detectarCurvaInestable(m: any): EventoDetectado | null {
 /**
  * Valida que una medición tenga valores razonables
  */
-function esMedicionValida(m: any): boolean {
+function esMedicionValida(m: StabilityMeasurementInput): boolean {
     const ax = Math.abs(m.ax || 0);
     const ay = Math.abs(m.ay || 0);
     const gx = Math.abs(m.gx || 0);
@@ -182,7 +195,7 @@ function esMedicionValida(m: any): boolean {
 /**
  * Filtra outliers de mediciones de estabilidad
  */
-function filtrarOutliers(mediciones: any[]): any[] {
+function filtrarOutliers(mediciones: StabilityMeasurementInput[]): StabilityMeasurementInput[] {
     // Agrupar mediciones por timestamp (mismo milisegundo)
     const medicionesPorTimestamp = new Map<number, any[]>();
     for (const m of mediciones) {
@@ -194,7 +207,7 @@ function filtrarOutliers(mediciones: any[]): any[] {
     }
 
     // Filtrar mediciones con valores anómalos
-    const medicionesValidas: any[] = [];
+    const medicionesValidas: StabilityMeasurementInput[] = [];
     for (const [ts, grupo] of medicionesPorTimestamp.entries()) {
         if (grupo.length === 1) {
             // Si solo hay una medición, validar valores básicos
@@ -286,7 +299,7 @@ export class StabilityEventAnalyzer {
      * Analiza eventos de estabilidad desde mediciones
      */
     static analizar(
-        mediciones: any[],
+        mediciones: StabilityMeasurementInput[],
         gpsPuntos?: Array<{ timestamp: Date; latitude: number; longitude: number }>
     ): AnalisisEstabilidadResult {
         const startTime = Date.now();
@@ -451,7 +464,8 @@ export class StabilityEventAnalyzer {
             });
             
             if (eventoIndex >= 0) {
-                const contexto: { anterior?: any; posterior?: any } = {};
+                type ContextoItem = { timestamp: string; si?: number | null; gx?: number | null; ay?: number | null; roll?: number | null };
+                const contexto: { anterior?: ContextoItem; posterior?: ContextoItem } = {};
                 
                 // Buscar registro anterior (hasta 5 segundos antes)
                 for (let i = eventoIndex - 1; i >= Math.max(0, eventoIndex - 50); i--) {
@@ -487,7 +501,7 @@ export class StabilityEventAnalyzer {
                     }
                 }
                 
-                (evento as any).contexto = Object.keys(contexto).length > 0 ? contexto : undefined;
+                (evento as unknown as { contexto?: unknown }).contexto = Object.keys(contexto).length > 0 ? contexto : undefined;
             }
         }
 
@@ -514,7 +528,7 @@ export class StabilityEventAnalyzer {
                 valores: e.valores as Record<string, number>,
                 lat: e.lat,
                 lon: e.lon,
-                contexto: (e as any).contexto
+                contexto: (e as unknown as { contexto?: unknown }).contexto
             })),
             analisis_time_ms: Date.now() - startTime
         };

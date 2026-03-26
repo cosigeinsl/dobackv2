@@ -195,7 +195,7 @@ export class CaseStudyService {
             }
 
             const whereClauses: string[] = ['organization_id = $1'];
-            const values: any[] = [filters.organizationId];
+            const values: unknown[] = [filters.organizationId];
             let paramIndex = 2;
 
             // Filtro por tipo
@@ -298,14 +298,14 @@ export class CaseStudyService {
             });
 
             return { cases, total };
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error listando casos de estudio:', {
-                error: error.message,
-                stack: error.stack,
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined,
                 filters
             });
             // Verificar si es un error de tabla no existe
-            if (error.message && error.message.includes('does not exist')) {
+            if (error instanceof Error && error.message.includes('does not exist')) {
                 throw new Error('La tabla case_studies no existe. Por favor, ejecuta las migraciones de base de datos.');
             }
             throw error;
@@ -321,7 +321,7 @@ export class CaseStudyService {
         const client = await this.pool.connect();
         try {
             const setClauses: string[] = [];
-            const values: any[] = [];
+            const values: unknown[] = [];
             let paramIndex = 1;
 
             if (updates.title !== undefined) {
@@ -493,7 +493,7 @@ export class CaseStudyService {
     /**
      * Mapear fila de base de datos a objeto CaseStudy
      */
-    private mapRowToCaseStudy(row: any): CaseStudy {
+    private mapRowToCaseStudy(row: Record<string, unknown>): CaseStudy {
         // correct_answers es JSONB, ya viene parseado como objeto, no necesita JSON.parse()
         let correctAnswers = null;
         if (row.correct_answers) {

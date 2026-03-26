@@ -262,7 +262,7 @@ export class ConductorService {
         const client = await this.pool.connect();
         try {
             const whereClauses: string[] = ['organization_id = $1'];
-            const values: any[] = [filters.organizationId];
+            const values: unknown[] = [filters.organizationId];
             let paramIndex = 2;
 
             if (filters.status) {
@@ -323,7 +323,7 @@ export class ConductorService {
         const client = await this.pool.connect();
         try {
             const setClauses: string[] = [];
-            const values: any[] = [];
+            const values: unknown[] = [];
             let paramIndex = 1;
 
             const fields: { [key: string]: string } = {
@@ -529,7 +529,7 @@ export class ConductorService {
         }
     }
 
-    private async checkAndAwardBadges(conductorId: string, sessionData: any): Promise<void> {
+    private async checkAndAwardBadges(conductorId: string, sessionData: { eventCount: number; distance: number; duration: number; score?: number }): Promise<void> {
         const progress = await this.getConductorProgress(conductorId);
         if (!progress) return;
 
@@ -599,7 +599,7 @@ export class ConductorService {
     // MAPPERS
     // ====================================
 
-    private mapRowToConductor(row: any): Conductor {
+    private mapRowToConductor(row: Record<string, unknown>): Conductor {
         return {
             id: row.id,
             name: row.name,
@@ -620,7 +620,7 @@ export class ConductorService {
         };
     }
 
-    private mapRowToProgress(row: any): ConductorProgress {
+    private mapRowToProgress(row: Record<string, unknown>): ConductorProgress {
         return {
             id: row.id,
             conductorId: row.conductor_id,
@@ -643,7 +643,7 @@ export class ConductorService {
         };
     }
 
-    private mapRowToBadge(row: any): ConductorBadge {
+    private mapRowToBadge(row: Record<string, unknown>): ConductorBadge {
         return {
             id: row.id,
             conductorId: row.conductor_id,

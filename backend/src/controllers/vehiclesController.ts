@@ -7,8 +7,8 @@ import { logger } from '../utils/logger';
 
 export async function getVehicles(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
-        const userRole = (req as any).user?.role;
+        const organizationId = req.orgId ?? req.user?.organizationId;
+        const userRole = req.user?.role;
         const { parkId } = req.query;
 
         // Sin organizationId no devolver vehículos (evitar where vacío / filtraje omitido por Prisma)
@@ -19,7 +19,7 @@ export async function getVehicles(req: Request, res: Response) {
             });
         }
 
-        const where: any = { organizationId };
+        const where: Record<string, unknown> = { organizationId };
         if (parkId) where.parkId = parkId;
 
         // Seleccionar explícitamente todos los campos incluyendo parkId

@@ -167,11 +167,11 @@ export async function scheduleReportJob(jobId: string, schedule: {
         );
 
         logger.info('✅ Reporte programado exitosamente', { jobId, cronPattern });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error programando reporte en BullMQ', {
             jobId,
-            error: error.message,
-            stack: error.stack
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined
         });
         throw error;
     }
@@ -206,11 +206,11 @@ export async function cancelReportJob(jobId: string): Promise<boolean> {
         
         logger.info('✅ Reporte cancelado exitosamente', { jobId: fullJobId });
         return true;
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error cancelando reporte en BullMQ', {
             jobId,
-            error: error.message,
-            stack: error.stack
+            error: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined
         });
         return false;
     }
@@ -250,8 +250,8 @@ export async function getReportJobStatus(jobId: string): Promise<{
             state,
             nextRun: (job as unknown as { nextRepeat?: number }).nextRepeat != null ? new Date((job as unknown as { nextRepeat: number }).nextRepeat) : undefined
         };
-    } catch (error: any) {
-        logger.error('Error obteniendo estado de trabajo', { jobId, error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo estado de trabajo', { jobId, error: error instanceof Error ? error.message : String(error) });
         return null;
     }
 }
@@ -282,8 +282,8 @@ export async function getQueueStats(): Promise<{
             failed,
             delayed
         };
-    } catch (error: any) {
-        logger.error('Error obteniendo estadísticas de cola', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo estadísticas de cola', { error: error instanceof Error ? error.message : String(error) });
         return {
             waiting: 0,
             active: 0,

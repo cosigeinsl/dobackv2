@@ -28,12 +28,57 @@ interface AIExplanation {
     };
 }
 
+interface InsightRecord {
+    id: string;
+    type: string;
+    title: string;
+    description: string;
+    severity?: string;
+    confidence: number;
+    data?: Record<string, unknown>;
+    steps?: string[];
+}
+
+interface AnalysisStatistics {
+    totalSessions?: number;
+    totalEvents?: number;
+    criticalEvents?: number;
+    eventsByType?: Record<string, number>;
+    eventsBySeverity?: Record<string, number>;
+    criticalMeasurements?: number;
+    totalMeasurements?: number;
+    avgEventsPerSession?: number;
+    criticalEventRate?: number;
+    totalGpsMeasurements?: number;
+    totalCanMeasurements?: number;
+    speedViolations?: number;
+    avgSpeed?: number;
+    aggressiveBraking?: number;
+    highThrottle?: number;
+    totalDistance?: number;
+    totalDuration?: number;
+    completionRate?: number;
+    totalEmergencies?: number;
+    vehiclesInvolved?: number;
+    emergencyTypes?: Record<string, number>;
+    avgEmergenciesPerVehicle?: number;
+    totalVehicles?: number;
+    activeVehicles?: number;
+    dataPoints?: number;
+}
+
+interface AnalysisData {
+    statistics: AnalysisStatistics;
+    events?: Array<{ timestamp: Date | string; type?: string; severity?: string; [key: string]: unknown }>;
+    [key: string]: unknown;
+}
+
 interface AdvancedAnalysis {
     explanation: AIExplanation;
-    insights: any[];
-    recommendations: any[];
-    patterns: any[];
-    statistics: any;
+    insights: InsightRecord[];
+    recommendations: InsightRecord[];
+    patterns: InsightRecord[];
+    statistics: AnalysisStatistics;
     riskAssessment: {
         overallRisk: 'low' | 'medium' | 'high' | 'critical';
         riskFactors: string[];
@@ -215,12 +260,12 @@ export class AdvancedAIService {
         const totalSessions = sessions.length;
         const totalEvents = events.length;
         const criticalEvents = events.filter(e => e.severity === 'CRITICAL').length;
-        const eventsByType = events.reduce((acc: any, event) => {
+        const eventsByType = events.reduce((acc: Record<string, number>, event) => {
             acc[event.type] = (acc[event.type] || 0) + 1;
             return acc;
         }, {});
 
-        const eventsBySeverity = events.reduce((acc: any, event) => {
+        const eventsBySeverity = events.reduce((acc: Record<string, number>, event) => {
             acc[event.severity] = (acc[event.severity] || 0) + 1;
             return acc;
         }, {});
@@ -473,7 +518,7 @@ export class AdvancedAIService {
      * Realiza análisis avanzado de los datos
      */
     private async performAdvancedAnalysis(
-        data: any,
+        data: AnalysisData,
         module: string,
         context: string,
         analysisType: string,
@@ -501,7 +546,7 @@ export class AdvancedAIService {
     /**
      * Genera explicación contextual basada en datos reales
      */
-    private generateContextualExplanation(data: any, module: string, context: string, language: string): string {
+    private generateContextualExplanation(data: AnalysisData, module: string, context: string, language: string): string {
         const stats = data.statistics;
 
         switch (module) {
@@ -531,8 +576,8 @@ export class AdvancedAIService {
     /**
      * Genera insights avanzados
      */
-    private generateAdvancedInsights(data: any, module: string): any[] {
-        const insights: any[] = [];
+    private generateAdvancedInsights(data: AnalysisData, module: string): InsightRecord[] {
+        const insights: InsightRecord[] = [];
         const stats = data.statistics;
 
         switch (module) {
@@ -583,8 +628,8 @@ export class AdvancedAIService {
     /**
      * Genera recomendaciones avanzadas
      */
-    private generateAdvancedRecommendations(data: any, module: string, insights: any[]): any[] {
-        const recommendations: any[] = [];
+    private generateAdvancedRecommendations(data: AnalysisData, module: string, insights: InsightRecord[]): InsightRecord[] {
+        const recommendations: InsightRecord[] = [];
         const stats = data.statistics;
 
         switch (module) {
@@ -653,12 +698,12 @@ export class AdvancedAIService {
     /**
      * Detecta patrones avanzados
      */
-    private detectAdvancedPatterns(data: any, module: string): any[] {
-        const patterns: any[] = [];
+    private detectAdvancedPatterns(data: AnalysisData, module: string): InsightRecord[] {
+        const patterns: InsightRecord[] = [];
 
         // Patrones temporales
         if (data.events && data.events.length > 0) {
-            const hourlyDistribution = data.events.reduce((acc: any, event: any) => {
+            const hourlyDistribution = data.events.reduce((acc: Record<string, number>, event) => {
                 const hour = new Date(event.timestamp).getHours();
                 acc[hour] = (acc[hour] || 0) + 1;
                 return acc;
@@ -685,7 +730,7 @@ export class AdvancedAIService {
     /**
      * Evalúa el riesgo general
      */
-    private assessRisk(data: any, module: string): any {
+    private assessRisk(data: AnalysisData, module: string): { overallRisk: 'low' | 'medium' | 'high' | 'critical'; riskFactors: string[]; mitigationStrategies: string[] } {
         const stats = data.statistics;
         let riskLevel: 'low' | 'medium' | 'high' | 'critical' = 'low';
         const riskFactors: string[] = [];
@@ -727,7 +772,7 @@ export class AdvancedAIService {
     /**
      * Calcula la confianza del análisis
      */
-    private calculateConfidence(data: any, module: string): number {
+    private calculateConfidence(data: AnalysisData, module: string): number {
         const stats = data.statistics;
         let confidence = 70; // Base
 
@@ -752,7 +797,7 @@ export class AdvancedAIService {
     /**
      * Genera referencias del análisis
      */
-    private generateReferences(data: any, module: string): string[] {
+    private generateReferences(data: AnalysisData, module: string): string[] {
         const references: string[] = [];
         const stats = data.statistics;
 
@@ -775,7 +820,7 @@ export class AdvancedAIService {
     /**
      * Genera sugerencias basadas en insights y recomendaciones
      */
-    private generateSuggestions(insights: any[], recommendations: any[]): string[] {
+    private generateSuggestions(insights: InsightRecord[], recommendations: InsightRecord[]): string[] {
         const suggestions: string[] = [];
 
         if (insights.length > 0) {

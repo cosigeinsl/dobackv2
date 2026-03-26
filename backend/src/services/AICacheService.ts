@@ -13,7 +13,7 @@ import { logger } from '../utils/logger';
 interface CacheEntry {
     id: string;
     key: string;
-    data: any;
+    data: unknown;
     expiresAt: Date;
     createdAt: Date;
 }
@@ -28,7 +28,7 @@ export class AICacheService {
     /**
      * Genera una clave de caché basada en los parámetros del análisis
      */
-    private static generateCacheKey(organizationId: string, analysisType: string, params: any): string {
+    private static generateCacheKey(organizationId: string, analysisType: string, params: Record<string, unknown>): string {
         const sortedParams = JSON.stringify(params, Object.keys(params).sort());
         return `${organizationId}:${analysisType}:${Buffer.from(sortedParams).toString('base64')}`;
     }
@@ -37,7 +37,7 @@ export class AICacheService {
      * Obtiene datos del caché si están disponibles y no han expirado
      * @deprecated Ahora redirige a UnifiedCacheService
      */
-    static async getFromCache(organizationId: string, analysisType: string, params: any): Promise<any | null> {
+    static async getFromCache(organizationId: string, analysisType: string, params: Record<string, unknown>): Promise<unknown | null> {
         try {
             const cacheKey = this.generateCacheKey(organizationId, analysisType, params);
             
@@ -60,7 +60,7 @@ export class AICacheService {
      * Guarda datos en el caché
      * @deprecated Ahora redirige a UnifiedCacheService
      */
-    static async saveToCache(organizationId: string, analysisType: string, params: any, data: any): Promise<void> {
+    static async saveToCache(organizationId: string, analysisType: string, params: Record<string, unknown>, data: unknown): Promise<void> {
         try {
             const cacheKey = this.generateCacheKey(organizationId, analysisType, params);
 
@@ -104,7 +104,7 @@ export class AICacheService {
      */
     static async invalidateCache(organizationId: string, analysisType?: string): Promise<void> {
         try {
-            const whereClause: any = {
+            const whereClause: Record<string, unknown> = {
                 tipo: {
                     startsWith: 'cache_'
                 }

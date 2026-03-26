@@ -84,9 +84,10 @@ export class UploadPostProcessor {
                     if (sessionSummary) {
                         results.sessionDetails!.push(sessionSummary);
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
+                    const msg = error instanceof Error ? error.message : String(error);
                     logger.error(`${prefix}❌ Error procesando sesión ${sessionId}:`, error);
-                    results.errors.push(`${prefix}Sesión ${sessionId}: ${error.message}`);
+                    results.errors.push(`${prefix}Sesión ${sessionId}: ${msg}`);
                 }
             }
         };
@@ -108,9 +109,10 @@ export class UploadPostProcessor {
         // Invalidar cache de KPIs para la organización
         try {
             await this.invalidateCache(sessionIds[0]);
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('❌ Error invalidando cache:', error);
-            results.errors.push(`Cache: ${error.message}`);
+            results.errors.push(`Cache: ${msg}`);
         }
 
         results.duration = Date.now() - startTime;
@@ -165,19 +167,20 @@ export class UploadPostProcessor {
                 SELECT "geofenceId", type, timestamp FROM "GeofenceEvent" WHERE "sessionId" = ${sessionId}
             `;
             for (const r of rows) keys.add(`${r.geofenceId}|${r.type}|${new Date(r.timestamp).getTime()}`);
-        } catch (e: any) {
-            if (e?.code === '42703') {
+        } catch (e: unknown) {
+            const eObj = e as { code?: string; message?: string } | null;
+            if (eObj?.code === '42703') {
                 try {
                     const rows = await prisma.$queryRaw<Array<{ geofenceId: string; eventType: string; occurredAt: Date }>>`
                         SELECT "geofenceId", "eventType"::text as "eventType", "occurredAt"
                         FROM "GeofenceEvent" WHERE "sessionId" = ${sessionId}
                     `;
                     for (const r of rows) keys.add(`${r.geofenceId}|${r.eventType}|${new Date(r.occurredAt).getTime()}`);
-                } catch (e2: any) {
-                    logger.warn(`getExistingGeofenceEventKeys: ${e2?.message}`);
+                } catch (e2: unknown) {
+                    logger.warn(`getExistingGeofenceEventKeys: ${e2 instanceof Error ? e2.message : String(e2)}`);
                 }
             } else {
-                logger.warn(`getExistingGeofenceEventKeys: ${e?.message}`);
+                logger.warn(`getExistingGeofenceEventKeys: ${eObj?.message ?? String(e)}`);
             }
         }
         return keys;
@@ -229,8 +232,8 @@ export class UploadPostProcessor {
             summary.gpsPoints = gpsCount;
             summary.stabilityMeasurements = stabilityCount;
             }
-        } catch (error: any) {
-            logger.warn(`⚠️ Error obteniendo conteo de mediciones: ${error.message}`);
+        } catch (error: unknown) {
+            logger.warn(`⚠️ Error obteniendo conteo de mediciones: ${error instanceof Error ? error.message : String(error)}`);
             // Continuar con valores por defecto (0)
             summary.gpsPoints = 0;
             summary.stabilityMeasurements = 0;
@@ -253,17 +256,18 @@ export class UploadPostProcessor {
             try {
                 const keysCreated = await convertSegmentsToOperationalKeys(sessionId);
                 logger.info(`✅ ${keysCreated} OperationalKeys creados para sesión ${sessionId}`);
-            } catch (keyError: any) {
-                logger.error(`❌ Error convirtiendo segmentos a OperationalKeys: ${keyError.message}`);
+            } catch (keyError: unknown) {
+                logger.error(`❌ Error convirtiendo segmentos a OperationalKeys: ${keyError instanceof Error ? keyError.message : String(keyError)}`);
                 // No fallar todo el proceso si esto falla
             }
             */
             logger.info(`✅ Segmentos guardados en operational_state_segments (conversión a operationalKey desactivada)`);
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error(`❌ Error generando segmentos para sesión ${sessionId}:`, error);
             // No fallar si no hay datos de rotativo
-            if (!error.message.includes('Sin datos de rotativo')) {
-                throw new Error(`Segmentos: ${error.message}`);
+            if (!msg.includes('Sin datos de rotativo')) {
+                throw new Error(`Segmentos: ${msg}`);
             }
         }
 
@@ -371,9 +375,10 @@ export class UploadPostProcessor {
             }
             // ✅ NUEVO: No restar de eventsGenerated - eventos sin GPS son válidos
             // ... existing code ...
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error(`❌ Error generando eventos para sesión ${sessionId}:`, error);
-            throw new Error(`Eventos: ${error.message}`);
+            throw new Error(`Eventos: ${msg}`);
         }
 
         // 4. ✅ CALCULAR DISTANCIA (matcheddistance) Y DETECCIÓN DE GEOCERCAS
@@ -437,8 +442,8 @@ export class UploadPostProcessor {
             } else {
                 logger.debug(`⏭️ No hay suficientes puntos GPS para calcular distancia en sesión ${sessionId}`);
             }
-        } catch (distanceError: any) {
-            logger.warn(`⚠️ Error calculando distancia: ${distanceError.message}`);
+        } catch (distanceError: unknown) {
+            logger.warn(`⚠️ Error calculando distancia: ${distanceError instanceof Error ? distanceError.message : String(distanceError)}`);
             // No fallar el procesamiento completo si falla el cálculo de distancia
         }
 
@@ -505,8 +510,8 @@ export class UploadPostProcessor {
                     summary.geofenceEvents = 0;
                 }
             }
-        } catch (geoError: any) {
-            logger.warn(`⚠️ Error en detección de geocercas: ${geoError.message}`);
+        } catch (geoError: unknown) {
+            logger.warn(`⚠️ Error en detección de geocercas: ${geoError instanceof Error ? geoError.message : String(geoError)}`);
             // No fallar el procesamiento completo si falla geocercas
         }
 

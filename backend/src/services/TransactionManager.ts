@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 
@@ -27,7 +28,7 @@ export class TransactionManager {
      * Ejecuta una operación dentro de una transacción atómica
      */
     async executeTransaction<T>(
-        operation: (tx: any) => Promise<T>,
+        operation: (tx: Prisma.TransactionClient) => Promise<T>,
         options: TransactionOptions = {}
     ): Promise<TransactionResult<T>> {
         const startTime = Date.now();
@@ -110,7 +111,7 @@ export class TransactionManager {
      * Ejecuta múltiples operaciones relacionadas en una sola transacción
      */
     async executeBatchTransaction<T>(
-        operations: Array<(tx: any) => Promise<any>>,
+        operations: Array<(tx: Prisma.TransactionClient) => Promise<unknown>>,
         options: TransactionOptions = {}
     ): Promise<TransactionResult<T[]>> {
         const startTime = Date.now();
@@ -217,11 +218,12 @@ export class TransactionManager {
     /**
      * Determina si un error es recuperable (debe reintentarse)
      */
-    private isRetryableError(error: any): boolean {
+    private isRetryableError(error: unknown): boolean {
         if (!error) return false;
 
-        const errorMessage = error.message?.toLowerCase() || '';
-        const errorCode = error.code || '';
+        const err = error as { message?: string; code?: string };
+        const errorMessage = err.message?.toLowerCase() || '';
+        const errorCode = err.code || '';
 
         // Errores de conexión que pueden ser temporales
         const retryablePatterns = [

@@ -32,7 +32,7 @@ export const searchRelatedFiles = async (req: Request, res: Response) => {
 
         // Definir las carpetas a buscar
         const folders = ['estabilidad', 'CAN', 'GPS', 'ROTATIVO'];
-        const foundFiles: any[] = [];
+        const foundFiles: { name: string; size: number; path: string; type: string; lastModified: Date }[] = [];
 
         for (const folder of folders) {
             const folderPath = path.join(basePath, folder);

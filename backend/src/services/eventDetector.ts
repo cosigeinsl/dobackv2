@@ -27,6 +27,7 @@
  */
 
 import { prisma } from '../lib/prisma';
+import type { StabilityMeasurement } from '@prisma/client';
 import { Severity, NormalizedSeverity, clasificarSeveridadPorSI, normalizeSI, classifySeverityFromSI } from '../utils/severity';
 import { createLogger } from '../utils/logger';
 
@@ -393,7 +394,7 @@ function clasificarSeveridadConDuracion(
  * Criticidad: 🔴 < 0.20 | 🟠 0.20-0.35 | 🟡 0.35-0.50 | 🟢 ≥ 0.50
  * MANDAMIENTO M3
  */
-function detectarRiesgoVuelco(measurement: any): EventoDetectado | null {
+function detectarRiesgoVuelco(measurement: StabilityMeasurement): EventoDetectado | null {
     const si = normalizeMeasurementSi(measurement.si);
     measurement.si = si;
 
@@ -415,7 +416,7 @@ function detectarRiesgoVuelco(measurement: any): EventoDetectado | null {
  * Criticidad: 🔴 Grave (forzado independiente de SI)
  * MANDAMIENTO M3.5
  */
-function detectarVuelcoInminente(measurement: any): EventoDetectado | null {
+function detectarVuelcoInminente(measurement: StabilityMeasurement): EventoDetectado | null {
     const si = normalizeMeasurementSi(measurement.si);
     measurement.si = si;
     const roll = measurement.roll || 0;
@@ -440,7 +441,7 @@ function detectarVuelcoInminente(measurement: any): EventoDetectado | null {
  * Criticidad: Por SI (M3.2) o GRAVE si sostenido >2s (M3.5)
  * MANDAMIENTO M3
  */
-function detectarDerivaPeligrosa(measurement: any, sostenido: boolean = false): EventoDetectado | null {
+function detectarDerivaPeligrosa(measurement: StabilityMeasurement, sostenido: boolean = false): EventoDetectado | null {
     const gx = measurement.gx || 0;
     const si = normalizeMeasurementSi(measurement.si);
     measurement.si = si;
@@ -468,7 +469,7 @@ function detectarDerivaPeligrosa(measurement: any, sostenido: boolean = false): 
  * Criticidad: Por SI según M3.2
  * MANDAMIENTO M3
  */
-function detectarManiobraBrusca(measurement: any, gxAnterior?: number): EventoDetectado | null {
+function detectarManiobraBrusca(measurement: StabilityMeasurement, gxAnterior?: number): EventoDetectado | null {
     const ay = measurement.ay || 0;
     const gx = measurement.gx || 0;
     const si = normalizeMeasurementSi(measurement.si);
@@ -501,7 +502,7 @@ function detectarManiobraBrusca(measurement: any, gxAnterior?: number): EventoDe
  * Condición: ay > 2 m/s² (200mg) AND si > 60% AND roll < 8°
  * Criticidad: 🟢 Normal (maniobra controlada y segura)
  */
-function detectarCurvaEstable(measurement: any): EventoDetectado | null {
+function detectarCurvaEstable(measurement: StabilityMeasurement): EventoDetectado | null {
     const ay = measurement.ay || 0;
     const siRatio = normalizeMeasurementSi(measurement.si);
     measurement.si = siRatio;
@@ -528,7 +529,7 @@ function detectarCurvaEstable(measurement: any): EventoDetectado | null {
  * Criticidad: 🟡 Leve | 🟠 Moderada si afecta al SI
  * REGLA: Solo detectar cuando SI resultante < 50%
  */
-function detectarCambioCarga(measurement: any, anterior: any): EventoDetectado | null {
+function detectarCambioCarga(measurement: StabilityMeasurement, anterior: StabilityMeasurement): EventoDetectado | null {
     if (!anterior) return null;
 
     const roll = measurement.roll || 0;
@@ -563,7 +564,7 @@ function detectarCambioCarga(measurement: any, anterior: any): EventoDetectado |
  * Criticidad: 🔴 < 20% | 🟠 20-35% | 🟡 35-50%
  * REGLA: Solo detectar cuando SI < 50%
  */
-function detectarDerivaLateral(measurement: any, velocity: number = 0): EventoDetectado | null {
+function detectarDerivaLateral(measurement: StabilityMeasurement, velocity: number = 0): EventoDetectado | null {
     const ay = measurement.ay || 0;
     const gz = measurement.gz || 0; // yaw_rate (velocidad angular en Z)
     const si = (measurement.si || 0) * 100; // Convertir a porcentaje
@@ -605,7 +606,7 @@ function detectarDerivaLateral(measurement: any, velocity: number = 0): EventoDe
  * Criticidad: 🟡 Leve (aviso de terreno irregular)
  * REGLA: Solo detectar cuando SI < 50%
  */
-function detectarZonaInestable(measurements: any[]): EventoDetectado | null {
+function detectarZonaInestable(measurements: StabilityMeasurement[]): EventoDetectado | null {
     if (measurements.length < 5) return null;
 
     // Analizar últimos 5 puntos
@@ -667,7 +668,7 @@ export async function detectarEventosSesion(sessionId: string): Promise<EventoDe
     });
 
     const eventos: EventoDetectado[] = [];
-    const buffer: any[] = [];
+    const buffer: StabilityMeasurement[] = [];
     // Para deduplicación: mantener último evento por tipo
     const ultimoEventoPorTipo: Record<string, EventoDetectado | undefined> = {};
 
@@ -807,7 +808,7 @@ export async function detectarEventosMasivo(sessionIds: string[]): Promise<{
     }
 
     // Agrupar por tipo
-    const porTipo: any = {};
+    const porTipo: Record<string, number> = {};
     const porSeveridad: Record<SeveridadConNormal, number> = { GRAVE: 0, MODERADA: 0, LEVE: 0, NORMAL: 0 };
 
     todosEventos.forEach(e => {
@@ -863,8 +864,8 @@ async function estaDentroDeGeocerca(
 
         const count = result[0]?.count ? Number(result[0].count) : 0;
         return count > 0;
-    } catch (error: any) {
-        logger.warn(`⚠️ Error verificando geocercas para punto (${lat}, ${lon}): ${error.message}`);
+    } catch (error: unknown) {
+        logger.warn(`⚠️ Error verificando geocercas para punto (${lat}, ${lon}): ${error instanceof Error ? error.message : String(error)}`);
         // En caso de error, no filtrar (mejor guardar que perder datos)
         return false;
     }
@@ -972,10 +973,11 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
                     }
                 });
                 guardados++;
-            } catch (error: any) {
+            } catch (error: unknown) {
                 // Ignorar duplicados
-                if (!error.code || error.code !== 'P2002') {
-                    logger.error(`Error guardando evento: ${error.message}`);
+                const prismaErr = error as { code?: string; message?: string };
+                if (!prismaErr.code || prismaErr.code !== 'P2002') {
+                    logger.error(`Error guardando evento: ${prismaErr.message}`);
                 }
             }
         }
@@ -983,8 +985,8 @@ async function detectarYGuardarEventos(sessionId: string): Promise<{ total: numb
         logger.info(`Guardados ${guardados} eventos de ${eventos.length} detectados para sesión ${sessionId} (${descartadosPorGeocerca} descartados por estar en geocercas)`);
         return { total: eventos.length, guardados };
 
-    } catch (error: any) {
-        logger.error(`Error en detectarYGuardarEventos: ${error.message}`);
+    } catch (error: unknown) {
+        logger.error(`Error en detectarYGuardarEventos: ${error instanceof Error ? error.message : String(error)}`);
         throw error;
     }
 }
@@ -1903,8 +1905,8 @@ export async function generateStabilityEventsForSession(
 
         return eventos;
 
-    } catch (error: any) {
-        logger.error('❌ Error generando eventos para sesión:', { sessionId, error: error.message });
+    } catch (error: unknown) {
+        logger.error('❌ Error generando eventos para sesión:', { sessionId, error: error instanceof Error ? error.message : String(error) });
         throw error;
     }
 }

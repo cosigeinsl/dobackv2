@@ -54,7 +54,7 @@ export interface EscalationAction {
         recipients?: string[];
         systemAction?: string;
         logLevel?: string;
-        [key: string]: any;
+        [key: string]: unknown;
     };
     delay: number; // segundos de retraso
     retry: {
@@ -68,7 +68,7 @@ export interface EscalationNotification {
     type: 'PUSH' | 'EMAIL' | 'SMS' | 'WEBHOOK';
     template: string;
     priority: 'LOW' | 'NORMAL' | 'HIGH' | 'URGENT';
-    data: { [key: string]: any };
+    data: { [key: string]: unknown };
 }
 
 export interface EscalatedAlert {
@@ -103,7 +103,7 @@ export interface EscalationEvent {
     executedAt?: Date;
     failedAt?: Date;
     failureReason?: string;
-    details: { [key: string]: any };
+    details: { [key: string]: unknown };
 }
 
 export interface EscalationStats {
@@ -568,7 +568,7 @@ class AlertEscalationService extends EventEmitter {
     /**
      * Encuentra reglas aplicables para una alerta
      */
-    private findApplicableRules(alert: any): EscalationRule[] {
+    private findApplicableRules(alert: { type: string; severity: string; zone?: string; vehicleId?: string }): EscalationRule[] {
         const applicableRules: EscalationRule[] = [];
 
         for (const rule of this.rules.values()) {

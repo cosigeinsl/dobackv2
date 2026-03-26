@@ -4,6 +4,22 @@ import { prisma } from '../lib/prisma';
 
 
 
+interface GeofenceZoneKPI {
+    id?: string;
+    type?: string;
+    name?: string;
+    geometry?: { coordinates: number[][][] };
+}
+
+interface StabilityEventKPI {
+    type?: string;
+}
+
+interface RotativoEventKPI {
+    timestamp: Date;
+    state: string | number | boolean;
+}
+
 interface KPICalculationResult {
     clave2Minutes: number;
     clave5Minutes: number;
@@ -114,7 +130,7 @@ export class KPIService {
      * Calcula los KPIs basándose en segmentos operacionales (CORREGIDO)
      * ✅ Ahora usa operational_state_segments en lugar de calcular desde GPS
      */
-    private async calculateKPIs(sessionData: any, zones: any[], sessionIds: string[]): Promise<KPICalculationResult> {
+    private async calculateKPIs(sessionData: { gpsPoints: Array<{ timestamp: Date; latitude: number; longitude: number }>; rotativoEvents: RotativoEventKPI[]; stabilityEvents: StabilityEventKPI[] }, zones: GeofenceZoneKPI[], sessionIds: string[]): Promise<KPICalculationResult> {
         const { stabilityEvents } = sessionData;
 
         // ✅ CORREGIDO: Calcular desde segmentos operacionales
@@ -215,7 +231,7 @@ export class KPIService {
     /**
      * Determina la zona para un punto GPS
      */
-    private getZoneForPoint(lat: number, lon: number, zones: any[]): any | null {
+    private getZoneForPoint(lat: number, lon: number, zones: GeofenceZoneKPI[]): GeofenceZoneKPI | null {
         for (const zone of zones) {
             if (!zone.geometry || !zone.geometry.coordinates) continue;
 
@@ -242,7 +258,7 @@ export class KPIService {
     /**
      * Obtiene el estado del rotativo para un timestamp
      */
-    private getRotativoState(timestamp: Date, rotativoEvents: any[]): 'ON' | 'OFF' {
+    private getRotativoState(timestamp: Date, rotativoEvents: RotativoEventKPI[]): 'ON' | 'OFF' {
         let state: 'ON' | 'OFF' = 'OFF';
 
         for (const event of rotativoEvents) {
@@ -264,7 +280,7 @@ export class KPIService {
     /**
      * Calcula los eventos críticos y moderados
      */
-    private calculateEvents(stabilityEvents: any[]): { eventsHigh: number, eventsModerate: number } {
+    private calculateEvents(stabilityEvents: StabilityEventKPI[]): { eventsHigh: number, eventsModerate: number } {
         let eventsHigh = 0, eventsModerate = 0;
 
         for (const event of stabilityEvents) {

@@ -194,8 +194,8 @@ if ($envExists) {
 }
 
 # Verificar Prisma
-$prismaSchema = Test-Path "backend/prisma/schema.prisma"
-Write-TestResult -TestName "Schema Prisma existe" -Success $prismaSchema -Message "backend/prisma/schema.prisma"
+$prismaSchema = Test-Path "prisma/schema.prisma"
+Write-TestResult -TestName "Schema Prisma existe" -Success $prismaSchema -Message "prisma/schema.prisma"
 
 # ============================================================================
 # 7. VERIFICAR LOGS

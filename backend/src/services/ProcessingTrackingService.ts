@@ -16,7 +16,7 @@ interface ProcessingEvent {
     processingTime?: number;
     errorMessage?: string;
     errorCode?: string;
-    metadata?: any;
+    metadata?: Record<string, unknown>;
     timestamp: Date;
 }
 
@@ -63,7 +63,7 @@ export class ProcessingTrackingService {
         fileType: 'CAN' | 'ESTABILIDAD' | 'GPS' | 'ROTATIVO';
         vehicleId: string;
         organizationId: string;
-        metadata?: any;
+        metadata?: Record<string, unknown>;
     }): Promise<string> {
         try {
             const eventId = `proc_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
@@ -104,7 +104,7 @@ export class ProcessingTrackingService {
     /**
      * Actualiza el progreso del procesamiento
      */
-    async updateProgress(eventId: string, dataPointsProcessed: number, metadata?: any): Promise<void> {
+    async updateProgress(eventId: string, dataPointsProcessed: number, metadata?: Record<string, unknown>): Promise<void> {
         try {
             const event = await this.getProcessingEvent(eventId);
             if (!event) {
@@ -132,7 +132,7 @@ export class ProcessingTrackingService {
     /**
      * Registra la finalización exitosa del procesamiento
      */
-    async completeProcessing(eventId: string, dataPointsProcessed: number, processingTime: number, metadata?: any): Promise<void> {
+    async completeProcessing(eventId: string, dataPointsProcessed: number, processingTime: number, metadata?: Record<string, unknown>): Promise<void> {
         try {
             const event = await this.getProcessingEvent(eventId);
             if (!event) {
@@ -169,7 +169,7 @@ export class ProcessingTrackingService {
     /**
      * Registra un fallo en el procesamiento
      */
-    async failProcessing(eventId: string, errorMessage: string, errorCode?: string, metadata?: any): Promise<void> {
+    async failProcessing(eventId: string, errorMessage: string, errorCode?: string, metadata?: Record<string, unknown>): Promise<void> {
         try {
             const event = await this.getProcessingEvent(eventId);
             if (!event) {
@@ -205,7 +205,7 @@ export class ProcessingTrackingService {
     /**
      * Marca un archivo como omitido
      */
-    async skipProcessing(eventId: string, reason: string, metadata?: any): Promise<void> {
+    async skipProcessing(eventId: string, reason: string, metadata?: Record<string, unknown>): Promise<void> {
         try {
             const event = await this.getProcessingEvent(eventId);
             if (!event) {
@@ -405,10 +405,10 @@ export class ProcessingTrackingService {
                 id: event.id,
                 fileName: event.fileName,
                 filePath: event.filePath,
-                fileType: event.fileType as any,
+                fileType: event.fileType as unknown as ProcessingEvent['fileType'],
                 vehicleId: event.vehicleId,
                 organizationId: event.organizationId,
-                status: event.status as any,
+                status: event.status as unknown as ProcessingEvent['status'],
                 dataPointsProcessed: event.dataPointsProcessed,
                 processingTime: event.processingTime,
                 errorMessage: event.errorMessage,
@@ -560,25 +560,25 @@ export class ProcessingTrackingService {
             id: event.id,
             fileName: event.fileName,
             filePath: event.filePath,
-            fileType: event.fileType as any,
+            fileType: event.fileType as unknown as ProcessingEvent['fileType'],
             vehicleId: event.vehicleId,
             organizationId: event.organizationId,
-            status: event.status as any,
+            status: event.status as unknown as ProcessingEvent['status'],
             dataPointsProcessed: event.dataPointsProcessed,
             processingTime: event.processingTime,
             errorMessage: event.errorMessage,
             errorCode: event.errorCode,
-            metadata: event.metadata,
+            metadata: event.metadata as Record<string, unknown> | undefined,
             timestamp: event.timestamp
         };
     }
 
-    private async updateFileState(filePath: string, status: string, eventId: string, metadata?: any): Promise<void> {
+    private async updateFileState(filePath: string, status: string, eventId: string, metadata?: Record<string, unknown>): Promise<void> {
         try {
             await prisma.fileState.updateMany({
                 where: { filePath },
                 data: {
-                    processingStatus: status as any,
+                    processingStatus: status,
                     lastProcessedAt: new Date(),
                     processingErrors: metadata?.processingErrors,
                     metadata: metadata

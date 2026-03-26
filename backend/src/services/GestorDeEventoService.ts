@@ -3,15 +3,68 @@ import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 // Puedes importar servicios de notificación y comandos si existen
 
+interface EventoRecord {
+    id: string;
+    name?: string;
+    type?: string;
+    logicOperator?: string;
+    EventCondition?: CondicionRecord[];
+    conditions?: CondicionRecord[];
+    condiciones?: CondicionRecord[];
+    GestorDeEventoVehicle?: unknown[];
+}
+
+interface CondicionRecord {
+    variable?: string;
+    operator?: string;
+    operador?: string;
+    value?: number;
+    valor?: number;
+    value2?: number;
+    union?: 'AND' | 'OR';
+}
+
+interface CrearEventoPayload {
+    name?: string;
+    nombre?: string;
+    description?: string;
+    descripcion?: string;
+    tipo?: string;
+    type?: string;
+    autoEvaluate?: boolean;
+    organizationId?: string;
+    createdById?: string;
+    condiciones?: Array<{ variable?: unknown; operator?: string; value?: string; value2?: string; unit?: string }>;
+    vehiculos?: string[];
+    variablesAMostrar?: unknown[];
+    organization?: unknown;
+    [key: string]: unknown;
+}
+
+interface ActualizarEventoPayload {
+    name?: string;
+    nombre?: string;
+    description?: string;
+    descripcion?: string;
+    type?: string;
+    status?: string;
+    isPredefined?: boolean;
+    autoEvaluate?: boolean;
+    logicOperator?: string;
+    vehicles?: string[];
+    vehiculos?: string[];
+    [key: string]: unknown;
+}
+
 
 
 export class GestorDeEventoService {
-    async crearCondicion(data: any) {
-        return prisma.gestorDeEvento.create({ data });
+    async crearCondicion(data: Record<string, unknown>) {
+        return prisma.gestorDeEvento.create({ data: data as Parameters<typeof prisma.gestorDeEvento.create>[0]['data'] });
     }
 
-    async actualizarCondicion(id: string, data: any) {
-        return prisma.gestorDeEvento.update({ where: { id }, data });
+    async actualizarCondicion(id: string, data: Record<string, unknown>) {
+        return prisma.gestorDeEvento.update({ where: { id }, data: data as Parameters<typeof prisma.gestorDeEvento.update>[0]['data'] });
     }
 
     async eliminarCondicion(id: string) {
@@ -22,11 +75,11 @@ export class GestorDeEventoService {
         return prisma.gestorDeEvento.findUnique({ where: { id } });
     }
 
-    async listarCondiciones(filtros: any = {}) {
-        return prisma.gestorDeEvento.findMany({ where: filtros });
+    async listarCondiciones(filtros: Record<string, unknown> = {}) {
+        return prisma.gestorDeEvento.findMany({ where: filtros as Parameters<typeof prisma.gestorDeEvento.findMany>[0]['where'] });
     }
 
-    async evaluarCondiciones(datos: any, vehiculoId: string, sesionId?: string) {
+    async evaluarCondiciones(datos: Record<string, unknown>, vehiculoId: string, sesionId?: string) {
         const condiciones = await prisma.gestorDeEvento.findMany({
             where: {
                 status: 'ACTIVE',
@@ -51,7 +104,7 @@ export class GestorDeEventoService {
     /**
      * Evalúa automáticamente eventos con autoEvaluate=true al crear una sesión
      */
-    async evaluarEventosAutomaticos(sessionId: string, vehiculoId: string, datos: any) {
+    async evaluarEventosAutomaticos(sessionId: string, vehiculoId: string, datos: Record<string, unknown>) {
         try {
             logger.info('Iniciando evaluación automática de eventos', { sessionId, vehiculoId });
 
@@ -116,7 +169,7 @@ export class GestorDeEventoService {
     /**
      * Evalúa las condiciones de un evento específico
      */
-    evaluarCondicionesEvento(evento: any, datos: any): boolean {
+    evaluarCondicionesEvento(evento: EventoRecord, datos: Record<string, unknown>): boolean {
         try {
             const conditions = evento.EventCondition ?? evento.conditions ?? [];
             if (!conditions.length) {
@@ -149,7 +202,7 @@ export class GestorDeEventoService {
     /**
      * Evalúa una condición individual
      */
-    evaluarCondicionIndividual(condicion: any, datos: any): boolean {
+    evaluarCondicionIndividual(condicion: CondicionRecord, datos: Record<string, unknown>): boolean {
         const valor = datos[condicion.variable];
         if (valor === undefined || valor === null) return false;
 
@@ -177,7 +230,7 @@ export class GestorDeEventoService {
     /**
      * Registra la ejecución de un evento
      */
-    async registrarEjecucionEvento(evento: any, datos: any, vehiculoId: string, sesionId?: string) {
+    async registrarEjecucionEvento(evento: EventoRecord, datos: Record<string, unknown>, vehiculoId: string, sesionId?: string) {
         try {
             // Obtener la fecha real del evento desde los datos o desde la sesión
             let fechaRealEvento = new Date();
@@ -240,7 +293,7 @@ export class GestorDeEventoService {
     /**
      * Ejecuta las acciones de un evento
      */
-    async ejecutarAccionesEvento(evento: any, datos: any) {
+    async ejecutarAccionesEvento(evento: EventoRecord, datos: Record<string, unknown>) {
         try {
             // Por ahora, solo registramos las acciones
             // En el futuro, podríamos ejecutar notificaciones, comandos, etc.
@@ -267,7 +320,7 @@ export class GestorDeEventoService {
     }
 
     // Métodos existentes (compatibilidad hacia atrás)
-    evaluarCondicion(condicion: any, datos: any): boolean {
+    evaluarCondicion(condicion: EventoRecord, datos: Record<string, unknown>): boolean {
         let resultado = true;
         let ultimaUnion: 'AND' | 'OR' | null = null;
         const condiciones = condicion.EventCondition ?? condicion.condiciones ?? [];
@@ -285,7 +338,7 @@ export class GestorDeEventoService {
         return resultado;
     }
 
-    evaluarExpresion(cond: any, datos: any): boolean {
+    evaluarExpresion(cond: CondicionRecord, datos: Record<string, unknown>): boolean {
         const valor = datos[cond.variable];
         if (valor === undefined) return false;
         switch (cond.operador) {
@@ -306,7 +359,7 @@ export class GestorDeEventoService {
         }
     }
 
-    async registrarEjecucion(condicion: any, datos: any, vehiculoId: string, sesionId?: string) {
+    async registrarEjecucion(condicion: EventoRecord, datos: Record<string, unknown>, vehiculoId: string, sesionId?: string) {
         await prisma.ejecucionEvento.create({
             data: {
                 GestorDeEvento: { connect: { id: condicion.id } },
@@ -323,13 +376,13 @@ export class GestorDeEventoService {
         });
     }
 
-    async ejecutarAcciones(condicion: any, datos: any) {
+    async ejecutarAcciones(condicion: EventoRecord, datos: Record<string, unknown>) {
         // Implementar acciones personalizadas
         logger.info('Ejecutando acciones para condición', { id: condicion.id });
     }
 
     // Métodos CRUD para gestión de eventos
-    async crearEvento(data: any) {
+    async crearEvento(data: CrearEventoPayload) {
         try {
             // Limpiar el objeto data para eliminar cualquier campo 'organization' que pueda causar conflictos
             const { organization, ...cleanData } = data;
@@ -384,7 +437,7 @@ export class GestorDeEventoService {
             logger.info('Creando evento con datos mapeados:', eventoData);
 
             // Crear el evento principal
-            const eventData: any = {
+            const eventData = {
                 name: eventoData.name,
                 description: eventoData.description,
                 type: eventoData.type,
@@ -464,7 +517,7 @@ export class GestorDeEventoService {
         }
     }
 
-    async listarEventos(filtros?: any) {
+    async listarEventos(filtros?: Record<string, unknown>) {
         try {
             // Lista blanca de campos válidos para filtrar (ajustar según el modelo actual)
             const allowedFields = [
@@ -533,7 +586,7 @@ export class GestorDeEventoService {
         }
     }
 
-    async actualizarEvento(id: string, data: any, organizationId?: string) {
+    async actualizarEvento(id: string, data: ActualizarEventoPayload, organizationId?: string) {
         try {
             const where: { id: string; organizationId?: string } = { id };
             if (organizationId) where.organizationId = organizationId;
@@ -545,7 +598,7 @@ export class GestorDeEventoService {
 
             const name = data.name ?? data.nombre;
             const description = data.description ?? data.descripcion;
-            const updatePayload: any = { updatedAt: new Date() };
+            const updatePayload: Record<string, unknown> = { updatedAt: new Date() };
             if (name !== undefined) updatePayload.name = name;
             if (description !== undefined) updatePayload.description = description;
             if (data.type !== undefined) updatePayload.type = data.type;
@@ -607,7 +660,7 @@ export class GestorDeEventoService {
         }
     }
 
-    async obtenerEjecucionesEventos(filtros: any = {}, paginacion: any = {}) {
+    async obtenerEjecucionesEventos(filtros: Record<string, unknown> = {}, paginacion: { limit?: number; offset?: number } = {}) {
         try {
             const { limit = 50, offset = 0 } = paginacion;
 
@@ -671,7 +724,7 @@ export class GestorDeEventoService {
         try {
             return await prisma.gestorDeEvento.update({
                 where: { id },
-                data: { status: status as any, updatedAt: new Date() },
+                data: { status: status as import('@prisma/client').EventStatus, updatedAt: new Date() },
                 include: {
                     EventCondition: true,
                     GestorDeEventoVehicle: true,

@@ -157,24 +157,25 @@ export class MassUploadController {
      * Agrupa los resultados de sessionDetails por vehículo
      * para mantener compatibilidad con el frontend existente
      */
-    private agruparResultadosPorVehiculo(sessionDetails: any[]): Array<{
+    private agruparResultadosPorVehiculo(sessionDetails: unknown[]): Array<{
         vehicleName: string;
         success: boolean;
         error?: string;
         sessionsCreated: number;
         filesProcessed: number;
-        sessionDetails: any[];
+        sessionDetails: unknown[];
     }> {
         const vehicleMap = new Map<string, {
             vehicleName: string;
             success: boolean;
             sessionsCreated: number;
             filesProcessed: number;
-            sessionDetails: any[];
+            sessionDetails: unknown[];
             errors: string[];
         }>();
 
-        for (const session of sessionDetails) {
+        for (const sessionRaw of sessionDetails) {
+            const session = sessionRaw as { status?: string; reason?: string; archivos?: { estabilidad?: string; gps?: string; rotativo?: string } };
             // Extraer nombre de vehículo del archivo
             const vehicleName = this.extractVehicleName(session);
 
@@ -222,9 +223,10 @@ export class MassUploadController {
     /**
      * Extrae el nombre del vehículo de una sesión procesada
      */
-    private extractVehicleName(session: any): string {
+    private extractVehicleName(session: unknown): string {
         // Intentar extraer de los archivos
-        const archivos = session.archivos || {};
+        const s = session as { archivos?: { estabilidad?: string; gps?: string; rotativo?: string } };
+        const archivos = s.archivos || {};
         const fileName = archivos.estabilidad || archivos.gps || archivos.rotativo || '';
         
         // Patrón: TIPO_DOBACK###_YYYYMMDD.txt

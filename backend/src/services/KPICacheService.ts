@@ -46,7 +46,7 @@ export class KPICacheService {
         from?: Date;
         to?: Date;
         vehicleIds?: string[];
-    }): Promise<any | null> {
+    }): Promise<unknown | null> {
         const key = `kpi:${this.generateCacheKey(filters)}`;
         
         try {
@@ -57,8 +57,8 @@ export class KPICacheService {
             }
             logger.debug('Cache miss', { key });
             return null;
-        } catch (error: any) {
-            logger.error('Error obteniendo de KPICache', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo de KPICache', { key, error: error instanceof Error ? error.message : String(error) });
             return null;
         }
     }
@@ -73,15 +73,15 @@ export class KPICacheService {
             to?: Date;
             vehicleIds?: string[];
         },
-        data: any
+        data: unknown
     ): Promise<void> {
         const key = `kpi:${this.generateCacheKey(filters)}`;
         
         try {
             await redisService.set(key, data, { ttl: this.TTL });
             logger.info('Datos guardados en cache', { key });
-        } catch (error: any) {
-            logger.error('Error guardando en KPICache', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error guardando en KPICache', { key, error: error instanceof Error ? error.message : String(error) });
         }
     }
 
@@ -98,8 +98,8 @@ export class KPICacheService {
             }
             
             logger.info('Cache invalidado', { organizationId, deleted: keys.length });
-        } catch (error: any) {
-            logger.error('Error invalidando cache', { organizationId, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error invalidando cache', { organizationId, error: error instanceof Error ? error.message : String(error) });
         }
     }
 
@@ -125,8 +125,8 @@ export class KPICacheService {
                 await redisService.del(key);
             }
             logger.info('Cache limpiado completamente', { entriesDeleted: keys.length });
-        } catch (error: any) {
-            logger.error('Error limpiando cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error limpiando cache', { error: error instanceof Error ? error.message : String(error) });
         }
     }
 
@@ -149,8 +149,8 @@ export class KPICacheService {
                 newestEntry: null,
                 totalSize: stats.dbSize || keys.length
             };
-        } catch (error: any) {
-            logger.error('Error obteniendo estadísticas de cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo estadísticas de cache', { error: error instanceof Error ? error.message : String(error) });
             return {
                 entries: 0,
                 oldestEntry: null,

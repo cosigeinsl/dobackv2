@@ -2,6 +2,40 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { haversineDistance } from '../utils/geo';
 
+interface GpsMeasurementRow {
+    timestamp: Date;
+    latitude: number;
+    longitude: number;
+    speed?: number | null;
+    [key: string]: unknown;
+}
+
+interface RotativoMeasurementRow {
+    timestamp: Date;
+    state: unknown;
+    [key: string]: unknown;
+}
+
+interface StabilityEventRow {
+    timestamp: Date | string;
+    severity?: string;
+    type?: string;
+    lat?: number | null;
+    lon?: number | null;
+    [key: string]: unknown;
+}
+
+interface NominatimAddress {
+    road?: string;
+    pedestrian?: string;
+    path?: string;
+    footway?: string;
+    highway?: string;
+    neighbourhood?: string;
+    house_number?: string;
+    [key: string]: string | undefined;
+}
+
 interface DailyMissionConfig {
     speedStopThresholdKmh?: number;
     minStopDurationSeconds?: number;
@@ -40,7 +74,7 @@ interface MissionSegment {
     avgSpeedKmh: number;
     maxSpeedKmh: number;
     rotativoState?: number | null;
-    events?: any[];
+    events?: StabilityEventRow[];
     narrative?: string;
 }
 
@@ -55,7 +89,7 @@ interface Mission {
     segments: MissionSegment[];
     totalDistanceMeters: number;
     totalDurationSeconds: number;
-    stabilityEvents: any[];
+    stabilityEvents: StabilityEventRow[];
     timeline: string[];
     notes: string[];
 }
@@ -217,7 +251,7 @@ export class DailyMissionAnalyzer {
         return missions;
     }
 
-    private async processSession(session: any): Promise<Mission | null> {
+    private async processSession(session: { id: string; vehicleId: string; startTime: Date; endTime: Date; Vehicle?: unknown }): Promise<Mission | null> {
         const gpsMeasurements = await prisma.gpsMeasurement.findMany({
             where: { sessionId: session.id },
             orderBy: { timestamp: 'asc' },
@@ -357,7 +391,7 @@ export class DailyMissionAnalyzer {
         this.attachEventsToSegments(mission.segments, stabilityEvents);
 
         const hasRotativoOffSegment = mission.segments.some(segment => segment.rotativoState === 0);
-        const hasRotativoOffMeasurement = rotativoMeasurements.some((entry: any) => {
+        const hasRotativoOffMeasurement = rotativoMeasurements.some((entry) => {
             const ts = new Date(entry.timestamp);
             return ts >= mission.startTime && ts <= mission.endTime && this.normalizeRotativoState(entry.state) === 0;
         });
@@ -373,7 +407,7 @@ export class DailyMissionAnalyzer {
         return mission;
     }
 
-    private normalizeRotativoState(value: any): number | null {
+    private normalizeRotativoState(value: unknown): number | null {
         if (value === null || value === undefined) {
             return null;
         }
@@ -397,7 +431,7 @@ export class DailyMissionAnalyzer {
         return null;
     }
 
-    private detectSegments(gps: any[], rotativoMeasurements: any[]): MissionSegment[] {
+    private detectSegments(gps: GpsMeasurementRow[], rotativoMeasurements: RotativoMeasurementRow[]): MissionSegment[] {
         if (!gps || gps.length === 0) {
             return [];
         }
@@ -405,7 +439,7 @@ export class DailyMissionAnalyzer {
         const rawSegments: MissionSegment[] = [];
         const threshold = this.config.speedStopThresholdKmh;
 
-        let currentPoints: any[] = [gps[0]];
+        let currentPoints: GpsMeasurementRow[] = [gps[0]];
         let currentRotativoState = this.findRotativoStateAt(rotativoMeasurements, gps[0].timestamp);
         let currentMoving = (gps[0].speed || 0) >= threshold;
 
@@ -441,7 +475,7 @@ export class DailyMissionAnalyzer {
         return this.mergeSegments(rawSegments);
     }
 
-    private finalizeSegment(points: any[], rotativoState: number | null): MissionSegment | null {
+    private finalizeSegment(points: GpsMeasurementRow[], rotativoState: number | null): MissionSegment | null {
         if (!points || points.length === 0) {
             return null;
         }
@@ -649,7 +683,7 @@ export class DailyMissionAnalyzer {
         return true;
     }
 
-    private determineMissionWindow(segments: MissionSegment[], rotativoMeasurements: any[]): { start: Date; end: Date } | null {
+    private determineMissionWindow(segments: MissionSegment[], rotativoMeasurements: RotativoMeasurementRow[]): { start: Date; end: Date } | null {
         if (!segments || segments.length === 0) {
             return null;
         }
@@ -668,7 +702,7 @@ export class DailyMissionAnalyzer {
         let start = new Date(firstMovement.startTime);
         let end = new Date(lastMovement.endTime);
 
-        const firstRotativoOn = rotativoMeasurements.find((entry: any) => this.normalizeRotativoState(entry.state) === 1);
+        const firstRotativoOn = rotativoMeasurements.find((entry) => this.normalizeRotativoState(entry.state) === 1);
         if (firstRotativoOn) {
             const ts = new Date(firstRotativoOn.timestamp);
             if (!Number.isNaN(ts.getTime()) && start.getTime() - ts.getTime() <= maxRotativoLeadMs) {
@@ -676,12 +710,12 @@ export class DailyMissionAnalyzer {
             }
         }
 
-        const rotativoAfterStart = rotativoMeasurements.filter((entry: any) => {
+        const rotativoAfterStart = rotativoMeasurements.filter((entry) => {
             const ts = new Date(entry.timestamp);
             return !Number.isNaN(ts.getTime()) && ts.getTime() >= start.getTime();
         });
 
-        const lastRotativoOff = [...rotativoAfterStart].reverse().find((entry: any) => this.normalizeRotativoState(entry.state) === 0);
+        const lastRotativoOff = [...rotativoAfterStart].reverse().find((entry) => this.normalizeRotativoState(entry.state) === 0);
         if (lastRotativoOff) {
             const ts = new Date(lastRotativoOff.timestamp);
             if (!Number.isNaN(ts.getTime()) && ts.getTime() - end.getTime() <= maxRotativoTrailMs) {
@@ -770,7 +804,7 @@ export class DailyMissionAnalyzer {
         return interventions;
     }
 
-    private findRotativoStateAt(rotativo: any[], timestamp: Date): number | null {
+    private findRotativoStateAt(rotativo: RotativoMeasurementRow[], timestamp: Date): number | null {
         let state: number | null = null;
 
         for (const entry of rotativo) {
@@ -784,7 +818,7 @@ export class DailyMissionAnalyzer {
         return state;
     }
 
-    private calculateDistance(points: any[]): number {
+    private calculateDistance(points: GpsMeasurementRow[]): number {
         if (points.length < 2) {
             return 0;
         }
@@ -830,7 +864,7 @@ export class DailyMissionAnalyzer {
         return total;
     }
 
-    private cleanGpsTrack(points: any[]): any[] {
+    private cleanGpsTrack(points: GpsMeasurementRow[]): GpsMeasurementRow[] {
         if (!points || points.length === 0) {
             logger.warn('cleanGpsTrack: No hay puntos GPS para limpiar');
             return [];
@@ -838,7 +872,7 @@ export class DailyMissionAnalyzer {
 
         // Sin logging inicial para evitar spam - solo se loggea si hay problemas graves
 
-        const cleaned: any[] = [];
+        const cleaned: GpsMeasurementRow[] = [];
         let discardedInvalid = 0;
         let discardedOutOfSpain = 0;
         let discardedJumps = 0;
@@ -963,7 +997,7 @@ export class DailyMissionAnalyzer {
         // Sin logging intermedio para evitar spam
 
         if (cleaned.length >= 3) {
-            const spikeFiltered: any[] = [];
+            const spikeFiltered: GpsMeasurementRow[] = [];
             for (let i = 0; i < cleaned.length; i++) {
                 const current = cleaned[i];
 
@@ -1118,7 +1152,7 @@ export class DailyMissionAnalyzer {
                 throw new Error(`Reverse geocode error ${response.status}`);
             }
 
-            const data = await response.json() as any;
+            const data = await response.json() as { address?: NominatimAddress; display_name?: string };
             const address = data?.address ?? {};
             const result = this.composeStreetAddress(address, data?.display_name, coord);
 
@@ -1224,7 +1258,7 @@ export class DailyMissionAnalyzer {
         return mission.segments.some(segment => segment.type === 'return');
     }
 
-    private attachEventsToSegments(segments: MissionSegment[], stabilityEvents: any[]): void {
+    private attachEventsToSegments(segments: MissionSegment[], stabilityEvents: StabilityEventRow[]): void {
         for (const segment of segments) {
             segment.events = [];
 
@@ -1598,7 +1632,7 @@ export class DailyMissionAnalyzer {
         return false;
     }
 
-    private composeStreetAddress(address: any, displayName: string | undefined, coord: Coordinate): string {
+    private composeStreetAddress(address: NominatimAddress, displayName: string | undefined, coord: Coordinate): string {
         const candidates = [
             address.road,
             address.pedestrian,

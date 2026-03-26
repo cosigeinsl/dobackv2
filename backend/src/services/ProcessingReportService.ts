@@ -25,8 +25,8 @@ export interface ProcessingReportData {
             measurements: number;
             status: string;
             reason: string;
-            archivos?: any;
-            dataQuality?: any;
+            archivos?: Record<string, unknown>;
+            dataQuality?: Record<string, unknown>;
             eventsGenerated?: number;
             segmentsGenerated?: number;
             events?: Array<{
@@ -80,7 +80,7 @@ export class ProcessingReportService {
                     totalSessions: reportData.summary.totalSessionsCreated,
                     totalOmitted: reportData.summary.totalSessionsOmitted,
                     status: 'COMPLETED',
-                    reportData: reportData as any,
+                    reportData: reportData as unknown as Parameters<typeof prisma.processingReport.create>[0]['data']['reportData'],
                     endTime: new Date(),
                     duration: Math.floor((new Date().getTime() - new Date().getTime()) / 1000),
                     updatedAt: new Date() // ✅ WORKAROUND temporal
@@ -89,8 +89,8 @@ export class ProcessingReportService {
 
             logger.info(`✅ Reporte de procesamiento creado: ${report.id}`);
             return report.id;
-        } catch (error: any) {
-            logger.error(`❌ Error creando reporte: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error creando reporte: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }
@@ -118,8 +118,8 @@ export class ProcessingReportService {
             });
 
             logger.info(`✅ Estado del reporte actualizado: ${reportId} -> ${status}`);
-        } catch (error: any) {
-            logger.error(`❌ Error actualizando reporte: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error actualizando reporte: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }
@@ -147,8 +147,8 @@ export class ProcessingReportService {
             }
 
             return report.reportData as unknown as ProcessingReportData;
-        } catch (error: any) {
-            logger.error(`❌ Error obteniendo último reporte: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error obteniendo último reporte: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }
@@ -197,8 +197,8 @@ export class ProcessingReportService {
             });
 
             return reports;
-        } catch (error: any) {
-            logger.error(`❌ Error obteniendo reportes: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error obteniendo reportes: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }
@@ -225,8 +225,8 @@ export class ProcessingReportService {
             }
 
             return report.reportData as unknown as ProcessingReportData;
-        } catch (error: any) {
-            logger.error(`❌ Error obteniendo reporte por ID: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error obteniendo reporte por ID: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }
@@ -249,8 +249,8 @@ export class ProcessingReportService {
             });
 
             logger.info(`✅ Reporte eliminado: ${reportId}`);
-        } catch (error: any) {
-            logger.error(`❌ Error eliminando reporte: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ Error eliminando reporte: ${error instanceof Error ? error.message : String(error)}`);
             throw error;
         }
     }

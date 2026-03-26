@@ -114,37 +114,37 @@ export class VehicleService {
         });
     }
 
-    async getVehicleConfig(id: string): Promise<any> {
+    async getVehicleConfig(id: string): Promise<unknown> {
         // Implementar lógica de configuración
         return { message: 'Configuración no implementada aún' };
     }
 
-    async updateVehicleConfig(id: string, config: any): Promise<any> {
+    async updateVehicleConfig(id: string, config: Record<string, unknown>): Promise<unknown> {
         // Implementar lógica de actualización de configuración
         return { message: 'Actualización de configuración no implementada aún' };
     }
 
-    async enableVehicleTelemetry(id: string): Promise<any> {
+    async enableVehicleTelemetry(id: string): Promise<unknown> {
         // Implementar lógica de habilitar telemetría
         return { message: 'Habilitación de telemetría no implementada aún' };
     }
 
-    async disableVehicleTelemetry(id: string): Promise<any> {
+    async disableVehicleTelemetry(id: string): Promise<unknown> {
         // Implementar lógica de deshabilitar telemetría
         return { message: 'Deshabilitación de telemetría no implementada aún' };
     }
 
-    async getVehicleMaintenance(id: string): Promise<any[]> {
+    async getVehicleMaintenance(id: string): Promise<unknown[]> {
         // Implementar lógica de mantenimiento
         return [];
     }
 
-    async scheduleVehicleMaintenance(id: string, maintenance: any): Promise<any> {
+    async scheduleVehicleMaintenance(id: string, maintenance: Record<string, unknown>): Promise<unknown> {
         // Implementar lógica de programar mantenimiento
         return { message: 'Programación de mantenimiento no implementada aún' };
     }
 
-    async updateVehicleMaintenance(id: string, data: any): Promise<any> {
+    async updateVehicleMaintenance(id: string, data: Record<string, unknown>): Promise<unknown> {
         return { id, ...data, message: 'Mantenimiento actualizado (stub)' };
     }
 
@@ -152,19 +152,19 @@ export class VehicleService {
         // Stub: eliminar mantenimiento por id
     }
 
-    async getVehicleStabilityReport(id: string): Promise<any> {
+    async getVehicleStabilityReport(id: string): Promise<unknown> {
         return this.getVehicleStability(id);
     }
 
-    async getVehiclePerformanceReport(id: string): Promise<any> {
+    async getVehiclePerformanceReport(id: string): Promise<unknown> {
         return { message: 'Reporte de rendimiento no implementado aún' };
     }
 
-    async getVehicleMaintenanceReport(id: string): Promise<any> {
+    async getVehicleMaintenanceReport(id: string): Promise<unknown[]> {
         return this.getVehicleMaintenance(id);
     }
 
-    async getVehicleCustomReport(id: string, _reportParams?: Record<string, unknown>): Promise<any> {
+    async getVehicleCustomReport(id: string, _reportParams?: Record<string, unknown>): Promise<unknown> {
         return { message: 'Reporte personalizado no implementado aún' };
     }
 }

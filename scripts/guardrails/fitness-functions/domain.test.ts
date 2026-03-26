@@ -53,7 +53,7 @@ describe('🔄 Domain & Business Rules Guardrails', () => {
     });
     
     test('Prisma schema only defines ADMIN and MANAGER roles', async () => {
-      const schemaPath = 'backend/prisma/schema.prisma';
+      const schemaPath = 'prisma/schema.prisma';
       
       if (!fs.existsSync(schemaPath)) {
         return;

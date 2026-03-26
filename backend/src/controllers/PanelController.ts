@@ -29,12 +29,12 @@ export class PanelController {
             }
 
             // Construir filtros de fecha
-            const dateFilter: any = {};
+            const dateFilter: Record<string, Date> = {};
             if (from) dateFilter.gte = new Date(from as string);
             if (to) dateFilter.lte = new Date(to as string);
 
             // Construir filtros de vehículo
-            const vehicleFilter: any = {};
+            const vehicleFilter: Record<string, string> = {};
             if (vehicleId) vehicleFilter.vehicleId = vehicleId as string;
 
             // Obtener vehículos activos
@@ -89,10 +89,10 @@ export class PanelController {
                 }
                 acc[vehicleId].count++;
                 return acc;
-            }, {} as Record<string, any>);
+            }, {} as Record<string, { vehicleId: string; vehicleName: string; count: number }>);
 
             const topVehicles = Object.values(vehicleSpeedCounts)
-                .sort((a: any, b: any) => b.count - a.count)
+                .sort((a, b) => b.count - a.count)
                 .slice(0, 5);
 
             // Eventos por severidad (severity en displayData; agrupar en memoria)
@@ -125,7 +125,7 @@ export class PanelController {
                 timeInWorkshop,
                 speeding: {
                     count: speedEvents.length,
-                    topVehicles: topVehicles as any[]
+                    topVehicles
                 },
                 incidentsBySeverity: severityCounts,
                 geofence: geofenceStats
@@ -162,11 +162,11 @@ export class PanelController {
             }
 
             // Construir filtros
-            const dateFilter: any = {};
+            const dateFilter: Record<string, Date> = {};
             if (from) dateFilter.gte = new Date(from as string);
             if (to) dateFilter.lte = new Date(to as string);
 
-            const vehicleFilter: any = {};
+            const vehicleFilter: Record<string, string> = {};
             if (vehicleId) vehicleFilter.vehicleId = vehicleId as string;
 
             let events;
@@ -210,7 +210,7 @@ export class PanelController {
             });
 
             const heatmapData: HeatmapData = {
-                type: type as any,
+                type: type as HeatmapData['type'],
                 points
             };
 
@@ -244,17 +244,17 @@ export class PanelController {
             }
 
             // Construir filtros
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: orgId
             };
 
             if (from || to) {
                 where.timestamp = {};
-                if (from) where.timestamp.gte = new Date(from as string);
-                if (to) where.timestamp.lte = new Date(to as string);
+                if (from) (where.timestamp as Record<string, Date>).gte = new Date(from as string);
+                if (to) (where.timestamp as Record<string, Date>).lte = new Date(to as string);
             }
 
-            if (eventType) (where as Record<string, string>).type = eventType as string;
+            if (eventType) where.type = eventType as string;
 
             const events = await prisma.event.findMany({
                 where,
@@ -374,7 +374,7 @@ export class PanelController {
                     id: event.id,
                     timestamp: event.timestamp.toISOString(),
                     type: String(event.type),
-                    severity: (d?.severity ?? 'MEDIUM') as any,
+                    severity: (d?.severity ?? 'MEDIUM') as RealtimeEvent['severity'],
                     vehicleId: d?.vehicleId ?? event.id,
                     vehicleName: d?.vehicleName ?? `Vehículo ${d?.vehicleId ?? event.id}`,
                     location: {
@@ -418,7 +418,7 @@ export class PanelController {
             }
 
             // Construir filtros de fecha
-            const dateFilter: any = {};
+            const dateFilter: Record<string, Date> = {};
             if (from) dateFilter.gte = new Date(from as string);
             if (to) dateFilter.lte = new Date(to as string);
 

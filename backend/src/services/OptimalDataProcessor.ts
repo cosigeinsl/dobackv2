@@ -626,12 +626,17 @@ export class OptimalDataProcessor extends EventEmitter {
     /**
      * Inserta datos de sesión de forma atómica
      */
-    private async insertSessionDataAtomically(sessionId: string, data: any): Promise<void> {
+    private async insertSessionDataAtomically(sessionId: string, data: {
+        gpsData: Array<{ timestamp: Date; latitude: number; longitude: number; altitude?: number; speed?: number; satellites?: number; hdop?: number; fix?: unknown; heading?: number; accuracy?: number }>;
+        stabilityData: Array<{ timestamp: Date | string; ax: unknown; ay: unknown; az: unknown; gx: unknown; gy: unknown; gz: unknown; si?: unknown; accmag?: unknown }>;
+        canData: Array<{ timestamp: Date | string; engineRpm?: number; vehicleSpeed?: number; fuelSystemStatus?: unknown }>;
+        rotativoData: Array<{ timestamp: Date | string; state: unknown }>;
+    }): Promise<void> {
         await prisma.$transaction(async (tx) => {
             // Insertar GPS
             if (data.gpsData.length > 0) {
                 await tx.gpsMeasurement.createMany({
-                    data: data.gpsData.map((point: any) => ({
+                    data: data.gpsData.map((point) => ({
                         sessionId,
                         timestamp: point.timestamp,
                         latitude: point.latitude,
@@ -651,7 +656,7 @@ export class OptimalDataProcessor extends EventEmitter {
             // Insertar estabilidad
             if (data.stabilityData.length > 0) {
                 await tx.stabilityMeasurement.createMany({
-                    data: data.stabilityData.map((point: any) => ({
+                    data: data.stabilityData.map((point) => ({
                         sessionId,
                         timestamp: new Date(point.timestamp),
                         ax: Number(point.ax),
@@ -670,7 +675,7 @@ export class OptimalDataProcessor extends EventEmitter {
             // Insertar CAN
             if (data.canData.length > 0) {
                 await tx.canMeasurement.createMany({
-                    data: data.canData.map((point: any) => ({
+                    data: data.canData.map((point) => ({
                         sessionId,
                         timestamp: new Date(point.timestamp),
                         engineRpm: point.engineRpm,
@@ -684,7 +689,7 @@ export class OptimalDataProcessor extends EventEmitter {
             // Insertar rotativo
             if (data.rotativoData.length > 0) {
                 await tx.rotativoMeasurement.createMany({
-                    data: data.rotativoData.map((point: any) => ({
+                    data: data.rotativoData.map((point) => ({
                         sessionId,
                         timestamp: new Date(point.timestamp),
                         state: point.state.toString()

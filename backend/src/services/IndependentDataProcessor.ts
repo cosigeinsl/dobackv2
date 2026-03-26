@@ -187,7 +187,7 @@ export class IndependentDataProcessor {
 
         try {
             const buffer = await fs.readFile(filePath);
-            const descartes: any = { ESTABILIDAD: [] };
+            const descartes: { ESTABILIDAD: unknown[] } = { ESTABILIDAD: [] };
 
             const stabilityResult = parseStabilityFile(buffer, descartes);
             const stabilityData = stabilityResult.sessions.flatMap(s => s.data);
@@ -241,7 +241,7 @@ export class IndependentDataProcessor {
 
         try {
             const buffer = await fs.readFile(filePath);
-            const descartes: any = { GPS: [] };
+            const descartes: { GPS: unknown[] } = { GPS: [] };
 
             const gpsResult = parseGPSFile(buffer, descartes);
             const gpsData = gpsResult.sessions.flatMap(s => s.data);
@@ -295,7 +295,7 @@ export class IndependentDataProcessor {
 
         try {
             const buffer = await fs.readFile(filePath);
-            const descartes: any = { ROTATIVO: [] };
+            const descartes: { ROTATIVO: unknown[] } = { ROTATIVO: [] };
 
             const rotativoResult = parseRotativoFile(buffer, descartes);
             const rotativoData = rotativoResult.sessions.flatMap(s => s.data);
@@ -343,7 +343,7 @@ export class IndependentDataProcessor {
     /**
      * Guarda datos CAN en la base de datos
      */
-    private async saveCANData(canData: any[], fileName: string): Promise<void> {
+    private async saveCANData(canData: Array<{ timestamp: string | Date; engineRpm?: number | null; vehicleSpeed?: number | null; fuelSystemStatus?: string | null }>, fileName: string): Promise<void> {
         // Crear sesión temporal para estos datos
         const timeRange = this.calculateTimeRange(canData.map(d => this.parseTimestamp(d.timestamp)));
 
@@ -372,7 +372,7 @@ export class IndependentDataProcessor {
     /**
      * Guarda datos de estabilidad en la base de datos
      */
-    private async saveStabilityData(stabilityData: any[], fileName: string): Promise<void> {
+    private async saveStabilityData(stabilityData: Array<{ timestamp: string | Date; ax?: number | null; ay?: number | null; az?: number | null; gx?: number | null; gy?: number | null; gz?: number | null; si?: number | null; accmag?: number | null }>, fileName: string): Promise<void> {
         const timeRange = this.calculateTimeRange(stabilityData.map(d => new Date(d.timestamp)));
 
         const session = await this.createOrGetSession('stability', timeRange, fileName);
@@ -405,7 +405,7 @@ export class IndependentDataProcessor {
     /**
      * Guarda datos GPS en la base de datos
      */
-    private async saveGPSData(gpsData: any[], fileName: string): Promise<void> {
+    private async saveGPSData(gpsData: Array<{ timestamp: Date; latitude: number; longitude: number; altitude?: number | null; speed?: number | null; satellites?: number | null; hdop?: number | null; fix?: unknown; heading?: number | null; accuracy?: number | null }>, fileName: string): Promise<void> {
         const timeRange = this.calculateTimeRange(gpsData.map(d => d.timestamp));
 
         const session = await this.createOrGetSession('gps', timeRange, fileName);
@@ -439,7 +439,7 @@ export class IndependentDataProcessor {
     /**
      * Guarda datos rotativos en la base de datos
      */
-    private async saveRotativoData(rotativoData: any[], fileName: string): Promise<void> {
+    private async saveRotativoData(rotativoData: Array<{ timestamp: string | Date; state: string | number }>, fileName: string): Promise<void> {
         const timeRange = this.calculateTimeRange(rotativoData.map(d => this.parseTimestamp(d.timestamp)));
 
         const session = await this.createOrGetSession('rotativo', timeRange, fileName);

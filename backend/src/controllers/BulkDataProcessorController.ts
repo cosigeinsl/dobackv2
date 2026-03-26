@@ -55,13 +55,13 @@ export class BulkDataProcessorController {
             // Obtener estadísticas
             const stats = {
                 totalVehicles: Object.keys(userOrganizationData.vehicles).length,
-                totalSessions: Object.values(userOrganizationData.vehicles).reduce((acc: number, vehicle: any) =>
+                totalSessions: Object.values(userOrganizationData.vehicles).reduce((acc: number, vehicle) =>
                     acc + Object.keys(vehicle.sessions).length, 0),
-                vehicles: Object.entries(userOrganizationData.vehicles).map(([vehicleName, vehicle]: [string, any]) => ({
+                vehicles: Object.entries(userOrganizationData.vehicles).map(([vehicleName, vehicle]) => ({
                     name: vehicleName,
                     sessionsCount: Object.keys(vehicle.sessions).length,
-                    sessions: Object.keys(vehicle.sessions).map((sessionKey: any) => {
-                        const session: any = vehicle.sessions[sessionKey];
+                    sessions: Object.keys(vehicle.sessions).map((sessionKey: string) => {
+                        const session: SessionFiles = vehicle.sessions[sessionKey];
                         return {
                             key: sessionKey,
                             hasStability: !!session.stabilityFile,
@@ -142,7 +142,7 @@ export class BulkDataProcessorController {
                 sessionsSkipped: 0,
                 errors: [] as string[],
                 warnings: [] as string[],
-                details: [] as any[]
+                details: [] as unknown[]
             };
 
             // Procesar cada vehículo
@@ -315,7 +315,7 @@ export class BulkDataProcessorController {
             const userOrganizationData = (dataOverview.organizations as unknown as Record<string, { vehicles: Record<string, { sessions: Record<string, SessionFiles> }> }>)[orgName] || { vehicles: {} };
 
             // Construir respuesta: para cada vehículo y sesión, mostrar los archivos que la componen
-            const result: Record<string, any> = {};
+            const result: Record<string, unknown> = {};
             for (const [vehicleName, vehicleDataRaw] of Object.entries(userOrganizationData.vehicles)) {
                 const vehicleData = vehicleDataRaw as { sessions: Record<string, SessionFiles> };
                 result[vehicleName] = Object.entries(vehicleData.sessions).map(([sessionKey, sessionFiles]) => ({
@@ -360,7 +360,7 @@ export class BulkDataProcessorController {
     /**
      * Verifica si una sesión ya existe basándose en el rango temporal y vehículo
      */
-    private async checkSessionExists(vehicleId: string, sessionFiles: any): Promise<boolean> {
+    private async checkSessionExists(vehicleId: string, sessionFiles: SessionFiles): Promise<boolean> {
         try {
             // Solo verificar si existe el archivo de estabilidad
             if (!sessionFiles.stabilityFile) {
@@ -373,7 +373,7 @@ export class BulkDataProcessorController {
 
             // Parsear solo para obtener timestamps
             const { parseStabilityFile } = require('../utils/sessionParsers');
-            const descartes: Record<string, any[]> = { ESTABILIDAD: [] };
+            const descartes: Record<string, unknown[]> = { ESTABILIDAD: [] };
             const stabilityData = parseStabilityFile(stabilityBuffer, descartes);
 
             if (stabilityData.length === 0) {

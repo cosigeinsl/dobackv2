@@ -62,7 +62,7 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
         }
 
         // Construir filtro de vehículos
-        let vehicleFilter: any = {
+        let vehicleFilter: Record<string, unknown> = {
             organizationId: organizationId
         };
 
@@ -339,12 +339,13 @@ export const getExecutiveDashboardHandler = async (req: Request, res: Response) 
             message: 'Dashboard ejecutivo cargado exitosamente'
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         logger.error('Error en dashboard ejecutivo', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: msg
         });
     }
 };
@@ -353,7 +354,7 @@ export const compareDashboardPeriodsHandler = async (req: Request, res: Response
     try {
         const { periods = ['day', 'week', 'month'] } = req.body;
 
-        const comparisonData: Record<string, any> = {};
+        const comparisonData: Record<string, unknown> = {};
 
         periods.forEach((period: string) => {
             const hash = period.split('').reduce((a, b) => {
@@ -374,12 +375,13 @@ export const compareDashboardPeriodsHandler = async (req: Request, res: Response
             data: comparisonData,
             message: 'Comparativa generada exitosamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         logger.error('Error en comparativa de dashboard', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: msg
         });
     }
 };

@@ -23,8 +23,8 @@ export interface GeofenceCondition {
     type: 'TIME_WINDOW' | 'VEHICLE_TYPE' | 'SPEED_LIMIT' | 'DURATION' | 'FREQUENCY' | 'CUSTOM';
     operator: 'EQUALS' | 'NOT_EQUALS' | 'GREATER_THAN' | 'LESS_THAN' | 'BETWEEN' | 'IN' | 'NOT_IN';
     field: string;
-    value: any;
-    secondaryValue?: any;
+    value: unknown;
+    secondaryValue?: unknown;
     metadata?: Record<string, any>;
 }
 
@@ -269,8 +269,8 @@ export class GeofenceRuleEngine {
     /**
      * Obtiene el valor de un campo del evento
      */
-    private getFieldValue(field: string, event: GeofenceEvent): any {
-        const fieldMap: Record<string, any> = {
+    private getFieldValue(field: string, event: GeofenceEvent): unknown {
+        const fieldMap: Record<string, unknown> = {
             'eventType': event.eventType,
             'vehicleId': event.vehicleId,
             'zoneId': event.zoneId,
@@ -286,7 +286,7 @@ export class GeofenceRuleEngine {
     /**
      * Evalúa condición de ventana de tiempo
      */
-    private evaluateTimeWindow(condition: GeofenceCondition, fieldValue: any): boolean {
+    private evaluateTimeWindow(condition: GeofenceCondition, _fieldValue: unknown): boolean {
         const now = new Date();
         const currentHour = now.getHours();
         const currentMinute = now.getMinutes();
@@ -308,7 +308,7 @@ export class GeofenceRuleEngine {
     /**
      * Evalúa condición de tipo de vehículo
      */
-    private evaluateVehicleType(condition: GeofenceCondition, fieldValue: any): boolean {
+    private evaluateVehicleType(condition: GeofenceCondition, _fieldValue: unknown): boolean {
         // TODO: Implementar cuando se tenga información del tipo de vehículo
         return true;
     }
@@ -316,7 +316,7 @@ export class GeofenceRuleEngine {
     /**
      * Evalúa condición de límite de velocidad
      */
-    private evaluateSpeedLimit(condition: GeofenceCondition, fieldValue: any): boolean {
+    private evaluateSpeedLimit(condition: GeofenceCondition, _fieldValue: unknown): boolean {
         // TODO: Implementar cuando se tenga información de velocidad
         return true;
     }

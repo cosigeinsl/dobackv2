@@ -55,8 +55,13 @@ export class ReportService {
     /**
      * Obtiene sesiones de estabilidad
      */
-    private static async getStabilitySessions(params: any) {
-        const where: any = { organizationId: params.organizationId };
+    private static async getStabilitySessions(params: {
+        sessionIds?: string[];
+        vehicleIds?: string[];
+        dateRange?: { from: string; to: string };
+        organizationId: string;
+    }) {
+        const where: Record<string, unknown> = { organizationId: params.organizationId };
 
         if (params.sessionIds?.length) {
             where.id = { in: params.sessionIds };
@@ -86,7 +91,10 @@ export class ReportService {
     /**
      * Genera HTML para reporte de estabilidad
      */
-    private static generateStabilityReportHTML(sessions: any[], params: any): string {
+    private static generateStabilityReportHTML(
+        sessions: Array<{ vehicle?: { name?: string } | null; startTime: Date; endTime?: Date | null; status: string }>,
+        params: { dateRange?: { from: string; to: string } }
+    ): string {
         const currentDate = new Date().toLocaleDateString('es-ES');
 
         return `

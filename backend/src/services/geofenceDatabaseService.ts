@@ -21,11 +21,11 @@ interface GeofenceData {
     mode: 'CAR' | 'FOOT' | 'BIKE' | 'ALL';
     enabled: boolean;
     live: boolean;
-    geometry: any;
-    geometryCenter?: any;
+    geometry: Record<string, unknown>;
+    geometryCenter?: Record<string, unknown>;
     geometryRadius?: number;
-    disallowedPrecedingTagSubstrings?: any;
-    ip?: any;
+    disallowedPrecedingTagSubstrings?: string[];
+    ip?: string;
     organizationId: string;
 }
 
@@ -38,7 +38,7 @@ interface GeofenceEventData {
     longitude: number;
     speed?: number;
     heading?: number;
-    data?: any;
+    data?: Record<string, unknown>;
 }
 
 interface GeofenceQuery {
@@ -62,7 +62,7 @@ class GeofenceDatabaseService extends EventEmitter {
     /**
      * Crear una nueva geocerca
      */
-    async createGeofence(data: GeofenceData): Promise<any> {
+    async createGeofence(data: GeofenceData): Promise<ReturnType<typeof prisma.geofence.create>> {
         try {
             logger.info(`[GeofenceDB] Creando geocerca: ${data.name}`);
 
@@ -113,9 +113,10 @@ class GeofenceDatabaseService extends EventEmitter {
                         `;
                         logger.info(`[GeofenceDB] Geometría PostGIS actualizada para geocerca: ${geofence.id}`);
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
+                    const msg = error instanceof Error ? error.message : String(error);
                     logger.error(`[GeofenceDB] Error actualizando geometry_postgis para geocerca ${geofence.id}:`, {
-                        error: error.message,
+                        error: msg,
                         geometryLength: geometryPostgis?.length,
                         geometryPreview: geometryPostgis?.substring(0, 50)
                     });
@@ -135,7 +136,7 @@ class GeofenceDatabaseService extends EventEmitter {
     /**
      * Obtener geocerca por ID
      */
-    async getGeofenceById(id: string, organizationId: string): Promise<any | null> {
+    async getGeofenceById(id: string, organizationId: string): Promise<Awaited<ReturnType<typeof prisma.geofence.findFirst>>> {
         try {
             const geofence = await prisma.geofence.findFirst({
                 where: {
@@ -161,7 +162,7 @@ class GeofenceDatabaseService extends EventEmitter {
      * Obtener todas las geocercas de una organización
      */
     async getGeofences(query: GeofenceQuery): Promise<{
-        geofences: any[];
+        geofences: Awaited<ReturnType<typeof prisma.geofence.findMany>>;
         total: number;
         hasMore: boolean;
     }> {
@@ -176,7 +177,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 offset = 0
             } = query;
 
-            const where: any = {
+            const where: Parameters<typeof prisma.geofence.findMany>[0]['where'] & { OR?: unknown[] } = {
                 organizationId
             };
 
@@ -230,7 +231,7 @@ class GeofenceDatabaseService extends EventEmitter {
     /**
      * Actualizar geocerca
      */
-    async updateGeofence(id: string, organizationId: string, data: Partial<GeofenceData>): Promise<any> {
+    async updateGeofence(id: string, organizationId: string, data: Partial<GeofenceData>): Promise<Awaited<ReturnType<typeof prisma.geofence.findFirst>>> {
         try {
             logger.info(`[GeofenceDB] Actualizando geocerca: ${id}`);
 
@@ -281,9 +282,10 @@ class GeofenceDatabaseService extends EventEmitter {
                         `;
                         logger.info(`[GeofenceDB] Geometría PostGIS actualizada para geocerca: ${id}`);
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
+                    const msg = error instanceof Error ? error.message : String(error);
                     logger.error(`[GeofenceDB] Error actualizando geometry_postgis para geocerca ${id}:`, {
-                        error: error.message,
+                        error: msg,
                         geometryLength: geometryPostgis?.length
                     });
                     // No lanzar error, la geocerca ya está actualizada
@@ -328,7 +330,7 @@ class GeofenceDatabaseService extends EventEmitter {
     /**
      * Crear evento de geocerca
      */
-    async createGeofenceEvent(data: GeofenceEventData): Promise<any> {
+    async createGeofenceEvent(data: GeofenceEventData): Promise<Awaited<ReturnType<typeof prisma.geofenceEvent.create>>> {
         try {
             const event = await prisma.geofenceEvent.create({
                 data: {
@@ -367,7 +369,7 @@ class GeofenceDatabaseService extends EventEmitter {
         limit?: number;
         offset?: number;
     }): Promise<{
-        events: any[];
+        events: Awaited<ReturnType<typeof prisma.geofenceEvent.findMany>>;
         total: number;
         hasMore: boolean;
     }> {
@@ -383,7 +385,7 @@ class GeofenceDatabaseService extends EventEmitter {
                 offset = 0
             } = filters;
 
-            const where: any = {
+            const where: Parameters<typeof prisma.geofenceEvent.findMany>[0]['where'] & { timestamp?: Record<string, Date> } = {
                 organizationId
             };
 
@@ -541,7 +543,7 @@ class GeofenceDatabaseService extends EventEmitter {
             geofenceName: string;
             type: string;
         }>;
-        events: any[];
+        events: Awaited<ReturnType<typeof prisma.geofenceEvent.create>>[];
     }> {
         try {
             // Obtener todas las geocercas activas

@@ -63,7 +63,7 @@ export async function verificarPuntoEnGeocerca(
 
         logger.debug('Verificando punto en geocerca Radar', { lat, lon });
 
-        const response: any = await radarService.getContext(lat, lon);
+        const response = await radarService.getContext(lat, lon) as { context?: { geofences?: Array<{ _id: string; description: string; tag: string }> } };
 
         // La respuesta viene en formato: { context: { geofences: [...] } }
         const geofences = response?.context?.geofences || [];
@@ -92,8 +92,8 @@ export async function verificarPuntoEnGeocerca(
             enGeocerca: false
         };
 
-    } catch (error: any) {
-        logger.error('Error verificando geocerca en Radar', { error: error.message, lat, lon });
+    } catch (error: unknown) {
+        logger.error('Error verificando geocerca en Radar', { error: error instanceof Error ? error.message : String(error), lat, lon });
 
         // En caso de error, devolver false para no bloquear el sistema
         return {
@@ -109,7 +109,7 @@ export async function obtenerGeocercasRadar(): Promise<GeocercaRadar[]> {
     try {
         logger.info('Obteniendo geocercas de Radar.com');
 
-        const response: any = await radarService.getGeofences({ forceRefresh: false });
+        const response = await radarService.getGeofences({ forceRefresh: false }) as { geofences?: GeocercaRadar[] };
 
         if (response && response.geofences) {
             logger.info(`Geocercas obtenidas: ${response.geofences.length}`);
@@ -118,8 +118,8 @@ export async function obtenerGeocercasRadar(): Promise<GeocercaRadar[]> {
 
         return [];
 
-    } catch (error: any) {
-        logger.error('Error obteniendo geocercas de Radar', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo geocercas de Radar', { error: error instanceof Error ? error.message : String(error) });
         return [];
     }
 }
@@ -144,8 +144,8 @@ export async function verificarEnParque(
 
         return { enParque: false };
 
-    } catch (error: any) {
-        logger.error('Error verificando punto en parque', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error verificando punto en parque', { error: error instanceof Error ? error.message : String(error) });
         return { enParque: false };
     }
 }
@@ -170,8 +170,8 @@ export async function verificarEnTaller(
 
         return { enTaller: false };
 
-    } catch (error: any) {
-        logger.error('Error verificando punto en taller', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error verificando punto en taller', { error: error instanceof Error ? error.message : String(error) });
         return { enTaller: false };
     }
 }

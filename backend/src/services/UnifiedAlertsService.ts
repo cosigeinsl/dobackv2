@@ -43,7 +43,7 @@ export interface BaseAlert {
   vehicleId?: string;
   vehicleName?: string;
   affectedVehicles?: number;
-  metrics?: any;
+  metrics?: Record<string, unknown>;
   createdAt: Date;
 }
 
@@ -59,8 +59,8 @@ export interface PredictiveAlert extends BaseAlert {
   prediction: string;
   evidence: {
     patterns: string[];
-    historicalComparison: any;
-    statistics: any;
+    historicalComparison: unknown;
+    statistics: unknown;
   };
   recommendedAction: string;
   estimatedCost: {
@@ -361,7 +361,7 @@ export class UnifiedAlertsService {
         }
       });
 
-      const violationsByVehicle = new Map<string, { vehicle: any; count: number; locations: string[] }>();
+      const violationsByVehicle = new Map<string, { vehicle: { id: string; name: string } | null; count: number; locations: string[] }>();
 
       for (const violation of violations) {
         const key = violation.Vehicle?.id || 'unknown';
@@ -685,14 +685,14 @@ export class UnifiedAlertsService {
   /**
    * Calcula tiempo de respuesta promedio
    */
-  private calculateAvgResponseTime(sessions: any[]): number {
+  private calculateAvgResponseTime(sessions: Array<{ startTime: Date; RotativoMeasurement?: Array<{ timestamp: Date; state: string | null }> }>): number {
     if (sessions.length === 0) return 0;
 
     let totalResponseTime = 0;
     let count = 0;
 
     for (const session of sessions) {
-      const firstRotativo = session.RotativoMeasurement?.find((m: any) => m.state);
+      const firstRotativo = session.RotativoMeasurement?.find(m => m.state);
       if (firstRotativo && session.startTime) {
         const responseTime = (firstRotativo.timestamp.getTime() - session.startTime.getTime()) / (1000 * 60);
         if (responseTime > 0 && responseTime < 120) {
@@ -743,7 +743,7 @@ export class UnifiedAlertsService {
   /**
    * Calcula tendencias del vehículo
    */
-  private async calculateTrends(vehicleId: string, sessions: any[]): Promise<VehicleTrends> {
+  private async calculateTrends(vehicleId: string, sessions: Array<{ avgSpeed?: number | null; StabilityMeasurement?: Array<{ si: number | null }>; stability_events?: Array<{ severity: string | null }> }>): Promise<VehicleTrends> {
     try {
       const siValues = sessions
         .map(s => s.StabilityMeasurement?.[0]?.si)

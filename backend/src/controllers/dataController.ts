@@ -34,9 +34,9 @@ interface Session {
     status: SessionStatus;
     type: SessionType;
     stabilityMeasurements: StabilityMeasurement[];
-    gpsMeasurements: any[];
-    canMeasurements: any[];
-    vehicle: any;
+    gpsMeasurements: unknown[];
+    canMeasurements: unknown[];
+    vehicle: unknown;
 }
 
 export class DataController {
@@ -87,11 +87,12 @@ export class DataController {
                 message: 'File uploaded and processed successfully',
                 path: filePath
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error uploading file:', error);
             res.status(500).json({
                 error: 'Error processing file',
-                details: error.message
+                details: msg
             });
         }
     }
@@ -99,7 +100,7 @@ export class DataController {
     public async getSessions(req: Request, res: Response): Promise<void> {
         try {
             const { vehicleId, startDate, endDate } = req.query;
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a sesiones sin organizationId');
@@ -135,11 +136,12 @@ export class DataController {
             });
 
             res.status(200).json(sessions);
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error fetching sessions:', error);
             res.status(500).json({
                 error: 'Error fetching sessions',
-                details: error.message
+                details: msg
             });
         }
     }
@@ -195,11 +197,12 @@ export class DataController {
             };
 
             res.status(200).json(transformedSession);
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error fetching session details:', error);
             res.status(500).json({
                 error: 'Error fetching session details',
-                details: error.message
+                details: msg
             });
         }
     }

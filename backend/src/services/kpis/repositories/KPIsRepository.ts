@@ -84,7 +84,7 @@ class KPIsRepository {
      * Obtiene sesiones básicas filtradas
      */
     async fetchSessions(filters: KPIFilters): Promise<SessionBasic[]> {
-        const where: any = { organizationId: filters.organizationId };
+        const where: Record<string, unknown> = { organizationId: filters.organizationId };
 
         if (filters.vehicleIds?.length) {
             where.vehicleId = { in: filters.vehicleIds };
@@ -122,7 +122,7 @@ class KPIsRepository {
     ): Promise<OperationalSegment[]> {
         if (sessionIds.length === 0) return [];
 
-        const where: any = { sessionId: { in: sessionIds } };
+        const where: Record<string, unknown> = { sessionId: { in: sessionIds } };
 
         if (dateRange?.from && dateRange?.toExclusive) {
             where.AND = [
@@ -212,7 +212,7 @@ class KPIsRepository {
     ): Promise<GpsPoint[]> {
         if (sessionIds.length === 0) return [];
 
-        const where: any = {
+        const where: Record<string, unknown> = {
             sessionId: { in: sessionIds },
             Session: { organizationId }
         };
@@ -500,12 +500,12 @@ class KPIsRepository {
     /**
      * Obtiene KPIs precomputados (AdvancedVehicleKPI)
      */
-    async fetchPrecomputedKPIs(filters: KPIFilters): Promise<any[]> {
+    async fetchPrecomputedKPIs(filters: KPIFilters): Promise<unknown[]> {
         if (!filters.dateRange?.from || !filters.dateRange?.toExclusive) {
             return [];
         }
 
-        const where: any = {
+        const where: Record<string, unknown> = {
             organizationId: filters.organizationId,
             date: {
                 gte: filters.dateRange.from,

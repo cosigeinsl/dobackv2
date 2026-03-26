@@ -223,8 +223,9 @@ export class AdvancedKPICalculationService {
      * Obtiene todos los datos necesarios de las sesiones
      */
     private async getSessionData(sessionIds: string[]) {
-        const speedViolationsPromise = (this.prisma as any).speedViolation?.findMany
-            ? (this.prisma as any).speedViolation.findMany({
+        const speedViolationsPromise = (this.prisma as unknown as Record<string, unknown>).speedViolation != null &&
+            typeof (this.prisma as unknown as Record<string, { findMany?: unknown }>).speedViolation?.findMany === 'function'
+            ? (this.prisma as unknown as Record<string, { findMany: (args: unknown) => Promise<unknown[]> }>).speedViolation.findMany({
                 where: { sessionId: { in: sessionIds } }
             })
             : Promise.resolve([]);
@@ -257,7 +258,7 @@ export class AdvancedKPICalculationService {
     /**
      * Valida y filtra datos GPS para eliminar valores irreales
      */
-    private validateAndFilterGPSData(gpsPoints: any[]): any[] {
+    private validateAndFilterGPSData(gpsPoints: Array<{ latitude: number; longitude: number; speed: number; timestamp: Date }>): typeof gpsPoints {
         return gpsPoints.filter(point => {
             // Validar coordenadas
             if (point.latitude < -90 || point.latitude > 90) {
@@ -308,7 +309,7 @@ export class AdvancedKPICalculationService {
     /**
      * Calcula los estados del vehículo basándose en los datos GPS y rotativo
      */
-    private async calculateVehicleStates(sessionData: any, zones: any[]): Promise<VehicleState[]> {
+    private async calculateVehicleStates(sessionData: { gpsPoints: Array<{ latitude: number; longitude: number; speed: number; timestamp: Date }>; rotativoEvents: Array<{ timestamp: Date; state: string }> }, zones: { id: string; name: string; type: string; geometry: unknown }[]): Promise<VehicleState[]> {
         const states: VehicleState[] = [];
 
         // Procesar cada punto GPS
@@ -350,7 +351,7 @@ export class AdvancedKPICalculationService {
     /**
      * Calcula la velocidad real basada en distancia y tiempo entre dos puntos GPS
      */
-    private calculateRealSpeed(previousGps: any, currentGps: any): number {
+    private calculateRealSpeed(previousGps: { latitude: number; longitude: number; timestamp: Date }, currentGps: { latitude: number; longitude: number; timestamp: Date }): number {
         try {
             // Calcular distancia
             const distance = this.calculateDistance(
@@ -384,7 +385,7 @@ export class AdvancedKPICalculationService {
      * Determina la zona basándose en las coordenadas GPS usando PostGIS
      * ✅ OPTIMIZACIÓN N+1: Verifica todas las zonas en una sola query batch
      */
-    private async determineZone(lat: number, lon: number, zones: any[]): Promise<'parque' | 'taller' | 'fuera' | 'zona_sensible'> {
+    private async determineZone(lat: number, lon: number, zones: { id: string; name: string; type: string; geometry: unknown }[]): Promise<'parque' | 'taller' | 'fuera' | 'zona_sensible'> {
         // ✅ OPTIMIZACIÓN: Verificar todas las zonas en una sola query PostGIS
         const zone = await this.postGISService.findZoneForPoint(lon, lat, this.organizationId);
         
@@ -406,7 +407,7 @@ export class AdvancedKPICalculationService {
     /**
      * Obtiene el estado del rotativo en un timestamp específico
      */
-    private getRotativoState(timestamp: Date, rotativoEvents: any[]): 'ON' | 'OFF' {
+    private getRotativoState(timestamp: Date, rotativoEvents: Array<{ timestamp: Date; state: string }>): 'ON' | 'OFF' {
         let state: 'ON' | 'OFF' = 'OFF';
 
         for (const event of rotativoEvents) {
@@ -453,7 +454,7 @@ export class AdvancedKPICalculationService {
      */
     private calculateKPIs(
         vehicleStates: VehicleState[],
-        stabilityEvents: any[],
+        stabilityEvents: Awaited<ReturnType<typeof prisma.stability_events.findMany>>,
         speedViolations: Array<{
             violationType: string;
             speed: number;
@@ -660,7 +661,7 @@ export class AdvancedKPICalculationService {
     /**
      * Procesa eventos de estabilidad con correlación de ubicación
      */
-    private processStabilityEvents(stabilityEvents: any[], kpi: AdvancedKPIData, vehicleStates: VehicleState[]) {
+    private processStabilityEvents(stabilityEvents: Awaited<ReturnType<typeof prisma.stability_events.findMany>>, kpi: AdvancedKPIData, vehicleStates: VehicleState[]) {
         for (const event of stabilityEvents) {
             const eventTime = new Date(event.timestamp).getTime();
             let closestState: VehicleState | null = null;
@@ -789,7 +790,7 @@ export class AdvancedKPICalculationService {
     /**
      * Mapea los datos de la base de datos a la interfaz AdvancedKPIData
      */
-    private mapToKPIData(kpi: any): AdvancedKPIData {
+    private mapToKPIData(kpi: NonNullable<Awaited<ReturnType<typeof prisma.advancedVehicleKPI.findFirst>>>): AdvancedKPIData {
         return {
             tiempoEnParque: kpi.tiempoEnParque,
             tiempoEnTaller: kpi.tiempoEnTaller,

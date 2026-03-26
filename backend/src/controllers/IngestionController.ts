@@ -70,7 +70,7 @@ export class IngestionController {
             const endDateStr = endDate.toISOString().split('T')[0];
 
             // Filtrar vehículos
-            let vehicleFilter: any = { organizationId };
+            let vehicleFilter: Record<string, unknown> = { organizationId };
             if (vehicleIds) {
                 const ids = Array.isArray(vehicleIds) ? vehicleIds : [vehicleIds];
                 vehicleFilter.id = { in: ids as string[] };
@@ -203,11 +203,12 @@ export class IngestionController {
 
             res.json(summary);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error obteniendo resumen de ingesta', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     }
@@ -235,7 +236,7 @@ export class IngestionController {
             const endDate = to ? new Date(to as string) : new Date();
 
             // Filtrar vehículos
-            let vehicleFilter: any = { organizationId };
+            let vehicleFilter: Record<string, unknown> = { organizationId };
             if (vehicleIds) {
                 const ids = Array.isArray(vehicleIds) ? vehicleIds : [vehicleIds];
                 vehicleFilter.id = { in: ids as string[] };
@@ -372,7 +373,7 @@ export class IngestionController {
                         lastUpdate: lastUpdate.toISOString(),
                         alerts: alerts.map(alert => ({
                             id: alert.id,
-                            severity: alert.severity as any,
+                            severity: alert.severity as IngestionStatus['alerts'][number]['severity'],
                             message: `Faltan archivos obligatorios: ${alert.missingFiles.join(', ')}`
                         }))
                     };
@@ -393,11 +394,12 @@ export class IngestionController {
 
             res.json(statusData);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error obteniendo estado de ingesta', error);
             res.status(500).json({
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     }

@@ -15,11 +15,11 @@ export interface GeofenceData {
     mode: 'CAR' | 'FOOT' | 'BIKE' | 'ALL';
     enabled: boolean;
     live: boolean;
-    geometry: any;
-    geometryCenter?: any;
+    geometry: Record<string, unknown>;
+    geometryCenter?: Record<string, unknown>;
     geometryRadius?: number;
-    disallowedPrecedingTagSubstrings?: any;
-    ip?: any;
+    disallowedPrecedingTagSubstrings?: string[];
+    ip?: string;
     organizationId: string;
 }
 
@@ -33,14 +33,14 @@ export interface GeofenceEventData {
     longitude: number;
     speed?: number;
     heading?: number;
-    data?: any;
+    data?: Record<string, unknown>;
 }
 
 export class GeofenceService {
     /**
      * Crear una nueva geocerca
      */
-    async createGeofence(data: GeofenceData): Promise<any> {
+    async createGeofence(data: GeofenceData): Promise<Awaited<ReturnType<typeof prisma.geofence.create>>> {
         try {
             logger.info(`[GeofenceService] Creando geocerca: ${data.name}`);
 
@@ -75,7 +75,7 @@ export class GeofenceService {
     /**
      * Obtener todas las geocercas de una organización
      */
-    async getGeofencesByOrganization(organizationId: string): Promise<any[]> {
+    async getGeofencesByOrganization(organizationId: string): Promise<Awaited<ReturnType<typeof prisma.geofence.findMany>>> {
         try {
             logger.info(`[GeofenceService] Obteniendo geocercas para organización: ${organizationId}`);
 
@@ -95,7 +95,7 @@ export class GeofenceService {
     /**
      * Obtener una geocerca por ID
      */
-    async getGeofenceById(id: string): Promise<any | null> {
+    async getGeofenceById(id: string): Promise<Awaited<ReturnType<typeof prisma.geofence.findUnique>>> {
         try {
             logger.info(`[GeofenceService] Obteniendo geocerca: ${id}`);
 
@@ -113,7 +113,7 @@ export class GeofenceService {
     /**
      * Actualizar una geocerca
      */
-    async updateGeofence(id: string, data: Partial<GeofenceData>): Promise<any> {
+    async updateGeofence(id: string, data: Partial<GeofenceData>): Promise<Awaited<ReturnType<typeof prisma.geofence.update>>> {
         try {
             logger.info(`[GeofenceService] Actualizando geocerca: ${id}`);
 
@@ -221,7 +221,7 @@ export class GeofenceService {
     /**
      * Verificar si un punto está dentro de un rectángulo
      */
-    private isPointInsideRectangle(lat: number, lng: number, rectangle: any): boolean {
+    private isPointInsideRectangle(lat: number, lng: number, rectangle: { minLat: number; maxLat: number; minLng: number; maxLng: number }): boolean {
         // Implementación básica para rectángulo
         // Asumiendo que rectangle tiene formato {minLat, maxLat, minLng, maxLng}
         const { minLat, maxLat, minLng, maxLng } = rectangle;
@@ -252,7 +252,7 @@ export class GeofenceService {
     /**
      * Crear un evento de geocerca
      */
-    async createGeofenceEvent(data: GeofenceEventData): Promise<any> {
+    async createGeofenceEvent(data: GeofenceEventData): Promise<Awaited<ReturnType<typeof prisma.geofenceEvent.create>>> {
         try {
             logger.info(`[GeofenceService] Creando evento de geocerca: ${data.type} para vehículo ${data.vehicleId}`);
 
@@ -283,11 +283,11 @@ export class GeofenceService {
     /**
      * Obtener eventos de geocerca para un vehículo
      */
-    async getGeofenceEventsByVehicle(vehicleId: string, organizationId: string, from?: Date, to?: Date): Promise<any[]> {
+    async getGeofenceEventsByVehicle(vehicleId: string, organizationId: string, from?: Date, to?: Date): Promise<Awaited<ReturnType<typeof prisma.geofenceEvent.findMany>>> {
         try {
             logger.info(`[GeofenceService] Obteniendo eventos de geocerca para vehículo: ${vehicleId}`);
 
-            const where: any = {
+            const where: Parameters<typeof prisma.geofenceEvent.findMany>[0]['where'] & { timestamp?: Record<string, Date> } = {
                 vehicleId,
                 organizationId
             };
@@ -318,7 +318,7 @@ export class GeofenceService {
     /**
      * Procesar puntos GPS y detectar eventos de geocerca
      */
-    async processGPSPoints(vehicleId: string, organizationId: string, gpsPoints: any[]): Promise<void> {
+    async processGPSPoints(vehicleId: string, organizationId: string, gpsPoints: Array<{ latitude: number; longitude: number; timestamp: Date | string; speed?: number; heading?: number }>): Promise<void> {
         try {
             logger.info(`[GeofenceService] Procesando ${gpsPoints.length} puntos GPS para vehículo: ${vehicleId}`);
 
@@ -435,7 +435,20 @@ export class GeofenceService {
     /**
      * Importar geocerca desde radar.com
      */
-    async importFromRadar(radarData: any, organizationId: string): Promise<any> {
+    async importFromRadar(radarData: {
+        _id: string;
+        description: string;
+        tag?: string;
+        type: string;
+        mode: string;
+        enabled: boolean;
+        live: boolean;
+        geometry: Record<string, unknown>;
+        geometryCenter?: Record<string, unknown>;
+        geometryRadius?: number;
+        disallowedPrecedingTagSubstrings?: string[];
+        ip?: string;
+    }, organizationId: string): Promise<Awaited<ReturnType<typeof prisma.geofence.create>>> {
         try {
             logger.info(`[GeofenceService] Importando geocerca desde radar.com: ${radarData.description}`);
 

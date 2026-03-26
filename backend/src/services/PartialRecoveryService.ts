@@ -9,9 +9,19 @@ interface RecoveryStrategy {
     successRate: number; // porcentaje esperado de éxito
 }
 
+interface ParsedRow {
+    timestamp: Date;
+    type: string;
+    id?: string;
+    data?: string[];
+    numbers?: string[];
+    words?: string[];
+    raw?: string;
+}
+
 interface RecoveryResult {
     success: boolean;
-    recoveredData: any[];
+    recoveredData: ParsedRow[];
     recoveredLines: number;
     totalLines: number;
     recoveryRate: number;
@@ -233,7 +243,7 @@ export class PartialRecoveryService {
     private async headerRecoveryStrategy(filePath: string, analysis: FileAnalysis): Promise<RecoveryResult> {
         const content = await fs.readFile(filePath, 'utf-8');
         const lines = content.split('\n');
-        const recoveredData: any[] = [];
+        const recoveredData: ParsedRow[] = [];
         const errors: string[] = [];
         const warnings: string[] = [];
 
@@ -285,7 +295,7 @@ export class PartialRecoveryService {
     private async sectionBySectionStrategy(filePath: string, analysis: FileAnalysis): Promise<RecoveryResult> {
         const content = await fs.readFile(filePath, 'utf-8');
         const lines = content.split('\n');
-        const recoveredData: any[] = [];
+        const recoveredData: ParsedRow[] = [];
         const errors: string[] = [];
         const warnings: string[] = [];
 
@@ -340,7 +350,7 @@ export class PartialRecoveryService {
     private async patternMatchingStrategy(filePath: string, analysis: FileAnalysis): Promise<RecoveryResult> {
         const content = await fs.readFile(filePath, 'utf-8');
         const lines = content.split('\n');
-        const recoveredData: any[] = [];
+        const recoveredData: ParsedRow[] = [];
         const errors: string[] = [];
         const warnings: string[] = [];
 
@@ -392,7 +402,7 @@ export class PartialRecoveryService {
             try {
                 const content = await fs.readFile(filePath, { encoding: encoding as BufferEncoding }) as string;
                 const lines = content.split('\n');
-                const recoveredData: any[] = [];
+                const recoveredData: ParsedRow[] = [];
                 const errors: string[] = [];
                 const warnings: string[] = [];
 
@@ -447,7 +457,7 @@ export class PartialRecoveryService {
     private async lastResortStrategy(filePath: string, analysis: FileAnalysis): Promise<RecoveryResult> {
         const content = await fs.readFile(filePath, 'utf-8');
         const lines = content.split('\n');
-        const recoveredData: any[] = [];
+        const recoveredData: ParsedRow[] = [];
         const errors: string[] = [];
         const warnings: string[] = [];
 
@@ -579,7 +589,7 @@ export class PartialRecoveryService {
         };
     }
 
-    private calculateRecoveryRate(analysis: any, fileType: FileAnalysis['fileType']): number {
+    private calculateRecoveryRate(analysis: { recoverableSections: number[]; totalSections: number; level: FileAnalysis['corruptionLevel'] }, fileType: FileAnalysis['fileType']): number {
         const baseRate = analysis.recoverableSections.length / analysis.totalSections;
         const fileTypeMultiplier = this.getFileTypeRecoveryMultiplier(fileType);
         const corruptionMultiplier = this.getCorruptionLevelMultiplier(analysis.level);
@@ -622,7 +632,7 @@ export class PartialRecoveryService {
             upperLine.startsWith('#');
     }
 
-    private parseLine(line: string, fileType: FileAnalysis['fileType']): any | null {
+    private parseLine(line: string, fileType: FileAnalysis['fileType']): ParsedRow | null {
         // Implementación básica de parsing por tipo
         switch (fileType) {
             case 'CAN':
@@ -638,7 +648,7 @@ export class PartialRecoveryService {
         }
     }
 
-    private parseCANLine(line: string): any | null {
+    private parseCANLine(line: string): ParsedRow | null {
         const parts = line.split(/[;,\s]+/).filter(p => p.trim());
         if (parts.length >= 3) {
             return {
@@ -651,7 +661,7 @@ export class PartialRecoveryService {
         return null;
     }
 
-    private parseGPSLine(line: string): any | null {
+    private parseGPSLine(line: string): ParsedRow | null {
         if (line.includes(',') && (line.includes('lat') || line.includes('lon'))) {
             return {
                 timestamp: new Date(),
@@ -662,7 +672,7 @@ export class PartialRecoveryService {
         return null;
     }
 
-    private parseStabilityLine(line: string): any | null {
+    private parseStabilityLine(line: string): ParsedRow | null {
         if (line.includes(';') && (line.includes('ax') || line.includes('ay'))) {
             return {
                 timestamp: new Date(),
@@ -673,7 +683,7 @@ export class PartialRecoveryService {
         return null;
     }
 
-    private parseRotativoLine(line: string): any | null {
+    private parseRotativoLine(line: string): ParsedRow | null {
         if (line.includes(';') && line.includes('Estado')) {
             return {
                 timestamp: new Date(),
@@ -684,7 +694,7 @@ export class PartialRecoveryService {
         return null;
     }
 
-    private parseGenericLine(line: string): any | null {
+    private parseGenericLine(line: string): ParsedRow | null {
         if (line.length > 10 && line.includes(';')) {
             return {
                 timestamp: new Date(),
@@ -737,7 +747,7 @@ export class PartialRecoveryService {
         }
     }
 
-    private extractAnyValidData(line: string, fileType: FileAnalysis['fileType']): any | null {
+    private extractAnyValidData(line: string, fileType: FileAnalysis['fileType']): ParsedRow | null {
         // Extraer cualquier dato que parezca válido
         const numbers = line.match(/\d+\.?\d*/g);
         const words = line.match(/[a-zA-Z]+/g);

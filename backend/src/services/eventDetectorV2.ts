@@ -248,10 +248,20 @@ function calcularDuracionSostenida(
  * @param ventana Array de mediciones de la ventana temporal
  * @returns Tipo de evento y valores relevantes
  */
+type ValoresEvento = {
+    gy_max: number;
+    roll_max: number;
+    ay_g_max?: number;
+    ay_g_promedio?: number;
+    duracion_sostenida?: number;
+    ax_promedio: number;
+    angularVelocity: number;
+};
+
 function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
     tipo: TipoEventoV2;
     subtipo?: 'ESTATICO' | 'DINAMICO';
-    valores: any;
+    valores: ValoresEvento;
 } {
     // Extraer estadísticas de la ventana
     const gy_max = Math.max(...ventana.map(m => Math.abs(m.gy)));
@@ -319,7 +329,7 @@ function determinarTipoEvento(ventana: MedicionEstabilidad[]): {
  * 
  * ✅ MEJORADO: Incluye dirección de la maniobra basándose en ax
  */
-function generarDescripcion(tipo: TipoEventoV2, valores: any, si: number): string {
+function generarDescripcion(tipo: TipoEventoV2, valores: ValoresEvento, si: number): string {
     const siPorcentaje = (si * 100).toFixed(1);
     
     // ✅ NUEVO: Calcular dirección para incluir en narrativa
@@ -470,8 +480,8 @@ export async function detectarEventosSesionV2(sessionId: string): Promise<Evento
 
         return eventosConGPS;
 
-    } catch (error: any) {
-        logger.error(`❌ Error detectando eventos V2: ${error.message}`);
+    } catch (error: unknown) {
+        logger.error(`❌ Error detectando eventos V2: ${error instanceof Error ? error.message : String(error)}`);
         throw error;
     }
 }
@@ -648,12 +658,13 @@ export async function guardarEventosV2(eventos: EventoDetectadoV2[]): Promise<nu
                 }
             });
             guardados++;
-        } catch (error: any) {
-            if (error.code === 'P2002') {
+        } catch (error: unknown) {
+            const prismaError = error as { code?: string };
+            if (prismaError.code === 'P2002') {
                 // Evento duplicado (ya existe)
                 duplicados++;
             } else {
-                logger.error(`❌ Error guardando evento: ${error.message}`);
+                logger.error(`❌ Error guardando evento: ${error instanceof Error ? error.message : String(error)}`);
                 errores++;
             }
         }

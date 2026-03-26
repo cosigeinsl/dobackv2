@@ -14,7 +14,7 @@ export class StabilityController {
             const { vehicleId } = req.params;
             const { limit = 50, offset = 0 } = req.query;
             const orgId = req.orgId!;
-            const user = req.user as any;
+            const user = req.user;
 
             logger.info('Obteniendo sesiones de estabilidad', { vehicleId, orgId, userId: user?.id });
 
@@ -130,7 +130,7 @@ export class StabilityController {
             logger.info('Obteniendo sesiones de estabilidad', { vehicleId, orgId });
 
             // Construir filtros (relación en Prisma: StabilityMeasurement, PascalCase)
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: orgId,
                 StabilityMeasurement: {
                     some: {}
@@ -1100,7 +1100,7 @@ export class StabilityController {
 
             // Procesar eventos para el mapa de calor
             const heatmapPoints = events.map(event => {
-                const details = event.details as any || {};
+                const details = (event.details as { level?: string; street?: string; tipos?: string[]; valores?: Record<string, unknown>; can?: { vehicleSpeed?: number; rotativo?: boolean } }) || {};
 
                 return {
                     id: event.id,
@@ -1123,11 +1123,11 @@ export class StabilityController {
             // Calcular estadísticas
             const stats = {
                 totalEvents: heatmapPoints.length,
-                eventsByType: heatmapPoints.reduce((acc: any, point) => {
+                eventsByType: heatmapPoints.reduce((acc: Record<string, number>, point) => {
                     acc[point.eventType] = (acc[point.eventType] || 0) + 1;
                     return acc;
                 }, {}),
-                eventsByVehicle: heatmapPoints.reduce((acc: any, point) => {
+                eventsByVehicle: heatmapPoints.reduce((acc: Record<string, number>, point) => {
                     acc[point.vehicleName] = (acc[point.vehicleName] || 0) + 1;
                     return acc;
                 }, {}),
@@ -1220,7 +1220,7 @@ export class StabilityController {
 
             // Procesar eventos
             const heatmapPoints = events.map(event => {
-                const details = event.details as any || {};
+                const details = (event.details as { level?: string; street?: string; tipos?: string[]; valores?: Record<string, unknown>; can?: { vehicleSpeed?: number; rotativo?: boolean } }) || {};
                 return {
                     id: event.id,
                     lat: event.lat,
@@ -1243,11 +1243,11 @@ export class StabilityController {
                 highEvents: heatmapPoints.filter(p => p.severity === 'high').length,
                 mediumEvents: heatmapPoints.filter(p => p.severity === 'medium').length,
                 lowEvents: heatmapPoints.filter(p => p.severity === 'low').length,
-                eventsByType: heatmapPoints.reduce((acc: any, point) => {
+                eventsByType: heatmapPoints.reduce((acc: Record<string, number>, point) => {
                     acc[point.eventType] = (acc[point.eventType] || 0) + 1;
                     return acc;
                 }, {}),
-                eventsByVehicle: heatmapPoints.reduce((acc: any, point) => {
+                eventsByVehicle: heatmapPoints.reduce((acc: Record<string, number>, point) => {
                     acc[point.vehicleName] = (acc[point.vehicleName] || 0) + 1;
                     return acc;
                 }, {})

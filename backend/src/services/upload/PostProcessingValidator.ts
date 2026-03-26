@@ -163,9 +163,9 @@ export async function validateSession(sessionId: string): Promise<ValidationResu
             }
         };
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error(`Error validando sesión ${sessionId}:`, error);
-        errors.push(`Error interno: ${error.message}`);
+        errors.push(`Error interno: ${error instanceof Error ? error.message : String(error)}`);
 
         return {
             valid: false,
@@ -240,7 +240,7 @@ export async function createProcessingLog(
             valid: validation.valid
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error(`Error creando log de procesamiento para ${sessionId}:`, error);
         // No lanzar error, solo logear (no queremos que falle el procesamiento por esto)
     }
@@ -282,7 +282,7 @@ export async function rollbackSession(sessionId: string): Promise<void> {
 
         logger.info(`✅ Rollback completado para sesión ${sessionId}`);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error(`Error en rollback de sesión ${sessionId}:`, error);
         throw error;
     }

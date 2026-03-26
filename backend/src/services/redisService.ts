@@ -15,20 +15,37 @@ import { createLogger } from '../utils/logger';
 
 const logger = createLogger('RedisService');
 
+interface RedisClientLike {
+    connect(): Promise<void>;
+    quit(): Promise<void>;
+    get(key: string): Promise<string | null>;
+    setEx(key: string, ttl: number, value: string): Promise<unknown>;
+    del(key: string | string[]): Promise<unknown>;
+    keys(pattern: string): Promise<string[]>;
+    exists(key: string): Promise<number>;
+    ttl(key: string): Promise<number>;
+    info(): Promise<string>;
+    ping(): Promise<string>;
+    flushAll(): Promise<unknown>;
+    sendCommand(args: string[]): Promise<unknown>;
+    on(event: string, listener: (...args: unknown[]) => void): this;
+    dbSize(): Promise<number>;
+}
+
 // ✅ Importación condicional de Redis
-let redisModule: any = null;
-let RedisClientType: any = null;
-let createClient: any = null;
+let redisModule: unknown = null;
+let RedisClientType: unknown = null;
+let createClient: ((opts: Record<string, unknown>) => RedisClientLike) | null = null;
 
 try {
     const redis = require('redis');
     redisModule = redis;
-    createClient = redis.createClient;
+    createClient = redis.createClient as (opts: Record<string, unknown>) => RedisClientLike;
     RedisClientType = redis.RedisClientType;
     logger.debug('✅ Módulo redis cargado correctamente');
-} catch (error: any) {
+} catch (error: unknown) {
     logger.warn('⚠️ Módulo redis no disponible - Sistema funcionando sin caché', {
-        error: error.message
+        error: error instanceof Error ? error.message : String(error)
     });
     // El servicio funcionará en modo degradado (sin caché)
 }
@@ -41,7 +58,7 @@ interface CacheOptions {
  * Servicio de caché con Redis
  */
 class RedisService {
-    private client: any = null;
+    private client: RedisClientLike | null = null;
     private connected = false;
     private connectionPromise: Promise<void> | null = null;
 
@@ -116,10 +133,11 @@ class RedisService {
 
             // BullMQ requiere noeviction para no perder jobs; ajustar política en runtime si viene allkeys-lru
             try {
-                const reply = await (this.client as any).sendCommand(['CONFIG', 'GET', 'maxmemory-policy']);
-                const current = (Array.isArray(reply) ? reply[1] : reply)?.toString?.()?.toLowerCase() ?? '';
+                const reply = await this.client.sendCommand(['CONFIG', 'GET', 'maxmemory-policy']);
+                const replyVal = Array.isArray(reply) ? (reply as unknown[])[1] : reply;
+                const current = (replyVal as { toString?: () => string } | null)?.toString?.()?.toLowerCase() ?? '';
                 if (current && current !== 'noeviction') {
-                    await (this.client as any).sendCommand(['CONFIG', 'SET', 'maxmemory-policy', 'noeviction']);
+                    await this.client.sendCommand(['CONFIG', 'SET', 'maxmemory-policy', 'noeviction']);
                     logger.debug('Política de Redis ajustada a noeviction (requerido por BullMQ)');
                 }
             } catch (_) {

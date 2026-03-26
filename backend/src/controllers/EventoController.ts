@@ -81,7 +81,7 @@ export class EventoController {
             const eventType = mapEventType(tipo);
             const conditionType = mapConditionType(tipo);
 
-            const data: any = {
+            const data: Record<string, unknown> = {
                 name: nombre,
                 description: descripcion,
                 type: eventType,
@@ -93,7 +93,7 @@ export class EventoController {
 
             if (Array.isArray(condiciones) && condiciones.length > 0) {
                 data.EventCondition = {
-                    create: condiciones.map((cond: any) => ({
+                    create: condiciones.map((cond: { variable: string; operador?: string; valor?: unknown; valorMax?: unknown; unit?: string }) => ({
                         type: conditionType,
                         variable: cond.variable,
                         operator: mapOperator(cond.operador),
@@ -189,7 +189,7 @@ export class EventoController {
                 return;
             }
 
-            const updateData: any = {
+            const updateData: Record<string, unknown> = {
                 updatedAt: new Date()
             };
 
@@ -208,7 +208,7 @@ export class EventoController {
                     await tx.eventCondition.deleteMany({ where: { eventId: id } });
                     if (condiciones.length > 0) {
                         await tx.eventCondition.createMany({
-                            data: condiciones.map((cond: any) => ({
+                            data: condiciones.map((cond: { variable: string; operador?: string; valor?: unknown; valorMax?: unknown; unit?: string }) => ({
                                 eventId: id,
                                 type: mapConditionType(tipo),
                                 variable: cond.variable,
@@ -424,7 +424,7 @@ export class EventoController {
                 return;
             }
 
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: organizationId
             };
 

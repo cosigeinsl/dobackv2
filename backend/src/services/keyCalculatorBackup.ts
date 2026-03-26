@@ -186,7 +186,7 @@ export async function calcularTiemposPorClave(
         // Importar prisma dinámicamente
 
         // ✅ MANDAMIENTO M2: Usar segmentos persistidos en lugar de calcular en tiempo real
-        const segmentosWhere: any = { sessionId: { in: sessionIds } };
+        const segmentosWhere: Parameters<typeof prisma.operationalStateSegment.findMany>[0]['where'] & { startTime?: Record<string, Date> } = { sessionId: { in: sessionIds } };
         if (dateFrom && dateTo) {
             segmentosWhere.startTime = { gte: dateFrom, lte: dateTo };
         }
@@ -206,7 +206,7 @@ export async function calcularTiemposPorClave(
             clave0: 0, clave1: 0, clave2: 0, clave3: 0, clave4: 0, clave5: 0
         };
 
-        segmentos.forEach((segmento: any) => {
+        segmentos.forEach((segmento) => {
             const duracionSegundos = (segmento.endTime.getTime() - segmento.startTime.getTime()) / 1000;
             tiempos[`clave${segmento.clave}` as keyof typeof tiempos] += duracionSegundos;
         });
@@ -252,6 +252,12 @@ export async function calcularTiemposPorClave(
         };
     }
 }
+
+type CalcFnWithState = {
+    _estado?: null | 0 | 1 | 2 | 3 | 4 | 5;
+    _paradoSeg?: number;
+    _distPrev?: number | null;
+};
 
 // Función auxiliar para cálculo en tiempo real (fallback)
 async function calcularTiemposEnTiempoReal(
@@ -306,11 +312,11 @@ async function calcularTiemposEnTiempoReal(
 
         // cambio aquí: reiniciar estado interno por sesión para evitar fuga entre sesiones
         // @ts-ignore
-        (calcularTiemposEnTiempoReal as any)._estado = null;
+        (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._estado = null;
         // @ts-ignore
-        (calcularTiemposEnTiempoReal as any)._paradoSeg = 0;
+        (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._paradoSeg = 0;
         // @ts-ignore
-        (calcularTiemposEnTiempoReal as any)._distPrev = null;
+        (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._distPrev = null;
 
         // Crear mapa de estados de rotativo por timestamp
         const rotativoMap = new Map();
@@ -374,9 +380,9 @@ async function calcularTiemposEnTiempoReal(
                             enTaller
                         });
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
                     // Fallback a BD local si Radar falla
-                    logger.warn('Radar.com falló, usando BD local', { error: error.message });
+                    logger.warn('Radar.com falló, usando BD local', { error: error instanceof Error ? error.message : String(error) });
 
                     // ✅ MANDAMIENTO M8: Logging de fallback
                     // TODO: Implementar logging cuando se resuelva el problema de Prisma
@@ -424,20 +430,20 @@ async function calcularTiemposEnTiempoReal(
             // Inicializar contadores persistentes
             // Nota: Para evitar redefinir en cada iteración, usamos propiedades en el objeto function (trick seguro en TS/Node)
             // @ts-ignore
-            if (typeof (calcularTiemposEnTiempoReal as any)._estado === 'undefined') {
+            if (typeof (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._estado === 'undefined') {
                 // @ts-ignore
-                (calcularTiemposEnTiempoReal as any)._estado = null as null | 0 | 1 | 2 | 3 | 4 | 5;  // ✅ Incluir 4
+                (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._estado = null as null | 0 | 1 | 2 | 3 | 4 | 5;  // ✅ Incluir 4
                 // @ts-ignore
-                (calcularTiemposEnTiempoReal as any)._paradoSeg = 0 as number;
+                (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._paradoSeg = 0 as number;
                 // @ts-ignore
-                (calcularTiemposEnTiempoReal as any)._distPrev = null as number | null;
+                (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._distPrev = null as number | null;
             }
             // @ts-ignore
-            let estadoActual = (calcularTiemposEnTiempoReal as any)._estado as null | 0 | 1 | 2 | 3 | 4 | 5;  // ✅ Incluir 4
+            let estadoActual = (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._estado as null | 0 | 1 | 2 | 3 | 4 | 5;  // ✅ Incluir 4
             // @ts-ignore
-            let paradoSeg = (calcularTiemposEnTiempoReal as any)._paradoSeg as number;
+            let paradoSeg = (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._paradoSeg as number;
             // @ts-ignore
-            let distPrev = (calcularTiemposEnTiempoReal as any)._distPrev as number | null;
+            let distPrev = (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._distPrev as number | null;
 
             // Actualizar acumulador de parado
             if (!enParque && punto.speed <= CONFIG.VELOCIDAD_PARADO) {
@@ -489,11 +495,11 @@ async function calcularTiemposEnTiempoReal(
 
             // Persistir auxiliares
             // @ts-ignore
-            (calcularTiemposEnTiempoReal as any)._estado = estadoActual;
+            (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._estado = estadoActual;
             // @ts-ignore
-            (calcularTiemposEnTiempoReal as any)._paradoSeg = paradoSeg;
+            (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._paradoSeg = paradoSeg;
             // @ts-ignore
-            (calcularTiemposEnTiempoReal as any)._distPrev = distanciaActualParque;
+            (calcularTiemposEnTiempoReal as unknown as CalcFnWithState)._distPrev = distanciaActualParque;
         }
     }
 
@@ -593,7 +599,7 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
             inicio: Date;
             fin: Date;
             duracion: number;
-            metadata: any;
+            metadata: Record<string, unknown>;
         }> = [];
 
         let estadoActual: number | null = null;
@@ -709,7 +715,7 @@ export async function calcularYGuardarSegmentos(sessionId: string): Promise<numb
 
         return segmentos.length;
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error(`Error calculando segmentos para sesión ${sessionId}:`, error);
         return 0;
     }
