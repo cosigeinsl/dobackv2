@@ -51,6 +51,7 @@
     "export:manual-qa-samples": "ts-node --transpile-only src/scripts/export-manual-qa-samples.ts",
     "fix:unknown-confirmed-violations": "ts-node --transpile-only src/scripts/fix-unknown-confirmed-violations.ts",
     "regenerar:datos-sesiones": "ts-node --transpile-only src/scripts/regenerar-datos-sesiones.ts",
+    "check:db-activa": "ts-node --transpile-only src/scripts/check-db-activa.ts",
     "preflight:org": "ts-node --transpile-only src/scripts/preflight-org.ts",
     "postcheck:org": "ts-node --transpile-only src/scripts/postcheck-org.ts",
     "regenerar:all": "ts-node --transpile-only src/scripts/run-regeneration.ts",
