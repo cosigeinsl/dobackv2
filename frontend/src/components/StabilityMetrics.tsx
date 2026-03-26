@@ -1,4 +1,4 @@
-import { Card, Col, Row, Statistic } from 'antd';
+import { Box, Card, CardContent, Grid, Typography } from '@mui/material';
 import React from 'react';
 import { StabilityMetrics as StabilityMetricsType } from '../types/stability';
 import { getMetricColor } from '../utils/colors';
@@ -8,47 +8,55 @@ interface StabilityMetricsProps {
 
 export const StabilityMetrics: React.FC<StabilityMetricsProps> = ({ metrics }) => {
     return (
-        <Row gutter={[16, 16]} className="mb-6">
-            <Col span={6}>
+        <Grid container spacing={2} className="mb-6">
+            <Grid item xs={3}>
                 <Card>
-                    <Statistic
-                        title="LTR"
-                        value={metrics.lateralAcceleration?.avg || 0}
-                        precision={3}
-                        valueStyle={{ color: getMetricColor('ltr', metrics.lateralAcceleration?.avg || 0) }}
-                    />
+                    <CardContent>
+                        <Box>
+                            <Typography variant="caption">LTR</Typography>
+                            <Typography variant="h6" style={{ color: getMetricColor('ltr', metrics.lateralAcceleration?.avg || 0) }}>
+                                {(metrics.lateralAcceleration?.avg || 0).toFixed(3)}
+                            </Typography>
+                        </Box>
+                    </CardContent>
                 </Card>
-            </Col>
-            <Col span={6}>
+            </Grid>
+            <Grid item xs={3}>
                 <Card>
-                    <Statistic
-                        title="SSF"
-                        value={metrics.longitudinalAcceleration?.avg || 0}
-                        precision={3}
-                        valueStyle={{ color: getMetricColor('ssf', metrics.longitudinalAcceleration?.avg || 0) }}
-                    />
+                    <CardContent>
+                        <Box>
+                            <Typography variant="caption">SSF</Typography>
+                            <Typography variant="h6" style={{ color: getMetricColor('ssf', metrics.longitudinalAcceleration?.avg || 0) }}>
+                                {(metrics.longitudinalAcceleration?.avg || 0).toFixed(3)}
+                            </Typography>
+                        </Box>
+                    </CardContent>
                 </Card>
-            </Col>
-            <Col span={6}>
+            </Grid>
+            <Grid item xs={3}>
                 <Card>
-                    <Statistic
-                        title="DRS"
-                        value={metrics.verticalAcceleration?.avg || 0}
-                        precision={3}
-                        valueStyle={{ color: getMetricColor('drs', metrics.verticalAcceleration?.avg || 0) }}
-                    />
+                    <CardContent>
+                        <Box>
+                            <Typography variant="caption">DRS</Typography>
+                            <Typography variant="h6" style={{ color: getMetricColor('drs', metrics.verticalAcceleration?.avg || 0) }}>
+                                {(metrics.verticalAcceleration?.avg || 0).toFixed(3)}
+                            </Typography>
+                        </Box>
+                    </CardContent>
                 </Card>
-            </Col>
-            <Col span={6}>
+            </Grid>
+            <Grid item xs={3}>
                 <Card>
-                    <Statistic
-                        title="RSC"
-                        value={metrics.stabilityIndex || 0}
-                        precision={3}
-                        valueStyle={{ color: getMetricColor('rsc', metrics.stabilityIndex || 0) }}
-                    />
+                    <CardContent>
+                        <Box>
+                            <Typography variant="caption">RSC</Typography>
+                            <Typography variant="h6" style={{ color: getMetricColor('rsc', metrics.stabilityIndex || 0) }}>
+                                {(metrics.stabilityIndex || 0).toFixed(3)}
+                            </Typography>
+                        </Box>
+                    </CardContent>
                 </Card>
-            </Col>
-        </Row>
+            </Grid>
+        </Grid>
     );
 }; 

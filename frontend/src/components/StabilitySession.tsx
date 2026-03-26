@@ -1,8 +1,9 @@
-import { DownloadOutlined } from '@ant-design/icons';
-import { Button, Card, Col, Row, Spin, Statistic, Tag } from 'antd';
+import DownloadIcon from '@mui/icons-material/Download';
+import { Box, Button, Card, CardContent, Chip, CircularProgress, Grid, Typography } from '@mui/material';
 import axios from 'axios';
 import React, { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { STABILITY_ENDPOINTS } from '../config/api';
 import { Brush, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { useAuth } from '../contexts/AuthContext';
 import { useStabilityExport } from '../hooks/useStabilityExport';
@@ -46,7 +47,7 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
     if (isLoading) {
         return (
             <div className="flex justify-center items-center h-64">
-                <Spin size="large" />
+                <CircularProgress size={48} />
             </div>
         );
     }
@@ -54,8 +55,11 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
     if (error || !sessionData) {
         return (
             <Card className="max-w-4xl mx-auto">
-                <div className="text-center text-red-500">
-                    {t('error_al_cargar_los_datos_de_la_sesion')}</div>
+                <CardContent>
+                    <div className="text-center text-red-500">
+                        {t('error_al_cargar_los_datos_de_la_sesion')}
+                    </div>
+                </CardContent>
             </Card>
         );
     }
@@ -105,7 +109,7 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
         setRegenLoading(true);
         setRegenFeedback(null);
         try {
-            const res = await axios.post(`/api/stability/session/${sessionId}/regenerate-events`);
+            const res = await axios.post(STABILITY_ENDPOINTS.REGENERATE_EVENTS(sessionId));
             setRegenFeedback(`Eventos regenerados: ${res.data.eventsCount}`);
         } catch (err: unknown) {
             // Axios errors tienen .response?.data?.error; usamos acceso seguro con unknown
@@ -122,18 +126,20 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
                 <h1 className="text-2xl font-bold">{t('sesion_de_estabilidad_1')}</h1>
                 <div className="flex gap-2">
                     <Button
-                        type="primary"
-                        icon={<DownloadOutlined />}
+                        variant="contained"
+                        startIcon={isExporting ? <CircularProgress size={16} color="inherit" /> : <DownloadIcon />}
                         onClick={handleExport}
-                        loading={isExporting}
+                        disabled={isExporting}
                     >
-                        {t('exportar_informe_1')}</Button>
+                        {t('exportar_informe_1')}
+                    </Button>
                     {isAdmin() && (
                         <Button
-                            type="default"
-                            danger
-                            loading={regenLoading}
+                            variant="outlined"
+                            color="error"
+                            disabled={regenLoading}
                             onClick={handleRegenerarEventos}
+                            startIcon={regenLoading ? <CircularProgress size={16} color="inherit" /> : undefined}
                         >
                             {regenLoading ? 'Regenerando...' : 'Regenerar eventos'}
                         </Button>
@@ -144,52 +150,62 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
                 <div className="mb-2 text-center text-blue-600">{regenFeedback}</div>
             )}
 
-            <Row gutter={[8, 8]} className="mb-4">
-                <Col span={6}>
-                    <Card size="small">
-                        <Statistic
-                            title="LTR"
-                            value={measurements[measurements.length - 1]?.ltr || 0}
-                            precision={3}
-                            valueStyle={{ color: getMetricColor('ltr', measurements[measurements.length - 1]?.ltr || 0) }}
-                        />
+            <Grid container spacing={1} className="mb-4">
+                <Grid item xs={3}>
+                    <Card>
+                        <CardContent>
+                            <Box>
+                                <Typography variant="caption">LTR</Typography>
+                                <Typography variant="h6" style={{ color: getMetricColor('ltr', measurements[measurements.length - 1]?.ltr || 0) }}>
+                                    {(measurements[measurements.length - 1]?.ltr || 0).toFixed(3)}
+                                </Typography>
+                            </Box>
+                        </CardContent>
                     </Card>
-                </Col>
-                <Col span={6}>
-                    <Card size="small">
-                        <Statistic
-                            title="SSF"
-                            value={measurements[measurements.length - 1]?.ssf || 0}
-                            precision={3}
-                            valueStyle={{ color: getMetricColor('ssf', measurements[measurements.length - 1]?.ssf || 0) }}
-                        />
+                </Grid>
+                <Grid item xs={3}>
+                    <Card>
+                        <CardContent>
+                            <Box>
+                                <Typography variant="caption">SSF</Typography>
+                                <Typography variant="h6" style={{ color: getMetricColor('ssf', measurements[measurements.length - 1]?.ssf || 0) }}>
+                                    {(measurements[measurements.length - 1]?.ssf || 0).toFixed(3)}
+                                </Typography>
+                            </Box>
+                        </CardContent>
                     </Card>
-                </Col>
-                <Col span={6}>
-                    <Card size="small">
-                        <Statistic
-                            title="DRS"
-                            value={measurements[measurements.length - 1]?.drs || 0}
-                            precision={3}
-                            valueStyle={{ color: getMetricColor('drs', measurements[measurements.length - 1]?.drs || 0) }}
-                        />
+                </Grid>
+                <Grid item xs={3}>
+                    <Card>
+                        <CardContent>
+                            <Box>
+                                <Typography variant="caption">DRS</Typography>
+                                <Typography variant="h6" style={{ color: getMetricColor('drs', measurements[measurements.length - 1]?.drs || 0) }}>
+                                    {(measurements[measurements.length - 1]?.drs || 0).toFixed(3)}
+                                </Typography>
+                            </Box>
+                        </CardContent>
                     </Card>
-                </Col>
-                <Col span={6}>
-                    <Card size="small">
-                        <Statistic
-                            title="RSC"
-                            value={measurements[measurements.length - 1]?.si || 0}
-                            precision={3}
-                            valueStyle={{ color: getMetricColor('rsc', measurements[measurements.length - 1]?.si || 0) }}
-                        />
+                </Grid>
+                <Grid item xs={3}>
+                    <Card>
+                        <CardContent>
+                            <Box>
+                                <Typography variant="caption">RSC</Typography>
+                                <Typography variant="h6" style={{ color: getMetricColor('rsc', measurements[measurements.length - 1]?.si || 0) }}>
+                                    {(measurements[measurements.length - 1]?.si || 0).toFixed(3)}
+                                </Typography>
+                            </Box>
+                        </CardContent>
                     </Card>
-                </Col>
-            </Row>
+                </Grid>
+            </Grid>
 
-            <Row gutter={[8, 8]}>
-                <Col span={16}>
-                    <Card title="Métricas de Estabilidad" size="small" className="mb-4">
+            <Grid container spacing={1}>
+                <Grid item xs={8}>
+                    <Card className="mb-4">
+                        <CardContent>
+                        <Typography variant="subtitle1" gutterBottom>Métricas de Estabilidad</Typography>
                         <div style={{ width: '100%', height: 300 }}>
                             <ResponsiveContainer>
                                 <LineChart
@@ -258,17 +274,18 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
                                 </LineChart>
                             </ResponsiveContainer>
                         </div>
+                        </CardContent>
                     </Card>
-                </Col>
-                <Col span={8}>
-                    <Card title="Eventos" size="small" className="h-full">
+                </Grid>
+                <Grid item xs={4}>
+                    <Card className="h-full">
+                        <CardContent>
+                        <Typography variant="subtitle1" gutterBottom>Eventos</Typography>
                         <div className="grid grid-cols-1 gap-2 max-h-[300px] overflow-y-auto">
                             {events.map((event: StabilityEvent, index: number) => (
                                 <div key={(event as { id?: string }).id ?? `event-${event.timestamp}-${index}`} className="bg-gray-50 rounded p-2 hover:bg-gray-100 transition-colors">
                                     <div className="flex justify-between items-start mb-1">
-                                        <Tag color={getStatusColor(event)}>
-                                            {getStatusText(event)}
-                                        </Tag>
+                                        <Chip label={getStatusText(event)} size="small" style={{ backgroundColor: getStatusColor(event), color: '#fff' }} />
                                         <span className="text-gray-500 text-xs">
                                             {formatDate(new Date(event.timestamp).toISOString())}
                                         </span>
@@ -282,9 +299,10 @@ export const StabilitySession: React.FC<StabilitySessionProps> = ({ events }) =>
                                 </div>
                             ))}
                         </div>
+                        </CardContent>
                     </Card>
-                </Col>
-            </Row>
+                </Grid>
+            </Grid>
         </div>
     );
 }; 

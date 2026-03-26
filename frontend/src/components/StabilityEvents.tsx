@@ -1,4 +1,4 @@
-import { Card, Tag } from 'antd';
+import { Card, CardContent, Chip } from '@mui/material';
 import React from 'react';
 import { StabilityEvent } from '../types/stability';
 import { formatDate } from '../utils/format';
@@ -22,14 +22,13 @@ export const StabilityEvents: React.FC<StabilityEventsProps> = ({ events }) => {
     };
 
     return (
-        <Card title="Eventos" className="h-full">
+        <Card className="h-full">
+            <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3">
                 {events.map((event, index) => (
                     <div key={(event as { id?: string }).id ?? `event-${event.timestamp}-${index}`} className="bg-gray-50 rounded-lg p-3 hover:bg-gray-100 transition-colors">
                         <div className="flex justify-between items-start mb-2">
-                            <Tag color={getStatusColor(event)}>
-                                {getStatusText(event)}
-                            </Tag>
+                            <Chip label={getStatusText(event)} size="small" style={{ backgroundColor: getStatusColor(event), color: '#fff' }} />
                             <span className="text-gray-500 text-xs">
                                 {formatDate(new Date(event.timestamp).toISOString())}
                             </span>
@@ -43,6 +42,7 @@ export const StabilityEvents: React.FC<StabilityEventsProps> = ({ events }) => {
                     </div>
                 ))}
             </div>
+            </CardContent>
         </Card>
     );
 }; 

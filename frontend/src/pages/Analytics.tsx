@@ -1,4 +1,4 @@
-import { Card, Col, Row } from 'antd';
+import { Card, CardContent, CircularProgress, Grid } from '@mui/material';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   CartesianGrid,
@@ -11,6 +11,7 @@ import {
   YAxis,
 } from 'recharts';
 import { t } from '../i18n';
+import { ANALYTICS_ENDPOINTS } from '../config/api';
 import { apiService } from '../services/api';
 
 interface TrendsData {
@@ -31,7 +32,7 @@ const Analytics: React.FC = () => {
     setLoading(true);
     setError(null);
     apiService
-      .get<{ success: boolean; data: TrendsData }>('/api/analytics/trends')
+      .get<{ success: boolean; data: TrendsData }>(ANALYTICS_ENDPOINTS.TRENDS)
       .then((res) => {
         const body = res as { data?: TrendsData };
         const result = body?.data;
@@ -78,65 +79,91 @@ const Analytics: React.FC = () => {
 
       {error && <div className="mb-4 p-3 bg-red-50 text-red-700 rounded">{error}</div>}
 
-      <Row gutter={[16, 16]}>
-        <Col span={24}>
-          <Card title="Métricas de Estabilidad" loading={loading}>
-            {!loading && data.length > 0 && (
-              <ResponsiveContainer width="100%" height={400}>
-                <LineChart data={chartData} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
-                  <CartesianGrid strokeDasharray="3 3" />
-                  <XAxis dataKey="date" name="Fecha" />
-                  <YAxis name="Valor" />
-                  <Tooltip />
-                  <Legend />
-                  {typeKeys.map((type, i) => (
-                    <Line
-                      key={type}
-                      type="monotone"
-                      dataKey={type}
-                      stroke={CHART_COLORS[i % CHART_COLORS.length]}
-                      dot={false}
-                      connectNulls
-                    />
-                  ))}
-                </LineChart>
-              </ResponsiveContainer>
-            )}
-            {!loading && data.length === 0 && !error && (
-              <p className="text-gray-500 text-center py-8">
-                {t('sin_datos_periodo', 'Sin datos para el periodo seleccionado')}
-              </p>
-            )}
+      <Grid container spacing={2}>
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              {loading ? (
+                <div className="flex justify-center py-8"><CircularProgress /></div>
+              ) : (
+                <>
+                  {data.length > 0 && (
+                    <ResponsiveContainer width="100%" height={400}>
+                      <LineChart data={chartData} margin={{ top: 8, right: 16, left: 8, bottom: 8 }}>
+                        <CartesianGrid strokeDasharray="3 3" />
+                        <XAxis dataKey="date" name="Fecha" />
+                        <YAxis name="Valor" />
+                        <Tooltip />
+                        <Legend />
+                        {typeKeys.map((type, i) => (
+                          <Line
+                            key={type}
+                            type="monotone"
+                            dataKey={type}
+                            stroke={CHART_COLORS[i % CHART_COLORS.length]}
+                            dot={false}
+                            connectNulls
+                          />
+                        ))}
+                      </LineChart>
+                    </ResponsiveContainer>
+                  )}
+                  {data.length === 0 && !error && (
+                    <p className="text-gray-500 text-center py-8">
+                      {t('sin_datos_periodo', 'Sin datos para el periodo seleccionado')}
+                    </p>
+                  )}
+                </>
+              )}
+            </CardContent>
           </Card>
-        </Col>
-      </Row>
+        </Grid>
+      </Grid>
 
-      <Row gutter={[16, 16]} className="mt-6">
-        <Col xs={24} md={8}>
-          <Card title="Load Transfer Ratio (LTR)" loading={loading}>
-            <div className="text-center">
-              <h3 className="text-3xl font-bold text-blue-600">{summary.ltr.toFixed(2)}</h3>
-              <p className="text-gray-500">{t('promedio_ultimos_7_dias')}</p>
-            </div>
+      <Grid container spacing={2} className="mt-6">
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent>
+              {loading ? (
+                <div className="flex justify-center py-4"><CircularProgress /></div>
+              ) : (
+                <div className="text-center">
+                  <h3 className="text-3xl font-bold text-blue-600">{summary.ltr.toFixed(2)}</h3>
+                  <p className="text-gray-500">{t('promedio_ultimos_7_dias')}</p>
+                </div>
+              )}
+            </CardContent>
           </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card title="Static Stability Factor (SSF)" loading={loading}>
-            <div className="text-center">
-              <h3 className="text-3xl font-bold text-green-600">{summary.ssf.toFixed(2)}</h3>
-              <p className="text-gray-500">{t('promedio_ultimos_7_dias_1')}</p>
-            </div>
+        </Grid>
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent>
+              {loading ? (
+                <div className="flex justify-center py-4"><CircularProgress /></div>
+              ) : (
+                <div className="text-center">
+                  <h3 className="text-3xl font-bold text-green-600">{summary.ssf.toFixed(2)}</h3>
+                  <p className="text-gray-500">{t('promedio_ultimos_7_dias_1')}</p>
+                </div>
+              )}
+            </CardContent>
           </Card>
-        </Col>
-        <Col xs={24} md={8}>
-          <Card title="Dynamic Rollover Stability (DRS)" loading={loading}>
-            <div className="text-center">
-              <h3 className="text-3xl font-bold text-purple-600">{summary.drs.toFixed(2)}</h3>
-              <p className="text-gray-500">{t('promedio_ultimos_7_dias_2')}</p>
-            </div>
+        </Grid>
+        <Grid item xs={12} md={4}>
+          <Card>
+            <CardContent>
+              {loading ? (
+                <div className="flex justify-center py-4"><CircularProgress /></div>
+              ) : (
+                <div className="text-center">
+                  <h3 className="text-3xl font-bold text-purple-600">{summary.drs.toFixed(2)}</h3>
+                  <p className="text-gray-500">{t('promedio_ultimos_7_dias_2')}</p>
+                </div>
+              )}
+            </CardContent>
           </Card>
-        </Col>
-      </Row>
+        </Grid>
+      </Grid>
     </div>
   );
 };

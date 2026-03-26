@@ -1,5 +1,5 @@
-import { DownloadOutlined } from '@ant-design/icons';
-import { Button } from 'antd';
+import DownloadIcon from '@mui/icons-material/Download';
+import { Button, CircularProgress } from '@mui/material';
 import React from 'react';
 import { useStabilityExport } from '../hooks/useStabilityExport';
 import { t } from "../i18n";
@@ -40,11 +40,12 @@ export const StabilityExport: React.FC<StabilityExportProps> = ({ sessionId, fil
 
     return (
         <Button
-            type="primary"
-            icon={<DownloadOutlined />}
+            variant="contained"
+            startIcon={isPending ? <CircularProgress size={16} color="inherit" /> : <DownloadIcon />}
             onClick={handleExport}
-            loading={isPending}
+            disabled={isPending}
         >
-            {t('exportar_informe')}</Button>
+            {t('exportar_informe')}
+        </Button>
     );
 }; 
