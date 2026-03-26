@@ -1,8 +1,9 @@
-import { Layout } from 'antd';
+import { Box } from '@mui/material';
 import React, { useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
-const { Sider } = Layout;
+const SIDER_WIDTH = 200;
+const SIDER_COLLAPSED_WIDTH = 80;
 
 const Sidebar: React.FC = () => {
   const [collapsed, setCollapsed] = useState(false);
@@ -14,22 +15,25 @@ const Sidebar: React.FC = () => {
   // --- Fin de eliminación ---
 
   return (
-    <Sider
-      collapsible
-      collapsed={collapsed}
-      onCollapse={value => setCollapsed(value)}
-      style={{
+    <Box
+      component="aside"
+      sx={{
+        width: collapsed ? SIDER_COLLAPSED_WIDTH : SIDER_WIDTH,
         overflow: 'auto',
         height: '100vh',
         position: 'fixed',
         left: 0,
         top: 0,
-        bottom: 0
+        bottom: 0,
+        backgroundColor: '#001529',
+        transition: 'width 0.2s',
+        cursor: 'pointer',
       }}
+      onClick={() => setCollapsed(v => !v)}
     >
       <div style={{ height: 32, margin: 16, background: 'rgba(255, 255, 255, 0.2)' }} />
       {/* The Menu component and its items are removed as per the edit hint. */}
-    </Sider>
+    </Box>
   );
 };
 

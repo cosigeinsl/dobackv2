@@ -1,4 +1,4 @@
-import { Card, Tag } from 'antd';
+import { Card, CardContent, Chip } from '@mui/material';
 import React from 'react';
 import { TelemetryEvent } from '../types/telemetry';
 import { getSeverityColor } from '../utils/colors';
@@ -14,12 +14,11 @@ export const TelemetryEvents: React.FC<TelemetryEventsProps> = ({ events }) => {
         <div className="space-y-4">
             {events.map((event) => (
                 <Card key={event.id} className="shadow-sm">
+                    <CardContent>
                     <div className="flex justify-between items-start">
                         <div>
                             <div className="flex items-center space-x-2">
-                                <Tag color={getSeverityColor(event.severity)}>
-                                    {event.severity.toUpperCase()}
-                                </Tag>
+                                <Chip label={event.severity.toUpperCase()} size="small" style={{ backgroundColor: getSeverityColor(event.severity), color: '#fff' }} />
                                 <span className="font-medium">{event.type}</span>
                             </div>
                             <p className="mt-2 text-gray-600">{event.message ?? event.description ?? '-'}</p>
@@ -50,6 +49,7 @@ export const TelemetryEvents: React.FC<TelemetryEventsProps> = ({ events }) => {
                             </div>
                         </div>
                     </div>
+                    </CardContent>
                 </Card>
             ))}
         </div>
