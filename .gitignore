@@ -152,7 +152,6 @@ package-lock.json
 yarn.lock
 pnpm-lock.yaml
 *.sql
-!backend/prisma/migrations/**/*.sql
 !prisma/migrations/**/*.sql
 !database/migrations/**/*.sql
 backend/config.env 
@@ -197,3 +196,21 @@ testsprite_tests/tmp/
 
 # Agent Teams Lite (skill registry, state, artifacts)
 .atl/
+
+# Archivos de credenciales y notas locales generadas por agentes
+CREDENCIALES-SISTEMA.txt
+COMO-INICIAR-EL-SISTEMA.txt
+INICIO-MANUAL-PASO-A-PASO.txt
+ESTADO-ACTUAL-SISTEMA.txt
+RESUMEN-FINAL-IMPLEMENTACION.txt
+SISTEMA-FUNCIONANDO.txt
+_IMPLEMENTACION_COMPLETA_LEE_ESTO.txt
+_IMPLEMENTACION_COMPLETA_RESUMEN_EJECUTIVO.txt
+_LEE_ESTO_AHORA.txt
+_RESUMEN_COMPLETO_TODO_IMPLEMENTADO.txt
+_RESUMEN_FINAL_VERIFICACION.txt
+_SISTEMA_INICIADO_EXITOSAMENTE.txt
+_SISTEMA_VERIFICACION_COMPLETO.txt
+_TODO_ESTA_LISTO_SOLO_FALTA_INICIAR.md
+CWINDOWSsystem32cmd.exe .txt
+*.pdf

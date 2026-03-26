@@ -26,7 +26,7 @@ export interface ServiceStats {
     filesProcessed: number;
     errors: number;
     lastActivity: Date | null;
-    processorStats: any;
+    processorStats: unknown;
 }
 
 export class AutomaticDataUploadService extends EventEmitter {
@@ -130,7 +130,7 @@ export class AutomaticDataUploadService extends EventEmitter {
     /**
      * Maneja sesiones procesadas exitosamente
      */
-    private handleSessionProcessed(group: any, result: any): void {
+    private handleSessionProcessed(group: { vehicleId: string; date: string }, result: { sessionId: string; filesProcessed: number; dataInserted: number; kpisCalculated: number }): void {
         this.sessionsProcessed++;
         this.filesProcessed += result.filesProcessed;
         this.lastActivity = new Date();
@@ -152,7 +152,7 @@ export class AutomaticDataUploadService extends EventEmitter {
     /**
      * Maneja errores de procesamiento
      */
-    private handleSessionError(group: any, error: any): void {
+    private handleSessionError(group: { vehicleId: string; date: string }, error: unknown): void {
         this.errors++;
         this.lastActivity = new Date();
 
@@ -256,7 +256,7 @@ export class AutomaticDataUploadService extends EventEmitter {
     /**
      * Obtiene archivos pendientes
      */
-    public getPendingFiles(): any[] {
+    public getPendingFiles(): unknown[] {
         if (!this.isRunning) {
             return [];
         }
@@ -268,7 +268,7 @@ export class AutomaticDataUploadService extends EventEmitter {
     /**
      * Obtiene archivos con errores
      */
-    public getErrorFiles(): any[] {
+    public getErrorFiles(): unknown[] {
         if (!this.isRunning) {
             return [];
         }

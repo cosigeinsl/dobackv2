@@ -36,7 +36,7 @@ interface GeocodeResult {
 /**
  * Construir dirección legible desde respuesta de Nominatim
  */
-function buildAddress(addressData: any): string {
+function buildAddress(addressData: { road?: string; house_number?: string; street?: string; highway?: string; city?: string; town?: string; village?: string; municipality?: string; state?: string }): string {
     const parts: string[] = [];
 
     // Calle + número
@@ -69,7 +69,7 @@ function buildAddress(addressData: any): string {
 /**
  * Evaluar calidad del geocoding
  */
-function assessQuality(addressData: any): 'high' | 'medium' | 'low' {
+function assessQuality(addressData: { road?: string; house_number?: string; street?: string; highway?: string }): 'high' | 'medium' | 'low' {
     if (addressData.road && addressData.house_number) {
         return 'high'; // Calle + número
     }

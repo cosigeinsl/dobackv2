@@ -27,8 +27,8 @@ export class ForeignKeyValidator {
 
             logger.info(`✅ Usuario validado: ${user.email}`);
             return true;
-        } catch (error: any) {
-            logger.error(`Error validando usuario: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error validando usuario: ${error instanceof Error ? error.message : String(error)}`);
             return false;
         }
     }
@@ -49,8 +49,8 @@ export class ForeignKeyValidator {
 
             logger.info(`✅ Organización validada: ${org.name}`);
             return true;
-        } catch (error: any) {
-            logger.error(`Error validando organización: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error validando organización: ${error instanceof Error ? error.message : String(error)}`);
             return false;
         }
     }
@@ -71,8 +71,8 @@ export class ForeignKeyValidator {
 
             logger.info(`✅ Vehículo validado: ${vehicle.identifier}`);
             return true;
-        } catch (error: any) {
-            logger.error(`Error validando vehículo: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error validando vehículo: ${error instanceof Error ? error.message : String(error)}`);
             return false;
         }
     }
@@ -178,8 +178,9 @@ export class ForeignKeyValidator {
 
             logger.info(`✅ Vehículo creado automáticamente: ${normalizedIdentifier} (${vehicle.id})`);
             return vehicle.id;
-        } catch (error: any) {
-            if (error?.code === 'P2002' && error?.meta?.target?.includes?.('identifier')) {
+        } catch (error: unknown) {
+            const prismaError = error as { code?: string; meta?: { target?: string[] } };
+            if (prismaError?.code === 'P2002' && prismaError?.meta?.target?.includes?.('identifier')) {
                 // Identifier ya existe (otra org): buscar en esta org o crear con identifier con prefijo de org
                 const existing = await prisma.vehicle.findFirst({
                     where: {

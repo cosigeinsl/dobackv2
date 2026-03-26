@@ -444,7 +444,7 @@ export class GeofenceRuleController {
     /**
      * Valida una condición individual
      */
-    private validateCondition(condition: any, index: number): string[] {
+    private validateCondition(condition: { type?: string; operator?: string; field?: string; value?: unknown; secondaryValue?: unknown }, index: number): string[] {
         const errors: string[] = [];
 
         if (!condition.type) {
@@ -479,7 +479,7 @@ export class GeofenceRuleController {
     /**
      * Valida una acción individual
      */
-    private validateAction(action: any, index: number): string[] {
+    private validateAction(action: { type?: string; target?: string; message?: string }, index: number): string[] {
         const errors: string[] = [];
 
         if (!action.type) {

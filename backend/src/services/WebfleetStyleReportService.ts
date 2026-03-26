@@ -6,6 +6,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { getStabilityEvents } from './StabilityEventService';
 import { haversineDistance as geoHaversineDistance } from '../utils/geo';
+import type { Vehicle } from '@prisma/client';
 
 
 
@@ -21,10 +22,24 @@ interface WebfleetReportConfig {
     fuelReferenceBase: number;
 }
 
+interface StabilityEventRecord {
+    level?: string;
+    lat?: number;
+    lon?: number;
+    address?: string;
+    timestamp?: string | Date;
+    created_at?: string | Date;
+    datetime?: string | Date;
+    tipos?: string[];
+    valores?: Record<string, unknown>;
+    perc?: number;
+    can?: Record<string, unknown>;
+}
+
 interface SessionData {
     id: string;
     vehicleId: string;
-    vehicle: any;
+    vehicle: Vehicle;
     startTime: Date;
     endTime: Date | null;
     sessionNumber: number;
@@ -36,7 +51,7 @@ interface SessionData {
     avgSpeed: number; // km/h
     estimatedFuelConsumption: number; // litros
     fuelConsumptionPer100km: number; // l/100km
-    criticalEvents: any[];
+    criticalEvents: StabilityEventRecord[];
     eventsSummary: {
         total: number;
         critical: number;
@@ -48,7 +63,7 @@ interface SessionData {
 
 interface VehicleSummary {
     vehicleId: string;
-    vehicle: any;
+    vehicle: Vehicle;
     totalSessions: number;
     totalDistance: number;
     totalDuration: number;
@@ -281,7 +296,7 @@ export class WebfleetStyleReportService {
      * Procesa una sesión real con datos corregidos
      */
     private async processRealSessionData(
-        session: any,
+        session: { id: string; vehicleId: string; vehicle: Vehicle; startTime: Date; endTime: Date | null; sessionNumber: number },
         config: WebfleetReportConfig
     ): Promise<SessionData> {
         // Obtener datos GPS FILTRADOS (eliminar coordenadas erróneas)
@@ -291,7 +306,7 @@ export class WebfleetStyleReportService {
         });
 
         // FILTRAR GPS erróneos (coordenadas válidas para Madrid/España)
-        const validGpsPoints = gpsPoints.filter((point: any) => {
+        const validGpsPoints = gpsPoints.filter((point) => {
             return (
                 point.latitude >= 35 &&
                 point.latitude <= 45 && // España continental
@@ -323,8 +338,8 @@ export class WebfleetStyleReportService {
 
         // Calcular velocidades REALES desde datos GPS válidos
         const speeds = validGpsPoints
-            .map((p: any) => p.speed || 0)
-            .filter((s: number) => s > 0 && s < 200);
+            .map((p) => (p.speed as number) || 0)
+            .filter((s) => s > 0 && s < 200);
         const maxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
         const avgSpeed =
             speeds.length > 0
@@ -342,7 +357,7 @@ export class WebfleetStyleReportService {
             distance > 0 ? (estimatedFuelConsumption / distance) * 100 : 0;
 
         // Obtener eventos REALES con clasificación correcta
-        let criticalEvents: any[] = [];
+        let criticalEvents: StabilityEventRecord[] = [];
         let eventsSummary = { total: 0, critical: 0, danger: 0, moderate: 0, pointOfInterest: 0 };
 
         if (config.includeCriticalEvents) {
@@ -402,7 +417,7 @@ export class WebfleetStyleReportService {
     /**
      * Crea datos mínimos cuando no hay GPS válidos
      */
-    private createMinimalSessionData(session: any): SessionData {
+    private createMinimalSessionData(session: { id: string; vehicleId: string; vehicle: Vehicle; startTime: Date; endTime: Date | null; sessionNumber: number }): SessionData {
         return {
             id: session.id,
             vehicleId: session.vehicleId,
@@ -430,7 +445,7 @@ export class WebfleetStyleReportService {
     /**
      * Calcula distancia filtrando saltos grandes irreales
      */
-    private calculateFilteredDistance(gpsPoints: any[]): number {
+    private calculateFilteredDistance(gpsPoints: Array<{ latitude: number; longitude: number }>): number {
         if (gpsPoints.length < 2) return 0;
 
         let totalDistance = 0;
@@ -463,7 +478,7 @@ export class WebfleetStyleReportService {
     /**
      * Clasifica eventos correctamente por severidad real
      */
-    private classifyEventsCorrectly(events: any[]): {
+    private classifyEventsCorrectly(events: StabilityEventRecord[]): {
         total: number;
         critical: number;
         danger: number;
@@ -545,8 +560,8 @@ export class WebfleetStyleReportService {
     /**
      * Agrupa sesiones por vehículo
      */
-    private groupSessionsByVehicle(sessions: any[]): Map<string, any[]> {
-        const grouped = new Map<string, any[]>();
+    private groupSessionsByVehicle(sessions: Array<{ vehicleId: string; vehicle: Vehicle } & Record<string, unknown>>): Map<string, Array<{ vehicleId: string; vehicle: Vehicle } & Record<string, unknown>>> {
+        const grouped = new Map<string, Array<{ vehicleId: string; vehicle: Vehicle } & Record<string, unknown>>>();
 
         for (const session of sessions) {
             const vehicleId = session.vehicleId;
@@ -589,11 +604,11 @@ export class WebfleetStyleReportService {
             );
 
             if (response.ok) {
-                const data: any = await response.json();
+                const data = await response.json() as { display_name?: string; address?: Record<string, string> };
 
                 if (data && data.display_name) {
                     // Extraer partes relevantes de la dirección
-                    const address: any = data.address || {};
+                    const address = data.address || {};
                     const parts = [];
 
                     if (address.road) parts.push(address.road);
@@ -977,7 +992,7 @@ export class WebfleetStyleReportService {
      */
     private buildCriticalEventsDetails(
         doc: PDFKit.PDFDocument,
-        events: any[],
+        events: StabilityEventRecord[],
         startY: number
     ): number {
         let currentY = startY;
@@ -1032,7 +1047,7 @@ export class WebfleetStyleReportService {
     /**
      * Agrupa eventos por tipo para resumen
      */
-    private groupEventsByType(events: any[]): { [key: string]: number } {
+    private groupEventsByType(events: StabilityEventRecord[]): { [key: string]: number } {
         const types: { [key: string]: number } = {};
 
         events.forEach((event) => {
@@ -1081,7 +1096,7 @@ export class WebfleetStyleReportService {
      */
     private buildSingleEventDetails(
         doc: PDFKit.PDFDocument,
-        event: any,
+        event: StabilityEventRecord,
         eventNumber: number,
         startY: number
     ): number {
@@ -1241,7 +1256,7 @@ export class WebfleetStyleReportService {
     /**
      * Obtiene el texto de ubicación del evento
      */
-    private getEventLocationText(event: any): string {
+    private getEventLocationText(event: StabilityEventRecord): string {
         if (event.address) {
             return event.address;
         }
@@ -1254,7 +1269,7 @@ export class WebfleetStyleReportService {
     /**
      * Obtiene el texto de tiempo del evento
      */
-    private getEventTimeText(event: any): string {
+    private getEventTimeText(event: StabilityEventRecord): string {
         if (event.timestamp) {
             return new Date(event.timestamp).toLocaleString('es-ES');
         }
@@ -1270,7 +1285,7 @@ export class WebfleetStyleReportService {
     /**
      * Formatea el resumen de eventos para la tabla
      */
-    private formatEventsSummary(eventsSummary: any): string {
+    private formatEventsSummary(eventsSummary: SessionData['eventsSummary']): string {
         const parts = [];
 
         if (eventsSummary.critical > 0) {

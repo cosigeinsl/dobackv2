@@ -49,7 +49,7 @@ class GeocodeCacheService {
                     } else {
                         results.set(key, `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`);
                     }
-                } catch (error: any) {
+                } catch (error: unknown) {
                     results.set(key, `${lat.toFixed(4)}°, ${lon.toFixed(4)}°`);
                 }
             });
@@ -209,9 +209,9 @@ class GeocodeCacheService {
                 logger.debug('💾 Geocode guardado en cache', { lat, lon, address });
             }
 
-        } catch (error: any) {
-            logger.error('Error guardando en geocode cache', { 
-                error: error.message,
+        } catch (error: unknown) {
+            logger.error('Error guardando en geocode cache', {
+                error: error instanceof Error ? error.message : String(error),
                 lat,
                 lon
             });
@@ -232,8 +232,8 @@ class GeocodeCacheService {
             logger.info(`🧹 Geocode cache limpiado: ${result} entradas eliminadas`);
             return Number(result);
 
-        } catch (error: any) {
-            logger.error('Error limpiando geocode cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error limpiando geocode cache', { error: error instanceof Error ? error.message : String(error) });
             return 0;
         }
     }
@@ -277,8 +277,8 @@ class GeocodeCacheService {
                 newestEntry: stats?.newest || null
             };
 
-        } catch (error: any) {
-            logger.error('Error obteniendo stats de geocode cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo stats de geocode cache', { error: error instanceof Error ? error.message : String(error) });
             return {
                 total: 0,
                 byQuality: { high: 0, medium: 0, low: 0 },

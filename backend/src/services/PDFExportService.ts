@@ -20,6 +20,47 @@ import { PDF_BRANDING, applyCoverBranding, applyFooter, applyPageHeader, applyTa
 import fetch from 'node-fetch';
 import { generateEventComment } from './ReportCommentService';
 
+interface EventRecord {
+    timestamp?: Date | string | number;
+    last_occurrence?: Date | string | number;
+    type?: string;
+    severity?: string;
+    lat?: number;
+    lng?: number;
+    speed?: number;
+    roadType?: string;
+    violationType?: string;
+    [key: string]: unknown;
+}
+
+interface OperationalKeyTipo {
+    cantidad: number;
+    duracion_total: number;
+    duracion_promedio: number;
+}
+
+interface OperationalKeyClave {
+    inicio: string | Date;
+    tipo: number;
+    tipoNombre?: string;
+    duracion?: number;
+    geocerca?: string;
+}
+
+interface OperationalKeysData {
+    total: number;
+    porTipo?: Record<string, OperationalKeyTipo>;
+    claves_recientes?: OperationalKeyClave[];
+}
+
+interface DataQualityData {
+    indice_promedio: number;
+    calificacion: string;
+    estrellas: string;
+    total_muestras: number;
+    [key: string]: unknown;
+}
+
 export interface PDFExportConfig {
     type: string;
     includeCharts?: boolean;
@@ -27,26 +68,26 @@ export interface PDFExportConfig {
     includeEvents?: boolean;
     includeKPIs?: boolean;
     includeRecommendations?: boolean;
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     organizationId?: string;
 }
 
 export interface SpeedAnalysisConfig {
-    events: any[];
+    events: EventRecord[];
     includeCharts?: boolean;
     includeMaps?: boolean;
     includeRecommendations?: boolean;
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     organizationId?: string;
 }
 
 export interface EventsConfig {
-    events: any[];
+    events: EventRecord[];
     includeMaps?: boolean;
     includeCharts?: boolean;
     /** Incluir comentarios didácticos (6 secciones) por evento de estabilidad. Basado en GENERADOR INFORMES. */
     includeDidacticComments?: boolean;
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     organizationId?: string;
 }
 
@@ -57,7 +98,7 @@ export interface KPIsConfig {
         start: string;
         end: string;
     };
-    filters?: Record<string, any>;
+    filters?: Record<string, unknown>;
     organizationId?: string;
 }
 
@@ -149,7 +190,7 @@ async function generateSeverityDistributionChart(stats: { grave: number; moderad
 /**
  * Genera gráfica de evolución temporal de eventos
  */
-async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | null> {
+async function generateTemporalEvolutionChart(events: EventRecord[]): Promise<Buffer | null> {
     try {
         // Agrupar eventos por día
         const grouped: Record<string, number> = {};
@@ -245,7 +286,7 @@ async function generateTemporalEvolutionChart(events: any[]): Promise<Buffer | n
 /**
  * Genera gráfica de distribución de velocidad por tipo de vía
  */
-async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | null> {
+async function generateSpeedByRoadTypeChart(events: EventRecord[]): Promise<Buffer | null> {
     try {
         const roadTypes: Record<string, number> = {};
         events.forEach(event => {
@@ -323,7 +364,7 @@ async function generateSpeedByRoadTypeChart(events: any[]): Promise<Buffer | nul
 /**
  * Genera mapa estático con marcadores de eventos
  */
-async function generateEventsMap(events: any[]): Promise<Buffer | null> {
+async function generateEventsMap(events: EventRecord[]): Promise<Buffer | null> {
     try {
         // Filtrar eventos con coordenadas válidas
         const validEvents = events.filter(e =>
@@ -1445,7 +1486,7 @@ export class PDFExportService {
      * Solo para eventos de estabilidad con details (si, roll, ay, etc.).
      */
     private static buildEventDidacticComments(doc: PDFKit.PDFDocument, config: EventsConfig): void {
-        const stabilityEvents = config.events.filter((e: any) => {
+        const stabilityEvents = config.events.filter((e) => {
             const t = (e.type || '').toString().toLowerCase();
             return !t.includes('speed') && !t.includes('velocidad') && !t.includes('violation') && e.details;
         }).slice(0, 5);
@@ -1743,7 +1784,7 @@ export class PDFExportService {
     /**
      * ✅ NUEVO: Sección de Claves Operacionales
      */
-    private static buildOperationalKeys(doc: PDFKit.PDFDocument, operationalKeys: any): void {
+    private static buildOperationalKeys(doc: PDFKit.PDFDocument, operationalKeys: OperationalKeysData): void {
         doc.addPage();
         doc.fontSize(18).text('🔑 Claves Operacionales', { underline: true });
         doc.moveDown();
@@ -1763,7 +1804,7 @@ export class PDFExportService {
                 5: 'Regreso al Parque'
             };
 
-            Object.entries(operationalKeys.porTipo).forEach(([tipo, datos]: [string, any]) => {
+            Object.entries(operationalKeys.porTipo).forEach(([tipo, datos]) => {
                 const nombre = nombresClave[parseInt(tipo)] || `Clave ${tipo}`;
                 doc.fontSize(12).text(
                     `${nombre}: ${datos.cantidad} veces | ` +
@@ -1781,7 +1822,7 @@ export class PDFExportService {
             doc.moveDown(0.5);
 
             // ✅ CORRECCIÓN P1: Usar límite unificado
-            operationalKeys.claves_recientes.slice(0, PDF_OPERATIONAL_KEY_LIMITS.MAX_RECENT_KEYS).forEach((clave: any, idx: number) => {
+            operationalKeys.claves_recientes.slice(0, PDF_OPERATIONAL_KEY_LIMITS.MAX_RECENT_KEYS).forEach((clave, idx: number) => {
                 const inicio = formatDateTime(new Date(clave.inicio));
                 doc.fontSize(10).text(
                     `${idx + 1}. ${clave.tipoNombre || `Clave ${clave.tipo}`} - ` +
@@ -1798,7 +1839,7 @@ export class PDFExportService {
     /**
      * ✅ NUEVO: Sección de Calidad de Datos
      */
-    private static buildDataQuality(doc: PDFKit.PDFDocument, quality: any): void {
+    private static buildDataQuality(doc: PDFKit.PDFDocument, quality: DataQualityData): void {
         doc.addPage();
         doc.fontSize(18).text('📊 Calidad de Datos', { underline: true });
         doc.moveDown();
@@ -1849,7 +1890,7 @@ export class PDFExportService {
             const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
-            const sessionsWhere: any = {
+            const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
                 organizationId: config.organizationId,
                 startTime: {
                     gte: startDate,
@@ -1858,7 +1899,7 @@ export class PDFExportService {
             };
 
             if (vehicleIds && Array.isArray(vehicleIds) && vehicleIds.length > 0) {
-                sessionsWhere.vehicleId = { in: vehicleIds };
+                sessionsWhere!.vehicleId = { in: vehicleIds };
             }
 
             const sessions = await prisma.session.findMany({
@@ -2003,7 +2044,7 @@ export class PDFExportService {
             const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
-            const sessionsWhere: any = {
+            const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
                 organizationId: config.organizationId,
                 startTime: {
                     gte: startDate,
@@ -2012,7 +2053,7 @@ export class PDFExportService {
             };
 
             if (vehicleIds && Array.isArray(vehicleIds) && vehicleIds.length > 0) {
-                sessionsWhere.vehicleId = { in: vehicleIds };
+                sessionsWhere!.vehicleId = { in: vehicleIds };
             }
 
             const sessions = await prisma.session.findMany({
@@ -2047,8 +2088,9 @@ export class PDFExportService {
 
             events.forEach(event => {
                 const severity = (event.severity || '').toString().toUpperCase();
-                const details = event.details as any;
-                const si = details?.si ?? details?.valores?.si ?? null;
+                const details = event.details as Record<string, unknown> | null;
+                const valoresObj = details?.['valores'] as Record<string, unknown> | undefined;
+                const si = details?.['si'] ?? valoresObj?.['si'] ?? null;
 
                 // Determinar severidad desde SI si está disponible, sino desde severity
                 if (si !== null && si !== undefined) {
@@ -2076,7 +2118,7 @@ export class PDFExportService {
     /**
      * ✅ CORRECCIÓN P0: Calcula estadísticas de velocidad desde eventos proporcionados
      */
-    private static calculateSpeedStatisticsFromEvents(events: any[]): { grave: number; moderada: number; leve: number } {
+    private static calculateSpeedStatisticsFromEvents(events: EventRecord[]): { grave: number; moderada: number; leve: number } {
         let grave = 0;
         let moderada = 0;
         let leve = 0;
@@ -2098,7 +2140,7 @@ export class PDFExportService {
     /**
      * ✅ CORRECCIÓN P0: Calcula distribución por tipo de eventos desde eventos proporcionados
      */
-    private static calculateEventTypeDistribution(events: any[]): { stability: number; speed: number; rotativo: number } {
+    private static calculateEventTypeDistribution(events: EventRecord[]): { stability: number; speed: number; rotativo: number } {
         if (events.length === 0) {
             return { stability: 0, speed: 0, rotativo: 0 };
         }

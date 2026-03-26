@@ -22,9 +22,9 @@ export interface ReportData {
     end: Date;
     type: 'weekly' | 'monthly';
   };
-  kpis: any;
-  stability: any;
-  activity: any;
+  kpis: unknown;
+  stability: unknown;
+  activity: unknown;
   recommendations: string[];
   insights: string[];
 }
@@ -254,7 +254,7 @@ export class AutomatedReportsService {
       return result;
     } catch (error) {
       logger.error('Error obteniendo datos de KPIs para reporte automatizado', {
-        error: error.message || error,
+        error: error instanceof Error ? error.message : String(error),
         organizationId
       });
 
@@ -403,9 +403,9 @@ export class AutomatedReportsService {
    * Genera insights automáticos basados en los datos
    */
   private async generateInsights(
-    kpisData: any,
-    stabilityData: any,
-    activityData: any,
+    kpisData: unknown,
+    stabilityData: unknown,
+    activityData: unknown,
     type: 'weekly' | 'monthly'
   ): Promise<string[]> {
     const insights: string[] = [];
@@ -465,9 +465,9 @@ export class AutomatedReportsService {
    * Genera recomendaciones automáticas
    */
   private async generateRecommendations(
-    kpisData: any,
-    stabilityData: any,
-    activityData: any
+    kpisData: unknown,
+    stabilityData: unknown,
+    activityData: unknown
   ): Promise<string[]> {
     const recommendations: string[] = [];
 
@@ -531,9 +531,10 @@ export class AutomatedReportsService {
           size: pdfBuffer.length,
           filename: attachments[0].filename
         });
-      } catch (pdfError: any) {
+      } catch (pdfError: unknown) {
+        const pdfErrMsg = pdfError instanceof Error ? pdfError.message : String(pdfError);
         logger.warn('⚠️ Error generando PDF con jsPDF, intentando con Puppeteer...', {
-          pdfError: pdfError.message,
+          pdfError: pdfErrMsg,
           organizationId: reportData.organizationId
         });
 
@@ -549,10 +550,11 @@ export class AutomatedReportsService {
             size: pdfBuffer.length,
             filename: attachments[0].filename
           });
-        } catch (puppeteerError: any) {
+        } catch (puppeteerError: unknown) {
+          const puppeteerErrMsg = puppeteerError instanceof Error ? puppeteerError.message : String(puppeteerError);
           logger.error('❌ Error generando PDF con ambos métodos', {
-            pdfError: pdfError.message,
-            puppeteerError: puppeteerError.message,
+            pdfError: pdfErrMsg,
+            puppeteerError: puppeteerErrMsg,
             organizationId: reportData.organizationId
           });
 
@@ -785,7 +787,11 @@ Para versión completa con gráficos, acceder al sistema web.\n`;
   /**
    * Procesa reporte para una organización específica
    */
-  private async processOrganizationReport(config: any): Promise<void> {
+  private async processOrganizationReport(config: {
+    organizationId: string;
+    automatedReportsFrequency: string | null;
+    automatedReportsRecipients: string[] | null;
+  }): Promise<void> {
     const { organizationId, automatedReportsFrequency, automatedReportsRecipients } = config;
 
     logger.info(`🔄 Procesando reporte automatizado para organización ${organizationId}`, {

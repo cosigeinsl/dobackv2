@@ -41,7 +41,7 @@ export class ProfessionalReportController {
                 clusteringOptions
             });
 
-            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId ?? (req as AuthRequest).user?.organizationId;
             const config = {
                 sessionId,
                 organizationId,
@@ -196,7 +196,7 @@ export class ProfessionalReportController {
                 });
             }
 
-            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId ?? (req as AuthRequest).user?.organizationId;
             // Simular la recopilación de datos para preview
             const config = {
                 sessionId,
@@ -262,7 +262,7 @@ export class ProfessionalReportController {
     async listProfessionalReports(req: Request, res: Response) {
         try {
             const REPORTS_DIR = process.env.REPORTS_DIR || path.resolve('./reports');
-            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId ?? (req as AuthRequest).user?.organizationId;
 
             logger.info('Iniciando listado de reportes profesionales', {
                 REPORTS_DIR,
@@ -316,7 +316,7 @@ export class ProfessionalReportController {
             logger.info('Sesiones encontradas en BD', { sessions, sessionsFound: sessions.length });
 
             const sessionOrgMap = Object.fromEntries(
-                (sessions as any[]).map((s: any) => [s.id, s.organizationId])
+                sessions.map((s) => [s.id, s.organizationId])
             );
 
             // Filtrar archivos por organizationId
@@ -425,7 +425,7 @@ export class ProfessionalReportController {
     /**
      * Calcula el número estimado de páginas del reporte
      */
-    private calculateEstimatedPages(reportData: any, config: any): number {
+    private calculateEstimatedPages(reportData: { clusters: unknown[]; events: unknown[] }, config: { includeClusterAnalysis?: boolean }): number {
         let pages = 1; // Portada
         pages += 1; // Resumen ejecutivo
 

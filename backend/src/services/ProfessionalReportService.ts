@@ -25,10 +25,32 @@ interface ReportConfig {
     };
 }
 
+interface SessionForReport {
+    id: string;
+    vehicleId: string;
+    sessionNumber?: number | null;
+    startTime: Date;
+    endTime?: Date | null;
+    Vehicle?: { name?: string | null; licensePlate?: string | null } | null;
+    gpsMeasurements?: Array<{ speed: number }>;
+    GpsMeasurement?: Array<{ speed: number }>;
+    StabilityMeasurement?: Array<{ si: number | null }>;
+    canMeasurements?: Array<unknown>;
+    CanMeasurement?: Array<unknown>;
+}
+
+interface StabilityEventForReport {
+    timestamp: Date | string;
+    tipos: string[];
+    level?: string;
+    lat: number;
+    lon: number;
+}
+
 interface ReportData {
-    session: any;
-    events: any[];
-    clusters: any[];
+    session: SessionForReport;
+    events: StabilityEventForReport[];
+    clusters: unknown[];
     metrics: {
         totalEvents: number;
         eventsByType: Record<string, number>;
@@ -133,7 +155,7 @@ export class ProfessionalReportService {
     /**
      * Calcula métricas del reporte
      */
-    private async calculateMetrics(session: any, events: any[]) {
+    private async calculateMetrics(session: SessionForReport, events: StabilityEventForReport[]) {
         // Métricas de eventos
         const eventsByType = events.reduce((acc, event) => {
             event.tipos.forEach((tipo: string) => {
@@ -149,7 +171,7 @@ export class ProfessionalReportService {
         }, {} as Record<string, number>);
 
         // Métricas de velocidad
-        const speeds = session.gpsMeasurements.map((gps: any) => gps.speed);
+        const speeds = (session.gpsMeasurements ?? session.GpsMeasurement ?? []).map(gps => gps.speed);
         const averageSpeed =
             speeds.length > 0
                 ? speeds.reduce((a: number, b: number) => a + b, 0) / speeds.length
@@ -157,7 +179,7 @@ export class ProfessionalReportService {
         const maxSpeed = speeds.length > 0 ? Math.max(...speeds) : 0;
 
         // Métricas de estabilidad
-        const stabilityValues = session.StabilityMeasurement.map((s: any) => s.si);
+        const stabilityValues = (session.StabilityMeasurement ?? []).map(s => s.si);
         const avgStabilityIndex =
             stabilityValues.length > 0
                 ? stabilityValues.reduce((a: number, b: number) => a + b, 0) /
@@ -183,7 +205,7 @@ export class ProfessionalReportService {
     /**
      * Genera recomendaciones basadas en los datos
      */
-    private generateRecommendations(events: any[], metrics: any): string[] {
+    private generateRecommendations(events: StabilityEventForReport[], metrics: ReportData['metrics']): string[] {
         const recommendations: string[] = [];
 
         // Recomendaciones por velocidad

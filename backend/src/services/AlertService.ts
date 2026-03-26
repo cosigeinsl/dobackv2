@@ -76,7 +76,7 @@ export class AlertService {
      * Ejecutar diariamente a las 08:00 AM
      * @deprecated Usar checkMissingFilesForDate con fecha específica
      */
-    static async checkMissingFiles(): Promise<any[]> {
+    static async checkMissingFiles(): Promise<unknown[]> {
         const yesterday = new Date();
         yesterday.setDate(yesterday.getDate() - 1);
         return this.checkMissingFilesForDate(yesterday);
@@ -88,7 +88,7 @@ export class AlertService {
      * Considera tanto ArchivoSubido (upload manual/API) como IngestionJob (ingesta automática),
      * para no marcar como faltantes archivos que ya están detectados o en cola.
      */
-    static async checkMissingFilesForDate(targetDate: Date): Promise<any[]> {
+    static async checkMissingFilesForDate(targetDate: Date): Promise<unknown[]> {
         try {
             const checkDate = new Date(targetDate);
             checkDate.setHours(0, 0, 0, 0);
@@ -100,7 +100,7 @@ export class AlertService {
                 isToday: checkDate.toDateString() === new Date().toDateString()
             });
 
-            const alerts: any[] = [];
+            const alerts: unknown[] = [];
             const expectedFileTypes = this.EXPECTED_FILE_TYPES;
 
             // Iterar por organización para aislamiento multi-tenant
@@ -146,8 +146,8 @@ export class AlertService {
                             status: true
                         }
                     });
-                } catch (err: any) {
-                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes', { vehicleId: vehicle.id, error: err?.message });
+                } catch (err: unknown) {
+                    logger.warn('No se pudo consultar IngestionJob para archivos faltantes', { vehicleId: vehicle.id, error: err instanceof Error ? err.message : String(err) });
                 }
 
                 const uploadedTypes = [...new Set([
@@ -294,7 +294,7 @@ export class AlertService {
     /**
      * Determinar si se deben notificar managers (evitar spam)
      */
-    private static async shouldNotifyManagers(alert: any, vehicle: any): Promise<boolean> {
+    private static async shouldNotifyManagers(alert: { id: string; notifiedAt?: Date | null; severity: string; missingFiles: string[] }, vehicle: { id: string; organizationId: string }): Promise<boolean> {
         try {
             // Notificar si:
             // 1. Es la primera vez que se crea la alerta
@@ -353,7 +353,7 @@ export class AlertService {
      */
     private static async notifyManagersWithIngestionState(
         organizationId: string,
-        vehicle: any,
+        vehicle: { id: string; name: string; organizationId?: string },
         date: Date,
         ingestionState: IngestionState,
         missingFiles: string[] = []
@@ -438,9 +438,9 @@ export class AlertService {
         vehicleId?: string;
         startDate?: Date;
         endDate?: Date;
-    }): Promise<any[]> {
+    }): Promise<unknown[]> {
         try {
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId
             };
 
@@ -497,7 +497,7 @@ export class AlertService {
             });
 
             return alerts.map(alert => {
-                const { User, ...rest } = alert as typeof alert & { User?: any };
+                const { User, ...rest } = alert as typeof alert & { User?: unknown };
                 return {
                     ...rest,
                     resolvedByUser: User
@@ -516,7 +516,7 @@ export class AlertService {
         alertId: string,
         userId: string,
         notes?: string
-    ): Promise<any> {
+    ): Promise<unknown> {
         try {
             const alert = await prisma.missingFileAlert.update({
                 where: { id: alertId },
@@ -545,7 +545,7 @@ export class AlertService {
                 vehicleId: alert.vehicleId
             });
 
-            const { User, ...rest } = alert as typeof alert & { User?: any };
+            const { User, ...rest } = alert as typeof alert & { User?: unknown };
             return {
                 ...rest,
                 resolvedByUser: User
@@ -559,7 +559,7 @@ export class AlertService {
     /**
      * Ignorar una alerta
      */
-    static async ignoreAlert(alertId: string, userId: string): Promise<any> {
+    static async ignoreAlert(alertId: string, userId: string): Promise<unknown> {
         try {
             const alert = await prisma.missingFileAlert.update({
                 where: { id: alertId },
@@ -582,7 +582,7 @@ export class AlertService {
     /**
      * Obtener estadísticas de alertas
      */
-    static async getAlertStats(organizationId: string): Promise<any> {
+    static async getAlertStats(organizationId: string): Promise<unknown> {
         try {
             const [
                 totalAlerts,

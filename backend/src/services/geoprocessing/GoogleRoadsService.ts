@@ -47,7 +47,7 @@ export class GoogleRoadsService {
                 speedLimit: cached.speed_limit,
                 confidence: 'high',
                 source: 'cache',
-                roadType: cached.road_type as any,
+                roadType: cached.road_type as 'urban' | 'interurban' | 'highway',
                 placeId: cached.place_id || undefined,
             };
         }
@@ -100,8 +100,8 @@ export class GoogleRoadsService {
                 snappedLat: snappedPoint.latitude,
                 snappedLon: snappedPoint.longitude,
             };
-        } catch (error: any) {
-            logger.error(`❌ [Google] Error al obtener límite de velocidad: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ [Google] Error al obtener límite de velocidad: ${error instanceof Error ? error.message : String(error)}`);
             return this.getDefaultSpeedLimit(vehicleType);
         }
     }
@@ -132,13 +132,14 @@ export class GoogleRoadsService {
                 originalIndex: snapped.originalIndex || 0,
                 placeId: snapped.placeId,
             };
-        } catch (error: any) {
-            if (error.response?.status === 403) {
+        } catch (error: unknown) {
+            const axiosError = error as { response?: { status?: number }; message?: string };
+            if (axiosError.response?.status === 403) {
                 logger.error('❌ [Google] API key inválida o sin permisos para Roads API');
-            } else if (error.response?.status === 429) {
+            } else if (axiosError.response?.status === 429) {
                 logger.error('❌ [Google] Rate limit excedido');
             } else {
-                logger.error(`❌ [Google] Error en Snap to Roads: ${error.message}`);
+                logger.error(`❌ [Google] Error en Snap to Roads: ${axiosError.message ?? String(error)}`);
             }
             return null;
         }
@@ -174,13 +175,14 @@ export class GoogleRoadsService {
             }
 
             return speedLimit;
-        } catch (error: any) {
-            if (error.response?.status === 403) {
+        } catch (error: unknown) {
+            const axiosError = error as { response?: { status?: number }; message?: string };
+            if (axiosError.response?.status === 403) {
                 logger.error('❌ [Google] API key inválida o sin permisos para Speed Limits');
-            } else if (error.response?.status === 429) {
+            } else if (axiosError.response?.status === 429) {
                 logger.error('❌ [Google] Rate limit excedido');
             } else {
-                logger.error(`❌ [Google] Error en Speed Limits: ${error.message}`);
+                logger.error(`❌ [Google] Error en Speed Limits: ${axiosError.message ?? String(error)}`);
             }
             return null;
         }
@@ -225,7 +227,7 @@ export class GoogleRoadsService {
             logger.debug(`🌐 [Google] Batch Snap to Roads: ${points.length} puntos`);
 
             const snapResponse = await axios.get(snapUrl, { timeout: 10000 });
-            const snappedPoints: SnappedPoint[] = (snapResponse.data.snappedPoints || []).map((p: any) => ({
+            const snappedPoints: SnappedPoint[] = (snapResponse.data.snappedPoints || []).map((p: { location: { latitude: number; longitude: number }; originalIndex?: number; placeId: string }) => ({
                 latitude: p.location.latitude,
                 longitude: p.location.longitude,
                 originalIndex: p.originalIndex,
@@ -257,7 +259,7 @@ export class GoogleRoadsService {
                     continue;
                 }
 
-                const speedData = speedLimits.find((sl: any) => sl.placeId === snapped.placeId);
+                const speedData = speedLimits.find((sl: { placeId: string; speedLimit: number; units?: string }) => sl.placeId === snapped.placeId);
 
                 if (!speedData) {
                     results.push(this.getDefaultSpeedLimit(vehicleType));
@@ -296,8 +298,8 @@ export class GoogleRoadsService {
             logger.info(`✅ [Google] Batch completado: ${results.length} límites obtenidos`);
 
             return results;
-        } catch (error: any) {
-            logger.error(`❌ [Google] Error en batch processing: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ [Google] Error en batch processing: ${error instanceof Error ? error.message : String(error)}`);
             return points.map(() => this.getDefaultSpeedLimit(vehicleType));
         }
     }
@@ -314,7 +316,7 @@ export class GoogleRoadsService {
     /**
      * Obtiene límite de velocidad desde caché
      */
-    private async getFromCache(lat: number, lon: number): Promise<any> {
+    private async getFromCache(lat: number, lon: number): Promise<Awaited<ReturnType<typeof prisma.speed_limits_cache.findFirst>>> {
         try {
             const result = await prisma.speed_limits_cache.findFirst({
                 where: {
@@ -333,8 +335,8 @@ export class GoogleRoadsService {
             });
 
             return result;
-        } catch (error: any) {
-            logger.debug(`No se pudo obtener de caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.debug(`No se pudo obtener de caché: ${error instanceof Error ? error.message : String(error)}`);
             return null;
         }
     }
@@ -342,7 +344,7 @@ export class GoogleRoadsService {
     /**
      * Verifica si el caché es válido
      */
-    private isCacheValid(cached: any): boolean {
+    private isCacheValid(cached: NonNullable<Awaited<ReturnType<typeof prisma.speed_limits_cache.findFirst>>>): boolean {
         if (!cached.cached_at) return false;
 
         const age = Date.now() - new Date(cached.cached_at).getTime();
@@ -371,8 +373,8 @@ export class GoogleRoadsService {
             });
 
             logger.debug(`💾 [Google] Guardado en caché: ${speedLimit} km/h`);
-        } catch (error: any) {
-            logger.debug(`No se pudo guardar en caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.debug(`No se pudo guardar en caché: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
@@ -380,7 +382,7 @@ export class GoogleRoadsService {
      * Obtiene límite de velocidad por defecto según tipo de vehículo
      */
     private getDefaultSpeedLimit(vehicleType: string): GoogleSpeedLimitResult {
-        const defaultLimits: any = {
+        const defaultLimits: Record<string, { urban: number; interurban: number; highway: number }> = {
             emergencia: { urban: 50, interurban: 80, highway: 120 },
             camion: { urban: 50, interurban: 70, highway: 90 },
             turismo: { urban: 50, interurban: 90, highway: 120 },
@@ -423,8 +425,8 @@ export class GoogleRoadsService {
             });
 
             logger.info(`🗑️ [Google] Caché limpiado: ${result.count} registros eliminados`);
-        } catch (error: any) {
-            logger.error(`❌ [Google] Error al limpiar caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`❌ [Google] Error al limpiar caché: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 }

@@ -59,9 +59,9 @@ export interface SummaryResult {
         light: number;
         por_tipo: Record<string, number>;
         eventos_detallados: {
-            critical: any[];
-            moderate: any[];
-            light: any[];
+            critical: unknown[];
+            moderate: unknown[];
+            light: unknown[];
         };
     };
     quality?: {
@@ -437,7 +437,7 @@ export class KPIsSummaryService {
                 vehicleIds,
                 dateFrom,
                 dateToExclusive
-            }).catch((e: any) => {
+            }).catch((e: unknown) => {
                 debugLogError(
                     'KPIsSummaryService.ts:179',
                     e,
@@ -447,7 +447,7 @@ export class KPIsSummaryService {
                 logger.error('❌ Error calculando métricas de estabilidad:', e);
                 return stabilityFallback;
             }),
-            kpiQualityService.computeQuality({ sessionIds }).catch((e: any) => {
+            kpiQualityService.computeQuality({ sessionIds }).catch((e: unknown) => {
                 debugLogError(
                     'KPIsSummaryService.ts:200',
                     e,

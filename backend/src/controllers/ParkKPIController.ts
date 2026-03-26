@@ -134,10 +134,10 @@ export class ParkKPIController {
 
                 if (kpis.length > 0) {
                     const latestKPI = kpis[0];
-                    const totalClave2 = kpis.reduce((sum: number, kpi: any) => sum + (kpi.totalClave2 || 0), 0);
-                    const totalClave5 = kpis.reduce((sum: number, kpi: any) => sum + (kpi.totalClave5 || 0), 0);
-                    const totalEventsHigh = kpis.reduce((sum: number, kpi: any) => sum + (kpi.totalEventsHigh || 0), 0);
-                    const totalEventsModerate = kpis.reduce((sum: number, kpi: any) => sum + (kpi.totalEventsModerate || 0), 0);
+                    const totalClave2 = kpis.reduce((sum: number, kpi) => sum + (kpi.totalClave2 || 0), 0);
+                    const totalClave5 = kpis.reduce((sum: number, kpi) => sum + (kpi.totalClave5 || 0), 0);
+                    const totalEventsHigh = kpis.reduce((sum: number, kpi) => sum + (kpi.totalEventsHigh || 0), 0);
+                    const totalEventsModerate = kpis.reduce((sum: number, kpi) => sum + (kpi.totalEventsModerate || 0), 0);
 
                     stats.push({
                         parkId: park.id,

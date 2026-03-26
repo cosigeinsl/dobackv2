@@ -156,7 +156,7 @@ export class ConfigurationManager {
     /**
      * Parsea valores de variables de entorno
      */
-    private parseEnvValue(value: string): any {
+    private parseEnvValue(value: string): string | number | boolean {
         // Boolean
         if (value.toLowerCase() === 'true') return true;
         if (value.toLowerCase() === 'false') return false;
@@ -171,15 +171,15 @@ export class ConfigurationManager {
     /**
      * Establece un valor de configuración por ruta
      */
-    private setConfigValue(path: string, value: any): void {
+    private setConfigValue(path: string, value: unknown): void {
         const keys = path.split('.');
-        let current: any = this.config;
+        let current: Record<string, unknown> = this.config as unknown as Record<string, unknown>;
 
         for (let i = 0; i < keys.length - 1; i++) {
             if (!current[keys[i]]) {
                 current[keys[i]] = {};
             }
-            current = current[keys[i]];
+            current = current[keys[i]] as Record<string, unknown>;
         }
 
         current[keys[keys.length - 1]] = value;
@@ -234,7 +234,7 @@ export class ConfigurationManager {
     /**
      * Fusiona dos configuraciones
      */
-    private mergeConfigs(defaultConfig: any, fileConfig: any): any {
+    private mergeConfigs(defaultConfig: Record<string, unknown>, fileConfig: Record<string, unknown>): Record<string, unknown> {
         const result = { ...defaultConfig };
 
         for (const key in fileConfig) {
@@ -321,13 +321,13 @@ export class ConfigurationManager {
     /**
      * Obtiene un valor de configuración por ruta
      */
-    getConfigValue(path: string): any {
+    getConfigValue(path: string): unknown {
         const keys = path.split('.');
-        let current: any = this.config;
+        let current: unknown = this.config;
 
         for (const key of keys) {
             if (current && typeof current === 'object' && key in current) {
-                current = current[key];
+                current = (current as Record<string, unknown>)[key];
             } else {
                 return undefined;
             }

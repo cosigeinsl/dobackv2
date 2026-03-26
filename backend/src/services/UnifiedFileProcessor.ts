@@ -87,12 +87,13 @@ export class UnifiedFileProcessor {
                     resultado.estadisticas.estabilidadValida += resultadoGrupo.estabilidadValidas;
                     resultado.estadisticas.rotativoValido += resultadoGrupo.rotativoValidas;
 
-                } catch (error: any) {
-                    logger.error(`Error procesando grupo ${grupo.vehiculo} ${grupo.fecha}`, { error: error.message });
+                } catch (error: unknown) {
+                    const errMsg = error instanceof Error ? error.message : String(error);
+                    logger.error(`Error procesando grupo ${grupo.vehiculo} ${grupo.fecha}`, { error: errMsg });
                     resultado.archivosConProblemas++;
                     resultado.problemas.push({
                         tipo: 'ERROR_GRUPO',
-                        descripcion: `Error en ${grupo.vehiculo} ${grupo.fecha}: ${error.message}`,
+                        descripcion: `Error en ${grupo.vehiculo} ${grupo.fecha}: ${errMsg}`,
                         gravedad: 'ALTA'
                     });
                 }
@@ -112,7 +113,7 @@ export class UnifiedFileProcessor {
                     logger.info(`📦 POST-PROCESO: Iniciando para ${resultado.sessionIds.length} sesiones`);
 
                     // 1. Detectar y guardar eventos de estabilidad
-                    const eventModule: any = await import('./eventDetector');
+                    const eventModule = await import('./eventDetector') as Record<string, unknown>;
                     const detectarYGuardar = eventModule.detectarYGuardarEventos || eventModule.eventDetector?.detectarYGuardarEventos;
 
                     if (typeof detectarYGuardar === 'function') {
@@ -120,15 +121,15 @@ export class UnifiedFileProcessor {
                             try {
                                 await detectarYGuardar(sid);
                                 logger.info(`✅ Eventos detectados para sesión ${sid}`);
-                            } catch (e: any) {
-                                logger.warn(`⚠️ Error detectando eventos para sesión ${sid}:`, e?.message);
+                            } catch (e: unknown) {
+                                logger.warn(`⚠️ Error detectando eventos para sesión ${sid}:`, e instanceof Error ? e.message : String(e));
                             }
                         }
                     }
 
                     // 2. ✅ NUEVO: Calcular y guardar segmentos de claves operacionales (Mandamiento M2.5)
                     try {
-                        const keyModule: any = await import('./keyCalculator');
+                        const keyModule = await import('./keyCalculator') as Record<string, unknown>;
                         const calcularSegmentos = keyModule.calcularYGuardarSegmentos || keyModule.keyCalculator?.calcularYGuardarSegmentos;
 
                         if (typeof calcularSegmentos === 'function') {
@@ -136,41 +137,42 @@ export class UnifiedFileProcessor {
                                 try {
                                     const numSegmentos = await calcularSegmentos(sid);
                                     logger.info(`✅ ${numSegmentos} segmentos guardados para sesión ${sid}`);
-                                } catch (e: any) {
-                                    logger.warn(`⚠️ Error calculando segmentos para sesión ${sid}:`, e?.message);
+                                } catch (e: unknown) {
+                                    logger.warn(`⚠️ Error calculando segmentos para sesión ${sid}:`, e instanceof Error ? e.message : String(e));
                                 }
                             }
                         } else {
                             logger.warn('⚠️ Función calcularYGuardarSegmentos no disponible');
                         }
-                    } catch (e: any) {
-                        logger.warn('⚠️ Error importando keyCalculator:', e?.message);
+                    } catch (e: unknown) {
+                        logger.warn('⚠️ Error importando keyCalculator:', e instanceof Error ? e.message : String(e));
                     }
 
                     // 3. Analizar velocidades (opcional - puede ser pesado)
                     try {
-                        const speedModule: any = await import('./speedAnalyzer');
+                        const speedModule = await import('./speedAnalyzer') as Record<string, unknown>;
                         const analizarSesiones = speedModule.analizarSesionesYGuardar || speedModule.analizarVelocidades;
                         if (typeof analizarSesiones === 'function') {
                             await analizarSesiones(resultado.sessionIds);
                             logger.info('✅ Análisis de velocidades completado');
                         }
-                    } catch (e: any) {
-                        logger.warn('⚠️ Error analizando velocidades:', e?.message);
+                    } catch (e: unknown) {
+                        logger.warn('⚠️ Error analizando velocidades:', e instanceof Error ? e.message : String(e));
                     }
 
                     logger.info('✅ POST-PROCESO COMPLETADO');
                 }
-            } catch (postErr: any) {
-                logger.warn('⚠️ Error general en post-procesamiento:', postErr?.message);
+            } catch (postErr: unknown) {
+                logger.warn('⚠️ Error general en post-procesamiento:', postErr instanceof Error ? postErr.message : String(postErr));
             }
 
-        } catch (error: any) {
-            logger.error('Error crítico en procesamiento', { error: error.message });
+        } catch (error: unknown) {
+            const critMsg = error instanceof Error ? error.message : String(error);
+            logger.error('Error crítico en procesamiento', { error: critMsg });
             resultado.success = false;
             resultado.problemas.push({
                 tipo: 'ERROR_CRITICO',
-                descripcion: error.message,
+                descripcion: critMsg,
                 gravedad: 'CRITICA'
             });
         }
@@ -185,7 +187,7 @@ export class UnifiedFileProcessor {
         grupo: ArchivoAgrupado,
         organizationId: string,
         userId: string
-    ): Promise<any> {
+    ): Promise<{ sesionesCreadas: number; archivosValidos: number; sessionIds: string[]; gpsValidas: number; gpsSinSenal: number; estabilidadValidas: number; rotativoValidas: number }> {
         logger.info(`Procesando grupo: ${grupo.vehiculo} ${grupo.fecha}`);
 
         // 1. Buscar o crear vehículo
@@ -420,7 +422,7 @@ export class UnifiedFileProcessor {
     /**
      * Guarda mediciones GPS en BD
      */
-    private async guardarMedicionesGPS(sessionId: string, puntos: any[]) {
+    private async guardarMedicionesGPS(sessionId: string, puntos: Array<Record<string, unknown>>) {
         if (puntos.length === 0) return;
 
         // Insertar en lotes de 1000 para no saturar la BD
@@ -451,7 +453,7 @@ export class UnifiedFileProcessor {
     /**
      * Guarda mediciones de estabilidad en BD
      */
-    private async guardarMedicionesEstabilidad(sessionId: string, mediciones: any[]) {
+    private async guardarMedicionesEstabilidad(sessionId: string, mediciones: Array<Record<string, unknown>>) {
         if (mediciones.length === 0) return;
 
         // Insertar en lotes de 1000
@@ -486,11 +488,11 @@ export class UnifiedFileProcessor {
     /**
      * Guarda mediciones de rotativo en BD
      */
-    private async guardarMedicionesRotativo(sessionId: string, mediciones: any[]) {
+    private async guardarMedicionesRotativo(sessionId: string, mediciones: Array<Record<string, unknown>>) {
         if (mediciones.length === 0) return;
 
         await prisma.rotativoMeasurement.createMany({
-            data: mediciones.map((m: any) => ({
+            data: mediciones.map((m) => ({
                 sessionId,
                 timestamp: m.timestamp,
                 state: m.state,
@@ -507,7 +509,7 @@ export class UnifiedFileProcessor {
     /**
      * Guarda métricas de calidad de datos para la sesión
      */
-    private async guardarCalidadDatos(sessionId: string, calidad: any) {
+    private async guardarCalidadDatos(sessionId: string, calidad: Record<string, unknown>) {
         try {
             await prisma.dataQualityMetrics.create({
                 data: {
@@ -527,15 +529,15 @@ export class UnifiedFileProcessor {
 
             logger.info(`Métricas de calidad guardadas para sesión ${sessionId}`);
 
-        } catch (error: any) {
-            logger.error(`Error guardando métricas de calidad: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error guardando métricas de calidad: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
     /**
      * Calcula el endTime de una sesión basándose en el último timestamp de cualquier tipo de dato
      */
-    private calcularEndTime(gps?: any[], estabilidad?: any[], rotativo?: any[]): Date {
+    private calcularEndTime(gps?: Array<{ timestamp: Date }>, estabilidad?: Array<{ timestamp: Date }>, rotativo?: Array<{ timestamp: Date }>): Date {
         let ultimoTimestamp = new Date(0);
 
         if (gps && gps.length > 0) {

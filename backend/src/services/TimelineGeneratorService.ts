@@ -266,7 +266,7 @@ async function calcularClavesOperativasFromSessions(
     if (geofencesRaw.length > 0) {
         try {
             const geofenceIds = geofencesRaw.map(g => g.id);
-            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: any; geometry_postgis_json: any }>>`
+            const geofencesFromDB = await prisma.$queryRaw<Array<{ id: string; geometry: unknown; geometry_postgis_json: unknown }>>`
                 SELECT
                     id,
                     geometry,
@@ -619,8 +619,8 @@ export async function generateTimelineFromSessions(
         id: string;
         name: string;
         tag: string | null;
-        geometry_postgis_json: any;
-        geometryCenter: any;
+        geometry_postgis_json: unknown;
+        geometryCenter: unknown;
         geometryRadius: number | null;
     }> = [];
     
@@ -882,7 +882,7 @@ export async function generateTimelineFromSessions(
     const siSeries: Array<{ tMs: number; si: number | null }> = []; // ✅ NUEVO: Serie temporal SI
     let siGapWarnCount = 0;
 
-    const isRotOn = (state: any): boolean => {
+    const isRotOn = (state: unknown): boolean => {
         if (state === null || state === undefined) return false;
         if (typeof state === 'string') {
             const s = state.toLowerCase();
@@ -1420,11 +1420,11 @@ export async function generateTimelineFromSessions(
             bounds
         }
     };
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en generateTimelineFromSessions:', {
             error,
-            message: error?.message,
-            stack: error?.stack,
+            message: error instanceof Error ? error.message : String(error),
+            stack: error instanceof Error ? error.stack : undefined,
             sessionIds: sessionIds.length,
             organizationId
         });

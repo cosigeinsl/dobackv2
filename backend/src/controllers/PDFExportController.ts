@@ -17,8 +17,8 @@ export class PDFExportController {
      */
     static async exportDashboardPDF(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId || (req as any).user?.organizationId;
-            const userId = (req as any).user?.id;
+            const organizationId = req.orgId || req.user?.organizationId;
+            const userId = req.user?.id;
 
             logger.info('Generando PDF del dashboard', {
                 organizationId,
@@ -104,7 +104,7 @@ export class PDFExportController {
             };
 
             // Obtener eventos de velocidad desde la BD
-            const whereConditions: any = {
+            const whereConditions: Record<string, unknown> = {
                 organizationId
             };
 
@@ -220,7 +220,7 @@ export class PDFExportController {
             };
 
             // Obtener eventos de estabilidad desde la BD
-            const whereConditions: any = {};
+            const whereConditions: Record<string, unknown> = {};
 
             // Obtener sesiones de la organización
             const sessions = await prisma.session.findMany({
@@ -505,11 +505,12 @@ export class PDFExportController {
                     generatedAt: new Date().toISOString()
                 }
             });
-        } catch (error: any) {
-            if (error.message?.includes('from') || error.message?.includes('to')) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            if (msg.includes('from') || msg.includes('to')) {
                 return res.status(400).json({
                     success: false,
-                    error: error.message
+                    error: msg
                 });
             }
             logger.error('Error generando PDF reporte org vehículos e incidencias', { error });

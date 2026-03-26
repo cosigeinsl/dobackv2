@@ -237,7 +237,7 @@ export class AuthController {
                 success: true,
                 message: 'Contraseña actualizada correctamente'
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error updating password', { error });
             if (error instanceof AppError) {
                 return res.status(error.statusCode).json({
@@ -245,9 +245,10 @@ export class AuthController {
                     message: error.message
                 });
             }
+            const msg = error instanceof Error ? error.message : 'Error al actualizar la contraseña';
             return res.status(500).json({
                 success: false,
-                message: error?.message || 'Error al actualizar la contraseña'
+                message: msg
             });
         }
     };

@@ -13,7 +13,7 @@ export interface OperationalAlert {
   vehicleId?: string;
   vehicleName?: string;
   affectedVehicles?: number;
-  metrics?: any;
+  metrics?: Record<string, unknown>;
   createdAt: Date;
 }
 
@@ -199,7 +199,7 @@ export class OperationalAlertEngine {
       });
 
       // Agrupar por vehículo y ubicación aproximada
-      const violationsByVehicle = new Map<string, { vehicle: any; count: number; locations: string[] }>();
+      const violationsByVehicle = new Map<string, { vehicle: { id?: string; name: string } | null; count: number; locations: string[] }>();
 
       for (const violation of violations) {
         const key = violation.Vehicle?.id || 'unknown';
@@ -329,7 +329,7 @@ export class OperationalAlertEngine {
   /**
    * Calcula tiempo de respuesta promedio (simplificado)
    */
-  private calculateAvgResponseTime(sessions: any[]): number {
+  private calculateAvgResponseTime(sessions: Array<{ startTime: Date; RotativoMeasurement?: Array<{ timestamp: Date; state: unknown }> }>): number {
     if (sessions.length === 0) return 0;
 
     let totalResponseTime = 0;
@@ -337,7 +337,7 @@ export class OperationalAlertEngine {
 
     for (const session of sessions) {
       // Encontrar primer momento con rotativo encendido (simplificación: cualquier estado)
-      const firstRotativo = session.RotativoMeasurement?.find((m: any) => m.state);
+      const firstRotativo = session.RotativoMeasurement?.find((m) => m.state);
       if (firstRotativo && session.startTime) {
         const responseTime = (firstRotativo.timestamp.getTime() - session.startTime.getTime()) / (1000 * 60); // minutos
         if (responseTime > 0 && responseTime < 120) { // Filtrar outliers

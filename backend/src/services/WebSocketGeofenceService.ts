@@ -16,13 +16,13 @@ export interface WebSocketClient {
 
 export interface WebSocketMessage {
     type: 'SUBSCRIBE' | 'UNSUBSCRIBE' | 'PING' | 'PONG';
-    data?: any;
+    data?: Record<string, unknown>;
     timestamp: number;
 }
 
 export interface GeofenceWebSocketMessage {
     type: 'GEOFENCE_EVENT' | 'VEHICLE_UPDATE' | 'ZONE_UPDATE' | 'PARK_UPDATE';
-    data: any;
+    data: Record<string, unknown> | GeofenceEvent;
     timestamp: number;
 }
 
@@ -99,7 +99,7 @@ export class WebSocketGeofenceService {
     /**
      * Autentica la conexión WebSocket
      */
-    private async authenticateConnection(ws: WebSocket, request: any): Promise<WebSocketClient | null> {
+    private async authenticateConnection(ws: WebSocket, request: { headers: Record<string, string | string[] | undefined>; url: string }): Promise<WebSocketClient | null> {
         try {
             // Extraer token del header o query string
             const token = this.extractToken(request);
@@ -108,7 +108,7 @@ export class WebSocketGeofenceService {
             }
 
             // Verificar JWT
-            const decoded = jwt.verify(token, process.env.JWT_SECRET!) as any;
+            const decoded = jwt.verify(token, process.env.JWT_SECRET!) as { organizationId?: string; userId?: string };
             if (!decoded || !decoded.organizationId) {
                 return null;
             }
@@ -133,9 +133,9 @@ export class WebSocketGeofenceService {
     /**
      * Extrae token de la request
      */
-    private extractToken(request: any): string | null {
+    private extractToken(request: { headers: Record<string, string | string[] | undefined>; url: string }): string | null {
         // Buscar en headers
-        const authHeader = request.headers.authorization;
+        const authHeader = request.headers.authorization as string | undefined;
         if (authHeader && authHeader.startsWith('Bearer ')) {
             return authHeader.substring(7);
         }
@@ -210,7 +210,7 @@ export class WebSocketGeofenceService {
     /**
      * Maneja suscripción a eventos
      */
-    private handleSubscribe(client: WebSocketClient, data: any): void {
+    private handleSubscribe(client: WebSocketClient, data: Record<string, unknown>): void {
         try {
             const { eventType, targetId } = data;
 
@@ -242,7 +242,7 @@ export class WebSocketGeofenceService {
     /**
      * Maneja cancelación de suscripción
      */
-    private handleUnsubscribe(client: WebSocketClient, data: any): void {
+    private handleUnsubscribe(client: WebSocketClient, data: Record<string, unknown>): void {
         try {
             const { eventType, targetId } = data;
 
@@ -308,7 +308,7 @@ export class WebSocketGeofenceService {
     /**
      * Envía mensaje a un cliente específico
      */
-    private sendToClient(client: WebSocketClient, message: any): void {
+    private sendToClient(client: WebSocketClient, message: Record<string, unknown> | GeofenceWebSocketMessage): void {
         try {
             if (client.ws.readyState === WebSocket.OPEN) {
                 client.ws.send(JSON.stringify(message));
@@ -333,9 +333,9 @@ export class WebSocketGeofenceService {
     /**
      * Transmite mensaje a clientes suscritos a un evento específico
      */
-    public broadcastToSubscribers(eventType: string, targetId: string, data: any): void {
+    public broadcastToSubscribers(eventType: string, targetId: string, data: Record<string, unknown>): void {
         const message: GeofenceWebSocketMessage = {
-            type: eventType as any,
+            type: eventType as GeofenceWebSocketMessage['type'],
             data,
             timestamp: Date.now()
         };

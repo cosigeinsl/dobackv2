@@ -30,7 +30,7 @@ interface AlertData {
     escalationLevel?: number;
     autoResolved?: boolean;
     resolvedAt?: Date;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 interface AlertRuleData {
@@ -38,12 +38,12 @@ interface AlertRuleData {
     name: string;
     description?: string;
     type: string;
-    conditions: any;
+    conditions: Record<string, unknown>;
     severity: 'LOW' | 'MEDIUM' | 'HIGH' | 'CRITICAL';
     enabled: boolean;
     organizationId: string;
-    escalationConfig?: any;
-    notificationConfig?: any;
+    escalationConfig?: Record<string, unknown>;
+    notificationConfig?: Record<string, unknown>;
 }
 
 interface AlertQuery {
@@ -63,7 +63,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Crear nueva alerta
      */
-    async createAlert(data: AlertData): Promise<any> {
+    async createAlert(data: AlertData): Promise<unknown> {
         try {
             logger.info(`[AlertsDB] Creando alerta: ${data.title}`);
 
@@ -100,7 +100,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Obtener alerta por ID
      */
-    async getAlertById(id: string, organizationId: string): Promise<any | null> {
+    async getAlertById(id: string, organizationId: string): Promise<unknown | null> {
         try {
             const alert = await prisma.alert.findFirst({
                 where: {
@@ -120,7 +120,7 @@ class AlertsDatabaseService extends EventEmitter {
      * Obtener alertas con filtros
      */
     async getAlerts(query: AlertQuery): Promise<{
-        alerts: any[];
+        alerts: unknown[];
         total: number;
         hasMore: boolean;
     }> {
@@ -138,7 +138,7 @@ class AlertsDatabaseService extends EventEmitter {
                 offset = 0
             } = query;
 
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId
             };
 
@@ -200,7 +200,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Actualizar alerta
      */
-    async updateAlert(id: string, organizationId: string, data: Partial<AlertData>): Promise<any> {
+    async updateAlert(id: string, organizationId: string, data: Partial<AlertData>): Promise<unknown> {
         try {
             logger.info(`[AlertsDB] Actualizando alerta: ${id}`);
 
@@ -239,7 +239,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Reconocer alerta
      */
-    async acknowledgeAlert(id: string, organizationId: string, acknowledgedBy: string): Promise<any> {
+    async acknowledgeAlert(id: string, organizationId: string, acknowledgedBy: string): Promise<unknown> {
         try {
             return this.updateAlert(id, organizationId, {
                 acknowledged: true,
@@ -255,7 +255,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Resolver alerta
      */
-    async resolveAlert(id: string, organizationId: string, resolvedBy?: string): Promise<any> {
+    async resolveAlert(id: string, organizationId: string, resolvedBy?: string): Promise<unknown> {
         try {
             return this.updateAlert(id, organizationId, {
                 autoResolved: false,
@@ -271,7 +271,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Escalar alerta
      */
-    async escalateAlert(id: string, organizationId: string, escalationLevel: number): Promise<any> {
+    async escalateAlert(id: string, organizationId: string, escalationLevel: number): Promise<unknown> {
         try {
             return this.updateAlert(id, organizationId, {
                 escalationLevel
@@ -311,7 +311,7 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Crear regla de alerta
      */
-    async createAlertRule(data: AlertRuleData): Promise<any> {
+    async createAlertRule(data: AlertRuleData): Promise<unknown> {
         try {
             logger.info(`[AlertsDB] Creando regla de alerta: ${data.name}`);
 
@@ -342,9 +342,9 @@ class AlertsDatabaseService extends EventEmitter {
     /**
      * Obtener reglas de alerta
      */
-    async getAlertRules(organizationId: string, enabled?: boolean): Promise<any[]> {
+    async getAlertRules(organizationId: string, enabled?: boolean): Promise<unknown[]> {
         try {
-            const where: any = { organizationId };
+            const where: Record<string, unknown> = { organizationId };
             if (enabled !== undefined) {
                 where.enabled = enabled;
             }
@@ -361,7 +361,7 @@ class AlertsDatabaseService extends EventEmitter {
         }
     }
 
-    async getAlertRuleById(id: string, organizationId: string): Promise<any | null> {
+    async getAlertRuleById(id: string, organizationId: string): Promise<unknown | null> {
         try {
             return await prisma.alertRule.findFirst({
                 where: { id, organizationId }
@@ -372,11 +372,11 @@ class AlertsDatabaseService extends EventEmitter {
         }
     }
 
-    async updateAlertRule(id: string, organizationId: string, data: Partial<AlertRuleData>): Promise<any> {
+    async updateAlertRule(id: string, organizationId: string, data: Partial<AlertRuleData>): Promise<unknown> {
         try {
             const existing = await prisma.alertRule.findFirst({ where: { id, organizationId } });
             if (!existing) return null;
-            const updateData: any = { updatedAt: new Date() };
+            const updateData: Record<string, unknown> = { updatedAt: new Date() };
             if (data.name != null) updateData.name = data.name;
             if (data.description !== undefined) updateData.description = data.description;
             if (data.type != null) updateData.type = data.type;

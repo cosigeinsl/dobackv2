@@ -455,10 +455,11 @@ export class WordExportService {
 
         // Agrupar por severidad (si está disponible en los datos)
         // Nota: Los puntos críticos ya vienen filtrados, pero podemos agruparlos mejor
-        const gravePoints = points.filter((p: any) => (p.severity || '').toUpperCase() === 'GRAVE' || (p.severidad || '').toUpperCase() === 'GRAVE');
-        const moderadaPoints = points.filter((p: any) => (p.severity || '').toUpperCase() === 'MODERADA' || (p.severidad || '').toUpperCase() === 'MODERADA');
-        const otherPoints = points.filter((p: any) => {
-            const sev = (p.severity || p.severidad || '').toUpperCase();
+        const gravePoints = points.filter((p) => { const q = p as { severity?: string; severidad?: string }; return (q.severity || '').toUpperCase() === 'GRAVE' || (q.severidad || '').toUpperCase() === 'GRAVE'; });
+        const moderadaPoints = points.filter((p) => { const q = p as { severity?: string; severidad?: string }; return (q.severity || '').toUpperCase() === 'MODERADA' || (q.severidad || '').toUpperCase() === 'MODERADA'; });
+        const otherPoints = points.filter((p) => {
+            const q = p as { severity?: string; severidad?: string };
+            const sev = (q.severity || q.severidad || '').toUpperCase();
             return sev !== 'GRAVE' && sev !== 'MODERADA';
         });
 

@@ -7,7 +7,7 @@
  * - Generación y envío por email
  */
 
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, ScheduledReport } from '@prisma/client';
 import * as cron from 'node-cron';
 import { logger } from '../utils/logger';
 
@@ -43,12 +43,13 @@ export class ScheduledReportService {
                     total: scheduledReports.length
                 });
                 return; // Éxito, salir del loop
-            } catch (error: any) {
-                const isConnectionError = error.message && (
-                    error.message.includes('Can\'t reach database server') ||
-                    error.message.includes('not yet connected') ||
-                    error.message.includes('Engine is not yet connected') ||
-                    error.message.includes('P1001') // Prisma error code for connection issues
+            } catch (error: unknown) {
+                const errorMessage = error instanceof Error ? error.message : String(error);
+                const isConnectionError = errorMessage && (
+                    errorMessage.includes('Can\'t reach database server') ||
+                    errorMessage.includes('not yet connected') ||
+                    errorMessage.includes('Engine is not yet connected') ||
+                    errorMessage.includes('P1001') // Prisma error code for connection issues
                 );
 
                 if (isConnectionError && attempt < retries) {
@@ -59,7 +60,7 @@ export class ScheduledReportService {
                 } else {
                     // No es un error de conexión o se agotaron los intentos
                     logger.error('❌ Error inicializando reportes programados', {
-                        error: error.message || error,
+                        error: errorMessage,
                         attempt: attempt + 1,
                         maxAttempts: retries + 1
                     });
@@ -82,7 +83,7 @@ export class ScheduledReportService {
     /**
      * Programar un reporte
      */
-    static scheduleReport(report: any): void {
+    static scheduleReport(report: ScheduledReport): void {
         try {
             // Convertir configuración a expresión cron
             const cronExpression = this.buildCronExpression(
@@ -273,12 +274,12 @@ export class ScheduledReportService {
         dayOfWeek?: number;
         dayOfMonth?: number;
         timeOfDay: string;
-        filters: any;
+        filters: Record<string, unknown>;
         reportType: string;
         format: string;
         recipients: string[];
         createdBy: string;
-    }): Promise<any> {
+    }): Promise<ScheduledReport> {
         try {
             const nextRun = this.calculateNextRun(
                 this.buildCronExpression(
@@ -332,8 +333,8 @@ export class ScheduledReportService {
      */
     static async updateScheduledReport(
         reportId: string,
-        data: Partial<any>
-    ): Promise<any> {
+        data: Partial<ScheduledReport>
+    ): Promise<ScheduledReport> {
         try {
             const report = await prisma.scheduledReport.update({
                 where: { id: reportId },
@@ -378,7 +379,7 @@ export class ScheduledReportService {
     /**
      * Obtener reportes programados de una organización
      */
-    static async getScheduledReports(organizationId: string): Promise<any[]> {
+    static async getScheduledReports(organizationId: string): Promise<ScheduledReport[]> {
         try {
             const reports = await prisma.scheduledReport.findMany({
                 where: { organizationId },

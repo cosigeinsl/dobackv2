@@ -341,9 +341,9 @@ export class DataCorrelationService {
                             }
                         });
                         logger.debug(`✅ [PLASMA] Evidencia de offset persistida para sesión ${sessionId.substring(0, 8)}...`);
-                    } catch (error: any) {
+                    } catch (error: unknown) {
                         // No crítico si falla, solo loggear
-                        logger.warn(`⚠️ [PLASMA] Error persistiendo evidencia de offset: ${error.message}`);
+                        logger.warn(`⚠️ [PLASMA] Error persistiendo evidencia de offset: ${error instanceof Error ? error.message : String(error)}`);
                     }
                     
                     // ✅ PLASMA: Auditar decisión de aplicar offset
@@ -907,9 +907,9 @@ export class DataCorrelationService {
      */
     private encontrarPuntoGPSMasCercano(
         timestamp: Date,
-        puntosGPS: any[],
+        puntosGPS: Array<{ timestamp: Date; latitude: number; longitude: number; speed: number; fix: string | null }>,
         maxDiffMs: number = 5000
-    ): any | null {
+    ): { timestamp: Date; latitude: number; longitude: number; speed: number; fix: string | null } | null {
         const t = timestamp.getTime();
         const n = puntosGPS.length;
 
@@ -933,7 +933,7 @@ export class DataCorrelationService {
         const cand2 = lo > 0 ? puntosGPS[lo - 1] : null;
 
         // ✅ Elegir el más cercano entre los dos candidatos
-        let best: any | null = cand1;
+        let best: { timestamp: Date; latitude: number; longitude: number; speed: number; fix: string | null } | null = cand1;
         if (!best) {
             best = cand2;
         } else if (cand2) {
@@ -961,8 +961,8 @@ export class DataCorrelationService {
             try {
                 const resultado = await this.correlacionarSesion(sessionId);
                 resultados.set(sessionId, resultado);
-            } catch (error: any) {
-                logger.error(`Error correlacionando sesión ${sessionId}`, { error: error.message });
+            } catch (error: unknown) {
+                logger.error(`Error correlacionando sesión ${sessionId}`, { error: error instanceof Error ? error.message : String(error) });
             }
         });
 

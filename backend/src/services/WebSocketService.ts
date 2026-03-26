@@ -94,17 +94,17 @@ export class WebSocketService {
                     // Broadcast el mensaje a todos los clientes
                     this.broadcast(data);
             }
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error procesando mensaje WebSocket:', error);
             this.sendToClient(ws, {
                 type: 'error',
                 message: 'Error procesando mensaje',
-                error: error.message
+                error: error instanceof Error ? error.message : String(error)
             });
         }
     }
 
-    public broadcast(data: any) {
+    public broadcast(data: unknown) {
         const message = JSON.stringify(data);
         this.clients.forEach((client) => {
             if (client.readyState === WebSocket.OPEN) {
@@ -118,7 +118,7 @@ export class WebSocketService {
         });
     }
 
-    public sendToClient(client: WebSocket, data: any) {
+    public sendToClient(client: WebSocket, data: unknown) {
         if (client.readyState === WebSocket.OPEN) {
             try {
                 client.send(JSON.stringify(data));

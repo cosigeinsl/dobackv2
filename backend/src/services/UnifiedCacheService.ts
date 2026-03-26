@@ -156,11 +156,11 @@ export class UnifiedCacheService {
             // Caché genérico en BD
             return await this.getFromDatabase<T>(fullKey, config);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error obteniendo del caché', {
                 namespace,
                 key,
-                error: error.message
+                error: error instanceof Error ? error.message : String(error)
             });
             this.recordMiss(namespace);
             return null;
@@ -184,7 +184,7 @@ export class UnifiedCacheService {
 
             // Caché de geocoding (requiere formato específico)
             if (config.type === CacheType.GEOCODE) {
-                await this.setInGeocodeCache(key, data as any);
+                await this.setInGeocodeCache(key, data as { lat: number; lon: number; address: string; quality: string });
                 return;
             }
 
@@ -197,11 +197,11 @@ export class UnifiedCacheService {
             // Caché genérico en BD
             await this.setInDatabase(fullKey, data, ttl);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error guardando en caché', {
                 namespace,
                 key,
-                error: error.message
+                error: error instanceof Error ? error.message : String(error)
             });
         }
     }
@@ -457,14 +457,14 @@ export class UnifiedCacheService {
             this.recordMiss('geocode');
             return null;
 
-        } catch (error: any) {
-            logger.error('Error en geocode cache', { error: error.message, key, lat: latRounded, lon: lonRounded });
+        } catch (error: unknown) {
+            logger.error('Error en geocode cache', { error: error instanceof Error ? error.message : String(error), key, lat: latRounded, lon: lonRounded });
             this.recordMiss('geocode');
             return null;
         }
     }
 
-    private async setInGeocodeCache(key: string, data: any): Promise<void> {
+    private async setInGeocodeCache(key: string, data: { lat: number; lon: number; address: string; quality: string }): Promise<void> {
         // data debe tener { lat, lon, address, quality }
         const { lat, lon, address, quality } = data;
 
@@ -483,8 +483,8 @@ export class UnifiedCacheService {
                     quality = EXCLUDED.quality,
                     "updatedAt" = NOW()
             `;
-        } catch (error: any) {
-            logger.error('Error guardando en geocode cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error guardando en geocode cache', { error: error instanceof Error ? error.message : String(error) });
         }
     }
 
@@ -510,14 +510,14 @@ export class UnifiedCacheService {
             this.recordMiss('ai');
             return null;
 
-        } catch (error: any) {
-            logger.error('Error en AI cache', { error: error.message, key });
+        } catch (error: unknown) {
+            logger.error('Error en AI cache', { error: error instanceof Error ? error.message : String(error), key });
             this.recordMiss('ai');
             return null;
         }
     }
 
-    private async setInAICache(key: string, data: any): Promise<void> {
+    private async setInAICache(key: string, data: unknown): Promise<void> {
         try {
             await prisma.sugerenciaIA.create({
                 data: {
@@ -529,8 +529,8 @@ export class UnifiedCacheService {
                     updatedAt: new Date()
                 }
             });
-        } catch (error: any) {
-            logger.error('Error guardando en AI cache', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error guardando en AI cache', { error: error instanceof Error ? error.message : String(error) });
         }
     }
 
@@ -540,7 +540,7 @@ export class UnifiedCacheService {
         return null;
     }
 
-    private async setInDatabase(fullKey: string, data: any, ttl: number): Promise<void> {
+    private async setInDatabase(fullKey: string, data: unknown, ttl: number): Promise<void> {
         // Por ahora no implementamos caché genérico en BD
         logger.warn('Caché genérico en BD no implementado', { fullKey });
     }

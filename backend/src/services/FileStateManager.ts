@@ -20,7 +20,7 @@ interface FileState {
     dataPointsCount?: number;
     lastProcessedAt?: Date;
     processingErrors?: string[];
-    metadata?: any;
+    metadata?: Record<string, unknown>;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -110,7 +110,7 @@ export class FileStateManager {
      */
     async getPendingFiles(organizationId: string, vehicleId?: string): Promise<FileState[]> {
         try {
-            const whereClause: any = {
+            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
                 organizationId: organizationId,
                 processingStatus: 'PENDING'
             };
@@ -148,7 +148,7 @@ export class FileStateManager {
      */
     async getCANFilesNeedingDecoding(organizationId: string, vehicleId?: string): Promise<FileState[]> {
         try {
-            const whereClause: any = {
+            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
                 organizationId: organizationId,
                 fileType: 'CAN',
                 decodedStatus: 'NOT_DECODED',
@@ -199,7 +199,7 @@ export class FileStateManager {
     /**
      * Marca un archivo como completado
      */
-    async markFileAsCompleted(fileId: string, dataPointsCount: number, metadata?: any): Promise<void> {
+    async markFileAsCompleted(fileId: string, dataPointsCount: number, metadata?: Record<string, unknown>): Promise<void> {
         try {
             await prisma.fileState.update({
                 where: { id: fileId },
@@ -272,7 +272,7 @@ export class FileStateManager {
      */
     async updateCANDecodingStatus(fileId: string, status: 'DECODED' | 'DECODING_FAILED', decodedFilePath?: string): Promise<void> {
         try {
-            const updateData: any = {
+            const updateData: Parameters<typeof prisma.fileState.update>[0]['data'] = {
                 decodedStatus: status,
                 updatedAt: new Date()
             };
@@ -303,7 +303,7 @@ export class FileStateManager {
      */
     async getProcessingStats(organizationId: string, vehicleId?: string): Promise<ProcessingStats> {
         try {
-            const whereClause: any = {
+            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
                 organizationId: organizationId
             };
 
@@ -490,7 +490,7 @@ export class FileStateManager {
         limit?: number;
     }): Promise<FileState[]> {
         try {
-            const whereClause: any = {
+            const whereClause: Parameters<typeof prisma.fileState.findMany>[0]['where'] = {
                 organizationId: criteria.organizationId
             };
 

@@ -32,7 +32,7 @@ export class TomTomSpeedLimitService {
                 speedLimit: cached.speed_limit,
                 confidence: 'high',
                 source: 'cache',
-                roadType: cached.road_type as any,
+                roadType: cached.road_type as 'urban' | 'interurban' | 'highway',
             };
         }
 
@@ -45,8 +45,8 @@ export class TomTomSpeedLimitService {
                     await this.saveToCache(lat, lon, tomtomResult.speedLimit, tomtomResult.roadType);
                     return tomtomResult;
                 }
-            } catch (error: any) {
-                logger.warn(`⚠️ Error al obtener límite de TomTom: ${error.message}`);
+            } catch (error: unknown) {
+                logger.warn(`⚠️ Error al obtener límite de TomTom: ${error instanceof Error ? error.message : String(error)}`);
             }
         }
 
@@ -71,8 +71,8 @@ export class TomTomSpeedLimitService {
                     roadType,
                 };
             }
-        } catch (error: any) {
-            logger.debug(`OSM no disponible: ${error.message}`);
+        } catch (error: unknown) {
+            logger.debug(`OSM no disponible: ${error instanceof Error ? error.message : String(error)}`);
         }
 
         // 4. Último fallback: usar configuración por defecto
@@ -120,8 +120,8 @@ export class TomTomSpeedLimitService {
                 source: 'tomtom',
                 roadType,
             };
-        } catch (error: any) {
-            logger.error(`Error en TomTom API: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error en TomTom API: ${error instanceof Error ? error.message : String(error)}`);
             return null;
         }
     }
@@ -129,7 +129,7 @@ export class TomTomSpeedLimitService {
     /**
      * Obtiene límite de velocidad desde caché
      */
-    private async getFromCache(lat: number, lon: number): Promise<any> {
+    private async getFromCache(lat: number, lon: number): Promise<Awaited<ReturnType<typeof prisma.speed_limits_cache.findFirst>>> {
         try {
             const result = await prisma.speed_limits_cache.findFirst({
                 where: {
@@ -148,8 +148,8 @@ export class TomTomSpeedLimitService {
             });
 
             return result;
-        } catch (error: any) {
-            logger.error(`Error al obtener de caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error al obtener de caché: ${error instanceof Error ? error.message : String(error)}`);
             return null;
         }
     }
@@ -157,7 +157,7 @@ export class TomTomSpeedLimitService {
     /**
      * Verifica si el caché es válido
      */
-    private isCacheValid(cached: any): boolean {
+    private isCacheValid(cached: NonNullable<Awaited<ReturnType<typeof prisma.speed_limits_cache.findFirst>>>): boolean {
         if (!cached.cached_at) return false;
 
         const age = Date.now() - new Date(cached.cached_at).getTime();
@@ -184,8 +184,8 @@ export class TomTomSpeedLimitService {
             });
 
             logger.debug(`💾 Límite de velocidad guardado en caché: ${speedLimit} km/h`);
-        } catch (error: any) {
-            logger.error(`Error al guardar en caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error al guardar en caché: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 
@@ -237,8 +237,8 @@ export class TomTomSpeedLimitService {
             });
 
             logger.info(`🗑️ Caché limpiado: ${result.count} registros eliminados`);
-        } catch (error: any) {
-            logger.error(`Error al limpiar caché: ${error.message}`);
+        } catch (error: unknown) {
+            logger.error(`Error al limpiar caché: ${error instanceof Error ? error.message : String(error)}`);
         }
     }
 }

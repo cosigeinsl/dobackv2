@@ -16,6 +16,33 @@ import type { DetectionResult } from './EventDetectorFactory';
 
 const logger = createLogger('EventDetectorWithGPS');
 
+interface StabilityMeasurementLike {
+    timestamp: Date;
+    si?: number | null;
+    sif?: number | null;
+    ax?: number | null;
+    ay?: number | null;
+    az?: number | null;
+    gx?: number | null;
+    gy?: number | null;
+    gz?: number | null;
+    roll?: number | null;
+    pitch?: number | null;
+    yaw?: number | null;
+    speed?: number | null;
+    lat?: number | null;
+    lon?: number | null;
+    interpolatedGPS?: boolean;
+    rotativoState?: number;
+    [key: string]: unknown;
+}
+
+interface LensConfigShape {
+    thresholds?: { grave?: number; moderada?: number; leve?: number };
+    config?: { thresholds?: { event?: number }; rules?: { episodeGapMs?: number; maxEpisodeMs?: number } };
+    [key: string]: unknown;
+}
+
 /** Umbrales para detección automática de sensor anómalo (patrón DOBACK024) */
 const SENSOR_ANOMALY_THRESHOLDS = {
     /** stddev(SI) > este valor indica variabilidad anormal */
@@ -60,7 +87,7 @@ const SI_RECONSTRUCTION_COEFFS = {
  * @param measurements Mediciones ordenadas por timestamp
  * @param maxRollDeg Máximo |roll| permitido (por defecto 1000°, valores >100° son imposibles)
  */
-function filterRollImpossible(measurements: any[], maxRollDeg: number = SENSOR_ANOMALY_THRESHOLDS.ROLL_FILTER_DEG): any[] {
+function filterRollImpossible(measurements: StabilityMeasurementLike[], maxRollDeg: number = SENSOR_ANOMALY_THRESHOLDS.ROLL_FILTER_DEG): StabilityMeasurementLike[] {
     if (!measurements?.length) return measurements;
     const filtered = measurements.filter(m => {
         const roll = Number(m?.roll);
@@ -86,7 +113,7 @@ function filterRollImpossible(measurements: any[], maxRollDeg: number = SENSOR_A
  *
  * @param measurements Mediciones (con campos ax, ay, az) ordenadas por timestamp
  */
-function reconstructSIFromAccelerometers(measurements: any[]): any[] {
+function reconstructSIFromAccelerometers(measurements: StabilityMeasurementLike[]): StabilityMeasurementLike[] {
     if (!measurements?.length) return measurements;
     let nReconstructed = 0;
     const result = measurements.map(m => {
@@ -114,11 +141,11 @@ function reconstructSIFromAccelerometers(measurements: any[]): any[] {
  * (variabilidad SI extrema, roll imposible). Usado para aplicar corrección automática.
  * No modifica datos; solo devuelve si se recomienda suavizado.
  */
-function detectSensorAnomaly(measurements: any[]): boolean {
+function detectSensorAnomaly(measurements: StabilityMeasurementLike[]): boolean {
     if (!measurements?.length) return false;
     const n = Math.min(measurements.length, SENSOR_ANOMALY_THRESHOLDS.SAMPLE_SIZE);
     const step = measurements.length <= n ? 1 : Math.max(1, Math.floor(measurements.length / n));
-    const sample: any[] = [];
+    const sample: StabilityMeasurementLike[] = [];
     for (let i = 0; i < measurements.length && sample.length < n; i += step) {
         sample.push(measurements[i]);
     }
@@ -161,7 +188,7 @@ function detectSensorAnomaly(measurements: any[]): boolean {
  * @param window Tamaño de ventana EMA (1 = sin suavizado)
  * @returns Mediciones con SI suavizado (copia, no muta el original)
  */
-export function applySISmoothing(measurements: any[], window: number): any[] {
+export function applySISmoothing(measurements: StabilityMeasurementLike[], window: number): StabilityMeasurementLike[] {
     if (window <= 1 || measurements.length === 0) return measurements;
     const alpha = 2 / (window + 1);
     const result = new Array(measurements.length);
@@ -176,7 +203,7 @@ export function applySISmoothing(measurements: any[], window: number): any[] {
 /**
  * ✅ PLASMA: Clasifica severidad usando umbrales del lente
  */
-function classifySeverityWithLens(si: number, lensConfig: any): string | null {
+function classifySeverityWithLens(si: number, lensConfig: LensConfigShape): string | null {
     const thresholds = lensConfig?.thresholds || {
         grave: 0.20,
         moderada: 0.35,
@@ -350,7 +377,7 @@ export interface EventoDetectado {
         accmag: number;
     };
     // ✅ NUEVO: Details con clasificación descriptiva (JSON)
-    details?: any;
+    details?: Record<string, unknown>;
 }
 
 /**
@@ -362,7 +389,7 @@ export interface EventoDetectado {
  * @returns Array de tipos de eventos detectados
  */
 function detectarTiposEvento(
-    muestra: any,
+    muestra: StabilityMeasurementLike,
     turnDirection: 'derecha' | 'izquierda' | 'frontal' | 'recto',
     descriptiveClassification?: { type: string; description: string; confidence: number }
 ): string[] {
@@ -489,7 +516,7 @@ interface Episode {
         timestamp: Date;
         si: number;
         siValidation: ReturnType<typeof validateAndNormalizeSI>;
-        muestra: any;
+        muestra: StabilityMeasurementLike;
     }>;
     allTypes: string[];
 }
@@ -504,7 +531,7 @@ interface Episode {
  * @param measurements Mediciones de estabilidad ordenadas por timestamp
  * @returns Array de episodios detectados
  */
-export function buildEpisodes(measurements: any[], lensConfig: any): Episode[] {
+export function buildEpisodes(measurements: StabilityMeasurementLike[], lensConfig: LensConfigShape): Episode[] {
     const SI_THRESHOLD = lensConfig?.config?.thresholds?.event ?? DEFAULT_SI_THRESHOLD;
     const END_GAP_MS = lensConfig?.config?.rules?.episodeGapMs ?? DEFAULT_END_GAP_MS;
     const MAX_EPISODE_MS = lensConfig?.config?.rules?.maxEpisodeMs ?? DEFAULT_MAX_EPISODE_MS;
@@ -679,7 +706,7 @@ export class EventDetectorWithGPS {
                 select: { organizationId: true, vehicleId: true }
             });
             const lens = await getDefaultLens(session?.organizationId);
-            const lensConfig = lens.config as any;
+            const lensConfig = lens.config as LensConfigShape;
 
             let siSmoothingWindow = 1;
             let sensorAnomalyMitigation: 'auto' | 'always' | 'never' = 'auto';
@@ -1044,7 +1071,7 @@ export class EventDetectorWithGPS {
                 if (muestra.lat && muestra.lon) {
                     // Buscar GPS más cercano en gpsConRotativo
                     const eventTime = episodio.startTs.getTime();
-                    let closestGPS: any = null;
+                    let closestGPS: { timestamp: Date; [key: string]: unknown } | null = null;
                     let minTimeDiff = Infinity;
                     
                     for (const gps of gpsConRotativo) {
@@ -1182,7 +1209,7 @@ export class EventDetectorWithGPS {
                         
                         // ✅ NUEVO: Información específica por tipo de evento
                         eventSpecifics: (() => {
-                            const specifics: any = {
+                            const specifics: Record<string, unknown> = {
                                 turn_direction: turnDirection,
                                 speed: muestra.speed,
                                 rotativo_on: rotativoMap.get(muestra.timestamp.getTime()) || false,
@@ -1323,7 +1350,7 @@ export class EventDetectorWithGPS {
 
                             return specifics;
                         })()
-                    } as any
+                    } as unknown as EventoDetectado
                 });
             }
 
@@ -1533,7 +1560,7 @@ export class EventDetectorWithGPS {
                         si_raw: siValidation.si_raw,
                         si_clamped: siValidation.si_clamped,
                         sif: muestra.sif
-                    } as any
+                    } as unknown as EventoDetectado
                 });
             }
 
@@ -1688,10 +1715,11 @@ export class EventDetectorWithGPS {
                                 lon: evento.lon
                         });
                         }
-                    } catch (error: any) {
+                    } catch (error: unknown) {
                         // Si es error de duplicado (P2002), ignorar (idempotencia)
                         // Nota: Con ON CONFLICT esto no debería ocurrir, pero lo mantenemos por seguridad
-                        if (error.code === 'P2002') {
+                        const prismaError = error as { code?: string };
+                        if (prismaError.code === 'P2002') {
                             logger.debug(`Evento duplicado omitido (P2002): ${evento.tipo} en ${evento.timestamp.toISOString()} para sesión ${sessionId.substring(0, 8)}...`);
                             continue;
                         }
@@ -1708,7 +1736,7 @@ export class EventDetectorWithGPS {
                         'E'
                     );
                     // #endregion
-                } catch (error: any) {
+                } catch (error: unknown) {
                     // #region agent log - Event save error
                     debugLogError(
                         'EventDetectorWithGPS.ts:419',
@@ -1721,7 +1749,7 @@ export class EventDetectorWithGPS {
                     );
                     // #endregion
 
-                    logger.error(`Error guardando evento: ${error.message}`);
+                    logger.error(`Error guardando evento: ${error instanceof Error ? error.message : String(error)}`);
                 }
             }
 
@@ -1770,9 +1798,9 @@ export class EventDetectorWithGPS {
                           AND geog IS NULL
                     `;
                     logger.debug(`   ✅ Geog poblado para eventos de sesión ${sessionId}`);
-                } catch (error: any) {
+                } catch (error: unknown) {
                     // Si falla, no es crítico (el trigger debería hacerlo)
-                    logger.debug(`   ⚠️ Error poblando geog en eventos (no crítico): ${error.message}`);
+                    logger.debug(`   ⚠️ Error poblando geog en eventos (no crítico): ${error instanceof Error ? error.message : String(error)}`);
                 }
             }
 
@@ -1802,7 +1830,7 @@ export class EventDetectorWithGPS {
 
             return { total: eventos.length, guardados };
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             // #region agent log - Critical error
             debugLogError(
                 'EventDetectorWithGPS.ts:428',
@@ -1813,21 +1841,22 @@ export class EventDetectorWithGPS {
             // #endregion
 
             // ✅ MEJORA: Logging más detallado del error
-            const errorMessage = error?.message || String(error);
-            const errorStack = error?.stack || 'No stack trace available';
+            const errorObj = error as { message?: string; stack?: string; constructor?: { name?: string }; code?: string };
+            const errorMessage = errorObj?.message || String(error);
+            const errorStack = errorObj?.stack || 'No stack trace available';
             
             logger.error(`❌ Error en detectarYGuardarEventos para sesión ${sessionId}:`, {
                 message: errorMessage,
                 stack: errorStack,
-                errorType: error?.constructor?.name || typeof error,
-                errorCode: error?.code,
+                errorType: errorObj?.constructor?.name || typeof error,
+                errorCode: errorObj?.code,
                 sessionId: sessionId.substring(0, 8) + '...'
             });
             
             // ✅ MEJORA: Lanzar error con contexto adicional
             const enhancedError = new Error(`Error generando eventos para sesión ${sessionId}: ${errorMessage}`);
-            (enhancedError as any).originalError = error;
-            (enhancedError as any).sessionId = sessionId;
+            (enhancedError as Error & { originalError?: unknown; sessionId?: string }).originalError = error;
+            (enhancedError as Error & { originalError?: unknown; sessionId?: string }).sessionId = sessionId;
             throw enhancedError;
         }
     }
@@ -1844,8 +1873,8 @@ export class EventDetectorWithGPS {
             try {
                 const resultado = await this.detectarYGuardarEventos(sessionId);
                 resultados.set(sessionId, resultado);
-            } catch (error: any) {
-                logger.error(`Error detectando eventos para sesión ${sessionId}`, { error: error.message });
+            } catch (error: unknown) {
+                logger.error(`Error detectando eventos para sesión ${sessionId}`, { error: error instanceof Error ? error.message : String(error) });
                 resultados.set(sessionId, { total: 0, guardados: 0 });
             }
         });

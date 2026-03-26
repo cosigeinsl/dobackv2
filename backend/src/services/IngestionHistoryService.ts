@@ -12,16 +12,27 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { ProcessingStatus } from '@prisma/client';
 
+type IngestionHistoryModel = {
+    create: (args: unknown) => Promise<unknown>;
+    findMany: (args: unknown) => Promise<unknown[]>;
+    groupBy: (args: unknown) => Promise<Array<{ operationType: string; status: string; _count: { id: number } }>>;
+    deleteMany: (args: unknown) => Promise<{ count: number }>;
+} | undefined;
+
+function getIngestionHistoryModel(): IngestionHistoryModel {
+    return (prisma as unknown as Record<string, unknown>).ingestionHistory as IngestionHistoryModel;
+}
+
 interface IngestionLogData {
     organizationId: string;
     vehicleId: string;
     date: Date;
     operationType: 'SCAN' | 'PROCESS' | 'VALIDATE' | 'CREATE_SESSION' | 'ERROR';
     status: ProcessingStatus;
-    filesProcessed?: any[];
+    filesProcessed?: Record<string, unknown>[];
     sessionsCreated?: string[];
-    errors?: any[];
-    metadata?: Record<string, any>;
+    errors?: Record<string, unknown>[];
+    metadata?: Record<string, unknown>;
     processingTime?: number;
 }
 
@@ -31,7 +42,7 @@ export class IngestionHistoryService {
      */
     static async logOperation(data: IngestionLogData): Promise<void> {
         try {
-            const ingestionHistory = (prisma as any).ingestionHistory;
+            const ingestionHistory = getIngestionHistoryModel();
             if (!ingestionHistory) {
                 logger.debug('📝 Historial de ingesta no disponible (modelo no existe en Prisma)', {
                     operationType: data.operationType,
@@ -75,7 +86,7 @@ export class IngestionHistoryService {
         organizationId: string,
         vehicleId: string,
         date: Date,
-        filesFound: any[],
+        filesFound: Array<{ type?: string } & Record<string, unknown>>,
         status: ProcessingStatus = 'COMPLETED'
     ): Promise<void> {
         await this.logOperation({
@@ -99,9 +110,9 @@ export class IngestionHistoryService {
         organizationId: string,
         vehicleId: string,
         date: Date,
-        files: any[],
+        files: Record<string, unknown>[],
         sessionsCreated: string[],
-        errors: any[] = [],
+        errors: Record<string, unknown>[] = [],
         processingTime: number,
         status: ProcessingStatus = 'COMPLETED'
     ): Promise<void> {
@@ -159,7 +170,7 @@ export class IngestionHistoryService {
         vehicleId: string,
         date: Date,
         sessionId: string,
-        filesUsed: any[],
+        filesUsed: Array<{ type?: string } & Record<string, unknown>>,
         processingTime: number,
         status: ProcessingStatus = 'COMPLETED'
     ): Promise<void> {
@@ -188,9 +199,10 @@ export class IngestionHistoryService {
         vehicleId: string,
         date: Date,
         operationType: IngestionLogData['operationType'],
-        error: any,
-        context?: Record<string, any>
+        error: unknown,
+        context?: Record<string, unknown>
     ): Promise<void> {
+        const errObj = error instanceof Error ? error : { message: String(error), stack: undefined, name: 'Error' };
         await this.logOperation({
             organizationId,
             vehicleId,
@@ -198,12 +210,12 @@ export class IngestionHistoryService {
             operationType,
             status: 'FAILED',
             errors: [{
-                message: error.message || 'Unknown error',
-                stack: error.stack,
+                message: errObj.message || 'Unknown error',
+                stack: errObj.stack,
                 ...context
             }],
             metadata: {
-                errorType: error.name || 'Error',
+                errorType: errObj.name || 'Error',
                 ...context
             }
         });
@@ -219,7 +231,7 @@ export class IngestionHistoryService {
         limit: number = 100
     ) {
         try {
-            const ingestionHistory = (prisma as any).ingestionHistory;
+            const ingestionHistory = getIngestionHistoryModel();
             if (!ingestionHistory) return [];
             const history = await ingestionHistory.findMany({
                 where: {
@@ -261,7 +273,7 @@ export class IngestionHistoryService {
         endDate: Date
     ) {
         try {
-            const ingestionHistory = (prisma as any).ingestionHistory;
+            const ingestionHistory = getIngestionHistoryModel();
             if (!ingestionHistory) {
                 return { totalOperations: 0, successfulOperations: 0, failedOperations: 0, successRate: 0, operationsByType: {} };
             }
@@ -315,7 +327,7 @@ export class IngestionHistoryService {
             const cutoffDate = new Date();
             cutoffDate.setDate(cutoffDate.getDate() - daysToKeep);
 
-            const ingestionHistory = (prisma as any).ingestionHistory;
+            const ingestionHistory = getIngestionHistoryModel();
             if (!ingestionHistory) return 0;
             const result = await ingestionHistory.deleteMany({
                 where: {

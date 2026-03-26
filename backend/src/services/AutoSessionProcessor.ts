@@ -264,7 +264,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
                     await processSessionsWithAdvancedViolations([session.id]);
                 } catch (_) {}
-            } catch (postProcessError: any) {
+            } catch (postProcessError: unknown) {
                 logger.error(`⚠️ Error en post-procesamiento para sesión ${session.id}:`, postProcessError);
                 // Continuar aunque falle el post-procesamiento (compatibilidad hacia atrás)
             }
@@ -371,12 +371,12 @@ export class AutoSessionProcessor extends EventEmitter {
      * Procesa archivos de un grupo
      */
     private async processFiles(group: SessionGroup): Promise<{
-        gpsData: any[];
-        stabilityData: any[];
-        canData: any[];
-        rotativoData: any[];
+        gpsData: Record<string, unknown>[];
+        stabilityData: Record<string, unknown>[];
+        canData: Record<string, unknown>[];
+        rotativoData: Record<string, unknown>[];
     }> {
-        const descartes: Record<string, any[]> = {
+        const descartes: Record<string, Record<string, unknown>[]> = {
             CAN: [],
             GPS: [],
             ESTABILIDAD: [],
@@ -384,7 +384,7 @@ export class AutoSessionProcessor extends EventEmitter {
         };
 
         // Procesar archivos GPS
-        const gpsData: any[] = [];
+        const gpsData: Record<string, unknown>[] = [];
         for (const fileInfo of group.files.GPS) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
@@ -398,7 +398,7 @@ export class AutoSessionProcessor extends EventEmitter {
         }
 
         // Procesar archivos de estabilidad
-        const stabilityData: any[] = [];
+        const stabilityData: Record<string, unknown>[] = [];
         for (const fileInfo of group.files.ESTABILIDAD) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
@@ -412,7 +412,7 @@ export class AutoSessionProcessor extends EventEmitter {
         }
 
         // Procesar archivos CAN
-        const canData: any[] = [];
+        const canData: Record<string, unknown>[] = [];
         for (const fileInfo of group.files.CAN) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
@@ -426,7 +426,7 @@ export class AutoSessionProcessor extends EventEmitter {
         }
 
         // Procesar archivos rotativo
-        const rotativoData: any[] = [];
+        const rotativoData: Record<string, unknown>[] = [];
         for (const fileInfo of group.files.ROTATIVO) {
             try {
                 const buffer = fs.readFileSync(fileInfo.filePath);
@@ -454,7 +454,7 @@ export class AutoSessionProcessor extends EventEmitter {
     /**
      * Crea una sesión en la base de datos
      */
-    private async createSession(vehicleId: string, organizationId: string, data: any) {
+    private async createSession(vehicleId: string, organizationId: string, data: { gpsData: Array<{ timestamp?: unknown }>; stabilityData: Array<{ timestamp?: unknown }>; canData: Array<{ timestamp?: unknown }>; rotativoData: Array<{ timestamp?: unknown }> }) {
         // Obtener timestamps globales
         let minTimestamp: number | null = null;
         let maxTimestamp: number | null = null;
@@ -507,13 +507,13 @@ export class AutoSessionProcessor extends EventEmitter {
     /**
      * Inserta datos de la sesión en la base de datos
      */
-    private async insertSessionData(sessionId: string, data: any): Promise<void> {
+    private async insertSessionData(sessionId: string, data: { gpsData: Record<string, unknown>[]; stabilityData: Record<string, unknown>[]; canData: Record<string, unknown>[]; rotativoData: Record<string, unknown>[] }): Promise<void> {
         // Insertar datos GPS
         if (data.gpsData.length > 0) {
             logger.debug(`📍 Insertando ${data.gpsData.length} puntos GPS`);
 
             for (let i = 0; i < data.gpsData.length; i += 1000) {
-                const batch = data.gpsData.slice(i, i + 1000).map((point: any) => ({
+                const batch = data.gpsData.slice(i, i + 1000).map((point) => ({
                     sessionId,
                     timestamp: point.timestamp,
                     latitude: point.latitude,
@@ -543,13 +543,13 @@ export class AutoSessionProcessor extends EventEmitter {
             for (let i = 0; i < data.stabilityData.length; i += 1000) {
                 const batch = data.stabilityData
                     .slice(i, i + 1000)
-                    .filter((point: any) => {
+                    .filter((point) => {
                         const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                         return requiredFields.every(field =>
                             point[field] !== undefined && point[field] !== null
                         );
                     })
-                    .map((point: any) => {
+                    .map((point) => {
                         // ✅ NUEVO: Calcular SIF si no está presente
                         let sif = point.sif ?? null;
                         if (sif === null && point.ay !== undefined && point.az !== undefined) {
@@ -595,7 +595,7 @@ export class AutoSessionProcessor extends EventEmitter {
             logger.debug(`🚗 Insertando ${data.canData.length} frames CAN`);
 
             for (let i = 0; i < data.canData.length; i += 1000) {
-                const batch = data.canData.slice(i, i + 1000).map((point: any) => ({
+                const batch = data.canData.slice(i, i + 1000).map((point) => ({
                     sessionId,
                     timestamp: typeof point.timestamp === 'string'
                         ? this.parseTimestamp(point.timestamp)
@@ -619,7 +619,7 @@ export class AutoSessionProcessor extends EventEmitter {
             logger.debug(`🔄 Insertando ${data.rotativoData.length} puntos rotativo`);
 
             for (let i = 0; i < data.rotativoData.length; i += 1000) {
-                const batch = data.rotativoData.slice(i, i + 1000).map((point: any) => ({
+                const batch = data.rotativoData.slice(i, i + 1000).map((point) => ({
                     sessionId,
                     timestamp: typeof point.timestamp === 'string'
                         ? this.parseTimestamp(point.timestamp)
@@ -693,7 +693,7 @@ export class AutoSessionProcessor extends EventEmitter {
     /**
      * Maneja errores de procesamiento
      */
-    private handleSessionError(group: SessionGroup, error: any): void {
+    private handleSessionError(group: SessionGroup, error: unknown): void {
         logger.error(`❌ Error en sesión: ${group.vehicleId}_${group.date}`, error);
     }
 
@@ -748,7 +748,7 @@ export class AutoSessionProcessor extends EventEmitter {
     public getStats(): {
         isProcessing: boolean;
         queueLength: number;
-        fileWatcherStats: any;
+        fileWatcherStats: unknown;
     } {
         return {
             isProcessing: this.isProcessing,

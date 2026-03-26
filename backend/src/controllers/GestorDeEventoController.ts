@@ -173,7 +173,7 @@ export class GestorDeEventoController {
         try {
             const { vehicleId, eventId, sessionId, limit = 50, offset = 0 } = req.query;
 
-            const filters: any = {};
+            const filters: Record<string, unknown> = {};
             if (vehicleId) filters.vehicleId = vehicleId;
             if (eventId) filters.eventId = eventId;
             if (sessionId) filters.sessionId = sessionId;

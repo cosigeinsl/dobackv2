@@ -69,7 +69,7 @@ interface FunctionCallOutputItem {
 interface ReasoningItem {
     id?: string;
     type: 'reasoning';
-    content: any[];
+    content: unknown[];
     summary?: string[];
     encrypted_content?: string;
 }
@@ -104,7 +104,7 @@ interface ResponsesInput {
             json_schema: {
                 name: string;
                 strict?: boolean;
-                schema: any;
+                schema: Record<string, unknown>;
             };
         };
     };
@@ -145,7 +145,7 @@ interface CustomFunction {
     description?: string;
     parameters: {
         type: 'object';
-        properties: Record<string, any>;
+        properties: Record<string, unknown>;
         required?: string[];
         additionalProperties?: boolean;
     };
@@ -245,7 +245,7 @@ export class OpenAIResponsesService {
                 previous_response_id: params.previous_response_id,
                 reasoning_effort: params.reasoning_effort || 'medium',
                 verbosity: params.verbosity || 'medium'
-            } as any);
+            } as unknown as Parameters<typeof client.responses.create>[0]);
 
             logger.info('Respuesta generada exitosamente', {
                 responseId: response.id,
@@ -262,15 +262,16 @@ export class OpenAIResponsesService {
                 created_at: response.created_at
             };
 
-        } catch (error: any) {
-            logger.error('Error generando respuesta con OpenAI', { 
-                error: error.message,
-                code: error.code,
-                type: error.type
+        } catch (error: unknown) {
+            const err = error as { message?: string; code?: string; type?: string };
+            logger.error('Error generando respuesta con OpenAI', {
+                error: err.message,
+                code: err.code,
+                type: err.type
             });
-            
+
             // Fallback a modo simulado si hay error de API
-            if (error.code === 'invalid_api_key' || error.code === 'insufficient_quota') {
+            if (err.code === 'invalid_api_key' || err.code === 'insufficient_quota') {
                 logger.warn('Usando modo simulado debido a error de API');
                 return this.simulateResponse(params);
             }
@@ -282,7 +283,7 @@ export class OpenAIResponsesService {
     /**
      * Genera análisis de estabilidad con IA
      */
-    async analyzeStability(data: any, context: string = 'análisis general'): Promise<any> {
+    async analyzeStability(data: unknown, context: string = 'análisis general'): Promise<unknown> {
         const prompt = this.buildStabilityPrompt(data, context);
 
         const response = await this.createResponse({
@@ -303,7 +304,7 @@ Incluye métricas, patrones, riesgos y recomendaciones.`,
     /**
      * Genera análisis de telemetría con IA
      */
-    async analyzeTelemetry(data: any, context: string = 'análisis general'): Promise<any> {
+    async analyzeTelemetry(data: unknown, context: string = 'análisis general'): Promise<unknown> {
         const prompt = this.buildTelemetryPrompt(data, context);
 
         const response = await this.createResponse({
@@ -327,7 +328,7 @@ Proporciona recomendaciones accionables basadas en los datos.`,
     async chat(
         message: string, 
         previousResponseId?: string,
-        organizationContext?: any
+        organizationContext?: unknown
     ): Promise<AIResponse> {
         // Construir input con items si hay contexto previo
         let input: string | ResponseItem[];
@@ -454,7 +455,7 @@ Usa las funciones disponibles cuando necesites datos específicos.`,
     /**
      * Genera reporte PDF con análisis de IA
      */
-    async generateReportAnalysis(reportData: any, reportType: string): Promise<any> {
+    async generateReportAnalysis(reportData: unknown, reportType: string): Promise<unknown> {
         const prompt = this.buildReportPrompt(reportData, reportType);
 
         const response = await this.createResponse({
@@ -474,7 +475,7 @@ Incluye: resumen ejecutivo, hallazgos clave, tendencias, riesgos y recomendacion
     /**
      * Detecta patrones con IA avanzada
      */
-    async detectPatterns(events: any[], timeRange: string): Promise<any> {
+    async detectPatterns(events: unknown[], timeRange: string): Promise<unknown> {
         const prompt = `Analiza los siguientes eventos de estabilidad y detecta patrones:
 
 Período: ${timeRange}
@@ -512,7 +513,7 @@ Identifica patrones ocultos y proporciona insights accionables.`,
     /**
      * Genera sugerencias predictivas
      */
-    async generatePredictions(historicalData: any[], vehicle: any): Promise<any> {
+    async generatePredictions(historicalData: unknown[], vehicle: unknown): Promise<unknown> {
         const prompt = `Genera predicciones basadas en datos históricos:
 
 Vehículo: ${vehicle.name} (${vehicle.licensePlate})
@@ -549,7 +550,7 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
     /**
      * Análisis con Structured Outputs (JSON Schema)
      */
-    async analyzeWithStructure(data: any, schema: any): Promise<any> {
+    async analyzeWithStructure(data: unknown, schema: Record<string, unknown>): Promise<unknown> {
         const response = await this.createResponse({
             input: JSON.stringify(data),
             instructions: 'Analiza los datos y devuelve un análisis estructurado según el schema proporcionado.',
@@ -575,7 +576,7 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
     /**
      * Construye prompt para análisis de estabilidad
      */
-    private buildStabilityPrompt(data: any, context: string): string {
+    private buildStabilityPrompt(data: unknown, context: string): string {
         const stats = data.statistics;
         
         return `Analiza estos datos de estabilidad vehicular:
@@ -612,7 +613,7 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
     /**
      * Construye prompt para análisis de telemetría
      */
-    private buildTelemetryPrompt(data: any, context: string): string {
+    private buildTelemetryPrompt(data: unknown, context: string): string {
         const stats = data.statistics;
         
         return `Analiza estos datos de telemetría vehicular:
@@ -643,7 +644,7 @@ Genera un análisis que incluya:
     /**
      * Construye prompt para reporte
      */
-    private buildReportPrompt(data: any, reportType: string): string {
+    private buildReportPrompt(data: unknown, reportType: string): string {
         return `Genera un análisis ejecutivo para reporte de tipo "${reportType}":
 
 Datos del reporte:
@@ -663,8 +664,8 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Extrae reasoning summary del output
      */
-    private extractReasoningSummary(output: Array<any>): string | undefined {
-        const reasoningItem = output.find((item: any) => item.type === 'reasoning');
+    private extractReasoningSummary(output: Array<unknown>): string | undefined {
+        const reasoningItem = output.find((item) => (item as ResponseItem).type === 'reasoning') as ReasoningItem | undefined;
         if (reasoningItem && reasoningItem.summary) {
             return reasoningItem.summary.join(' ');
         }
@@ -674,7 +675,7 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Parsea respuesta de análisis de estabilidad
      */
-    private parseStabilityResponse(response: AIResponse): any {
+    private parseStabilityResponse(response: AIResponse): { id: string; analysis: string; reasoning: string | undefined; metadata: { model: string; created_at: number; response_id: string } } {
         return {
             id: response.id,
             analysis: response.output_text,
@@ -690,7 +691,7 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Parsea respuesta de análisis de telemetría
      */
-    private parseTelemetryResponse(response: AIResponse): any {
+    private parseTelemetryResponse(response: AIResponse): { id: string; analysis: string; reasoning: string | undefined; metadata: { model: string; created_at: number; response_id: string } } {
         return {
             id: response.id,
             analysis: response.output_text,
@@ -706,7 +707,7 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Parsea respuesta de reporte
      */
-    private parseReportResponse(response: AIResponse): any {
+    private parseReportResponse(response: AIResponse): { id: string; executive_summary: string; reasoning: string | undefined; metadata: { model: string; created_at: number; response_id: string } } {
         return {
             id: response.id,
             executive_summary: response.output_text,
@@ -722,7 +723,7 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Parsea respuesta de detección de patrones
      */
-    private parsePatternResponse(response: AIResponse): any {
+    private parsePatternResponse(response: AIResponse): { id: string; patterns: string; reasoning: string | undefined; metadata: { model: string; created_at: number; response_id: string } } {
         return {
             id: response.id,
             patterns: response.output_text,
@@ -738,7 +739,7 @@ Usa un tono profesional adecuado para presentación a directivos.`;
     /**
      * Parsea respuesta de predicciones
      */
-    private parsePredictionResponse(response: AIResponse): any {
+    private parsePredictionResponse(response: AIResponse): { id: string; predictions: string; reasoning: string | undefined; metadata: { model: string; created_at: number; response_id: string } } {
         return {
             id: response.id,
             predictions: response.output_text,

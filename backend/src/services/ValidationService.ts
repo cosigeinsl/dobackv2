@@ -8,13 +8,13 @@ interface ValidationResult {
 interface ValidationError {
     field: string;
     message: string;
-    value?: any;
+    value?: unknown;
 }
 
 export class ValidationService {
     constructor() {}
 
-    public validateTelemetryData(data: any): ValidationResult {
+    public validateTelemetryData(data: Record<string, unknown>): ValidationResult {
         const errors: ValidationError[] = [];
 
         // Validar timestamp
@@ -73,18 +73,19 @@ export class ValidationService {
 
         // Validar ubicación
         if (data.location) {
-            if (!this.isValidLatitude(data.location.latitude)) {
+            const location = data.location as Record<string, unknown>;
+            if (!this.isValidLatitude(location.latitude)) {
                 errors.push({
                     field: 'location.latitude',
                     message: 'Invalid latitude',
-                    value: data.location.latitude
+                    value: location.latitude
                 });
             }
-            if (!this.isValidLongitude(data.location.longitude)) {
+            if (!this.isValidLongitude(location.longitude)) {
                 errors.push({
                     field: 'location.longitude',
                     message: 'Invalid longitude',
-                    value: data.location.longitude
+                    value: location.longitude
                 });
             }
         }
@@ -95,7 +96,7 @@ export class ValidationService {
         };
     }
 
-    public validateStabilityData(data: any): ValidationResult {
+    public validateStabilityData(data: Record<string, unknown>): ValidationResult {
         const errors: ValidationError[] = [];
 
         // Validar timestamp
@@ -196,7 +197,7 @@ export class ValidationService {
         };
     }
 
-    public validateUserData(data: any): ValidationResult {
+    public validateUserData(data: Record<string, unknown>): ValidationResult {
         const errors: ValidationError[] = [];
 
         // Validar email
@@ -251,7 +252,7 @@ export class ValidationService {
         };
     }
 
-    public validateVehicleData(data: any): ValidationResult {
+    public validateVehicleData(data: Record<string, unknown>): ValidationResult {
         const errors: ValidationError[] = [];
 
         // Validar nombre
@@ -305,54 +306,54 @@ export class ValidationService {
         };
     }
 
-    private isValidDate(date: any): boolean {
+    private isValidDate(date: unknown): boolean {
         if (date instanceof Date) {
             return !isNaN(date.getTime());
         }
         return false;
     }
 
-    private isValidTimestamp(timestamp: any): boolean {
+    private isValidTimestamp(timestamp: unknown): boolean {
         if (typeof timestamp === 'number') {
             return !isNaN(timestamp) && isFinite(timestamp);
         }
         return false;
     }
 
-    private isValidLatitude(lat: any): boolean {
+    private isValidLatitude(lat: unknown): boolean {
         return typeof lat === 'number' && !isNaN(lat) && lat >= -90 && lat <= 90;
     }
 
-    private isValidLongitude(lon: any): boolean {
+    private isValidLongitude(lon: unknown): boolean {
         return typeof lon === 'number' && !isNaN(lon) && lon >= -180 && lon <= 180;
     }
 
-    private isValidAngle(angle: any): boolean {
+    private isValidAngle(angle: unknown): boolean {
         return typeof angle === 'number' && !isNaN(angle) && isFinite(angle);
     }
 
-    private isValidAcceleration(acc: any): boolean {
+    private isValidAcceleration(acc: unknown): boolean {
         return typeof acc === 'number' && !isNaN(acc) && isFinite(acc);
     }
 
-    private isValidLoad(load: any): boolean {
+    private isValidLoad(load: unknown): boolean {
         return typeof load === 'number' && !isNaN(load) && load >= 0 && load <= 1;
     }
 
-    private isValidEmail(email: any): boolean {
+    private isValidEmail(email: unknown): boolean {
         if (typeof email !== 'string') return false;
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         return emailRegex.test(email);
     }
 
-    private isValidPassword(password: any): boolean {
+    private isValidPassword(password: unknown): boolean {
         if (typeof password !== 'string') return false;
         // Al menos 8 caracteres, una letra, un número y un carácter especial
         const passwordRegex = /^(?=.*[A-Za-z])(?=.*\d)(?=.*[@$!%*#?&])[A-Za-z\d@$!%*#?&]{8,}$/;
         return passwordRegex.test(password);
     }
 
-    private isValidPlateNumber(plateNumber: any): boolean {
+    private isValidPlateNumber(plateNumber: unknown): boolean {
         if (typeof plateNumber !== 'string') return false;
         // Formato básico: XXXX-999 o similar
         const plateRegex = /^[A-Z0-9]{4,8}(-[A-Z0-9]{2,4})?$/;

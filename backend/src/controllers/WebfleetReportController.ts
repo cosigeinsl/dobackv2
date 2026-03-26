@@ -116,12 +116,13 @@ export class WebfleetReportController {
                     config: config
                 }
             });
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('ERROR en generateWebfleetReport:', error);
             res.status(500).json({
                 success: false,
                 message: 'Error interno del servidor',
-                error: error.message
+                error: msg
             });
         }
     }
@@ -190,12 +191,13 @@ export class WebfleetReportController {
             res.send(fileContent);
 
             logger.info('Archivo enviado exitosamente');
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('ERROR en downloadWebfleetReport:', error);
             res.status(500).json({
                 success: false,
                 message: 'Error descargando el reporte',
-                error: error.message
+                error: msg
             });
         }
     }

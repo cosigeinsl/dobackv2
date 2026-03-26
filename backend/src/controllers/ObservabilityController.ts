@@ -17,7 +17,7 @@ export class ObservabilityController {
             const { level, orgId, userId, route, from, to, search, limit = 20, offset = 0 } = req.query;
             const currentOrgId = req.orgId!;
 
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: currentOrgId
             };
 
@@ -124,7 +124,7 @@ export class ObservabilityController {
             const orgId = req.orgId!;
 
             // ✅ IMPLEMENTADO: Exportación real de logs desde ApplicationLog
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: orgId
             };
 
@@ -418,7 +418,7 @@ export class ObservabilityController {
             const orgId = req.orgId!;
 
             // ✅ IMPLEMENTADO: Exportación real de métricas desde Metric
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: orgId
             };
 
@@ -584,7 +584,7 @@ export class ObservabilityController {
             const orgId = req.orgId!;
 
             // Construir filtros para Prisma
-            const where: any = {
+            const where: Record<string, unknown> = {
                 organizationId: orgId
             };
 
@@ -1193,8 +1193,9 @@ export class ObservabilityController {
             try {
                 const { getQueueStats } = await import('../services/ReportQueueService');
                 queueStats = await getQueueStats();
-            } catch (error: any) {
-                logger.warn('BullMQ no disponible para métricas', { error: error.message });
+            } catch (error: unknown) {
+                const msg = error instanceof Error ? error.message : String(error);
+                logger.warn('BullMQ no disponible para métricas', { error: msg });
             }
 
             // Obtener estadísticas de KPICache
@@ -1533,12 +1534,13 @@ export class ObservabilityController {
                 }
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('❌ Error borrando todas las sesiones:', error);
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                details: error.message
+                details: msg
             });
         }
     };
@@ -1580,22 +1582,24 @@ export class ObservabilityController {
             });
 
             res.json({ success: true });
-        } catch (error: any) {
-            logger.error('Error capturando Web Vital', { 
-                error: error?.message || error, 
-                name: name || 'N/A', 
-                value: value ?? 'N/A', 
-                route: route || req.path || 'N/A' 
+        } catch (error: unknown) {
+            // TODO: narrow error type
+            const msg = error instanceof Error ? error.message : String(error);
+            logger.error('Error capturando Web Vital', {
+                error: msg,
+                name: name || 'N/A',
+                value: value ?? 'N/A',
+                route: route || req.path || 'N/A'
             });
-            
+
             // Si el error es porque el modelo no existe, dar mensaje más claro
-            if (error.message && error.message.includes('webVital')) {
+            if (msg.includes('webVital')) {
                 return res.status(500).json({
                     success: false,
                     error: 'Modelo webVital no disponible. Ejecutar: npx prisma generate y reiniciar backend'
                 });
             }
-            
+
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor'

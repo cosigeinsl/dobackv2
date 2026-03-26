@@ -52,7 +52,7 @@ export class SmartDataProcessor {
     private integrityValidator: FileIntegrityValidator;
     private startTime: Date;
     private acquiredLocks: string[] = []; // Track acquired locks for cleanup
-    private processingConfig: any;
+    private processingConfig: ReturnType<typeof configurationManager.getProcessingConfig>;
 
     constructor(config: SmartProcessingConfig) {
         this.config = config;
@@ -182,7 +182,7 @@ export class SmartDataProcessor {
      */
     private async processSingleCANFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: any = null;
+        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
 
         try {
             // Verificar si el archivo necesita ser procesado
@@ -327,7 +327,7 @@ export class SmartDataProcessor {
      */
     private async processSingleStabilityFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: any = null;
+        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -407,7 +407,7 @@ export class SmartDataProcessor {
      */
     private async processSingleGPSFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: any = null;
+        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -487,7 +487,7 @@ export class SmartDataProcessor {
      */
     private async processSingleRotativoFileSmart(filePath: string, result: SmartProcessingResult): Promise<void> {
         const fileName = path.basename(filePath);
-        let fileState: any = null;
+        let fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>> | null = null;
 
         try {
             const shouldProcess = await this.fileStateManager.shouldProcessFile(filePath, this.config.organizationId);
@@ -546,7 +546,7 @@ export class SmartDataProcessor {
     /**
      * Decodifica un archivo CAN usando el decodificador Python real con timeout
      */
-    private async decodeCANFile(filePath: string, fileState: any): Promise<void> {
+    private async decodeCANFile(filePath: string, fileState: Awaited<ReturnType<typeof this.fileStateManager.registerFile>>): Promise<void> {
         try {
             logger.info(`🔧 Decodificando archivo CAN real: ${fileState.fileName}`);
 
@@ -674,7 +674,7 @@ export class SmartDataProcessor {
     /**
      * Parsea una línea individual de archivo CAN
      */
-    private parseCANLine(line: string, lineNumber: number): any | null {
+    private parseCANLine(line: string, lineNumber: number): { timestamp: Date; data: string[]; lineNumber: number } | null {
         try {
             // Implementación básica de parsing de línea CAN
             // En una implementación real, esto usaría el parser existente
@@ -702,7 +702,7 @@ export class SmartDataProcessor {
     /**
      * Guarda datos CAN en la base de datos
      */
-    private async saveCANDataToDatabase(data: any[]): Promise<void> {
+    private async saveCANDataToDatabase(data: { timestamp: Date; data: string[]; lineNumber: number }[]): Promise<void> {
         // Implementación simulada
         // En una implementación real, esto guardaría en la base de datos
         logger.debug(`💾 Guardando ${data.length} registros CAN en la base de datos`);
@@ -716,7 +716,7 @@ export class SmartDataProcessor {
      */
     private async processStabilityFileData(filePath: string, fileName: string): Promise<number> {
         const buffer = await fs.readFile(filePath);
-        const descartes: any = { ESTABILIDAD: [] };
+        const descartes: { ESTABILIDAD: unknown[] } = { ESTABILIDAD: [] };
 
         const stabilityResult = parseStabilityFile(buffer, descartes);
         const stabilityData = stabilityResult.sessions.flatMap(s => s.data);
@@ -733,7 +733,7 @@ export class SmartDataProcessor {
      */
     private async processGPSFileData(filePath: string, fileName: string): Promise<number> {
         const buffer = await fs.readFile(filePath);
-        const descartes: any = { GPS: [] };
+        const descartes: { GPS: unknown[] } = { GPS: [] };
 
         const gpsResult = parseGPSFile(buffer, descartes);
         const gpsData = gpsResult.sessions.flatMap(s => s.data);
@@ -750,7 +750,7 @@ export class SmartDataProcessor {
      */
     private async processRotativoFileData(filePath: string, fileName: string): Promise<number> {
         const buffer = await fs.readFile(filePath);
-        const descartes: any = { ROTATIVO: [] };
+        const descartes: { ROTATIVO: unknown[] } = { ROTATIVO: [] };
 
         const rotativoResult = parseRotativoFile(buffer, descartes);
         const rotativoData = rotativoResult.sessions.flatMap(s => s.data);
@@ -823,7 +823,7 @@ export class SmartDataProcessor {
     /**
      * Obtiene estadísticas del procesamiento inteligente
      */
-    async getSmartProcessingStats(): Promise<any> {
+    async getSmartProcessingStats(): Promise<unknown> {
         try {
             const stats = await this.fileStateManager.getProcessingStats(this.config.organizationId, this.config.vehicleId);
 

@@ -397,7 +397,7 @@ export class TelemetryController {
             );
 
             // Construir filtros de tiempo solo si existen
-            const timeFilters: any = {};
+            const timeFilters: Record<string, Date> = {};
             if (start) {
                 try {
                     timeFilters.gte = new Date(start as string);
