@@ -13,7 +13,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { config } from '../config/env';
 import { getIngestionDataFolder } from '../config/paths';
-import { prisma } from '../lib/prisma';
+import { prisma } from '../utils/db';
 import { logger } from '../utils/logger';
 import { isRegenerationInProgress } from '../utils/regenerationLock';
 import { emailService } from './EmailService';
@@ -112,7 +112,7 @@ export class IngestionService {
                 await prisma.$connect();
             } catch (connectError) {
                 // Si ya está conectado, ignorar el error
-                if (!connectError.message?.includes('already connected')) {
+                if (!(connectError instanceof Error && connectError.message?.includes('already connected'))) {
                     logger.warn('⚠️ Prisma no estaba conectado, intentando reconectar...');
                 }
             }
@@ -160,7 +160,7 @@ export class IngestionService {
                     await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
                 } catch (error) {
                     logger.error(`Error escaneando organización ${org.id}`, error);
-                    result.errors.push(`Error en organización ${org.id}: ${error.message}`);
+                    result.errors.push(`Error en organización ${org.id}: ${error instanceof Error ? error.message : String(error)}`);
                 }
             }
 
@@ -175,7 +175,7 @@ export class IngestionService {
             return result;
         } catch (error) {
             logger.error('Error en scanAndEnqueue', error);
-            result.errors.push(`Error general: ${error.message}`);
+            result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
         }
     }
@@ -244,7 +244,7 @@ export class IngestionService {
                     await this.scanOrganizationFolder(orgFolder, org.id, result, startDate);
                 } catch (error) {
                     logger.error(`Error en forceRescan para organización ${org.id}`, error);
-                    result.errors.push(`Error en organización ${org.id}: ${error.message}`);
+                    result.errors.push(`Error en organización ${org.id}: ${error instanceof Error ? error.message : String(error)}`);
                 }
             }
 
@@ -252,7 +252,7 @@ export class IngestionService {
             return result;
         } catch (error) {
             logger.error('Error en forceRescan', error);
-            result.errors.push(`Error general: ${error.message}`);
+            result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
         }
     }
@@ -325,7 +325,7 @@ export class IngestionService {
             logger.info('Parque por defecto creado para ingesta', { organizationId, parkId: park.id, name: parkName });
             return park;
         } catch (e) {
-            logger.warn('No se pudo crear parque por defecto', { organizationId, error: e?.message });
+            logger.warn('No se pudo crear parque por defecto', { organizationId, error: e instanceof Error ? e.message : String(e) });
             return null;
         }
     }
@@ -373,7 +373,7 @@ export class IngestionService {
                 select: { id: true, name: true }
             });
         } catch (e) {
-            if (e?.code === 'P2002' && e?.meta?.target?.includes?.('identifier')) {
+            if ((e as { code?: string; meta?: { target?: string[] } })?.code === 'P2002' && (e as { meta?: { target?: { includes?: (s: string) => boolean } } })?.meta?.target?.includes?.('identifier')) {
                 vehicle = await prisma.vehicle.create({
                     data: {
                         ...createData,
@@ -466,7 +466,7 @@ export class IngestionService {
                         result.jobsCreated++;
                     }
                 } catch (error) {
-                    result.errors.push(`Error en ${path.basename(filePath)}: ${error?.message || 'Error desconocido'}`);
+                    result.errors.push(`Error en ${path.basename(filePath)}: ${error instanceof Error ? error.message : 'Error desconocido'}`);
                 }
             }
         }
@@ -631,13 +631,14 @@ export class IngestionService {
                     });
                 } catch (error) {
                     // ✅ Mejorar el manejo de errores para identificar problemas con prisma
-                    const errorMessage = error?.message || 'Error desconocido';
+                    const errorMessage = error instanceof Error ? error.message : 'Error desconocido';
+                    const errStack = error instanceof Error ? error.stack : undefined;
                     const isPrismaError = errorMessage.includes('findUnique') || errorMessage.includes('prisma') || errorMessage.includes('undefined');
 
                     if (isPrismaError) {
                         logger.error(`Error de Prisma al procesar archivo ${filePath}`, {
                             error: errorMessage,
-                            stack: error?.stack,
+                            stack: errStack,
                             prismaAvailable: !!prisma,
                             prismaIngestionJobAvailable: !!(prisma && prisma.ingestionJob)
                         });
@@ -886,7 +887,7 @@ export class IngestionService {
                             });
                             logger.debug(`Marcados ${canJobs.length} jobs CAN como COMPLETED (ignorados)`);
                         } catch (err) {
-                            logger.debug(`Error actualizando jobs CAN: ${err?.message || 'Error desconocido'}`);
+                            logger.debug(`Error actualizando jobs CAN: ${err instanceof Error ? err.message : 'Error desconocido'}`);
                         }
                     }
 
@@ -904,12 +905,12 @@ export class IngestionService {
 
                     // ✅ CRÍTICO: Verificar que TODOS los archivos obligatorios estén presentes
                     // Los 3 tipos obligatorios son: ROTATIVO, GPS, ESTABILIDAD (CAN no se utiliza)
-                    const fileTypes = new Set(jobsWithoutCAN.map(item => item.parsed.type).filter(Boolean));
+                    const activeFileTypes = new Set(jobsWithoutCAN.map(item => item.parsed.type).filter(Boolean));
 
                     const hasCAN = false; // ✅ CAN siempre filtrado arriba
-                    const hasEstabilidad = fileTypes.has('ESTABILIDAD');
-                    const hasGPS = fileTypes.has('GPS');
-                    const hasRotativo = fileTypes.has('ROTATIVO');
+                    const hasEstabilidad = activeFileTypes.has('ESTABILIDAD');
+                    const hasGPS = activeFileTypes.has('GPS');
+                    const hasRotativo = activeFileTypes.has('ROTATIVO');
 
                     // ✅ REQUISITO ESTRICTO: Deben estar presentes TODOS los archivos obligatorios
                     const hasAllRequired = hasRotativo && hasGPS && hasEstabilidad;
@@ -1361,7 +1362,7 @@ export class IngestionService {
                         } catch (err) {
                             logger.error('UploadPostProcessor failed on training session', {
                                 sessionId: existingTrainingSession!.id,
-                                err: err?.message
+                                err: err instanceof Error ? err.message : String(err)
                             });
                             const r = await prisma.session.updateMany({
                                 where: {
@@ -1379,7 +1380,7 @@ export class IngestionService {
                                         action: 'SESSION_ERROR',
                                         actorTrainingUserId: null,
                                         sessionId: existingTrainingSession!.id,
-                                        metadata: { reason: err?.message } as object,
+                                        metadata: { reason: err instanceof Error ? err.message : String(err) } as object,
                                         organizationId: existingTrainingSession!.organizationId
                                     }
                                 });
@@ -1557,7 +1558,7 @@ export class IngestionService {
                         } catch (err) {
                             logger.error('UploadPostProcessor failed on UNASSIGNED training session', {
                                 sessionId: unassignedSession.id,
-                                err: err?.message
+                                err: err instanceof Error ? err.message : String(err)
                             });
                             await prisma.session.updateMany({
                                 where: { id: unassignedSession.id },
@@ -1665,10 +1666,10 @@ export class IngestionService {
                                     duracion: sessionDetail.rotativo.durationFormatted
                                 } : null,
                                 gps_inferido: (sessionDetail as { gpsInferred?: boolean }).gpsInferred,
-                                notas_inferencia: (sessionDetail as { gpsInferenceNotes?: string }).gpsInferenceNotes,
+                                notas_inferencia: (sessionDetail as { gpsInferenceNotes?: string[] }).gpsInferenceNotes,
                                 continuidad_aplicada: (sessionDetail as { continuityApplied?: boolean }).continuityApplied,
                                 segundos_continuidad: (sessionDetail as { continuitySeconds?: number }).continuitySeconds,
-                                notas_continuidad: (sessionDetail as { continuityNotes?: string }).continuityNotes
+                                notas_continuidad: (sessionDetail as { continuityNotes?: string[] }).continuityNotes
                             });
                         }
                     }
@@ -2145,13 +2146,16 @@ export class IngestionService {
                         sessionIds: processingResult.sessionIds
                     });
                 } catch (error) {
+                    const errMsg = error instanceof Error ? error.message : String(error);
+                    const errStack = error instanceof Error ? error.stack : undefined;
+                    const errName = error instanceof Error ? error.name : 'Error';
                     // ✅ Usar jobsToProcess si está definido, sino usar jobsWithParsed original
                     const jobsForError = jobsToProcess.length > 0 ? jobsToProcess : jobsWithParsed.map(item => item.job);
 
                     // Marcar todos los jobs del grupo (sin CAN) como FAILED
                     collector.result.jobsFailed += jobsForError.length;
                     collector.failed++;
-                    collector.result.errors.push(`Grupo ${groupKey}: ${error.message}`);
+                    collector.result.errors.push(`Grupo ${groupKey}: ${errMsg}`);
 
                     // 📝 REGISTRAR EN HISTORIAL: Error en procesamiento
                     if (firstJob && vehicleId && dateFormatted) {
@@ -2191,7 +2195,7 @@ export class IngestionService {
                         const summary = collector.vehicleSummaryMap.get(summaryKey)!;
                         summary.filesProcessed += jobsForError.length;
                         summary.sessionsFailed += 1;
-                        summary.errors.push(error.message);
+                        summary.errors.push(errMsg);
                     }
 
                     // Actualizar jobs como FAILED (solo si hay jobs para actualizar)
@@ -2202,10 +2206,10 @@ export class IngestionService {
                             },
                             data: {
                                 status: 'FAILED',
-                                errorMessage: error.message,
+                                errorMessage: errMsg,
                                 errorDetails: {
-                                    stack: error.stack,
-                                    name: error.name
+                                    stack: errStack,
+                                    name: errName
                                 }
                             }
                         });
@@ -2224,26 +2228,26 @@ export class IngestionService {
 
                     // ✅ Verificar que las variables estén definidas antes de usarlas
                     if (vehicleId && dateFormatted) {
-                        logger.error(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${error.message}`, {
+                        logger.error(`❌ [${vehicleId}] [${dateFormatted}] Grupo falló: ${errMsg}`, {
                             vehicleId,
                             date: dateFormatted,
-                            error: error.message,
-                            stack: error.stack,
-                            name: error.name,
+                            error: errMsg,
+                            stack: errStack,
+                            name: errName,
                             files: jobsForError.map(j => j.fileName)
                         });
                         collector.addLog(`❌ [${vehicleId}] [${dateFormatted}] ERROR CRÍTICO: Grupo falló`, {
-                            error_message: error.message,
-                            error_name: error.name,
-                            error_stack: error.stack || 'No stack trace disponible',
+                            error_message: errMsg,
+                            error_name: errName,
+                            error_stack: errStack || 'No stack trace disponible',
                             files: jobsForError.map(j => j.fileName),
                             timestamp: new Date().toISOString()
                         });
                     } else {
-                        logger.error(`❌ Grupo ${groupKey} falló: ${error.message}`, {
-                            error: error.message,
-                            stack: error.stack,
-                            name: error.name,
+                        logger.error(`❌ Grupo ${groupKey} falló: ${errMsg}`, {
+                            error: errMsg,
+                            stack: errStack,
+                            name: errName,
                             files: jobsForError.map(j => j.fileName)
                         });
                     }
@@ -2821,7 +2825,7 @@ export class IngestionService {
             return result;
         } catch (error) {
             logger.error('Error en processPendingJobs', error);
-            result.errors.push(`Error general: ${error.message}`);
+            result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
         }
     }
@@ -2846,7 +2850,7 @@ export class IngestionService {
 
             return { valid: true, size: stats.size };
         } catch (error) {
-            return { valid: false, error: error.message };
+            return { valid: false, error: error instanceof Error ? error.message : String(error) };
         }
     }
 
@@ -2995,7 +2999,7 @@ export class IngestionService {
                 }
             });
         } catch (e) {
-            if (e?.code === 'P2002' && e?.meta?.target?.includes('identifier')) {
+            if ((e as { code?: string; meta?: { target?: string[] } })?.code === 'P2002' && (e as { meta?: { target?: string[] } })?.meta?.target?.includes('identifier')) {
                 const existing = await prisma.vehicle.findFirst({
                     where: { identifier: idUpper }
                 });
@@ -3282,7 +3286,7 @@ export class IngestionService {
                         logger.debug(`⏳ Grupo ${groupKey} no tiene suficientes archivos COMPLETED (${completedInSameGroup.length}/2). Manteniendo PENDING.`);
                     }
                 } catch (error) {
-                    const errorMsg = `Error procesando grupo ${groupKey}: ${error.message}`;
+                    const errorMsg = `Error procesando grupo ${groupKey}: ${error instanceof Error ? error.message : String(error)}`;
                     logger.error(errorMsg, error);
                     result.errors.push(errorMsg);
                 }
@@ -3296,7 +3300,7 @@ export class IngestionService {
             return result;
         } catch (error) {
             logger.error('Error en fixPendingFilesInCompletedGroups', error);
-            result.errors.push(`Error general: ${error.message}`);
+            result.errors.push(`Error general: ${error instanceof Error ? error.message : String(error)}`);
             return result;
         }
     }
