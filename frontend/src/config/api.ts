@@ -88,6 +88,18 @@ export const REPORTS_ENDPOINTS = {
     /** Laboratorio: comparar métodos de cálculo de duración de velocidad (pointByPoint=true incluye Método F desde GPS) */
     ORG_VEHICLES_INCIDENTS_LAB: (from: string, to: string, pointByPoint?: boolean) =>
         `${API_BASE_URL}/api/reports-lab/org-vehicles-incidents?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}${pointByPoint ? '&pointByPoint=true' : ''}`,
+    /** PDF Engine v2 */
+    V2_BASE: `${API_BASE_URL}/api/v2/reports`,
+    V2_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/v2/reports/session/${sessionId}/pdf`,
+    V2_COMPARISON_PDF: `${API_BASE_URL}/api/v2/reports/comparison/pdf`,
+    V2_DASHBOARD_PDF: `${API_BASE_URL}/api/v2/reports/dashboard/pdf`,
+    V2_SPEED_PDF: `${API_BASE_URL}/api/v2/reports/speed/pdf`,
+    V2_BLACKSPOTS_PDF: `${API_BASE_URL}/api/v2/reports/blackspots/pdf`,
+    V2_KPIS_PDF: `${API_BASE_URL}/api/v2/reports/kpis/pdf`,
+    V2_EVENTS_PDF: `${API_BASE_URL}/api/v2/reports/events/pdf`,
+    /** Processing reports */
+    PROCESSING_LATEST: `${API_BASE_URL}/api/processing-reports/latest`,
+    PROCESSING_STATUS: (reportId: string) => `${API_BASE_URL}/api/processing-reports/status/${reportId}`,
 } as const;
 
 // Endpoints de control de dispositivos
@@ -154,6 +166,7 @@ export const UPLOAD_ENDPOINTS = {
     SESION_SEARCH_RELATED: `${API_BASE_URL}/api/sesion/search-related-files`,
     SESION_DOWNLOAD_FILE: (filePath: string) =>
         `${API_BASE_URL}/api/sesion/download-file?path=${encodeURIComponent(filePath)}`,
+    PROCESS_ALL_CMADRID: `${API_BASE_URL}/api/admin/process-all-cmadrid`,
 } as const;
 
 const UPLOADS_API_BASE = `${API_BASE_URL}/api/uploads`;
