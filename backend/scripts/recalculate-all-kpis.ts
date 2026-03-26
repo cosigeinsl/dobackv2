@@ -1,8 +1,13 @@
 import * as dotenv from 'dotenv';
 import * as path from 'path';
 
-dotenv.config({ path: path.join(__dirname, '../.env') });
-dotenv.config({ path: path.join(__dirname, '../../.env') });
+// ORDEN ALINEADO CON env.ts (API) — dotenv no sobreescribe vars ya definidas,
+// la primera carga gana. root/.env debe cargarse antes que backend/.env para
+// que este script conecte a la misma BD que la API.
+// __dirname = backend/scripts → rutas relativas al layout del repo:
+dotenv.config({ path: path.join(__dirname, '../config.env') });  // backend/config.env
+dotenv.config({ path: path.join(__dirname, '../../.env') });     // root/.env  ← DATABASE_URL activa
+dotenv.config({ path: path.join(__dirname, '../.env') });        // backend/.env (override)
 
 import { PrismaClient } from '@prisma/client';
 import { AdvancedKPICalculationService } from '../src/services/AdvancedKPICalculationService';
