@@ -23,10 +23,15 @@ import {
 } from '@mui/material';
 import React from 'react';
 
+interface UploadResult {
+    totalFiles: number;
+    results: Array<{ totalSessions: number }>;
+}
+
 interface Props {
     selectedFiles: File[];
     uploading: boolean;
-    uploadResult: any;
+    uploadResult: UploadResult | null;
     uploadError: string | null;
     fileInputRef: React.RefObject<HTMLInputElement>;
     handleFileSelect: (event: React.ChangeEvent<HTMLInputElement>) => void;
@@ -168,7 +173,7 @@ export const ManualUploadTab: React.FC<Props> = ({
                         ✅ {uploadResult.totalFiles} Archivos Procesados Exitosamente
                     </Typography>
                     <Typography variant="body2">
-                        Sesiones totales: {uploadResult.results.reduce((sum: number, r: any) => sum + r.totalSessions, 0)}
+                        Sesiones totales: {uploadResult.results.reduce((sum: number, r) => sum + r.totalSessions, 0)}
                     </Typography>
                 </Alert>
             )}

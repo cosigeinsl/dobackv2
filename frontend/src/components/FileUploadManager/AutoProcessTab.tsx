@@ -20,10 +20,16 @@ import React from 'react';
 import { SimpleProcessingReport } from '../SimpleProcessingReport';
 import { UploadConfigPanel } from '../UploadConfigPanel';
 
+interface ProcessingResults {
+    totalSaved?: number;
+    totalSkipped?: number;
+    results?: Array<{ vehicle: string; savedSessions: number; skippedSessions: number }>;
+}
+
 interface Props {
     isProcessing: boolean;
     progress: number;
-    results: any;
+    results: ProcessingResults | null;
     error: string | null;
     showReportModal: boolean;
     setShowReportModal: (show: boolean) => void;

@@ -17,6 +17,7 @@
 
 import { apiService } from './api';
 import { logger } from '../utils/logger';
+import { REPORTS_ENDPOINTS } from '../config/api';
 
 // ────────────────────────────────────────
 // Types
@@ -89,7 +90,6 @@ export interface BlackSpotsReportOptions extends MultiSessionReportOptions {
 // API Service
 // ────────────────────────────────────────
 
-const API_V2_PREFIX = '/api/v2/reports';
 
 class ReportApiService {
     /**
@@ -103,7 +103,7 @@ class ReportApiService {
             logger.info('ReportApiService: generating session PDF', { sessionId });
 
             const response = await apiService.post(
-                `${API_V2_PREFIX}/session/${sessionId}/pdf`,
+                REPORTS_ENDPOINTS.V2_SESSION_PDF(sessionId),
                 options
             );
 
@@ -126,7 +126,7 @@ class ReportApiService {
             });
 
             const response = await apiService.post(
-                `${API_V2_PREFIX}/comparison/pdf`,
+                REPORTS_ENDPOINTS.V2_COMPARISON_PDF,
                 options
             );
 
@@ -147,7 +147,7 @@ class ReportApiService {
 
             const body = this.buildBody(options);
             const response = await apiService.post(
-                `${API_V2_PREFIX}/dashboard/pdf`,
+                REPORTS_ENDPOINTS.V2_DASHBOARD_PDF,
                 body
             );
 
@@ -168,7 +168,7 @@ class ReportApiService {
 
             const body = this.buildBody(options);
             const response = await apiService.post(
-                `${API_V2_PREFIX}/speed/pdf`,
+                REPORTS_ENDPOINTS.V2_SPEED_PDF,
                 body
             );
 
@@ -192,7 +192,7 @@ class ReportApiService {
                 minEventCount: options.minEventCount,
             };
             const response = await apiService.post(
-                `${API_V2_PREFIX}/blackspots/pdf`,
+                REPORTS_ENDPOINTS.V2_BLACKSPOTS_PDF,
                 body
             );
 
@@ -213,7 +213,7 @@ class ReportApiService {
 
             const body = this.buildBody(options);
             const response = await apiService.post(
-                `${API_V2_PREFIX}/kpis/pdf`,
+                REPORTS_ENDPOINTS.V2_KPIS_PDF,
                 body
             );
 
@@ -238,7 +238,7 @@ class ReportApiService {
                 severity: options.severity,
             };
             const response = await apiService.post(
-                `${API_V2_PREFIX}/events/pdf`,
+                REPORTS_ENDPOINTS.V2_EVENTS_PDF,
                 body
             );
 
@@ -280,31 +280,33 @@ class ReportApiService {
      */
     async generateAndDownload(
         type: 'session' | 'comparison' | 'dashboard' | 'speed' | 'blackspots' | 'kpis' | 'events',
-        options: any
+        options: (SessionReportOptions & { sessionId: string }) | ComparisonReportOptions | MultiSessionReportOptions | BlackSpotsReportOptions | EventsReportOptions
     ): Promise<ReportGenerationResult> {
         let result: ReportGenerationResult;
 
         switch (type) {
-            case 'session':
-                result = await this.generateSessionPDF(options.sessionId, options);
+            case 'session': {
+                const o = options as SessionReportOptions & { sessionId: string };
+                result = await this.generateSessionPDF(o.sessionId, o);
                 break;
+            }
             case 'comparison':
-                result = await this.generateComparisonPDF(options);
+                result = await this.generateComparisonPDF(options as ComparisonReportOptions);
                 break;
             case 'dashboard':
-                result = await this.generateDashboardPDF(options);
+                result = await this.generateDashboardPDF(options as MultiSessionReportOptions);
                 break;
             case 'speed':
-                result = await this.generateSpeedPDF(options);
+                result = await this.generateSpeedPDF(options as MultiSessionReportOptions);
                 break;
             case 'blackspots':
-                result = await this.generateBlackSpotsPDF(options);
+                result = await this.generateBlackSpotsPDF(options as BlackSpotsReportOptions);
                 break;
             case 'kpis':
-                result = await this.generateKPIsPDF(options);
+                result = await this.generateKPIsPDF(options as MultiSessionReportOptions);
                 break;
             case 'events':
-                result = await this.generateEventsPDF(options);
+                result = await this.generateEventsPDF(options as EventsReportOptions);
                 break;
             default:
                 return { success: false, error: `Tipo de informe desconocido: ${type}` };
@@ -319,8 +321,8 @@ class ReportApiService {
 
     // ── Private helpers ──
 
-    private buildBody(options: MultiSessionReportOptions): Record<string, any> {
-        const body: Record<string, any> = {};
+    private buildBody(options: MultiSessionReportOptions): Record<string, unknown> {
+        const body: Record<string, unknown> = {};
 
         if (options.dateRange) {
             body.from = options.dateRange.from;
@@ -343,17 +345,18 @@ class ReportApiService {
         return body;
     }
 
-    private parseResponse(response: any): ReportGenerationResult {
-        if (response?.success && response?.data) {
+    private parseResponse(response: unknown): ReportGenerationResult {
+        const r = response as { success?: boolean; data?: ReportGenerationResult['data']; error?: string } | null;
+        if (r?.success && r?.data) {
             return {
                 success: true,
-                data: response.data,
+                data: r.data,
             };
         }
 
         return {
             success: false,
-            error: response?.error ?? 'Error desconocido al generar el informe',
+            error: r?.error ?? 'Error desconocido al generar el informe',
         };
     }
 

@@ -9,13 +9,20 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { FEATURE_FLAGS } from '../../../config/features';
+import { REPORTS_ENDPOINTS, UPLOAD_ENDPOINTS } from '../../../config/api';
 import { apiService } from '../../../services/api';
 import { logger } from '../../../utils/logger';
+
+interface ProcessingResults {
+    totalSaved?: number;
+    totalSkipped?: number;
+    results?: Array<{ vehicle: string; savedSessions: number; skippedSessions: number }>;
+}
 
 export function useAutoProcess() {
     const [isProcessing, setIsProcessing] = useState(false);
     const [progress, setProgress] = useState(0);
-    const [results, setResults] = useState<any>(null);
+    const [results, setResults] = useState<ProcessingResults | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [showReportModal, setShowReportModal] = useState(false);
 
@@ -60,12 +67,13 @@ export function useAutoProcess() {
 
             setProgress(10);
 
-            const response = await apiService.post('/api/upload/process-all-cmadrid', {
+            const response = await apiService.post(UPLOAD_ENDPOINTS.PROCESS_ALL_CMADRID, {
                 config: uploadConfig
             });
 
-            if (response.success && (response.data as any)?.reportId) {
-                const reportId = (response.data as any).reportId;
+            const processData = response.data as { reportId?: string } | null;
+            if (response.success && processData?.reportId) {
+                const reportId = processData.reportId;
                 logger.info(`📝 Procesamiento iniciado con reportId: ${reportId}`);
 
                 setProgress(20);
@@ -78,16 +86,17 @@ export function useAutoProcess() {
                     }
 
                     try {
-                        const statusResponse = await apiService.get(`/api/processing-reports/status/${reportId}`);
+                        const statusResponse = await apiService.get(REPORTS_ENDPOINTS.PROCESSING_STATUS(reportId));
 
-                        if (statusResponse.success && (statusResponse as any).report) {
-                            const report = (statusResponse as any).report;
+                        const statusData = statusResponse as { success?: boolean; report?: { status: string; reportData?: ProcessingResults; errorMessage?: string } };
+                        if (statusData.success && statusData.report) {
+                            const report = statusData.report;
 
                             if (report.status === 'COMPLETED') {
                                 if (pollIntervalRef.current) clearInterval(pollIntervalRef.current);
                                 if (timeoutRef.current) clearTimeout(timeoutRef.current);
                                 setProgress(100);
-                                setResults(report.reportData);
+                                setResults(report.reportData ?? null);
                                 setShowReportModal(true);
                                 logger.info('✅ Procesamiento completado');
                             } else if (report.status === 'FAILED') {
@@ -115,16 +124,17 @@ export function useAutoProcess() {
 
             } else if (response.success) {
                 setProgress(100);
-                setResults(response.data);
+                setResults(response.data as ProcessingResults);
                 setShowReportModal(true);
                 localStorage.setItem('lastProcessingReport', JSON.stringify(response.data));
             } else {
                 setError(response.error || 'Error en el procesamiento automático');
             }
-        } catch (error: any) {
-            const errorMessage = error?.response?.data?.error || error?.message || 'Error de conexión';
+        } catch (err) {
+            const axiosErr = err as { response?: { data?: { error?: string } }; message?: string };
+            const errorMessage = axiosErr?.response?.data?.error ?? axiosErr?.message ?? 'Error de conexión';
             setError(errorMessage);
-            logger.error('Error en procesamiento automático:', error);
+            logger.error('Error en procesamiento automático:', err);
         } finally {
             setIsProcessing(false);
         }
@@ -132,15 +142,16 @@ export function useAutoProcess() {
 
     const handleViewLastReport = async () => {
         try {
-            const response = await apiService.get('/api/processing-reports/latest');
-            if (response.success && (response as any).report) {
-                setResults((response as any).report);
+            const response = await apiService.get(REPORTS_ENDPOINTS.PROCESSING_LATEST);
+            const latestData = response as { success?: boolean; report?: ProcessingResults };
+            if (latestData.success && latestData.report) {
+                setResults(latestData.report);
                 setShowReportModal(true);
             } else {
                 setError('No se encontró ningún reporte previo');
             }
-        } catch (error: any) {
-            setError(error?.message || 'Error al cargar el reporte');
+        } catch (err) {
+            setError(err instanceof Error ? err.message : 'Error al cargar el reporte');
         }
     };
 
