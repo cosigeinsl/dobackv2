@@ -96,7 +96,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-    command: ["sh", "-c", "npx prisma migrate deploy --schema=prisma/schema.prisma && node dist/src/index.js"]
+    command: ["sh", "-c", "npx prisma@6 migrate deploy --schema=prisma/schema.prisma && node dist/src/index.js"]
     healthcheck:
       test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:9998/api/health',r=>process.exit(r.statusCode===200?0:1)).on('error',()=>process.exit(1))"]
       interval: 10s
