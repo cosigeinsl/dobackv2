@@ -56,7 +56,7 @@ Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
 
 ## Seguridad
 
-- **Endpoints públicos permitidos (sin auth):** `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh-token` (o equivalente refresh), `GET /health`, `GET /api/health`, `GET /api/training/health`, `POST /api/training/auth/start`, `POST /api/training/auth/rfid` (y opcionalmente `POST /api/training/auth/dev-login` si `TRAINING_DEV_LOGIN=true`). Todo lo demás debe estar detrás de autenticación.
+- **Endpoints públicos permitidos (sin auth):** `POST /api/auth/login`, `POST /api/auth/register`, `POST /api/auth/refresh-token` (o equivalente refresh), `GET /health`, `GET /api/health`, `GET /api/training/health`, `POST /api/training/auth/start`, `POST /api/training/auth/rfid` (y opcionalmente `POST /api/training/auth/dev-login` si `TRAINING_DEV_LOGIN=true`), `GET /api/system/maintenance-mode` (solo devuelve `{ enabled: boolean }`, sin datos de org). Todo lo demás debe estar detrás de autenticación.
 - Rate limiting en `/api/auth` (login y register). Resto de `/api` con límite general.
 
 ---
