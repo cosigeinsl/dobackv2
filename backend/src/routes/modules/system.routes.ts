@@ -20,9 +20,11 @@ import healthRoutes from '../health';
 import systemStatusRoutes from '../systemStatus';
 import diagnosticsRoutes from '../diagnostics';
 import observabilityRoutes from '../observability';
+import maintenanceModeRoutes from '../maintenanceMode';
 
 // Rutas públicas (sin autenticación)
 router.use('/health', healthRoutes);
+router.use('/maintenance-mode', maintenanceModeRoutes);
 
 // Rutas protegidas
 router.use('/status', authenticate, requireOrg, systemStatusRoutes);
