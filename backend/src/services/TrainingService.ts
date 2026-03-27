@@ -6,7 +6,7 @@ import { config } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { VehicleStateTracker } from './VehicleStateTracker';
-import { evaluateSession } from './TrainingExamService';
+// evaluateSession removed — getStudentsList now reads SessionEvaluation directly (no N+1)
 
 /** Check if vehicle is considered active (engine ON) based on lastSeenAt */
 export async function checkVehicleActive(vehicleId: string): Promise<{ isActive: boolean; lastSeenAt: Date | null }> {
@@ -155,14 +155,25 @@ export async function getRoutesForStudent(organizationId: string, studentId: str
         orderBy: { startTime: 'desc' },
     });
 
+    // Prioridad de estado por ruta (sesiones vienen ordenadas por startTime DESC — la más reciente primero):
+    // RUNNING > FINISHED > ERROR > PROCESSED > INVALIDATED > PENDING
+    // Una sesión activa (RUNNING) siempre tiene prioridad visual sobre una PROCESSED más antigua.
+    const STATUS_PRIORITY: Record<string, number> = {
+        RUNNING: 6,
+        FINISHED: 5,
+        ERROR: 4,
+        PROCESSED: 3,
+        INVALIDATED: 2,
+        UNASSIGNED: 1,
+    };
     const byRoute = new Map<string, { status: string | null; sessionId: string; evaluationResult: string | null }>();
     for (const s of sessions) {
         if (s.trainingRouteId) {
             const current = byRoute.get(s.trainingRouteId);
             const evaluationResult = s.trainingSession?.evaluations?.[0]?.result ?? null;
-            if (!current || s.trainingStatus === 'PROCESSED') {
-                byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id, evaluationResult });
-            } else if (s.trainingStatus === 'RUNNING' || s.trainingStatus === 'FINISHED' || s.trainingStatus === 'ERROR') {
+            const incomingPriority = STATUS_PRIORITY[s.trainingStatus ?? ''] ?? 0;
+            const currentPriority = current ? (STATUS_PRIORITY[current.status ?? ''] ?? 0) : -1;
+            if (!current || incomingPriority > currentPriority) {
                 byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id, evaluationResult });
             }
         }
@@ -462,31 +473,38 @@ export async function getStudentsList(organizationId: string) {
 
     const countMap = new Map(sessionCounts.map((s) => [s.trainingStudentId!, s._count.id]));
 
+    // Contar APTO/SUSPENSO usando SessionEvaluation persistidas (1 query, evita N+1).
+    // Para sesiones PROCESSED que no tienen evaluación persistida (legado), se ignoran en el conteo
+    // ya que el instructor puede ver el detalle en la vista de alumno.
     const aptoByStudent = new Map<string, number>();
     const suspensoByStudent = new Map<string, number>();
-    const processedSessionIds = await prisma.session.findMany({
+    const processedSessions = await prisma.session.findMany({
         where: {
             type: 'TRAINING',
             trainingStudentId: { not: null },
             trainingStatus: 'PROCESSED',
             organizationId,
         },
-        select: { id: true, trainingStudentId: true },
+        select: {
+            trainingStudentId: true,
+            trainingSession: {
+                select: {
+                    evaluations: {
+                        orderBy: { createdAt: 'desc' },
+                        take: 1,
+                        select: { result: true },
+                    },
+                },
+            },
+        },
     });
-    const BATCH = 15;
-    for (let i = 0; i < processedSessionIds.length; i += BATCH) {
-        const batch = processedSessionIds.slice(i, i + BATCH);
-        const results = await Promise.all(
-            batch.map((s) => evaluateSession(organizationId, s.id))
-        );
-        for (let j = 0; j < batch.length; j++) {
-            const sid = batch[j].trainingStudentId!;
-            const r = results[j];
-            if (r?.result === 'APTO') {
-                aptoByStudent.set(sid, (aptoByStudent.get(sid) ?? 0) + 1);
-            } else if (r?.result === 'SUSPENSO') {
-                suspensoByStudent.set(sid, (suspensoByStudent.get(sid) ?? 0) + 1);
-            }
+    for (const s of processedSessions) {
+        const sid = s.trainingStudentId!;
+        const result = s.trainingSession?.evaluations?.[0]?.result ?? null;
+        if (result === 'APTO') {
+            aptoByStudent.set(sid, (aptoByStudent.get(sid) ?? 0) + 1);
+        } else if (result === 'SUSPENSO') {
+            suspensoByStudent.set(sid, (suspensoByStudent.get(sid) ?? 0) + 1);
         }
     }
 

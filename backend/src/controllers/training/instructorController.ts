@@ -186,10 +186,17 @@ export async function generateSessionPDF(req: Request, res: Response) {
 export async function downloadSessionPDF(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
         const fileName = req.query.fileName as string;
-        if (!orgId || !id || !fileName || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
+        if (!orgId || !fileName || fileName.includes('..') || fileName.includes('/') || fileName.includes('\\')) {
             return res.status(400).json({ error: 'Parámetros inválidos' });
+        }
+        let id: string;
+        try {
+            const parsed = sessionIdParamSchema.parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            throw e;
         }
         const session = await prisma.session.findFirst({
             where: { id, type: 'TRAINING', organizationId: orgId },

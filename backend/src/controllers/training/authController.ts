@@ -1,3 +1,4 @@
+import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { prisma } from '../../lib/prisma';
@@ -6,6 +7,11 @@ import { signTrainingToken, signTrainingRefreshToken, verifyTrainingRefreshToken
 import { TrainingAuditAction } from '@prisma/client';
 import { kioskStartSchema, rfidLoginSchema, devLoginSchema } from '../../schemas/training';
 import { RfidUidResolver } from '../../services/training';
+
+/** Hash de UID de tarjeta RFID para audit log y logger (no se guarda el UID en plaintext). */
+function hashRfidUid(uid: string): string {
+    return crypto.createHash('sha256').update(uid).digest('hex').substring(0, 16);
+}
 
 async function writeAuditLog(
     action: TrainingAuditAction,
@@ -87,8 +93,10 @@ export async function rfidLogin(req: Request, res: Response) {
         const resolved = await resolver.resolveByUid(uid);
 
         if (!resolved) {
-            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid }, null);
-            logger.warn('RFID login fail', { uid });
+            // SECURITY: nunca loguear el UID real — usar hash para correlacionar sin exponer dato sensible
+            const uidHash = hashRfidUid(uid);
+            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uidHash }, null);
+            logger.warn('RFID login fail', { uidHash });
             return res.status(401).json({ error: 'Tarjeta no válida' });
         }
 
@@ -115,7 +123,9 @@ export async function rfidLogin(req: Request, res: Response) {
         });
         const refreshToken = signTrainingRefreshToken(user.id);
 
-        await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uid, kioskCode: resolvedKioskCode ?? undefined }, user.organizationId);
+        // SECURITY: nunca loguear el UID real — usar hash para correlacionar sin exponer dato sensible
+        const uidHash = hashRfidUid(uid);
+        await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uidHash, kioskCode: resolvedKioskCode ?? undefined }, user.organizationId);
 
         const routes = await prisma.trainingRoute.findMany({
             where: { organizationId: user.organizationId, active: true },

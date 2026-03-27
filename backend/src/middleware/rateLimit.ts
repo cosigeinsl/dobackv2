@@ -91,8 +91,20 @@ const trainingAuthLimiterMiddleware = rateLimit({
     legacyHeaders: false,
 });
 
+/** Límite más permisivo para desarrollo (evita falsos positivos en dev, pero no elimina protección) */
+const trainingAuthLimiterDevMiddleware = rateLimit({
+    windowMs: 15 * 60 * 1000, // 15 minutos
+    max: 300, // 10x más permisivo en dev
+    message: { error: 'Demasiados intentos de acceso (dev). Intente más tarde.' },
+    keyGenerator: (req) => req.ip || req.socket.remoteAddress || 'unknown',
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+// SECURITY: El rate limit nunca se deshabilita completamente — en dev se usa un límite más permisivo.
+// Deshabilitar rate limit en dev permite brute-force de UIDs RFID si el entorno apunta a datos reales.
 export const trainingAuthLimiter: express.RequestHandler = (req, res, next) => {
-    if (process.env.NODE_ENV === 'development') return next();
+    if (process.env.NODE_ENV === 'development') return trainingAuthLimiterDevMiddleware(req, res, next);
     return trainingAuthLimiterMiddleware(req, res, next);
 };
 

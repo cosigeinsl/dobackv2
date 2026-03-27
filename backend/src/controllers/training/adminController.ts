@@ -30,9 +30,16 @@ export async function reprocessSession(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         const actorId = req.trainingUser?.id;
-        const { id } = req.params;
-        if (!orgId || !actorId || !id) {
-            return res.status(400).json({ error: 'sessionId requerido' });
+        if (!orgId || !actorId) {
+            return res.status(401).json({ error: 'No autenticado' });
+        }
+        let id: string;
+        try {
+            const parsed = z.object({ params: z.object({ id: z.string().uuid('sessionId debe ser UUID válido') }) }).parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            throw e;
         }
 
         const session = await prisma.session.findFirst({
@@ -57,6 +64,16 @@ export async function reprocessSession(req: Request, res: Response) {
         }
 
         try {
+            // Registrar la intención PRIMERO, antes del procesamiento.
+            await prisma.trainingAuditLog.create({
+                data: {
+                    action: 'REPROCESS_REQUESTED',
+                    actorTrainingUserId: actorId,
+                    sessionId: id,
+                    metadata: { previousStatus: session.trainingStatus } as object,
+                    organizationId: orgId,
+                },
+            });
             await UploadPostProcessor.process([id]);
             let speedWarning: string | undefined;
             try {
@@ -93,16 +110,6 @@ export async function reprocessSession(req: Request, res: Response) {
                     });
                 }
             }
-            await prisma.trainingAuditLog.create({
-                data: {
-
-                    action: 'REPROCESS_REQUESTED',
-                    actorTrainingUserId: actorId,
-                    sessionId: id,
-                    metadata: { previousStatus: session.trainingStatus } as object,
-                    organizationId: orgId,
-                },
-            });
             const responsePayload: Record<string, unknown> = {
                 success: true,
                 trainingStatus: updated?.trainingStatus ?? session.trainingStatus,
@@ -146,9 +153,16 @@ export async function validateSession(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         const actorId = req.trainingUser?.id;
-        const { id } = req.params;
-        if (!orgId || !actorId || !id) {
-            return res.status(400).json({ error: 'sessionId requerido' });
+        if (!orgId || !actorId) {
+            return res.status(401).json({ error: 'No autenticado' });
+        }
+        let id: string;
+        try {
+            const parsed = z.object({ params: z.object({ id: z.string().uuid('sessionId debe ser UUID válido') }) }).parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: 'sessionId requerido (UUID válido)' });
+            throw e;
         }
 
         const session = await prisma.session.findFirst({
@@ -375,7 +389,7 @@ export async function repairKiosk(req: Request, res: Response) {
             return res.status(503).json({ error: 'TRAINING_ADMIN_PIN no configurado' });
         }
         if (!expectedPin.startsWith('$2b$')) {
-            logger.error('TRAINING_ADMIN_PIN debe ser un hash bcrypt (ejecutar: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(console.log)")')
+            logger.error('TRAINING_ADMIN_PIN debe ser un hash bcrypt (ejecutar: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(h => process.stdout.write(h+\'\\n\'))")')
             return res.status(500).json({ error: 'Configuración de PIN inválida' });
         }
         const pinValid = await bcrypt.compare(pin, expectedPin);
@@ -551,8 +565,15 @@ export async function updateRoute(req: Request, res: Response) {
 export async function deleteRoute(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        try {
+            const parsed = z.object({ params: z.object({ id: z.string().uuid('id debe ser UUID válido') }) }).parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: 'id requerido (UUID válido)' });
+            throw e;
+        }
         const result = await prisma.trainingRoute.updateMany({
             where: { id, organizationId: orgId },
             data: { active: false },
@@ -747,8 +768,15 @@ export async function createRfid(req: Request, res: Response) {
 export async function deleteRfid(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
-        const { id } = req.params;
-        if (!orgId || !id) return res.status(400).json({ error: 'id requerido' });
+        if (!orgId) return res.status(401).json({ error: 'No autenticado' });
+        let id: string;
+        try {
+            const parsed = z.object({ params: z.object({ id: z.string().uuid('id debe ser UUID válido') }) }).parse({ params: req.params });
+            id = parsed.params.id;
+        } catch (e) {
+            if (e instanceof ZodError) return res.status(400).json({ error: 'id requerido (UUID válido)' });
+            throw e;
+        }
         const r = await prisma.trainingRfidCard.updateMany({
             where: { id, TrainingUser: { organizationId: orgId } },
             data: { active: false },
