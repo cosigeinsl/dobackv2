@@ -238,8 +238,9 @@ export async function refreshToken(req: Request, res: Response) {
             role: user.role,
             identifier: user.identifier,
         });
+        const newRefreshToken = signTrainingRefreshToken(user.id);
 
-        return res.json({ token: newAccessToken });
+        return res.json({ token: newAccessToken, refreshToken: newRefreshToken });
     } catch {
         return res.status(401).json({ error: 'Refresh token inválido o expirado' });
     }
