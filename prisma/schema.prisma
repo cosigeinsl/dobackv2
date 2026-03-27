@@ -792,11 +792,14 @@ model Organization {
   Report                Report[]
   ScheduledReport       ScheduledReport[]
   Session               Session[]
-  TrainingAuditLog      TrainingAuditLog[]
-  TrainingExamConfig    TrainingExamConfig[]
-  TrainingKiosk         TrainingKiosk[]
-  TrainingRoute         TrainingRoute[]
-  TrainingUser          TrainingUser[]
+  TrainingAuditLog        TrainingAuditLog[]
+  TrainingUploadLog       TrainingUploadLog[]
+  TrainingExamConfig      TrainingExamConfig[]
+  TrainingEvaluationRule  TrainingEvaluationRule[]
+  TrainingKiosk           TrainingKiosk[]
+  TrainingRoute           TrainingRoute[]
+  TrainingUser            TrainingUser[]
+  trainingSessions      TrainingSession[]
   User                  User[]
   Vehicle               Vehicle[]
   Zone                  Zone[]
@@ -1113,7 +1116,9 @@ model Session {
   Zone                       Zone?                     @relation(fields: [zoneId], references: [id])
   SessionProcessingReport    SessionProcessingReport?
   SessionUploadLog           SessionUploadLog[]
+  TrainingUploadLog          TrainingUploadLog[]
   StabilityMeasurement       StabilityMeasurement[]
+  trainingSession            TrainingSession?
   SugerenciaIA               SugerenciaIA[]
   case_studies               case_studies[]
   evaluations                evaluations[]
@@ -1151,12 +1156,18 @@ model TrainingUser {
   createdAt               DateTime           @default(now())
   defaultVehicleId        String?
   updatedAt               DateTime           @default(now()) @updatedAt
+  webfleetDriverId        String?
+  webfleetDriverNumber    String?
   SessionsInvalidated     Session[]          @relation("TrainingInvalidatedBy")
   SessionsAsStudent       Session[]          @relation("TrainingStudentSessions")
   TrainingAuditLogAsActor TrainingAuditLog[] @relation("AuditActor")
+  TrainingUploadLog       TrainingUploadLog[]
   TrainingRfidCard        TrainingRfidCard[]
   defaultVehicle          Vehicle?           @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id])
   Organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  trainingSessions        TrainingSession[]  @relation("TrainingSessionStudent")
+  sessionEvaluationOverrides   SessionEvaluation[]      @relation("SessionEvaluationOverride")
+  trainingEvaluationRules      TrainingEvaluationRule[] @relation("EvaluationRuleCreator")
 
   @@unique([organizationId, identifier])
   @@index([organizationId])
@@ -1191,9 +1202,11 @@ model TrainingRoute {
   kmzFileKey         String?
   vehicleId          String?
   updatedAt          DateTime             @default(now()) @updatedAt
-  Session            Session[]            @relation("TrainingRouteSessions")
-  TrainingExamConfig TrainingExamConfig[]
-  Organization       Organization         @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  Session                Session[]                @relation("TrainingRouteSessions")
+  TrainingExamConfig     TrainingExamConfig[]
+  TrainingEvaluationRule TrainingEvaluationRule[]
+  trainingSessions       TrainingSession[]
+  Organization           Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   vehicle            Vehicle?             @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id])
 
   @@unique([organizationId, code])
@@ -1202,10 +1215,10 @@ model TrainingRoute {
   @@index([vehicleId])
 }
 
-/// kioskCode es único globalmente (no por org). Cada kiosco tiene un código único en el sistema.
+/// kioskCode es único por organización (no globalmente). El mismo código puede existir en distintas orgs.
 model TrainingKiosk {
   id             String       @id @default(dbgenerated("gen_random_uuid()"))
-  kioskCode      String       @unique
+  kioskCode      String
   vehicleId      String
   organizationId String
   active         Boolean      @default(true)
@@ -1215,7 +1228,7 @@ model TrainingKiosk {
   Organization   Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   Vehicle        Vehicle      @relation("TrainingKioskVehicle", fields: [vehicleId], references: [id], onDelete: Cascade)
 
-  @@index([organizationId])
+  @@unique([organizationId, kioskCode])
   @@index([vehicleId], map: "idx_training_kiosk_vehicle")
   @@index([active], map: "idx_training_kiosk_active")
 }
@@ -1235,6 +1248,25 @@ model TrainingAuditLog {
   @@index([sessionId])
   @@index([createdAt])
   @@index([organizationId])
+}
+
+model TrainingUploadLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId      String
+  organizationId String
+  fileHash       String
+  fileName       String
+  fileType       String
+  uploadedBy     String
+  createdAt      DateTime @default(now())
+
+  session      Session      @relation(fields: [sessionId], references: [id])
+  organization Organization @relation(fields: [organizationId], references: [id])
+  uploader     TrainingUser @relation(fields: [uploadedBy], references: [id])
+
+  @@unique([sessionId, fileHash])
+  @@index([sessionId])
+  @@map("training_upload_logs")
 }
 
 /// trainingRouteId null = config default de la org (max 1 por org, índice parcial en BBDD).
@@ -2309,6 +2341,8 @@ enum TrainingAuditAction {
   SESSION_ASSIGNED
   SESSION_AUTO_INVALIDATED
   SESSION_VALIDATED
+  SESSION_EVALUATION_OVERRIDDEN
+  UPLOAD_DUPLICATE
 }
 
 enum UserRole {
@@ -2336,4 +2370,114 @@ enum VehicleType {
   BRP
   FORESTAL
   FIRE_TRUCK
+}
+
+model TrainingSession {
+  id             String   @id @default(uuid())
+  sessionId      String   @unique
+  studentId      String
+  routeId        String
+  organizationId String
+
+  status         TrainingSessionStatus @default(OPEN)
+  startedAt      DateTime?
+  closedAt       DateTime?
+
+  identityMethod   TrainingIdentityMethod @default(RFID_UID)
+  webfleetDriverId String?
+
+  session        Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  student        TrainingUser   @relation("TrainingSessionStudent", fields: [studentId], references: [id])
+  route          TrainingRoute  @relation(fields: [routeId], references: [id])
+  organization   Organization   @relation(fields: [organizationId], references: [id])
+  evaluations    SessionEvaluation[]
+
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([studentId])
+  @@index([organizationId, studentId])
+  @@index([organizationId, routeId])
+  @@index([organizationId, status])
+  @@map("training_sessions")
+}
+
+enum TrainingSessionStatus {
+  OPEN
+  RUNNING
+  CLOSED
+  EVALUATED
+  INVALIDATED
+}
+
+enum TrainingIdentityMethod {
+  RFID_UID
+  WEBFLEET_DRIVER
+}
+
+model SessionEvaluation {
+  id                String   @id @default(uuid())
+  trainingSessionId String
+
+  evaluatedAt      DateTime
+  rulesVersion     Int      @default(1)
+  rulesSnapshot    Json
+  inputSnapshot    Json
+
+  result           EvaluationResult
+  resultDetail     Json
+
+  evaluatedBy      EvaluationSource @default(AUTOMATIC)
+  overriddenBy     String?
+  overrideReason   String?
+
+  trainingSession  TrainingSession @relation(fields: [trainingSessionId], references: [id], onDelete: Cascade)
+  overriddenByUser TrainingUser?   @relation("SessionEvaluationOverride", fields: [overriddenBy], references: [id])
+
+  createdAt        DateTime @default(now())
+
+  @@index([trainingSessionId])
+  @@map("session_evaluations")
+}
+
+enum EvaluationResult {
+  APTO
+  SUSPENSO
+  PENDING
+}
+
+enum EvaluationSource {
+  AUTOMATIC
+  MANUAL_OVERRIDE
+}
+
+/// Versión persistida de las reglas de evaluación. Se genera automáticamente cada vez
+/// que un admin modifica TrainingExamConfig. Permite trazar qué versión de reglas
+/// se aplicó en cada SessionEvaluation.
+model TrainingEvaluationRule {
+  id             String    @id @default(uuid())
+  organizationId String
+  routeId        String?
+
+  version       Int
+  effectiveDate DateTime  @default(now())
+  expiryDate    DateTime?
+  deprecated    Boolean   @default(false)
+
+  maxStabilityLeve        Int @default(10)
+  maxStabilityModerada    Int @default(3)
+  maxStabilityGrave       Int @default(1)
+  maxSpeedLeveSeconds     Int @default(60)
+  maxSpeedModeradaSeconds Int @default(30)
+  maxSpeedGraveSeconds    Int @default(10)
+
+  createdBy String
+  createdAt DateTime @default(now())
+
+  organization  Organization   @relation(fields: [organizationId], references: [id])
+  route         TrainingRoute? @relation(fields: [routeId], references: [id])
+  createdByUser TrainingUser   @relation("EvaluationRuleCreator", fields: [createdBy], references: [id])
+
+  @@unique([organizationId, routeId, version])
+  @@map("training_evaluation_rules")
 }
