@@ -1,18 +1,17 @@
-import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { GestorDeEventoController } from '../controllers/GestorDeEventoController';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { prisma } from '../lib/prisma';
 import { GestorDeEventoService } from '../services/GestorDeEventoService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 const controller = new GestorDeEventoController();
 const gestorService = new GestorDeEventoService();
-const prisma = new PrismaClient();
 
-// Ruta de prueba sin autenticación
-router.get('/test', (req, res) => {
+// Ruta de health check (autenticada)
+router.get('/test', authenticate, requireOrg, (req, res) => {
     res.json({
         success: true,
         message: 'Gestor de Eventos API funcionando',
@@ -66,8 +65,6 @@ router.post('/test-auto-evaluation', authenticate, requireOrg, async (req, res) 
         const dataToTest = { ...defaultTestData, ...testData };
 
         // Usar el servicio real para evaluar eventos automáticos
-        const { GestorDeEventoService } = require('../services/GestorDeEventoService');
-        const gestorService = new GestorDeEventoService();
         const evaluationResult = await gestorService.evaluarEventosAutomaticos(
             dataToTest.sessionId,
             dataToTest.vehicleId,
@@ -93,9 +90,9 @@ router.post('/test-auto-evaluation', authenticate, requireOrg, async (req, res) 
 });
 
 // Endpoint simple para crear ejecuciones de prueba
-router.post('/create-test-execution', authenticate, async (req, res) => {
+router.post('/create-test-execution', authenticate, requireOrg, async (req, res) => {
     try {
-        const userId = (req as any).user?.id;
+        const userId = req.user?.id;
 
         // Crear una ejecución de prueba directamente
         const testExecution = {
@@ -113,8 +110,6 @@ router.post('/create-test-execution', authenticate, async (req, res) => {
         };
 
         // Guardar en base de datos usando Prisma
-        const { PrismaClient } = await import('@prisma/client');
-        const prisma = new PrismaClient();
         const execution = await prisma.ejecucionEvento.create({
             data: {
                 ...(testExecution.sessionId && { Session: { connect: { id: testExecution.sessionId } } }),
@@ -127,7 +122,6 @@ router.post('/create-test-execution', authenticate, async (req, res) => {
                 updatedAt: new Date()
             }
         });
-        await prisma.$disconnect();
 
         res.json({
             success: true,
@@ -146,9 +140,9 @@ router.post('/create-test-execution', authenticate, async (req, res) => {
 });
 
 // Endpoint para evaluar sesiones históricas y generar ejecuciones faltantes
-router.post('/evaluate-historical', authenticate, async (req: any, res) => {
+router.post('/evaluate-historical', authenticate, requireOrg, async (req, res) => {
     try {
-        const userId = (req as any).user?.id || (req as any).user?.sub;
+        const userId = req.user?.id;
         if (!userId) {
             return res.status(401).json({ error: 'Usuario no autenticado' });
         }
@@ -156,7 +150,14 @@ router.post('/evaluate-historical', authenticate, async (req: any, res) => {
         logger.info('Iniciando evaluación histórica de sesiones');
 
         // Simulación temporal - comentado para evitar errores de tipo
-        const sesiones: any[] = [];
+        const sesiones: Array<{
+            id: string;
+            vehicleId: string;
+            startTime: string | Date;
+            gpsMeasurements?: Array<{ timestamp: string | Date; speed?: number; latitude?: number; longitude?: number }>;
+            StabilityMeasurement?: Array<{ timestamp: string | Date; roll?: number; pitch?: number; yaw?: number }>;
+            CanMeasurement?: Array<{ timestamp: string | Date; engineRpm?: number; temperature?: number }>;
+        }> = [];
 
         logger.info(`Encontradas ${sesiones.length} sesiones para evaluar`);
 
@@ -272,10 +273,10 @@ router.post('/evaluate-historical', authenticate, async (req: any, res) => {
 });
 
 // Endpoint para generar informe PDF de un evento específico
-router.post('/:eventId/generate-report', authenticate, async (req: any, res) => {
+router.post('/:eventId/generate-report', authenticate, requireOrg, async (req, res) => {
     try {
         const { eventId } = req.params;
-        const userId = (req as any).user?.id || (req as any).user?.sub;
+        const userId = req.user?.id;
 
         if (!userId) {
             return res.status(401).json({ error: 'Usuario no autenticado' });

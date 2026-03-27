@@ -93,7 +93,7 @@ router.use('/formacion', formacionModule);
 // ============================================================================
 // RUTAS PROTEGIDAS - ESPECÍFICAS (no consolidadas aún)
 // ============================================================================
-router.use('/ai', unifiedCacheMiddleware, aiRoutes);
+router.use('/ai', authenticate, requireOrg, unifiedCacheMiddleware, aiRoutes);
 router.use('/devices', authenticate, requireOrg, devicesRoutes);
 router.use('/hotspots', authenticate, requireOrg, unifiedCacheMiddleware, hotspotsRoutes);
 router.use('/speed', authenticate, requireOrg, speedAnalysisRoutes);
@@ -131,7 +131,7 @@ const telemetryV2Controller = new TelemetryV2Controller();
 router.get('/sessions', authenticate, requireOrg, telemetryV2Controller.getSessions);
 router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
     try {
-        const orgId = (req as any).orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId;
         if (!orgId) {
             logger.error('Organization ID no encontrado en /sessions/ranking');
             return res.status(400).json({
@@ -152,7 +152,7 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
             limit
         });
 
-        const whereClause: any = {
+        const whereClause: Record<string, unknown> = {
             organizationId: orgId
         };
 
@@ -161,13 +161,14 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
         }
 
         if (startDate || endDate) {
-            whereClause.startTime = {};
-            if (startDate) whereClause.startTime.gte = new Date(startDate);
+            const startTimeFilter: { gte?: Date; lte?: Date } = {};
+            if (startDate) startTimeFilter.gte = new Date(startDate);
             if (endDate) {
                 const endDateObj = new Date(endDate);
                 endDateObj.setHours(23, 59, 59, 999);
-                whereClause.startTime.lte = endDateObj;
+                startTimeFilter.lte = endDateObj;
             }
+            whereClause.startTime = startTimeFilter;
         }
 
         const requestedLimit = req.query.limit ? parseInt(req.query.limit as string) : undefined;
@@ -226,7 +227,7 @@ router.get('/sessions/ranking', authenticate, requireOrg, async (req, res) => {
                 limit
             }
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo ranking de sesiones:', error);
         res.status(500).json({
             success: false,

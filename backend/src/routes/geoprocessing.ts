@@ -1,7 +1,8 @@
 import { Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
-import { requireOrganizationAccess, validateGeofenceAccess } from '../middleware/organizationAccess';
+import { requireOrg } from '../middleware/requireOrg';
+import { validateGeofenceAccess } from '../middleware/organizationAccess';
 import { osrmService } from '../services/geoprocessing/OSRMService';
 import { routeProcessorService } from '../services/geoprocessing/RouteProcessorService';
 import { logger } from '../utils/logger';
@@ -12,7 +13,7 @@ const router = Router();
  * GET /api/geoprocessing/health
  * Healthcheck público de servicios de geoprocesamiento
  */
-router.get('/health', async (req, res) => {
+router.get('/health', authenticate, requireOrg, async (req, res) => {
     try {
         const osrmHealthy = await osrmService.healthCheck();
         const postgisHealthy = await checkPostGIS();
@@ -27,11 +28,11 @@ router.get('/health', async (req, res) => {
             },
             timestamp: new Date().toISOString()
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en health check:', error);
         res.status(500).json({
             status: 'unhealthy',
-            error: error.message,
+            error: error instanceof Error ? error.message : 'Error desconocido',
             timestamp: new Date().toISOString()
         });
     }
@@ -41,10 +42,10 @@ router.get('/health', async (req, res) => {
  * POST /api/geoprocessing/session/:id
  * Procesar geoprocesamiento de una sesión
  */
-router.post('/session/:id', authenticate, requireOrganizationAccess, async (req, res) => {
+router.post('/session/:id', authenticate, requireOrg, async (req, res) => {
     try {
         const { id } = req.params;
-        const organizationId = res.locals.organizationId as string;
+        const organizationId = req.orgId;
 
         // Verificar que la sesión pertenece a la organización
         const session = await prisma.session.findFirst({
@@ -65,11 +66,11 @@ router.post('/session/:id', authenticate, requireOrganizationAccess, async (req,
             data: result
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error procesando sesión:', error);
         res.status(500).json({
             success: false,
-            error: error.message
+            error: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });
@@ -81,13 +82,13 @@ router.post('/session/:id', authenticate, requireOrganizationAccess, async (req,
 router.get(
     '/geofences/:id/events',
     authenticate,
-    requireOrganizationAccess,
+    requireOrg,
     validateGeofenceAccess(prisma),
     async (req, res) => {
         try {
             const { id } = req.params;
             const { startDate, endDate, limit = '1000' } = req.query;
-            const organizationId = res.locals.organizationId as string;
+            const organizationId = req.orgId;
 
             const events = await prisma.geofenceEvent.findMany({
                 where: {
@@ -110,11 +111,11 @@ router.get(
                 data: events
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error obteniendo eventos de geocerca:', error);
             res.status(500).json({
                 success: false,
-                error: error.message
+                error: error instanceof Error ? error.message : 'Error desconocido'
             });
         }
     }
