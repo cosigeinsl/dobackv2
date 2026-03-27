@@ -218,6 +218,7 @@ export const TRAINING_ENDPOINTS = {
     HEALTH: `${API_BASE_URL}/api/training/health`,
     AUTH_START: `${API_BASE_URL}/api/training/auth/start`,
     AUTH_RFID: `${API_BASE_URL}/api/training/auth/rfid`,
+    AUTH_REFRESH: `${API_BASE_URL}/api/training/auth/refresh`,
     AUTH_DEV_LOGIN: `${API_BASE_URL}/api/training/auth/dev-login`,
     ME: `${API_BASE_URL}/api/training/me`,
     STUDENT_ROUTES: `${API_BASE_URL}/api/training/student/routes`,

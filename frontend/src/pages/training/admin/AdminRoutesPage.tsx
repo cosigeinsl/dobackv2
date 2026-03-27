@@ -54,6 +54,8 @@ export const AdminRoutesPage: React.FC = () => {
     const [saving, setSaving] = useState(false);
     const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
     const [fetchError, setFetchError] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
@@ -66,11 +68,13 @@ export const AdminRoutesPage: React.FC = () => {
             ]);
             if (routesRes.ok) {
                 const d = await routesRes.json();
-                setRoutes((d.routes || []) as Route[]);
+                setRoutes((d.data || []) as Route[]);
+                setPage(d.pagination?.page ?? 1);
+                setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles(d.vehicles || []);
+                setVehicles(d.data || []);
             }
         } catch {
             setRoutes([]);

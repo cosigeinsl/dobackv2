@@ -3,6 +3,7 @@ import { API_CONFIG, TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetc
 import { logger } from '../utils/logger';
 
 const TRAINING_TOKEN_KEY = 'training_token';
+const TRAINING_REFRESH_TOKEN_KEY = 'training_refresh_token';
 const TRAINING_USER_KEY = 'training_user';
 const TRAINING_KIOSK_VEHICLE_KEY = 'training_kiosk_vehicle';
 const TRAINING_KIOSK_CODE_KEY = 'training_kiosk_code';
@@ -129,13 +130,42 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
     }, []);
 
     useEffect(() => {
-        if (state.user?.role === 'ALUMNO' && state.token) {
-            fetchActiveSession();
-            const interval = setInterval(fetchActiveSession, 15000);
-            return () => clearInterval(interval);
+        if (!(state.user?.role === 'ALUMNO' && state.token)) {
+            setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
+            return undefined;
         }
-        setState((prev) => (prev.activeSession ? { ...prev, activeSession: null } : prev));
-        return undefined;
+
+        let interval: ReturnType<typeof setInterval> | null = null;
+
+        const startPolling = () => {
+            if (interval) clearInterval(interval);
+            interval = setInterval(fetchActiveSession, 60_000);
+        };
+
+        const stopPolling = () => {
+            if (interval) {
+                clearInterval(interval);
+                interval = null;
+            }
+        };
+
+        const handleVisibilityChange = () => {
+            if (document.visibilityState === 'visible') {
+                fetchActiveSession();
+                startPolling();
+            } else {
+                stopPolling();
+            }
+        };
+
+        fetchActiveSession();
+        startPolling();
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+
+        return () => {
+            stopPolling();
+            document.removeEventListener('visibilitychange', handleVisibilityChange);
+        };
     }, [state.user?.role, state.token, fetchActiveSession]);
 
     const refreshMe = useCallback(async () => {
@@ -181,6 +211,7 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 return { ok: false, error: data.error || 'Error de autenticación' };
             }
             localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+            if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_KEY, data.refreshToken);
             localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));
             if (data.kioskVehicleId) localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, data.kioskVehicleId);
             if (data.kioskCode) localStorage.setItem(TRAINING_KIOSK_CODE_KEY, data.kioskCode);
@@ -216,6 +247,7 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
                 return { ok: false, error: data.error || 'Error de autenticación' };
             }
             localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+            if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_KEY, data.refreshToken);
             localStorage.setItem(TRAINING_USER_KEY, JSON.stringify(data.me));
             if (data.kioskVehicleId) localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, data.kioskVehicleId);
             if (data.kioskCode) localStorage.setItem(TRAINING_KIOSK_CODE_KEY, data.kioskCode);
@@ -238,6 +270,7 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
 
     const logout = useCallback(() => {
         localStorage.removeItem(TRAINING_TOKEN_KEY);
+        localStorage.removeItem(TRAINING_REFRESH_TOKEN_KEY);
         localStorage.removeItem(TRAINING_USER_KEY);
         const kioskVehicleId = localStorage.getItem(TRAINING_KIOSK_VEHICLE_KEY);
         const kioskCode = localStorage.getItem(TRAINING_KIOSK_CODE_KEY);
@@ -262,6 +295,44 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
         window.addEventListener('storage', handleStorageChange);
         return () => window.removeEventListener('storage', handleStorageChange);
     }, [logout]);
+
+    // Auto-refresh del access token: se ejecuta cada 105 minutos (7/8 del tiempo de vida de 2h).
+    // Si el refresh falla con error HTTP (token expirado/inválido), hace logout.
+    // Si falla por red, no hace logout — lo reintentará en el siguiente ciclo.
+    useEffect(() => {
+        if (!state.isAuthenticated) return undefined;
+
+        const REFRESH_INTERVAL = 105 * 60 * 1000; // 105 minutos en ms
+
+        const intervalId = setInterval(async () => {
+            const storedRefreshToken = localStorage.getItem(TRAINING_REFRESH_TOKEN_KEY);
+            if (!storedRefreshToken) return;
+
+            try {
+                const res = await trainingFetch(TRAINING_ENDPOINTS.AUTH_REFRESH, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ refreshToken: storedRefreshToken }),
+                    timeout: API_CONFIG.TIMEOUTS.AUTH,
+                });
+                if (res.ok) {
+                    const data = await res.json() as { token: string };
+                    localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+                    setState((prev) => ({ ...prev, token: data.token }));
+                    logger.info('Training token refreshed OK');
+                } else {
+                    // El refresh token expiró o es inválido — forzar logout
+                    logger.warn('Training token refresh failed — logging out');
+                    logout();
+                }
+            } catch {
+                // Error de red — no hacer logout, se reintentará en el próximo ciclo
+                logger.debug('Training token refresh: network error, will retry');
+            }
+        }, REFRESH_INTERVAL);
+
+        return () => clearInterval(intervalId);
+    }, [state.isAuthenticated, logout]);
 
     const setKioskInfo = useCallback((vehicleId: string, kioskCode: string) => {
         localStorage.setItem(TRAINING_KIOSK_VEHICLE_KEY, vehicleId);

@@ -69,6 +69,8 @@ export const AdminUsersPage: React.FC = () => {
     const [editing, setEditing] = useState<TrainingUser | null>(null);
     const [form, setForm] = useState({ identifier: '', displayName: '', role: 'ALUMNO' as string, defaultVehicleId: '' });
     const [saving, setSaving] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
@@ -81,11 +83,13 @@ export const AdminUsersPage: React.FC = () => {
             ]);
             if (usersRes.ok) {
                 const d = await usersRes.json();
-                setUsers((d.users || []) as TrainingUser[]);
+                setUsers((d.data || []) as TrainingUser[]);
+                setPage(d.pagination?.page ?? 1);
+                setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles((d.vehicles || []) as Vehicle[]);
+                setVehicles((d.data || []) as Vehicle[]);
             }
         } catch {
             setUsers([]);

@@ -11,13 +11,14 @@ import { Router, Request, Response } from 'express';
 import { AuthController } from '../../controllers/AuthController';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
+import { requireRole } from '../../middleware/requireRole';
+import { UserRole } from '@prisma/client';
 import { authLimiter } from '../../middleware/rateLimit';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import passport from 'passport';
-import { authSmokeEndpointsAllowed } from '../../config/authSmokePolicy';
 import { config } from '../../config/env';
 import { sendError, sendForbiddenError, sendNotFoundError, sendUnauthorizedError, sendValidationError } from '../../utils/apiResponse';
 
@@ -37,37 +38,34 @@ logger.info('Módulo auth cargado', {
 // RUTAS PÚBLICAS
 // ============================================================================
 
-router.get('/test-simple', (req, res) => {
-    if (!authSmokeEndpointsAllowed(config.app.env, config.features.allowAuthSmokeEndpoints)) {
-        return sendNotFoundError(res, 'Endpoint');
-    }
-    res.json({
-        status: 'OK',
-        message: 'Backend funcionando correctamente',
-        timestamp: new Date().toISOString(),
-        routes: {
-            login: 'POST /api/auth/login',
-            register: 'POST /api/auth/register',
-            verify: 'GET /api/auth/verify',
-            logout: 'POST /api/auth/logout'
-        }
+// Smoke test endpoints — solo disponibles fuera de producción
+if (config.app.env !== 'production') {
+    router.get('/test-simple', (req, res) => {
+        res.json({
+            status: 'OK',
+            message: 'Backend funcionando correctamente',
+            timestamp: new Date().toISOString(),
+            routes: {
+                login: 'POST /api/auth/login',
+                register: 'POST /api/auth/register',
+                verify: 'GET /api/auth/verify',
+                logout: 'POST /api/auth/logout'
+            }
+        });
     });
-});
 
-router.get('/test', (req, res) => {
-    if (!authSmokeEndpointsAllowed(config.app.env, config.features.allowAuthSmokeEndpoints)) {
-        return sendNotFoundError(res, 'Endpoint');
-    }
-    res.json({
-        success: true,
-        message: 'Endpoint de autenticación funcionando correctamente',
-        timestamp: new Date().toISOString()
+    router.get('/test', (req, res) => {
+        res.json({
+            success: true,
+            message: 'Endpoint de autenticación funcionando correctamente',
+            timestamp: new Date().toISOString()
+        });
     });
-});
+}
 
 router.post('/login', authLimiter, authController.login);
 
-router.post('/register', async (req, res) => {
+router.post('/register', authLimiter, async (req, res) => {
     if (config.app.env === 'production' && !config.features.allowPublicRegisterInProduction) {
         return sendForbiddenError(res, 'El registro público está deshabilitado. Contacte con un administrador.');
     }
@@ -151,9 +149,11 @@ router.get('/google/callback', passport.authenticate('google', { session: false,
         const user = req.user;
         if (!user) {
             logger.error('Usuario no encontrado después de OAuth');
-            return res.redirect('http://localhost:5174/login?error=user_not_found');
+            const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5174';
+            return res.redirect(`${frontendUrl}/login?error=user_not_found`);
         }
 
+        // OAuth bootstrap: req.orgId no existe aquí — requireOrg necesita un JWT que estamos creando ahora
         const token = jwt.sign(
             { id: user.id, email: user.email, role: user.role, organizationId: user.organizationId },
             config.jwt.secret,
@@ -170,10 +170,12 @@ router.get('/google/callback', passport.authenticate('google', { session: false,
         });
 
         const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5174';
-        res.redirect(`${frontendUrl}/dashboard?token=${token}`);
+        // Token ya seteado en cookie httpOnly — no exponer en URL
+        res.redirect(`${frontendUrl}/dashboard`);
     } catch (error) {
         logger.error('Error en callback de Google OAuth', { error });
-        res.redirect('http://localhost:5174/login?error=oauth_error');
+        const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5174';
+        res.redirect(`${frontendUrl}/login?error=oauth_error`);
     }
 });
 
@@ -181,15 +183,15 @@ router.get('/google/callback', passport.authenticate('google', { session: false,
 // RUTAS PROTEGIDAS - VERIFICACIÓN Y LOGOUT
 // ============================================================================
 
-router.get('/verify', authenticate, authController.verifyToken);
+router.get('/verify', authenticate, requireOrg, authController.verifyToken);
 
-router.post('/logout', authenticate, authController.logout);
+router.post('/logout', authenticate, requireOrg, authController.logout);
 
 // ============================================================================
 // RUTAS PROTEGIDAS - PERFIL DE USUARIO
 // ============================================================================
 
-router.get('/profile', authenticate, async (req, res) => {
+router.get('/profile', authenticate, requireOrg, async (req, res) => {
     try {
         const userId = req.user?.id;
         if (!userId) {
@@ -225,7 +227,7 @@ router.get('/profile', authenticate, async (req, res) => {
                 email: user.email,
                 name: user.name,
                 role: user.role,
-                organizationId: user.organizationId,
+                organizationId: req.orgId,
                 organizationName: Organization?.name ?? null,
                 formacionHabilitada: Organization?.formacionHabilitada ?? false,
                 viewMode: resolveUserViewMode(user.viewModeOverride, Organization?.viewMode),
@@ -240,7 +242,7 @@ router.get('/profile', authenticate, async (req, res) => {
     }
 });
 
-router.post('/refresh-profile', authenticate, async (req, res) => {
+router.post('/refresh-profile', authenticate, requireOrg, async (req, res) => {
     try {
         const userId = req.user?.id;
         if (!userId) {
@@ -287,11 +289,11 @@ router.post('/refresh-profile', authenticate, async (req, res) => {
     }
 });
 
-router.get('/me', authenticate, authController.getCurrentUser);
+router.get('/me', authenticate, requireOrg, authController.getCurrentUser);
 
-router.put('/me/organization-settings', authenticate, async (req, res) => {
+router.put('/me/organization-settings', authenticate, requireOrg, async (req, res) => {
     try {
-        const orgId = req.user?.organizationId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(403).json({ success: false, error: 'Usuario sin organización asignada' });
         }
@@ -322,7 +324,7 @@ router.put('/me/organization-settings', authenticate, async (req, res) => {
         return res.json({ success: true, data: organization });
     } catch (error) {
         logger.error('Error actualizando configuración de organización', { error });
-        sendError(res, error?.message || 'Error interno del servidor', 500);
+        sendError(res, error instanceof Error ? error.message : 'Error interno del servidor', 500);
     }
 });
 
@@ -330,12 +332,8 @@ router.put('/me/organization-settings', authenticate, async (req, res) => {
 // RUTAS PROTEGIDAS - GESTIÓN DE USUARIOS (SOLO ADMIN)
 // ============================================================================
 
-router.get('/users', authenticate, requireOrg, async (req, res) => {
+router.get('/users', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (req, res) => {
     try {
-        const user = req.user;
-        if (user?.role !== 'ADMIN') {
-            return res.status(403).json({ error: 'Solo administradores pueden ver usuarios' });
-        }
         const orgId = req.orgId;
         const users = await prisma.user.findMany({
             where: { organizationId: orgId },
@@ -354,9 +352,9 @@ router.get('/users', authenticate, requireOrg, async (req, res) => {
 
 router.post('/refresh-token', authController.refreshToken);
 router.post('/refresh', authController.refreshToken);
-router.post('/change-password', authenticate, authController.updatePassword);
+router.post('/change-password', authenticate, requireOrg, authController.updatePassword);
 
-router.post('/switch-role', authenticate, async (req, res) => {
+router.post('/switch-role', authenticate, requireOrg, async (req, res) => {
     try {
         const { role } = req.body;
         const user = req.user;
@@ -365,6 +363,7 @@ router.post('/switch-role', authenticate, async (req, res) => {
             return sendUnauthorizedError(res, 'Usuario no autenticado');
         }
 
+        // requireRole no aplica: un admin con tempRole=MANAGER (originalRole='ADMIN') debe poder usar este endpoint
         const isAdmin = user.role === 'ADMIN' || user.originalRole === 'ADMIN';
         if (!isAdmin) {
             return sendForbiddenError(res, 'Solo los administradores pueden cambiar de rol');
@@ -383,7 +382,7 @@ router.post('/switch-role', authenticate, async (req, res) => {
         });
 
         const isRestoringAdmin = role === 'ADMIN' && (user.originalRole === 'ADMIN' || user.role === 'MANAGER');
-        const payload: Record<string, unknown> = { id: user.id, email: user.email, role, organizationId: user.organizationId };
+        const payload: Record<string, unknown> = { id: user.id, email: user.email, role, organizationId: req.orgId };
         if (isRestoringAdmin) {
             payload.tempRole = false;
         } else {
@@ -422,7 +421,7 @@ router.post('/switch-role', authenticate, async (req, res) => {
 // DIAGNÓSTICO Y DEV
 // ============================================================================
 
-router.get('/diagnose', authenticate, async (req, res) => {
+router.get('/diagnose', authenticate, requireOrg, async (req, res) => {
     try {
         const user = req.user;
         const userFromDB = await prisma.user.findUnique({
@@ -460,6 +459,7 @@ const devOnlyWithSecret = (req: Request, res: Response): boolean => {
     return true;
 };
 
+if (process.env.NODE_ENV !== 'production') {
 router.post('/create-superadmin', async (req, res) => {
     if (!devOnlyWithSecret(req, res)) return;
     try {
@@ -473,7 +473,7 @@ router.post('/create-superadmin', async (req, res) => {
             });
         }
 
-        const superAdminPassword = await bcrypt.hash('superadmin123', 10);
+        const superAdminPassword = await bcrypt.hash(process.env.DEV_SUPERADMIN_PASSWORD ?? 'superadmin123', 10);
         const superAdmin = await prisma.user.create({
             data: {
                 email: 'superadmin@dobacksoft.com',
@@ -488,15 +488,17 @@ router.post('/create-superadmin', async (req, res) => {
         res.json({
             success: true,
             message: 'Usuario Super Admin creado exitosamente',
-            user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: superAdmin.role },
-            credentials: { email: 'superadmin@dobacksoft.com', password: 'superadmin123' }
+            user: { id: superAdmin.id, name: superAdmin.name, email: superAdmin.email, role: superAdmin.role }
         });
     } catch (error) {
         logger.error('Error creando Super Admin:', error);
-        sendError(res, error?.message || 'Error al crear usuario Super Admin', 500);
+        sendError(res, error instanceof Error ? error.message : 'Error al crear usuario Super Admin', 500);
     }
 });
 
+} // end create-superadmin guard
+
+if (process.env.NODE_ENV !== 'production') {
 router.post('/create-test-organization', async (req, res) => {
     if (!devOnlyWithSecret(req, res)) return;
     try {
@@ -506,10 +508,11 @@ router.post('/create-test-organization', async (req, res) => {
             data: { name: 'Empresa de Pruebas S.L.', apiKey: 'api_key_pruebas_2024_' + Date.now(), updatedAt: new Date() }
         });
 
+        const devPass = process.env.DEV_TEST_USER_PASSWORD ?? 'test1234';
         const users = [
-            { email: 'admin@pruebas.com', name: 'Administrador Pruebas', role: 'ADMIN' as const, password: 'admin123' },
-            { email: 'usuario@pruebas.com', name: 'Usuario Normal', role: 'VIEWER' as const, password: 'user123' },
-            { email: 'operador@pruebas.com', name: 'Operador Pruebas', role: 'OPERATOR' as const, password: 'operator123' }
+            { email: 'admin@pruebas.com', name: 'Administrador Pruebas', role: 'ADMIN' as const, password: devPass },
+            { email: 'usuario@pruebas.com', name: 'Usuario Normal', role: 'VIEWER' as const, password: devPass },
+            { email: 'operador@pruebas.com', name: 'Operador Pruebas', role: 'OPERATOR' as const, password: devPass }
         ];
 
         const createdUsers: { id: string }[] = [];
@@ -580,14 +583,16 @@ router.post('/create-test-organization', async (req, res) => {
             success: true,
             message: 'Organización de prueba creada exitosamente',
             organization: { id: organization.id, name: organization.name, apiKey: organization.apiKey },
-            users: users.map((u, i) => ({ email: u.email, password: u.password, role: u.role, name: u.name })),
+            users: users.map((u) => ({ email: u.email, role: u.role, name: u.name })),
             vehicles: createdVehicles.map((v) => ({ name: v.name, licensePlate: v.licensePlate, model: v.model })),
-            testInstructions: { loginAs: 'usuario@pruebas.com / user123', shouldOnlySee: 'Vehículos de "Empresa de Pruebas S.L."', compareWith: 'Otros usuarios de otras organizaciones' }
+            testInstructions: { loginAs: 'usuario@pruebas.com', note: 'Password set via DEV_TEST_USER_PASSWORD env var', shouldOnlySee: 'Vehículos de "Empresa de Pruebas S.L."' }
         });
     } catch (error) {
         logger.error('Error creando organización de prueba:', error);
-        sendError(res, error?.message || 'Error al crear organización de prueba', 500);
+        sendError(res, error instanceof Error ? error.message : 'Error al crear organización de prueba', 500);
     }
 });
+
+} // end create-test-organization NODE_ENV guard
 
 export default router;

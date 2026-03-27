@@ -518,8 +518,8 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
         }).catch(() => {
             // Ignorar si la tabla no existe o el modelo no está disponible
         });
-    } catch (error: any) {
-        logger.debug('No se pudo eliminar operationalKey (puede no existir):', error.message);
+    } catch (error: unknown) {
+        logger.debug('No se pudo eliminar operationalKey (puede no existir):', error instanceof Error ? error.message : String(error));
     }
 
     // ✅ CORRECCIÓN: Usar $executeRaw en lugar de deleteMany para operational_state_segments
@@ -528,7 +528,7 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
             DELETE FROM operational_state_segments
             WHERE "sessionId" = ${sessionId}
         `;
-    } catch (error: any) {
+    } catch (error: unknown) {
         // Si falla, intentar con el modelo de Prisma (si está disponible)
         try {
             if (prisma.operationalStateSegment) {
@@ -536,8 +536,8 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
                     where: { sessionId }
                 });
             }
-        } catch (fallbackError: any) {
-            logger.warn('⚠️ No se pudieron eliminar segmentos existentes (continuando):', fallbackError.message);
+        } catch (fallbackError: unknown) {
+            logger.warn('⚠️ No se pudieron eliminar segmentos existentes (continuando):', fallbackError instanceof Error ? fallbackError.message : String(fallbackError));
         }
     }
 
@@ -902,8 +902,8 @@ export function normalizarGeocercas(geocercas: RawGeofence[]): NormalizedGeofenc
 }
 
 function resolverCentroYRadio(
-    geometry: any,
-    geometryCenter: any,
+    geometry: unknown,
+    geometryCenter: unknown,
     geometryRadius: number | null
 ): { centerLat: number | null; centerLon: number | null; radiusMeters: number | null } {
     const centro = extraerCentro(geometryCenter) || extraerCentro(geometry);
@@ -943,53 +943,54 @@ function parseJsonValue<T>(valor: unknown): T | null {
     return valor as T;
 }
 
-function extraerCentro(origen: any): { lat: number; lon: number } | null {
-    if (!origen) {
+function extraerCentro(origen: unknown): { lat: number; lon: number } | null {
+    if (!origen || typeof origen !== 'object') {
         return null;
     }
+    const o = origen as Record<string, unknown>;
 
-    if (typeof origen.lat === 'number' && typeof origen.lon === 'number') {
-        return { lat: origen.lat, lon: origen.lon };
+    if (typeof o['lat'] === 'number' && typeof o['lon'] === 'number') {
+        return { lat: o['lat'], lon: o['lon'] };
     }
 
-    if (typeof origen.lat === 'number' && typeof origen.lng === 'number') {
-        return { lat: origen.lat, lon: origen.lng };
+    if (typeof o['lat'] === 'number' && typeof o['lng'] === 'number') {
+        return { lat: o['lat'], lon: o['lng'] };
     }
 
-    if (typeof origen.latitude === 'number' && typeof origen.longitude === 'number') {
-        return { lat: origen.latitude, lon: origen.longitude };
+    if (typeof o['latitude'] === 'number' && typeof o['longitude'] === 'number') {
+        return { lat: o['latitude'], lon: o['longitude'] };
     }
 
-    if (Array.isArray(origen.coordinates)) {
-        const coords = origen.coordinates;
+    if (Array.isArray(o['coordinates'])) {
+        const coords = o['coordinates'] as unknown[];
         if (
-            origen.type &&
-            typeof origen.type === 'string' &&
-            origen.type.toLowerCase() === 'point' &&
+            o['type'] &&
+            typeof o['type'] === 'string' &&
+            o['type'].toLowerCase() === 'point' &&
             coords.length === 2 &&
             numeroValido(coords[0]) &&
             numeroValido(coords[1])
         ) {
-            const [lon, lat] = coords;
+            const [lon, lat] = coords as [number, number];
             return { lat, lon };
         }
 
-        if (Array.isArray(coords[0]) && Array.isArray(coords[0][0])) {
-            const centroPoligono = calcularCentroPoligono(coords[0]);
+        if (Array.isArray(coords[0]) && Array.isArray((coords[0] as unknown[])[0])) {
+            const centroPoligono = calcularCentroPoligono(coords[0] as unknown[]);
             if (centroPoligono) {
                 return centroPoligono;
             }
         }
     }
 
-    if (origen.center && typeof origen.center === 'object') {
-        return extraerCentro(origen.center);
+    if (o['center'] && typeof o['center'] === 'object') {
+        return extraerCentro(o['center']);
     }
 
     return null;
 }
 
-function calcularCentroPoligono(coordinates: any[]): { lat: number; lon: number } | null {
+function calcularCentroPoligono(coordinates: unknown[]): { lat: number; lon: number } | null {
     if (!Array.isArray(coordinates) || coordinates.length === 0) {
         return null;
     }
@@ -1000,8 +1001,8 @@ function calcularCentroPoligono(coordinates: any[]): { lat: number; lon: number 
 
     for (const punto of coordinates) {
         if (Array.isArray(punto) && punto.length >= 2) {
-            const lon = Number(punto[0]);
-            const lat = Number(punto[1]);
+            const lon = Number((punto as unknown[])[0]);
+            const lat = Number((punto as unknown[])[1]);
 
             if (numeroValido(lon) && numeroValido(lat)) {
                 sumLat += lat;
@@ -1021,36 +1022,42 @@ function calcularCentroPoligono(coordinates: any[]): { lat: number; lon: number 
     };
 }
 
-function extraerRadio(origen: any): number | null {
+function extraerRadio(origen: unknown): number | null {
     if (!origen || typeof origen !== 'object') {
         return null;
     }
+    const o = origen as Record<string, unknown>;
 
-    if (numeroValido(origen.radius)) {
-        return Number(origen.radius);
+    if (numeroValido(o['radius'])) {
+        return Number(o['radius']);
     }
 
-    if (numeroValido(origen.radiusMeters)) {
-        return Number(origen.radiusMeters);
+    if (numeroValido(o['radiusMeters'])) {
+        return Number(o['radiusMeters']);
     }
 
-    if (origen.type && typeof origen.type === 'string' && origen.type.toLowerCase() === 'circle') {
-        if (origen.center && numeroValido(origen.center.radius)) {
-            return Number(origen.center.radius);
+    if (o['type'] && typeof o['type'] === 'string' && o['type'].toLowerCase() === 'circle') {
+        const center = o['center'] as Record<string, unknown> | undefined;
+        if (center && numeroValido(center['radius'])) {
+            return Number(center['radius']);
         }
     }
 
     return null;
 }
 
-function estimarRadioDesdeGeometria(geometry: any, centro: { lat: number; lon: number }): number | null {
-    if (!geometry || !Array.isArray(geometry.coordinates)) {
+function estimarRadioDesdeGeometria(geometry: unknown, centro: { lat: number; lon: number }): number | null {
+    if (!geometry || typeof geometry !== 'object') {
+        return null;
+    }
+    const geo = geometry as Record<string, unknown>;
+    if (!Array.isArray(geo['coordinates'])) {
         return null;
     }
 
-    const coords = geometry.coordinates;
-    const puntos = Array.isArray(coords[0]) && !numeroValido(coords[0][0])
-        ? coords[0]
+    const coords = geo['coordinates'] as unknown[];
+    const puntos: unknown[] = Array.isArray(coords[0]) && !numeroValido((coords[0] as unknown[])[0])
+        ? (coords[0] as unknown[])
         : coords;
 
     let maxDistancia = 0;
@@ -1184,8 +1191,8 @@ export async function obtenerContextoGeocercas(
                     LIMIT 1
                 `;
                 enParqueFromPark = parkResult.length > 0;
-            } catch (parkErr: any) {
-                logger.debug('Fallback Park en obtenerContextoGeocercas:', parkErr?.message);
+            } catch (parkErr: unknown) {
+                logger.debug('Fallback Park en obtenerContextoGeocercas:', parkErr instanceof Error ? parkErr.message : String(parkErr));
             }
         }
 
@@ -1242,8 +1249,8 @@ export async function obtenerContextoGeocercas(
             if (d != null && !Number.isNaN(d)) {
                 distanciaParqueActual = d;
             }
-        } catch (distErr: any) {
-            logger.debug('Error calculando distancia a parque:', distErr?.message);
+        } catch (distErr: unknown) {
+            logger.debug('Error calculando distancia a parque:', distErr instanceof Error ? distErr.message : String(distErr));
         }
 
         const enParque = enParqueFromGeofence || enParqueFromPark;
@@ -1552,8 +1559,8 @@ export async function convertSegmentsToOperationalKeys(sessionId: string): Promi
         logger.info(`✅ ${created} OperationalKeys creados exitosamente`, { sessionId });
         return created;
 
-    } catch (error: any) {
-        logger.error('Error convirtiendo segmentos a OperationalKeys', { sessionId, error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error convirtiendo segmentos a OperationalKeys', { sessionId, error: error instanceof Error ? error.message : String(error) });
         throw error;
     }
 }

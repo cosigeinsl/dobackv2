@@ -10,7 +10,7 @@ export const kioskStartSchema = z.object({
 
 export const rfidLoginSchema = z.object({
     body: z.object({
-        uid: z.string().min(4).max(40).regex(/^[0-9A-Fa-f]+$/, 'UID debe ser hexadecimal').trim(),
+        uid: z.string().min(1, 'UID requerido').max(40, 'UID demasiado largo').trim(),
         kioskCode: z.string().optional().transform((v) => (v ? v.trim() : undefined)),
     }),
 });
@@ -59,7 +59,7 @@ export const startSessionSchema = z.object({
 
 export const createRfidSchema = z.object({
     body: z.object({
-        uid: z.string().min(4).max(40).regex(/^[0-9A-Fa-f]+$/, 'UID debe ser hexadecimal').trim(),
+        uid: z.string().min(1, 'UID requerido').max(40, 'UID demasiado largo').trim(),
         trainingUserId: uuidSchema,
     }),
 });

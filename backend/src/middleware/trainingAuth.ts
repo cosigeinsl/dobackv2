@@ -32,10 +32,30 @@ declare global {
 }
 
 const secret = config.training.jwtSecret;
-const expiresIn = '8h';
 
 export function signTrainingToken(payload: TrainingTokenPayload): string {
-    return jwt.sign(payload, secret, { expiresIn });
+    return jwt.sign(payload, secret, { expiresIn: '2h' });
+}
+
+export interface TrainingRefreshTokenPayload {
+    trainingUserId: string;
+    type: 'refresh';
+}
+
+export function signTrainingRefreshToken(trainingUserId: string): string {
+    const payload: TrainingRefreshTokenPayload = { trainingUserId, type: 'refresh' };
+    return jwt.sign(payload, secret, { expiresIn: '24h' });
+}
+
+export function verifyTrainingRefreshToken(token: string): TrainingRefreshTokenPayload {
+    const decoded = jwt.verify(token, secret) as JwtPayload & TrainingRefreshTokenPayload;
+    if (decoded.type !== 'refresh') {
+        throw new Error('Token inválido: type !== refresh');
+    }
+    return {
+        trainingUserId: decoded.trainingUserId,
+        type: decoded.type,
+    };
 }
 
 export function verifyTrainingToken(token: string): TrainingTokenPayload {

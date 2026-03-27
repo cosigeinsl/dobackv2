@@ -20,6 +20,7 @@ function getContextualTitle(pathname: string): string {
     if (pathname.includes('/training/admin/subida-manual')) return 'Subida manual';
     if (pathname.includes('/training/admin/audit-log')) return 'Audit log';
     if (pathname.includes('/training/admin/exam-config')) return 'Config. examen';
+    if (pathname.includes('/training/admin/comparar')) return 'Comparador';
     if (pathname.includes('/training/admin')) return 'Admin';
     return 'Training';
 }

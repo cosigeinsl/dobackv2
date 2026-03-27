@@ -57,6 +57,8 @@ export const AdminKiosksPage: React.FC = () => {
     const [repairForm, setRepairForm] = useState({ vehicleId: '', pin: '' });
     const [saving, setSaving] = useState(false);
     const [fetchError, setFetchError] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
@@ -69,11 +71,13 @@ export const AdminKiosksPage: React.FC = () => {
             ]);
             if (kiosksRes.ok) {
                 const d = await kiosksRes.json();
-                setKiosks((d.kiosks || []) as Kiosk[]);
+                setKiosks((d.data || []) as Kiosk[]);
+                setPage(d.pagination?.page ?? 1);
+                setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles((d.vehicles || []) as Vehicle[]);
+                setVehicles((d.data || []) as Vehicle[]);
             }
         } catch {
             setKiosks([]);

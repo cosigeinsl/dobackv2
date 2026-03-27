@@ -76,6 +76,7 @@ const AdminUploadPage = lazy(() => import('./pages/training/admin/AdminUploadPag
 const AuditLogPage = lazy(() => import('./pages/training/admin/AuditLogPage').then(m => ({ default: m.AuditLogPage })));
 const AdminExamConfigPage = lazy(() => import('./pages/training/admin/AdminExamConfigPage').then(m => ({ default: m.AdminExamConfigPage })));
 const AdminUsersPage = lazy(() => import('./pages/training/admin/AdminUsersPage').then(m => ({ default: m.AdminUsersPage })));
+const AdminComparatorPage = lazy(() => import('./pages/training/admin/AdminComparatorPage').then(m => ({ default: m.AdminComparatorPage })));
 
 // Directory page (admin landing)
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
@@ -301,6 +302,11 @@ export const AppRoutes: React.FC = () => {
                 <Route path="admin/users" element={
                     <AdminTrainingRoute>
                         <AdminUsersPage />
+                    </AdminTrainingRoute>
+                } />
+                <Route path="admin/comparar" element={
+                    <AdminTrainingRoute>
+                        <AdminComparatorPage />
                     </AdminTrainingRoute>
                 } />
             </Route>
