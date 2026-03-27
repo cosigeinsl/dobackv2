@@ -801,7 +801,7 @@ class AlertEscalationService extends EventEmitter {
         try {
             const notificationData = {
                 title: `Escalamiento Nivel ${escalatedAlert.currentLevel}`,
-                body: notification.data.message || 'Escalamiento automático ejecutado',
+                body: String(notification.data.message || 'Escalamiento automático ejecutado'),
                 type: 'CRITICAL' as const,
                 priority: notification.priority,
                 category: 'SYSTEM' as const,

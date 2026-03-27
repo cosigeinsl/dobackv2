@@ -110,7 +110,7 @@ class RedisService {
             this.client.on('error', (err) => {
                 // Solo loggear errores en debug si Redis está explícitamente deshabilitado
                 if (process.env.REDIS_ENABLED !== 'false') {
-                    logger.debug('Redis error (sistema funcionando sin caché)', { error: err.message });
+                    logger.debug('Redis error (sistema funcionando sin caché)', { error: (err as Error).message });
                 }
                 this.connected = false;
             });
@@ -387,7 +387,7 @@ class RedisService {
         try {
             const [dbSize, info] = await Promise.all([
                 this.client!.dbSize(),
-                this.client!.info('stats')
+                this.client!.info()
             ]);
 
             // Extraer métricas del info
