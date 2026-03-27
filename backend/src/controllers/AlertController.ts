@@ -82,6 +82,7 @@ export class AlertController {
             const { id } = req.params;
             const { notes } = req.body;
             const userId = req.user?.id;
+            const organizationId = req.orgId;
 
             if (!userId) {
                 res.status(401).json({
@@ -91,7 +92,7 @@ export class AlertController {
                 return;
             }
 
-            const alert = await AlertService.resolveAlert(id, userId, notes);
+            const alert = await AlertService.resolveAlert(id, userId, organizationId, notes);
 
             res.json({
                 success: true,
@@ -114,6 +115,7 @@ export class AlertController {
         try {
             const { id } = req.params;
             const userId = req.user?.id;
+            const organizationId = req.orgId;
 
             if (!userId) {
                 res.status(401).json({
@@ -123,7 +125,7 @@ export class AlertController {
                 return;
             }
 
-            const alert = await AlertService.ignoreAlert(id, userId);
+            const alert = await AlertService.ignoreAlert(id, userId, organizationId);
 
             res.json({
                 success: true,

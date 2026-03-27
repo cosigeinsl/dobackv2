@@ -457,13 +457,14 @@ export class AlertService {
             }
 
             if (filters?.startDate || filters?.endDate) {
-                where.date = {};
+                const dateFilter: { gte?: Date; lte?: Date } = {};
                 if (filters.startDate) {
-                    where.date.gte = filters.startDate;
+                    dateFilter.gte = filters.startDate;
                 }
                 if (filters.endDate) {
-                    where.date.lte = filters.endDate;
+                    dateFilter.lte = filters.endDate;
                 }
+                where.date = dateFilter;
             }
 
             const alerts = await prisma.missingFileAlert.findMany({
@@ -515,11 +516,12 @@ export class AlertService {
     static async resolveAlert(
         alertId: string,
         userId: string,
+        organizationId: string,
         notes?: string
     ): Promise<unknown> {
         try {
             const alert = await prisma.missingFileAlert.update({
-                where: { id: alertId },
+                where: { id: alertId, organizationId },
                 data: {
                     status: AlertStatus.RESOLVED,
                     resolvedAt: new Date(),
@@ -559,10 +561,10 @@ export class AlertService {
     /**
      * Ignorar una alerta
      */
-    static async ignoreAlert(alertId: string, userId: string): Promise<unknown> {
+    static async ignoreAlert(alertId: string, userId: string, organizationId: string): Promise<unknown> {
         try {
             const alert = await prisma.missingFileAlert.update({
-                where: { id: alertId },
+                where: { id: alertId, organizationId },
                 data: {
                     status: AlertStatus.IGNORED,
                     resolvedBy: userId,

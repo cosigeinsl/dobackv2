@@ -93,7 +93,7 @@ export class ConfigurationManager {
             const fileConfig = JSON.parse(fileContent);
 
             // Merge con configuración por defecto
-            this.config = this.mergeConfigs(this.config, fileConfig);
+            this.config = this.mergeConfigs(this.config as unknown as Record<string, unknown>, fileConfig) as unknown as SystemConfig;
 
             const stats = await fs.stat(this.configPath);
             this.lastModified = stats.mtime;
@@ -239,7 +239,7 @@ export class ConfigurationManager {
 
         for (const key in fileConfig) {
             if (typeof fileConfig[key] === 'object' && fileConfig[key] !== null && !Array.isArray(fileConfig[key])) {
-                result[key] = this.mergeConfigs(defaultConfig[key] || {}, fileConfig[key]);
+                result[key] = this.mergeConfigs((defaultConfig[key] as Record<string, unknown>) || {}, fileConfig[key] as Record<string, unknown>);
             } else {
                 result[key] = fileConfig[key];
             }
@@ -340,7 +340,7 @@ export class ConfigurationManager {
      * Actualiza configuración en tiempo de ejecución
      */
     updateConfig(updates: Partial<SystemConfig>): void {
-        this.config = this.mergeConfigs(this.config, updates);
+        this.config = this.mergeConfigs(this.config as unknown as Record<string, unknown>, updates as unknown as Record<string, unknown>) as unknown as SystemConfig;
         logger.info('⚙️ Configuración actualizada en tiempo de ejecución', updates);
     }
 

@@ -459,7 +459,7 @@ export class CaseStudyService {
     /**
      * Obtener estadísticas de casos de estudio
      */
-    async getStatistics(organizationId: string): Promise<any> {
+    async getStatistics(organizationId: string): Promise<{ total: number; buenaPractica: number; errorComun: number; casoCritico: number; favorites: number }> {
         const client = await this.pool.connect();
         try {
             const query = `
@@ -512,29 +512,29 @@ export class CaseStudyService {
         }
 
         return {
-            id: row.id,
-            title: row.title,
-            description: row.description,
-            type: row.type,
-            tags: row.tags || [],
-            score: row.score,
-            sessionId: row.session_id,
-            vehicleId: row.vehicle_id,
-            vehicleName: row.vehicle_name,
-            eventCount: row.event_count || 0,
-            duration: row.duration,
-            distance: row.distance ? parseFloat(row.distance) : undefined,
-            avgSpeed: row.avg_speed ? parseFloat(row.avg_speed) : undefined,
-            maxSpeed: row.max_speed ? parseFloat(row.max_speed) : undefined,
-            rotativoTime: row.rotativo_time,
-            sessionDate: row.session_date,
-            thumbnailUrl: row.thumbnail_url,
-            isFavorite: row.is_favorite || false,
+            id: row.id as string,
+            title: row.title as string,
+            description: row.description as string,
+            type: row.type as 'buena-practica' | 'error-comun' | 'caso-critico',
+            tags: (row.tags as string[]) || [],
+            score: row.score as number,
+            sessionId: row.session_id as string,
+            vehicleId: row.vehicle_id as string,
+            vehicleName: row.vehicle_name as string,
+            eventCount: (row.event_count as number) || 0,
+            duration: row.duration as number,
+            distance: row.distance ? parseFloat(row.distance as string) : undefined,
+            avgSpeed: row.avg_speed ? parseFloat(row.avg_speed as string) : undefined,
+            maxSpeed: row.max_speed ? parseFloat(row.max_speed as string) : undefined,
+            rotativoTime: row.rotativo_time as number,
+            sessionDate: row.session_date as Date,
+            thumbnailUrl: row.thumbnail_url as string,
+            isFavorite: (row.is_favorite as boolean) || false,
             correctAnswers: correctAnswers,
-            createdBy: row.created_by,
-            organizationId: row.organization_id,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at
+            createdBy: row.created_by as string,
+            organizationId: row.organization_id as string,
+            createdAt: row.created_at as Date,
+            updatedAt: row.updated_at as Date
         };
     }
 }

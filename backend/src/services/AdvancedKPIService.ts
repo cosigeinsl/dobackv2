@@ -143,7 +143,7 @@ export class AdvancedKPIService {
             const kpiData = await kpiService.calculateAndStoreDailyKPIs(vehicleId, date, organizationId);
 
             // Convertir al formato esperado por el frontend
-            const result = this.convertToAdvancedKPICalculationResult(kpiData);
+            const result = this.convertToAdvancedKPICalculationResult(kpiData as unknown as Partial<AdvancedKPICalculationResult> & Record<string, unknown>);
 
             logger.info(`[AdvancedKPI] KPI avanzado calculado exitosamente para vehículo ${vehicleId}`);
             return result;
@@ -179,7 +179,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Datos obtenidos: GPS=${sessionData.gpsPoints.length}, Rotativo=${sessionData.rotativoEvents.length}, Estabilidad=${sessionData.stabilityEvents.length}`);
 
             // 4. Calcular estados del vehículo
-            const vehicleStates = this.calculateVehicleStates(sessionData, zones);
+            const vehicleStates = this.calculateVehicleStates(sessionData, zones as unknown as GeofenceZone[]);
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
@@ -222,7 +222,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Datos obtenidos: GPS=${sessionData.gpsPoints.length}, Rotativo=${sessionData.rotativoEvents.length}, Estabilidad=${sessionData.stabilityEvents.length}`);
 
             // 4. Calcular estados del vehículo
-            const vehicleStates = this.calculateVehicleStates(sessionData, zones);
+            const vehicleStates = this.calculateVehicleStates(sessionData, zones as unknown as GeofenceZone[]);
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
@@ -364,7 +364,7 @@ export class AdvancedKPIService {
                 lon: gpsPoint.longitude,
                 speed,
                 rotativo,
-                zone: zone?.type || 'fuera',
+                zone: (zone?.type || 'fuera') as 'parque' | 'taller' | 'fuera' | 'zona_sensible',
                 zoneName: zone?.name,
                 speedLimit,
                 speedExceeded,

@@ -112,7 +112,7 @@ export class AdvancedAIService {
             const cachedData = await AICacheService.getFromCache(organizationId, 'advanced_explanation', cacheKey);
             if (cachedData) {
                 logger.info('Retornando explicación avanzada desde caché', { organizationId });
-                return cachedData;
+                return cachedData as unknown as AdvancedAnalysis;
             }
 
             const startTime = Date.now();
@@ -640,8 +640,6 @@ export class AdvancedAIService {
                         type: 'immediate',
                         title: 'Revisión crítica inmediata',
                         description: 'Implementar protocolo de emergencia y revisar todos los eventos críticos',
-                        priority: 'critical',
-                        actionable: true,
                         confidence: 95,
                         steps: [
                             'Revisar eventos críticos individualmente',
@@ -658,8 +656,6 @@ export class AdvancedAIService {
                         type: 'training',
                         title: 'Capacitación en técnicas de conducción',
                         description: 'Organizar sesión de formación para mejorar técnicas de conducción segura',
-                        priority: 'high',
-                        actionable: true,
                         confidence: 88,
                         steps: [
                             'Identificar conductores con mayor incidencia',
@@ -678,8 +674,6 @@ export class AdvancedAIService {
                         type: 'operational',
                         title: 'Reforzar monitoreo de velocidad',
                         description: 'Implementar alertas automáticas y seguimiento de violaciones de velocidad',
-                        priority: 'high',
-                        actionable: true,
                         confidence: 90,
                         steps: [
                             'Configurar alertas automáticas de velocidad',
