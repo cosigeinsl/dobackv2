@@ -1,11 +1,12 @@
--- AlterEnum
-ALTER TYPE "TrainingAuditAction" ADD VALUE 'SESSION_EVALUATION_OVERRIDDEN';
+-- AlterEnum: idempotent (previous migration 20260327100000 may have already added this value)
+ALTER TYPE "TrainingAuditAction" ADD VALUE IF NOT EXISTS 'SESSION_EVALUATION_OVERRIDDEN';
 
--- DropIndex
-DROP INDEX "session_evaluations_trainingSessionId_key";
+-- DropIndex: idempotent (previous migration 20260327100000 may have already dropped this)
+DROP INDEX IF EXISTS "session_evaluations_trainingSessionId_key";
+ALTER TABLE "session_evaluations" DROP CONSTRAINT IF EXISTS "session_evaluations_trainingSessionId_key";
 
--- CreateTable
-CREATE TABLE "training_evaluation_rules" (
+-- CreateTable: idempotent
+CREATE TABLE IF NOT EXISTS "training_evaluation_rules" (
     "id" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
     "routeId" TEXT,
@@ -25,18 +26,39 @@ CREATE TABLE "training_evaluation_rules" (
     CONSTRAINT "training_evaluation_rules_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE UNIQUE INDEX "training_evaluation_rules_organizationId_routeId_version_key" ON "training_evaluation_rules"("organizationId", "routeId", "version");
+-- CreateIndex: idempotent
+CREATE UNIQUE INDEX IF NOT EXISTS "training_evaluation_rules_organizationId_routeId_version_key" ON "training_evaluation_rules"("organizationId", "routeId", "version");
 
--- CreateIndex
-CREATE INDEX "session_evaluations_trainingSessionId_idx" ON "session_evaluations"("trainingSessionId");
+-- CreateIndex: idempotent (previous migration may have already created this)
+CREATE INDEX IF NOT EXISTS "session_evaluations_trainingSessionId_idx" ON "session_evaluations"("trainingSessionId");
 
--- AddForeignKey
-ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+-- AddForeignKey: idempotent
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_evaluation_rules_organizationId_fkey'
+  ) THEN
+    ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_organizationId_fkey"
+      FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_routeId_fkey" FOREIGN KEY ("routeId") REFERENCES "TrainingRoute"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_evaluation_rules_routeId_fkey'
+  ) THEN
+    ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_routeId_fkey"
+      FOREIGN KEY ("routeId") REFERENCES "TrainingRoute"("id") ON DELETE SET NULL ON UPDATE CASCADE;
+  END IF;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_createdBy_fkey" FOREIGN KEY ("createdBy") REFERENCES "TrainingUser"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_evaluation_rules_createdBy_fkey'
+  ) THEN
+    ALTER TABLE "training_evaluation_rules" ADD CONSTRAINT "training_evaluation_rules_createdBy_fkey"
+      FOREIGN KEY ("createdBy") REFERENCES "TrainingUser"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $$;
