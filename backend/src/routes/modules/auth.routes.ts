@@ -12,7 +12,7 @@ import { AuthController } from '../../controllers/AuthController';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
 import { requireRole } from '../../middleware/authorization';
-import { UserRole } from '@prisma/client';
+import { UserRole } from '../../types/domain';
 import { authLimiter } from '../../middleware/rateLimit';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
