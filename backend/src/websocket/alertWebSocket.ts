@@ -7,7 +7,7 @@ export class AlertWebSocket {
     private static clients: Set<WebSocket> = new Set();
 
     // Inicializar servidor WebSocket de alertas
-    static init(server: any): void {
+    static init(server: import('http').Server): void {
         if (this.wss) {
             logger.warn('WebSocket de alertas ya inicializado');
             return;
@@ -109,7 +109,7 @@ export class AlertWebSocket {
     }
 
     // Enviar mensaje a un cliente específico
-    private static sendToClient(ws: WebSocket, message: any): void {
+    private static sendToClient(ws: WebSocket, message: Record<string, unknown>): void {
         if (ws.readyState === WebSocket.OPEN) {
             try {
                 ws.send(JSON.stringify(message));
@@ -120,7 +120,7 @@ export class AlertWebSocket {
     }
 
     // Enviar mensaje a todos los clientes conectados
-    static broadcast(message: any): void {
+    static broadcast(message: Record<string, unknown>): void {
         let sentCount = 0;
         const messageStr = JSON.stringify(message);
 
@@ -146,7 +146,7 @@ export class AlertWebSocket {
     }
 
     // Enviar mensaje a clientes de una organización específica
-    static broadcastToOrganization(organizationId: string, message: any): void {
+    static broadcastToOrganization(organizationId: string, message: Record<string, unknown>): void {
         // En una implementación real, aquí se filtrarían los clientes por organización
         // Por ahora, enviamos a todos los clientes
         this.broadcast({
@@ -156,7 +156,7 @@ export class AlertWebSocket {
     }
 
     // Manejar mensajes del cliente
-    private static handleClientMessage(ws: WebSocket, message: any, clientId: string): void {
+    private static handleClientMessage(ws: WebSocket, message: Record<string, unknown>, clientId: string): void {
         logger.debug('Mensaje recibido del cliente', {
             clientId,
             messageType: message.type,
@@ -225,16 +225,16 @@ export class AlertWebSocket {
     }
 
     // Obtener estadísticas del WebSocket
-    static getStats(): any {
+    static getStats(): { totalClients: number; serverStatus: string; uptime: number } {
         return {
             totalClients: this.clients.size,
             serverStatus: this.wss ? 'running' : 'stopped',
-            uptime: this.wss ? Date.now() - (this.wss as any).startTime : 0,
+            uptime: this.wss ? Date.now() - ((this.wss as unknown as { startTime?: number }).startTime ?? 0) : 0,
         };
     }
 
     // Enviar alerta de emergencia
-    static sendEmergencyAlert(alert: any): void {
+    static sendEmergencyAlert(alert: Record<string, unknown>): void {
         this.broadcast({
             type: 'EMERGENCY_ALERT',
             data: alert,
@@ -244,7 +244,7 @@ export class AlertWebSocket {
     }
 
     // Enviar alerta de vehículo
-    static sendVehicleAlert(alert: any): void {
+    static sendVehicleAlert(alert: Record<string, unknown>): void {
         this.broadcast({
             type: 'VEHICLE_ALERT',
             data: alert,
@@ -254,7 +254,7 @@ export class AlertWebSocket {
     }
 
     // Enviar alerta de geocerca
-    static sendGeofenceAlert(alert: any): void {
+    static sendGeofenceAlert(alert: Record<string, unknown>): void {
         this.broadcast({
             type: 'GEOFENCE_ALERT',
             data: alert,
@@ -264,7 +264,7 @@ export class AlertWebSocket {
     }
 
     // Enviar notificación del sistema
-    static sendSystemNotification(notification: any): void {
+    static sendSystemNotification(notification: Record<string, unknown>): void {
         this.broadcast({
             type: 'SYSTEM_NOTIFICATION',
             data: notification,

@@ -7,6 +7,7 @@ import { prisma } from '../../lib/prisma';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
 import { parseKmzBase64ToGeometry } from '../../utils/kmzParser';
 import { TrainingRole } from '@prisma/client';
+import { createRuleFromConfig } from '../../services/TrainingExamService';
 import {
     assignSessionSchema,
     createRfidSchema,
@@ -376,20 +377,13 @@ export async function repairKiosk(req: Request, res: Response) {
         }
         const expectedPin = config.training.adminPin;
         if (!expectedPin || expectedPin.trim() === '') {
-            if (config.app.env === 'production') {
-                logger.warn('Training repairKiosk: TRAINING_ADMIN_PIN no configurado en producción');
-            }
-            return res.status(403).json({ error: 'Reparación de kiosk no disponible. Configure TRAINING_ADMIN_PIN.' });
+            return res.status(503).json({ error: 'TRAINING_ADMIN_PIN no configurado' });
         }
-        // Si el valor en config ya está hasheado con bcrypt (comienza con $2b$), comparar con bcrypt.
-        // Si no está hasheado (setup legacy), comparar directo como fallback.
-        // TODO: migrar todos los setups a almacenar TRAINING_ADMIN_PIN como hash bcrypt.
-        let pinValid: boolean;
-        if (expectedPin.startsWith('$2b$')) {
-            pinValid = await bcrypt.compare(pin, expectedPin);
-        } else {
-            pinValid = pin === expectedPin;
+        if (!expectedPin.startsWith('$2b$')) {
+            logger.error('TRAINING_ADMIN_PIN debe ser un hash bcrypt (ejecutar: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(console.log)")')
+            return res.status(500).json({ error: 'Configuración de PIN inválida' });
         }
+        const pinValid = await bcrypt.compare(pin, expectedPin);
         if (!pinValid) {
             return res.status(403).json({ error: 'PIN incorrecto' });
         }
@@ -959,15 +953,15 @@ export async function upsertExamConfig(req: Request, res: Response) {
             orderBy: { updatedAt: 'desc' },
         });
         const now = new Date();
+        let savedConfig;
         if (existing) {
-            await prisma.trainingExamConfig.update({
+            savedConfig = await prisma.trainingExamConfig.update({
                 where: { id: existing.id },
                 data: { ...data, updatedAt: now },
             });
         } else {
-            await prisma.trainingExamConfig.create({
+            savedConfig = await prisma.trainingExamConfig.create({
                 data: {
-
                     organizationId: orgId,
                     trainingRouteId: routeId,
                     ...data,
@@ -975,6 +969,24 @@ export async function upsertExamConfig(req: Request, res: Response) {
                 },
             });
         }
+
+        // Hook defensivo: persiste nueva versión de reglas de evaluación.
+        // Si falla, se loggea pero NO rompe la respuesta al cliente.
+        const actorId = req.trainingUser?.id;
+        if (actorId) {
+            try {
+                await createRuleFromConfig(orgId, routeId, savedConfig, actorId);
+            } catch (ruleErr) {
+                logger.warn('TrainingEvaluationRule: no se pudo crear versión tras upsertExamConfig', {
+                    organizationId: orgId,
+                    routeId,
+                    error: (ruleErr as Error)?.message,
+                });
+            }
+        } else {
+            logger.warn('TrainingEvaluationRule: actorId no disponible, versión de reglas no creada', { organizationId: orgId, routeId });
+        }
+
         res.json({ success: true });
     } catch (err: unknown) {
         logger.error('Training upsertExamConfig error', { error: (err as Error)?.message, code: (err as { code?: string })?.code });

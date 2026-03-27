@@ -5,6 +5,7 @@ import { logger } from '../../utils/logger';
 import { signTrainingToken } from '../../middleware/trainingAuth';
 import { TrainingAuditAction } from '@prisma/client';
 import { kioskStartSchema, rfidLoginSchema, devLoginSchema } from '../../schemas/training';
+import { RfidUidResolver } from '../../services/training';
 
 async function writeAuditLog(
     action: TrainingAuditAction,
@@ -82,18 +83,16 @@ export async function rfidLogin(req: Request, res: Response) {
             throw e;
         }
 
-        const card = await prisma.trainingRfidCard.findFirst({
-            where: { uid, active: true },
-            include: { TrainingUser: true },
-        });
+        const resolver = new RfidUidResolver(prisma);
+        const resolved = await resolver.resolveByUid(uid);
 
-        if (!card || !card.TrainingUser?.active) {
-            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid }, card?.TrainingUser?.organizationId ?? null);
+        if (!resolved) {
+            await writeAuditLog('RFID_LOGIN_FAIL', null, null, { uid }, null);
             logger.warn('RFID login fail', { uid });
             return res.status(401).json({ error: 'Tarjeta no válida' });
         }
 
-        const user = card.TrainingUser;
+        const user = resolved.user;
         let kioskVehicleId: string | null = null;
         let resolvedKioskCode: string | null = null;
 

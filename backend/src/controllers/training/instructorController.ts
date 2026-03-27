@@ -8,7 +8,7 @@ import { prisma } from '../../lib/prisma';
 import * as TrainingService from '../../services/TrainingService';
 import * as TrainingPDFService from '../../services/TrainingPDFService';
 import * as TrainingExamService from '../../services/TrainingExamService';
-import { studentIdParamSchema, sessionIdParamSchema, invalidateSessionSchema, generateSessionPDFSchema } from '../../schemas/training';
+import { studentIdParamSchema, sessionIdParamSchema, invalidateSessionSchema, generateSessionPDFSchema, overrideEvaluationSchema } from '../../schemas/training';
 
 export async function getStudents(req: Request, res: Response) {
     try {
@@ -102,11 +102,42 @@ export async function getExamResult(req: Request, res: Response) {
             }
             throw e;
         }
+        // Intentar leer el resultado persistido más reciente (TrainingSession → SessionEvaluation[])
+        // SessionEvaluation es append-only: la fila más reciente (createdAt desc) es la vigente.
+        const trainingSession = await prisma.trainingSession.findUnique({
+            where: { sessionId: id },
+            select: {
+                id: true,
+                evaluations: {
+                    orderBy: { createdAt: 'desc' },
+                    take: 1,
+                },
+            },
+        });
+
+        const activeEvaluation = trainingSession?.evaluations?.[0] ?? null;
+
+        if (activeEvaluation) {
+            const ev = activeEvaluation;
+            return res.json({
+                isPersisted: true,
+                result: ev.result,
+                evaluatedAt: ev.evaluatedAt,
+                rulesVersion: ev.rulesVersion,
+                rulesSnapshot: ev.rulesSnapshot,
+                inputSnapshot: ev.inputSnapshot,
+                resultDetail: ev.resultDetail,
+                evaluatedBy: ev.evaluatedBy,
+                overrideReason: ev.overrideReason ?? undefined,
+            });
+        }
+
+        // Fallback on-read para sesiones legacy (sin TrainingSession o sin evaluación persistida)
         const result = await TrainingExamService.evaluateSession(orgId, id);
         if (!result) {
             return res.status(404).json({ error: 'Sesión no encontrada' });
         }
-        res.json(result);
+        res.json({ isPersisted: false, ...result });
     } catch (err: unknown) {
         logger.error('Training getExamResult error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener resultado de examen' });
@@ -187,6 +218,83 @@ export async function downloadSessionPDF(req: Request, res: Response) {
         }
         logger.error('Training downloadSessionPDF error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al descargar PDF' });
+    }
+}
+
+export async function overrideEvaluation(req: Request, res: Response) {
+    try {
+        const orgId = req.trainingOrgId;
+        const actorId = req.trainingUser?.id;
+        if (!orgId || !actorId) return res.status(401).json({ error: 'No autenticado' });
+
+        let sessionId: string;
+        let result: 'APTO' | 'SUSPENSO';
+        let overrideReason: string;
+        try {
+            const parsed = overrideEvaluationSchema.parse({ params: req.params, body: req.body });
+            sessionId = parsed.params.id;
+            result = parsed.body.result;
+            overrideReason = parsed.body.overrideReason;
+        } catch (e) {
+            if (e instanceof ZodError) {
+                return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+            }
+            throw e;
+        }
+
+        // Verificar que la sesión exista y pertenezca al org del instructor autenticado
+        const session = await prisma.session.findFirst({
+            where: { id: sessionId, type: 'TRAINING', organizationId: orgId },
+            select: { trainingStatus: true },
+        });
+        if (!session) return res.status(404).json({ error: 'Sesión no encontrada' });
+
+        // Solo se puede sobreescribir si la sesión ya fue procesada
+        if (session.trainingStatus !== 'PROCESSED') {
+            return res.status(400).json({ error: 'Solo se puede sobreescribir la evaluación de sesiones con estado PROCESSED' });
+        }
+
+        // Obtener el TrainingSession vinculado para el override
+        const trainingSession = await prisma.trainingSession.findUnique({
+            where: { sessionId },
+            select: { id: true },
+        });
+        if (!trainingSession) return res.status(404).json({ error: 'TrainingSession no encontrada' });
+
+        const evaluation = await TrainingExamService.createManualOverride(
+            orgId,
+            sessionId,
+            trainingSession.id,
+            actorId,
+            result,
+            overrideReason
+        );
+
+        await prisma.trainingAuditLog.create({
+            data: {
+                action: 'SESSION_EVALUATION_OVERRIDDEN',
+                actorTrainingUserId: actorId,
+                sessionId,
+                metadata: {
+                    result,
+                    overrideReason,
+                    evaluationId: evaluation.id,
+                } as object,
+                organizationId: orgId,
+            },
+        });
+
+        return res.json({
+            success: true,
+            evaluation: {
+                result: evaluation.result,
+                evaluatedAt: evaluation.evaluatedAt,
+                overrideReason: evaluation.overrideReason,
+            },
+        });
+    } catch (err: unknown) {
+        logger.error('Training overrideEvaluation error', { error: (err as Error)?.message });
+        res.status(500).json({ error: 'Error al sobreescribir evaluación' });
     }
 }
 

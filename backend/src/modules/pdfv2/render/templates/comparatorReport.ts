@@ -1,9 +1,9 @@
-import { PdfV2ComparatorReportDTO } from '../../types/pdfV2ReportDto';
+import { PdfV2ComparatorReportDTO, PdfV2EventDTO } from '../../types/pdfV2ReportDto';
 import { renderTable } from '../widgets/table';
 import { renderBaseLayout } from './baseLayout';
 import { renderDeterministicMap } from '../widgets/map';
 
-function toRows(events: any[]) {
+function toRows(events: PdfV2EventDTO[]) {
     return events.map((event) => ({
         cells: [
             new Date(event.timestamp).toLocaleString('es-ES'),
@@ -21,7 +21,7 @@ function deltaClass(a: number, b: number): string {
     return 'kpi-delta-warn';
 }
 
-function renderSessionSection(label: 'A' | 'B', events: any[]) {
+function renderSessionSection(label: 'A' | 'B', events: PdfV2EventDTO[]) {
     const stability = events.filter((e) => e.category === 'stability');
     const speed = events.filter((e) => e.category === 'speed');
     const geofence = events.filter((e) => e.category === 'geofence');

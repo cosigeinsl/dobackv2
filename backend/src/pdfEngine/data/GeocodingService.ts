@@ -11,8 +11,6 @@
  *   - Cache: Redis con clave redondeada a 4 decimales (~11m precisión)
  */
 
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore falta tipos
 import fetch from 'node-fetch';
 import { logger } from '../../utils/logger';
 
@@ -231,7 +229,7 @@ export class GeocodingService {
             throw new Error('Invalid geocoding API response');
         }
 
-        return data.results.map((r: any) => ({
+        return data.results.map((r: { success?: boolean; address?: string; road?: string; city?: string; cached?: boolean }) => ({
             success: r.success === true,
             address: r.address || undefined,
             road: r.road || undefined,

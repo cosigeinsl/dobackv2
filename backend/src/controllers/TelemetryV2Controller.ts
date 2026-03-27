@@ -1,5 +1,3 @@
-import fs from 'fs';
-import path from 'path';
 import { Request, Response } from 'express';
 import { EventType, Prisma } from '@prisma/client';
 import { RadarAdapter } from '../adapters/radar.adapter';
@@ -10,13 +8,9 @@ import {
     TelemetryPointDTO,
     TelemetrySessionDTO
 } from '../types/telemetry';
-import { prisma } from '../utils/db';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
-const DEBUG_LOG_PATH = path.join(process.cwd().endsWith('backend') ? path.dirname(process.cwd()) : process.cwd(), '.cursor', 'debug.log');
-function appendDebugLog(payload: Record<string, unknown>): void {
-    try { fs.appendFileSync(DEBUG_LOG_PATH, JSON.stringify({ ...payload, timestamp: Date.now() }) + '\n'); } catch (_) {}
-}
 
 import { getMadridDayBounds, parseDateRangeForFilter } from '../utils/dateFormatters';
 
@@ -114,9 +108,7 @@ export class TelemetryV2Controller {
         ]);
 
         const total = Number(totalResult[0]?.count ?? 0);
-        // #region agent log
-        appendDebugLog({ location: 'TelemetryV2Controller.getSessionsPayload', message: 'query result', data: { from, to, vehicleId, totalInDb: total, returnedCount: sessionRows.length, take, skip, page }, timestamp: Date.now(), sessionId: 'debug-session', runId: 'run1', hypothesisId: 'sessions-30' });
-        // #endregion
+        logger.debug('[TelemetryV2Controller.getSessionsPayload] query result', { from, to, vehicleId, totalInDb: total, returnedCount: sessionRows.length, take, skip, page });
         const sessionIds = sessionRows.map(s => s.id);
         const uniqueVehicleIds = [...new Set(sessionRows.map(s => s.vehicleId))];
 
@@ -222,9 +214,9 @@ export class TelemetryV2Controller {
                 ? vehicleIdsParam.flatMap((s: string) => String(s).split(',').map((x: string) => x.trim()).filter(Boolean))
                 : String(vehicleIdsParam).split(',').map((s: string) => s.trim()).filter(Boolean))
             : [];
-        const orgId = req.orgId || req.user?.organizationId;
+        const orgId = req.orgId;
 
-        appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'entry', data: { from, to, vehicleId, vehicleIds, page: Number(page), limit: Number(limit), hasOrgId: !!orgId } });
+        logger.debug('[TelemetryV2Controller.getSessions] entry', { from, to, vehicleId, vehicleIds, page: Number(page), limit: Number(limit), hasOrgId: !!orgId });
 
         if (!orgId) {
             return res.status(400).json({
@@ -243,24 +235,26 @@ export class TelemetryV2Controller {
                 page: Number(page),
                 limit: Number(limit)
             });
-            appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'result', data: { sessionsCount: result.sessionsDTO?.length ?? 0 } });
+            logger.debug('[TelemetryV2Controller.getSessions] result', { sessionsCount: result.sessionsDTO?.length ?? 0 });
             return res.json({
                 success: true,
                 data: result.sessionsDTO,
                 pagination: result.pagination
             });
         } catch (error) {
-            appendDebugLog({ location: 'TelemetryV2Controller.getSessions', message: 'error', data: { error: error?.message } });
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
+            logger.debug('[TelemetryV2Controller.getSessions] error', { error: msg });
             logger.error('Error en TelemetryV2Controller.getSessions', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 query: req.query,
                 orgId: req.orgId
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -274,7 +268,7 @@ export class TelemetryV2Controller {
             const { from, to, vehicleId } = req.query;
 
             // ✅ FALLBACK completo para orgId
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -417,16 +411,18 @@ export class TelemetryV2Controller {
                 total: sessionsDTO.length
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getAllSessions', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 query: req.query,
                 orgId: req.orgId
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -439,7 +435,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             // ✅ FALLBACK para orgId
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 logger.error('Organization ID no encontrado en getSession');
@@ -496,15 +492,17 @@ export class TelemetryV2Controller {
                 data: sessionDTO
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getSession', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 sessionId: req.params.id
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -518,7 +516,7 @@ export class TelemetryV2Controller {
             const { id } = req.params;
             const { downsample = '10s' } = req.query;
             // ✅ FALLBACK para orgId
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 logger.error('Organization ID no encontrado en getSessionPoints');
@@ -570,15 +568,17 @@ export class TelemetryV2Controller {
                 data: pointsDTO
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getSessionPoints', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 sessionId: req.params.id
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -591,7 +591,7 @@ export class TelemetryV2Controller {
     getRouteOverview = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -676,15 +676,17 @@ export class TelemetryV2Controller {
                 compressionRatio: (allPoints.length / simplifiedPoints.length).toFixed(2)
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getRouteOverview', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 sessionId: req.params.id
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -698,7 +700,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             const { from, to } = req.query;
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -770,9 +772,11 @@ export class TelemetryV2Controller {
                 count: points.length
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getRouteRange', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 sessionId: req.params.id,
                 from: req.query.from,
                 to: req.query.to
@@ -780,7 +784,7 @@ export class TelemetryV2Controller {
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -793,7 +797,7 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             const { from, to, severity, source } = req.query;
-            const orgId = req.orgId || req.user?.organizationId;
+            const orgId = req.orgId;
 
             if (!orgId) {
                 return res.status(400).json({
@@ -847,8 +851,9 @@ export class TelemetryV2Controller {
                 data: dto
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.error('Error obteniendo excesos de velocidad', {
-                error: error.message,
+                error: msg,
                 sessionId: req.params.id
             });
             return res.status(500).json({
@@ -1288,9 +1293,10 @@ export class TelemetryV2Controller {
                     : null
             };
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
             logger.warn('⚠️ Error parseando geometry de la sesión', {
                 sessionId: session.id,
-                error: error.message
+                error: msg
             });
             return {
                 distanceMeters: session.matcheddistance ?? null,
@@ -1422,9 +1428,9 @@ export class TelemetryV2Controller {
         const vehicleId = req.query.vehicleId as string | undefined;
         const page = Number(req.query.page) || 1;
         const limit = Number(req.query.limit) || 50;
-        const orgId = req.orgId || req.user?.organizationId;
+        const orgId = req.orgId;
 
-        appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'entry', data: { from, to, vehicleId, page, limit, hasOrgId: !!orgId } });
+        logger.debug('[TelemetryV2Controller.getVisorBootstrap] entry', { from, to, vehicleId, page, limit, hasOrgId: !!orgId });
 
         if (!orgId) {
             return res.status(400).json({
@@ -1460,7 +1466,7 @@ export class TelemetryV2Controller {
                 sessionsCount: sessionsResult.sessionsDTO?.length ?? 0,
                 dailySummaryCount: dailySummary?.length ?? 0
             });
-            appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'result', data: { sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs } });
+            logger.debug('[TelemetryV2Controller.getVisorBootstrap] result', { sessionsCount: sessionsResult.sessionsDTO?.length ?? 0, dailySummaryCount: dailySummary?.length ?? 0, totalMs });
 
             return res.json({
                 success: true,
@@ -1471,17 +1477,19 @@ export class TelemetryV2Controller {
                 }
             });
         } catch (error) {
-            appendDebugLog({ location: 'TelemetryV2Controller.getVisorBootstrap', message: 'error', data: { error: error?.message } });
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
+            logger.debug('[TelemetryV2Controller.getVisorBootstrap] error', { error: msg });
             logger.error('Error en TelemetryV2Controller.getVisorBootstrap', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 query: req.query,
                 orgId: req.orgId
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -1525,7 +1533,7 @@ export class TelemetryV2Controller {
      */
     getDailySummary = async (req: Request, res: Response) => {
         const { from, to, vehicleId } = req.query;
-        const orgId = req.orgId || req.user?.organizationId;
+        const orgId = req.orgId;
 
         if (!orgId) {
             return res.status(400).json({
@@ -1548,16 +1556,18 @@ export class TelemetryV2Controller {
                 }
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getDailySummary', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 query: req.query,
                 orgId: req.orgId
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -1572,7 +1582,7 @@ export class TelemetryV2Controller {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const vehicleId = req.query.vehicleId as string | undefined;
-        const orgId = req.orgId || req.user?.organizationId;
+        const orgId = req.orgId;
 
         if (!orgId) {
             return res.status(400).json({ success: false, error: 'Organization ID requerido' });
@@ -1633,16 +1643,18 @@ export class TelemetryV2Controller {
                 dates: Array.from(dateSet).sort()
             });
         } catch (error) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('Error en TelemetryV2Controller.getAvailableDates', {
-                error: error.message,
-                stack: error.stack,
+                error: msg,
+                stack,
                 query: req.query,
                 orgId
             });
             return res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor',
-                message: error.message
+                message: msg
             });
         }
     };
@@ -1675,7 +1687,7 @@ export class TelemetryV2Controller {
                 case '10s':
                     shouldInclude = timeDiff >= 10000;
                     break;
-                case '100m':
+                case '100m': {
                     // Calcular distancia desde el último punto incluido
                     const lastPoint = result[result.length - 1];
                     const latDiff = points[i].latitude - lastPoint.latitude;
@@ -1683,6 +1695,7 @@ export class TelemetryV2Controller {
                     const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff) * 111000; // En metros
                     shouldInclude = distance >= 100;
                     break;
+                }
             }
 
             if (shouldInclude) {
