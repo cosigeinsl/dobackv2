@@ -1172,6 +1172,8 @@ model TrainingUser {
   @@unique([organizationId, identifier])
   @@index([organizationId])
   @@index([organizationId, role])
+  @@index([organizationId, active])
+  @@index([organizationId, role, active])
   @@index([defaultVehicleId])
 }
 
@@ -1231,6 +1233,7 @@ model TrainingKiosk {
   @@unique([organizationId, kioskCode])
   @@index([vehicleId], map: "idx_training_kiosk_vehicle")
   @@index([active], map: "idx_training_kiosk_active")
+  @@index([kioskCode, active], map: "idx_training_kiosk_code_active")
 }
 
 model TrainingAuditLog {
@@ -1248,6 +1251,7 @@ model TrainingAuditLog {
   @@index([sessionId])
   @@index([createdAt])
   @@index([organizationId])
+  @@index([organizationId, createdAt])
 }
 
 model TrainingUploadLog {
@@ -1260,12 +1264,14 @@ model TrainingUploadLog {
   uploadedBy     String
   createdAt      DateTime @default(now())
 
-  session      Session      @relation(fields: [sessionId], references: [id])
-  organization Organization @relation(fields: [organizationId], references: [id])
-  uploader     TrainingUser @relation(fields: [uploadedBy], references: [id])
+  session      Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  uploader     TrainingUser @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@unique([sessionId, fileHash])
   @@index([sessionId])
+  @@index([organizationId])
+  @@index([uploadedBy])
   @@map("training_upload_logs")
 }
 
@@ -2387,18 +2393,20 @@ model TrainingSession {
   webfleetDriverId String?
 
   session        Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  student        TrainingUser   @relation("TrainingSessionStudent", fields: [studentId], references: [id])
-  route          TrainingRoute  @relation(fields: [routeId], references: [id])
-  organization   Organization   @relation(fields: [organizationId], references: [id])
+  student        TrainingUser   @relation("TrainingSessionStudent", fields: [studentId], references: [id], onDelete: Restrict)
+  route          TrainingRoute  @relation(fields: [routeId], references: [id], onDelete: Restrict)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   evaluations    SessionEvaluation[]
 
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
 
   @@index([studentId])
+  @@index([studentId, status])
   @@index([organizationId, studentId])
   @@index([organizationId, routeId])
   @@index([organizationId, status])
+  @@index([routeId])
   @@map("training_sessions")
 }
 
@@ -2437,6 +2445,7 @@ model SessionEvaluation {
   createdAt        DateTime @default(now())
 
   @@index([trainingSessionId])
+  @@index([trainingSessionId, createdAt])
   @@map("session_evaluations")
 }
 
@@ -2474,10 +2483,13 @@ model TrainingEvaluationRule {
   createdBy String
   createdAt DateTime @default(now())
 
-  organization  Organization   @relation(fields: [organizationId], references: [id])
-  route         TrainingRoute? @relation(fields: [routeId], references: [id])
-  createdByUser TrainingUser   @relation("EvaluationRuleCreator", fields: [createdBy], references: [id])
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  route         TrainingRoute? @relation(fields: [routeId], references: [id], onDelete: SetNull)
+  createdByUser TrainingUser   @relation("EvaluationRuleCreator", fields: [createdBy], references: [id], onDelete: Restrict)
 
   @@unique([organizationId, routeId, version])
+  @@index([organizationId, routeId, deprecated])
+  @@index([organizationId, routeId, version])
+  @@index([createdBy])
   @@map("training_evaluation_rules")
 }
