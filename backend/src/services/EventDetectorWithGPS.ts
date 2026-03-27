@@ -1,4 +1,3 @@
-import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { debugLog, debugLogEntry, debugLogExit, debugLogBefore, debugLogAfter, debugLogBranch, debugLogError } from '../utils/debugLogger';
@@ -763,7 +762,7 @@ export class EventDetectorWithGPS {
                     logger.info(
                         `[SensorAnomaly] mitigation=always → reconstrucción SI (ax/ay/az) + EMA(7) para sesión ${sessionId}`
                     );
-                } else if (detectSensorAnomaly(estabilidadConGPS)) {
+                } else if (detectSensorAnomaly(estabilidadConGPS as unknown as StabilityMeasurementLike[])) {
                     siSmoothingWindow = 7;
                     logger.info(
                         `[SensorAnomaly] anomalía detectada → reconstrucción SI (ax/ay/az) + EMA(7) para sesión ${sessionId}`
@@ -954,16 +953,16 @@ export class EventDetectorWithGPS {
             const datosParaEpisodios = siSmoothingWindow > 1
                 ? applySISmoothing(
                     reconstructSIFromAccelerometers(
-                        filterRollImpossible(estabilidadConGPS)
+                        filterRollImpossible(estabilidadConGPS as unknown as StabilityMeasurementLike[])
                     ),
                     siSmoothingWindow
                   )
-                : estabilidadConGPS;
+                : estabilidadConGPS as unknown as StabilityMeasurementLike[];
 
             // ✅ FASE 2: Construir episodios por continuidad (Event-Based) usando lente
             const episodios = buildEpisodes(datosParaEpisodios, lens);
 
-            const minSamples = (lensConfig?.rules?.minSamples ?? DEFAULT_MIN_SAMPLES) as number;
+            const minSamples = ((lensConfig?.rules as Record<string, unknown> | undefined)?.minSamples ?? DEFAULT_MIN_SAMPLES) as number;
             const episodiosFiltrados = episodios.filter(e => e.samples.length >= minSamples);
             const descartados = episodios.length - episodiosFiltrados.length;
             if (descartados > 0) {
@@ -1073,13 +1072,13 @@ export class EventDetectorWithGPS {
                     const eventTime = episodio.startTs.getTime();
                     let closestGPS: { timestamp: Date; [key: string]: unknown } | null = null;
                     let minTimeDiff = Infinity;
-                    
+
                     for (const gps of gpsConRotativo) {
                         const gpsTime = gps.timestamp.getTime();
                         const timeDiff = Math.abs(gpsTime - eventTime);
                         if (timeDiff < minTimeDiff && timeDiff <= 30 * 1000) { // Ventana de 30s
                             minTimeDiff = timeDiff;
-                            closestGPS = gps;
+                            closestGPS = gps as unknown as { timestamp: Date; [key: string]: unknown };
                         }
                     }
                     
@@ -1173,7 +1172,7 @@ export class EventDetectorWithGPS {
                         roll: muestra.roll,
                         pitch: muestra.pitch,
                         yaw: muestra.yaw,
-                        accmag: muestra.accmag
+                        accmag: muestra.accmag as number
                     },
                     // ✅ MEJORADO: Clasificación descriptiva en details (JSON) con información específica por tipo
                     details: {
@@ -1350,7 +1349,7 @@ export class EventDetectorWithGPS {
 
                             return specifics;
                         })()
-                    } as unknown as EventoDetectado
+                    } as Record<string, unknown>
                 });
             }
 
@@ -1359,11 +1358,11 @@ export class EventDetectorWithGPS {
             const datosSinGPSParaEpisodios = siSmoothingWindow > 1
                 ? applySISmoothing(
                     reconstructSIFromAccelerometers(
-                        filterRollImpossible(estabilidadSinGPS)
+                        filterRollImpossible(estabilidadSinGPS as unknown as StabilityMeasurementLike[])
                     ),
                     siSmoothingWindow
                   )
-                : estabilidadSinGPS;
+                : estabilidadSinGPS as unknown as StabilityMeasurementLike[];
             const episodiosSinGPSRaw = buildEpisodes(datosSinGPSParaEpisodios, lens);
             const episodiosSinGPS = episodiosSinGPSRaw.filter(e => e.samples.length >= minSamples);
             
@@ -1515,7 +1514,7 @@ export class EventDetectorWithGPS {
                         roll: muestra.roll,
                         pitch: muestra.pitch,
                         yaw: muestra.yaw,
-                        accmag: muestra.accmag
+                        accmag: muestra.accmag as number
                     },
                     details: {
                         ...formatSIForStorage(siValidation),
@@ -1560,7 +1559,7 @@ export class EventDetectorWithGPS {
                         si_raw: siValidation.si_raw,
                         si_clamped: siValidation.si_clamped,
                         sif: muestra.sif
-                    } as unknown as EventoDetectado
+                    } as Record<string, unknown>
                 });
             }
 
@@ -1740,7 +1739,7 @@ export class EventDetectorWithGPS {
                     // #region agent log - Event save error
                     debugLogError(
                         'EventDetectorWithGPS.ts:419',
-                        error,
+                        error as Error,
                         {
                             tipo: evento.tipo,
                             severidad: evento.severidad
@@ -1834,7 +1833,7 @@ export class EventDetectorWithGPS {
             // #region agent log - Critical error
             debugLogError(
                 'EventDetectorWithGPS.ts:428',
-                error,
+                error as Error,
                 { sessionId },
                 'A'
             );

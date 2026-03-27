@@ -269,7 +269,8 @@ export class FormacionReportService {
             sessionTypes.push(session.type);
 
             // ✅ OPTIMIZACIÓN: Intentar obtener métricas del caché primero
-            let cachedMetrics = await ReportCache.getSessionMetrics(sessionId);
+            const cachedMetricsRaw = await ReportCache.getSessionMetrics(sessionId);
+            const cachedMetrics = cachedMetricsRaw as { totalDistanceKm: number; totalDurationSeconds: number; avgSpeed: number; maxSpeed: number } | null;
             let officialMetrics: {
                 totalDistanceKm: number;
                 totalDurationSeconds: number;
@@ -431,9 +432,11 @@ export class FormacionReportService {
                     timestamp: e.timestamp.toISOString(),
                     tipo: e.type,
                     severidad: e.severity,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
                     si: (e.details as any)?.si || 0,
                     lat: e.lat || 0,
                     lon: e.lon || 0,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
                     turnDirection: (e.details as any)?.turnDirection
                 })),
                 speedViolations: speedViolations.map(v => ({
@@ -1078,6 +1081,7 @@ export class FormacionReportService {
         // Añadir información de métricas al resumen si está disponible
         if (sessionMetrics) {
             // Extender el resumen con métricas operativas
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData.summary doesn't include operationalMetrics in its type
             (wordData.summary as any).operationalMetrics = {
                 totalDistanceKm: sessionMetrics.totalDistanceKm,
                 totalDurationSeconds: sessionMetrics.totalDurationSeconds,
@@ -1220,11 +1224,13 @@ export class FormacionReportService {
 
         // Añadir narrativas si están disponibles
         if (data.narratives && data.narratives.length > 0) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include narratives field
             (wordData as any).narratives = data.narratives;
         }
 
         // ✅ NUEVO: Añadir análisis IA si está disponible
         if (data.aiAnalysis) {
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include aiAnalysis field
             (wordData as any).aiAnalysis = data.aiAnalysis;
         }
 

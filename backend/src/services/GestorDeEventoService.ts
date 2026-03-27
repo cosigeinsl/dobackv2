@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 // Puedes importar servicios de notificación y comandos si existen
@@ -206,21 +207,22 @@ export class GestorDeEventoService {
         const valor = datos[condicion.variable];
         if (valor === undefined || valor === null) return false;
 
+        const valorNum = valor as number;
         switch (condicion.operator) {
             case 'GREATER_THAN':
-                return valor > condicion.value;
+                return valorNum > condicion.value;
             case 'LESS_THAN':
-                return valor < condicion.value;
+                return valorNum < condicion.value;
             case 'EQUALS':
-                return valor === condicion.value;
+                return valorNum === condicion.value;
             case 'GREATER_THAN_OR_EQUAL':
-                return valor >= condicion.value;
+                return valorNum >= condicion.value;
             case 'LESS_THAN_OR_EQUAL':
-                return valor <= condicion.value;
+                return valorNum <= condicion.value;
             case 'NOT_EQUALS':
-                return valor !== condicion.value;
+                return valorNum !== condicion.value;
             case 'BETWEEN':
-                return valor >= condicion.value && valor <= (condicion.value2 || condicion.value);
+                return valorNum >= condicion.value && valorNum <= (condicion.value2 || condicion.value);
             default:
                 logger.warn('Operador no reconocido', { operator: condicion.operator });
                 return false;
@@ -237,7 +239,7 @@ export class GestorDeEventoService {
 
             // Si hay timestamp en los datos, usarlo
             if (datos.timestamp) {
-                fechaRealEvento = new Date(datos.timestamp);
+                fechaRealEvento = new Date(datos.timestamp as string | number | Date);
             } else if (sesionId) {
                 // Si no hay timestamp, obtener la fecha de la sesión
                 const sesion = await prisma.session.findUnique({
@@ -256,14 +258,14 @@ export class GestorDeEventoService {
                     GestorDeEvento: { connect: { id: evento.id } },
                     Vehicle: { connect: { id: vehiculoId } },
                     ...(sesionId ? { Session: { connect: { id: sesionId } } } : {}),
-                    data: datos,
+                    data: datos as Prisma.InputJsonValue,
                     displayData: {
                         eventName: evento.name,
                         eventType: evento.type,
                         triggeredBy: 'AUTO_EVALUATION',
                         timestamp: fechaRealEvento.toISOString(),
                         originalTimestamp: datos.timestamp || null
-                    },
+                    } as Prisma.InputJsonValue,
                     status: 'ACTIVE',
                     triggeredAt: fechaRealEvento,
                     updatedAt: new Date()
@@ -341,19 +343,20 @@ export class GestorDeEventoService {
     evaluarExpresion(cond: CondicionRecord, datos: Record<string, unknown>): boolean {
         const valor = datos[cond.variable];
         if (valor === undefined) return false;
+        const valorNum = valor as number;
         switch (cond.operador) {
             case '>':
-                return valor > cond.valor;
+                return valorNum > cond.valor;
             case '<':
-                return valor < cond.valor;
+                return valorNum < cond.valor;
             case '==':
-                return valor === cond.valor;
+                return valorNum === cond.valor;
             case '>=':
-                return valor >= cond.valor;
+                return valorNum >= cond.valor;
             case '<=':
-                return valor <= cond.valor;
+                return valorNum <= cond.valor;
             case '!=':
-                return valor !== cond.valor;
+                return valorNum !== cond.valor;
             default:
                 return false;
         }
@@ -365,11 +368,11 @@ export class GestorDeEventoService {
                 GestorDeEvento: { connect: { id: condicion.id } },
                 Vehicle: { connect: { id: vehiculoId } },
                 ...(sesionId ? { Session: { connect: { id: sesionId } } } : {}),
-                data: datos,
+                data: datos as Prisma.InputJsonValue,
                 displayData: {
                     condicionId: condicion.id,
                     triggeredBy: 'MANUAL_EVALUATION'
-                },
+                } as Prisma.InputJsonValue,
                 status: 'ACTIVE',
                 updatedAt: new Date()
             }
