@@ -18,6 +18,7 @@ router.get('/health', authController.health);
 // Auth (rate limited para protección brute force)
 router.post('/auth/start', trainingAuthLimiter, authController.kioskStart); // público: kioskCode → vehicleId + orgId
 router.post('/auth/rfid', trainingAuthLimiter, authController.rfidLogin);
+router.post('/auth/refresh', trainingAuthLimiter, authController.refreshToken); // público: renueva access token con refresh token
 
 // Dev login: nunca en producción (evita bypass RFID en prod por error de config)
 if (config.training.devLoginEnabled && config.app.env !== 'production') {

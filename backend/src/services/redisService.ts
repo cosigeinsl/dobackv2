@@ -193,8 +193,8 @@ class RedisService {
             logger.debug('Cache hit', { key });
             return JSON.parse(value) as T;
 
-        } catch (error: any) {
-            logger.error('Error obteniendo de Redis', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo de Redis', { key, error: error instanceof Error ? error.message : String(error) });
             return null;
         }
     }
@@ -217,8 +217,8 @@ class RedisService {
             logger.debug('Valor guardado en caché', { key, ttl });
             return true;
 
-        } catch (error: any) {
-            logger.error('Error guardando en Redis', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error guardando en Redis', { key, error: error instanceof Error ? error.message : String(error) });
             return false;
         }
     }
@@ -236,8 +236,8 @@ class RedisService {
             logger.debug('Clave eliminada del caché', { key });
             return true;
 
-        } catch (error: any) {
-            logger.error('Error eliminando de Redis', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error eliminando de Redis', { key, error: error instanceof Error ? error.message : String(error) });
             return false;
         }
     }
@@ -254,8 +254,8 @@ class RedisService {
             const keys = await this.client!.keys(pattern);
             logger.debug('Claves encontradas', { pattern, count: keys.length });
             return keys;
-        } catch (error: any) {
-            logger.error('Error obteniendo claves de Redis', { pattern, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo claves de Redis', { pattern, error: error instanceof Error ? error.message : String(error) });
             return [];
         }
     }
@@ -280,8 +280,8 @@ class RedisService {
             logger.info('Claves eliminadas del caché', { pattern, count: keys.length });
             return keys.length;
 
-        } catch (error: any) {
-            logger.error('Error eliminando patrón de Redis', { pattern, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error eliminando patrón de Redis', { pattern, error: error instanceof Error ? error.message : String(error) });
             return 0;
         }
     }
@@ -360,8 +360,8 @@ class RedisService {
             await this.client!.flushAll();
             logger.warn('⚠️ Toda la caché ha sido limpiada');
             return true;
-        } catch (error: any) {
-            logger.error('Error limpiando caché', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error limpiando caché', { error: error instanceof Error ? error.message : String(error) });
             return false;
         }
     }

@@ -3,7 +3,32 @@ import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { haversineDistanceKm } from '../utils/geo';
 
+interface GpsMeasurementKPI {
+    timestamp: Date;
+    speed: number | null;
+    latitude: number;
+    longitude: number;
+}
 
+interface RotativoMeasurementKPI {
+    timestamp: Date;
+    state: string | number | boolean;
+    estado?: string | boolean;
+}
+
+interface StabilityMeasurementKPI {
+    timestamp: Date;
+    si: number | null;
+}
+
+interface SessionWithMeasurements {
+    id: string;
+    startTime: Date;
+    endTime: Date | null;
+    GpsMeasurement?: GpsMeasurementKPI[];
+    RotativoMeasurement?: RotativoMeasurementKPI[];
+    StabilityMeasurement?: StabilityMeasurementKPI[];
+}
 
 interface KPICalculationResult {
     hoursDriving: string;
@@ -182,14 +207,14 @@ export class KPICalculationService {
     /**
      * Calcula tiempo en parque basado en velocidad GPS baja
      */
-    private static calculateTimeInPark(sessions: any[]): string {
+    private static calculateTimeInPark(sessions: SessionWithMeasurements[]): string {
         let parkTimeSeconds = 0;
 
         sessions.forEach(session => {
             // Si hay mediciones GPS, calcular tiempo con velocidad < 5 km/h
             if (session.GpsMeasurement && session.GpsMeasurement.length > 0) {
                 const lowSpeedMeasurements = session.GpsMeasurement.filter(
-                    (measurement: any) => measurement.speed < 5
+                    (measurement) => measurement.speed !== null && measurement.speed < 5
                 );
 
                 // Estimar tiempo basado en mediciones consecutivas de baja velocidad
@@ -207,7 +232,7 @@ export class KPICalculationService {
     /**
      * Calcula tiempo en taller
      */
-    private static calculateTimeInWorkshop(sessions: any[]): string {
+    private static calculateTimeInWorkshop(sessions: SessionWithMeasurements[]): string {
         let workshopTimeSeconds = 0;
 
         // Buscar sesiones marcadas como mantenimiento o taller
@@ -245,7 +270,7 @@ export class KPICalculationService {
      * 
      * @see backend/src/routes/kpis.ts línea 900-945 y 1195-1198
      */
-    private static calculateRotativoPercentage(sessions: any[]): number {
+    private static calculateRotativoPercentage(sessions: SessionWithMeasurements[]): number {
         // ⚠️ ADVERTENCIA: Este método tiene una implementación incorrecta
         // Ver documentación arriba para detalles
         let totalTimeSeconds = 0;
@@ -259,7 +284,7 @@ export class KPICalculationService {
                 // ❌ PROBLEMA: No multiplica por intervalo de 15 segundos
                 // Contar mediciones con rotativo activo
                 const activeMeasurements = session.RotativoMeasurement.filter(
-                    (measurement: any) => measurement.estado === 'ON' || measurement.estado === true
+                    (measurement) => measurement.estado === 'ON' || measurement.estado === true
                 );
 
                 // ❌ PROBLEMA: Suma directamente, debería ser activeMeasurements.length * 15
@@ -321,8 +346,9 @@ export class KPICalculationService {
                 incidents.leve++;
             } else {
                 // Fallback: calcular desde SI en details si no hay severity
-                const details = event.details as any;
-                const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
+                const details = event.details as Record<string, unknown> | null;
+                const valoresObj = details?.['valores'] as Record<string, unknown> | undefined;
+                const si = valoresObj?.['si'] ?? details?.['si'] ?? details?.['SI'] ?? null;
                 
                 if (si !== null && typeof si === 'number') {
                     // Normalizar SI a [0, 1] si viene como porcentaje
@@ -350,7 +376,7 @@ export class KPICalculationService {
      * Calcula violaciones de velocidad
      */
     private static calculateSpeedingViolations(
-        sessions: any[],
+        sessions: SessionWithMeasurements[],
         timeRange: { start: Date; end: Date }
     ): {
         on: { count: number; duration: string };
@@ -368,7 +394,7 @@ export class KPICalculationService {
             }
 
             const gpsMeasurements = (session.GpsMeasurement || []).filter(
-                (measurement: any) =>
+                (measurement) =>
                     measurement.timestamp >= overlap.start &&
                     measurement.timestamp <= overlap.end
             );
@@ -376,10 +402,10 @@ export class KPICalculationService {
             if (gpsMeasurements.length > 0) {
                 // Buscar mediciones con velocidad excesiva (> 50 km/h en urbano)
                 const speedingMeasurements = gpsMeasurements.filter(
-                    (measurement: any) => measurement.speed > 50
+                    (measurement) => measurement.speed !== null && measurement.speed > 50
                 );
 
-                speedingMeasurements.forEach((measurement: any) => {
+                speedingMeasurements.forEach((measurement) => {
                     // Verificar si el rotativo estaba activo en ese momento
                     const isRotativoActive = this.isRotativoActiveAtTime(
                         session.RotativoMeasurement,
@@ -458,7 +484,7 @@ export class KPICalculationService {
      * Calcula activaciones de clave 2
      */
     private static calculateClave2Activations(
-        sessions: any[],
+        sessions: SessionWithMeasurements[],
         timeRange: { start: Date; end: Date }
     ): number {
         let activations = 0;
@@ -471,7 +497,7 @@ export class KPICalculationService {
 
             // Contar mediciones con SI < 0.20 dentro del rango
             const criticalMeasurements = session.StabilityMeasurement.filter(
-                (measurement: any) =>
+                (measurement) =>
                     measurement.timestamp >= overlap.start &&
                     measurement.timestamp <= overlap.end &&
                     typeof measurement.si === 'number' &&
@@ -486,7 +512,7 @@ export class KPICalculationService {
     /**
      * Verifica si el rotativo estaba activo en un tiempo específico
      */
-    private static isRotativoActiveAtTime(rotativoMeasurements: any[], timestamp: Date): boolean {
+    private static isRotativoActiveAtTime(rotativoMeasurements: RotativoMeasurementKPI[] | undefined, timestamp: Date): boolean {
         if (!rotativoMeasurements || rotativoMeasurements.length === 0) {
             return false;
         }

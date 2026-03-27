@@ -2,7 +2,7 @@ import { Request, Response } from 'express';
 import { ZodError } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
-import { signTrainingToken } from '../../middleware/trainingAuth';
+import { signTrainingToken, signTrainingRefreshToken, verifyTrainingRefreshToken } from '../../middleware/trainingAuth';
 import { TrainingAuditAction } from '@prisma/client';
 import { kioskStartSchema, rfidLoginSchema, devLoginSchema } from '../../schemas/training';
 import { RfidUidResolver } from '../../services/training';
@@ -113,6 +113,7 @@ export async function rfidLogin(req: Request, res: Response) {
             organizationId: user.organizationId,
             identifier: user.identifier,
         });
+        const refreshToken = signTrainingRefreshToken(user.id);
 
         await writeAuditLog('RFID_LOGIN_OK', user.id, null, { uid, kioskCode: resolvedKioskCode ?? undefined }, user.organizationId);
 
@@ -124,6 +125,7 @@ export async function rfidLogin(req: Request, res: Response) {
 
         res.json({
             token,
+            refreshToken,
             me: {
                 id: user.id,
                 role: user.role,
@@ -183,6 +185,7 @@ export async function devLogin(req: Request, res: Response) {
             organizationId: user.organizationId,
             identifier: user.identifier,
         });
+        const refreshToken = signTrainingRefreshToken(user.id);
 
         await writeAuditLog('DEV_LOGIN_USED', user.id, null, { identifier, kioskCode }, user.organizationId);
 
@@ -194,6 +197,7 @@ export async function devLogin(req: Request, res: Response) {
 
         res.json({
             token,
+            refreshToken,
             me: {
                 id: user.id,
                 role: user.role,
@@ -208,6 +212,36 @@ export async function devLogin(req: Request, res: Response) {
     } catch (err: unknown) {
         logger.error('Dev login error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error interno' });
+    }
+}
+
+export async function refreshToken(req: Request, res: Response) {
+    const { refreshToken: incomingRefreshToken } = req.body as { refreshToken?: string };
+    if (!incomingRefreshToken) {
+        return res.status(400).json({ error: 'refreshToken requerido' });
+    }
+
+    try {
+        const payload = verifyTrainingRefreshToken(incomingRefreshToken);
+
+        const user = await prisma.trainingUser.findUnique({
+            where: { id: payload.trainingUserId },
+        });
+
+        if (!user || !user.active) {
+            return res.status(401).json({ error: 'Usuario inactivo o no encontrado' });
+        }
+
+        const newAccessToken = signTrainingToken({
+            trainingUserId: user.id,
+            organizationId: user.organizationId,
+            role: user.role,
+            identifier: user.identifier,
+        });
+
+        return res.json({ token: newAccessToken });
+    } catch {
+        return res.status(401).json({ error: 'Refresh token inválido o expirado' });
     }
 }
 

@@ -23,6 +23,7 @@ export const KioskPage: React.FC = () => {
     const [devIdentifier, setDevIdentifier] = useState('');
     const [showDevMode, setShowDevMode] = useState(false);
     const [error, setError] = useState('');
+    const [kioskError, setKioskError] = useState<string | null>(null);
     const [kioskReady, setKioskReady] = useState(!KIOSK_CODE);
     const inputRef = useRef<HTMLInputElement>(null);
 
@@ -47,7 +48,10 @@ export const KioskPage: React.FC = () => {
                 setKioskReady(true);
             })
             .catch(() => {
-                if (!cancelled) setKioskReady(true);
+                if (!cancelled) {
+                    setKioskError('No se pudo conectar con el servidor del kiosk. Comprobá la conexión e intentá de nuevo.');
+                    setKioskReady(true);
+                }
             });
         return () => {
             cancelled = true;
@@ -67,14 +71,20 @@ export const KioskPage: React.FC = () => {
     }, [isAuthenticated, user, navigate]);
 
     const handleUidSubmit = useCallback(async () => {
-        if (!uid.trim()) return;
+        const cleanUid = uid.trim();
+        if (!cleanUid) return;
+        if (cleanUid.length < 1) {
+            setError('UID inválido. Vuelva a pasar la tarjeta.');
+            return;
+        }
         setError('');
+        setKioskError(null);
         const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
-        const result = await loginRfid(uid.trim(), kioskCodeToSend);
+        const result = await loginRfid(cleanUid, kioskCodeToSend);
         if (result.ok) {
             setUid('');
         } else {
-            setError(result.error || 'Error');
+            setError(result.error === 'UID demasiado corto' ? 'UID inválido. Vuelva a pasar la tarjeta.' : (result.error || 'Tarjeta no reconocida'));
         }
     }, [uid, loginRfid, kioskCode]);
 
@@ -83,6 +93,7 @@ export const KioskPage: React.FC = () => {
             const clean = uid.replace(/\n/g, '').trim();
             if (clean) {
                 setUid(clean);
+                setKioskError(null);
                 const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
                 loginRfid(clean, kioskCodeToSend).then((r) => {
                     if (!r.ok) setError(r.error || 'Error');
@@ -100,6 +111,7 @@ export const KioskPage: React.FC = () => {
             return;
         }
         setError('');
+        setKioskError(null);
         const result = await loginDev(devIdentifier.trim(), kioskCodeToSend);
         if (result.ok) {
             setDevIdentifier('');
@@ -145,6 +157,12 @@ export const KioskPage: React.FC = () => {
             <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
                 Pase la tarjeta RFID o use el modo pruebas
             </Typography>
+
+            {kioskError && (
+                <Alert severity="warning" sx={{ width: '100%', mb: 2 }}>
+                    {kioskError}
+                </Alert>
+            )}
 
             <TextField
                 inputRef={inputRef}

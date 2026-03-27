@@ -15,6 +15,7 @@ import CloudUploadIcon from '@mui/icons-material/CloudUpload';
 import HistoryIcon from '@mui/icons-material/History';
 import QuizIcon from '@mui/icons-material/Quiz';
 import PeopleIcon from '@mui/icons-material/People';
+import CompareArrowsIcon from '@mui/icons-material/CompareArrows';
 import { designTokens } from '../designTokens';
 
 const NAV_LINKS = [
@@ -27,6 +28,7 @@ const NAV_LINKS = [
   { to: '/training/admin/subida-manual', label: 'Subida manual', icon: <CloudUploadIcon /> },
   { to: '/training/admin/audit-log', label: 'Audit Log', icon: <HistoryIcon /> },
   { to: '/training/admin/exam-config', label: 'Examen', icon: <QuizIcon /> },
+  { to: '/training/admin/comparar', label: 'Comparador', icon: <CompareArrowsIcon /> },
 ];
 
 interface TrainingHeaderProps {

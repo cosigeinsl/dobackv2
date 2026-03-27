@@ -54,6 +54,8 @@ export const AdminRfidPage: React.FC = () => {
     const [saving, setSaving] = useState(false);
     const [revokeConfirm, setRevokeConfirm] = useState<string | null>(null);
     const [fetchError, setFetchError] = useState(false);
+    const [page, setPage] = useState(1);
+    const [totalPages, setTotalPages] = useState(1);
 
     const fetchData = useCallback(async () => {
         if (!token) return;
@@ -66,11 +68,13 @@ export const AdminRfidPage: React.FC = () => {
             ]);
             if (rfidRes.ok) {
                 const d = await rfidRes.json();
-                setCards((d.cards || []) as RfidCard[]);
+                setCards((d.data || []) as RfidCard[]);
+                setPage(d.pagination?.page ?? 1);
+                setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (usersRes.ok) {
                 const d = await usersRes.json();
-                setUsers((d.users || []) as TrainingUser[]);
+                setUsers((d.data || []) as TrainingUser[]);
             }
         } catch {
             setCards([]);
