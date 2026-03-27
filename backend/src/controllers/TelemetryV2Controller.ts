@@ -967,16 +967,9 @@ export class TelemetryV2Controller {
                 }
             ];
 
-            if (!orgId) {
-                return res.status(400).json({
-                    success: false,
-                    error: 'Organization ID requerido'
-                });
-            }
-
             const geofencesDTO: GeofenceDTO[] = mockGeofences.map(geofence => ({
                 ...geofence,
-                orgId: orgId
+                orgId
             }));
 
             return res.json({

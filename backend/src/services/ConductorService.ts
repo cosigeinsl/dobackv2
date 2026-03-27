@@ -418,13 +418,20 @@ export class ConductorService {
         }
     }
 
-    async getConductorProgress(conductorId: string, _organizationId?: string): Promise<ConductorProgress | null> {
+    async getConductorProgress(conductorId: string, organizationId?: string): Promise<ConductorProgress | null> {
         const client = await this.pool.connect();
         try {
-            const result = await client.query(
-                'SELECT * FROM conductor_progress WHERE conductor_id = $1',
-                [conductorId]
-            );
+            const result = organizationId
+                ? await client.query(
+                    `SELECT cp.* FROM conductor_progress cp
+                     JOIN conductores c ON c.id = cp.conductor_id
+                     WHERE cp.conductor_id = $1 AND c.organization_id = $2`,
+                    [conductorId, organizationId]
+                )
+                : await client.query(
+                    'SELECT * FROM conductor_progress WHERE conductor_id = $1',
+                    [conductorId]
+                );
             return result.rows[0] ? this.mapRowToProgress(result.rows[0]) : null;
         } catch (error) {
             logger.error('❌ Error obteniendo progreso:', error);
@@ -480,13 +487,21 @@ export class ConductorService {
         }
     }
 
-    async getConductorBadges(conductorId: string, _organizationId?: string): Promise<ConductorBadge[]> {
+    async getConductorBadges(conductorId: string, organizationId?: string): Promise<ConductorBadge[]> {
         const client = await this.pool.connect();
         try {
-            const result = await client.query(
-                'SELECT * FROM conductor_badges WHERE conductor_id = $1 ORDER BY earned_at DESC',
-                [conductorId]
-            );
+            const result = organizationId
+                ? await client.query(
+                    `SELECT cb.* FROM conductor_badges cb
+                     JOIN conductores c ON c.id = cb.conductor_id
+                     WHERE cb.conductor_id = $1 AND c.organization_id = $2
+                     ORDER BY cb.earned_at DESC`,
+                    [conductorId, organizationId]
+                )
+                : await client.query(
+                    'SELECT * FROM conductor_badges WHERE conductor_id = $1 ORDER BY earned_at DESC',
+                    [conductorId]
+                );
             return result.rows.map(row => this.mapRowToBadge(row));
         } catch (error) {
             logger.error('❌ Error obteniendo badges:', error);
@@ -496,7 +511,7 @@ export class ConductorService {
         }
     }
 
-    async awardBadge(conductorId: string, badgeCode: string, sessionId?: string, _organizationId?: string): Promise<ConductorBadge | null> {
+    async awardBadge(conductorId: string, badgeCode: string, sessionId?: string, organizationId?: string): Promise<ConductorBadge | null> {
         const badge = AVAILABLE_BADGES[badgeCode as keyof typeof AVAILABLE_BADGES];
         if (!badge) {
             logger.warn('⚠️ Badge no encontrado:', badgeCode);
@@ -505,6 +520,17 @@ export class ConductorService {
 
         const client = await this.pool.connect();
         try {
+            if (organizationId) {
+                const ownerCheck = await client.query(
+                    'SELECT id FROM conductores WHERE id = $1 AND organization_id = $2',
+                    [conductorId, organizationId]
+                );
+                if (ownerCheck.rows.length === 0) {
+                    logger.warn('⚠️ Conductor no pertenece a la organización', { conductorId, organizationId });
+                    return null;
+                }
+            }
+
             const result = await client.query(`
                 INSERT INTO conductor_badges (conductor_id, badge_code, badge_name, badge_description, badge_icon, badge_category, session_id)
                 VALUES ($1, $2, $3, $4, $5, $6, $7)

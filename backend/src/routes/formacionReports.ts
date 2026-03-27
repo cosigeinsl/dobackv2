@@ -48,8 +48,8 @@ router.get('/download/:fileName', async (req: Request, res: Response) => {
                 }
             }
         });
-    } catch (error: any) {
-        logger.error('Error en descarga de informe formación', { error: error.message, fileName: req.params.fileName });
+    } catch (error: unknown) {
+        logger.error('Error en descarga de informe formación', { error: error instanceof Error ? error.message : error, fileName: req.params.fileName });
         res.status(500).json({ success: false, error: 'Error interno del servidor' });
     }
 });
@@ -60,7 +60,7 @@ router.get('/download/:fileName', async (req: Request, res: Response) => {
  */
 router.post('/generate', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const { type, sessionIds, format, options } = req.body;
 
         // Validar parámetros
@@ -129,17 +129,17 @@ router.post('/generate', async (req: Request, res: Response) => {
             success: true,
             data: result
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error generando informe de formación', {
-            error: error.message,
-            stack: error.stack,
+            error: error instanceof Error ? error.message : error,
+            stack: error instanceof Error ? error.stack : undefined,
             body: req.body
         });
 
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });

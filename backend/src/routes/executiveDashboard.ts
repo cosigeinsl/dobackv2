@@ -49,11 +49,11 @@ router.get(
         data: metrics
       });
 
-    } catch (error: any) {
-      logger.error('Error obteniendo métricas de salud de flota', { error: error.message });
+    } catch (error: unknown) {
+      logger.error('Error obteniendo métricas de salud de flota', { error: error instanceof Error ? error.message : error });
       res.status(500).json({
         error: 'Error al obtener métricas de salud de flota',
-        details: error.message
+        details: error instanceof Error ? error.message : 'Error desconocido'
       });
     }
   }
@@ -78,11 +78,11 @@ router.get(
         data: metrics
       });
 
-    } catch (error: any) {
-      logger.error('Error obteniendo métricas de ROI', { error: error.message });
+    } catch (error: unknown) {
+      logger.error('Error obteniendo métricas de ROI', { error: error instanceof Error ? error.message : error });
       res.status(500).json({
         error: 'Error al obtener métricas de ROI',
-        details: error.message
+        details: error instanceof Error ? error.message : 'Error desconocido'
       });
     }
   }

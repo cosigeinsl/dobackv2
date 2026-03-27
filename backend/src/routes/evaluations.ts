@@ -39,8 +39,7 @@ router.use(requireFormacionCompleta);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(401).json({
@@ -72,12 +71,12 @@ router.get('/', async (req: Request, res: Response) => {
             page: Math.floor(filters.offset / filters.limit) + 1,
             pageSize: filters.limit
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error listando evaluaciones:', error);
         res.status(500).json({
             success: false,
             message: 'Error listando evaluaciones',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -88,8 +87,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(401).json({
@@ -105,12 +103,12 @@ router.get('/stats', async (req: Request, res: Response) => {
             success: true,
             data: stats
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo estadísticas:', error);
         res.status(500).json({
             success: false,
             message: 'Error obteniendo estadísticas',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -121,8 +119,7 @@ router.get('/stats', async (req: Request, res: Response) => {
  */
 router.get('/conductor/:conductorId/progress', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = req.orgId;
         const { conductorId } = req.params;
 
         if (!organizationId) {
@@ -146,12 +143,12 @@ router.get('/conductor/:conductorId/progress', async (req: Request, res: Respons
             success: true,
             data: progress
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo progreso:', error);
         res.status(500).json({
             success: false,
             message: 'Error obteniendo progreso del conductor',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -162,8 +159,7 @@ router.get('/conductor/:conductorId/progress', async (req: Request, res: Respons
  */
 router.get('/:id', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = req.orgId;
         const { id } = req.params;
 
         if (!organizationId) {
@@ -194,12 +190,12 @@ router.get('/:id', async (req: Request, res: Response) => {
             success: true,
             data: evaluation
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo evaluación:', error);
         res.status(500).json({
             success: false,
             message: 'Error obteniendo evaluación',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -210,15 +206,14 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
-        const userId = user?.id;
+        const organizationId = req.orgId;
+        const userId = req.user?.id;
 
         logger.info('📥 POST /api/evaluations - Datos recibidos:', {
             body: req.body,
             organizationId,
             userId,
-            hasUser: !!user
+            hasUser: !!req.user
         });
 
         if (!organizationId || !userId) {
@@ -316,10 +311,10 @@ router.post('/', async (req: Request, res: Response) => {
                         } else {
                             distance = 0;
                         }
-                    } catch (sessionError: any) {
+                    } catch (sessionError: unknown) {
                         logger.warn('⚠️ No se pudo obtener distancia de la sesión:', {
                             sessionId: evaluation.sessionId,
-                            error: sessionError.message
+                            error: sessionError instanceof Error ? sessionError.message : String(sessionError)
                         });
                         distance = 0;
                     }
@@ -338,10 +333,10 @@ router.post('/', async (req: Request, res: Response) => {
                     distance: distance || 0,
                     hours: (evaluation.duration / 3600).toFixed(2)
                 });
-            } catch (progressError: any) {
+            } catch (progressError: unknown) {
                 // No fallar la creación de la evaluación si falla la actualización del progreso
                 logger.warn('⚠️ Error actualizando progreso del conductor (no crítico):', {
-                    error: progressError.message,
+                    error: progressError instanceof Error ? progressError.message : String(progressError),
                     conductorId: evaluation.conductorId
                 });
             }
@@ -352,12 +347,12 @@ router.post('/', async (req: Request, res: Response) => {
             data: evaluation,
             message: 'Evaluación creada exitosamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error creando evaluación:', error);
         res.status(500).json({
             success: false,
             message: 'Error creando evaluación',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -368,8 +363,7 @@ router.post('/', async (req: Request, res: Response) => {
  */
 router.put('/:id', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
+        const organizationId = req.orgId;
         const { id } = req.params;
 
         if (!organizationId) {
@@ -403,7 +397,7 @@ router.put('/:id', async (req: Request, res: Response) => {
             });
         }
 
-        const updateData: any = {};
+        const updateData: Record<string, unknown> = {};
 
         if (score !== undefined) {
             if (typeof score !== 'number' || score < 0 || score > 100) {
@@ -437,12 +431,12 @@ router.put('/:id', async (req: Request, res: Response) => {
             data: evaluation,
             message: 'Evaluación actualizada exitosamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error actualizando evaluación:', error);
         res.status(500).json({
             success: false,
             message: 'Error actualizando evaluación',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });
@@ -453,9 +447,8 @@ router.put('/:id', async (req: Request, res: Response) => {
  */
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = user?.organizationId;
-        const userRole = user?.role;
+        const organizationId = req.orgId;
+        const userRole = req.user?.role;
         const { id } = req.params;
 
         if (!organizationId) {
@@ -487,12 +480,12 @@ router.delete('/:id', async (req: Request, res: Response) => {
             success: true,
             message: 'Evaluación eliminada exitosamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error eliminando evaluación:', error);
         res.status(500).json({
             success: false,
             message: 'Error eliminando evaluación',
-            error: process.env.NODE_ENV === 'development' ? error.message : undefined
+            error: process.env.NODE_ENV === 'development' ? (error instanceof Error ? error.message : String(error)) : undefined
         });
     }
 });

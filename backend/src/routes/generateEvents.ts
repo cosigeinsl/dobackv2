@@ -14,7 +14,7 @@ const router = Router();
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg
 router.post('/', authenticate, requireOrg, async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const { force = false } = req.body; // Forzar regeneración para TODAS las sesiones
 
         logger.info('🚀 Iniciando generación masiva de eventos', { organizationId: orgId, force });
@@ -58,7 +58,7 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
         let totalEventosGenerados = 0;
         let sesionesProcesadas = 0;
         let sesionesConError = 0;
-        const resultados: any[] = [];
+        const resultados: Array<{ sessionId: string; vehicleIdentifier: string; eventosNuevos: number; eventosDetectados?: number; status: string; error?: string }> = [];
 
         for (const sesion of sesionesToProcess) {
             try {
@@ -85,15 +85,15 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
                     status: 'processed'
                 });
 
-            } catch (error: any) {
-                logger.error(`❌ Error procesando sesión ${sesion.id}:`, error.message);
+            } catch (error: unknown) {
+                logger.error(`❌ Error procesando sesión ${sesion.id}:`, error instanceof Error ? error.message : String(error));
                 sesionesConError++;
                 resultados.push({
                     sessionId: sesion.id,
                     vehicleIdentifier: sesion.Vehicle?.identifier || 'N/A',  // ✅ Mayúscula
                     eventosNuevos: 0,
                     status: 'error',
-                    error: error.message
+                    error: error instanceof Error ? error.message : String(error)
                 });
             }
         }
@@ -129,12 +129,12 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error generando eventos:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -147,7 +147,7 @@ router.post('/', authenticate, requireOrg, async (req, res) => {
 router.post('/session/:id', authenticate, requireOrg, async (req, res) => {
     try {
         const { id } = req.params;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const { force = false } = req.body; // Forzar regeneración aunque ya existan eventos
 
         logger.info('🚀 Regenerando eventos para sesión', { sessionId: id, force });
@@ -208,12 +208,12 @@ router.post('/session/:id', authenticate, requireOrg, async (req, res) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error regenerando eventos de sesión:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
