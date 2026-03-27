@@ -160,6 +160,14 @@ export const upsertExamConfigSchema = z.object({
     }),
 });
 
+export const overrideEvaluationSchema = z.object({
+    params: z.object({ id: uuidSchema }),
+    body: z.object({
+        result: z.enum(['APTO', 'SUSPENSO']),
+        overrideReason: z.string().min(10, 'El motivo debe tener al menos 10 caracteres').max(500, 'El motivo no puede superar los 500 caracteres').trim(),
+    }),
+});
+
 export type AssignSessionInput = z.infer<typeof assignSessionSchema>['body'];
 export type StartSessionInput = z.infer<typeof startSessionSchema>['body'];
 export type CreateRfidInput = z.infer<typeof createRfidSchema>['body'];

@@ -525,6 +525,11 @@ const trainingConfig = {
     adminPin: env.TRAINING_ADMIN_PIN ?? ''
 };
 
+const trainingAdminPin = env.TRAINING_ADMIN_PIN;
+if (trainingAdminPin && !trainingAdminPin.startsWith('$2b$')) {
+    logger.warn('[TRAINING] TRAINING_ADMIN_PIN está en plaintext. Hashear con: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(console.log)"');
+}
+
 // Exportar configuración
 export const config = {
     app: appConfig,

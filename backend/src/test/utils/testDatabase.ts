@@ -18,10 +18,11 @@ let testPrisma: PrismaClient | null = null;
  */
 export function getTestPrisma(): PrismaClient {
     if (!testPrisma) {
-        const testDatabaseUrl = process.env.DATABASE_URL || 
-            process.env.TEST_DATABASE_URL || 
-            'postgresql://postgres:cosigein@localhost:5432/dobacksoft_test';
-        
+        const testDatabaseUrl = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
+        if (!testDatabaseUrl) {
+            throw new Error('TEST_DATABASE_URL environment variable is required for integration tests');
+        }
+
         testPrisma = new PrismaClient({
             datasources: {
                 db: {
@@ -42,8 +43,9 @@ export async function connectTestDatabase(): Promise<void> {
     try {
         await prisma.$connect();
         logger.debug('Conectado a BD de pruebas');
-    } catch (error: any) {
-        logger.error(`Error conectando a BD de pruebas: ${error.message}`);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`Error conectando a BD de pruebas: ${message}`);
         throw error;
     }
 }
@@ -57,8 +59,9 @@ export async function disconnectTestDatabase(): Promise<void> {
             await testPrisma.$disconnect();
             testPrisma = null;
             logger.debug('Desconectado de BD de pruebas');
-        } catch (error: any) {
-            logger.error(`Error desconectando de BD de pruebas: ${error.message}`);
+        } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error(`Error desconectando de BD de pruebas: ${message}`);
         }
     }
 }
@@ -132,8 +135,9 @@ export async function cleanTestDatabase(): Promise<void> {
         });
         
         logger.debug('BD de pruebas limpiada');
-    } catch (error: any) {
-        logger.warn(`Error limpiando BD (puede que no existan datos): ${error.message}`);
+    } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`Error limpiando BD (puede que no existan datos): ${message}`);
     }
 }
 
@@ -286,7 +290,7 @@ export async function createTestLens(
     data?: {
         name?: string;
         version?: string;
-        config?: any;
+        config?: Record<string, unknown>;
         isDefault?: boolean;
     }
 ): Promise<{ id: string; name: string }> {
