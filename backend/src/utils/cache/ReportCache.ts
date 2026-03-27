@@ -26,8 +26,8 @@ export class ReportCache {
                 logger.debug('ReportCache hit', { key });
             }
             return data;
-        } catch (error: any) {
-            logger.error('Error obteniendo de ReportCache', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo de ReportCache', { key, error: (error as Error).message });
             return null;
         }
     }
@@ -41,15 +41,15 @@ export class ReportCache {
             const ttlSeconds = ttl ? Math.floor(ttl / 1000) : this.DEFAULT_TTL;
             await redisService.set(key, data, { ttl: ttlSeconds });
             logger.debug('ReportCache set', { key, ttl: ttlSeconds });
-        } catch (error: any) {
-            logger.error('Error guardando en ReportCache', { key, error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error guardando en ReportCache', { key, error: (error as Error).message });
         }
     }
 
     /**
      * Cachea datos de sesión
      */
-    static async cacheSessionData(sessionId: string, data: any): Promise<void> {
+    static async cacheSessionData(sessionId: string, data: unknown): Promise<void> {
         const key = `session:${sessionId}`;
         await this.set(key, data, this.SESSION_DATA_TTL * 1000); // Convertir a ms
         logger.debug('Datos de sesión cacheados', { sessionId, key });
@@ -58,7 +58,7 @@ export class ReportCache {
     /**
      * Obtiene datos de sesión del caché
      */
-    static async getSessionData(sessionId: string): Promise<any | null> {
+    static async getSessionData(sessionId: string): Promise<unknown | null> {
         const key = `session:${sessionId}`;
         return await this.get(key);
     }
@@ -66,7 +66,7 @@ export class ReportCache {
     /**
      * Cachea métricas de sesión
      */
-    static async cacheSessionMetrics(sessionId: string, metrics: any): Promise<void> {
+    static async cacheSessionMetrics(sessionId: string, metrics: unknown): Promise<void> {
         const key = `metrics:${sessionId}`;
         await this.set(key, metrics, this.METRICS_TTL * 1000); // Convertir a ms
         logger.debug('Métricas de sesión cacheadas', { sessionId, key });
@@ -75,7 +75,7 @@ export class ReportCache {
     /**
      * Obtiene métricas de sesión del caché
      */
-    static async getSessionMetrics(sessionId: string): Promise<any | null> {
+    static async getSessionMetrics(sessionId: string): Promise<unknown | null> {
         const key = `metrics:${sessionId}`;
         return await this.get(key);
     }
@@ -108,15 +108,15 @@ export class ReportCache {
         if (cached.type === 'buffer' && cached.data) {
             try {
                 return Buffer.from(cached.data, 'base64');
-            } catch (error: any) {
-                logger.error('Error convirtiendo base64 a Buffer', { chartKey, error: error.message });
+            } catch (error: unknown) {
+                logger.error('Error convirtiendo base64 a Buffer', { chartKey, error: (error as Error).message });
                 return null;
             }
         }
 
         // ✅ Fallback: intentar como Buffer directo (compatibilidad)
-        if (Buffer.isBuffer(cached as any)) {
-            return cached as any;
+        if (Buffer.isBuffer(cached)) {
+            return cached as unknown as Buffer;
         }
 
         return null;
@@ -136,7 +136,7 @@ export class ReportCache {
     /**
      * Genera hash simple de datos para usar como clave
      */
-    static hashData(data: any): string {
+    static hashData(data: unknown): string {
         const str = JSON.stringify(data);
         let hash = 0;
         for (let i = 0; i < str.length; i++) {
@@ -170,8 +170,8 @@ export class ReportCache {
             }
             
             logger.info('Caché de reportes limpiado completamente', { count: allKeys.length });
-        } catch (error: any) {
-            logger.error('Error limpiando caché de reportes', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error limpiando caché de reportes', { error: (error as Error).message });
         }
     }
 
@@ -201,8 +201,8 @@ export class ReportCache {
                 size: allKeys.length,
                 entries
             };
-        } catch (error: any) {
-            logger.error('Error obteniendo estadísticas de caché', { error: error.message });
+        } catch (error: unknown) {
+            logger.error('Error obteniendo estadísticas de caché', { error: (error as Error).message });
             return { size: 0, entries: [] };
         }
     }

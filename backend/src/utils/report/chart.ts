@@ -3,7 +3,7 @@
 import fetch from 'node-fetch';
 
 // --- Helper común -----------------------------------------------------------
-async function quickChartFetch(chartConfig: any): Promise<Buffer> {
+async function quickChartFetch(chartConfig: Record<string, unknown>): Promise<Buffer> {
     const res = await fetch('https://quickchart.io/chart', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -31,7 +31,7 @@ async function quickChartFetch(chartConfig: any): Promise<Buffer> {
 }
 
 // --- Gráfica de eventos por día --------------------------------------------
-export async function createChartImage(events: any[]): Promise<Buffer> {
+export async function createChartImage(events: { timestamp: Date | string }[]): Promise<Buffer> {
     const grouped: Record<string, number> = {};
     for (const e of events) {
         const key = new Date(e.timestamp).toISOString().slice(0, 10);

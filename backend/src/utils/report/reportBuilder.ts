@@ -1,4 +1,5 @@
-import { PrismaClient, Report } from '@prisma/client';
+import { Report } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import fs from 'fs';
 import path from 'path';
 import PDFDocument from 'pdfkit';
@@ -36,17 +37,17 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     });
 
     // Obtener eventos de overspeed (EjecucionEvento) si no hay filtros de tipo o si se incluye overspeed
-    let overspeedEvents: any[] = [];
+    let overspeedEvents: { id: string; triggeredAt: Date; location: unknown; displayData: unknown; data: unknown; GestorDeEvento: { name: string } }[] = [];
     if (!filters?.selectedTypes || filters.selectedTypes.includes('limite_superado_velocidad')) {
         overspeedEvents = await prisma.ejecucionEvento.findMany({
             where: {
                 sessionId,
-                event: {
+                GestorDeEvento: {
                     type: 'GPS' // Solo eventos de GPS (overspeed)
                 }
             },
             include: {
-                event: true
+                GestorDeEvento: true
             },
             orderBy: { triggeredAt: 'asc' }
         });
@@ -57,20 +58,20 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
         id: ev.id,
         session_id: sessionId,
         timestamp: ev.triggeredAt,
-        lat: (ev.location as any)?.latitude || 0,
-        lon: (ev.location as any)?.longitude || 0,
+        lat: (ev.location as { latitude?: number; longitude?: number } | null)?.latitude || 0,
+        lon: (ev.location as { latitude?: number; longitude?: number } | null)?.longitude || 0,
         type: 'limite_superado_velocidad',
         details: {
-            eventName: ev.event.name,
+            eventName: ev.GestorDeEvento.name,
             displayData: ev.displayData,
             data: ev.data
         }
     }));
 
     // Combinar todos los eventos
-    let allEvents = [...stabilityEvents, ...overspeedFormatted].sort(
-        (a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime()
-    ) as any[];
+    let allEvents = [...(stabilityEvents as Array<Record<string, unknown>>), ...overspeedFormatted].sort(
+        (a, b) => new Date(a.timestamp as string | Date).getTime() - new Date(b.timestamp as string | Date).getTime()
+    ) as Array<Record<string, unknown>>;
 
     logger.info('Eventos encontrados para reporte', {
         stabilityEvents: stabilityEvents.length,
@@ -95,8 +96,8 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
     // Asignar coordenadas GPS y datos CAN a eventos
     allEvents = allEvents.map((event) => {
-        const nearestGps = nearestPoint(gpsData, event.timestamp);
-        const nearestCan = nearestPoint(canData, event.timestamp);
+        const nearestGps = nearestPoint(gpsData, event.timestamp as Date);
+        const nearestCan = nearestPoint(canData, event.timestamp as Date);
 
         const gpsPoint = nearestGps as { timestamp: Date; latitude?: number; longitude?: number; speed?: number } | null;
         const canPoint = nearestCan as { timestamp: Date; engineRpm?: number } | null;
@@ -115,12 +116,13 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     });
 
     // Aplicar filtros adicionales (igual que en el frontend)
-    let filteredEvents = allEvents as any[];
+    type EventWithCan = { can?: { vehicleSpeed: number; engineRPM: number }; [key: string]: unknown };
+    let filteredEvents = allEvents as EventWithCan[];
 
     // Filtro de velocidad
     if (filters?.speedFilter && filters.speedFilter !== 'all') {
         const minSpeed = parseInt(filters.speedFilter, 10);
-        filteredEvents = filteredEvents.filter((ev: any) => {
+        filteredEvents = filteredEvents.filter((ev) => {
             const speedVal = ev.can?.vehicleSpeed ?? 0;
             return speedVal > minSpeed;
         });
@@ -134,7 +136,7 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     // Filtro de RPM
     if (filters?.rpmFilter && filters.rpmFilter !== 'all') {
         const minRpm = parseInt(filters.rpmFilter, 10);
-        filteredEvents = filteredEvents.filter((ev: any) => {
+        filteredEvents = filteredEvents.filter((ev) => {
             const rpmVal = ev.can?.engineRPM ?? 0;
             return rpmVal > minRpm;
         });
@@ -179,7 +181,10 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     // Grafica velocidad / SI
     let chartPng: Buffer | null = null;
     try {
-        chartPng = await createSpeedStabilityChart(gpsData as any, siSeries as any);
+        chartPng = await createSpeedStabilityChart(
+            gpsData.map(g => ({ timestamp: g.timestamp, speed: g.speed ?? 0 })),
+            siSeries.map(s => ({ timestamp: s.timestamp, si: s.si ?? 0 }))
+        );
     } catch (e) {
         logger.warn('QuickChart error', e);
     }
@@ -188,7 +193,7 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
     let mapBuffer: Buffer | null = null;
     if (filteredEvents.length) {
         try {
-            mapBuffer = await fetchStaticMap(filteredEvents[0].lat, filteredEvents[0].lon);
+            mapBuffer = await fetchStaticMap(filteredEvents[0].lat as number, filteredEvents[0].lon as number);
         } catch (e) {
             logger.warn('Mapa estático (tiles) error', e);
         }
@@ -218,7 +223,7 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
             // Portada
             // ✅ CORRECCIÓN: Mostrar información legible en lugar de solo sessionNumber
-            const vehicleLabel = session.vehicle?.licensePlate || session.vehicle?.name || session.vehicle?.identifier || 'Vehículo desconocido';
+            const vehicleLabel = session.Vehicle?.licensePlate || session.Vehicle?.name || session.Vehicle?.identifier || 'Vehículo desconocido';
             const sessionDate = session.startTime.toLocaleDateString('es-ES', { 
                 day: '2-digit', 
                 month: '2-digit', 
@@ -328,19 +333,19 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
                 pageEvents.forEach((ev, idx) => {
                     const globalIdx = startIdx + idx;
-                    const gps = nearestPoint(gpsData, ev.timestamp) as { timestamp: Date; speed?: number } | null;
-                    const si = nearestPoint(siSeries, ev.timestamp) as { timestamp: Date; si?: number } | null;
-                    const rpm = nearestPoint(canSeries, ev.timestamp) as { timestamp: Date; engineRpm?: number } | null;
+                    const gps = nearestPoint(gpsData, ev.timestamp as Date) as { timestamp: Date; speed?: number } | null;
+                    const si = nearestPoint(siSeries, ev.timestamp as Date) as { timestamp: Date; si?: number } | null;
+                    const rpm = nearestPoint(canSeries, ev.timestamp as Date) as { timestamp: Date; engineRpm?: number } | null;
 
                     const row = [
                         (globalIdx + 1).toString(),
-                        new Date(ev.timestamp).toLocaleTimeString('es-ES'),
-                        ev.type,
+                        new Date(ev.timestamp as string | Date).toLocaleTimeString('es-ES'),
+                        ev.type as string,
                         gps && gps.speed != null ? Number(gps.speed).toFixed(1) : 'N/A',
                         si && si.si != null ? Number(si.si).toFixed(3) : 'N/A',
                         rpm && rpm.engineRpm != null ? Number(rpm.engineRpm).toFixed(0) : 'N/A',
-                        ev.lat.toFixed(4),
-                        ev.lon.toFixed(4)
+                        Number(ev.lat).toFixed(4),
+                        Number(ev.lon).toFixed(4)
                     ];
 
                     row.forEach((cell, i) => {
@@ -369,7 +374,8 @@ export async function buildReportPdf(report: Report): Promise<BuildResult> {
 
                 // Estadísticas por tipo
                 const eventTypes = filteredEvents.reduce((acc, ev) => {
-                    acc[ev.type] = (acc[ev.type] || 0) + 1;
+                    const evType = ev.type as string;
+                    acc[evType] = (acc[evType] || 0) + 1;
                     return acc;
                 }, {} as Record<string, number>);
 
