@@ -3,6 +3,35 @@ import puppeteer, { type Browser } from 'puppeteer';
 import { ReportData } from './AutomatedReportsService';
 import jsPDF from 'jspdf';
 
+interface ReportKpis {
+  states?: { total_duration_formatted?: string };
+  vehicles_count?: number;
+  total_distance_km?: number;
+  driving_hours?: number;
+  disponibilidad?: number;
+  tiempo_respuesta?: number;
+  eficiencia?: number;
+  [key: string]: unknown;
+}
+
+interface ReportStability {
+  total_incidents?: number;
+  critical?: number;
+  moderate?: number;
+  light?: number;
+  [key: string]: unknown;
+}
+
+interface ReportActivity {
+  km_total?: number;
+  driving_hours?: number;
+  driving_hours_formatted?: string;
+  rotativo_on_formatted?: string;
+  average_speed?: number;
+  emergency_departures?: number;
+  [key: string]: unknown;
+}
+
 export class PDFService {
   private browser: Browser | null = null;
 
@@ -57,6 +86,9 @@ export class PDFService {
       });
 
       const doc = new jsPDF();
+      const kpisData = reportData.kpis as ReportKpis | undefined;
+      const stabilityData = reportData.stability as ReportStability | undefined;
+      const activityData = reportData.activity as ReportActivity | undefined;
 
       // Configuración del documento
       const pageWidth = doc.internal.pageSize.getWidth();
@@ -86,7 +118,7 @@ export class PDFService {
       yPosition += 20;
 
       // KPIs principales
-      if (reportData.kpis) {
+      if (kpisData) {
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
         doc.text('KPIs Principales', 20, yPosition);
@@ -96,19 +128,19 @@ export class PDFService {
         doc.setFont('helvetica', 'normal');
 
         // Agregar datos de KPIs si están disponibles
-        if (reportData.kpis.states) {
-          const states = reportData.kpis.states;
+        if (kpisData.states) {
+          const states = kpisData.states;
           doc.text(`Estados operativos: ${states.total_duration_formatted || 'N/A'}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.kpis.vehicles_count !== undefined) {
-          doc.text(`Vehículos activos: ${reportData.kpis.vehicles_count}`, 30, yPosition);
+        if (kpisData.vehicles_count !== undefined) {
+          doc.text(`Vehículos activos: ${kpisData.vehicles_count}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.kpis.total_distance_km) {
-          doc.text(`Distancia total: ${reportData.kpis.total_distance_km.toFixed(1)} km`, 30, yPosition);
+        if (kpisData.total_distance_km) {
+          doc.text(`Distancia total: ${kpisData.total_distance_km.toFixed(1)} km`, 30, yPosition);
           yPosition += 8;
         }
 
@@ -116,7 +148,7 @@ export class PDFService {
       }
 
       // Estabilidad
-      if (reportData.stability && yPosition < pageHeight - 60) {
+      if (stabilityData && yPosition < pageHeight - 60) {
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
         doc.text('Estabilidad', 20, yPosition);
@@ -125,23 +157,23 @@ export class PDFService {
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
 
-        if (reportData.stability.total_incidents !== undefined) {
-          doc.text(`Total incidentes: ${reportData.stability.total_incidents}`, 30, yPosition);
+        if (stabilityData.total_incidents !== undefined) {
+          doc.text(`Total incidentes: ${stabilityData.total_incidents}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.stability.critical !== undefined) {
-          doc.text(`Críticos: ${reportData.stability.critical}`, 30, yPosition);
+        if (stabilityData.critical !== undefined) {
+          doc.text(`Críticos: ${stabilityData.critical}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.stability.moderate !== undefined) {
-          doc.text(`Moderados: ${reportData.stability.moderate}`, 30, yPosition);
+        if (stabilityData.moderate !== undefined) {
+          doc.text(`Moderados: ${stabilityData.moderate}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.stability.light !== undefined) {
-          doc.text(`Leves: ${reportData.stability.light}`, 30, yPosition);
+        if (stabilityData.light !== undefined) {
+          doc.text(`Leves: ${stabilityData.light}`, 30, yPosition);
           yPosition += 8;
         }
 
@@ -149,7 +181,7 @@ export class PDFService {
       }
 
       // Actividad
-      if (reportData.activity && yPosition < pageHeight - 60) {
+      if (activityData && yPosition < pageHeight - 60) {
         doc.setFontSize(14);
         doc.setFont('helvetica', 'bold');
         doc.text('Actividad', 20, yPosition);
@@ -158,18 +190,18 @@ export class PDFService {
         doc.setFontSize(10);
         doc.setFont('helvetica', 'normal');
 
-        if (reportData.activity.km_total !== undefined) {
-          doc.text(`Kilómetros totales: ${reportData.activity.km_total.toFixed(1)} km`, 30, yPosition);
+        if (activityData.km_total !== undefined) {
+          doc.text(`Kilómetros totales: ${activityData.km_total.toFixed(1)} km`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.activity.driving_hours_formatted) {
-          doc.text(`Horas de conducción: ${reportData.activity.driving_hours_formatted}`, 30, yPosition);
+        if (activityData.driving_hours_formatted) {
+          doc.text(`Horas de conducción: ${activityData.driving_hours_formatted}`, 30, yPosition);
           yPosition += 8;
         }
 
-        if (reportData.activity.rotativo_on_formatted) {
-          doc.text(`Tiempo con rotativo: ${reportData.activity.rotativo_on_formatted}`, 30, yPosition);
+        if (activityData.rotativo_on_formatted) {
+          doc.text(`Tiempo con rotativo: ${activityData.rotativo_on_formatted}`, 30, yPosition);
           yPosition += 8;
         }
 
@@ -187,7 +219,7 @@ export class PDFService {
         doc.setFont('helvetica', 'normal');
 
         if (reportData.insights) {
-          reportData.insights.slice(0, 3).forEach((insight, index) => {
+          reportData.insights.slice(0, 3).forEach((insight) => {
             const lines = doc.splitTextToSize(`• ${insight}`, pageWidth - 40);
             doc.text(lines, 30, yPosition);
             yPosition += lines.length * 5;
@@ -196,7 +228,7 @@ export class PDFService {
 
         if (reportData.recommendations && yPosition < pageHeight - 20) {
           yPosition += 5;
-          reportData.recommendations.slice(0, 3).forEach((rec, index) => {
+          reportData.recommendations.slice(0, 3).forEach((rec) => {
             const lines = doc.splitTextToSize(`• ${rec}`, pageWidth - 40);
             doc.text(lines, 30, yPosition);
             yPosition += lines.length * 5;
@@ -222,7 +254,7 @@ export class PDFService {
 
     } catch (error) {
       logger.error('❌ Error generando PDF simple', {
-        error: error.message || error,
+        error: error instanceof Error ? error.message : String(error),
         organizationId: reportData.organizationId
       });
       throw error;
@@ -243,7 +275,7 @@ export class PDFService {
 
     const page = await this.browser.newPage();
 
-    let pdfBuffer: Buffer;
+    let pdfBuffer: Buffer | undefined;
 
     try {
       logger.info('🔄 Generando PDF de reporte ejecutivo', {
@@ -309,8 +341,8 @@ export class PDFService {
 
     } catch (error) {
       logger.error('❌ Error generando PDF de reporte ejecutivo', {
-        error: error.message || error,
-        stack: error.stack,
+        error: error instanceof Error ? error.message : String(error),
+        stack: error instanceof Error ? error.stack : undefined,
         organizationId: reportData.organizationId
       });
       throw error;
@@ -710,7 +742,7 @@ export class PDFService {
    * Generar HTML para resumen de KPIs
    */
   private generateKPISummaryHTML(reportData: ReportData): string {
-    const kpis = reportData.kpis;
+    const kpis = reportData.kpis as ReportKpis | undefined;
     if (!kpis) return '<div class="summary-card"><h3>KPIs</h3><p>No hay datos disponibles</p></div>';
 
     return `
@@ -736,7 +768,7 @@ export class PDFService {
    * Generar HTML para resumen de estabilidad
    */
   private generateStabilitySummaryHTML(reportData: ReportData): string {
-    const stability = reportData.stability;
+    const stability = reportData.stability as ReportStability | undefined;
     if (!stability) return '<div class="summary-card"><h3>Estabilidad</h3><p>No hay datos disponibles</p></div>';
 
     const criticalEvents = stability.critical || 0;
@@ -765,7 +797,7 @@ export class PDFService {
    * Generar HTML para resumen de actividad
    */
   private generateActivitySummaryHTML(reportData: ReportData): string {
-    const activity = reportData.activity;
+    const activity = reportData.activity as ReportActivity | undefined;
     if (!activity) return '<div class="summary-card"><h3>Actividad</h3><p>No hay datos disponibles</p></div>';
 
     return `
@@ -791,7 +823,7 @@ export class PDFService {
    * Generar HTML detallado de KPIs
    */
   private generateKPIDetailsHTML(reportData: ReportData): string {
-    const kpis = reportData.kpis;
+    const kpis = reportData.kpis as ReportKpis | undefined;
     if (!kpis) return '<p>No hay datos detallados de KPIs disponibles.</p>';
 
     return `
@@ -826,7 +858,7 @@ export class PDFService {
    * Generar HTML detallado de estabilidad
    */
   private generateStabilityDetailsHTML(reportData: ReportData): string {
-    const stability = reportData.stability;
+    const stability = reportData.stability as ReportStability | undefined;
     if (!stability) return '<p>No hay datos detallados de estabilidad disponibles.</p>';
 
     return `
@@ -867,7 +899,7 @@ export class PDFService {
    * Generar HTML detallado de actividad
    */
   private generateActivityDetailsHTML(reportData: ReportData): string {
-    const activity = reportData.activity;
+    const activity = reportData.activity as ReportActivity | undefined;
     if (!activity) return '<p>No hay datos detallados de actividad disponibles.</p>';
 
     return `

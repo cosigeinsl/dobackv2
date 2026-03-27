@@ -182,7 +182,7 @@ export class ProfessionalReportService {
         const stabilityValues = (session.StabilityMeasurement ?? []).map(s => s.si);
         const avgStabilityIndex =
             stabilityValues.length > 0
-                ? stabilityValues.reduce((a: number, b: number) => a + b, 0) /
+                ? stabilityValues.filter((s): s is number => s !== null).reduce((a, b) => a + b, 0) /
                   stabilityValues.length
                 : 0;
 
@@ -340,7 +340,7 @@ export class ProfessionalReportService {
             .fillColor('#34495E')
             .text(
                 `Vehículo: ${
-                    data.session.vehicle?.licensePlate || data.session.vehicle?.name || 'N/A'
+                    data.session.Vehicle?.licensePlate || data.session.Vehicle?.name || 'N/A'
                 }`,
                 sessionBox.x + 20,
                 sessionBox.y + 50

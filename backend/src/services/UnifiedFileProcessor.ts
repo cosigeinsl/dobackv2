@@ -114,7 +114,8 @@ export class UnifiedFileProcessor {
 
                     // 1. Detectar y guardar eventos de estabilidad
                     const eventModule = await import('./eventDetector') as Record<string, unknown>;
-                    const detectarYGuardar = eventModule.detectarYGuardarEventos || eventModule.eventDetector?.detectarYGuardarEventos;
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import module may export via .eventDetector namespace
+                    const detectarYGuardar = eventModule.detectarYGuardarEventos || (eventModule.eventDetector as any)?.detectarYGuardarEventos;
 
                     if (typeof detectarYGuardar === 'function') {
                         for (const sid of resultado.sessionIds) {
@@ -130,7 +131,8 @@ export class UnifiedFileProcessor {
                     // 2. ✅ NUEVO: Calcular y guardar segmentos de claves operacionales (Mandamiento M2.5)
                     try {
                         const keyModule = await import('./keyCalculator') as Record<string, unknown>;
-                        const calcularSegmentos = keyModule.calcularYGuardarSegmentos || keyModule.keyCalculator?.calcularYGuardarSegmentos;
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import module may export via .keyCalculator namespace
+                        const calcularSegmentos = keyModule.calcularYGuardarSegmentos || (keyModule.keyCalculator as any)?.calcularYGuardarSegmentos;
 
                         if (typeof calcularSegmentos === 'function') {
                             for (const sid of resultado.sessionIds) {
@@ -303,15 +305,15 @@ export class UnifiedFileProcessor {
 
             // 7. Guardar mediciones en BD
             if (gpsInterpolado.length > 0) {
-                await this.guardarMedicionesGPS(sessionId, gpsInterpolado);
+                await this.guardarMedicionesGPS(sessionId, gpsInterpolado as unknown as Record<string, unknown>[]);
             }
 
             if (estabilidadResult?.mediciones && estabilidadResult.mediciones.length > 0) {
-                await this.guardarMedicionesEstabilidad(sessionId, estabilidadResult.mediciones);
+                await this.guardarMedicionesEstabilidad(sessionId, estabilidadResult.mediciones as unknown as Record<string, unknown>[]);
             }
 
             if (rotativoResult?.mediciones && rotativoResult.mediciones.length > 0) {
-                await this.guardarMedicionesRotativo(sessionId, rotativoResult.mediciones);
+                await this.guardarMedicionesRotativo(sessionId, rotativoResult.mediciones as unknown as Record<string, unknown>[]);
             }
 
             // 8. Guardar estadísticas de calidad
@@ -442,7 +444,8 @@ export class UnifiedFileProcessor {
                     satellites: p.satellites ?? 0,
                     speed: p.speed ?? 0,
                     updatedAt: new Date()
-                })),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on createMany
+                })) as any,
                 skipDuplicates: true
             });
         }
@@ -477,7 +480,8 @@ export class UnifiedFileProcessor {
                     si: m.si ?? 0,
                     accmag: m.accmag ?? 0,
                     updatedAt: new Date()
-                })),
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on createMany
+                })) as any,
                 skipDuplicates: true
             });
         }
@@ -497,7 +501,8 @@ export class UnifiedFileProcessor {
                 timestamp: m.timestamp,
                 state: m.state,
                 key: m.key !== undefined && m.key !== null ? m.key : null // Guardar clave operacional si existe
-            })),
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union requires cast
+            })) as any,
             skipDuplicates: true
         });
 
@@ -514,16 +519,16 @@ export class UnifiedFileProcessor {
             await prisma.dataQualityMetrics.create({
                 data: {
                     sessionId,
-                    gpsTotal: calidad.gpsTotal,
-                    gpsValidas: calidad.gpsValidas,
-                    gpsSinSenal: calidad.gpsSinSenal,
-                    gpsInterpoladas: calidad.gpsInterpoladas,
-                    porcentajeGPSValido: calidad.porcentajeGPSValido,
-                    estabilidadTotal: calidad.estabilidadTotal,
-                    estabilidadValidas: calidad.estabilidadValidas,
-                    rotativoTotal: calidad.rotativoTotal,
-                    rotativoValidas: calidad.rotativoValidas,
-                    problemas: calidad.problemas || []
+                    gpsTotal: (calidad.gpsTotal as number),
+                    gpsValidas: (calidad.gpsValidas as number),
+                    gpsSinSenal: (calidad.gpsSinSenal as number),
+                    gpsInterpoladas: (calidad.gpsInterpoladas as number),
+                    porcentajeGPSValido: (calidad.porcentajeGPSValido as number),
+                    estabilidadTotal: (calidad.estabilidadTotal as number),
+                    estabilidadValidas: (calidad.estabilidadValidas as number),
+                    rotativoTotal: (calidad.rotativoTotal as number),
+                    rotativoValidas: (calidad.rotativoValidas as number),
+                    problemas: (calidad.problemas || []) as import('@prisma/client').Prisma.InputJsonValue
                 }
             });
 
