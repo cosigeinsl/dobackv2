@@ -39,7 +39,7 @@ import type {
 // ────────────────────────────────────────
 
 function getOrganizationId(req: Request): string {
-    return req.orgId || req.user?.organizationId;
+    return req.orgId;
 }
 
 function parseDateRange(body: { from?: string; to?: string }): { start: Date; end: Date } {

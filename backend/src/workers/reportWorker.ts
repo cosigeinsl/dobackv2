@@ -107,12 +107,12 @@ const worker = new Worker(
             }
 
             // Parsear params del reporte
-            let inputParams: any = {};
+            let inputParams: Record<string, unknown> = {};
             try {
                 if (typeof report.params === 'string') {
                     inputParams = JSON.parse(report.params);
                 } else if (typeof report.params === 'object') {
-                    inputParams = report.params;
+                    inputParams = report.params as Record<string, unknown>;
                 }
             } catch (parseError) {
                 logger.warn('Error parseando params del reporte, usando valores por defecto', {
@@ -148,7 +148,10 @@ const worker = new Worker(
             };
 
             // Procesar reporte de forma asíncrona
-            await (controller as any).processReportAsync(jobId, reportJob);
+            interface IReportsController {
+                processReportAsync(jobId: string, reportJob: unknown): Promise<void>;
+            }
+            await (controller as unknown as IReportsController).processReportAsync(jobId, reportJob);
 
             logger.info('✅ Reporte procesado exitosamente', {
                 jobId,
@@ -160,20 +163,22 @@ const worker = new Worker(
                 jobId,
                 processedAt: new Date().toISOString()
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const msg = error instanceof Error ? error.message : String(error);
+            const stack = error instanceof Error ? error.stack : undefined;
             logger.error('❌ Error procesando reporte programado', {
                 jobId,
                 jobIdFromQueue: job.id,
-                error: error.message,
-                stack: error.stack
+                error: msg,
+                stack
             });
-            
+
             // Re-lanzar error para que BullMQ lo maneje (reintentos)
             throw error;
         }
     },
     {
-        connection: connection as any,
+        connection: connection as unknown as import('bullmq').ConnectionOptions,
         concurrency: 3, // Procesar hasta 3 reportes simultáneamente
         limiter: {
             max: 10, // Máximo 10 trabajos
@@ -209,7 +214,7 @@ let reportWorkerConnectionErrorLogged = false;
 function isConnectionError(err: Error | { error?: string }): boolean {
     const msg = (err && 'message' in err ? (err as Error).message : '').toLowerCase();
     const errStr = String(err).toLowerCase();
-    const errProp = (err && typeof (err as any).error === 'string' ? (err as any).error : '').toLowerCase();
+    const errProp = (err && typeof (err as { error?: unknown }).error === 'string' ? (err as { error: string }).error : '').toLowerCase();
     return (
         !msg ||
         msg === 'connection is closed.' ||

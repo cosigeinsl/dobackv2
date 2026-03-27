@@ -1,11 +1,10 @@
 import { PrismaClient } from '@prisma/client';
+import { Router } from 'express';
 import { logger } from '../utils/logger';
 
 // Tipos y funciones importadas dinámicamente
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyConstructor = new (...args: any[]) => unknown;
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-type AnyFactory = (...args: any[]) => unknown;
+type AnyConstructor = new (...args: unknown[]) => unknown;
+type AnyFactory = (...args: unknown[]) => unknown;
 let GeofenceRuleController: AnyConstructor | undefined;
 let RealTimeGeofenceController: AnyConstructor | undefined;
 let createGeofenceRulesRouter: AnyFactory | undefined;
@@ -18,8 +17,8 @@ let geofenceRuleController: unknown;
 let realTimeGeofenceController: unknown;
 let realTimeGeofenceService: unknown;
 let webSocketGeofenceService: unknown;
-let geofenceRulesRouter: unknown;
-let realTimeGeofenceRouter: unknown;
+let geofenceRulesRouter: Router | undefined;
+let realTimeGeofenceRouter: Router | undefined;
 
 export const initializeGeofenceServices = async (prisma: PrismaClient) => {
     try {
@@ -63,8 +62,8 @@ export const initializeGeofenceServices = async (prisma: PrismaClient) => {
         realTimeGeofenceController = new RealTimeGeofenceController(prisma);
 
         // Crear routers usando las funciones factory
-        geofenceRulesRouter = createGeofenceRulesRouter(geofenceRuleController);
-        realTimeGeofenceRouter = createRealTimeGeofenceRouter(realTimeGeofenceController);
+        geofenceRulesRouter = createGeofenceRulesRouter(geofenceRuleController) as Router;
+        realTimeGeofenceRouter = createRealTimeGeofenceRouter(realTimeGeofenceController) as Router;
 
         logger.info('✅ Servicios básicos de geocercas inicializados');
 

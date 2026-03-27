@@ -78,29 +78,30 @@ export interface TrainingMetadata {
 /**
  * Helper para validar training metadata
  */
-export function isValidTrainingMetadata(data: any): data is TrainingMetadata {
+export function isValidTrainingMetadata(data: unknown): data is TrainingMetadata {
     if (!data || typeof data !== 'object') return false;
-    
+    const d = data as Record<string, unknown>;
+
     // Validar driverProfile si existe
-    if (data.driverProfile && !['novice', 'intermediate', 'expert'].includes(data.driverProfile)) {
+    if (d.driverProfile && !['novice', 'intermediate', 'expert'].includes(d.driverProfile as string)) {
         return false;
     }
-    
+
     // Validar isTrainingSession si existe
-    if (data.isTrainingSession !== undefined && typeof data.isTrainingSession !== 'boolean') {
+    if (d.isTrainingSession !== undefined && typeof d.isTrainingSession !== 'boolean') {
         return false;
     }
-    
+
     // Validar evaluated si existe
-    if (data.evaluated !== undefined && typeof data.evaluated !== 'boolean') {
+    if (d.evaluated !== undefined && typeof d.evaluated !== 'boolean') {
         return false;
     }
-    
+
     // Si tiene evaluationId, debe estar evaluated
-    if (data.evaluationId && !data.evaluated) {
+    if (d.evaluationId && !d.evaluated) {
         return false;
     }
-    
+
     return true;
 }
 

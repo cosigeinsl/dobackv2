@@ -3,7 +3,8 @@ import {
     EventConditionOperator,
     EventConditionType,
     EventStatus,
-    EventType
+    EventType,
+    Prisma
 } from '@prisma/client';
 import { Request, Response } from 'express';
 import { AuthRequest } from '../types/auth';
@@ -88,7 +89,8 @@ export class EventoController {
                 status: EventStatus.ACTIVE,
                 autoEvaluate,
                 organizationId,
-                createdById: req.user?.id || 'system'
+                createdById: req.user?.id || 'system',
+                updatedAt: new Date()
             };
 
             if (Array.isArray(condiciones) && condiciones.length > 0) {
@@ -122,7 +124,7 @@ export class EventoController {
             }
 
             const evento = await prisma.gestorDeEvento.create({
-                data,
+                data: data as Prisma.GestorDeEventoUncheckedCreateInput,
                 include: {
                     EventCondition: true,
                     EventoVariableVisible: true,

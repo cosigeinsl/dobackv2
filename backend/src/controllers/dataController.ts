@@ -100,7 +100,7 @@ export class DataController {
     public async getSessions(req: Request, res: Response): Promise<void> {
         try {
             const { vehicleId, startDate, endDate } = req.query;
-            const organizationId = req.user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a sesiones sin organizationId');
@@ -149,9 +149,10 @@ export class DataController {
     public async getSessionDetails(req: Request, res: Response): Promise<void> {
         try {
             const { sessionId } = req.params;
+            const orgId = req.orgId;
 
-            const session = await prisma.session.findUnique({
-                where: { id: sessionId },
+            const session = await prisma.session.findFirst({
+                where: { id: sessionId, organizationId: orgId },
                 include: {
                     StabilityMeasurement: {
                         select: {

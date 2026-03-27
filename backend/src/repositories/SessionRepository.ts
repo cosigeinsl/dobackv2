@@ -116,7 +116,7 @@ class SessionRepository {
      * @param data Datos de la sesión
      * @returns Promise con la sesión creada
      */
-    async createSession(data: any) {
+    async createSession(data: Parameters<typeof prisma.session.create>[0]['data']) {
         try {
             return await prisma.session.create({
                 data
@@ -223,7 +223,7 @@ class SessionRepository {
      * @param filters Filtros para los eventos
      * @returns Promise con array de eventos
      */
-    async getVehicleEvents(vehicleId: string, filters: any) {
+    async getVehicleEvents(vehicleId: string, filters: { startDate?: Date; endDate?: Date; type?: string; severity?: string }) {
         try {
             const { startDate, endDate, type, severity } = filters;
 
@@ -400,7 +400,7 @@ class SessionRepository {
      * @param metrics Métricas de estabilidad
      * @returns Nivel de riesgo
      */
-    private calculateRiskLevel(metrics: any): 'low' | 'medium' | 'high' | 'critical' {
+    private calculateRiskLevel(metrics: { ltr?: number; ssf?: number; drs?: number } | null): 'low' | 'medium' | 'high' | 'critical' {
         if (!metrics) return 'medium';
 
         const { ltr = 0, ssf = 0, drs = 0 } = metrics;

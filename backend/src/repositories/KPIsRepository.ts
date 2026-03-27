@@ -63,7 +63,11 @@ export class KPIsRepository {
         endTime: Date | null;
         vehicleId: string;
     }>> {
-        const where: any = { organizationId: filter.organizationId };
+        const where: {
+            organizationId: string;
+            vehicleId?: { in: string[] };
+            startTime?: { gte: Date; lt: Date };
+        } = { organizationId: filter.organizationId };
 
         if (filter.vehicleIds && filter.vehicleIds.length > 0) {
             where.vehicleId = { in: filter.vehicleIds };
@@ -307,7 +311,11 @@ export class KPIsRepository {
         speed: number | null;
         satellites: number | null;
     }>> {
-        const where: any = {
+        const where: {
+            sessionId: { in: string[] };
+            Session: { organizationId: string };
+            timestamp?: { gte: Date; lt: Date };
+        } = {
             sessionId: { in: params.sessionIds },
             Session: { organizationId: params.organizationId }
         };

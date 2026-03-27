@@ -7,7 +7,7 @@ import { logger } from '../utils/logger';
 
 export async function getVehicles(req: Request, res: Response) {
     try {
-        const organizationId = req.orgId ?? req.user?.organizationId;
+        const organizationId = req.orgId;
         const userRole = req.user?.role;
         const { parkId } = req.query;
 
@@ -67,7 +67,7 @@ export async function getVehicles(req: Request, res: Response) {
 
 export async function getVehicle(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         const vehicle = await prisma.vehicle.findFirst({
             where: { id: req.params.id, organizationId },
         });
@@ -80,7 +80,7 @@ export async function getVehicle(req: Request, res: Response) {
 
 export async function createVehicle(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         const vehicle = await prisma.vehicle.create({
             data: {
                 ...req.body,
@@ -95,7 +95,7 @@ export async function createVehicle(req: Request, res: Response) {
 
 export async function updateVehicle(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         const vehicle = await prisma.vehicle.updateMany({
             where: { id: req.params.id, organizationId },
             data: req.body,
@@ -114,7 +114,7 @@ export async function updateVehicle(req: Request, res: Response) {
 
 export async function deleteVehicle(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         const vehicle = await prisma.vehicle.findFirst({
             where: { id: req.params.id, organizationId },
             select: { id: true }
