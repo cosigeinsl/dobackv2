@@ -2,6 +2,7 @@
  * TrainingExamService — Evaluación de sesiones estilo autoescuela.
  * Umbrales configurables por org (default) y por ruta (override).
  */
+import { TrainingExamConfig } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
 const SPEED_VIOLATION_GROUP_WINDOW_MS = 30 * 1000;
@@ -171,4 +172,50 @@ export async function evaluateSession(
         speedFaltas,
         thresholds: config,
     };
+}
+
+/**
+ * Persiste una nueva versión versionada de las reglas de evaluación
+ * a partir de una TrainingExamConfig guardada.
+ * Depreca la versión anterior activa para el mismo (org, ruta).
+ */
+export async function createRuleFromConfig(
+    organizationId: string,
+    routeId: string | null | undefined,
+    config: TrainingExamConfig,
+    createdBy: string
+): Promise<void> {
+    const lastRule = await prisma.trainingEvaluationRule.findFirst({
+        where: { organizationId, routeId: routeId ?? null },
+        orderBy: { version: 'desc' },
+        select: { id: true, version: true },
+    });
+
+    const nextVersion = lastRule ? lastRule.version + 1 : 1;
+    const now = new Date();
+
+    await prisma.$transaction(async (tx) => {
+        if (lastRule) {
+            await tx.trainingEvaluationRule.update({
+                where: { id: lastRule.id },
+                data: { deprecated: true, expiryDate: now },
+            });
+        }
+
+        await tx.trainingEvaluationRule.create({
+            data: {
+                organizationId,
+                routeId: routeId ?? null,
+                version: nextVersion,
+                effectiveDate: now,
+                maxStabilityLeve: config.maxStabilityLeve,
+                maxStabilityModerada: config.maxStabilityModerada,
+                maxStabilityGrave: config.maxStabilityGrave,
+                maxSpeedLeveSeconds: config.maxSpeedLeveSeconds,
+                maxSpeedModeradaSeconds: config.maxSpeedModeradaSeconds,
+                maxSpeedGraveSeconds: config.maxSpeedGraveSeconds,
+                createdBy,
+            },
+        });
+    });
 }

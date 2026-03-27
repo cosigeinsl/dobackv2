@@ -23,8 +23,7 @@ import multer from 'multer';
 import path from 'path';
 import { prisma } from '../config/prisma';
 import { authenticate } from '../middleware/auth';
-import { kpiCacheService } from '../services/KPICacheService';
-import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -49,7 +48,7 @@ const upload = multer({
     if (file.originalname.match(/\.(txt)$/)) {
       cb(null, true);
     } else {
-      cb(new Error('Solo se permiten archivos .txt') as any, false);
+      cb(new Error('Solo se permiten archivos .txt') as unknown as null, false);
     }
   }
 });
@@ -71,7 +70,9 @@ function parseFileName(filename: string) {
 // Función para parsear archivo de Estabilidad
 function parseStabilityFile(content: string) {
   const lines = content.split('\n').filter(line => line.trim());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   const sessions: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   let currentSession: any = null;
   let headers: string[] | null = null;
 
@@ -143,7 +144,9 @@ function parseStabilityFile(content: string) {
 // Función para parsear archivo GPS
 function parseGpsFile(content: string) {
   const lines = content.split('\n').filter(line => line.trim());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   const sessions: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   let currentSession: any = null;
 
   for (let i = 0; i < lines.length; i++) {
@@ -234,7 +237,9 @@ function parseGpsFile(content: string) {
 // Función para parsear archivo Rotativo
 function parseRotativoFile(content: string) {
   const lines = content.split('\n').filter(line => line.trim());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   const sessions: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   let currentSession: any = null;
 
   for (let i = 0; i < lines.length; i++) {
@@ -283,7 +288,9 @@ function parseRotativoFile(content: string) {
 // Función para parsear archivo CAN
 function parseCanFile(content: string) {
   const lines = content.split('\n').filter(line => line.trim());
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   const sessions: any[] = [];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
   let currentSession: any = null;
 
   for (let i = 0; i < lines.length; i++) {
@@ -357,7 +364,6 @@ async function getOrCreateVehicle(vehicleId: string, organizationId: string): Pr
       logger.info(`✨ Vehículo creado: ${vehicleId}`);
     }
 
-    await prisma.$disconnect();
     return vehicle.id;
   } catch (error) {
     logger.error('Error en getOrCreateVehicle:', error);
@@ -366,6 +372,7 @@ async function getOrCreateVehicle(vehicleId: string, organizationId: string): Pr
 }
 
 // Función para guardar sesión en la base de datos (simplificada)
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
 async function saveSession(sessionData: any, vehicleId: string, userId: string, organizationId: string): Promise<{ id: string; created: boolean }> {
   try {
     // Buscar o crear usuario del sistema
@@ -419,6 +426,7 @@ async function saveSession(sessionData: any, vehicleId: string, userId: string, 
     // Guardar mediciones según el tipo
     if (sessionData.tipo === 'gps' && sessionData.measurements) {
       await prisma.gpsMeasurement.createMany({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
         data: sessionData.measurements.map((m: any) => ({
           sessionId: session.id,
           timestamp: m.timestamp,
@@ -435,6 +443,7 @@ async function saveSession(sessionData: any, vehicleId: string, userId: string, 
 
     if (sessionData.tipo === 'rotativo' && sessionData.measurements) {
       await prisma.rotativoMeasurement.createMany({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
         data: sessionData.measurements.map((m: any) => ({
           sessionId: session.id,
           timestamp: m.timestamp,
@@ -454,14 +463,14 @@ async function saveSession(sessionData: any, vehicleId: string, userId: string, 
 }
 
 // Endpoint para subir archivo
-router.post('/upload', upload.single('file'), async (req, res) => {
+router.post('/upload', authenticate, requireOrg, upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
       return res.status(400).json({ error: 'No se proporcionó archivo' });
     }
 
-    const userId = (req as any).user?.id || 'system';
-    const organizationId = (req as any).user?.organizationId || 'default';
+    const userId = req.user?.id || 'system';
+    const organizationId = req.orgId;
 
     // Parsear información del archivo
     const fileInfo = parseFileName(req.file.originalname);
@@ -473,6 +482,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     const vehicleId = await getOrCreateVehicle(fileInfo.vehiculo, organizationId);
 
     // Parsear archivo según tipo
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
     let sessions: any[] = [];
     if (fileInfo.tipo === 'estabilidad') {
       sessions = parseStabilityFile(content);
@@ -483,6 +493,7 @@ router.post('/upload', upload.single('file'), async (req, res) => {
     }
 
     // Guardar sesiones en base de datos
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
     const savedSessions: any[] = [];
     for (const session of sessions) {
       session.tipo = fileInfo.tipo;
@@ -558,14 +569,14 @@ function validateRelatedFiles(files: Express.Multer.File[]) {
 }
 
 // Endpoint para subida múltiple de archivos
-router.post('/multiple', upload.array('files', 10), async (req, res) => {
+router.post('/multiple', authenticate, requireOrg, upload.array('files', 10), async (req, res) => {
   try {
     if (!req.files || req.files.length === 0) {
       return res.status(400).json({ error: 'No se proporcionaron archivos' });
     }
 
-    const userId = (req as any).user?.id || 'system';
-    const organizationId = (req as any).user?.organizationId || 'default';
+    const userId = req.user?.id || 'system';
+    const organizationId = req.orgId;
 
     logger.info(`📁 Procesando ${req.files.length} archivos:`);
     (req.files as Express.Multer.File[]).forEach((file: Express.Multer.File) => logger.info(`  - ${file.originalname}`));
@@ -573,7 +584,9 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
     // Validar archivos relacionados
     const vehicleGroups = validateRelatedFiles(req.files as Express.Multer.File[]);
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
     const results: any[] = [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
     const errors: any[] = [];
 
     // Procesar cada grupo de archivos por vehículo y fecha
@@ -582,7 +595,9 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
         const groupResult = {
           vehicleId,
           date,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
           files: {} as any,
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
           sessions: {} as any,
           totalSessions: 0,
           totalMeasurements: 0
@@ -595,6 +610,7 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
         for (const [type, file] of Object.entries(types)) {
           try {
             const content = fs.readFileSync(file.path, 'utf8');
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
             let sessions: any[] = [];
 
             switch (type) {
@@ -692,7 +708,7 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
 });
 
 // Endpoint de prueba
-router.get('/test', (req, res) => {
+router.get('/test', authenticate, requireOrg, (req, res) => {
   res.json({
     success: true,
     message: 'Endpoint de subida múltiple funcionando correctamente',
@@ -701,52 +717,27 @@ router.get('/test', (req, res) => {
   });
 });
 
-// Endpoint para obtener archivos subidos (simulado)
-router.get('/files', async (req, res) => {
-  try {
-    const organizationId = (req as any).user?.organizationId || 'default';
-
-    // Datos simulados para testing
-    const mockFiles = [
-      {
-        id: 1,
-        nombre: 'ESTABILIDAD_DOBACK024_20250930.txt',
-        tipo: 'estabilidad',
-        vehiculoId: 'DOBACK024',
-        fechaSubida: new Date().toISOString(),
-        vehicle_name: 'DOBACK024'
-      },
-      {
-        id: 2,
-        nombre: 'GPS_DOBACK024_20250930.txt',
-        tipo: 'gps',
-        vehiculoId: 'DOBACK024',
-        fechaSubida: new Date().toISOString(),
-        vehicle_name: 'DOBACK024'
-      }
-    ];
-
-    res.json({
-      success: true,
-      files: mockFiles
-    });
-  } catch (error) {
-    logger.error('Error obteniendo archivos:', error);
-    res.status(500).json({
-      error: 'Error obteniendo archivos',
-      details: (error as Error).message
-    });
-  }
+// Endpoint para obtener archivos subidos (placeholder — pendiente implementación real)
+router.get('/files', authenticate, requireOrg, async (_req, res) => {
+  res.json({ success: true, files: [] });
 });
 
 // Endpoint para análisis integral de archivos CMadrid
-router.get('/analyze-cmadrid', async (req, res) => {
+router.get('/analyze-cmadrid', authenticate, requireOrg, async (req, res) => {
   try {
+    const orgId = req.orgId;
     const cmadridPath = path.join(__dirname, '../../data/datosDoback/CMadrid');
 
     if (!fs.existsSync(cmadridPath)) {
       return res.status(404).json({ error: 'Directorio CMadrid no encontrado' });
     }
+
+    // Obtener vehículos de la organización para filtrar directorios
+    const orgVehicles = await prisma.vehicle.findMany({
+      where: { organizationId: orgId },
+      select: { identifier: true }
+    });
+    const orgVehicleIds = new Set(orgVehicles.map(v => v.identifier.toLowerCase()));
 
     const analysis = {
       summary: {
@@ -755,14 +746,19 @@ router.get('/analyze-cmadrid', async (req, res) => {
         totalSessions: 0,
         totalMeasurements: 0
       },
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
       vehicles: {} as any,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
       files: [] as any[],
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
       sessions: [] as any[]
     };
 
-    // Leer directorios de vehículos
+    // Leer directorios de vehículos, filtrados por la organización
     const vehicleDirs = fs.readdirSync(cmadridPath).filter(item =>
-      fs.statSync(path.join(cmadridPath, item)).isDirectory() && item.startsWith('doback')
+      fs.statSync(path.join(cmadridPath, item)).isDirectory() &&
+      item.startsWith('doback') &&
+      orgVehicleIds.has(item.toLowerCase())
     );
 
     analysis.summary.totalVehicles = vehicleDirs.length;
@@ -795,6 +791,7 @@ router.get('/analyze-cmadrid', async (req, res) => {
             const filePath = path.join(typePath, file);
             const content = fs.readFileSync(filePath, 'utf8');
 
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
             let sessions: any[] = [];
             if (type === 'estabilidad') {
               sessions = parseStabilityFile(content);
@@ -844,48 +841,16 @@ router.get('/analyze-cmadrid', async (req, res) => {
   }
 });
 
-/**
- * GET /api/upload/files
- * Listar archivos subidos
- */
-router.get('/files', async (req, res) => {
-  try {
-    const uploadsDir = path.join(__dirname, '../../uploads');
-
-    if (!fs.existsSync(uploadsDir)) {
-      return res.json({
-        success: true,
-        data: { files: [] }
-      });
-    }
-
-    const files = fs.readdirSync(uploadsDir).map(filename => ({
-      name: filename,
-      size: fs.statSync(path.join(uploadsDir, filename)).size,
-      uploadedAt: fs.statSync(path.join(uploadsDir, filename)).mtime
-    }));
-
-    res.json({
-      success: true,
-      data: { files }
-    });
-  } catch (error) {
-    logger.error('Error listando archivos:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error al listar archivos',
-      details: (error as Error).message
-    });
-  }
-});
 
 /**
  * GET /api/upload/recent-sessions
  * Obtener sesiones recientes
  */
-router.get('/recent-sessions', async (req, res) => {
+router.get('/recent-sessions', authenticate, requireOrg, async (req, res) => {
   try {
+    const orgId = req.orgId;
     const sessions = await prisma.session.findMany({
+      where: { organizationId: orgId },
       take: 20,
       orderBy: { createdAt: 'desc' },
       include: {
@@ -898,14 +863,13 @@ router.get('/recent-sessions', async (req, res) => {
       }
     });
 
-    await prisma.$disconnect();
-
     res.json({
       success: true,
       data: {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- legacy deprecated upload route, replaced by /upload-unified
         sessions: sessions.map((s: any) => ({
           id: s.id,
-          vehicleName: s.vehicle?.name || s.vehicle?.identifier || 'Desconocido',
+          vehicleName: s.Vehicle?.name || s.Vehicle?.identifier || 'Desconocido',
           startTime: s.startTime,
           endTime: s.endTime,
           createdAt: s.createdAt
@@ -918,460 +882,6 @@ router.get('/recent-sessions', async (req, res) => {
       success: false,
       error: 'Error al obtener sesiones',
       details: (error as Error).message
-    });
-  }
-});
-
-/**
- * POST /api/upload/process-all-cmadrid
- * Procesar automáticamente todos los archivos de CMadrid
- * ✅ ACTUALIZADO: Procesa en segundo plano y devuelve ID de reporte
- * ✅ Usa UnifiedFileProcessor para correlación correcta
- * ✅ Ahora correlaciona ESTABILIDAD + GPS + ROTATIVO del mismo día
- */
-router.post('/process-all-cmadrid', authenticate, async (req, res) => {
-  try {
-    logger.info('🚀 Iniciando procesamiento automático UNIFICADO de CMadrid...');
-
-    // ✅ NUEVO: Leer configuración del request (si viene del frontend)
-    const uploadConfig = req.body.config;
-    if (uploadConfig) {
-      logger.info('⚙️ Usando configuración personalizada del frontend', uploadConfig);
-    }
-
-    // UUIDs fijos del usuario/organización SYSTEM (creados en seed)
-    const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000001';
-    const SYSTEM_ORG_ID = '00000000-0000-0000-0000-000000000002';
-
-    const userId = (req as any).user?.id || SYSTEM_USER_ID;
-    const organizationId = (req as any).user?.organizationId || SYSTEM_ORG_ID;
-
-    if (!(req as any).user?.organizationId) {
-      logger.warn('⚠️ organizationId no presente en usuario autenticado, usando SYSTEM_ORG_ID por fallback', { SYSTEM_ORG_ID });
-    }
-
-    // ✅ NUEVO: Crear reporte inicial con estado PROCESSING
-    const { ProcessingReportService } = await import('../services/ProcessingReportService');
-
-    const reportId = await prisma.processingReport.create({
-      data: {
-        userId,
-        organizationId,
-        reportType: 'AUTOMATIC_CMADRID',
-        status: 'PROCESSING',
-        totalFiles: 0,
-        totalSessions: 0,
-        totalOmitted: 0,
-        startTime: new Date(),
-        reportData: { files: [], summary: { totalFiles: 0, totalSessionsCreated: 0, totalSessionsOmitted: 0, totalMeasurements: 0, totalEvents: 0, totalSegments: 0, totalGeofenceEvents: 0, totalRouteDistance: 0, totalSpeedViolations: 0, totalGpsPoints: 0, totalStabilityMeasurements: 0 } }
-      }
-    }).then(r => r.id);
-
-    logger.info(`📝 Reporte creado con ID: ${reportId}`);
-
-    // ✅ Devolver respuesta inmediata con el ID del reporte
-    res.json({
-      success: true,
-      data: {
-        reportId,
-        message: 'Procesamiento iniciado en segundo plano',
-        status: 'PROCESSING'
-      }
-    });
-
-    // ✅ PROCESAR EN SEGUNDO PLANO (sin bloquear la respuesta)
-    (async () => {
-      const startTime = Date.now();
-
-      try {
-        // ✅ Asegurar que Prisma esté conectado
-        try {
-          await prisma.$connect();
-          logger.info('✅ Prisma conectado correctamente');
-        } catch (err) {
-          logger.warn('⚠️ Prisma ya estaba conectado');
-        }
-
-        // ✅ RUTA CORRECTA: backend/data/datosDoback/CMadrid (carpeta oficial)
-        const cmadridPath = path.join(__dirname, '../../data/datosDoback/CMadrid');
-
-        if (!fs.existsSync(cmadridPath)) {
-          throw new Error('Directorio CMadrid no encontrado');
-        }
-
-        const vehicleResults: Map<string, any> = new Map();
-        let totalArchivosLeidos = 0;
-        let totalSesionesCreadas = 0;
-
-        // Leer directorios de vehículos
-        const vehicleDirs = fs.readdirSync(cmadridPath).filter(item =>
-          fs.statSync(path.join(cmadridPath, item)).isDirectory() && item.toLowerCase().startsWith('doback')
-        );
-
-        logger.info(`📁 Encontrados ${vehicleDirs.length} vehículos en CMadrid`);
-
-        for (const vehicleDir of vehicleDirs) {
-          try {
-            const vehiclePath = path.join(cmadridPath, vehicleDir);
-            const vehicleId = vehicleDir.toUpperCase();
-
-            logger.info(`🚗 Procesando vehículo: ${vehicleId}`);
-
-            // Agrupar archivos por fecha para este vehículo
-            const archivosPorFecha: Map<string, any> = new Map();
-
-            // Leer archivos de cada tipo (case-insensitive)
-            const typeVariants = {
-              estabilidad: ['estabilidad', 'ESTABILIDAD', 'Estabilidad'],
-              gps: ['gps', 'GPS', 'Gps'],
-              rotativo: ['rotativo', 'ROTATIVO', 'Rotativo']
-            };
-
-            for (const [type, variants] of Object.entries(typeVariants)) {
-              let typePath: string | null = null;
-
-              // Buscar cuál variante existe
-              for (const variant of variants) {
-                const testPath = path.join(vehiclePath, variant);
-                if (fs.existsSync(testPath)) {
-                  typePath = testPath;
-                  break;
-                }
-              }
-
-              if (typePath) {
-                const files = fs.readdirSync(typePath).filter(f => f.endsWith('.txt'));
-
-                for (const file of files) {
-                  // Extraer fecha del nombre del archivo
-                  const matchFecha = file.match(/_(\d{8})\.txt$/);
-                  if (!matchFecha) continue;
-
-                  const fechaStr = matchFecha[1]; // YYYYMMDD
-
-                  // ✅ CORRECCIÓN: Mantener formato YYYYMMDD (sin guiones)
-                  // UnifiedFileProcessorV2 espera este formato
-                  const fecha = fechaStr;
-
-                  if (!archivosPorFecha.has(fecha)) {
-                    archivosPorFecha.set(fecha, {
-                      fecha,
-                      archivos: {}
-                    });
-                  }
-
-                  const grupo = archivosPorFecha.get(fecha);
-                  const filePath = path.join(typePath, file);
-
-                  grupo.archivos[type] = {
-                    nombre: file,
-                    buffer: fs.readFileSync(filePath)
-                  };
-
-                  totalArchivosLeidos++;
-                }
-              }
-            }
-
-            logger.info(`📦 Encontrados ${archivosPorFecha.size} días con datos para ${vehicleId}`);
-
-            // Inicializar stats del vehículo
-            vehicleResults.set(vehicleId, {
-              vehicle: vehicleId,
-              savedSessions: 0,
-              skippedSessions: 0,
-              filesProcessed: 0,
-              sessionDetails: [], // ✅ Detalles por sesión (ÚNICO dato enviado)
-              errors: []
-            });
-
-            const vehicleStats = vehicleResults.get(vehicleId);
-
-            // Procesar cada día usando UnifiedFileProcessor
-            for (const [fecha, grupo] of archivosPorFecha.entries()) {
-              logger.info(`📅 Procesando fecha: ${fecha}`);
-
-              // ✅ DEBUG: Ver qué archivos están en el grupo
-              logger.info(`   🔍 DEBUG Grupo: EST=${!!grupo.archivos.estabilidad}, GPS=${!!grupo.archivos.gps}, ROT=${!!grupo.archivos.rotativo}`);
-              if (grupo.archivos.estabilidad) logger.info(`   → ESTABILIDAD: ${grupo.archivos.estabilidad.nombre}`);
-              if (grupo.archivos.gps) logger.info(`   → GPS: ${grupo.archivos.gps.nombre}`);
-              if (grupo.archivos.rotativo) logger.info(`   → ROTATIVO: ${grupo.archivos.rotativo.nombre}`);
-
-              try {
-                // Preparar archivos para UnifiedFileProcessor
-                const archivosArray: Array<{ nombre: string; buffer: Buffer }> = [];
-
-                if (grupo.archivos.estabilidad) {
-                  archivosArray.push({
-                    nombre: grupo.archivos.estabilidad.nombre,
-                    buffer: grupo.archivos.estabilidad.buffer
-                  });
-                }
-
-                if (grupo.archivos.gps) {
-                  archivosArray.push({
-                    nombre: grupo.archivos.gps.nombre,
-                    buffer: grupo.archivos.gps.buffer
-                  });
-                }
-
-                if (grupo.archivos.rotativo) {
-                  archivosArray.push({
-                    nombre: grupo.archivos.rotativo.nombre,
-                    buffer: grupo.archivos.rotativo.buffer
-                  });
-                }
-
-                // ✅ Procesar con UnifiedFileProcessorV2 (correlación correcta con reglas estructuradas)
-                const resultado = await unifiedFileProcessorV2.procesarArchivos(
-                  archivosArray,
-                  organizationId,
-                  userId,
-                  uploadConfig // ✅ NUEVO: Pasar configuración personalizada
-                );
-
-                // Contar sesiones
-                totalSesionesCreadas += resultado.sesionesCreadas;
-                vehicleStats.savedSessions += resultado.sesionesCreadas;
-                vehicleStats.filesProcessed += archivosArray.length;
-                vehicleStats.sessionDetails = vehicleStats.sessionDetails || [];
-
-                // ✅ Agregar detalles de sesiones con nombres de archivos (SIMPLIFICADO)
-                if (resultado.sessionDetails && resultado.sessionDetails.length > 0) {
-                  vehicleStats.sessionDetails.push(...resultado.sessionDetails);
-                }
-
-                // ✅ NO agregamos archivos individuales (demasiado pesado para JSON)
-                // Solo mantenemos sessionDetails que es lo que el frontend necesita
-
-                logger.info(`✅ ${fecha}: ${resultado.sesionesCreadas} sesiones creadas (correlacionadas)`);
-
-              } catch (error: any) {
-                logger.error(`❌ Error procesando fecha ${fecha}:`, error);
-                vehicleStats.errors.push(`Error en fecha ${fecha}: ${error.message}`);
-              }
-            }
-          } catch (vehicleError: any) {
-            logger.error(`❌ Error procesando vehículo ${vehicleDir}:`, vehicleError);
-            if (!vehicleResults.has(vehicleDir)) {
-              vehicleResults.set(vehicleDir, {
-                vehicleId: vehicleDir.toUpperCase(),
-                filesProcessed: 0,
-                sessionsCreated: 0,
-                errors: [`Error general del vehículo: ${vehicleError.message}`],
-                sessionDetails: []
-              });
-            }
-          }
-        }
-
-        const resultsArray = Array.from(vehicleResults.values());
-
-        // ✅ NUEVO: Recopilar todos los sessionIds para post-procesamiento
-        const allSessionIds: string[] = [];
-        for (const vehicleResult of resultsArray) {
-          if (vehicleResult.sessionDetails) {
-            for (const sessionDetail of vehicleResult.sessionDetails) {
-              if (sessionDetail.sessionId) {
-                allSessionIds.push(sessionDetail.sessionId);
-              }
-            }
-          }
-        }
-
-        // ✅ NUEVO: Ejecutar post-procesamiento automático (generar eventos y segmentos)
-        if (allSessionIds.length > 0) {
-          logger.info(`🔄 Iniciando post-procesamiento para ${allSessionIds.length} sesiones...`);
-
-          try {
-            const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
-            const postProcessResult = await UploadPostProcessor.process(allSessionIds);
-
-            logger.info('✅ Post-procesamiento completado', {
-              eventsGenerated: postProcessResult.eventsGenerated,
-              segmentsGenerated: postProcessResult.segmentsGenerated,
-              duration: postProcessResult.duration
-            });
-
-            // ✅ Agregar eventos a sessionDetails de cada vehículo
-            if (postProcessResult.sessionDetails) {
-              const eventsBySession = new Map(
-                postProcessResult.sessionDetails.map(s => [s.sessionId, s])
-              );
-
-              logger.info(`📋 Post-procesamiento completó con detalles de eventos`, {
-                totalSessions: postProcessResult.sessionDetails.length,
-                totalEvents: postProcessResult.eventsGenerated,
-                firstSessionExample: postProcessResult.sessionDetails[0]
-              });
-
-              for (const vehicleResult of resultsArray) {
-                if (vehicleResult.sessionDetails) {
-                  vehicleResult.sessionDetails = vehicleResult.sessionDetails.map((session: any) => {
-                    const eventData = eventsBySession.get(session.sessionId);
-                    return {
-                      ...session,
-                      eventsGenerated: eventData?.eventsGenerated || 0,
-                      segmentsGenerated: eventData?.segmentsGenerated || 0,
-                      events: eventData?.events || []
-                    };
-                  });
-                }
-              }
-
-              logger.info(`📊 Eventos agregados a sessionDetails`, {
-                vehiclesWithData: resultsArray.filter(v => v.sessionDetails?.some((s: any) => s.eventsGenerated > 0)).length
-              });
-            }
-          } catch (error: any) {
-            logger.error('❌ Error en post-procesamiento:', error);
-            // Continuar sin fallar
-          }
-        }
-
-        // Invalidar cache de KPIs
-        if (totalSesionesCreadas > 0) {
-          kpiCacheService.invalidate(organizationId);
-          logger.info('✅ Cache de KPIs invalidado');
-        }
-
-        const duration = Math.floor((Date.now() - startTime) / 1000);
-        logger.info(`✅ Procesamiento completado: ${totalArchivosLeidos} archivos, ${totalSesionesCreadas} sesiones creadas en ${duration}s`);
-
-        // ✅ Preparar datos del reporte final
-        const reportData = {
-          files: resultsArray.map((v: any) => ({
-            fileName: v.vehicle,
-            vehicleName: v.vehicle,
-            vehicleId: v.vehicle,
-            date: new Date().toISOString().split('T')[0],
-            sessionsCreated: v.savedSessions || 0,
-            sessionsOmitted: v.skippedSessions || 0,
-            sessionDetails: (v.sessionDetails || []).map((s: any) => ({
-              sessionNumber: s.sessionNumber || 0,
-              sessionId: s.sessionId,
-              startTime: s.startTime || '',
-              endTime: s.endTime || '',
-              measurements: s.measurements || 0,
-              status: s.status || 'saved',
-              reason: s.reason || '',
-              eventsGenerated: s.eventsGenerated || 0,
-              segmentsGenerated: s.segmentsGenerated || 0,
-              events: s.events || []
-            }))
-          })),
-          summary: {
-            totalFiles: totalArchivosLeidos,
-            totalSessionsCreated: totalSesionesCreadas,
-            totalSessionsOmitted: 0,
-            totalMeasurements: resultsArray.reduce((sum: number, v: any) => sum + (v.sessionDetails?.reduce((s: number, d: any) => s + (d.measurements || 0), 0) || 0), 0),
-            totalEvents: resultsArray.reduce((sum: number, v: any) => sum + (v.sessionDetails?.reduce((s: number, d: any) => s + (d.eventsGenerated || 0), 0) || 0), 0),
-            totalSegments: resultsArray.reduce((sum: number, v: any) => sum + (v.sessionDetails?.reduce((s: number, d: any) => s + (d.segmentsGenerated || 0), 0) || 0), 0),
-            totalGeofenceEvents: 0,
-            totalRouteDistance: 0,
-            totalSpeedViolations: 0,
-            totalGpsPoints: 0,
-            totalStabilityMeasurements: 0
-          }
-        };
-
-        // ✅ Actualizar reporte con datos completos
-        await prisma.processingReport.update({
-          where: { id: reportId },
-          data: {
-            status: 'COMPLETED',
-            totalFiles: totalArchivosLeidos,
-            totalSessions: totalSesionesCreadas,
-            totalOmitted: 0,
-            endTime: new Date(),
-            duration,
-            reportData: reportData as any
-          }
-        });
-
-        logger.info(`✅ Reporte ${reportId} actualizado con estado COMPLETED`);
-
-      } catch (error: any) {
-        logger.error('❌ Error en procesamiento en segundo plano:', error);
-
-        // Actualizar reporte con estado FAILED
-        try {
-          await prisma.processingReport.update({
-            where: { id: reportId },
-            data: {
-              status: 'FAILED',
-              errorMessage: error.message,
-              endTime: new Date(),
-              duration: Math.floor((Date.now() - startTime) / 1000)
-            }
-          });
-        } catch (updateError) {
-          logger.error('❌ Error actualizando reporte con estado FAILED:', updateError);
-        }
-      }
-    })(); // ✅ Ejecutar función async en segundo plano
-
-  } catch (error) {
-    logger.error('❌ Error iniciando procesamiento automático:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error iniciando procesamiento automático',
-      details: (error as Error).message
-    });
-  }
-});
-
-/**
- * 🔄 ENDPOINT: Regenerar eventos de todas las sesiones existentes
- * Útil después de actualizar la lógica de detección de eventos
- */
-router.post('/regenerate-all-events', async (req: Request, res: Response) => {
-  try {
-    logger.info('🔄 Iniciando regeneración completa de eventos...');
-
-    // 1. Eliminar todos los eventos existentes
-    const deleteResult = await prisma.$executeRaw`DELETE FROM stability_events`;
-    logger.info(`🗑️ Eventos eliminados: ${deleteResult}`);
-
-    // 2. Obtener todas las sesiones
-    const sessions = await prisma.session.findMany({
-      select: { id: true },
-      orderBy: { startTime: 'desc' }
-    });
-
-    logger.info(`📋 Regenerando eventos para ${sessions.length} sesiones...`);
-
-    // 3. Regenerar eventos con el post-processor
-    const { UploadPostProcessor } = await import('../services/upload/UploadPostProcessor');
-    const sessionIds = sessions.map(s => s.id);
-
-    const result = await UploadPostProcessor.process(sessionIds);
-
-    logger.info('✅ Regeneración completada', {
-      totalSessions: sessions.length,
-      eventsGenerated: result.eventsGenerated,
-      segmentsGenerated: result.segmentsGenerated,
-      duration: result.duration,
-      errors: result.errors.length
-    });
-
-    res.json({
-      success: true,
-      data: {
-        totalSessions: sessions.length,
-        eventsGenerated: result.eventsGenerated,
-        segmentsGenerated: result.segmentsGenerated,
-        duration: result.duration,
-        errors: result.errors
-      }
-    });
-
-  } catch (error: any) {
-    logger.error('❌ Error regenerando eventos:', error);
-    res.status(500).json({
-      success: false,
-      error: 'Error regenerando eventos',
-      details: error.message
     });
   }
 });
