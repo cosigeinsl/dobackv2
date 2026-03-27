@@ -98,7 +98,7 @@ router.patch('/:id/toggle', async (req: Request, res: Response) => {
         const orgId = req.orgId;
         const id = req.params.id;
         if (!orgId) return res.status(400).json({ success: false, error: 'Organization ID requerido' });
-        const existing = await alertsDatabaseService.getAlertRuleById(id, orgId);
+        const existing = await alertsDatabaseService.getAlertRuleById(id, orgId) as { enabled: boolean } | null;
         if (!existing) return res.status(404).json({ success: false, error: 'Regla no encontrada' });
         const rule = await alertsDatabaseService.updateAlertRule(id, orgId, { enabled: !existing.enabled });
         res.json({ success: true, data: rule });

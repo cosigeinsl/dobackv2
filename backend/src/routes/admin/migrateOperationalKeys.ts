@@ -9,30 +9,32 @@
 import { Request, Response, Router } from 'express';
 import { prisma } from '../../lib/prisma';
 import { authenticate } from '../../middleware/auth';
+import { requireOrg } from '../../middleware/requireOrg';
+import { requireRole } from '../../middleware/authorization';
+import { UserRole } from '../../types/domain';
 import { convertSegmentsToOperationalKeys } from '../../services/OperationalKeyCalculator';
 import { createLogger } from '../../utils/logger';
 
 const router = Router();
 const logger = createLogger('MigrateOperationalKeys');
 
-router.post('/migrate-operational-keys', authenticate, async (req: Request, res: Response) => {
+router.post('/migrate-operational-keys', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
     try {
-        // Solo permitir a usuarios ADMIN
-        if (req.user?.role !== 'ADMIN') {
-            return res.status(403).json({ error: 'Acceso denegado. Solo ADMIN puede ejecutar esta migración.' });
-        }
 
-        logger.info('🔑 Iniciando migración de OperationalKeys');
+        const orgId = req.orgId;
+        logger.info('🔑 Iniciando migración de OperationalKeys', { orgId });
 
         // 1. Obtener sesiones que tienen segmentos pero no tienen OperationalKeys
         const sessionsWithSegments = await prisma.$queryRaw<Array<{ sessionId: string; segmentCount: bigint }>>`
-            SELECT DISTINCT "sessionId", COUNT(*) as "segmentCount"
-            FROM operational_state_segments
-            WHERE "sessionId" NOT IN (
+            SELECT DISTINCT oss."sessionId", COUNT(*) as "segmentCount"
+            FROM operational_state_segments oss
+            JOIN sessions s ON s.id = oss."sessionId"
+            WHERE s."organizationId" = ${orgId}
+              AND oss."sessionId" NOT IN (
                 SELECT DISTINCT "sessionId" FROM operational_keys
-            )
-            GROUP BY "sessionId"
-            ORDER BY "sessionId"
+              )
+            GROUP BY oss."sessionId"
+            ORDER BY oss."sessionId"
         `;
 
         if (sessionsWithSegments.length === 0) {
@@ -64,11 +66,11 @@ router.post('/migrate-operational-keys', authenticate, async (req: Request, res:
 
                 logger.info(`✅ Sesión ${session.sessionId} procesada: ${keysCreated} claves creadas`);
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 sessionsFailed++;
-                const errorMsg = `Sesión ${session.sessionId}: ${error.message}`;
+                const errorMsg = `Sesión ${session.sessionId}: ${error instanceof Error ? error.message : 'Error desconocido'}`;
                 errors.push(errorMsg);
-                logger.error(`❌ Error procesando sesión ${session.sessionId}:`, error);
+                logger.error(`❌ Error procesando sesión ${session.sessionId}:`, error instanceof Error ? error : String(error));
             }
         }
 
@@ -87,12 +89,12 @@ router.post('/migrate-operational-keys', authenticate, async (req: Request, res:
 
         return res.json(result);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en migración:', error);
         return res.status(500).json({
             success: false,
             error: 'Error ejecutando migración',
-            details: error.message
+            details: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });

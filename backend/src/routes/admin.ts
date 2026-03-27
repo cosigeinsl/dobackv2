@@ -30,13 +30,13 @@ const adminOrManager = [requireOrg, requireRole([UserRole.ADMIN, UserRole.MANAGE
  * PUT /api/admin/maintenance-mode
  * Activa o desactiva el modo mantenimiento del sistema (solo ADMIN).
  */
-router.put('/maintenance-mode', authenticate, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
+router.put('/maintenance-mode', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (req: Request, res: Response) => {
     try {
         const enabled = req.body?.enabled === true;
         setMaintenanceMode(enabled);
         logger.info('Modo mantenimiento actualizado', { enabled, userId: req.user?.id });
         return res.json({ success: true, enabled });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error actualizando modo mantenimiento', error);
         return res.status(500).json({ success: false, error: 'Error al actualizar modo mantenimiento' });
     }
@@ -61,8 +61,8 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, async (req: Req
         const orgId = req.orgId;
 
         logger.warn(`🚨 BORRADO TOTAL DE DATOS iniciado`, {
-            userId: req.user.id,
-            userEmail: req.user.email,
+            userId: req.user?.id,
+            userEmail: req.user?.email,
             organizationId: orgId,
             timestamp: new Date().toISOString()
         });
@@ -166,15 +166,15 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, async (req: Req
             deleted: deletedCounts
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error ejecutando borrado total de datos:', {
-            error: error.message,
-            stack: error.stack
+            error: error instanceof Error ? error.message : error,
+            stack: error instanceof Error ? error.stack : undefined
         });
         res.status(500).json({
             success: false,
             error: 'Error al eliminar datos',
-            details: error.message
+            details: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });
@@ -220,8 +220,8 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, async (req:
         }
 
         logger.warn(`🚨 BORRADO DE DATOS DE VEHÍCULO iniciado`, {
-            userId: req.user.id,
-            userEmail: req.user.email,
+            userId: req.user?.id,
+            userEmail: req.user?.email,
             organizationId: orgId,
             vehicleId: vehicle.id,
             vehicleIdentifier: vehicleIdentifier,
@@ -352,15 +352,15 @@ router.post('/delete-vehicle-data', authenticate, ...adminOrManager, async (req:
             deleted: deletedCounts
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error ejecutando borrado de datos de vehículo:', {
-            error: error.message,
-            stack: error.stack
+            error: error instanceof Error ? error.message : error,
+            stack: error instanceof Error ? error.stack : undefined
         });
         res.status(500).json({
             success: false,
             error: 'Error al eliminar datos del vehículo',
-            details: error.message
+            details: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });

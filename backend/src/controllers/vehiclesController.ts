@@ -8,7 +8,6 @@ import { logger } from '../utils/logger';
 export async function getVehicles(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
-        const userRole = req.user?.role;
         const { parkId } = req.query;
 
         // Sin organizationId no devolver vehículos (evitar where vacío / filtraje omitido por Prisma)
