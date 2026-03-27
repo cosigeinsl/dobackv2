@@ -440,21 +440,21 @@ export class KPIsSummaryService {
             }).catch((e: unknown) => {
                 debugLogError(
                     'KPIsSummaryService.ts:179',
-                    e,
+                    e as Error,
                     { organizationId, sessionIdsCount: sessionIds.length },
                     'G'
                 );
-                logger.error('❌ Error calculando métricas de estabilidad:', e);
+                logger.error('❌ Error calculando métricas de estabilidad:', e as Error);
                 return stabilityFallback;
             }),
             kpiQualityService.computeQuality({ sessionIds }).catch((e: unknown) => {
                 debugLogError(
                     'KPIsSummaryService.ts:200',
-                    e,
+                    e as Error,
                     { sessionIdsCount: sessionIds.length },
                     'H'
                 );
-                logger.error('❌ Error calculando quality metrics:', e);
+                logger.error('❌ Error calculando quality metrics:', e as Error);
                 return qualityFallback;
             })
         ]);

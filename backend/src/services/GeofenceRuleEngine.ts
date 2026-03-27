@@ -1,4 +1,3 @@
-import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { GeofenceEvent, RealTimeGeofenceService } from './RealTimeGeofenceService';
@@ -25,14 +24,14 @@ export interface GeofenceCondition {
     field: string;
     value: unknown;
     secondaryValue?: unknown;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface GeofenceAction {
     type: 'NOTIFICATION' | 'ALERT' | 'LOG' | 'WEBHOOK' | 'EMAIL' | 'SMS' | 'CUSTOM';
     target: string;
     message: string;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
     delay?: number; // Delay en milisegundos
 }
 
@@ -43,7 +42,7 @@ export interface RuleEvaluationResult {
     conditionsMet: boolean;
     actionsExecuted: GeofenceAction[];
     evaluationTime: Date;
-    metadata?: Record<string, any>;
+    metadata?: Record<string, unknown>;
 }
 
 export interface VehicleRuleState {
@@ -67,7 +66,6 @@ export class GeofenceRuleEngine {
     }> = new Map();
 
     constructor(
-        prisma: PrismaClient,
         geofenceService: RealTimeGeofenceService,
         webSocketService: WebSocketGeofenceService
     ) {
@@ -292,8 +290,8 @@ export class GeofenceRuleEngine {
         const currentMinute = now.getMinutes();
 
         if (condition.operator === 'BETWEEN' && condition.secondaryValue) {
-            const [startHour, startMinute] = condition.value.split(':').map(Number);
-            const [endHour, endMinute] = condition.secondaryValue.split(':').map(Number);
+            const [startHour, startMinute] = (condition.value as string).split(':').map(Number);
+            const [endHour, endMinute] = (condition.secondaryValue as string).split(':').map(Number);
 
             const currentTime = currentHour * 60 + currentMinute;
             const startTime = startHour * 60 + startMinute;
@@ -339,7 +337,7 @@ export class GeofenceRuleEngine {
         const ruleState = vehicleState.ruleStates.get(condition.field);
         if (!ruleState) return true;
 
-        const timeWindow = condition.value * 1000; // Convertir a milisegundos
+        const timeWindow = (condition.value as number) * 1000; // Convertir a milisegundos
         const timeSinceLastTrigger = Date.now() - ruleState.lastTriggered.getTime();
 
         return timeSinceLastTrigger >= timeWindow;

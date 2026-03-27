@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { geofenceAlertService } from './GeofenceAlertService';
@@ -54,8 +55,8 @@ export class GeofenceService {
                     mode: data.mode,
                     enabled: data.enabled,
                     live: data.live,
-                    geometry: data.geometry,
-                    geometryCenter: data.geometryCenter,
+                    geometry: data.geometry as Prisma.InputJsonValue,
+                    geometryCenter: data.geometryCenter as Prisma.InputJsonValue,
                     geometryRadius: data.geometryRadius,
                     disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings,
                     ip: data.ip,
@@ -122,7 +123,8 @@ export class GeofenceService {
                 data: {
                     ...data,
                     updatedAt: new Date()
-                }
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on geofence update
+                } as any
             });
 
             logger.info(`[GeofenceService] Geocerca actualizada exitosamente: ${id}`);
@@ -166,8 +168,10 @@ export class GeofenceService {
                     return this.isPointInsideCircle(
                         latitude,
                         longitude,
-                        geofence.geometryCenter.coordinates[1],
-                        geofence.geometryCenter.coordinates[0],
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
+                    (geofence.geometryCenter as any).coordinates[1],
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
+                        (geofence.geometryCenter as any).coordinates[0],
                         geofence.geometryRadius || 0
                     );
 
@@ -175,14 +179,16 @@ export class GeofenceService {
                     return this.isPointInsidePolygon(
                         latitude,
                         longitude,
-                        geofence.geometry.coordinates[0]
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
+                        (geofence.geometry as any).coordinates[0]
                     );
 
                 case 'RECTANGLE':
                     return this.isPointInsideRectangle(
                         latitude,
                         longitude,
-                        geofence.geometry
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
+                        geofence.geometry as any
                     );
 
                 default:
@@ -267,7 +273,7 @@ export class GeofenceService {
                     longitude: data.longitude,
                     speed: data.speed,
                     heading: data.heading,
-                    data: data.data ?? undefined,
+                    data: (data.data ?? undefined) as Prisma.InputJsonValue | undefined,
                     updatedAt: new Date()
                 }
             });
@@ -457,8 +463,8 @@ export class GeofenceService {
                 name: radarData.description,
                 description: radarData.description,
                 tag: radarData.tag,
-                type: radarData.type.toUpperCase(),
-                mode: radarData.mode.toUpperCase(),
+                type: radarData.type.toUpperCase() as "POLYGON" | "CIRCLE" | "RECTANGLE",
+                mode: radarData.mode.toUpperCase() as "CAR" | "FOOT" | "BIKE" | "ALL",
                 enabled: radarData.enabled,
                 live: radarData.live,
                 geometry: radarData.geometry,

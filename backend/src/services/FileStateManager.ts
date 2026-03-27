@@ -1,6 +1,7 @@
 
 import crypto from 'crypto';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 import fs from 'fs/promises';
 import { logger } from '../utils/logger';
 
@@ -207,7 +208,7 @@ export class FileStateManager {
                     processingStatus: 'COMPLETED',
                     dataPointsCount: dataPointsCount,
                     lastProcessedAt: new Date(),
-                    metadata: metadata,
+                    metadata: metadata as Prisma.InputJsonValue,
                     updatedAt: new Date()
                 }
             });

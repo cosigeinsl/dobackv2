@@ -363,7 +363,8 @@ export class IndependentDataProcessor {
             }));
 
             await prisma.canMeasurement.createMany({
-                data: batch,
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch from parsed data
+                data: batch as any,
                 skipDuplicates: true
             });
         }
