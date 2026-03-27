@@ -63,13 +63,13 @@ export const handleUncaughtError = (error: Error) => {
 };
 
 // Función para manejar rechazos de promesas no capturados
-export const handleUnhandledRejection = (reason: any) => {
+export const handleUnhandledRejection = (reason: unknown) => {
     logger.error('Promesa rechazada no manejada:', reason);
     process.exit(1);
 };
 
 // Función para manejar errores en Express
-export const errorHandler = (error: Error, req: any, res: any, next: any) => {
+export const errorHandler = (error: Error, req: import('express').Request, res: import('express').Response, next: import('express').NextFunction) => {
     if (error instanceof AppError) {
         logger.warn('Error operacional:', {
             statusCode: error.statusCode,
@@ -96,10 +96,10 @@ export const errorHandler = (error: Error, req: any, res: any, next: any) => {
 };
 
 // Función para validar y transformar errores de Prisma
-export const handlePrismaError = (error: any): AppError => {
+export const handlePrismaError = (error: unknown): AppError => {
     logger.error('Error de Prisma:', error);
-
-    switch (error.code) {
+    const prismaError = error as { code?: string };
+    switch (prismaError.code) {
         case 'P2002':
             return new ConflictError('Ya existe un registro con ese valor único');
         case 'P2025':
@@ -114,14 +114,14 @@ export const handlePrismaError = (error: any): AppError => {
 };
 
 // Función para validar y transformar errores de JWT
-export const handleJWTError = (error: any): AppError => {
+export const handleJWTError = (error: unknown): AppError => {
     logger.error('Error de JWT:', error);
-
-    if (error.name === 'JsonWebTokenError') {
+    const jwtError = error as { name?: string };
+    if (jwtError.name === 'JsonWebTokenError') {
         return new AuthenticationError('Token inválido');
     }
 
-    if (error.name === 'TokenExpiredError') {
+    if (jwtError.name === 'TokenExpiredError') {
         return new AuthenticationError('Token expirado');
     }
 
@@ -129,11 +129,11 @@ export const handleJWTError = (error: any): AppError => {
 };
 
 // Función para validar y transformar errores de validación
-export const handleValidationError = (error: any): AppError => {
+export const handleValidationError = (error: unknown): AppError => {
     logger.error('Error de validación:', error);
-
-    if (error.name === 'ValidationError') {
-        const messages = Object.values(error.errors).map((err: any) => err.message);
+    const validationError = error as { name?: string; errors?: Record<string, { message: string }> };
+    if (validationError.name === 'ValidationError') {
+        const messages = Object.values(validationError.errors ?? {}).map((err) => err.message);
         return new ValidationError(messages.join(', '));
     }
 
@@ -141,31 +141,31 @@ export const handleValidationError = (error: any): AppError => {
 };
 
 // Función para validar y transformar errores de bcrypt
-export const handleBcryptError = (error: any): AppError => {
+export const handleBcryptError = (error: unknown): AppError => {
     logger.error('Error de bcrypt:', error);
     return new AppError('Error al procesar la contraseña', 500, false);
 };
 
 // Función para validar y transformar errores de WebSocket
-export const handleWebSocketError = (error: any): AppError => {
+export const handleWebSocketError = (error: unknown): AppError => {
     logger.error('Error de WebSocket:', error);
     return new AppError('Error en la conexión WebSocket', 500, false);
 };
 
 // Función para validar y transformar errores de telemetría
-export const handleTelemetryError = (error: any): AppError => {
+export const handleTelemetryError = (error: unknown): AppError => {
     logger.error('Error de telemetría:', error);
     return new AppError('Error al procesar datos de telemetría', 500, false);
 };
 
 // Función para validar y transformar errores de alertas
-export const handleAlertError = (error: any): AppError => {
+export const handleAlertError = (error: unknown): AppError => {
     logger.error('Error de alertas:', error);
     return new AppError('Error al procesar alertas', 500, false);
 };
 
 // Función para validar y transformar errores de mantenimiento
-export const handleMaintenanceError = (error: any): AppError => {
+export const handleMaintenanceError = (error: unknown): AppError => {
     logger.error('Error de mantenimiento:', error);
     return new AppError('Error al procesar mantenimiento', 500, false);
 };

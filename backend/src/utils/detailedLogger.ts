@@ -74,7 +74,7 @@ const consoleFormat = winston.format.combine(
         // Añadir datos adicionales si existen
         const extraKeys = Object.keys(rest).filter(k => !['level', 'message', 'timestamp', 'stack'].includes(k));
         if (extraKeys.length > 0) {
-            const extra: any = {};
+            const extra: Record<string, unknown> = {};
             extraKeys.forEach(k => extra[k] = rest[k]);
             output += `\n    ${JSON.stringify(extra, null, 2)}`;
         }
@@ -128,7 +128,7 @@ export interface LogContext {
     userId?: string;
     organizationId?: string;
     requestId?: string;
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 // Clase wrapper para facilitar el uso
@@ -140,24 +140,24 @@ export class DetailedLogger {
     }
 
     // Métodos con contexto
-    critical(message: string, meta?: any) {
-        detailedLogger.log('critical', message, { ...this.context, ...meta });
+    critical(message: string, meta?: unknown) {
+        detailedLogger.log('critical', message, { ...this.context, ...(meta as object | undefined) });
     }
 
-    error(message: string, meta?: any) {
-        detailedLogger.error(message, { ...this.context, ...meta });
+    error(message: string, meta?: unknown) {
+        detailedLogger.error(message, { ...this.context, ...(meta as object | undefined) });
     }
 
-    warn(message: string, meta?: any) {
-        detailedLogger.warn(message, { ...this.context, ...meta });
+    warn(message: string, meta?: unknown) {
+        detailedLogger.warn(message, { ...this.context, ...(meta as object | undefined) });
     }
 
-    info(message: string, meta?: any) {
-        detailedLogger.info(message, { ...this.context, ...meta });
+    info(message: string, meta?: unknown) {
+        detailedLogger.info(message, { ...this.context, ...(meta as object | undefined) });
     }
 
-    debug(message: string, meta?: any) {
-        detailedLogger.debug(message, { ...this.context, ...meta });
+    debug(message: string, meta?: unknown) {
+        detailedLogger.debug(message, { ...this.context, ...(meta as object | undefined) });
     }
 
     // Crear un logger hijo con contexto adicional
