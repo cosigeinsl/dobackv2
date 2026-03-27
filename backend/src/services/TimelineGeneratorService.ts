@@ -248,6 +248,7 @@ async function calcularClavesOperativasFromSessions(
             id: p.id,
             name: p.name,
             tag: p.tag || null,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geometry loaded lazily from DB, initialized to null
             geometry: null as any,
             geometryCenter: { lat: p.centerLat, lon: p.centerLon },
             geometryRadius: p.radiusMeters
@@ -256,6 +257,7 @@ async function calcularClavesOperativasFromSessions(
             id: t.id,
             name: t.name,
             tag: t.tag || null,
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geometry loaded lazily from DB, initialized to null
             geometry: null as any,
             geometryCenter: { lat: t.centerLat, lon: t.centerLon },
             geometryRadius: t.radiusMeters
@@ -308,6 +310,7 @@ async function calcularClavesOperativasFromSessions(
     const segments = await processGPSRotativoArrays(
         gpsPoints,
         rotativoPoints,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geofencesRaw shape doesn't match processGPSRotativoArrays GeofenceZone[] exactly
         geofencesRaw as any,
         'timeline-session',
         organizationId
@@ -676,13 +679,17 @@ export async function generateTimelineFromSessions(
         if (gf.geometry_postgis_json) {
             try {
                 const geoJson = gf.geometry_postgis_json;
-                if (geoJson.type === 'Polygon' && geoJson.coordinates) {
-                    polygonCoordinates = geoJson.coordinates.map((ring: number[][]) => 
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geoJson is JsonValue from Prisma, GeoJSON shape at runtime
+                if ((geoJson as any).type === 'Polygon' && (geoJson as any).coordinates) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON coordinates from Prisma JsonValue
+                    polygonCoordinates = (geoJson as any).coordinates.map((ring: number[][]) =>
                         ring.map(([lon, lat]) => [lat, lon] as [number, number])
                     );
-                } else if (geoJson.type === 'MultiPolygon' && geoJson.coordinates) {
-                    polygonCoordinates = geoJson.coordinates.flatMap((poly: number[][][]) =>
-                        poly.map((ring: number[][]) => 
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON MultiPolygon from Prisma JsonValue
+                } else if ((geoJson as any).type === 'MultiPolygon' && (geoJson as any).coordinates) {
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON coordinates from Prisma JsonValue
+                    polygonCoordinates = (geoJson as any).coordinates.flatMap((poly: number[][][]) =>
+                        poly.map((ring: number[][]) =>
                             ring.map(([lon, lat]) => [lat, lon] as [number, number])
                         )
                     );
@@ -1131,6 +1138,7 @@ export async function generateTimelineFromSessions(
         // Buscar punto en timeline para añadir stability
         if (anchorIdx !== undefined && anchorIdx < timelinePoints.length) {
             const point = timelinePoints[anchorIdx];
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stability_events.details is JsonValue from Prisma, shape varies by event type
             const details = e.details as any;
             timelinePoints[anchorIdx] = {
                 ...point,

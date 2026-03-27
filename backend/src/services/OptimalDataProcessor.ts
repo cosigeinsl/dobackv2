@@ -126,11 +126,20 @@ export class OptimalDataProcessor extends EventEmitter {
             const sessionKey = `${file.vehicleId}_${file.date}_${file.sequence}`;
 
             if (!sessions.has(sessionKey)) {
+                // Resolve organizationId from vehicle record (multi-tenant safe)
+                const vehicleRecord = await prisma.vehicle.findFirst({
+                    where: { id: file.vehicleId },
+                    select: { organizationId: true }
+                });
+                if (!vehicleRecord) {
+                    logger.warn(`[OptimalDataProcessor] Vehículo '${file.vehicleId}' no encontrado en BD, saltando`);
+                    continue;
+                }
                 sessions.set(sessionKey, {
                     vehicleId: file.vehicleId,
                     date: file.date,
                     sequence: file.sequence,
-                    organizationId: 'CMadrid',
+                    organizationId: vehicleRecord.organizationId,
                     files: {
                         GPS: [],
                         CAN: [],
@@ -648,7 +657,8 @@ export class OptimalDataProcessor extends EventEmitter {
                         fix: point.fix?.toString() || null,
                         heading: point.heading || null,
                         accuracy: point.accuracy || null
-                    })),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on createMany
+                    })) as any,
                     skipDuplicates: true
                 });
             }
@@ -667,7 +677,8 @@ export class OptimalDataProcessor extends EventEmitter {
                         gz: Number(point.gz),
                         si: point.si ? Number(point.si) : 0,
                         accmag: point.accmag ? Number(point.accmag) : 0
-                    })),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on createMany
+                    })) as any,
                     skipDuplicates: true
                 });
             }
@@ -681,7 +692,8 @@ export class OptimalDataProcessor extends EventEmitter {
                         engineRpm: point.engineRpm,
                         vehicleSpeed: point.vehicleSpeed,
                         fuelSystemStatus: point.fuelSystemStatus
-                    })),
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union on createMany
+                    })) as any,
                     skipDuplicates: true
                 });
             }

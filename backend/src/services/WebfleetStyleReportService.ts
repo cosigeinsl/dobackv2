@@ -198,7 +198,7 @@ export class WebfleetStyleReportService {
 
             // Procesar datos por vehículo
             const vehiclesData: VehicleSummary[] = [];
-            const groupedByVehicle = this.groupSessionsByVehicle(sessions);
+            const groupedByVehicle = this.groupSessionsByVehicle(sessions as unknown as Array<{ vehicleId: string; vehicle: Vehicle } & Record<string, unknown>>);
 
             for (const [vehicleId, vehicleSessions] of groupedByVehicle.entries()) {
                 logger.info(
@@ -209,7 +209,7 @@ export class WebfleetStyleReportService {
 
                 for (const session of vehicleSessions) {
                     try {
-                        const sessionData = await this.processRealSessionData(session, config);
+                        const sessionData = await this.processRealSessionData(session as unknown as { id: string; vehicleId: string; vehicle: Vehicle; startTime: Date; endTime: Date | null; sessionNumber: number }, config);
                         processedSessions.push(sessionData);
                     } catch (error) {
                         logger.warn(`Error procesando sesión ${session.id}:`, error);
@@ -582,9 +582,6 @@ export class WebfleetStyleReportService {
         return geoHaversineDistance(lat1, lon1, lat2, lon2);
     }
 
-    private toRadians(degrees: number): number {
-        return degrees * (Math.PI / 180);
-    }
 
     /**
      * Geocodificación inversa usando OpenStreetMap Nominatim

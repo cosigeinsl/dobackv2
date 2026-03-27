@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 
@@ -415,7 +416,7 @@ export class ProcessingTrackingService {
                 errorCode: event.errorCode,
                 metadata: event.metadata,
                 timestamp: event.timestamp
-            }));
+            })) as unknown as ProcessingEvent[];
 
         } catch (error) {
             logger.error('Error obteniendo eventos recientes', { error, organizationId });
@@ -528,7 +529,7 @@ export class ProcessingTrackingService {
                 processingTime: event.processingTime,
                 errorMessage: event.errorMessage,
                 errorCode: event.errorCode,
-                metadata: event.metadata
+                metadata: event.metadata as Prisma.InputJsonValue
             },
             create: {
                 id: event.id,
@@ -540,7 +541,7 @@ export class ProcessingTrackingService {
                 processingTime: event.processingTime,
                 errorMessage: event.errorMessage,
                 errorCode: event.errorCode,
-                metadata: event.metadata,
+                metadata: event.metadata as Prisma.InputJsonValue,
                 timestamp: event.timestamp,
                 Vehicle: { connect: { id: event.vehicleId } },
                 Organization: { connect: { id: event.organizationId } },
@@ -581,7 +582,7 @@ export class ProcessingTrackingService {
                     processingStatus: status,
                     lastProcessedAt: new Date(),
                     processingErrors: metadata?.processingErrors,
-                    metadata: metadata
+                    metadata: metadata as Prisma.InputJsonValue
                 }
             });
         } catch (error) {

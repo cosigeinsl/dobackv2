@@ -15,8 +15,6 @@ import { chartMapCache } from '../utils/cache/chartMapCache';
 // ✅ CORRECCIÓN P2: Importar branding y estilos
 import { haversineDistance as geoHaversineDistance } from '../utils/geo';
 import { PDF_BRANDING, applyCoverBranding, applyFooter, applyPageHeader, applyTableStyle, applyVehicleFichaHeader, drawSectionBlockStart, drawSectionContentBox, drawTableRowWithBorders } from '../utils/pdfBranding';
-// eslint-disable-next-line @typescript-eslint/ban-ts-comment
-// @ts-ignore falta tipos
 import fetch from 'node-fetch';
 import { generateEventComment } from './ReportCommentService';
 
@@ -465,12 +463,16 @@ export class PDFExportService {
             }
 
             // ✅ NUEVO: Sección de claves operacionales
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig doesn't include kpis field yet, extended at runtime
             if ((config as any).kpis?.operationalKeys && (config as any).kpis.operationalKeys.total > 0) {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
                 this.buildOperationalKeys(doc, (config as any).kpis.operationalKeys);
             }
 
             // ✅ NUEVO: Sección de calidad de datos
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
             if ((config as any).kpis?.quality) {
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
                 this.buildDataQuality(doc, (config as any).kpis.quality);
             }
 
@@ -1153,8 +1155,8 @@ export class PDFExportService {
             }
 
             // Obtener eventos para gráfica temporal
-            const startDate = config.filters?.dateRange?.start ? new Date(config.filters.dateRange.start) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
-            const endDate = config.filters?.dateRange?.end ? new Date(config.filters.dateRange.end) : new Date();
+            const startDate = (config.filters?.dateRange as { start?: string } | undefined)?.start ? new Date((config.filters!.dateRange as { start: string }).start) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const endDate = (config.filters?.dateRange as { end?: string } | undefined)?.end ? new Date((config.filters!.dateRange as { end: string }).end) : new Date();
 
             const sessions = await prisma.session.findMany({
                 where: {
@@ -1469,7 +1471,7 @@ export class PDFExportService {
                 severity === 'moderada' ? 'Moderada' :
                     severity === 'leve' ? 'Leve' : severity || 'N/A';
             doc.text(severityLabel, 250, doc.y);
-            doc.text(event.location || 'N/A', 350, doc.y);
+            doc.text((event.location as string) || 'N/A', 350, doc.y);
             doc.moveDown();
         });
 
@@ -1499,7 +1501,8 @@ export class PDFExportService {
         for (const event of stabilityEvents) {
             if (doc.y > 720) doc.addPage();
 
-            const details = typeof event.details === 'object' ? event.details : {};
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stability_events.details is JsonValue, shape varies by event type
+            const details = (typeof event.details === 'object' ? event.details : {}) as any;
             const siMin = Number(details.siMin ?? details.si ?? 0.5);
             const roll = Number(details.roll ?? 0);
             const ay = Number(details.ay ?? details.lateralAccel ?? 0);
@@ -1886,8 +1889,8 @@ export class PDFExportService {
             const vehicleIds = filters.vehicleIds || filters.vehicles;
 
             // Si no hay fechas, usar últimos 30 días
-            const endDate = dateTo ? new Date(dateTo) : new Date();
-            const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const endDate = dateTo ? new Date(dateTo as string) : new Date();
+            const startDate = dateFrom ? new Date(dateFrom as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
             const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
@@ -2040,8 +2043,8 @@ export class PDFExportService {
             const vehicleIds = filters.vehicleIds || filters.vehicles;
 
             // Si no hay fechas, usar últimos 30 días
-            const endDate = dateTo ? new Date(dateTo) : new Date();
-            const startDate = dateFrom ? new Date(dateFrom) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+            const endDate = dateTo ? new Date(dateTo as string) : new Date();
+            const startDate = dateFrom ? new Date(dateFrom as string) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
 
             // Obtener sesiones en el rango
             const sessionsWhere: Parameters<typeof prisma.session.findMany>[0]['where'] = {
@@ -2094,8 +2097,8 @@ export class PDFExportService {
 
                 // Determinar severidad desde SI si está disponible, sino desde severity
                 if (si !== null && si !== undefined) {
-                    if (si < 0.20) grave++;
-                    else if (si < 0.35) moderada++;
+                    if ((si as number) < 0.20) grave++;
+                    else if ((si as number) < 0.35) moderada++;
                     else leve++;
                 } else {
                     if (severity === 'GRAVE' || severity === 'CRITICAL' || severity === 'HIGH') {

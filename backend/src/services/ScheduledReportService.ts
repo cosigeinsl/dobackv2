@@ -7,11 +7,10 @@
  * - Generación y envío por email
  */
 
-import { PrismaClient, ScheduledReport } from '@prisma/client';
+import { Prisma, ScheduledReport } from '@prisma/client';
 import * as cron from 'node-cron';
 import { logger } from '../utils/logger';
-
-const prisma = new PrismaClient();
+import { prisma } from '../lib/prisma';
 
 export class ScheduledReportService {
     private static cronJobs: Map<string, cron.ScheduledTask> = new Map();
@@ -300,7 +299,7 @@ export class ScheduledReportService {
                     dayOfMonth: data.dayOfMonth,
                     timeOfDay: data.timeOfDay,
                     timezone: 'Europe/Madrid',
-                    filters: data.filters,
+                    filters: data.filters as Prisma.InputJsonValue,
                     reportType: data.reportType as import('@prisma/client').ReportType,
                     format: data.format as import('@prisma/client').ReportFormat,
                     recipients: data.recipients,

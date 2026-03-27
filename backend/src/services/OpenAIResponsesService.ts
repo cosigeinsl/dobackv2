@@ -516,7 +516,7 @@ Identifica patrones ocultos y proporciona insights accionables.`,
     async generatePredictions(historicalData: unknown[], vehicle: unknown): Promise<unknown> {
         const prompt = `Genera predicciones basadas en datos históricos:
 
-Vehículo: ${vehicle.name} (${vehicle.licensePlate})
+Vehículo: ${(vehicle as { name: string; licensePlate: string }).name} (${(vehicle as { name: string; licensePlate: string }).licensePlate})
 Datos históricos: ${historicalData.length} sesiones
 
 Últimas sesiones:
@@ -577,7 +577,8 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
      * Construye prompt para análisis de estabilidad
      */
     private buildStabilityPrompt(data: unknown, context: string): string {
-        const stats = data.statistics;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
+        const stats = (data as any).statistics;
         
         return `Analiza estos datos de estabilidad vehicular:
 
@@ -614,7 +615,8 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
      * Construye prompt para análisis de telemetría
      */
     private buildTelemetryPrompt(data: unknown, context: string): string {
-        const stats = data.statistics;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
+        const stats = (data as any).statistics;
         
         return `Analiza estos datos de telemetría vehicular:
 

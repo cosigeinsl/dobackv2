@@ -229,7 +229,7 @@ export class ValidationService {
         }
 
         // Validar rol
-        if (!Object.values(UserRole).includes(data.role)) {
+        if (!Object.values(UserRole).includes(data.role as UserRole)) {
             errors.push({
                 field: 'role',
                 message: 'Invalid user role',
@@ -238,7 +238,7 @@ export class ValidationService {
         }
 
         // Validar organizationId
-        if (!Number.isInteger(data.organizationId) || data.organizationId <= 0) {
+        if (!Number.isInteger(data.organizationId) || (data.organizationId as number) <= 0) {
             errors.push({
                 field: 'organizationId',
                 message: 'Organization ID must be a positive integer',
@@ -283,7 +283,7 @@ export class ValidationService {
         }
 
         // Validar organizationId
-        if (!Number.isInteger(data.organizationId) || data.organizationId <= 0) {
+        if (!Number.isInteger(data.organizationId) || (data.organizationId as number) <= 0) {
             errors.push({
                 field: 'organizationId',
                 message: 'Organization ID must be a positive integer',
@@ -292,7 +292,7 @@ export class ValidationService {
         }
 
         // Validar estado
-        if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(data.status)) {
+        if (!['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(data.status as string)) {
             errors.push({
                 field: 'status',
                 message: 'Invalid vehicle status',
