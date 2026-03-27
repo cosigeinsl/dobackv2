@@ -20,6 +20,15 @@ interface FileInfo {
     size: number;
 }
 
+// SECURITY: extensiones permitidas para archivos de telemetría training
+const ALLOWED_EXTENSIONS = new Set(['.csv', '.txt', '.bin', '.dat', '.log', '.gz']);
+
+function validateFileExtension(filename: string): boolean {
+    const ext = filename.toLowerCase().lastIndexOf('.');
+    if (ext === -1) return false;
+    return ALLOWED_EXTENSIONS.has(filename.toLowerCase().substring(ext));
+}
+
 export async function uploadFiles(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
@@ -30,6 +39,23 @@ export async function uploadFiles(req: Request, res: Response) {
         const files = req.files as Record<string, FileInfo[]>;
         if (!files || Object.keys(files).length === 0) {
             return res.status(400).json({ success: false, error: 'No se encontraron archivos para subir' });
+        }
+
+        // SECURITY: validar extensiones antes de procesar para evitar subida de ejecutables u otros archivos no permitidos
+        const invalidFiles: string[] = [];
+        for (const fileList of Object.values(files)) {
+            for (const file of fileList) {
+                if (!validateFileExtension(file.originalname)) {
+                    invalidFiles.push(file.originalname);
+                }
+            }
+        }
+        if (invalidFiles.length > 0) {
+            logger.warn('Training upload: archivos con extensión no permitida rechazados', { orgId, invalidFiles });
+            return res.status(400).json({
+                success: false,
+                error: `Extensión de archivo no permitida: ${invalidFiles.join(', ')}. Se aceptan: ${[...ALLOWED_EXTENSIONS].join(', ')}`,
+            });
         }
 
         const adminUser = await prisma.user.findFirst({
@@ -139,6 +165,7 @@ export async function uploadFiles(req: Request, res: Response) {
             }
         }
 
+        let speedViolationWarning: string | undefined;
         if (resultado.sessionIds && resultado.sessionIds.length > 0) {
             try {
                 await UploadPostProcessor.process(resultado.sessionIds);
@@ -147,6 +174,7 @@ export async function uploadFiles(req: Request, res: Response) {
                     await processSessionsWithAdvancedViolations(resultado.sessionIds);
                 } catch (postErr2: unknown) {
                     logger.warn('Training upload: SpeedViolationPostProcessor falló', { error: (postErr2 as Error)?.message });
+                    speedViolationWarning = 'Las métricas de velocidad no pudieron calcularse. Usa "Reprocesar" en la sesión para reintentarlo.';
                 }
             } catch (postErr: unknown) {
                 logger.warn('Training upload: PostProcessor falló (sesiones creadas)', { error: (postErr as Error)?.message });
@@ -195,6 +223,7 @@ export async function uploadFiles(req: Request, res: Response) {
         return res.json({
             success: true,
             message,
+            ...(speedViolationWarning ? { speedViolationWarning } : {}),
             summary: {
                 totalSessionsCreated: resultado.sesionesCreadas,
                 totalFilesProcessed: resultado.filesProcessed,

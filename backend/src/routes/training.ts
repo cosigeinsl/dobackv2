@@ -30,6 +30,7 @@ router.get('/me', trainingAuth, authController.me);
 
 // Student (ALUMNO)
 router.get('/student/routes', trainingAuth, requireTrainingRole('ALUMNO'), studentController.getRoutes);
+router.get('/student/sessions', trainingAuth, requireTrainingRole('ALUMNO'), studentController.getSessionHistory);
 router.post('/student/sessions/start', trainingAuth, requireTrainingRole('ALUMNO'), studentController.startSession);
 router.post('/student/sessions/:id/finish', trainingAuth, requireTrainingRole('ALUMNO'), studentController.finishSession);
 

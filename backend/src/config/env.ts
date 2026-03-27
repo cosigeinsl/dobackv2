@@ -513,8 +513,19 @@ if (env.NODE_ENV === 'production' && env.TRAINING_DEV_LOGIN) {
     );
 }
 
+// SECURITY: En producción, TRAINING_JWT_SECRET debe ser distinto de JWT_SECRET para
+// evitar que tokens del sistema principal puedan ser usados como tokens de training.
+if (env.NODE_ENV === 'production' && !env.TRAINING_JWT_SECRET) {
+    logger.error(
+        'Producción: TRAINING_JWT_SECRET no está configurado. ' +
+        'El módulo training usará JWT_SECRET como fallback, lo que permite reutilización de tokens entre sistemas. ' +
+        'Definir TRAINING_JWT_SECRET con un valor aleatorio distinto de JWT_SECRET.'
+    );
+    process.exit(1);
+}
+
 const trainingConfig = {
-    /** Secret para tokens JWT de training. Si no se define, usa JWT_SECRET (fallback). */
+    /** Secret para tokens JWT de training. Obligatorio en producción (distinto de JWT_SECRET). */
     jwtSecret: env.TRAINING_JWT_SECRET ?? env.JWT_SECRET,
     devLoginEnabled: env.TRAINING_DEV_LOGIN,
     timeToleranceMinutes: env.TRAINING_TIME_TOLERANCE_MINUTES,
@@ -527,7 +538,7 @@ const trainingConfig = {
 
 const trainingAdminPin = env.TRAINING_ADMIN_PIN;
 if (trainingAdminPin && !trainingAdminPin.startsWith('$2b$')) {
-    logger.warn('[TRAINING] TRAINING_ADMIN_PIN está en plaintext. Hashear con: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(console.log)"');
+    logger.warn('[TRAINING] TRAINING_ADMIN_PIN está en plaintext. Hashear con: node -e "require(\'bcryptjs\').hash(\'tu-pin\',10).then(h => process.stdout.write(h+\'\\n\'))"');
 }
 
 // Exportar configuración
