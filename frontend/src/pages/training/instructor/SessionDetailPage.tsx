@@ -36,6 +36,7 @@ import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import React, { useCallback, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, API_CONFIG, trainingFetch } from '../../../config/api';
 import { useTrainingAuth } from '../../../contexts/TrainingAuthContext';
 import { useTrainingSessionDetail, type TrainingStatus } from '../../../hooks/useTrainingSessionDetail';
@@ -103,8 +104,14 @@ export const SessionDetailPage: React.FC = () => {
                     a.download = data.fileName || `informe.${format === 'word' ? 'docx' : 'pdf'}`;
                     a.click();
                     URL.revokeObjectURL(url);
+                } else {
+                    toast.error('Error al descargar el informe');
                 }
+            } else {
+                toast.error(data.error || 'Error al generar el informe');
             }
+        } catch {
+            toast.error('Error de conexión al exportar');
         } finally {
             setPdfLoading(false);
         }
@@ -140,10 +147,10 @@ export const SessionDetailPage: React.FC = () => {
 
     if (!summary) {
         return (
-            <Box>
-                <Typography color="error">Sesión no encontrada</Typography>
-                <Button onClick={() => navigate('/training/instructor/students')} sx={{ mt: 1 }}>
-                    Volver
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, p: 4, gap: 2 }}>
+                <Typography color="error">Sesión no encontrada o sin acceso</Typography>
+                <Button variant="outlined" onClick={() => navigate('/training/instructor/students')} sx={{ borderRadius: 0, textTransform: 'none' }}>
+                    Volver a alumnos
                 </Button>
             </Box>
         );
@@ -216,7 +223,7 @@ export const SessionDetailPage: React.FC = () => {
                 </CardContent>
             </Card>
 
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, mb: 1.5 }}>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: { xs: 0.5, sm: 1 }, mb: 1.5 }}>
                 <Button
                     variant="contained"
                     size="small"
@@ -294,7 +301,7 @@ export const SessionDetailPage: React.FC = () => {
                 <Box sx={{ mb: 2 }}>
                     <Typography variant="subtitle2" fontWeight={600} sx={{ mb: 1 }}>Eventos</Typography>
                     {events.stability.length > 0 ? (
-                        <TableContainer component={Paper} variant="outlined" sx={{ mb: 1, maxHeight: 200, ...designTokens.paper }}>
+                        <TableContainer component={Paper} variant="outlined" sx={{ mb: 1, display: { xs: 'none', md: 'block' }, maxHeight: { xs: 160, sm: 200 }, overflow: 'auto', ...designTokens.paper }}>
                             <Table size="small" stickyHeader>
                                 <TableHead>
                                     <TableRow>
@@ -318,7 +325,7 @@ export const SessionDetailPage: React.FC = () => {
                         </TableContainer>
                     ) : null}
                     {events.speed.length > 0 ? (
-                        <TableContainer component={Paper} variant="outlined" sx={{ maxHeight: 200, ...designTokens.paper }}>
+                        <TableContainer component={Paper} variant="outlined" sx={{ display: { xs: 'none', md: 'block' }, maxHeight: { xs: 160, sm: 200 }, overflow: 'auto', ...designTokens.paper }}>
                             <Table size="small" stickyHeader>
                                 <TableHead>
                                     <TableRow>
@@ -341,6 +348,29 @@ export const SessionDetailPage: React.FC = () => {
                             </Table>
                         </TableContainer>
                     ) : null}
+                    {/* Mobile card view — shown only on xs */}
+                    <Box sx={{ display: { xs: 'block', md: 'none' } }}>
+                        {events.stability.map((e) => (
+                            <Box key={`m-st-${e.id}`} sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                <Typography variant="caption" color="text.secondary">
+                                    {new Date(e.timestamp).toLocaleTimeString('es-ES')}
+                                </Typography>
+                                <Typography variant="body2">
+                                    Estabilidad · {e.severity}{e.type ? ` · ${e.type}` : ''}{e.speed != null ? ` · ${e.speed.toFixed(0)} km/h` : ''}
+                                </Typography>
+                            </Box>
+                        ))}
+                        {events.speed.map((e) => (
+                            <Box key={`m-sp-${e.id}`} sx={{ py: 0.75, borderBottom: '1px solid', borderColor: 'divider' }}>
+                                <Typography variant="caption" color="text.secondary">
+                                    {new Date(e.timestamp).toLocaleTimeString('es-ES')}
+                                </Typography>
+                                <Typography variant="body2">
+                                    Velocidad · {e.speed.toFixed(0)} km/h · límite {e.speedLimit} km/h · +{e.excess.toFixed(0)}
+                                </Typography>
+                            </Box>
+                        ))}
+                    </Box>
                 </Box>
             ) : null}
 
@@ -375,7 +405,7 @@ export const SessionDetailPage: React.FC = () => {
                 BackdropProps={{ sx: { bgcolor: 'rgba(0,0,0,0.5)' } }}
             >
                 <DialogTitle><WarningIcon sx={{ verticalAlign: 'middle', mr: 1 }} />Invalidar sesión</DialogTitle>
-                <DialogContent sx={{ maxHeight: '70vh', overflow: 'auto' }}>
+                <DialogContent sx={{ maxHeight: { xs: '75vh', md: '60vh' }, overflow: 'auto' }}>
                     <TextField
                         fullWidth
                         label="Motivo (mín. 20 caracteres)"

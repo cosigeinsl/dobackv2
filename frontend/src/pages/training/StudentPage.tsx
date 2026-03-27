@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
 import Card from '@mui/material/Card';
+import RefreshIcon from '@mui/icons-material/Refresh';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import { useTheme } from '@mui/material/styles';
 import { designTokens } from './designTokens';
@@ -290,9 +291,20 @@ export const StudentPage: React.FC = () => {
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', width: '100%' }}>
             <Box className="training-content-area" sx={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'flex', flexDirection: 'column', px: { xs: 1.5, sm: 2 }, py: 1.5 }}>
             {fetchError ? (
-                <Typography variant="body2" color="error" sx={{ mb: 1, flexShrink: 0 }}>
-                    {fetchError}
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mb: 1.5, flexShrink: 0, p: 1.5, bgcolor: 'background.paper', border: designTokens.contentCard.border, boxShadow: designTokens.contentCard.boxShadow }}>
+                    <Typography variant="body2" color="error" sx={{ flex: 1 }}>
+                        {fetchError}
+                    </Typography>
+                    <Button
+                        size="small"
+                        variant="outlined"
+                        color="error"
+                        onClick={fetchRoutes}
+                        sx={{ minHeight: 36, borderRadius: 0, textTransform: 'none', flexShrink: 0 }}
+                    >
+                        Reintentar
+                    </Button>
+                </Box>
             ) : null}
             {routes.length === 0 && !fetchError ? (
                 <Typography
@@ -309,11 +321,23 @@ export const StudentPage: React.FC = () => {
                     No hay rutas disponibles. Contacta al administrador para que configure las rutas de formación en tu organización.
                 </Typography>
             ) : null}
-            {hasRunning ? (
-                <Typography variant="body2" color="primary.main" sx={{ mb: 1, fontWeight: 500, flexShrink: 0 }}>
-                    Ruta en curso — finaliza antes de iniciar otra
-                </Typography>
-            ) : null}
+            <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mb: 0.5, flexShrink: 0 }}>
+                {hasRunning ? (
+                    <Typography variant="body2" color="primary.main" sx={{ fontWeight: 500 }}>
+                        Ruta en curso — finaliza antes de iniciar otra
+                    </Typography>
+                ) : <Box />}
+                <Button
+                    size="small"
+                    variant="text"
+                    startIcon={<RefreshIcon sx={{ fontSize: 16 }} />}
+                    onClick={fetchRoutes}
+                    sx={{ minHeight: 36, borderRadius: 0, textTransform: 'none', color: 'text.secondary', fontSize: '0.75rem', flexShrink: 0 }}
+                    aria-label="Actualizar rutas"
+                >
+                    Actualizar
+                </Button>
+            </Box>
             <Box
                 sx={{
                     flex: 1,
@@ -327,11 +351,7 @@ export const StudentPage: React.FC = () => {
             >
                 {routes.map((r) => {
                     const statusConfig =
-                        r.status === 'DONE' && r.evaluationResult === 'APTO'
-                            ? { bg: '#81c784', border: '#2e7d32' }
-                            : r.status === 'DONE' && r.evaluationResult === 'SUSPENSO'
-                            ? { bg: '#ef9a9a', border: '#c62828' }
-                            : r.status === 'DONE'
+                        r.status === 'DONE'
                             ? { bg: '#81c784', border: '#2e7d32' }
                             : r.status === 'PENDING'
                             ? { bg: '#bdbdbd', border: '#424242' }
@@ -375,10 +395,8 @@ export const StudentPage: React.FC = () => {
                                 <Box sx={{ mt: 0.5, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.25 }}>
                                     {r.status === 'DONE' && (
                                         <>
-                                            <CheckCircleIcon sx={{ color: r.evaluationResult === 'SUSPENSO' ? '#c62828' : '#2e7d32', fontSize: 16 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: r.evaluationResult === 'APTO' ? '#1b5e20' : r.evaluationResult === 'SUSPENSO' ? '#b71c1c' : '#1b5e20' }}>
-                                                {r.evaluationResult === 'APTO' ? 'APTO' : r.evaluationResult === 'SUSPENSO' ? 'SUSPENSO' : 'Completado'}
-                                            </Typography>
+                                            <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#1b5e20' }}>Completado</Typography>
                                         </>
                                     )}
                                     {r.status === 'PENDING' && (

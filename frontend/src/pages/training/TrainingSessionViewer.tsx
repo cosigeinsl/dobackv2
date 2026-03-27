@@ -402,8 +402,8 @@ export const TrainingSessionViewer: React.FC = () => {
 
             <Box
                 sx={{
-                    height: 400,
-                    minHeight: 300,
+                    height: { xs: 260, sm: 320, md: 400 },
+                    minHeight: { xs: 220, sm: 280, md: 300 },
                     borderRadius: 0,
                     overflow: 'hidden',
                     border: designTokens.paper.border,

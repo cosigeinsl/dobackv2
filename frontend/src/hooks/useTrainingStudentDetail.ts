@@ -1,6 +1,7 @@
 /**
  * Hook para detalle de alumno Training con React Query.
  */
+import { useCallback } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
 
@@ -43,10 +44,10 @@ export function useTrainingStudentDetail(studentId: string | undefined, token: s
         staleTime: 30 * 1000,
     });
 
-    const invalidateQueries = () => {
+    const invalidateQueries = useCallback(() => {
         queryClient.invalidateQueries({ queryKey: ['training', 'student', studentId] });
         queryClient.invalidateQueries({ queryKey: ['training', 'students'] });
-    };
+    }, [queryClient, studentId]);
 
     return {
         student: query.data ?? null,

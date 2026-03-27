@@ -128,9 +128,11 @@ export const AuditLogPage: React.FC = () => {
             </Box>
 
             {!loading && items.length === 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 2, flexShrink: 0 }}>
-                    Sin registros
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4, flexShrink: 0 }}>
+                    <Typography variant="body2" color="text.secondary">
+                        No hay registros de auditoría para mostrar
+                    </Typography>
+                </Box>
             )}
 
             {total > limit && (

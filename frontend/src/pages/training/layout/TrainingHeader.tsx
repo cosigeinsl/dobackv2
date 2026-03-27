@@ -1,11 +1,17 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import Box from '@mui/material/Box';
 import Button from '@mui/material/Button';
+import Drawer from '@mui/material/Drawer';
 import IconButton from '@mui/material/IconButton';
+import List from '@mui/material/List';
+import ListItemButton from '@mui/material/ListItemButton';
+import ListItemIcon from '@mui/material/ListItemIcon';
+import ListItemText from '@mui/material/ListItemText';
 import Tooltip from '@mui/material/Tooltip';
 import Typography from '@mui/material/Typography';
 import ArrowBackIcon from '@mui/icons-material/ArrowBack';
+import MenuIcon from '@mui/icons-material/Menu';
 import GroupIcon from '@mui/icons-material/Group';
 import RouteIcon from '@mui/icons-material/Route';
 import CreditCardIcon from '@mui/icons-material/CreditCard';
@@ -53,10 +59,13 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
   onBack,
 }) => {
   const location = useLocation();
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(path + '/');
 
   const primary = designTokens.palette.primary.main;
+  const navLinks = isAdmin ? NAV_LINKS : NAV_LINKS.slice(0, 1);
+
   return (
     <Box
       className="training-header-bar"
@@ -130,10 +139,10 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
         )}
       </Box>
 
-      {/* Centro: iconos del menú */}
+      {/* Centro: iconos del menú — solo en lg+ */}
       {showNav && (
-        <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 0.25, flex: 1 }}>
-          {(isAdmin ? NAV_LINKS : NAV_LINKS.slice(0, 1)).map(({ to, label, icon }) => (
+        <Box sx={{ display: { xs: 'none', lg: 'flex' }, alignItems: 'center', justifyContent: 'center', gap: 0.25, flex: 1 }}>
+          {navLinks.map(({ to, label, icon }) => (
             <Tooltip key={to} title={label} placement="bottom">
               <IconButton
                 component={Link}
@@ -157,6 +166,53 @@ export const TrainingHeader: React.FC<TrainingHeaderProps> = ({
           ))}
         </Box>
       )}
+
+      {/* Hamburger — visible solo en xs..md cuando hay nav */}
+      {showNav && (
+        <IconButton
+          onClick={() => setDrawerOpen(true)}
+          size="small"
+          aria-label="Abrir menú"
+          sx={{
+            display: { xs: 'flex', lg: 'none' },
+            color: primary,
+            width: 44,
+            height: 44,
+            flexShrink: 0,
+          }}
+        >
+          <MenuIcon />
+        </IconButton>
+      )}
+
+      {/* Drawer móvil */}
+      <Drawer anchor="left" open={drawerOpen} onClose={() => setDrawerOpen(false)}>
+        <Box sx={{ width: 240, pt: 1 }} role="presentation" onClick={() => setDrawerOpen(false)}>
+          <List disablePadding>
+            {navLinks.map(({ to, label, icon }) => (
+              <ListItemButton
+                key={to}
+                component={Link}
+                to={to}
+                selected={isActive(to)}
+                sx={{
+                  minHeight: 48,
+                  color: isActive(to) ? primary : 'rgba(13,71,161,0.75)',
+                  bgcolor: isActive(to) ? 'rgba(13,71,161,0.10)' : 'transparent',
+                  '&:hover': { bgcolor: 'rgba(13,71,161,0.08)' },
+                  '&.Mui-selected': { bgcolor: 'rgba(13,71,161,0.12)' },
+                }}
+              >
+                <ListItemIcon sx={{ color: 'inherit', minWidth: 36 }}>{icon}</ListItemIcon>
+                <ListItemText
+                  primary={label}
+                  primaryTypographyProps={{ fontSize: '0.875rem', fontWeight: isActive(to) ? 600 : 400 }}
+                />
+              </ListItemButton>
+            ))}
+          </List>
+        </Box>
+      </Drawer>
 
       {/* Espaciador cuando no hay nav (para mantener el logout a la derecha) */}
       {!showNav && <Box sx={{ flex: 1 }} />}

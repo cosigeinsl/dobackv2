@@ -215,10 +215,10 @@ export const StudentDetailPage: React.FC = () => {
 
     if (!student) {
         return (
-            <Box>
-                <Typography color="error">Alumno no encontrado</Typography>
-                <Button onClick={() => navigate('/training/instructor/students')} sx={{ mt: 1 }}>
-                    Volver
+            <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', flex: 1, p: 4, gap: 2 }}>
+                <Typography color="error">Alumno no encontrado o sin acceso</Typography>
+                <Button variant="outlined" onClick={() => navigate('/training/instructor/students')} sx={{ borderRadius: 0, textTransform: 'none' }}>
+                    Volver a alumnos
                 </Button>
             </Box>
         );
@@ -259,7 +259,7 @@ export const StudentDetailPage: React.FC = () => {
                                 <TableCell sx={{ py: 0.5, px: 1 }}>
                                     {s.startTime ? new Date(s.startTime).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' }) : '-'}
                                 </TableCell>
-                                <TableCell align="right" sx={{ py: 0.5, px: 1 }} onClick={(e) => e.stopPropagation()}>
+                                <TableCell align="right" sx={{ py: 0.5, px: 1, display: 'flex', flexWrap: 'wrap', gap: 0.5, minWidth: { xs: 'auto', sm: 180 } }} onClick={(e) => e.stopPropagation()}>
                                     <Button
                                         size="small"
                                         startIcon={<VisibilityIcon fontSize="small" />}
@@ -273,7 +273,7 @@ export const StudentDetailPage: React.FC = () => {
                                         startIcon={<PictureAsPdfIcon fontSize="small" />}
                                         onClick={() => handleGeneratePDF(s.id)}
                                         disabled={pdfLoading === s.id || s.trainingStatus === 'INVALIDATED'}
-                                        sx={{ ml: 0.5, minHeight: 44 }}
+                                        sx={{ minHeight: 44 }}
                                     >
                                         {pdfLoading === s.id ? '...' : 'PDF'}
                                     </Button>
@@ -283,7 +283,7 @@ export const StudentDetailPage: React.FC = () => {
                                             color="error"
                                             startIcon={<WarningIcon fontSize="small" />}
                                             onClick={() => handleOpenInvalidate(s.id)}
-                                            sx={{ ml: 0.5, minHeight: 44 }}
+                                            sx={{ minHeight: 44 }}
                                         >
                                             Invalidar
                                         </Button>
@@ -294,7 +294,7 @@ export const StudentDetailPage: React.FC = () => {
                                             startIcon={<ReplayIcon fontSize="small" />}
                                             onClick={() => handleReprocess(s.id)}
                                             disabled={reprocessing === s.id}
-                                            sx={{ ml: 0.5, minHeight: 44 }}
+                                            sx={{ minHeight: 44 }}
                                         >
                                             {reprocessing === s.id ? '...' : 'Reprocesar'}
                                         </Button>
@@ -377,9 +377,11 @@ export const StudentDetailPage: React.FC = () => {
             </Box>
 
             {student.sessions.length === 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                    Sin sesiones
-                </Typography>
+                <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4, border: '1px solid', borderColor: 'divider', bgcolor: 'background.paper', mt: 1 }}>
+                    <Typography variant="body2" color="text.secondary">
+                        Este alumno no tiene sesiones registradas aún.
+                    </Typography>
+                </Box>
             )}
 
             </Box>
