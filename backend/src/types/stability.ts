@@ -288,14 +288,14 @@ export interface StabilityValidation {
     errors: {
         field: string;
         message: string;
-        value: any;
-        constraint: any;
+        value: unknown;
+        constraint: unknown;
     }[];
     warnings: {
         field: string;
         message: string;
-        value: any;
-        threshold: any;
+        value: unknown;
+        threshold: unknown;
     }[];
 }
 
@@ -307,7 +307,7 @@ export interface StabilityAudit {
     sessionId?: string;
     action: string;
     component: string;
-    data: any;
+    data: unknown;
     userId: string;
     status: string;
 }

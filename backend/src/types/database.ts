@@ -146,7 +146,7 @@ export interface PaginatedResponse<T> {
 
 // Interfaz para los filtros de búsqueda
 export interface SearchFilters {
-    [key: string]: any;
+    [key: string]: unknown;
 }
 
 // Interfaz para las opciones de consulta
@@ -170,7 +170,7 @@ export interface QueryResult<T> {
 export interface DatabaseError {
     code: string;
     message: string;
-    details?: any;
+    details?: unknown;
 }
 
 // Interfaz para la transacción
@@ -184,8 +184,8 @@ export interface DatabaseClient {
     connect(): Promise<void>;
     disconnect(): Promise<void>;
     transaction<T>(callback: (transaction: Transaction) => Promise<T>): Promise<T>;
-    query<T>(sql: string, params?: any[]): Promise<T[]>;
-    execute(sql: string, params?: any[]): Promise<void>;
+    query<T>(sql: string, params?: unknown[]): Promise<T[]>;
+    execute(sql: string, params?: unknown[]): Promise<void>;
     beginTransaction(): Promise<Transaction>;
     commitTransaction(transaction: Transaction): Promise<void>;
     rollbackTransaction(transaction: Transaction): Promise<void>;

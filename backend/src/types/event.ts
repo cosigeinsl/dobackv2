@@ -42,9 +42,9 @@ export interface EjecucionEvento {
     vehicleId: string;
     sessionId: string | null;
     triggeredAt: Date;
-    data: any;
-    displayData: any;
-    location: any | null;
+    data: unknown;
+    displayData: unknown;
+    location: unknown | null;
     status: EventStatus;
     createdAt: Date;
     updatedAt: Date;
@@ -79,7 +79,7 @@ export interface GestorDeEvento {
     version: string;
     conditions: EventCondition[];
     variablesVisibles: EventoVariableVisible[];
-    vehicles: any[]; // TODO: Define proper vehicle type
+    vehicles: Vehicle[]; // Properly typed via Prisma Vehicle
     executions: EjecucionEvento[];
 }
 
@@ -130,16 +130,16 @@ export interface CreateEventExecutionDTO {
     eventId: string;
     vehicleId: string;
     sessionId?: string;
-    data: any;
-    displayData: any;
-    location?: any;
+    data: unknown;
+    displayData: unknown;
+    location?: unknown;
 }
 
 export interface UpdateEventExecutionDTO {
     status?: EventStatus;
-    data?: any;
-    displayData?: any;
-    location?: any;
+    data?: unknown;
+    displayData?: unknown;
+    location?: unknown;
 }
 
 export interface CreateEventActionDTO {

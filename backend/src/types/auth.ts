@@ -155,7 +155,7 @@ export interface AuthErrorResponse {
 // Interfaz para la respuesta de éxito de autenticación
 export interface AuthSuccessResponse {
     status: 'success';
-    data: any;
+    data: unknown;
     message?: string;
 }
 
