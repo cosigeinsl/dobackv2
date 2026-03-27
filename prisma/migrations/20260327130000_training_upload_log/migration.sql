@@ -1,8 +1,8 @@
--- AlterEnum
-ALTER TYPE "TrainingAuditAction" ADD VALUE 'UPLOAD_DUPLICATE';
+-- AlterEnum: idempotent
+ALTER TYPE "TrainingAuditAction" ADD VALUE IF NOT EXISTS 'UPLOAD_DUPLICATE';
 
--- CreateTable
-CREATE TABLE "training_upload_logs" (
+-- CreateTable: idempotent
+CREATE TABLE IF NOT EXISTS "training_upload_logs" (
     "id" TEXT NOT NULL,
     "sessionId" TEXT NOT NULL,
     "organizationId" TEXT NOT NULL,
@@ -15,17 +15,37 @@ CREATE TABLE "training_upload_logs" (
     CONSTRAINT "training_upload_logs_pkey" PRIMARY KEY ("id")
 );
 
--- CreateIndex
-CREATE UNIQUE INDEX "training_upload_logs_sessionId_fileHash_key" ON "training_upload_logs"("sessionId", "fileHash");
+-- CreateIndex: idempotent
+CREATE UNIQUE INDEX IF NOT EXISTS "training_upload_logs_sessionId_fileHash_key" ON "training_upload_logs"("sessionId", "fileHash");
+CREATE INDEX IF NOT EXISTS "training_upload_logs_sessionId_idx" ON "training_upload_logs"("sessionId");
 
--- CreateIndex
-CREATE INDEX "training_upload_logs_sessionId_idx" ON "training_upload_logs"("sessionId");
+-- AddForeignKey: idempotent
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_upload_logs_sessionId_fkey'
+  ) THEN
+    ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_sessionId_fkey"
+      FOREIGN KEY ("sessionId") REFERENCES "Session"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_sessionId_fkey" FOREIGN KEY ("sessionId") REFERENCES "Session"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_upload_logs_organizationId_fkey'
+  ) THEN
+    ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_organizationId_fkey"
+      FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $$;
 
--- AddForeignKey
-ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_organizationId_fkey" FOREIGN KEY ("organizationId") REFERENCES "Organization"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
-
--- AddForeignKey
-ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_uploadedBy_fkey" FOREIGN KEY ("uploadedBy") REFERENCES "TrainingUser"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+DO $$ BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.table_constraints
+    WHERE constraint_name = 'training_upload_logs_uploadedBy_fkey'
+  ) THEN
+    ALTER TABLE "training_upload_logs" ADD CONSTRAINT "training_upload_logs_uploadedBy_fkey"
+      FOREIGN KEY ("uploadedBy") REFERENCES "TrainingUser"("id") ON DELETE RESTRICT ON UPDATE CASCADE;
+  END IF;
+END $$;
