@@ -66,12 +66,12 @@ const consoleFormat = winston.format.combine(
                                   utf8Message.includes('[EVENTOS ESTABILIDAD]');
 
         // ✅ FIX: Recuperar args pasados como splat (por format.splat)
-        const splatArgs = (meta as any)[SPLAT];
-        let splatObj: any = null;
+        const splatArgs = (meta as Record<symbol, unknown>)[SPLAT];
+        let splatObj: Record<string, unknown> | null = null;
 
         // Normalmente splatArgs es array: [ { ...payload } ]
         if (Array.isArray(splatArgs)) {
-            splatObj = splatArgs.find(v => v && typeof v === 'object' && !Array.isArray(v)) ?? null;
+            splatObj = (splatArgs.find(v => v && typeof v === 'object' && !Array.isArray(v)) ?? null) as Record<string, unknown> | null;
         }
 
         // ✅ Meta efectivo: primero el objeto splat si existe, si no, el meta plano
@@ -81,11 +81,11 @@ const consoleFormat = winston.format.combine(
 
         if (isCorrelationLog) {
             // ✅ Para correlación/diagnóstico: imprimir TODO el objeto
-            const cleaned = { ...effectiveMeta };
-            delete (cleaned as any)[SPLAT];
+            const cleaned = { ...effectiveMeta } as Record<string | symbol, unknown>;
+            delete cleaned[SPLAT];
             // Eliminar otros símbolos que puedan estar presentes
             Object.getOwnPropertySymbols(cleaned).forEach(sym => {
-                delete (cleaned as any)[sym];
+                delete cleaned[sym];
             });
             if (Object.keys(cleaned).length > 0) {
                 msg += `\n${JSON.stringify(cleaned, null, 2)}`;
@@ -102,7 +102,7 @@ const consoleFormat = winston.format.combine(
                 acc[key] = value instanceof Error ? value.message : value;
                 }
                 return acc;
-            }, {} as Record<string, any>);
+            }, {} as Record<string, unknown>);
 
             if (Object.keys(relevantMeta).length > 0) {
                 msg += ` ${JSON.stringify(relevantMeta)}`;
@@ -204,17 +204,17 @@ if (process.env.ENABLE_DB_LOGGING === 'true') {
                                 timestamp: logData.timestamp ? new Date(logData.timestamp) : new Date()
                             }
                         });
-                    } catch (error: any) {
+                    } catch (error: unknown) {
                         // Fallback silencioso - no bloquear logging principal
                         // Solo loguear errores críticos de BD (no de parsing)
-                        if (error.code && error.code !== 'P2002') { // P2002 = unique constraint (ignorar)
-                            console.error('[Logger] Error guardando log en BD:', error.message);
+                        if ((error as Record<string, unknown>).code && (error as Record<string, unknown>).code !== 'P2002') { // P2002 = unique constraint (ignorar)
+                            console.error('[Logger] Error guardando log en BD:', (error as Error).message);
                         }
                     }
                 });
                 return true;
             }
-        } as any,
+        } as NodeJS.WritableStream,
         // Solo loguear niveles importantes en BD
         level: process.env.DB_LOG_LEVEL || 'info'
     });
@@ -252,7 +252,7 @@ const logger = winston.createLogger({
 // ✅ CORRECCIÓN: Función para crear logger con contexto y encoding UTF-8
 export const createLogger = (context: string) => {
     return {
-        error: (message: string, ...args: any[]) => {
+        error: (message: string, ...args: unknown[]) => {
             // ✅ Asegurar que el mensaje se trata como UTF-8
             const utf8Message = typeof message === 'string' ? message : String(message);
             logger.error(`[${context}] ${utf8Message}`, ...args);
@@ -266,7 +266,7 @@ export const createLogger = (context: string) => {
                 });
             }
         },
-        warn: (message: string, ...args: any[]) => {
+        warn: (message: string, ...args: unknown[]) => {
             const utf8Message = typeof message === 'string' ? message : String(message);
             logger.warn(`[${context}] ${utf8Message}`, ...args);
             
@@ -279,11 +279,12 @@ export const createLogger = (context: string) => {
                 });
             }
         },
-        info: (message: string, ...args: any[]) => {
+        info: (message: string, ...args: unknown[]) => {
             // Solo loguear info si no es una petición OPTIONS o GET a rutas comunes
-            const isCommonRequest = args[0]?.method === 'OPTIONS' ||
-                (args[0]?.method === 'GET' &&
-                    ['/api/auth/verify', '/api/dashboard/stats', '/api/vehicles'].includes(args[0]?.url));
+            const arg0 = args[0] as Record<string, unknown> | undefined;
+            const isCommonRequest = arg0?.method === 'OPTIONS' ||
+                (arg0?.method === 'GET' &&
+                    ['/api/auth/verify', '/api/dashboard/stats', '/api/vehicles'].includes(arg0?.url as string));
             if (!isCommonRequest) {
                 const utf8Message = typeof message === 'string' ? message : String(message);
                 logger.info(`[${context}] ${utf8Message}`, ...args);
@@ -298,7 +299,7 @@ export const createLogger = (context: string) => {
                 }
             }
         },
-        debug: (message: string, ...args: any[]) => {
+        debug: (message: string, ...args: unknown[]) => {
             // ✅ CORRECCIÓN: Permitir debug en desarrollo sin restricciones
             if (process.env.NODE_ENV !== 'production') {
                 const utf8Message = typeof message === 'string' ? message : String(message);
@@ -318,7 +319,7 @@ export const createLogger = (context: string) => {
 };
 
 // Middleware de logging para Express
-export const loggerMiddleware = (req: any, res: any, next: any) => {
+export const loggerMiddleware = (req: import('express').Request, res: import('express').Response, next: import('express').NextFunction) => {
     // Solo loguear peticiones no GET o con errores
     if (req.method !== 'GET' || res.statusCode >= 400) {
         logger.http(`${req.method} ${req.url}`);
@@ -327,7 +328,7 @@ export const loggerMiddleware = (req: any, res: any, next: any) => {
 };
 
 // Función para log de errores con contexto
-export const logError = (message: string, error: any, context?: Record<string, any>) => {
+export const logError = (message: string, error: unknown, context?: Record<string, unknown>) => {
     logger.error(message, {
         error: error instanceof Error ? error.message : error,
         ...context
@@ -338,7 +339,7 @@ export const logError = (message: string, error: any, context?: Record<string, a
 export const logPerformance = (
     operation: string,
     startTime: number,
-    context?: Record<string, any>
+    context?: Record<string, unknown>
 ) => {
     const duration = Date.now() - startTime;
     logger.info(`Performance: ${operation} took ${duration}ms`, context);
@@ -349,7 +350,7 @@ export const logAudit = (
     userId: string,
     action: string,
     resource: string,
-    details?: Record<string, any>
+    details?: Record<string, unknown>
 ) => {
     logger.info('Audit Log', {
         userId,
@@ -365,24 +366,5 @@ export const logAudit = (
 
 export { logger };
 
-// Logger para la aplicación
-
-export const loggerApp = {
-    info: (message: string, meta?: any) => {
-        console.log(`[INFO] ${message}`, meta ? meta : '');
-    },
-
-    error: (message: string, meta?: any) => {
-        console.error(`[ERROR] ${message}`, meta ? meta : '');
-    },
-
-    warn: (message: string, meta?: any) => {
-        console.warn(`[WARN] ${message}`, meta ? meta : '');
-    },
-
-    debug: (message: string, meta?: any) => {
-        if (process.env.NODE_ENV !== 'production') {
-            console.debug(`[DEBUG] ${message}`, meta ? meta : '');
-        }
-    }
-};
+// loggerApp: alias de logger (Winston) para módulos que importan por este nombre.
+export const loggerApp = logger;

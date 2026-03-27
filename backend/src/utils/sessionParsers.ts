@@ -421,7 +421,7 @@ function tryFixTimestamp(
     };
 }
 
-export function parseGPSFile(buffer: Buffer, descartes: any): ParsedFileResult<GPSPoint> {
+export function parseGPSFile(buffer: Buffer, descartes: Record<string, unknown[]>): ParsedFileResult<GPSPoint> {
     if (!buffer || buffer.length === 0) {
         logger.warn('GPS buffer vacío o nulo');
         return {
@@ -866,7 +866,7 @@ export function parseGPSFile(buffer: Buffer, descartes: any): ParsedFileResult<G
     };
 }
 
-export function parseCANFile(buffer: Buffer, descartes: any): ParsedFileResult<CANData> {
+export function parseCANFile(buffer: Buffer, descartes: Record<string, unknown[]>): ParsedFileResult<CANData> {
     logger.info('🚗 Parseando CAN');
 
     if (!buffer || buffer.length === 0) {
@@ -1100,7 +1100,7 @@ export function parseCANFile(buffer: Buffer, descartes: any): ParsedFileResult<C
     };
 }
 
-export function parseStabilityFile(buffer: Buffer, descartes: any): ParsedFileResult<StabilityData> {
+export function parseStabilityFile(buffer: Buffer, descartes: Record<string, unknown[]>): ParsedFileResult<StabilityData> {
     logger.info('⚖️ Parseando ESTABILIDAD con interpolación de timestamps');
 
     const content = buffer.toString('utf-8');
@@ -1228,8 +1228,8 @@ export function parseStabilityFile(buffer: Buffer, descartes: any): ParsedFileRe
         // Procesar datos de esta sesión
         const sessionData: StabilityData[] = [];
         const marcasTiempo = [fechaBase];
-        const bloques: any[][] = [];
-        let bloqueActual: any[] = [];
+        const bloques: Record<string, string>[][] = [];
+        let bloqueActual: Record<string, string>[] = [];
         let emptyLinesCount = 0;
 
         while (i < lines.length) {
@@ -1276,7 +1276,7 @@ export function parseStabilityFile(buffer: Buffer, descartes: any): ParsedFileRe
                 ) {
                     if (parts.length === header.length + 1) parts.pop();
 
-                    const rowData: any = {};
+                    const rowData: Record<string, string> = {};
                     header.forEach((h, idx) => {
                         rowData[h] = parts[idx];
                     });
@@ -1384,7 +1384,7 @@ export function parseStabilityFile(buffer: Buffer, descartes: any): ParsedFileRe
     };
 }
 
-export function parseRotativoFile(buffer: Buffer, descartes: any): ParsedFileResult<RotativoData> {
+export function parseRotativoFile(buffer: Buffer, descartes: Record<string, unknown[]>): ParsedFileResult<RotativoData> {
     logger.info('🔄 Parseando ROTATIVO');
 
     const content = buffer.toString('utf-8');
@@ -1650,23 +1650,23 @@ export function synchronizeTimestamps(
 
 // ✅ COMPATIBILIDAD: Funciones legacy que devuelven arrays planos (para scripts y código legacy)
 // Estas funciones mantienen la interfaz antigua pero usan la nueva estructura internamente
-export function parseStabilityFileLegacy(buffer: Buffer, descartes: any): StabilityData[] {
+export function parseStabilityFileLegacy(buffer: Buffer, descartes: Record<string, unknown[]>): StabilityData[] {
     const result = parseStabilityFile(buffer, descartes);
     // Aplanar todas las sesiones en un solo array
     return result.sessions.flatMap(s => s.data);
 }
 
-export function parseGPSFileLegacy(buffer: Buffer, descartes: any): GPSPoint[] {
+export function parseGPSFileLegacy(buffer: Buffer, descartes: Record<string, unknown[]>): GPSPoint[] {
     const result = parseGPSFile(buffer, descartes);
     return result.sessions.flatMap(s => s.data);
 }
 
-export function parseRotativoFileLegacy(buffer: Buffer, descartes: any): RotativoData[] {
+export function parseRotativoFileLegacy(buffer: Buffer, descartes: Record<string, unknown[]>): RotativoData[] {
     const result = parseRotativoFile(buffer, descartes);
     return result.sessions.flatMap(s => s.data);
 }
 
-export function parseCANFileLegacy(buffer: Buffer, descartes: any): CANData[] {
+export function parseCANFileLegacy(buffer: Buffer, descartes: Record<string, unknown[]>): CANData[] {
     const result = parseCANFile(buffer, descartes);
     return result.sessions.flatMap(s => s.data);
 }
