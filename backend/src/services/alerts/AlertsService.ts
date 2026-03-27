@@ -1,6 +1,7 @@
 import { PredictiveAlertEngine, PredictiveAlert } from './PredictiveAlertEngine';
 import { OperationalAlertEngine, OperationalAlert } from './OperationalAlertEngine';
 import { createLogger } from '../../utils/logger';
+import { prisma } from '../../lib/prisma';
 
 const logger = createLogger('AlertsService');
 
@@ -120,10 +121,14 @@ export class AlertsService {
   /**
    * Obtiene alertas para un vehículo específico
    */
-  async getAlertsForVehicle(vehicleId: string): Promise<Alert[]> {
+  async getAlertsForVehicle(vehicleId: string, organizationId: string): Promise<Alert[]> {
     logger.info(`Obteniendo alertas para vehículo ${vehicleId}`);
 
     try {
+      // Validate vehicle belongs to organization (multi-tenant isolation)
+      const vehicle = await prisma.vehicle.findFirst({ where: { id: vehicleId, organizationId } });
+      if (!vehicle) return [];
+
       const [predictiveAlerts] = await Promise.all([
         this.predictiveEngine.detectMaintenanceNeeds(vehicleId)
       ]);

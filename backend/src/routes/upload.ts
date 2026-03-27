@@ -359,7 +359,8 @@ async function getOrCreateVehicle(vehicleId: string, organizationId: string): Pr
           organizationId: organizationId,
           type: 'TRUCK',
           status: 'ACTIVE'
-        }
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, deprecated upload route
+        } as any
       });
       logger.info(`✨ Vehículo creado: ${vehicleId}`);
     }
@@ -420,7 +421,8 @@ async function saveSession(sessionData: any, vehicleId: string, userId: string, 
         sequence: sessionData.sessionNumber || 1,
         sessionNumber: sessionData.sessionNumber || 1,
         source: 'AUTOMATIC_UPLOAD'
-      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, deprecated upload route
+      } as any
     });
 
     // Guardar mediciones según el tipo
