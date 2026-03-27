@@ -57,6 +57,7 @@ router.post('/process', async (req: Request, res: Response) => {
             });
         }
 
+        const orgId = req.orgId;
         const alertData = {
             id,
             type,
@@ -65,7 +66,8 @@ router.post('/process', async (req: Request, res: Response) => {
             description,
             zone,
             vehicleId,
-            timestamp: timestamp ? new Date(timestamp) : new Date()
+            timestamp: timestamp ? new Date(timestamp) : new Date(),
+            organizationId: orgId
         };
 
         const escalatedAlert = await alertEscalationService.processAlert(alertData);
@@ -108,7 +110,8 @@ router.get('/escalations', async (req: Request, res: Response) => {
             offset = '0'
         } = req.query;
 
-        let escalations = alertEscalationService.getAllEscalations();
+        const orgId = req.orgId;
+        let escalations = alertEscalationService.getAllEscalations(orgId);
 
         // Filtrar por estado
         if (status && typeof status === 'string') {
@@ -173,6 +176,9 @@ router.get('/escalations/:escalationId', async (req: Request, res: Response) => 
                 error: 'Escalamiento no encontrado'
             });
         }
+        if (escalation.organizationId && escalation.organizationId !== req.orgId) {
+            return res.status(403).json({ success: false, error: 'Acceso denegado' });
+        }
 
         res.json({
             success: true,
@@ -195,8 +201,15 @@ router.get('/escalations/:escalationId', async (req: Request, res: Response) => 
 router.post('/escalations/:escalationId/acknowledge', async (req: Request, res: Response) => {
     try {
         const { escalationId } = req.params;
-        const user = (req as any).user;
-        const acknowledgedBy = user.email || user.name || 'Usuario desconocido';
+        const acknowledgedBy = req.user?.email || req.user?.name || 'Usuario desconocido';
+
+        const escalation = alertEscalationService.getEscalation(escalationId);
+        if (!escalation) {
+            return res.status(404).json({ success: false, error: 'Escalamiento no encontrado' });
+        }
+        if (escalation.organizationId && escalation.organizationId !== req.orgId) {
+            return res.status(403).json({ success: false, error: 'Acceso denegado' });
+        }
 
         const success = alertEscalationService.acknowledgeEscalation(escalationId, acknowledgedBy);
 
@@ -229,8 +242,15 @@ router.post('/escalations/:escalationId/acknowledge', async (req: Request, res: 
 router.post('/escalations/:escalationId/resolve', async (req: Request, res: Response) => {
     try {
         const { escalationId } = req.params;
-        const user = (req as any).user;
-        const resolvedBy = user.email || user.name || 'Usuario desconocido';
+        const resolvedBy = req.user?.email || req.user?.name || 'Usuario desconocido';
+
+        const escalationToResolve = alertEscalationService.getEscalation(escalationId);
+        if (!escalationToResolve) {
+            return res.status(404).json({ success: false, error: 'Escalamiento no encontrado' });
+        }
+        if (escalationToResolve.organizationId && escalationToResolve.organizationId !== req.orgId) {
+            return res.status(403).json({ success: false, error: 'Acceso denegado' });
+        }
 
         const success = alertEscalationService.resolveEscalation(escalationId, resolvedBy);
 
@@ -337,7 +357,8 @@ router.get('/rules/:ruleId', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const stats = alertEscalationService.getStats();
+        const orgId = req.orgId;
+        const stats = alertEscalationService.getStats(orgId);
 
         res.json({
             success: true,
@@ -359,9 +380,10 @@ router.get('/stats', async (req: Request, res: Response) => {
  */
 router.get('/status', async (req: Request, res: Response) => {
     try {
-        const stats = alertEscalationService.getStats();
+        const orgId = req.orgId;
+        const stats = alertEscalationService.getStats(orgId);
         const rules = alertEscalationService.getAllRules();
-        const escalations = alertEscalationService.getAllEscalations();
+        const escalations = alertEscalationService.getAllEscalations(orgId);
 
         res.json({
             success: true,
@@ -392,7 +414,8 @@ router.get('/status', async (req: Request, res: Response) => {
  */
 router.get('/active', async (req: Request, res: Response) => {
     try {
-        const escalations = alertEscalationService.getAllEscalations()
+        const orgId = req.orgId;
+        const escalations = alertEscalationService.getAllEscalations(orgId)
             .filter(e => e.status === 'ACTIVE')
             .sort((a, b) => b.metadata.createdAt.getTime() - a.metadata.createdAt.getTime());
 
@@ -417,7 +440,8 @@ router.get('/active', async (req: Request, res: Response) => {
  */
 router.get('/critical', async (req: Request, res: Response) => {
     try {
-        const escalations = alertEscalationService.getAllEscalations()
+        const orgId = req.orgId;
+        const escalations = alertEscalationService.getAllEscalations(orgId)
             .filter(e => e.status === 'ACTIVE' && e.metadata.severity === 'CRITICAL')
             .sort((a, b) => b.metadata.createdAt.getTime() - a.metadata.createdAt.getTime());
 
@@ -451,6 +475,9 @@ router.get('/history/:escalationId', async (req: Request, res: Response) => {
                 error: 'Escalamiento no encontrado'
             });
         }
+        if (escalation.organizationId && escalation.organizationId !== req.orgId) {
+            return res.status(403).json({ success: false, error: 'Acceso denegado' });
+        }
 
         res.json({
             success: true,
@@ -481,6 +508,7 @@ router.post('/test', async (req: Request, res: Response) => {
     try {
         const { severity = 'CRITICAL', type = 'EMERGENCY', zone = 'centro-historico' } = req.body;
 
+        const orgId = req.orgId;
         const testAlert = {
             id: `test_alert_${Date.now()}`,
             type,
@@ -489,7 +517,8 @@ router.post('/test', async (req: Request, res: Response) => {
             description: 'Esta es una alerta de prueba para verificar el sistema de escalamiento',
             zone,
             vehicleId: 'DOBACK027',
-            timestamp: new Date()
+            timestamp: new Date(),
+            organizationId: orgId
         };
 
         const escalatedAlert = await alertEscalationService.processAlert(testAlert);

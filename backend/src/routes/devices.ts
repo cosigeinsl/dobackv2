@@ -40,7 +40,7 @@ interface DeviceControlResponse {
  */
 router.get('/status', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,
@@ -191,7 +191,7 @@ router.get('/status', async (req, res) => {
 router.get('/status/:vehicleId', async (req, res) => {
     try {
         const { vehicleId } = req.params;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,
@@ -249,7 +249,7 @@ router.get('/status/:vehicleId', async (req, res) => {
                 createdAt: upload.createdAt
             });
             return acc;
-        }, {} as Record<string, any[]>);
+        }, {} as Record<string, { id: string; sessionNumber: number | null; createdAt: Date }[]>);
 
         res.json({
             success: true,
