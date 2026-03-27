@@ -142,18 +142,28 @@ export async function getRoutesForStudent(organizationId: string, studentId: str
             id: true,
             trainingRouteId: true,
             trainingStatus: true,
+            trainingSession: {
+                select: {
+                    evaluations: {
+                        orderBy: { createdAt: 'desc' },
+                        take: 1,
+                        select: { result: true },
+                    },
+                },
+            },
         },
         orderBy: { startTime: 'desc' },
     });
 
-    const byRoute = new Map<string, { status: string | null; sessionId: string }>();
+    const byRoute = new Map<string, { status: string | null; sessionId: string; evaluationResult: string | null }>();
     for (const s of sessions) {
         if (s.trainingRouteId) {
             const current = byRoute.get(s.trainingRouteId);
+            const evaluationResult = s.trainingSession?.evaluations?.[0]?.result ?? null;
             if (!current || s.trainingStatus === 'PROCESSED') {
-                byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id });
+                byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id, evaluationResult });
             } else if (s.trainingStatus === 'RUNNING' || s.trainingStatus === 'FINISHED' || s.trainingStatus === 'ERROR') {
-                byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id });
+                byRoute.set(s.trainingRouteId, { status: s.trainingStatus, sessionId: s.id, evaluationResult });
             }
         }
     }
@@ -168,6 +178,7 @@ export async function getRoutesForStudent(organizationId: string, studentId: str
             routeUrl: r.routeUrl,
             trainingStatus: info?.status ?? null,
             sessionId: info?.sessionId,
+            evaluationResult: info?.evaluationResult ?? null,
         };
     });
 }

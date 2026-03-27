@@ -51,6 +51,9 @@ export const TrainingLayout: React.FC = () => {
 
     const onBackTarget = useMemo(() => {
         const p = location.pathname;
+        if (p.match(/\/instructor\/sessions\/[^/]+$/)) return '/training/instructor/students';
+        if (p.match(/\/viewer\/[^/]+$/)) return '/training/instructor/students';
+        if (p.match(/\/instructor\/students\/[^/]+$/)) return '/training/instructor/students';
         if (p.startsWith('/training/admin/')) return '/training/admin/routes';
         return '/training/instructor/students';
     }, [location.pathname]);
