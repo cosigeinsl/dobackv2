@@ -27,7 +27,7 @@ export interface TelemetrySessionDTO {
             warnings?: string[];
         } | null;
         osrm?: {
-            geometry?: any;
+            geometry?: unknown;
         } | null;
     };
     summary: {
