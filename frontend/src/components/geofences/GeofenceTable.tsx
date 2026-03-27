@@ -6,6 +6,7 @@ import RectangleIcon from '@mui/icons-material/RectangleOutlined';
 import Box from '@mui/material/Box';
 import Chip from '@mui/material/Chip';
 import IconButton from '@mui/material/IconButton';
+import Paper from '@mui/material/Paper';
 import Stack from '@mui/material/Stack';
 import Switch from '@mui/material/Switch';
 import Table from '@mui/material/Table';
@@ -82,7 +83,50 @@ export const GeofenceTable: React.FC<GeofenceTableProps> = ({
 
     return (
         <>
-            <TableContainer>
+            {/* Mobile card list — visible only on xs */}
+            <Box sx={{ display: { xs: 'block', sm: 'none' } }}>
+                {paginatedGeofences.map((geofence) => (
+                    <Paper
+                        key={geofence.id}
+                        variant="outlined"
+                        sx={{ p: 1.5, mb: 1, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
+                    >
+                        <Stack direction="row" alignItems="center" spacing={1.5} sx={{ minWidth: 0 }}>
+                            <Box sx={{ color: getGeofenceColor(geofence), flexShrink: 0 }}>
+                                {getTypeIcon(geofence.type)}
+                            </Box>
+                            <Box sx={{ minWidth: 0 }}>
+                                <Typography variant="body2" fontWeight="medium" noWrap>
+                                    {geofence.name}
+                                </Typography>
+                                <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+                                    <Chip label={geofence.type} size="small" color="primary" />
+                                    <Chip
+                                        label={geofence.enabled ? 'Activo' : 'Inactivo'}
+                                        size="small"
+                                        color={geofence.enabled ? 'success' : 'default'}
+                                    />
+                                </Stack>
+                            </Box>
+                        </Stack>
+                        <Stack direction="row" spacing={0.5} flexShrink={0}>
+                            <Tooltip title="Editar">
+                                <IconButton size="small" color="primary" onClick={() => onEditGeofence(geofence)}>
+                                    <EditIcon />
+                                </IconButton>
+                            </Tooltip>
+                            <Tooltip title="Eliminar">
+                                <IconButton size="small" color="error" onClick={() => onDeleteGeofence(geofence.id)}>
+                                    <DeleteIcon />
+                                </IconButton>
+                            </Tooltip>
+                        </Stack>
+                    </Paper>
+                ))}
+            </Box>
+
+            {/* Desktop table — hidden on xs */}
+            <TableContainer sx={{ overflowX: 'auto', display: { xs: 'none', sm: 'block' } }}>
                 <Table>
                     <TableHead>
                         <TableRow>

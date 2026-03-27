@@ -34,9 +34,10 @@ const DashboardActionsBar: React.FC = () => {
         <Box
             sx={{
                 position: 'fixed',
-                top: '60px', // Debajo del nav principal
-                right: '20px',
-                zIndex: 1000,
+                top: { xs: 'auto', md: '60px' },
+                bottom: { xs: '80px', md: 'auto' },
+                right: { xs: '16px', md: '20px' },
+                zIndex: 1100,
                 display: 'flex',
                 gap: 1,
                 alignItems: 'center'

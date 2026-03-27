@@ -1005,7 +1005,7 @@ const RouteMapComponent: React.FC<RouteMapComponentProps> = ({
                 height: height,
                 position: 'relative',
                 ...(isFullscreen ? {
-                    height: '100vh',
+                    height: 'calc(100vh - 60px)',
                     width: '100vw',
                     backgroundColor: 'white'
                 } : {})
