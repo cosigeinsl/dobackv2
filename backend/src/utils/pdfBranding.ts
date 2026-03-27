@@ -56,7 +56,7 @@ export const PDF_BRANDING = {
 /**
  * Cabecera de página (título + número de página). Usar en todas las páginas del PDF.
  */
-export function applyPageHeader(doc: any, pageNumber: number, totalPages: number): void {
+export function applyPageHeader(doc: PDFKit.PDFDocument, pageNumber: number, totalPages: number): void {
     const { fontSizes, margins } = PDF_BRANDING;
     const headerHeight = 22;
 
@@ -81,7 +81,7 @@ export function applyPageHeader(doc: any, pageNumber: number, totalPages: number
  * Aplica branding a la portada de un PDF.
  * topOffset: espacio reservado arriba (ej. cabecera de página).
  */
-export function applyCoverBranding(doc: any, title: string, subtitle?: string, topOffset: number = 0): void {
+export function applyCoverBranding(doc: PDFKit.PDFDocument, title: string, subtitle?: string, topOffset: number = 0): void {
     const { colors, fontSizes, margins, company } = PDF_BRANDING;
     const blockHeight = 100;
 
@@ -125,7 +125,7 @@ export function applyCoverBranding(doc: any, title: string, subtitle?: string, t
  * Cabecera por vehículo (estilo dashboard: azul medio, texto blanco legible).
  * topOffset: espacio reservado arriba (ej. cabecera de página).
  */
-export function applyVehicleFichaHeader(doc: any, vehicleName: string, periodStr: string, topOffset: number = 0): number {
+export function applyVehicleFichaHeader(doc: PDFKit.PDFDocument, vehicleName: string, periodStr: string, topOffset: number = 0): number {
     const { fontSizes, margins } = PDF_BRANDING;
     const headerHeight = 80;
 
@@ -158,7 +158,7 @@ export function applyVehicleFichaHeader(doc: any, vehicleName: string, periodStr
 /**
  * Aplica estilo de sección con título destacado
  */
-export function applySectionStyle(doc: any, title: string, yPosition: number): number {
+export function applySectionStyle(doc: PDFKit.PDFDocument, title: string, yPosition: number): number {
     const { colors, fontSizes, margins } = PDF_BRANDING;
 
     // Línea decorativa superior (sutil, estilo dashboard)
@@ -190,7 +190,7 @@ export function applySectionStyle(doc: any, title: string, yPosition: number): n
  * @returns Y inicial para el contenido (con padding)
  */
 export function drawSectionBlockStart(
-    doc: any,
+    doc: PDFKit.PDFDocument,
     startY: number,
     title: string,
     sectionKey: keyof typeof PDF_BRANDING.fichaSectionColors,
@@ -236,7 +236,7 @@ export function drawSectionBlockStart(
  * Tras dibujar, resetea fillColor a negro para que el texto sea siempre visible.
  */
 export function drawSectionContentBox(
-    doc: any,
+    doc: PDFKit.PDFDocument,
     contentStartY: number,
     contentHeight: number,
     sectionKey: keyof typeof PDF_BRANDING.fichaSectionColors,
@@ -263,7 +263,7 @@ export function drawSectionContentBox(
  * Aplica estilo de tabla (encabezado gris, texto blanco).
  * colWidths opcional: anchos por columna (debe sumar contentWidth).
  */
-export function applyTableStyle(doc: any, headers: string[], startY: number, pageWidth: number = 595, colWidths?: number[]): number {
+export function applyTableStyle(doc: PDFKit.PDFDocument, headers: string[], startY: number, pageWidth: number = 595, colWidths?: number[]): number {
     const { fontSizes, margins } = PDF_BRANDING;
     const contentWidth = pageWidth - (margins.page * 2);
     const widths = colWidths ?? headers.map(() => contentWidth / headers.length);
@@ -290,7 +290,7 @@ export function applyTableStyle(doc: any, headers: string[], startY: number, pag
  * Dibuja una fila de tabla con fondo alternado y bordes (incl. líneas verticales entre celdas)
  */
 export function drawTableRowWithBorders(
-    doc: any,
+    doc: PDFKit.PDFDocument,
     cells: string[],
     startY: number,
     colWidths: number[],
@@ -331,7 +331,7 @@ export function drawTableRowWithBorders(
 /**
  * Aplica pie de página con branding
  */
-export function applyFooter(doc: any, pageNumber: number, totalPages?: number): void {
+export function applyFooter(doc: PDFKit.PDFDocument, pageNumber: number, totalPages?: number): void {
     const { colors, fontSizes, company } = PDF_BRANDING;
     const pageHeight = 842; // A4 height in points
     const footerY = pageHeight - 30;

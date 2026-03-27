@@ -58,7 +58,7 @@ export function validateVehicleKPISelect(select: Prisma.VehicleKPISelect | undef
     const selectFields = Object.keys(select);
 
     for (const field of selectFields) {
-        if (INVALID_VEHICLE_KPI_FIELDS.includes(field as any)) {
+        if (INVALID_VEHICLE_KPI_FIELDS.includes(field as typeof INVALID_VEHICLE_KPI_FIELDS[number])) {
             errors.push(`Campo '${field}' no existe en VehicleKPI`);
             
             // Sugerencias
@@ -71,7 +71,7 @@ export function validateVehicleKPISelect(select: Prisma.VehicleKPISelect | undef
                 suggestions.push('Calcular desde: distancia / tiempo');
                 suggestions.push('O usar: AdvancedVehicleKPI que tiene más campos');
             }
-        } else if (!VALID_VEHICLE_KPI_FIELDS.includes(field as any)) {
+        } else if (!VALID_VEHICLE_KPI_FIELDS.includes(field as typeof VALID_VEHICLE_KPI_FIELDS[number])) {
             errors.push(`Campo '${field}' no reconocido en VehicleKPI`);
         }
     }
@@ -90,11 +90,11 @@ export function createValidVehicleKPISelect(fields?: string[]): Prisma.VehicleKP
     const defaultFields = ['id', 'vehicleId', 'date', 'clave2Minutes', 'clave5Minutes', 'outOfParkMinutes', 'eventsHigh', 'eventsModerate', 'timeInWorkshop'];
     
     const requestedFields = fields || defaultFields;
-    const select: any = {};
-    
+    const select: Prisma.VehicleKPISelect = {};
+
     for (const field of requestedFields) {
-        if (VALID_VEHICLE_KPI_FIELDS.includes(field as any)) {
-            select[field] = true;
+        if (VALID_VEHICLE_KPI_FIELDS.includes(field as typeof VALID_VEHICLE_KPI_FIELDS[number])) {
+            (select as Record<string, boolean>)[field] = true;
         } else {
             logger.warn(`⚠️ Campo '${field}' ignorado - no existe en VehicleKPI`);
         }

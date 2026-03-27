@@ -133,119 +133,119 @@ export const validateCoordinates = (lat: number, lng: number): void => {
 };
 
 // Validaciones de telemetría
-export const isValidTelemetryData = (data: any): boolean => {
+export const isValidTelemetryData = (data: unknown): boolean => {
+    if (typeof data !== 'object' || data === null) return false;
+    const d = data as Record<string, unknown>;
     return (
-        typeof data === 'object' &&
-        data !== null &&
-        typeof data.latitude === 'number' &&
-        typeof data.longitude === 'number' &&
-        typeof data.speed === 'number' &&
-        typeof data.acceleration === 'number' &&
-        typeof data.temperature === 'number' &&
-        typeof data.batteryLevel === 'number' &&
-        isValidLatitude(data.latitude) &&
-        isValidLongitude(data.longitude) &&
-        data.speed >= 0 &&
-        data.acceleration >= -10 &&
-        data.acceleration <= 10 &&
-        data.temperature >= -50 &&
-        data.temperature <= 100 &&
-        data.batteryLevel >= 0 &&
-        data.batteryLevel <= 100
+        typeof d.latitude === 'number' &&
+        typeof d.longitude === 'number' &&
+        typeof d.speed === 'number' &&
+        typeof d.acceleration === 'number' &&
+        typeof d.temperature === 'number' &&
+        typeof d.batteryLevel === 'number' &&
+        isValidLatitude(d.latitude) &&
+        isValidLongitude(d.longitude) &&
+        d.speed >= 0 &&
+        d.acceleration >= -10 &&
+        d.acceleration <= 10 &&
+        d.temperature >= -50 &&
+        d.temperature <= 100 &&
+        d.batteryLevel >= 0 &&
+        d.batteryLevel <= 100
     );
 };
 
-export const validateTelemetryData = (data: any): void => {
+export const validateTelemetryData = (data: unknown): void => {
     if (!isValidTelemetryData(data)) {
         throw new ValidationError('Datos de telemetría inválidos');
     }
 };
 
 // Validaciones de reglas
-export const isValidRule = (rule: any): boolean => {
+export const isValidRule = (rule: unknown): boolean => {
+    if (typeof rule !== 'object' || rule === null) return false;
+    const r = rule as Record<string, unknown>;
     return (
-        typeof rule === 'object' &&
-        rule !== null &&
-        typeof rule.name === 'string' &&
-        typeof rule.description === 'string' &&
-        typeof rule.metric === 'string' &&
-        typeof rule.threshold === 'number' &&
-        typeof rule.condition === 'string' &&
-        typeof rule.action === 'string' &&
-        rule.name.length >= 2 &&
-        rule.name.length <= 50 &&
-        rule.description.length >= 2 &&
-        rule.description.length <= 200 &&
-        ['ltr', 'speed', 'acceleration', 'temperature', 'batteryLevel'].includes(rule.metric) &&
-        ['>', '<', '>=', '<=', '==', '!='].includes(rule.condition) &&
-        rule.action.length >= 2 &&
-        rule.action.length <= 100
+        typeof r.name === 'string' &&
+        typeof r.description === 'string' &&
+        typeof r.metric === 'string' &&
+        typeof r.threshold === 'number' &&
+        typeof r.condition === 'string' &&
+        typeof r.action === 'string' &&
+        r.name.length >= 2 &&
+        r.name.length <= 50 &&
+        r.description.length >= 2 &&
+        r.description.length <= 200 &&
+        ['ltr', 'speed', 'acceleration', 'temperature', 'batteryLevel'].includes(r.metric) &&
+        ['>', '<', '>=', '<=', '==', '!='].includes(r.condition) &&
+        r.action.length >= 2 &&
+        r.action.length <= 100
     );
 };
 
-export const validateRule = (rule: any): void => {
+export const validateRule = (rule: unknown): void => {
     if (!isValidRule(rule)) {
         throw new ValidationError('Regla inválida');
     }
 };
 
 // Validaciones de organización
-export const isValidOrganization = (org: any): boolean => {
+export const isValidOrganization = (org: unknown): boolean => {
+    if (typeof org !== 'object' || org === null) return false;
+    const o = org as Record<string, unknown>;
     return (
-        typeof org === 'object' &&
-        org !== null &&
-        typeof org.name === 'string' &&
-        typeof org.description === 'string' &&
-        org.name.length >= 2 &&
-        org.name.length <= 100 &&
-        org.description.length >= 2 &&
-        org.description.length <= 500
+        typeof o.name === 'string' &&
+        typeof o.description === 'string' &&
+        o.name.length >= 2 &&
+        o.name.length <= 100 &&
+        o.description.length >= 2 &&
+        o.description.length <= 500
     );
 };
 
-export const validateOrganization = (org: any): void => {
+export const validateOrganization = (org: unknown): void => {
     if (!isValidOrganization(org)) {
         throw new ValidationError('Datos de organización inválidos');
     }
 };
 
 // Validaciones de usuario
-export const isValidUser = (user: any): boolean => {
+export const isValidUser = (user: unknown): boolean => {
+    if (typeof user !== 'object' || user === null) return false;
+    const u = user as Record<string, unknown>;
     return (
-        typeof user === 'object' &&
-        user !== null &&
-        typeof user.email === 'string' &&
-        typeof user.name === 'string' &&
-        typeof user.role === 'string' &&
-        isValidEmail(user.email) &&
-        isValidName(user.name) &&
-        ['ADMIN', 'OPERATOR', 'VIEWER'].includes(user.role)
+        typeof u.email === 'string' &&
+        typeof u.name === 'string' &&
+        typeof u.role === 'string' &&
+        isValidEmail(u.email) &&
+        isValidName(u.name) &&
+        ['ADMIN', 'OPERATOR', 'VIEWER'].includes(u.role)
     );
 };
 
-export const validateUser = (user: any): void => {
+export const validateUser = (user: unknown): void => {
     if (!isValidUser(user)) {
         throw new ValidationError('Datos de usuario inválidos');
     }
 };
 
 // Validaciones de vehículo
-export const isValidVehicle = (vehicle: any): boolean => {
+export const isValidVehicle = (vehicle: unknown): boolean => {
+    if (typeof vehicle !== 'object' || vehicle === null) return false;
+    const v = vehicle as Record<string, unknown>;
     return (
-        typeof vehicle === 'object' &&
-        vehicle !== null &&
-        typeof vehicle.name === 'string' &&
-        typeof vehicle.model === 'string' &&
-        typeof vehicle.plateNumber === 'string' &&
-        typeof vehicle.status === 'string' &&
-        isValidName(vehicle.name) &&
-        isValidModel(vehicle.model) &&
-        isValidPlateNumber(vehicle.plateNumber) &&
-        ['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(vehicle.status)
+        typeof v.name === 'string' &&
+        typeof v.model === 'string' &&
+        typeof v.plateNumber === 'string' &&
+        typeof v.status === 'string' &&
+        isValidName(v.name) &&
+        isValidModel(v.model) &&
+        isValidPlateNumber(v.plateNumber) &&
+        ['ACTIVE', 'INACTIVE', 'MAINTENANCE'].includes(v.status)
     );
 };
 
-export const validateVehicle = (vehicle: any): void => {
+export const validateVehicle = (vehicle: unknown): void => {
     if (!isValidVehicle(vehicle)) {
         throw new ValidationError('Datos de vehículo inválidos');
     }
