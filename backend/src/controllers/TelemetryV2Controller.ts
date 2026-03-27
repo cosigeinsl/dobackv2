@@ -869,7 +869,7 @@ export class TelemetryV2Controller {
      */
     getEvents = async (req: Request, res: Response) => {
         try {
-            const { sessionId, type, severity, geofenceId, from, to, vehicleId } = req.query;
+            const { sessionId, type, severity, from, to, vehicleId } = req.query;
             const orgId = req.orgId;
 
             const { dateFrom: evDateFrom, dateToExclusive: evDateToExclusive } = (from || to) ? parseDateRangeForFilter(from as string, to as string) : { dateFrom: undefined, dateToExclusive: undefined };
@@ -1244,12 +1244,17 @@ export class TelemetryV2Controller {
             return { minLat: 0, maxLat: 0, minLng: 0, maxLng: 0 };
         }
 
-        let minLat = points[0].latitude;
-        let maxLat = points[0].latitude;
-        let minLng = points[0].longitude;
-        let maxLng = points[0].longitude;
+        const valid = points.filter(p => p.latitude != null && p.longitude != null) as (GpsPoint & { latitude: number; longitude: number })[];
+        if (valid.length === 0) {
+            return { minLat: 0, maxLat: 0, minLng: 0, maxLng: 0 };
+        }
 
-        points.forEach(point => {
+        let minLat = valid[0].latitude;
+        let maxLat = valid[0].latitude;
+        let minLng = valid[0].longitude;
+        let maxLng = valid[0].longitude;
+
+        valid.forEach(point => {
             minLat = Math.min(minLat, point.latitude);
             maxLat = Math.max(maxLat, point.latitude);
             minLng = Math.min(minLng, point.longitude);
@@ -1672,10 +1677,10 @@ export class TelemetryV2Controller {
         }
 
         const result = [points[0]]; // Siempre incluir el primer punto
-        let lastIncludedTime = new Date(points[0].timestamp).getTime();
+        let lastIncludedTime = points[0].timestamp != null ? new Date(points[0].timestamp).getTime() : 0;
 
         for (let i = 1; i < points.length; i++) {
-            const currentTime = new Date(points[i].timestamp).getTime();
+            const currentTime = points[i].timestamp != null ? new Date(points[i].timestamp as Date | string | number).getTime() : 0;
             const timeDiff = currentTime - lastIncludedTime;
 
             let shouldInclude = false;
@@ -1690,8 +1695,8 @@ export class TelemetryV2Controller {
                 case '100m': {
                     // Calcular distancia desde el último punto incluido
                     const lastPoint = result[result.length - 1];
-                    const latDiff = points[i].latitude - lastPoint.latitude;
-                    const lngDiff = points[i].longitude - lastPoint.longitude;
+                    const latDiff = (points[i].latitude ?? 0) - (lastPoint.latitude ?? 0);
+                    const lngDiff = (points[i].longitude ?? 0) - (lastPoint.longitude ?? 0);
                     const distance = Math.sqrt(latDiff * latDiff + lngDiff * lngDiff) * 111000; // En metros
                     shouldInclude = distance >= 100;
                     break;

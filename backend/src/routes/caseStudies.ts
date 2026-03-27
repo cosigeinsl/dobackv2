@@ -35,7 +35,7 @@ router.use(requireFormacion);
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -50,12 +50,12 @@ router.get('/stats', async (req: Request, res: Response) => {
             success: true,
             data: stats
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo estadísticas de casos:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo estadísticas',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -77,7 +77,7 @@ router.get('/stats', async (req: Request, res: Response) => {
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -87,7 +87,18 @@ router.get('/', async (req: Request, res: Response) => {
         }
 
         // Parsear filtros desde query params
-        const filters: any = {
+        const filters: {
+            organizationId: string;
+            type?: string;
+            vehicleId?: string;
+            isFavorite?: boolean;
+            tags?: string[];
+            searchQuery?: string;
+            minScore?: number;
+            maxScore?: number;
+            limit: number;
+            offset: number;
+        } = {
             organizationId,
             type: req.query.type as string | undefined,
             vehicleId: req.query.vehicleId as string | undefined,
@@ -103,7 +114,7 @@ router.get('/', async (req: Request, res: Response) => {
         if (req.query.tags) {
             filters.tags = typeof req.query.tags === 'string'
                 ? req.query.tags.split(',').map(t => t.trim())
-                : req.query.tags;
+                : (req.query.tags as string[]);
         }
 
         const result = await caseStudyService.listCaseStudies(filters);
@@ -118,12 +129,12 @@ router.get('/', async (req: Request, res: Response) => {
                 hasMore: (filters.offset + filters.limit) < result.total
             }
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error listando casos de estudio:', error);
         res.status(500).json({
             success: false,
             error: 'Error listando casos',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -135,7 +146,7 @@ router.get('/', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -157,12 +168,12 @@ router.get('/:id', async (req: Request, res: Response) => {
             success: true,
             data: caseStudy
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo caso de estudio:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo caso',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -192,9 +203,9 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
-        const organizationId = (req as any).orgId;
-        const userId = user?.userId;
+        const user = req.user;
+        const organizationId = req.orgId;
+        const userId = user?.id;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -252,12 +263,12 @@ router.post('/', async (req: Request, res: Response) => {
             data: caseStudy,
             message: 'Caso de estudio creado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error creando caso de estudio:', error);
         res.status(500).json({
             success: false,
             error: 'Error creando caso',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -269,7 +280,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -295,12 +306,12 @@ router.put('/:id', async (req: Request, res: Response) => {
             data: updated,
             message: 'Caso de estudio actualizado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error actualizando caso de estudio:', error);
         res.status(500).json({
             success: false,
             error: 'Error actualizando caso',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -312,8 +323,8 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const user = (req as any).user;
-        const organizationId = (req as any).orgId;
+        const user = req.user;
+        const organizationId = req.orgId;
         const userRole = user?.role;
 
         if (!organizationId) {
@@ -347,12 +358,12 @@ router.delete('/:id', async (req: Request, res: Response) => {
             success: true,
             message: 'Caso de estudio eliminado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error eliminando caso de estudio:', error);
         res.status(500).json({
             success: false,
             error: 'Error eliminando caso',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -364,7 +375,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.post('/:id/favorite', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -380,12 +391,12 @@ router.post('/:id/favorite', async (req: Request, res: Response) => {
             data: updated,
             message: updated.isFavorite ? 'Añadido a favoritos' : 'Eliminado de favoritos'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error toggleando favorito:', error);
         res.status(500).json({
             success: false,
             error: 'Error actualizando favorito',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });

@@ -223,15 +223,16 @@ class SessionRepository {
      * @param filters Filtros para los eventos
      * @returns Promise con array de eventos
      */
-    async getVehicleEvents(vehicleId: string, filters: { startDate?: Date; endDate?: Date; type?: string; severity?: string }) {
+    async getVehicleEvents(vehicleId: string, filters: { startDate?: Date; endDate?: Date; type?: string }) {
         try {
-            const { startDate, endDate, type, severity } = filters;
+            const { startDate, endDate, type } = filters;
 
             return await prisma.ejecucionEvento.findMany({
                 where: {
                     vehicleId,
                     ...(startDate && { triggeredAt: { gte: startDate } }),
-                    ...(endDate && { triggeredAt: { lte: endDate } })
+                    ...(endDate && { triggeredAt: { lte: endDate } }),
+                    ...(type && { GestorDeEvento: { type: type as import('@prisma/client').EventType } })
                 },
                 include: {
                     GestorDeEvento: true

@@ -10,6 +10,9 @@
 import { Router } from 'express';
 import { redisService } from '../services/redisService';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
+import { requireRole } from '../middleware/authorization';
+import { UserRole } from '../types/domain';
 import { cacheHealthCheck } from '../middleware/cache';
 import { createLogger } from '../utils/logger';
 
@@ -20,13 +23,13 @@ const logger = createLogger('CacheRoutes');
  * GET /api/cache/health
  * Health check de Redis y estadísticas
  */
-router.get('/health', cacheHealthCheck);
+router.get('/health', authenticate, requireOrg, cacheHealthCheck);
 
 /**
  * GET /api/cache/stats
  * Estadísticas detalladas de caché
  */
-router.get('/stats', authenticate, async (req, res) => {
+router.get('/stats', authenticate, requireOrg, async (req, res) => {
     try {
         const stats = await redisService.getStats();
         
@@ -40,13 +43,13 @@ router.get('/stats', authenticate, async (req, res) => {
                 uptime: stats.connected ? 'Connected' : 'Disconnected'
             }
         });
-    } catch (error: any) {
-        logger.error('Error obteniendo estadísticas de caché', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error obteniendo estadísticas de caché', { error: error instanceof Error ? error.message : String(error) });
         
         res.status(500).json({
             success: false,
             error: 'Error obteniendo estadísticas',
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -55,22 +58,13 @@ router.get('/stats', authenticate, async (req, res) => {
  * DELETE /api/cache/clear
  * Limpiar toda la caché (solo ADMIN)
  */
-router.delete('/clear', authenticate, async (req, res) => {
+router.delete('/clear', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (req, res) => {
     try {
-        // Verificar que el usuario es ADMIN
-        const user = (req as any).user;
-        
-        if (user.role !== 'ADMIN') {
-            return res.status(403).json({
-                success: false,
-                error: 'Solo administradores pueden limpiar la caché'
-            });
-        }
-        
+        const user = req.user;
         const success = await redisService.flushAll();
         
         if (success) {
-            logger.info('✅ Caché limpiada por admin', { userId: user.id, userName: user.name });
+            logger.info('✅ Caché limpiada por admin', { userId: user?.id, userName: user?.name });
             
             res.json({
                 success: true,
@@ -83,13 +77,13 @@ router.delete('/clear', authenticate, async (req, res) => {
             });
         }
         
-    } catch (error: any) {
-        logger.error('Error limpiando caché', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error limpiando caché', { error: error instanceof Error ? error.message : String(error) });
         
         res.status(500).json({
             success: false,
             error: 'Error limpiando caché',
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -98,22 +92,14 @@ router.delete('/clear', authenticate, async (req, res) => {
  * DELETE /api/cache/pattern/:pattern
  * Limpiar caché por patrón (solo ADMIN)
  */
-router.delete('/pattern/:pattern', authenticate, async (req, res) => {
+router.delete('/pattern/:pattern', authenticate, requireOrg, requireRole([UserRole.ADMIN]), async (req, res) => {
     try {
-        const user = (req as any).user;
-        
-        if (user.role !== 'ADMIN') {
-            return res.status(403).json({
-                success: false,
-                error: 'Solo administradores pueden limpiar la caché'
-            });
-        }
-        
+        const user = req.user;
         const { pattern } = req.params;
         const deleted = await redisService.delPattern(pattern);
         
         logger.info('✅ Caché limpiada por patrón', {
-            userId: user.id,
+            userId: user?.id,
             pattern,
             deleted
         });
@@ -124,13 +110,13 @@ router.delete('/pattern/:pattern', authenticate, async (req, res) => {
             deleted
         });
         
-    } catch (error: any) {
-        logger.error('Error limpiando caché por patrón', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('Error limpiando caché por patrón', { error: error instanceof Error ? error.message : String(error) });
         
         res.status(500).json({
             success: false,
             error: 'Error limpiando caché',
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -139,7 +125,7 @@ router.delete('/pattern/:pattern', authenticate, async (req, res) => {
  * GET /api/cache/ping
  * Verificar conectividad con Redis
  */
-router.get('/ping', async (req, res) => {
+router.get('/ping', authenticate, requireOrg, async (req, res) => {
     try {
         const pong = await redisService.ping();
         
@@ -148,11 +134,11 @@ router.get('/ping', async (req, res) => {
             connected: pong,
             message: pong ? 'PONG' : 'Redis no disponible'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         res.json({
             success: false,
             connected: false,
-            message: error.message
+            message: error instanceof Error ? error.message : String(error)
         });
     }
 });
