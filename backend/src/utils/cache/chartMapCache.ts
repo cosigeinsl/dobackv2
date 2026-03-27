@@ -23,7 +23,7 @@ class ChartMapCache {
     /**
      * Genera clave de cache para gráfica
      */
-    private generateChartKey(config: any): string {
+    private generateChartKey(config: unknown): string {
         const hash = createHash('md5');
         hash.update(JSON.stringify(config));
         return `chart:${hash.digest('hex')}`;
@@ -72,7 +72,7 @@ class ChartMapCache {
     /**
      * Obtiene gráfica del cache o null si no existe
      */
-    getChart(config: any): Buffer | null {
+    getChart(config: unknown): Buffer | null {
         this.cleanExpired();
         const key = this.generateChartKey(config);
         const entry = this.cache.get(key);
@@ -90,7 +90,7 @@ class ChartMapCache {
     /**
      * Guarda gráfica en cache
      */
-    setChart(config: any, buffer: Buffer): void {
+    setChart(config: unknown, buffer: Buffer): void {
         this.cleanExpired();
         this.evictIfNeeded();
 

@@ -6,29 +6,29 @@ export interface GroupedEvent {
     type: string;
     severity: string;
     count: number;
-    events: any[];
+    events: unknown[];
 }
 
 export interface EventGroups {
     stability: {
-        grave: any[];
-        moderada: any[];
-        leve: any[];
+        grave: unknown[];
+        moderada: unknown[];
+        leve: unknown[];
         total: number;
     };
     speed: {
-        grave: any[];
-        moderada: any[];
-        leve: any[];
+        grave: unknown[];
+        moderada: unknown[];
+        leve: unknown[];
         total: number;
     };
     geofence: {
-        enter: any[];
-        exit: any[];
+        enter: unknown[];
+        exit: unknown[];
         total: number;
     };
     operational: {
-        byKey: Record<number, any[]>;
+        byKey: Record<number, unknown[]>;
         total: number;
     };
 }
@@ -36,19 +36,20 @@ export interface EventGroups {
 /**
  * Agrupa eventos de estabilidad por severidad
  */
-export function groupStabilityEventsBySeverity(events: any[]): EventGroups['stability'] {
-    const grave: any[] = [];
-    const moderada: any[] = [];
-    const leve: any[] = [];
+export function groupStabilityEventsBySeverity(events: unknown[]): EventGroups['stability'] {
+    const grave: unknown[] = [];
+    const moderada: unknown[] = [];
+    const leve: unknown[] = [];
 
     events.forEach(event => {
-        const severity = (event.severidad || event.severity || '').toUpperCase();
+        const ev = event as Record<string, unknown>;
+        const severity = ((ev.severidad || ev.severity || '') as string).toUpperCase();
         if (severity === 'GRAVE' || severity === 'CRITICAL' || severity === 'HIGH') {
-            grave.push(event);
+            grave.push(ev);
         } else if (severity === 'MODERADA' || severity === 'MODERATE' || severity === 'MEDIUM') {
-            moderada.push(event);
+            moderada.push(ev);
         } else {
-            leve.push(event);
+            leve.push(ev);
         }
     });
 
@@ -63,22 +64,23 @@ export function groupStabilityEventsBySeverity(events: any[]): EventGroups['stab
 /**
  * Agrupa violaciones de velocidad por tipo DGT
  */
-export function groupSpeedViolationsByType(violations: any[]): EventGroups['speed'] {
-    const grave: any[] = [];
-    const moderada: any[] = [];
-    const leve: any[] = [];
+export function groupSpeedViolationsByType(violations: unknown[]): EventGroups['speed'] {
+    const grave: unknown[] = [];
+    const moderada: unknown[] = [];
+    const leve: unknown[] = [];
 
     violations.forEach(violation => {
-        const violationType = (violation.violationType || violation.tipo || 'leve').toLowerCase();
-        const excess = violation.exceso || violation.excess || 0;
+        const v = violation as Record<string, unknown>;
+        const violationType = ((v.violationType || v.tipo || 'leve') as string).toLowerCase();
+        const excess = (v.exceso || v.excess || 0) as number;
 
         // Clasificar según normativa DGT
         if (excess > 20 || violationType === 'grave') {
-            grave.push(violation);
+            grave.push(v);
         } else if (excess > 10 || violationType === 'moderada' || violationType === 'moderate') {
-            moderada.push(violation);
+            moderada.push(v);
         } else {
-            leve.push(violation);
+            leve.push(v);
         }
     });
 
@@ -93,16 +95,17 @@ export function groupSpeedViolationsByType(violations: any[]): EventGroups['spee
 /**
  * Agrupa eventos de geocercas por tipo
  */
-export function groupGeofenceEventsByType(events: any[]): EventGroups['geofence'] {
-    const enter: any[] = [];
-    const exit: any[] = [];
+export function groupGeofenceEventsByType(events: unknown[]): EventGroups['geofence'] {
+    const enter: unknown[] = [];
+    const exit: unknown[] = [];
 
     events.forEach(event => {
-        const type = (event.type || '').toUpperCase();
+        const e = event as Record<string, unknown>;
+        const type = ((e.type || '') as string).toUpperCase();
         if (type === 'ENTER' || type === 'ENTRADA') {
-            enter.push(event);
+            enter.push(e);
         } else if (type === 'EXIT' || type === 'SALIDA') {
-            exit.push(event);
+            exit.push(e);
         }
     });
 
@@ -116,8 +119,8 @@ export function groupGeofenceEventsByType(events: any[]): EventGroups['geofence'
 /**
  * Agrupa eventos operativos por clave
  */
-export function groupOperationalEventsByKey(segments: any[]): EventGroups['operational'] {
-    const byKey: Record<number, any[]> = {
+export function groupOperationalEventsByKey(segments: unknown[]): EventGroups['operational'] {
+    const byKey: Record<number, unknown[]> = {
         0: [],
         1: [],
         2: [],
@@ -126,9 +129,10 @@ export function groupOperationalEventsByKey(segments: any[]): EventGroups['opera
     };
 
     segments.forEach(segment => {
-        const clave = segment.clave || segment.key || 0;
+        const s = segment as Record<string, unknown>;
+        const clave = (s.clave || s.key || 0) as number;
         if (byKey[clave] !== undefined) {
-            byKey[clave].push(segment);
+            byKey[clave].push(s);
         }
     });
 
@@ -142,10 +146,10 @@ export function groupOperationalEventsByKey(segments: any[]): EventGroups['opera
  * Agrupa todos los eventos por tipo
  */
 export function groupAllEvents(data: {
-    stabilityEvents?: any[];
-    speedViolations?: any[];
-    geofenceEvents?: any[];
-    operationalSegments?: any[];
+    stabilityEvents?: unknown[];
+    speedViolations?: unknown[];
+    geofenceEvents?: unknown[];
+    operationalSegments?: unknown[];
 }): EventGroups {
     return {
         stability: data.stabilityEvents
