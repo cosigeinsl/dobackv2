@@ -262,7 +262,8 @@ export class AutomaticDataUploadService extends EventEmitter {
         }
 
         const processorStats = this.processor.getStats();
-        return processorStats.fileWatcherStats.pendingFiles || 0;
+        const stats = processorStats.fileWatcherStats as { pendingFiles: number; errorFiles: number };
+        return Array.from({ length: stats.pendingFiles || 0 });
     }
 
     /**
@@ -274,7 +275,8 @@ export class AutomaticDataUploadService extends EventEmitter {
         }
 
         const processorStats = this.processor.getStats();
-        return processorStats.fileWatcherStats.errorFiles || 0;
+        const stats = processorStats.fileWatcherStats as { pendingFiles: number; errorFiles: number };
+        return Array.from({ length: stats.errorFiles || 0 });
     }
 
     /**

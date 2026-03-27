@@ -318,9 +318,10 @@ export class DailyMissionAnalyzer {
         const endState = this.normalizeRotativoState(rotativoMeasurements?.[rotativoMeasurements.length - 1]?.state);
 
         // ✅ CORRECCIÓN: Asegurar que vehicleName siempre tenga un valor legible (licensePlate, name o identifier)
-        const vehicleName = session.Vehicle?.licensePlate ||
-            session.Vehicle?.name ||
-            session.Vehicle?.identifier ||
+        const vehicle = session.Vehicle as { licensePlate?: string; name?: string; identifier?: string } | undefined;
+        const vehicleName = vehicle?.licensePlate ||
+            vehicle?.name ||
+            vehicle?.identifier ||
             session.vehicleId; // Último fallback al ID
 
         const mission: Mission = {

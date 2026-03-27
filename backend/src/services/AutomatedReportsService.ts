@@ -15,6 +15,50 @@ export interface AutomatedReportConfig {
   nextSend?: Date;
 }
 
+export interface ReportKpisData {
+  states?: {
+    states?: { key: number; name: string; duration_seconds: number; duration_formatted: string }[];
+    total_duration_seconds?: number;
+    total_duration_formatted?: string;
+    emergency_departures?: number;
+    length?: number;
+  };
+  vehicles_count?: number;
+  vehicles?: unknown[];
+  sessions_count?: number;
+  total_distance_km?: number;
+  disponibilidad?: number;
+  tiempo_respuesta?: number;
+  eficiencia?: number;
+  activity?: {
+    km_total?: number;
+  };
+}
+
+export interface ReportStabilityData {
+  total_incidents?: number;
+  critical?: number;
+  moderate?: number;
+  light?: number;
+  por_tipo?: Record<string, number>;
+  eventos_detallados?: {
+    critical: unknown[];
+    moderate: unknown[];
+    light: unknown[];
+  };
+}
+
+export interface ReportActivityData {
+  km_total?: number;
+  driving_hours?: number;
+  driving_hours_formatted?: string;
+  rotativo_on_seconds?: number;
+  rotativo_on_percentage?: number;
+  rotativo_on_formatted?: string;
+  emergency_departures?: number;
+  average_speed?: number;
+}
+
 export interface ReportData {
   organizationId: string;
   period: {
@@ -22,9 +66,9 @@ export interface ReportData {
     end: Date;
     type: 'weekly' | 'monthly';
   };
-  kpis: unknown;
-  stability: unknown;
-  activity: unknown;
+  kpis: ReportKpisData | null;
+  stability: ReportStabilityData | null;
+  activity: ReportActivityData | null;
   recommendations: string[];
   insights: string[];
 }
@@ -403,9 +447,9 @@ export class AutomatedReportsService {
    * Genera insights automáticos basados en los datos
    */
   private async generateInsights(
-    kpisData: unknown,
-    stabilityData: unknown,
-    activityData: unknown,
+    kpisData: ReportKpisData | null,
+    stabilityData: ReportStabilityData | null,
+    activityData: ReportActivityData | null,
     type: 'weekly' | 'monthly'
   ): Promise<string[]> {
     const insights: string[] = [];
@@ -465,9 +509,9 @@ export class AutomatedReportsService {
    * Genera recomendaciones automáticas
    */
   private async generateRecommendations(
-    kpisData: unknown,
-    stabilityData: unknown,
-    activityData: unknown
+    kpisData: ReportKpisData | null,
+    stabilityData: ReportStabilityData | null,
+    activityData: ReportActivityData | null
   ): Promise<string[]> {
     const recommendations: string[] = [];
 

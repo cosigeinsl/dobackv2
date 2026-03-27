@@ -14,6 +14,7 @@ import { AdvancedKPICalculationService } from './AdvancedKPICalculationService';
 import { FileInfo, FileWatcherService } from './FileWatcherService';
 import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 import { UploadPostProcessor } from './upload/UploadPostProcessor';
+import { calculateSIF } from '../utils/sifCalculator';
 
 export interface SessionGroup {
     vehicleId: string;
@@ -120,13 +121,14 @@ export class AutoSessionProcessor extends EventEmitter {
         );
 
         if (!group) {
-            // Obtener organizationId correcto desde la BD
-            const org = await prisma.organization.findFirst({
-                where: { name: 'Bomberos Madrid' }
+            // Resolve organizationId from the vehicle record (multi-tenant safe)
+            const vehicle = await prisma.vehicle.findFirst({
+                where: { id: fileInfo.vehicleId },
+                select: { organizationId: true }
             });
 
-            if (!org) {
-                logger.warn(`⚠️ Organización 'Bomberos Madrid' no encontrada, saltando archivo ${fileInfo.fileName}`);
+            if (!vehicle) {
+                logger.warn(`⚠️ Vehículo '${fileInfo.vehicleId}' no encontrado en BD, saltando archivo ${fileInfo.fileName}`);
                 return;
             }
 
@@ -140,7 +142,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     ESTABILIDAD: [],
                     ROTATIVO: []
                 },
-                organizationId: org.id // Usar UUID correcto
+                organizationId: vehicle.organizationId
             };
             this.processingQueue.push(group);
         }
@@ -390,7 +392,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const buffer = fs.readFileSync(fileInfo.filePath);
                 const result = parseGPSFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
-                gpsData.push(...data);
+                gpsData.push(...(data as unknown as Record<string, unknown>[]));
                 logger.debug(`📍 Procesados ${data.length} puntos GPS de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando GPS ${fileInfo.fileName}:`, error);
@@ -404,7 +406,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const buffer = fs.readFileSync(fileInfo.filePath);
                 const result = parseStabilityFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
-                stabilityData.push(...data);
+                stabilityData.push(...(data as unknown as Record<string, unknown>[]));
                 logger.debug(`⚖️ Procesados ${data.length} puntos de estabilidad de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando estabilidad ${fileInfo.fileName}:`, error);
@@ -418,7 +420,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const buffer = fs.readFileSync(fileInfo.filePath);
                 const result = parseCANFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
-                canData.push(...data);
+                canData.push(...(data as unknown as Record<string, unknown>[]));
                 logger.debug(`🚗 Procesados ${data.length} frames CAN de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando CAN ${fileInfo.fileName}:`, error);
@@ -432,7 +434,7 @@ export class AutoSessionProcessor extends EventEmitter {
                 const buffer = fs.readFileSync(fileInfo.filePath);
                 const result = parseRotativoFile(buffer, descartes);
                 const data = result.sessions.flatMap(s => s.data);
-                rotativoData.push(...data);
+                rotativoData.push(...(data as unknown as Record<string, unknown>[]));
                 logger.debug(`🔄 Procesados ${data.length} puntos rotativo de ${fileInfo.fileName}`);
             } catch (error) {
                 logger.error(`❌ Error procesando rotativo ${fileInfo.fileName}:`, error);
@@ -441,11 +443,14 @@ export class AutoSessionProcessor extends EventEmitter {
 
         // Sincronizar timestamps entre GPS y estabilidad
         const { gpsData: syncedGpsData, stabilityData: syncedStabilityData } =
-            synchronizeTimestamps(gpsData, stabilityData);
+            synchronizeTimestamps(
+                gpsData as unknown as Parameters<typeof synchronizeTimestamps>[0],
+                stabilityData as unknown as Parameters<typeof synchronizeTimestamps>[1]
+            );
 
         return {
-            gpsData: syncedGpsData,
-            stabilityData: syncedStabilityData,
+            gpsData: syncedGpsData as unknown as Record<string, unknown>[],
+            stabilityData: syncedStabilityData as unknown as Record<string, unknown>[],
             canData,
             rotativoData
         };
@@ -462,7 +467,7 @@ export class AutoSessionProcessor extends EventEmitter {
         const allData = [data.gpsData, data.stabilityData, data.canData, data.rotativoData];
         for (const arr of allData) {
             for (const d of arr) {
-                const ts = this.getTimestamp(d.timestamp);
+                const ts = this.getTimestamp(d.timestamp as string | Date);
                 if (!isNaN(ts)) {
                     if (minTimestamp === null || ts < minTimestamp) minTimestamp = ts;
                     if (maxTimestamp === null || ts > maxTimestamp) maxTimestamp = ts;
@@ -515,7 +520,7 @@ export class AutoSessionProcessor extends EventEmitter {
             for (let i = 0; i < data.gpsData.length; i += 1000) {
                 const batch = data.gpsData.slice(i, i + 1000).map((point) => ({
                     sessionId,
-                    timestamp: point.timestamp,
+                    timestamp: point.timestamp as string | Date,
                     latitude: point.latitude,
                     longitude: point.longitude,
                     altitude: point.altitude,
@@ -530,7 +535,8 @@ export class AutoSessionProcessor extends EventEmitter {
                 }));
 
                 await prisma.gpsMeasurement.createMany({
-                    data: batch,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
+                    data: batch as any,
                     skipDuplicates: true
                 });
             }
@@ -553,7 +559,6 @@ export class AutoSessionProcessor extends EventEmitter {
                         // ✅ NUEVO: Calcular SIF si no está presente
                         let sif = point.sif ?? null;
                         if (sif === null && point.ay !== undefined && point.az !== undefined) {
-                            const { calculateSIF } = require('../utils/sifCalculator');
                             const sifResult = calculateSIF({
                                 ay: Number(point.ay),
                                 az: Number(point.az),
@@ -566,7 +571,7 @@ export class AutoSessionProcessor extends EventEmitter {
 
                         return {
                             sessionId,
-                            timestamp: new Date(point.timestamp),
+                            timestamp: new Date(point.timestamp as string | number | Date),
                             ax: Number(point.ax),
                             ay: Number(point.ay),
                             az: Number(point.az),
@@ -583,7 +588,8 @@ export class AutoSessionProcessor extends EventEmitter {
 
                 if (batch.length > 0) {
                     await prisma.stabilityMeasurement.createMany({
-                        data: batch,
+                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
+                    data: batch as any,
                         skipDuplicates: true
                     });
                 }
@@ -599,7 +605,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     sessionId,
                     timestamp: typeof point.timestamp === 'string'
                         ? this.parseTimestamp(point.timestamp)
-                        : new Date(point.timestamp),
+                        : new Date(point.timestamp as string | number | Date),
                     engineRpm: point.engineRpm,
                     vehicleSpeed: point.vehicleSpeed,
                     fuelSystemStatus: point.fuelSystemStatus,
@@ -608,7 +614,8 @@ export class AutoSessionProcessor extends EventEmitter {
                 }));
 
                 await prisma.canMeasurement.createMany({
-                    data: batch,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
+                    data: batch as any,
                     skipDuplicates: true
                 });
             }
@@ -623,14 +630,15 @@ export class AutoSessionProcessor extends EventEmitter {
                     sessionId,
                     timestamp: typeof point.timestamp === 'string'
                         ? this.parseTimestamp(point.timestamp)
-                        : point.timestamp,
-                    state: point.state.toString(),
+                        : point.timestamp as string | Date,
+                    state: (point.state as { toString(): string }).toString(),
                     createdAt: new Date(),
                     updatedAt: new Date()
                 }));
 
                 await prisma.rotativoMeasurement.createMany({
-                    data: batch,
+                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
+                    data: batch as any,
                     skipDuplicates: true
                 });
             }
