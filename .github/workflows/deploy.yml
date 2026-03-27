@@ -252,6 +252,8 @@ jobs:
             # Marcar como rolled-back cualquier migración que quedó en estado "failed"
             # Esto permite que migrate deploy las vuelva a aplicar con el SQL idempotente corregido
             docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327110000_training_evaluation_rules --schema=prisma/schema.prisma 2>/dev/null || true
+            docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327130000_training_upload_log --schema=prisma/schema.prisma 2>/dev/null || true
+            docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327140000_training_p1_indexes --schema=prisma/schema.prisma 2>/dev/null || true
 
             echo "🔄 Ejecutando migraciones Prisma..."
             docker compose run --rm backend npx prisma@6 migrate deploy --schema=prisma/schema.prisma || {
