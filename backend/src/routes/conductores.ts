@@ -40,7 +40,7 @@ router.use(requireFormacionCompleta);
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -64,9 +64,9 @@ router.get('/', async (req: Request, res: Response) => {
             total,
             message: 'Conductores obtenidos correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error listando conductores:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -75,7 +75,7 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.get('/stats', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -88,9 +88,9 @@ router.get('/stats', async (req: Request, res: Response) => {
             data: stats,
             message: 'Estadísticas obtenidas correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo estadísticas:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -100,7 +100,7 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.get('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
@@ -118,9 +118,9 @@ router.get('/:id', async (req: Request, res: Response) => {
             data: conductor,
             message: 'Conductor obtenido correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo conductor:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -129,7 +129,7 @@ router.get('/:id', async (req: Request, res: Response) => {
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
         }
@@ -161,9 +161,9 @@ router.post('/', async (req: Request, res: Response) => {
             data: conductor,
             message: 'Conductor creado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error creando conductor:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -173,7 +173,7 @@ router.post('/', async (req: Request, res: Response) => {
 router.put('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
@@ -189,9 +189,9 @@ router.put('/:id', async (req: Request, res: Response) => {
             data: conductor,
             message: 'Conductor actualizado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error actualizando conductor:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -201,8 +201,8 @@ router.put('/:id', async (req: Request, res: Response) => {
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
-        const userRole = (req as any).user?.role;
+        const organizationId = req.orgId;
+        const userRole = req.user?.role;
 
         if (!organizationId) {
             return res.status(401).json({ success: false, message: 'organizationId requerido' });
@@ -225,9 +225,9 @@ router.delete('/:id', async (req: Request, res: Response) => {
             success: true,
             message: 'Conductor eliminado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error eliminando conductor:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -241,17 +241,18 @@ router.delete('/:id', async (req: Request, res: Response) => {
 router.get('/:id/progress', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        const organizationId = req.orgId;
         const service = getService(req);
-        const progress = await service.getConductorProgress(id);
+        const progress = await service.getConductorProgress(id, organizationId);
 
         res.json({
             success: true,
             data: progress,
             message: 'Progreso obtenido correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo progreso:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -261,8 +262,9 @@ router.get('/:id/progress', async (req: Request, res: Response) => {
 router.get('/:id/badges', async (req: Request, res: Response) => {
     try {
         const { id } = req.params;
+        const organizationId = req.orgId;
         const service = getService(req);
-        const badges = await service.getConductorBadges(id);
+        const badges = await service.getConductorBadges(id, organizationId);
 
         res.json({
             success: true,
@@ -270,9 +272,9 @@ router.get('/:id/badges', async (req: Request, res: Response) => {
             total: badges.length,
             message: 'Badges obtenidos correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo badges:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 
@@ -288,8 +290,9 @@ router.post('/:id/badges', async (req: Request, res: Response) => {
             return res.status(400).json({ success: false, message: 'badgeCode requerido' });
         }
 
+        const organizationId = req.orgId;
         const service = getService(req);
-        const badge = await service.awardBadge(id, badgeCode, sessionId);
+        const badge = await service.awardBadge(id, badgeCode, sessionId, organizationId);
 
         if (!badge) {
             return res.status(400).json({ success: false, message: 'No se pudo otorgar el badge (puede que ya lo tenga)' });
@@ -300,9 +303,9 @@ router.post('/:id/badges', async (req: Request, res: Response) => {
             data: badge,
             message: 'Badge otorgado correctamente'
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error otorgando badge:', error);
-        res.status(500).json({ success: false, message: error.message });
+        res.status(500).json({ success: false, message: error instanceof Error ? error.message : String(error) });
     }
 });
 

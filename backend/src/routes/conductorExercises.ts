@@ -45,7 +45,14 @@ router.get('/', async (req: Request, res: Response) => {
             });
         }
 
-        const filters: any = {
+        const filters: {
+            organizationId: string;
+            caseStudyId?: string;
+            conductorId?: string;
+            status?: 'pending' | 'reviewed' | 'graded';
+            limit: number;
+            offset: number;
+        } = {
             organizationId,
             caseStudyId: req.query.caseStudyId as string | undefined,
             conductorId: req.query.conductorId as string | undefined,
@@ -61,12 +68,12 @@ router.get('/', async (req: Request, res: Response) => {
             data: result.exercises,
             total: result.total
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error listando ejercicios:', error);
         res.status(500).json({
             success: false,
             error: 'Error listando ejercicios',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -92,12 +99,12 @@ router.get('/pending', async (req: Request, res: Response) => {
             success: true,
             data: exercises
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo ejercicios pendientes:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo ejercicios pendientes',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -131,12 +138,12 @@ router.get('/:id', async (req: Request, res: Response) => {
             success: true,
             data: exercise
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error obteniendo ejercicio:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo ejercicio',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -163,12 +170,12 @@ router.get('/:id/compare', async (req: Request, res: Response) => {
             success: true,
             data: comparison
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error comparando ejercicio:', error);
         res.status(500).json({
             success: false,
             error: 'Error comparando ejercicio',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -225,12 +232,12 @@ router.post('/', async (req: Request, res: Response) => {
             success: true,
             data: exercise
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error creando ejercicio:', error);
         res.status(500).json({
             success: false,
             error: 'Error creando ejercicio',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -271,7 +278,6 @@ router.post('/:id/review', async (req: Request, res: Response) => {
         }
 
         // Obtener caso de estudio para obtener sessionId
-        const pool = require('../config/database').default;
         const caseStudyResult = await pool.query(
             'SELECT session_id, vehicle_id, vehicle_name, session_date FROM case_studies WHERE id = $1',
             [exercise.caseStudyId]
@@ -315,12 +321,12 @@ router.post('/:id/review', async (req: Request, res: Response) => {
                 evaluation
             }
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error revisando ejercicio:', error);
         res.status(500).json({
             success: false,
             error: 'Error revisando ejercicio',
-            details: error.message
+            details: error instanceof Error ? error.message : String(error)
         });
     }
 });
