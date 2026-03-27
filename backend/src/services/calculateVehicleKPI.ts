@@ -54,7 +54,7 @@ export class KPIService {
             const sessionData = await this.getSessionData(sessionIds);
 
             // 4. Calcular KPIs desde segmentos operacionales
-            const kpiResult = await this.calculateKPIs(sessionData, zones, sessionIds);
+            const kpiResult = await this.calculateKPIs(sessionData, zones as unknown as GeofenceZoneKPI[], sessionIds);
 
             // 5. Guardar resultado
             await this.saveVehicleKPI(vehicleId, date, kpiResult);

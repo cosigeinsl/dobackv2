@@ -5,6 +5,7 @@
 
 
 import { EventEmitter } from 'events';
+import { Prisma, GeofenceType, GeofenceEventType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { PostGISGeometryService } from './PostGISGeometryService';
@@ -84,8 +85,8 @@ class GeofenceDatabaseService extends EventEmitter {
                     mode: data.mode,
                     enabled: data.enabled,
                     live: data.live,
-                    geometry: data.geometry,
-                    geometryCenter: data.geometryCenter,
+                    geometry: data.geometry as Prisma.InputJsonValue,
+                    geometryCenter: data.geometryCenter as Prisma.InputJsonValue,
                     geometryRadius: data.geometryRadius,
                     disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings,
                     ip: data.ip,
@@ -186,7 +187,7 @@ class GeofenceDatabaseService extends EventEmitter {
             }
 
             if (type) {
-                where.type = type;
+                where.type = type as GeofenceType;
             }
 
             if (tag) {
@@ -255,12 +256,13 @@ class GeofenceDatabaseService extends EventEmitter {
                     ...(data.mode && { mode: data.mode }),
                     ...(data.enabled !== undefined && { enabled: data.enabled }),
                     ...(data.live !== undefined && { live: data.live }),
-                    ...(data.geometry && { geometry: data.geometry }),
-                    ...(data.geometryCenter && { geometryCenter: data.geometryCenter }),
+                    ...(data.geometry && { geometry: data.geometry as Prisma.InputJsonValue }),
+                    ...(data.geometryCenter && { geometryCenter: data.geometryCenter as Prisma.InputJsonValue }),
                     ...(data.geometryRadius !== undefined && { geometryRadius: data.geometryRadius }),
                     ...(data.disallowedPrecedingTagSubstrings && { disallowedPrecedingTagSubstrings: data.disallowedPrecedingTagSubstrings }),
                     ...(data.ip && { ip: data.ip })
-                }
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union: dynamic spread of optional fields breaks strict type inference
+                } as any
             });
 
             if (geofence.count === 0) {
@@ -343,7 +345,7 @@ class GeofenceDatabaseService extends EventEmitter {
                     longitude: data.longitude,
                     speed: data.speed,
                     heading: data.heading,
-                    data: data.data ?? undefined,
+                    data: (data.data ?? undefined) as Prisma.InputJsonValue | undefined,
                     updatedAt: new Date()
                 }
             });
@@ -398,7 +400,7 @@ class GeofenceDatabaseService extends EventEmitter {
             }
 
             if (type) {
-                where.type = type;
+                where.type = type as GeofenceEventType;
             }
 
             if (startDate || endDate) {

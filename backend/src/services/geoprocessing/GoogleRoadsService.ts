@@ -48,7 +48,8 @@ export class GoogleRoadsService {
                 confidence: 'high',
                 source: 'cache',
                 roadType: cached.road_type as 'urban' | 'interurban' | 'highway',
-                placeId: cached.place_id || undefined,
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- place_id comes from Google API response stored as JSON; not in Prisma schema columns
+                placeId: (cached as any).place_id || undefined,
             };
         }
 
@@ -230,7 +231,7 @@ export class GoogleRoadsService {
             const snappedPoints: SnappedPoint[] = (snapResponse.data.snappedPoints || []).map((p: { location: { latitude: number; longitude: number }; originalIndex?: number; placeId: string }) => ({
                 latitude: p.location.latitude,
                 longitude: p.location.longitude,
-                originalIndex: p.originalIndex,
+                originalIndex: p.originalIndex ?? 0,
                 placeId: p.placeId,
             }));
 

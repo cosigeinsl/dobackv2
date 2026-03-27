@@ -5,6 +5,7 @@
 
 
 import { EventEmitter } from 'events';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -83,7 +84,7 @@ class AlertsDatabaseService extends EventEmitter {
                     escalationLevel: data.escalationLevel || 0,
                     autoResolved: data.autoResolved || false,
                     resolvedAt: data.resolvedAt,
-                    metadata: data.metadata,
+                    metadata: data.metadata as Prisma.InputJsonValue,
                     updatedAt: new Date()
                 }
             });
@@ -167,13 +168,14 @@ class AlertsDatabaseService extends EventEmitter {
             }
 
             if (startDate || endDate) {
-                where.createdAt = {};
+                const createdAtFilter: { gte?: Date; lte?: Date } = {};
                 if (startDate) {
-                    where.createdAt.gte = startDate;
+                    createdAtFilter.gte = startDate;
                 }
                 if (endDate) {
-                    where.createdAt.lte = endDate;
+                    createdAtFilter.lte = endDate;
                 }
+                where.createdAt = createdAtFilter;
             }
 
             const [alerts, total] = await Promise.all([
@@ -219,7 +221,7 @@ class AlertsDatabaseService extends EventEmitter {
                     ...(data.escalationLevel !== undefined && { escalationLevel: data.escalationLevel }),
                     ...(data.autoResolved !== undefined && { autoResolved: data.autoResolved }),
                     ...(data.resolvedAt && { resolvedAt: data.resolvedAt }),
-                    ...(data.metadata && { metadata: data.metadata })
+                    ...(data.metadata && { metadata: data.metadata as Prisma.InputJsonValue })
                 }
             });
 
@@ -320,12 +322,12 @@ class AlertsDatabaseService extends EventEmitter {
                     name: data.name,
                     description: data.description,
                     type: data.type,
-                    conditions: data.conditions,
+                    conditions: data.conditions as Prisma.InputJsonValue,
                     severity: data.severity,
                     enabled: data.enabled,
                     Organization: { connect: { id: data.organizationId } },
-                    escalationConfig: data.escalationConfig,
-                    notificationConfig: data.notificationConfig,
+                    escalationConfig: data.escalationConfig as Prisma.InputJsonValue,
+                    notificationConfig: data.notificationConfig as Prisma.InputJsonValue,
                     updatedAt: new Date()
                 }
             });
