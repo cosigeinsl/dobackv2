@@ -10,14 +10,14 @@
 
 // #region agent log - Configuración
 const DEBUG_ENABLED = process.env.DEBUG_MODE === 'true';
-const DEBUG_SERVER_ENDPOINT = process.env.DEBUG_SERVER_ENDPOINT || 'http://127.0.0.1:7242/ingest/e7169320-2f0f-4413-89c6-b60dbd32ca52';
+const DEBUG_SERVER_ENDPOINT = process.env.DEBUG_SERVER_ENDPOINT || '';
 const DEBUG_LOG_PATH = process.env.DEBUG_LOG_PATH || '.cursor/debug.log';
 // #endregion
 
 export interface DebugLogParams {
     location: string; // Formato: "file.ts:123" o "functionName"
     message: string;
-    data?: any;
+    data?: unknown;
     hypothesisId?: string; // ID de hipótesis (A, B, C, etc.)
     sessionId?: string; // ID de sesión de debug
     runId?: string; // ID de ejecución (pre-fix, post-fix, etc.)
@@ -87,7 +87,7 @@ export function debugLog(params: DebugLogParams): void {
 export function debugLogEntry(
     location: string,
     functionName: string,
-    params?: Record<string, any>,
+    params?: Record<string, unknown>,
     hypothesisId?: string
 ): void {
     debugLog({
@@ -104,7 +104,7 @@ export function debugLogEntry(
 export function debugLogExit(
     location: string,
     functionName: string,
-    returnValue?: any,
+    returnValue?: unknown,
     hypothesisId?: string
 ): void {
     debugLog({
@@ -121,7 +121,7 @@ export function debugLogExit(
 export function debugLogBefore(
     location: string,
     operation: string,
-    values: Record<string, any>,
+    values: Record<string, unknown>,
     hypothesisId?: string
 ): void {
     debugLog({
@@ -138,7 +138,7 @@ export function debugLogBefore(
 export function debugLogAfter(
     location: string,
     operation: string,
-    values: Record<string, any>,
+    values: Record<string, unknown>,
     hypothesisId?: string
 ): void {
     debugLog({
@@ -155,7 +155,7 @@ export function debugLogAfter(
 export function debugLogBranch(
     location: string,
     branch: string,
-    condition: any,
+    condition: unknown,
     hypothesisId?: string
 ): void {
     debugLog({
@@ -172,7 +172,7 @@ export function debugLogBranch(
 export function debugLogError(
     location: string,
     error: Error | string,
-    context?: Record<string, any>,
+    context?: Record<string, unknown>,
     hypothesisId?: string
 ): void {
     debugLog({

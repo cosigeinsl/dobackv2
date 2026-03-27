@@ -74,8 +74,8 @@ export async function parseGPSFile(filePath: string): Promise<GPSPoint[]> {
                     satellites: parseInt(satellites) || 0,
                     accuracy: parseFloat(accuracy) || 0
                 });
-            } catch (error: any) {
-                logger.warn(`Error procesando línea ${i}: ${error.message}`);
+            } catch (error: unknown) {
+                logger.warn(`Error procesando línea ${i}: ${(error as Error).message}`);
                 continue;
             }
         }
@@ -145,8 +145,8 @@ export async function parseCANFile(filePath: string): Promise<CANFrame[]> {
                         espActive: false
                     });
                 }
-            } catch (error: any) {
-                logger.warn(`Error procesando línea ${i}: ${error.message}`);
+            } catch (error: unknown) {
+                logger.warn(`Error procesando línea ${i}: ${(error as Error).message}`);
                 continue;
             }
         }

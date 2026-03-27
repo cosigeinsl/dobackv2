@@ -12,7 +12,7 @@ import { logger } from './logger';
 /**
  * Formato estándar de respuesta exitosa
  */
-export interface SuccessResponse<T = any> {
+export interface SuccessResponse<T = unknown> {
     success: true;
     data: T;
     timestamp?: string;
@@ -53,7 +53,7 @@ export interface ErrorResponse {
 /**
  * Tipo de respuesta API
  */
-export type ApiResponse<T = any> = SuccessResponse<T> | ErrorResponse;
+export type ApiResponse<T = unknown> = SuccessResponse<T> | ErrorResponse;
 
 /**
  * Envía una respuesta exitosa estandarizada
@@ -151,7 +151,7 @@ export function sendNotFoundError(res: Response, resource: string = 'Recurso'): 
  * Si ya está en formato estándar, la retorna tal cual
  * Si no, la envuelve en formato estándar
  */
-export function normalizeResponse<T>(data: any): SuccessResponse<T> {
+export function normalizeResponse<T>(data: unknown): SuccessResponse<T> {
     // Si ya está en formato estándar
     if (data && typeof data === 'object' && 'success' in data && 'data' in data) {
         return data as SuccessResponse<T>;
@@ -168,8 +168,8 @@ export function normalizeResponse<T>(data: any): SuccessResponse<T> {
 /**
  * Middleware helper para envolver respuestas automáticamente
  */
-export function wrapResponse<T>(handler: (req: any, res: Response) => Promise<T> | T) {
-    return async (req: any, res: Response, next: any) => {
+export function wrapResponse<T>(handler: (req: import('express').Request, res: Response) => Promise<T> | T) {
+    return async (req: import('express').Request, res: Response, next: import('express').NextFunction) => {
         try {
             const result = await handler(req, res);
 
@@ -181,14 +181,15 @@ export function wrapResponse<T>(handler: (req: any, res: Response) => Promise<T>
             // Normalizar y enviar respuesta
             const normalized = normalizeResponse(result);
             sendSuccess(res, normalized.data);
-        } catch (error: any) {
+        } catch (error: unknown) {
             if (res.headersSent) {
                 return next(error);
             }
 
-            const statusCode = error.statusCode || error.status || 500;
-            const code = error.code || error.name;
-            sendError(res, error, statusCode, code);
+            const err = error as { statusCode?: number; status?: number; code?: string; name?: string };
+            const statusCode = err.statusCode || err.status || 500;
+            const code = err.code || err.name;
+            sendError(res, error instanceof Error ? error : String(error), statusCode, code);
         }
     };
 }
