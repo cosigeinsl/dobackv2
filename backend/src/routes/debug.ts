@@ -20,6 +20,8 @@ import multer from 'multer';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { requireRole } from '../middleware/authorization';
+import { UserRole } from '../types/domain';
 import { logger } from '../utils/logger';
 
 // Parsers robustos para métricas detalladas
@@ -204,9 +206,10 @@ import { EventEmitter } from 'events';
 EventEmitter.defaultMaxListeners = 20;
 
 // ✅ CORRECCIÓN 2026-01-05: Reemplazado attachOrg por requireOrg para seguridad cross-org
-// Middleware de autenticación
+// Debug routes son solo para ADMIN
 router.use(authenticate);
 router.use(requireOrg);
+router.use(requireRole([UserRole.ADMIN]));
 
 // ========== FUNCIONES DE ANÁLISIS ==========
 // ✅ REFACTORIZADO: Funciones de detección de eventos movidas a StabilityEventAnalyzer
