@@ -2118,7 +2118,7 @@ router.post('/daily-analysis', upload.fields([
                 hora: e.timestamp,
                 tipo: e.tipo,
                 severidad: e.severidad,
-                si: (e.valores as Record<string, unknown>)?.si,
+                si: (e.valores as Record<string, unknown>)?.si as number,
                 descripcion: e.descripcion
             }));
 
