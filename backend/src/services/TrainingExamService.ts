@@ -2,7 +2,7 @@
  * TrainingExamService — Evaluación de sesiones estilo autoescuela.
  * Umbrales configurables por org (default) y por ruta (override).
  */
-import { TrainingExamConfig } from '@prisma/client';
+import { EvaluationResult, TrainingExamConfig } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 
 const SPEED_VIOLATION_GROUP_WINDOW_MS = 30 * 1000;
@@ -217,5 +217,31 @@ export async function createRuleFromConfig(
                 createdBy,
             },
         });
+    });
+}
+
+export async function createManualOverride(
+    _organizationId: string,
+    _sessionId: string,
+    trainingSessionId: string,
+    actorId: string,
+    result: EvaluationResult,
+    overrideReason: string
+): Promise<{ id: string; result: EvaluationResult; evaluatedAt: Date; overrideReason: string | null }> {
+    const now = new Date();
+    return prisma.sessionEvaluation.create({
+        data: {
+            trainingSessionId,
+            evaluatedAt: now,
+            rulesVersion: 0,
+            rulesSnapshot: {},
+            inputSnapshot: {},
+            result,
+            resultDetail: { manual: true, reason: overrideReason },
+            evaluatedBy: 'MANUAL_OVERRIDE',
+            overriddenBy: actorId,
+            overrideReason,
+        },
+        select: { id: true, result: true, evaluatedAt: true, overrideReason: true },
     });
 }

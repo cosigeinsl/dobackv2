@@ -3,7 +3,7 @@ import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 // Puedes importar servicios de notificación y comandos si existen
 
-interface EventoRecord {
+export interface EventoRecord {
     id: string;
     name?: string;
     type?: string;
