@@ -32,6 +32,7 @@ interface RouteWithStatus {
     routeUrl?: string | null;
     status: RouteStatus;
     sessionId?: string;
+    evaluationResult?: 'APTO' | 'SUSPENSO' | null;
 }
 
 function toRouteStatus(trainingStatus: string | null): RouteStatus {
@@ -65,10 +66,11 @@ export const StudentPage: React.FC = () => {
             });
             if (res.ok) {
                 const data = await res.json();
-                const raw = (data.routes || []) as Array<{ id: string; code: string; name: string; order: number; routeUrl?: string | null; trainingStatus: string | null; sessionId?: string }>;
+                const raw = (data.routes || []) as Array<{ id: string; code: string; name: string; order: number; routeUrl?: string | null; trainingStatus: string | null; sessionId?: string; evaluationResult?: 'APTO' | 'SUSPENSO' | null }>;
                 const list: RouteWithStatus[] = raw.map((r) => ({
                     ...r,
                     status: toRouteStatus(r.trainingStatus),
+                    evaluationResult: r.evaluationResult ?? null,
                 }));
                 setRoutes(list);
                 const running = list.find((r) => r.status === 'RUNNING');
@@ -325,7 +327,11 @@ export const StudentPage: React.FC = () => {
             >
                 {routes.map((r) => {
                     const statusConfig =
-                        r.status === 'DONE'
+                        r.status === 'DONE' && r.evaluationResult === 'APTO'
+                            ? { bg: '#81c784', border: '#2e7d32' }
+                            : r.status === 'DONE' && r.evaluationResult === 'SUSPENSO'
+                            ? { bg: '#ef9a9a', border: '#c62828' }
+                            : r.status === 'DONE'
                             ? { bg: '#81c784', border: '#2e7d32' }
                             : r.status === 'PENDING'
                             ? { bg: '#bdbdbd', border: '#424242' }
@@ -369,8 +375,10 @@ export const StudentPage: React.FC = () => {
                                 <Box sx={{ mt: 0.5, display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 0.25 }}>
                                     {r.status === 'DONE' && (
                                         <>
-                                            <CheckCircleIcon sx={{ color: '#2e7d32', fontSize: 16 }} />
-                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 600, color: '#1b5e20' }}>Completado</Typography>
+                                            <CheckCircleIcon sx={{ color: r.evaluationResult === 'SUSPENSO' ? '#c62828' : '#2e7d32', fontSize: 16 }} />
+                                            <Typography variant="caption" sx={{ fontSize: '0.7rem', fontWeight: 700, color: r.evaluationResult === 'APTO' ? '#1b5e20' : r.evaluationResult === 'SUSPENSO' ? '#b71c1c' : '#1b5e20' }}>
+                                                {r.evaluationResult === 'APTO' ? 'APTO' : r.evaluationResult === 'SUSPENSO' ? 'SUSPENSO' : 'Completado'}
+                                            </Typography>
                                         </>
                                     )}
                                     {r.status === 'PENDING' && (
