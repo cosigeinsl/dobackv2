@@ -749,7 +749,7 @@ const Navigation: React.FC<NavigationProps> = ({ isMobile, isOpen, onToggle }) =
                 open={isOpen}
                 onClose={onToggle}
             sx={{
-                '& .MuiDrawer-paper': { width: 260, bgcolor: 'background.paper' },
+                '& .MuiDrawer-paper': { width: 'min(280px, 85vw)', bgcolor: 'background.paper' },
             }}
         >
             <Box sx={{ p: 1.5, display: 'flex', alignItems: 'center' }}>
