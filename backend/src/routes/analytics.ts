@@ -14,11 +14,13 @@ const router = express.Router();
 router.use(authenticate);
 router.use(requireOrg);
 
-function resolveSeverity(event: { severity: string | null; details: any; type?: string }): 'grave' | 'moderada' | 'leve' {
+function resolveSeverity(event: { severity: string | null; details: unknown; type?: string }): 'grave' | 'moderada' | 'leve' {
     const raw = (event.severity || '').trim().toUpperCase();
     if (raw === 'GRAVE' || raw === 'CRITICAL' || raw === 'HIGH' || raw === 'CRITICA' || /^CRITIC/.test(raw)) return 'grave';
     if (raw === 'MODERADA' || raw === 'MODERATE' || raw === 'MEDIUM') return 'moderada';
-    const si = (event.details as any)?.valores?.si ?? (event.details as any)?.si;
+    const details = event.details as Record<string, unknown> | null;
+    const valores = details?.valores as Record<string, unknown> | undefined;
+    const si = valores?.si ?? details?.si;
     if (si != null && typeof si === 'number') {
         if (si < 0.2) return 'grave';
         if (si < 0.35) return 'moderada';
@@ -33,7 +35,7 @@ function resolveSeverity(event: { severity: string | null; details: any; type?: 
  */
 router.get('/trends', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({ success: false, error: 'Organización no definida', data: { timeSeries: [], summary: { ltr: 0, ssf: 0, drs: 0 } } });
         }
@@ -124,8 +126,8 @@ router.get('/trends', async (req: Request, res: Response) => {
                 summary,
             },
         });
-    } catch (error: any) {
-        logger.error('[Analytics] Error en /trends', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('[Analytics] Error en /trends', { error: error instanceof Error ? error.message : error });
         res.status(500).json({
             success: false,
             error: 'Error al obtener tendencias',

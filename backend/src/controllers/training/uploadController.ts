@@ -2,11 +2,16 @@
  * Training Admin Upload - Subida manual de archivos para test.
  * Usa organizationId del token Training y delega a UnifiedFileProcessorV2.
  */
+import crypto from 'crypto';
 import { Request, Response } from 'express';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { unifiedFileProcessorV2 } from '../../services/upload/UnifiedFileProcessorV2';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
+
+function calcFileHash(buffer: Buffer): string {
+    return crypto.createHash('sha256').update(buffer).digest('hex');
+}
 
 interface FileInfo {
     originalname: string;
@@ -38,12 +43,68 @@ export async function uploadFiles(req: Request, res: Response) {
             });
         }
 
-        const archivosParaProcesar: Array<{ nombre: string; buffer: Buffer }> = [];
-        for (const fileList of Object.values(files)) {
+        // Calcular hashes de todos los archivos y verificar duplicados antes de procesar
+        interface FileBatchItem {
+            nombre: string;
+            buffer: Buffer;
+            fileType: string;
+            originalname: string;
+            hash: string;
+        }
+        const archivosConHash: FileBatchItem[] = [];
+        for (const [fieldName, fileList] of Object.entries(files)) {
             for (const file of fileList) {
-                archivosParaProcesar.push({ nombre: file.originalname, buffer: file.buffer });
+                archivosConHash.push({
+                    nombre: file.originalname,
+                    buffer: file.buffer,
+                    fileType: fieldName, // 'GPS' | 'ESTABILIDAD' | 'ROTATIVO'
+                    originalname: file.originalname,
+                    hash: calcFileHash(file.buffer),
+                });
             }
         }
+
+        const hashes = archivosConHash.map((f) => f.hash);
+
+        // Verificar duplicados: mismo hash ya procesado para esta organización
+        const existingLogs = await prisma.trainingUploadLog.findMany({
+            where: {
+                organizationId: orgId,
+                fileHash: { in: hashes },
+            },
+            select: { fileHash: true, fileName: true, createdAt: true, sessionId: true },
+        });
+
+        if (existingLogs.length > 0) {
+            const actorId = req.trainingUser?.id ?? null;
+            await prisma.trainingAuditLog.create({
+                data: {
+                    action: 'UPLOAD_DUPLICATE',
+                    actorTrainingUserId: actorId,
+                    sessionId: existingLogs[0].sessionId ?? null,
+                    metadata: {
+                        orgId,
+                        duplicateFiles: existingLogs.map((l) => ({
+                            fileName: l.fileName,
+                            createdAt: l.createdAt,
+                        })),
+                    } as object,
+                    organizationId: orgId,
+                },
+            });
+
+            const duplicateDetails = existingLogs.map((l) => ({
+                fileName: l.fileName,
+                createdAt: l.createdAt,
+            }));
+            return res.status(409).json({
+                success: false,
+                error: `Archivos duplicados: ${existingLogs.map((l) => l.fileName).join(', ')} ya fueron procesados para esta organización`,
+                duplicates: duplicateDetails,
+            });
+        }
+
+        const archivosParaProcesar = archivosConHash.map((f) => ({ nombre: f.nombre, buffer: f.buffer }));
 
         logger.info('Training admin upload', { orgId, files: archivosParaProcesar.length });
 
@@ -54,19 +115,44 @@ export async function uploadFiles(req: Request, res: Response) {
             { trainingMode: true }
         );
 
+        // Registrar archivos procesados en el log para evitar duplicados futuros
+        const actorId = req.trainingUser?.id ?? null;
+        if (actorId && resultado.sessionIds && resultado.sessionIds.length > 0) {
+            const primarySessionId = resultado.sessionIds[0];
+            const uploadLogEntries = archivosConHash.map((f) => ({
+                sessionId: primarySessionId,
+                organizationId: orgId,
+                fileHash: f.hash,
+                fileName: f.originalname,
+                fileType: f.fileType,
+                uploadedBy: actorId,
+            }));
+            try {
+                await prisma.trainingUploadLog.createMany({
+                    data: uploadLogEntries,
+                    skipDuplicates: true,
+                });
+            } catch (logErr: unknown) {
+                logger.warn('Training upload: no se pudo registrar upload log (no crítico)', {
+                    error: (logErr as Error)?.message,
+                });
+            }
+        }
+
         if (resultado.sessionIds && resultado.sessionIds.length > 0) {
             try {
                 await UploadPostProcessor.process(resultado.sessionIds);
                 try {
                     const { processSessionsWithAdvancedViolations } = await import('../../services/SpeedViolationPostProcessor');
                     await processSessionsWithAdvancedViolations(resultado.sessionIds);
-                } catch (_) {}
+                } catch (postErr2: unknown) {
+                    logger.warn('Training upload: SpeedViolationPostProcessor falló', { error: (postErr2 as Error)?.message });
+                }
             } catch (postErr: unknown) {
                 logger.warn('Training upload: PostProcessor falló (sesiones creadas)', { error: (postErr as Error)?.message });
             }
         }
 
-        const actorId = req.trainingUser?.id ?? null;
         await prisma.trainingAuditLog.create({
             data: {
                 action: 'MANUAL_UPLOAD_USED',
