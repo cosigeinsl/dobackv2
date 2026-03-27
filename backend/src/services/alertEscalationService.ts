@@ -75,6 +75,7 @@ export interface EscalatedAlert {
     id: string;
     originalAlertId: string;
     ruleId: string;
+    organizationId?: string;
     currentLevel: number;
     maxLevel: number;
     status: 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'ESCALATED' | 'FAILED';
@@ -521,6 +522,7 @@ class AlertEscalationService extends EventEmitter {
         zone?: string;
         vehicleId?: string;
         timestamp: Date;
+        organizationId?: string;
     }): Promise<EscalatedAlert | null> {
         // Buscar reglas aplicables
         const applicableRules = this.findApplicableRules(alert);
@@ -538,6 +540,7 @@ class AlertEscalationService extends EventEmitter {
             id: `escalated_${alert.id}_${Date.now()}`,
             originalAlertId: alert.id,
             ruleId: rule.id,
+            organizationId: alert.organizationId,
             currentLevel: 0,
             maxLevel: rule.escalation.maxLevel,
             status: 'ACTIVE',
@@ -882,10 +885,12 @@ class AlertEscalationService extends EventEmitter {
     }
 
     /**
-     * Obtiene todos los escalamientos
+     * Obtiene todos los escalamientos, opcionalmente filtrados por organización
      */
-    getAllEscalations(): EscalatedAlert[] {
-        return Array.from(this.escalatedAlerts.values());
+    getAllEscalations(organizationId?: string): EscalatedAlert[] {
+        const all = Array.from(this.escalatedAlerts.values());
+        if (!organizationId) return all;
+        return all.filter(e => !e.organizationId || e.organizationId === organizationId);
     }
 
     /**
@@ -910,10 +915,10 @@ class AlertEscalationService extends EventEmitter {
     }
 
     /**
-     * Obtiene estadísticas del servicio
+     * Obtiene estadísticas del servicio, opcionalmente filtradas por organización
      */
-    getStats(): EscalationStats {
-        const escalations = Array.from(this.escalatedAlerts.values());
+    getStats(organizationId?: string): EscalationStats {
+        const escalations = this.getAllEscalations(organizationId);
 
         const byLevel: { [level: number]: number } = {};
         const byRule: { [ruleId: string]: number } = {};
