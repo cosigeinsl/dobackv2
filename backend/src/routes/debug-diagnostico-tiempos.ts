@@ -26,7 +26,7 @@ function formatearTiempo(segundos: number): string {
 
 router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
         const dateStr = req.query.date as string; // YYYY-MM-DD
         const vehicleId = req.query.vehicleId as string;
 
@@ -51,7 +51,7 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
         });
 
         // 1. Buscar sesiones
-        const sessionsWhere: any = {
+        const sessionsWhere: Record<string, unknown> = {
             organizationId,
             startTime: {
                 gte: dateFrom,
@@ -398,11 +398,11 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
             data: resultadosFormateados
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en diagnóstico de tiempos:', error);
         return res.status(500).json({
             success: false,
-            error: error.message
+            error: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });

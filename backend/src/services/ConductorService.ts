@@ -341,10 +341,11 @@ export class ConductorService {
                 instructorId: 'instructor_id'
             };
 
+            const updatesMap = updates as Record<string, unknown>;
             for (const [key, dbField] of Object.entries(fields)) {
-                if ((updates as any)[key] !== undefined) {
+                if (updatesMap[key] !== undefined) {
                     setClauses.push(`${dbField} = $${paramIndex}`);
-                    values.push((updates as any)[key]);
+                    values.push(updatesMap[key]);
                     paramIndex++;
                 }
             }
@@ -417,7 +418,7 @@ export class ConductorService {
         }
     }
 
-    async getConductorProgress(conductorId: string): Promise<ConductorProgress | null> {
+    async getConductorProgress(conductorId: string, _organizationId?: string): Promise<ConductorProgress | null> {
         const client = await this.pool.connect();
         try {
             const result = await client.query(
@@ -467,7 +468,7 @@ export class ConductorService {
             const result = await client.query(query, values);
 
             // Verificar y otorgar badges
-            await this.checkAndAwardBadges(conductorId, sessionData);
+            await this.checkAndAwardBadges(conductorId, sessionData as unknown as { eventCount: number; distance: number; duration: number; score?: number });
 
             logger.info('✅ Progreso actualizado:', { conductorId });
             return this.mapRowToProgress(result.rows[0]);
@@ -479,7 +480,7 @@ export class ConductorService {
         }
     }
 
-    async getConductorBadges(conductorId: string): Promise<ConductorBadge[]> {
+    async getConductorBadges(conductorId: string, _organizationId?: string): Promise<ConductorBadge[]> {
         const client = await this.pool.connect();
         try {
             const result = await client.query(
@@ -495,7 +496,7 @@ export class ConductorService {
         }
     }
 
-    async awardBadge(conductorId: string, badgeCode: string, sessionId?: string): Promise<ConductorBadge | null> {
+    async awardBadge(conductorId: string, badgeCode: string, sessionId?: string, _organizationId?: string): Promise<ConductorBadge | null> {
         const badge = AVAILABLE_BADGES[badgeCode as keyof typeof AVAILABLE_BADGES];
         if (!badge) {
             logger.warn('⚠️ Badge no encontrado:', badgeCode);
@@ -566,7 +567,7 @@ export class ConductorService {
     // ESTADÍSTICAS
     // ====================================
 
-    async getStatistics(organizationId: string): Promise<any> {
+    async getStatistics(organizationId: string): Promise<{ total: number; activos: number; graduados: number; novatos: number; avanzados: number }> {
         const client = await this.pool.connect();
         try {
             const result = await client.query(`
@@ -617,30 +618,30 @@ export class ConductorService {
             instructorId: row.instructor_id,
             createdAt: row.created_at,
             updatedAt: row.updated_at
-        };
+        } as unknown as Conductor;
     }
 
     private mapRowToProgress(row: Record<string, unknown>): ConductorProgress {
         return {
             id: row.id,
             conductorId: row.conductor_id,
-            totalHours: parseFloat(row.total_hours) || 0,
-            totalKm: parseFloat(row.total_km) || 0,
+            totalHours: parseFloat(row.total_hours as string) || 0,
+            totalKm: parseFloat(row.total_km as string) || 0,
             totalSessions: row.total_sessions || 0,
             totalEvaluations: row.total_evaluations || 0,
-            averageScore: row.average_score ? parseFloat(row.average_score) : undefined,
+            averageScore: row.average_score ? parseFloat(row.average_score as string) : undefined,
             bestScore: row.best_score,
             worstScore: row.worst_score,
             lastScore: row.last_score,
             approvedSessions: row.approved_sessions || 0,
             failedSessions: row.failed_sessions || 0,
-            improvementRate: row.improvement_rate ? parseFloat(row.improvement_rate) : undefined,
+            improvementRate: row.improvement_rate ? parseFloat(row.improvement_rate as string) : undefined,
             xpPoints: row.xp_points || 0,
             badges: row.badges || [],
             firstSessionDate: row.first_session_date,
             lastSessionDate: row.last_session_date,
             updatedAt: row.updated_at
-        };
+        } as unknown as ConductorProgress;
     }
 
     private mapRowToBadge(row: Record<string, unknown>): ConductorBadge {
@@ -654,6 +655,6 @@ export class ConductorService {
             badgeCategory: row.badge_category,
             earnedAt: row.earned_at,
             sessionId: row.session_id
-        };
+        } as unknown as ConductorBadge;
     }
 }

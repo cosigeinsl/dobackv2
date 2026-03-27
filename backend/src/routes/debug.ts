@@ -337,6 +337,7 @@ function normalizarGeocercasShared(raw: Array<{
         return undefined;
     };
 
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw data from DB has looser type than normalizarGeocercas expects
     const normalized = normalizarGeocercas(raw as any);
     return normalized.map((n) => {
         const rawGeo = raw.find(r => r.id === n.id)?.geometry;
@@ -519,6 +520,7 @@ async function calcularClavesOperativas(
     const segments = await processGPSRotativoArrays(
         gpsPoints,
         rotativoPoints,
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geofencesRaw shape differs from processGPSRotativoArrays internal type
         geofencesRaw as any,
         'debug-session',
         resolvedOrgId
@@ -959,8 +961,8 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  📍 GPS: ${gpsSessions.length} sesiones, ${gpsResult.puntos?.length || 0} puntos válidos`);
 
             } catch (error) {
-                debugMetrics.gps.errors.push(error.message);
-                debugMetrics.errors.push(`Error parseando GPS: ${error.message}`);
+                debugMetrics.gps.errors.push(error instanceof Error ? error.message : String(error));
+                debugMetrics.errors.push(`Error parseando GPS: ${error instanceof Error ? error.message : String(error)}`);
                 logger.error('❌ Error parseando GPS:', error);
             }
         }
@@ -1001,8 +1003,8 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  📊 ESTABILIDAD: ${estSessions.length} sesiones, ${estResult.mediciones?.length || 0} mediciones válidas`);
 
             } catch (error) {
-                debugMetrics.estabilidad.errors.push(error.message);
-                debugMetrics.errors.push(`Error parseando ESTABILIDAD: ${error.message}`);
+                debugMetrics.estabilidad.errors.push(error instanceof Error ? error.message : String(error));
+                debugMetrics.errors.push(`Error parseando ESTABILIDAD: ${error instanceof Error ? error.message : String(error)}`);
                 logger.error('❌ Error parseando ESTABILIDAD:', error);
             }
         }
@@ -1035,8 +1037,8 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  🔄 ROTATIVO: ${rotSessions.length} sesiones, ${rotResult.mediciones?.length || 0} intervalos`);
 
             } catch (error) {
-                debugMetrics.rotativo.errors.push(error.message);
-                debugMetrics.errors.push(`Error parseando ROTATIVO: ${error.message}`);
+                debugMetrics.rotativo.errors.push(error instanceof Error ? error.message : String(error));
+                debugMetrics.errors.push(`Error parseando ROTATIVO: ${error instanceof Error ? error.message : String(error)}`);
                 logger.error('❌ Error parseando ROTATIVO:', error);
             }
         }
@@ -1116,7 +1118,7 @@ router.post('/daily-analysis', upload.fields([
             logger.info(`  ✅ VALIDACIÓN: ${validationResult.validSessions.length} válidas, ${validationResult.invalidSessions.length} inválidas`);
 
         } catch (error) {
-            debugMetrics.errors.push(`Error en correlación/validación: ${error.message}`);
+            debugMetrics.errors.push(`Error en correlación/validación: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error en correlación/validación:', error);
         }
 
@@ -1144,7 +1146,7 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  🚨 INCIDENCIAS: ${analisisEstabilidad.total} eventos (${analisisEstabilidad.timestampsUnicos} únicos), Agrupado: G=${analisisEstabilidad.porSeveridadAgrupada.GRAVE}, M=${analisisEstabilidad.porSeveridadAgrupada.MODERADA}, L=${analisisEstabilidad.porSeveridadAgrupada.LEVE}`);
             }
         } catch (error) {
-            debugMetrics.errors.push(`Error analizando incidencias: ${error.message}`);
+            debugMetrics.errors.push(`Error analizando incidencias: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error analizando incidencias:', error);
         }
 
@@ -1159,7 +1161,7 @@ router.post('/daily-analysis', upload.fields([
                 // Obtener sessionIds buscando sesiones en BD por vehículo y fecha
                 let sessionIds: string[] = [];
                 try {
-                    const organizationId = req.orgId || req.user?.organizationId;
+                    const organizationId = req.orgId;
                     const vehicleId = debugMetrics.vehicleId;
                     const dateStr = debugMetrics.date; // Formato: YYYY-MM-DD
 
@@ -1255,13 +1257,13 @@ router.post('/daily-analysis', upload.fields([
                         logger.warn(`  ⚠️ Faltan datos para buscar sesiones: orgId=${!!organizationId}, vehicleId=${!!vehicleId}, date=${!!dateStr}`);
                     }
                 } catch (error) {
-                    logger.warn(`⚠️ Error buscando sesiones en BD: ${error.message}`, { error: error.stack });
+                    logger.warn(`⚠️ Error buscando sesiones en BD: ${error instanceof Error ? error.message : String(error)}`, { error: error instanceof Error ? error.stack : undefined });
                 }
 
                 if (sessionIds.length > 0) {
                     try {
                         // ✅ CORRECCIÓN CRÍTICA: Usar EXACTAMENTE la misma lógica que Panel de Control
-                        const organizationId = req.orgId || req.user?.organizationId;
+                        const organizationId = req.orgId;
                         const dateStr = debugMetrics.date;
 
                         if (organizationId) {
@@ -1326,7 +1328,7 @@ router.post('/daily-analysis', upload.fields([
                             }
                         }
                     } catch (error) {
-                        logger.warn(`⚠️ No se pudieron obtener segmentos persistidos, recalculando desde datos en bruto: ${error.message}`, { error: error.stack });
+                        logger.warn(`⚠️ No se pudieron obtener segmentos persistidos, recalculando desde datos en bruto: ${error instanceof Error ? error.message : String(error)}`, { error: error instanceof Error ? error.stack : undefined });
                     }
                 }
 
@@ -1395,7 +1397,7 @@ router.post('/daily-analysis', upload.fields([
                     // ✅ NUEVO: Obtener geofences de la organización (si están disponibles)
                     let geofences: { parques: GeofenceNormalizada[]; talleres: GeofenceNormalizada[] } | undefined;
                     try {
-                        const organizationId = req.orgId || req.user?.organizationId;
+                        const organizationId = req.orgId;
                         if (organizationId) {
                             // ✅ Cargar geocercas con geometry_postgis convertido a GeoJSON
                             const geofencesRawWithGeo = await prisma.$queryRaw<Array<{
@@ -1499,11 +1501,11 @@ router.post('/daily-analysis', upload.fields([
                             }
                         }
                     } catch (error) {
-                        logger.warn(`⚠️ No se pudieron cargar geocercas para Debug: ${error.message}`);
+                        logger.warn(`⚠️ No se pudieron cargar geocercas para Debug: ${error instanceof Error ? error.message : String(error)}`);
                         // Continuar sin geocercas (modo fallback)
                     }
 
-                    const orgId = req.orgId ?? req.user?.organizationId as string | undefined;
+                    const orgId = req.orgId as string | undefined;
                     const clavesAnalisis = await calcularClavesOperativas(gpsPuntos, rotMediciones, geofences, orgId);
 
                     // Calcular porcentajes
@@ -1536,7 +1538,7 @@ router.post('/daily-analysis', upload.fields([
                 }
             }
         } catch (error) {
-            debugMetrics.errors.push(`Error analizando claves: ${error.message}`);
+            debugMetrics.errors.push(`Error analizando claves: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error analizando claves:', error);
         }
 
@@ -1577,7 +1579,7 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  🚗 VELOCIDAD (PRODUCCIÓN): max=${velocidadAnalisis.velocidadMaxima} km/h, distancia=${velocidadAnalisis.distanciaTotal.toFixed(2)} km, excesos=${velocidadAnalisis.violaciones.length}`);
             }
         } catch (error) {
-            debugMetrics.errors.push(`Error analizando velocidad: ${error.message}`);
+            debugMetrics.errors.push(`Error analizando velocidad: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error analizando velocidad:', error);
         }
 
@@ -1905,10 +1907,11 @@ router.post('/daily-analysis', upload.fields([
                     eventosGeocerca
                 };
 
-                debugMetrics.ruta = rutaEnriquecida as any;
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                debugMetrics.ruta = rutaEnriquecida as any; // ruta extends base type with additional fields
             }
         } catch (error) {
-            debugMetrics.errors.push(`Error construyendo ruta: ${error.message}`);
+            debugMetrics.errors.push(`Error construyendo ruta: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error construyendo ruta:', error);
         }
 
@@ -2019,7 +2022,7 @@ router.post('/daily-analysis', upload.fields([
                 logger.info(`  📝 NARRATIVAS: ${narrativasResult.totalSalidas} salidas, ${narrativasResult.totalIntervenciones} intervenciones en ${Date.now() - narrativasStart}ms`);
             }
         } catch (error) {
-            debugMetrics.errors.push(`Error generando narrativas: ${error.message}`);
+            debugMetrics.errors.push(`Error generando narrativas: ${error instanceof Error ? error.message : String(error)}`);
             logger.error('❌ Error generando narrativas:', error);
         }
 
@@ -2112,7 +2115,7 @@ router.post('/daily-analysis', upload.fields([
                 hora: e.timestamp,
                 tipo: e.tipo,
                 severidad: e.severidad,
-                si: (e.valores as any)?.si,
+                si: (e.valores as Record<string, unknown>)?.si,
                 descripcion: e.descripcion
             }));
 
@@ -2162,7 +2165,7 @@ router.post('/daily-analysis', upload.fields([
         logger.error('❌ Error en análisis DEBUG:', error);
         return res.status(500).json({
             success: false,
-            error: error.message,
+            error: error instanceof Error ? error.message : String(error),
             duration_ms: Date.now() - startTime
         });
     }
@@ -2257,7 +2260,7 @@ router.get('/pipeline-status', async (req: Request, res: Response) => {
         logger.error('❌ Error obteniendo estado del pipeline:', error);
         return res.status(500).json({
             success: false,
-            error: error.message
+            error: error instanceof Error ? error.message : String(error)
         });
     }
 });
@@ -2606,7 +2609,7 @@ interface TimelinePoint {
  */
 router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        const organizationId = req.orgId || req.user?.organizationId;
+        const organizationId = req.orgId;
         const dateStr = req.query.date as string; // YYYY-MM-DD
         const vehicleId = req.query.vehicleId as string;
 
@@ -2979,7 +2982,7 @@ router.get('/diagnostico-tiempos', authenticate, requireOrg, async (req: Request
         logger.error('❌ Error en diagnóstico de tiempos:', error);
         return res.status(500).json({
             success: false,
-            error: error.message
+            error: error instanceof Error ? error.message : String(error)
         });
     }
 });

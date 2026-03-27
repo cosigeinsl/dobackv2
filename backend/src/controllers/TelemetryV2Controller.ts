@@ -940,6 +940,10 @@ export class TelemetryV2Controller {
         try {
             const orgId = req.orgId;
 
+            if (!orgId) {
+                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+            }
+
             // Aquí se haría la llamada a Radar API
             // Por ahora devolvemos datos mock
             const mockGeofences = [
@@ -997,6 +1001,10 @@ export class TelemetryV2Controller {
             const geofenceData = req.body;
             const orgId = req.orgId;
 
+            if (!orgId) {
+                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+            }
+
             // Aquí se haría la llamada a Radar API para crear la geocerca
             // Por ahora simulamos la creación
             const newGeofence: GeofenceDTO = {
@@ -1029,6 +1037,10 @@ export class TelemetryV2Controller {
             const updateData = req.body;
             const orgId = req.orgId;
 
+            if (!orgId) {
+                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+            }
+
             // Aquí se haría la llamada a Radar API para actualizar la geocerca
             // Por ahora simulamos la actualización
             const updatedGeofence: GeofenceDTO = {
@@ -1059,6 +1071,10 @@ export class TelemetryV2Controller {
         try {
             const { id } = req.params;
             const orgId = req.orgId;
+
+            if (!orgId) {
+                return res.status(400).json({ success: false, error: 'Organization ID requerido' });
+            }
 
             // Aquí se haría la llamada a Radar API para eliminar la geocerca
             // Por ahora simulamos la eliminación

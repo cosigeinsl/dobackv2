@@ -3,24 +3,6 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 class SessionRepository {
-    /**
-     * Encuentra sesiones por vehicleId
-     * @param vehicleId ID del vehículo
-     * @returns Promise con array de sesiones
-     */
-    async findSessionsByVehicle(vehicleId: string) {
-        try {
-            return await prisma.session.findMany({
-                where: { vehicleId },
-                orderBy: {
-                    startTime: 'desc'
-                }
-            });
-        } catch (error) {
-            logger.error('Error finding sessions by vehicle', { error });
-            throw error;
-        }
-    }
 
     /**
      * Encuentra sesiones por vehicleId y organizationId
