@@ -47,6 +47,7 @@ router.get('/instructor/sessions/:id/exam-result', trainingAuth, requireTraining
 router.post('/instructor/sessions/:id/pdf', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.generateSessionPDF);
 router.get('/instructor/sessions/:id/pdf/download', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.downloadSessionPDF);
 router.post('/instructor/sessions/:id/invalidate', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.invalidateSession);
+router.post('/instructor/sessions/:id/evaluation-override', trainingAuth, requireTrainingRole('INSTRUCTOR', 'ADMIN_TRAINING'), instructorController.overrideEvaluation);
 
 // Admin (ADMIN_TRAINING only)
 router.get('/admin/vehicles', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getVehicles);

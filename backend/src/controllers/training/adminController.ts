@@ -223,12 +223,7 @@ export async function getAuditLog(req: Request, res: Response) {
         const skip = (page - 1) * limit;
         const sessionId = req.query.sessionId as string | undefined;
 
-        const where: Record<string, unknown> = {
-            OR: [
-                { Actor: { organizationId: orgId } },
-                { Session: { organizationId: orgId } },
-            ],
-        };
+        const where: Record<string, unknown> = { organizationId: orgId };
         if (sessionId) where.sessionId = sessionId;
 
         const [items, total] = await Promise.all([

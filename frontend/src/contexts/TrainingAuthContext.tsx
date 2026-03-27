@@ -316,8 +316,9 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
                     timeout: API_CONFIG.TIMEOUTS.AUTH,
                 });
                 if (res.ok) {
-                    const data = await res.json() as { token: string };
+                    const data = await res.json() as { token: string; refreshToken?: string };
                     localStorage.setItem(TRAINING_TOKEN_KEY, data.token);
+                    if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_KEY, data.refreshToken);
                     setState((prev) => ({ ...prev, token: data.token }));
                     logger.info('Training token refreshed OK');
                 } else {
