@@ -2,7 +2,7 @@ import { createMockPrisma } from './src/test/utils';
 
 // ✅ FASE -1: Configurar variables de entorno para tests con credenciales correctas
 // Usar TEST_DATABASE_URL si existe (p. ej. CI usa dobacksoft_test con migraciones aplicadas)
-process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public';
+process.env.DATABASE_URL = process.env.TEST_DATABASE_URL || process.env.DATABASE_URL;
 process.env.JWT_SECRET = 'test-secret-key';
 process.env.JWT_EXPIRES_IN = '1h';
 process.env.PORT = '3001';

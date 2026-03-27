@@ -1,7 +1,7 @@
 # Dependencies
 node_modules/
-package-lock.json
 yarn.lock
+# package-lock.json tracked intentionally (root .gitignore has !backend/package-lock.json)
 
 # Build
 dist/
