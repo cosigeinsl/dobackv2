@@ -33,9 +33,9 @@ router.get('/test', authenticate, requireOrg, async (req: Request, res: Response
             message: 'Endpoint de prueba funcionando',
             timestamp: new Date().toISOString()
         });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en endpoint de prueba:', error);
-        sendError(res, error, 500);
+        sendError(res, error instanceof Error ? error : String(error), 500);
     }
 });
 
@@ -122,8 +122,8 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
                 const tSet = Date.now();
                 await kpiCacheService.set(cacheFilters, summary);
                 cacheSetMs = Date.now() - tSet;
-            } catch (cacheError: any) {
-                logger.warn('⚠️ No se pudo almacenar KPIs en cache', { error: cacheError?.message });
+            } catch (cacheError: unknown) {
+                logger.warn('⚠️ No se pudo almacenar KPIs en cache', { error: cacheError instanceof Error ? cacheError.message : String(cacheError) });
             }
         }
 
@@ -137,20 +137,21 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         });
 
         return sendSuccess(res, summary);
-    } catch (error: any) {
+    } catch (error: unknown) {
         const orgId = getOrgId(req);
         const { from, to, vehicleIds: vehicleIdsFromReq } = parseFilters(req);
+        const err = error instanceof Error ? error : undefined;
         logger.error('Error obteniendo resumen de KPIs:', {
-            message: error?.message,
-            stack: error?.stack,
-            name: error?.name,
-            code: error?.code,
+            message: err?.message,
+            stack: err?.stack,
+            name: err?.name,
+            code: (error as Record<string, unknown>)?.code,
             orgId,
             from,
             to,
             vehicleIdsCount: vehicleIdsFromReq?.length || 0
         });
-        sendError(res, error, 500, 'KPI_SUMMARY_ERROR');
+        sendError(res, error instanceof Error ? error : String(error), 500, 'KPI_SUMMARY_ERROR');
     }
 });
 
@@ -189,9 +190,9 @@ router.get('/states', authenticate, requireOrg, async (req: Request, res: Respon
         });
 
         return sendSuccess(res, states);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo estados:', error);
-        sendError(res, error, 500);
+        sendError(res, error instanceof Error ? error : String(error), 500);
     }
 });
 
@@ -251,9 +252,9 @@ router.get('/ingestion-summary', authenticate, requireOrg, async (req: Request, 
         });
 
         return sendSuccess(res, { totals, sessions: results });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo resumen de ingesta:', error);
-        sendError(res, error, 500, 'KPI_INGESTION_ERROR');
+        sendError(res, error instanceof Error ? error : String(error), 500, 'KPI_INGESTION_ERROR');
     }
 });
 
@@ -287,8 +288,8 @@ router.get('/geofences-report', authenticate, requireOrg, async (req: Request, r
         const payload = JSON.parse(rawContent);
 
         return sendSuccess(res, { organizationId: orgId, ...payload });
-    } catch (error: any) {
-        logger.error('Error leyendo reporte geocercas + rotativo + GPS', { error: error?.message || error });
+    } catch (error: unknown) {
+        logger.error('Error leyendo reporte geocercas + rotativo + GPS', { error: error instanceof Error ? error.message : String(error) });
         return sendError(res, 'No se pudo leer el reporte solicitado', 500, 'GEOFENCES_REPORT_ERROR');
     }
 });
@@ -333,9 +334,9 @@ router.get('/activity', authenticate, requireOrg, async (req: Request, res: Resp
         });
 
         return sendSuccess(res, summary.activity);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo métricas de actividad:', error);
-        sendError(res, error, 500, 'KPI_ACTIVITY_ERROR');
+        sendError(res, error instanceof Error ? error : String(error), 500, 'KPI_ACTIVITY_ERROR');
     }
 });
 
@@ -379,9 +380,9 @@ router.get('/stability', authenticate, requireOrg, async (req: Request, res: Res
         });
 
         return sendSuccess(res, summary.stability);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error obteniendo métricas de estabilidad:', error);
-        sendError(res, error, 500, 'KPI_STABILITY_ERROR');
+        sendError(res, error instanceof Error ? error : String(error), 500, 'KPI_STABILITY_ERROR');
     }
 });
 

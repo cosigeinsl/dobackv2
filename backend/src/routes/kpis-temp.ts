@@ -13,7 +13,7 @@ const logger = createLogger('KPIRoutesTemp');
 
 router.get('/summary', authenticate, requireOrg, async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -94,12 +94,12 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             data: kpis
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error calculando KPIs temporales:', error);
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor',
-            message: error.message
+            message: error instanceof Error ? error.message : 'Error desconocido'
         });
     }
 });

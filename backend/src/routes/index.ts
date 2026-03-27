@@ -8,6 +8,8 @@
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { requireRole } from '../middleware/authorization';
+import { UserRole } from '../types/domain';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
 import { mountReportingUploadAdminStack } from './registry/mountReportingUploadAdminStack';
 import { logger } from '../utils/logger';
@@ -132,7 +134,7 @@ router.use('/telemetry-v2', telemetryV2Routes);
 router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
     try {
         const { id } = req.params;
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         const session = await import('../lib/prisma').then(p => p.prisma.session.findFirst({
             where: { id, organizationId: orgId },
             include: { Vehicle: true }
@@ -206,21 +208,7 @@ router.use('/operations', operationsRoutes);
 // ============================================================================
 router.use('/geocoding', geocodingRoutes);
 
-// Geofence routes (dynamic import to avoid circular dependency)
-(async () => {
-    try {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        const { getGeofenceServices } = await import('../config/geofenceServices');
-        const geofenceServices = getGeofenceServices();
-        if (geofenceServices?.geofenceRulesRouter && geofenceServices?.realTimeGeofenceRouter) {
-            router.use('/geofence-rules', unifiedCacheMiddleware, geofenceServices.geofenceRulesRouter);
-            router.use('/real-time-geofence', unifiedCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
-            logger.info('Rutas de geocercas activadas');
-        }
-    } catch (error: any) {
-        logger.warn('Servicios de geocercas no disponibles:', error?.message);
-    }
-})().catch(() => {});
+// Geofence routes initialized below with NODE_ENV guard
 
 // ============================================================================
 // RUTAS DE CACHÉ
@@ -292,7 +280,7 @@ router.use('/system', systemRoutes);
 mountReportingUploadAdminStack(router, { debugRoutes });
 
 // ============================================================================
-// ENDPOINTS ADICIONALES
+// ENDPOINTS ADICIONALES (sin duplicados)
 // ============================================================================
 
 // Tipos de vía para filtros del dashboard
@@ -309,95 +297,23 @@ router.get('/road-types', authenticate, requireOrg, (_req, res) => {
     });
 });
 
-// Rutas de KPIs (unificadas bajo /kpis)
-router.use('/kpis', unifiedCacheMiddleware, kpiRoutes); // Executive dashboard, heatmap, speeding
-router.use('/kpis', kpisOperationalRoutes); // KPIs operativos (summary, states, claves 0-5)
+// Rutas de KPIs adicionales (cálculos y temporales)
 router.use('/kpis-calculation', unifiedCacheMiddleware, kpiCalculationRoutes);
 router.use('/kpis-temp', kpisTempRoutes); // KPIs temporales (para resolver problema de importación)
-
-// 🚀 Rutas de caché Redis (NUEVO - 3 nov 2025)
-router.use('/cache', cacheRoutes);
-
-// Rutas de claves operacionales (NUEVO - FASE 4)
-router.use('/operational-keys', operationalKeysRoutes);
 
 // CRUD mantenimiento: tasks y schedules (filtro por org)
 router.use('/maintenance', maintenanceRoutes);
 
-// Rutas del Módulo de Operaciones (Eventos Críticos, Alertas, Mantenimiento)
-router.use('/operations', operationsRoutes);
-
-// ❌ DESACTIVADO: Rutas del Módulo de Emergencias - Bomberos Madrid
-// Estas rutas no se utilizan según las reglas del proyecto (Emergencias NO es módulo)
-// router.use('/emergencies', emergencyDashboardRoutes);
-
-// ❌ DESACTIVADO: Rutas de Alertas Inteligentes - Bomberos Madrid
-// router.use('/intelligent-alerts', intelligentAlertsRoutes);
-
-// ❌ DESACTIVADO: Rutas de Reportes de Emergencias - Bomberos Madrid
-// router.use('/emergency-reports', emergencyReportsRoutes);
-
-// Rutas de Análisis de Zonas de Riesgo - Bomberos Madrid
-// router.use('/api/risk-zones', riskZoneAnalysisRoutes);
-
-// Rutas de Tiempos de Respuesta - Bomberos Madrid
-// router.use('/api/response-time', responseTimeRoutes);
-
-// Rutas de Notificaciones Push - Bomberos Madrid ✅ ACTIVADAS
-router.use('/push-notifications', pushNotificationsRoutes);
-
-// M5-1: CRUD notificaciones (tabla Notification) + marcar leído; filtrado por usuario
-router.use('/notifications', authenticate, requireOrg, notificacionesRoutes);
-
-// Rutas de Escalamiento Automático de Alertas - Bomberos Madrid ✅ ACTIVADAS
-router.use('/alert-escalation', alertEscalationRoutes);
-
-// Rutas de Análisis de Eficiencia Operativa - Bomberos Madrid
-// router.use('/api/operational-efficiency', operationalEfficiencyRoutes);
-
-// Rutas de Reportes de Costos Operativos - Bomberos Madrid
-// router.use('/api/operational-costs', operationalCostsRoutes);
-
-// Rutas de API de Geofences - Bomberos Madrid
-// router.use('/api/geofences', geofencesAPIRoutes);
-
-// Rutas de exportación PDF
-router.use('/pdf-export', pdfExportRoutes);
-
-// Rutas de exportación Word (.docx)
-router.use('/word-export', wordExportRoutes);
-router.use('/formacion/reports', formacionReportsRoutes);
-
-// Rutas de exportación CSV
-router.use('/export', csvExportRoutes);
-
-// Rutas de mapas estáticos
-router.use('/map', mapRoutes);
-
-// Rutas de generación de eventos
-router.use('/generate-events', generateEventsRoutes);
-
-// Rutas de parques de bomberos
-router.use('/fire-stations', fireStationsRoutes);
-
-// Rutas de eventos de estabilidad
-router.use('/stability-events', stabilityEventsRoutes);
-
-// Rutas de sistema de alertas
-router.use('/alerts', alertsRoutes);
-router.use('/alert-rules', alertRulesRoutes);
-
 // Rutas de reportes
 router.use('/reports', reportsRoutes);
-router.use('/scheduled-reports', scheduledReportsRoutes);  // ✅ NUEVO: Reportes programados
 
-// Rutas de tracking de procesamiento (con caché unificado)
-router.use('/processing', unifiedCacheMiddleware, processingTrackingRoutes);
+// Rutas de tracking de procesamiento (con caché unificado) — sub-path to avoid collision with /processing module
+router.use('/processing-tracking', unifiedCacheMiddleware, processingTrackingRoutes);
 
 // Rutas de reportes de procesamiento
 router.use('/processing-reports', processingReportsRoutes);
 
-// ✅ NUEVO: Rutas de estadísticas y métricas de procesamiento
+// Rutas de estadísticas y métricas de procesamiento
 router.use('/processing-stats', processingStatsRoutes);
 
 // Rutas de geocercas y reglas (con caché)
@@ -447,23 +363,13 @@ if (process.env.NODE_ENV !== 'test') {
  * Body opcional: { organizationIds?: string[] } - ADMIN puede enviar varios IDs
  * ⚠️ CUIDADO: Esta operación es destructiva y no se puede deshacer
  */
-router.post('/clean-all-sessions', authenticate, requireOrg, async (req, res) => {
+router.post('/clean-all-sessions', authenticate, requireOrg, requireRole([UserRole.ADMIN, UserRole.MANAGER]), async (req, res) => {
     try {
-        if (req.user?.role !== 'ADMIN' && req.user?.role !== 'MANAGER') {
-            return res.status(403).json({ success: false, error: 'Solo usuarios ADMIN o MANAGER pueden ejecutar esta acción' });
-        }
 
-        const body = req.body as { organizationIds?: string[] };
         const { kpiCacheService } = await import('../services/KPICacheService');
 
-        let orgIds: string[];
-        if (req.user?.role === 'ADMIN' && Array.isArray(body?.organizationIds) && body.organizationIds.length > 0) {
-            orgIds = body.organizationIds;
-        } else {
-            const userOrgId = req.user?.organizationId ?? req.orgId;
-            if (!userOrgId) return res.status(400).json({ success: false, error: 'Debe seleccionar una organización' });
-            orgIds = [userOrgId];
-        }
+        // Usar req.orgId asignado por requireOrg middleware (multi-tenant correcto)
+        const orgIds: string[] = [req.orgId];
 
         logger.warn(`Iniciando limpieza de BD para orgs: ${orgIds.join(', ')}`);
 
@@ -480,9 +386,9 @@ router.post('/clean-all-sessions', authenticate, requireOrg, async (req, res) =>
         }
 
         res.json({ success: true, data: { message: 'Base de datos limpiada exitosamente', organizationIds: orgIds, deleted: deletedCounts } });
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error limpiando base de datos:', error);
-        res.status(500).json({ success: false, error: 'Error al limpiar base de datos', details: error.message });
+        res.status(500).json({ success: false, error: 'Error al limpiar base de datos', details: error instanceof Error ? error.message : 'Error desconocido' });
     }
 });
 

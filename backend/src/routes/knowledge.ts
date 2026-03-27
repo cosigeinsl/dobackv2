@@ -45,7 +45,7 @@ const upload = multer({
         if (ok) {
             cb(null, true);
         } else {
-            cb(new Error('Solo se permiten archivos PDF') as any, false);
+            cb(new Error('Solo se permiten archivos PDF'));
         }
     },
 });
@@ -56,14 +56,14 @@ const upload = multer({
  */
 router.get('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId ?? (req as any).orgId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return sendValidationError(res, 'Organización no definida');
         }
         const documents = await knowledgeService.listDocuments(organizationId);
         res.json({ success: true, data: documents });
-    } catch (error: any) {
-        logger.error('[KnowledgeAPI] Error listando documentos', { error: error.message });
+    } catch (error: unknown) {
+        logger.error('[KnowledgeAPI] Error listando documentos', { error: error instanceof Error ? error.message : String(error) });
         sendError(res, 'Error al listar documentos', 500);
     }
 });
@@ -74,14 +74,14 @@ router.get('/', async (req: Request, res: Response) => {
  */
 router.post('/upload', upload.single('file'), async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId ?? (req as any).orgId;
+        const organizationId = req.orgId;
         if (!organizationId) {
-            if ((req as any).file?.path && fs.existsSync((req as any).file.path)) {
-                fs.unlinkSync((req as any).file.path);
+            if (req.file?.path && fs.existsSync(req.file.path)) {
+                fs.unlinkSync(req.file.path);
             }
             return sendValidationError(res, 'Organización no definida');
         }
-        const file = (req as any).file;
+        const file = req.file;
         if (!file) {
             return sendValidationError(res, 'No se proporcionó archivo');
         }
@@ -89,8 +89,8 @@ router.post('/upload', upload.single('file'), async (req: Request, res: Response
         const type = (req.body?.type as string) || 'Todos';
         const doc = await knowledgeService.createDocument(organizationId, name, type, file);
         res.status(201).json({ success: true, data: doc, message: 'Documento subido correctamente' });
-    } catch (error: any) {
-        const file = (req as any).file;
+    } catch (error: unknown) {
+        const file = req.file;
         if (file?.path && fs.existsSync(file.path)) {
             try {
                 fs.unlinkSync(file.path);
@@ -98,8 +98,9 @@ router.post('/upload', upload.single('file'), async (req: Request, res: Response
                 logger.warn('[KnowledgeAPI] No se pudo eliminar archivo temporal tras error', { path: file.path, error: (unlinkErr as Error).message });
             }
         }
-        logger.error('[KnowledgeAPI] Error subiendo documento', { error: error.message });
-        sendError(res, error.message || 'Error al subir documento', 500);
+        const errMsg = error instanceof Error ? error.message : String(error);
+        logger.error('[KnowledgeAPI] Error subiendo documento', { error: errMsg });
+        sendError(res, errMsg || 'Error al subir documento', 500);
     }
 });
 
@@ -109,7 +110,7 @@ router.post('/upload', upload.single('file'), async (req: Request, res: Response
  */
 router.get('/documents/:id/download', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId ?? (req as any).orgId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return sendValidationError(res, 'Organización no definida');
         }
@@ -121,8 +122,8 @@ router.get('/documents/:id/download', async (req: Request, res: Response) => {
         res.setHeader('Content-Type', result.mimeType || 'application/pdf');
         res.setHeader('Content-Disposition', `inline; filename="${encodeURIComponent(result.name)}"`);
         res.sendFile(result.filePath);
-    } catch (error: any) {
-        logger.error('[KnowledgeAPI] Error descargando documento', { id: req.params.id, error: error.message });
+    } catch (error: unknown) {
+        logger.error('[KnowledgeAPI] Error descargando documento', { id: req.params.id, error: error instanceof Error ? error.message : String(error) });
         sendError(res, 'Error al descargar documento', 500);
     }
 });
@@ -133,7 +134,7 @@ router.get('/documents/:id/download', async (req: Request, res: Response) => {
  */
 router.delete('/documents/:id', async (req: Request, res: Response) => {
     try {
-        const organizationId = (req as any).user?.organizationId ?? (req as any).orgId;
+        const organizationId = req.orgId;
         if (!organizationId) {
             return sendValidationError(res, 'Organización no definida');
         }
@@ -143,8 +144,8 @@ router.delete('/documents/:id', async (req: Request, res: Response) => {
             return sendNotFoundError(res, 'Documento');
         }
         res.json({ success: true, message: 'Documento eliminado' });
-    } catch (error: any) {
-        logger.error('[KnowledgeAPI] Error eliminando documento', { id: req.params.id, error: error.message });
+    } catch (error: unknown) {
+        logger.error('[KnowledgeAPI] Error eliminando documento', { id: req.params.id, error: error instanceof Error ? error.message : String(error) });
         sendError(res, 'Error al eliminar documento', 500);
     }
 });
