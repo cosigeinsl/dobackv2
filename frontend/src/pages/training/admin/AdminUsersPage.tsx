@@ -78,18 +78,17 @@ export const AdminUsersPage: React.FC = () => {
         setFetchError(false);
         try {
             const [usersRes, vehiclesRes] = await Promise.all([
-                trainingFetch(`${TRAINING_ENDPOINTS.ADMIN_USERS}?includeInactive=true`, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(`${TRAINING_ENDPOINTS.ADMIN_USERS}?includeInactive=true&page=${page}&limit=50`, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
                 trainingFetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (usersRes.ok) {
                 const d = await usersRes.json();
-                setUsers((d.data || []) as TrainingUser[]);
-                setPage(d.pagination?.page ?? 1);
+                setUsers((d.users || []) as TrainingUser[]);
                 setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles((d.data || []) as Vehicle[]);
+                setVehicles((d.vehicles || []) as Vehicle[]);
             }
         } catch {
             setUsers([]);
@@ -97,7 +96,7 @@ export const AdminUsersPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [token]);
+    }, [token, page]);
 
     useEffect(() => {
         fetchData();
@@ -307,7 +306,15 @@ export const AdminUsersPage: React.FC = () => {
                 </>
             )}
 
-            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>
+            {totalPages > 1 && (
+                <Box sx={{ flexShrink: 0, display: 'flex', gap: 1, justifyContent: 'center', alignItems: 'center', py: 1, borderTop: `1px solid ${designTokens.tableBorder}` }}>
+                    <Button size="small" variant="outlined" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Anterior</Button>
+                    <Typography variant="body2" color="text.secondary">{page} / {totalPages}</Typography>
+                    <Button size="small" variant="outlined" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Siguiente</Button>
+                </Box>
+            )}
+
+            <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0, width: { xs: '95vw', sm: 'auto' }, margin: { xs: 1, sm: 3 } } }}>
                 <DialogTitle sx={{ fontFamily: designTokens.typography.fontFamily, fontWeight: 600 }}>
                     {editing ? 'Editar usuario' : 'Crear usuario'}
                 </DialogTitle>

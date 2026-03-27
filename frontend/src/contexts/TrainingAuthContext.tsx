@@ -1,9 +1,9 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { API_CONFIG, TRAINING_ENDPOINTS, createTrainingAuthHeaders, trainingFetch } from '../config/api';
+import { API_CONFIG, TRAINING_ENDPOINTS, TRAINING_TOKEN_STORAGE_KEY, TRAINING_REFRESH_TOKEN_STORAGE_KEY, createTrainingAuthHeaders, trainingFetch } from '../config/api';
 import { logger } from '../utils/logger';
 
-const TRAINING_TOKEN_KEY = 'training_token';
-const TRAINING_REFRESH_TOKEN_KEY = 'training_refresh_token';
+const TRAINING_TOKEN_KEY = TRAINING_TOKEN_STORAGE_KEY;
+const TRAINING_REFRESH_TOKEN_KEY = TRAINING_REFRESH_TOKEN_STORAGE_KEY;
 const TRAINING_USER_KEY = 'training_user';
 const TRAINING_KIOSK_VEHICLE_KEY = 'training_kiosk_vehicle';
 const TRAINING_KIOSK_CODE_KEY = 'training_kiosk_code';
@@ -295,6 +295,17 @@ export const TrainingAuthProvider: React.FC<{ children: React.ReactNode }> = ({ 
         window.addEventListener('storage', handleStorageChange);
         return () => window.removeEventListener('storage', handleStorageChange);
     }, [logout]);
+
+    // Sincronizar React state cuando trainingFetch refresca el token automáticamente (ej: sesión larga > 2h)
+    useEffect(() => {
+        const handleTokenRefreshed = (e: Event) => {
+            const newToken = (e as CustomEvent<{ token: string }>).detail?.token;
+            if (!newToken) return;
+            setState((prev) => (prev.isAuthenticated ? { ...prev, token: newToken } : prev));
+        };
+        window.addEventListener('trainingTokenRefreshed', handleTokenRefreshed);
+        return () => window.removeEventListener('trainingTokenRefreshed', handleTokenRefreshed);
+    }, []);
 
     // Auto-refresh del access token: se ejecuta cada 105 minutos (7/8 del tiempo de vida de 2h).
     // Si el refresh falla con error HTTP (token expirado/inválido), hace logout.

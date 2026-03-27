@@ -108,14 +108,13 @@ export const StudentsListPage: React.FC = () => {
         setPage(0);
     };
 
-    const paginatedSorted = useMemo(
-        () => sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE),
-        [sorted, page]
-    );
+    // Corrige el page si los filtros reducen el total — derivado durante render (no en useEffect)
+    const safePage = page * PAGE_SIZE >= sorted.length && sorted.length > 0 ? 0 : page;
 
-    useEffect(() => {
-        if (page * PAGE_SIZE >= sorted.length && page > 0) setPage(0);
-    }, [sorted.length, page]);
+    const paginatedSorted = useMemo(
+        () => sorted.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE),
+        [sorted, safePage]
+    );
 
     if (loading) {
         return (
@@ -128,7 +127,7 @@ export const StudentsListPage: React.FC = () => {
     return (
         <Box sx={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 0, overflow: 'hidden', bgcolor: designTokens.pageBg, width: '100%' }}>
             {/* Filtros: 44px touch-friendly, wrap en móvil */}
-            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 1, px: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 1.5, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
+            <Box className="training-filters-bar" sx={{ flexShrink: 0, py: 1, px: 1, display: 'flex', alignItems: 'center', justifyContent: 'center', flexWrap: 'wrap', gap: 1, bgcolor: designTokens.pageBg, borderBottom: `1px solid ${designTokens.tableBorder}` }}>
                 <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Completadas" value={summary.completadas} valueColor="#16a34a" />
                 </Box>
@@ -141,9 +140,9 @@ export const StudentsListPage: React.FC = () => {
                 <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center' }}>
                     <SummaryCard label="Suspensas" value={summary.suspensas} valueColor="#dc2626" />
                 </Box>
-                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: { xs: 120, sm: 160 } }}>
                     <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Buscar</Typography>
-                    <Box className="training-filter-input-wrap" sx={{ width: { xs: 140, sm: 180 }, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                    <Box className="training-filter-input-wrap" sx={{ flex: 1, minWidth: { xs: 120, sm: 160 }, display: 'flex', alignItems: 'center' }}>
                         <TextField
                             fullWidth
                             size="small"
@@ -170,9 +169,9 @@ export const StudentsListPage: React.FC = () => {
                         />
                     </Box>
                 </Box>
-                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
+                <Box className="training-filter-row-item" sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flex: 1, minWidth: { xs: 120, sm: 160 } }}>
                     <Typography component="span" sx={{ fontSize: '0.75rem', color: `${BLUE} !important`, fontWeight: 600, lineHeight: 1, flexShrink: 0 }}>Estado</Typography>
-                    <Box className="training-filter-input-wrap" sx={{ width: { xs: 140, sm: 180 }, flexShrink: 0, display: 'flex', alignItems: 'center' }}>
+                    <Box className="training-filter-input-wrap" sx={{ flex: 1, minWidth: { xs: 120, sm: 160 }, display: 'flex', alignItems: 'center' }}>
                         <TextField
                             fullWidth
                             select
@@ -390,7 +389,7 @@ export const StudentsListPage: React.FC = () => {
                 <TablePagination
                     component="div"
                     count={sorted.length}
-                    page={page}
+                    page={safePage}
                     onPageChange={(_, p) => setPage(p)}
                     rowsPerPage={PAGE_SIZE}
                     rowsPerPageOptions={[PAGE_SIZE]}

@@ -71,13 +71,13 @@ export const AdminKiosksPage: React.FC = () => {
             ]);
             if (kiosksRes.ok) {
                 const d = await kiosksRes.json();
-                setKiosks((d.data || []) as Kiosk[]);
+                setKiosks((d.kiosks || []) as Kiosk[]);
                 setPage(d.pagination?.page ?? 1);
                 setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles((d.data || []) as Vehicle[]);
+                setVehicles((d.vehicles || []) as Vehicle[]);
             }
         } catch {
             setKiosks([]);
@@ -211,57 +211,103 @@ export const AdminKiosksPage: React.FC = () => {
                     </Button>
                 ) : undefined}
             />
-            <TableContainer component={Paper} variant="outlined" className={kiosks.length > 0 ? 'training-table-container-with-action-bar' : 'training-table-container-with-page-header'} sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', ...designTokens.paper, bgcolor: '#ffffff' }}>
-                <Table size="small" sx={{ width: '100%' }}>
-                    <TableHead>
-                        <TableRow>
-                            <TableCell sx={designTokens.tableHeader}>Código</TableCell>
-                            <TableCell sx={designTokens.tableHeader}>Vehículo</TableCell>
-                            <TableCell sx={designTokens.tableHeader}>Última actividad</TableCell>
-                            <TableCell sx={designTokens.tableHeader}>Activo</TableCell>
-                            <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
-                        </TableRow>
-                    </TableHead>
-                    <TableBody>
-                        {kiosks.map((k) => (
-                            <TableRow key={k.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                <TableCell sx={{ py: 0.5, px: 1 }}>
-                                    <Typography fontWeight="medium">{k.kioskCode}</Typography>
-                                </TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1 }}>
-                                    {k.vehicle?.identifier ?? k.vehicle?.name ?? k.vehicleId}
-                                </TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1 }}>{formatDate(k.lastSeenAt)}</TableCell>
-                                <TableCell sx={{ py: 0.5, px: 1 }}>
-                                    <Chip
-                                        label={k.active ? 'Activo' : 'Inactivo'}
-                                        color={k.active ? 'success' : 'default'}
-                                        size="small"
-                                        variant={k.active ? 'filled' : 'outlined'}
-                                        onClick={() => handleToggleActive(k)}
-                                        sx={{ cursor: 'pointer', minHeight: 28 }}
-                                    />
-                                </TableCell>
-                                <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
-                                    <Button
-                                        size="small"
-                                        startIcon={<BuildIcon />}
-                                        onClick={() => handleOpenRepair(k)}
-                                        sx={{ minHeight: 44, borderRadius: 0 }}
-                                    >
-                                        Re-pair
-                                    </Button>
-                                </TableCell>
+            {kiosks.length === 0 ? (
+                <Box className="training-body-full" sx={{ flex: 1, overflow: 'auto', display: 'flex', alignItems: 'center', justifyContent: 'center', p: 4 }}>
+                    <Box sx={{ textAlign: 'center', ...designTokens.paper, p: 4 }}>
+                        <Typography variant="body1" color="text.secondary" gutterBottom>
+                            No hay kiosks registrados
+                        </Typography>
+                        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+                            Crea uno para asignar un dispositivo físico a un vehículo
+                        </Typography>
+                        <Button variant="contained" startIcon={<AddIcon />} onClick={handleOpenCreate} sx={{ ...designTokens.btnPrimary, borderRadius: 0 }}>
+                            Crear kiosk
+                        </Button>
+                    </Box>
+                </Box>
+            ) : (
+            <>
+                <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
+                    <Table size="small" sx={{ width: '100%' }}>
+                        <TableHead>
+                            <TableRow>
+                                <TableCell sx={designTokens.tableHeader}>Código</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Vehículo</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Última actividad</TableCell>
+                                <TableCell sx={designTokens.tableHeader}>Activo</TableCell>
+                                <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
                             </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-            </TableContainer>
+                        </TableHead>
+                        <TableBody>
+                            {kiosks.map((k) => (
+                                <TableRow key={k.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
+                                        <Typography fontWeight="medium">{k.kioskCode}</Typography>
+                                    </TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
+                                        {k.vehicle?.identifier ?? k.vehicle?.name ?? k.vehicleId}
+                                    </TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>{formatDate(k.lastSeenAt)}</TableCell>
+                                    <TableCell sx={{ py: 0.5, px: 1 }}>
+                                        <Chip
+                                            label={k.active ? 'Activo' : 'Inactivo'}
+                                            color={k.active ? 'success' : 'default'}
+                                            size="small"
+                                            variant={k.active ? 'filled' : 'outlined'}
+                                            onClick={() => handleToggleActive(k)}
+                                            sx={{ cursor: 'pointer', minHeight: 28 }}
+                                        />
+                                    </TableCell>
+                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
+                                        <Button
+                                            size="small"
+                                            startIcon={<BuildIcon />}
+                                            onClick={() => handleOpenRepair(k)}
+                                            sx={{ minHeight: 44, borderRadius: 0 }}
+                                        >
+                                            Re-pair
+                                        </Button>
+                                    </TableCell>
+                                </TableRow>
+                            ))}
+                        </TableBody>
+                    </Table>
+                </TableContainer>
 
-            {kiosks.length === 0 && (
-                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                    No hay kiosks. Crea uno para asignar un dispositivo a un vehículo.
-                </Typography>
+                <Box sx={{ flexShrink: 0, display: { xs: 'block', md: 'none' } }}>
+                    {kiosks.map((k) => (
+                        <Box key={k.id} sx={{ p: 2, mb: 1, border: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
+                            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                                <Typography variant="subtitle2" sx={{ fontFamily: 'monospace' }}>{k.kioskCode}</Typography>
+                                <Chip
+                                    label={k.active ? 'Activo' : 'Inactivo'}
+                                    color={k.active ? 'success' : 'default'}
+                                    size="small"
+                                    variant={k.active ? 'filled' : 'outlined'}
+                                    onClick={() => handleToggleActive(k)}
+                                    sx={{ cursor: 'pointer' }}
+                                />
+                            </Box>
+                            <Typography variant="body2" color="text.secondary">
+                                Vehículo: {k.vehicle?.identifier ?? k.vehicle?.name ?? k.vehicleId}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary">
+                                Última actividad: {formatDate(k.lastSeenAt)}
+                            </Typography>
+                            <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                <Button
+                                    size="small"
+                                    startIcon={<BuildIcon />}
+                                    onClick={() => handleOpenRepair(k)}
+                                    sx={{ minHeight: 44, textTransform: 'none' }}
+                                >
+                                    Re-pair
+                                </Button>
+                            </Box>
+                        </Box>
+                    ))}
+                </Box>
+            </>
             )}
 
             <Dialog open={createOpen} onClose={() => setCreateOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>

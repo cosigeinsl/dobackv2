@@ -21,6 +21,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
+import Chip from '@mui/material/Chip';
 import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import EditIcon from '@mui/icons-material/Edit';
@@ -63,18 +64,17 @@ export const AdminRoutesPage: React.FC = () => {
         setFetchError(false);
         try {
             const [routesRes, vehiclesRes] = await Promise.all([
-                trainingFetch(TRAINING_ENDPOINTS.ADMIN_ROUTES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(`${TRAINING_ENDPOINTS.ADMIN_ROUTES}?page=${page}&limit=50`, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
                 trainingFetch(TRAINING_ENDPOINTS.ADMIN_VEHICLES, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (routesRes.ok) {
                 const d = await routesRes.json();
-                setRoutes((d.data || []) as Route[]);
-                setPage(d.pagination?.page ?? 1);
+                setRoutes((d.routes || []) as Route[]);
                 setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (vehiclesRes.ok) {
                 const d = await vehiclesRes.json();
-                setVehicles(d.data || []);
+                setVehicles(d.vehicles || []);
             }
         } catch {
             setRoutes([]);
@@ -83,7 +83,7 @@ export const AdminRoutesPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [token]);
+    }, [token, page]);
 
     useEffect(() => {
         fetchData();
@@ -232,39 +232,79 @@ export const AdminRoutesPage: React.FC = () => {
                     </Box>
                 </Box>
             ) : (
-                <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', ...designTokens.paper, bgcolor: '#ffffff' }}>
-                    <Table size="small" sx={{ width: '100%' }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell sx={designTokens.tableHeader}>Código</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Nombre</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Orden</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Vehículo</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Activa</TableCell>
-                                <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                                {routes.map((r) => (
-                                <TableRow key={r.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.code}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.name}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.order}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.vehicle?.name || r.vehicle?.identifier || '—'}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{r.active ? 'Sí' : 'No'}</TableCell>
-                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
-                                        <IconButton size="small" onClick={() => handleOpenEdit(r)} aria-label="Editar">
-                                            <EditIcon fontSize="small" />
-                                        </IconButton>
-                                        <IconButton size="small" onClick={() => setDeleteConfirm(r.id)} aria-label="Eliminar" sx={{ color: 'error.main' }}>
-                                            <DeleteIcon fontSize="small" />
-                                        </IconButton>
-                                    </TableCell>
+                <>
+                    <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
+                        <Table size="small" sx={{ width: '100%' }}>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sx={designTokens.tableHeader}>Código</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Nombre</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Orden</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Vehículo</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Activa</TableCell>
+                                    <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                            </TableHead>
+                            <TableBody>
+                                {routes.map((r) => (
+                                    <TableRow key={r.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{r.code}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{r.name}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{r.order}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{r.vehicle?.name || r.vehicle?.identifier || '—'}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{r.active ? 'Sí' : 'No'}</TableCell>
+                                        <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
+                                            <IconButton size="small" onClick={() => handleOpenEdit(r)} aria-label="Editar">
+                                                <EditIcon fontSize="small" />
+                                            </IconButton>
+                                            <IconButton size="small" onClick={() => setDeleteConfirm(r.id)} aria-label="Eliminar" sx={{ color: 'error.main' }}>
+                                                <DeleteIcon fontSize="small" />
+                                            </IconButton>
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+
+                    <Box sx={{ flexShrink: 0, display: { xs: 'block', md: 'none' } }}>
+                        {routes.map((r) => (
+                            <Box key={r.id} sx={{ p: 2, mb: 1, border: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                                    <Typography variant="subtitle2" sx={{ fontFamily: 'monospace' }}>{r.code}</Typography>
+                                    <Chip
+                                        label={r.active ? 'Activa' : 'Inactiva'}
+                                        color={r.active ? 'success' : 'default'}
+                                        size="small"
+                                        variant={r.active ? 'filled' : 'outlined'}
+                                    />
+                                </Box>
+                                <Typography variant="body2">{r.name}</Typography>
+                                {r.vehicle && (
+                                    <Typography variant="caption" color="text.secondary">
+                                        Vehículo: {r.vehicle.name || r.vehicle.identifier}
+                                    </Typography>
+                                )}
+                                <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                    <Button size="small" startIcon={<EditIcon />} onClick={() => handleOpenEdit(r)} sx={{ minHeight: 44, textTransform: 'none' }}>
+                                        Editar
+                                    </Button>
+                                    <Button size="small" startIcon={<DeleteIcon />} color="error" onClick={() => setDeleteConfirm(r.id)} sx={{ minHeight: 44, textTransform: 'none' }}>
+                                        Eliminar
+                                    </Button>
+                                </Box>
+                            </Box>
+                        ))}
+                    </Box>
+                </>
+            )}
+
+            {totalPages > 1 && (
+                <Box sx={{ flexShrink: 0, display: 'flex', gap: 1, justifyContent: 'center', alignItems: 'center', py: 1, borderTop: `1px solid ${designTokens.tableBorder}` }}>
+                    <Button size="small" variant="outlined" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Anterior</Button>
+                    <Typography variant="body2" color="text.secondary">{page} / {totalPages}</Typography>
+                    <Button size="small" variant="outlined" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Siguiente</Button>
+                </Box>
             )}
 
             <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>

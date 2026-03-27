@@ -351,12 +351,42 @@ export const TRAINING_MAP_CONFIG = {
     MARKER_SHADOW: 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.7.1/images/marker-shadow.png',
 } as const;
 
-/** fetch con timeout y retry para Training API */
+/** localStorage keys para Training auth — exportados para evitar duplicación en TrainingAuthContext */
+export const TRAINING_TOKEN_STORAGE_KEY = 'training_token';
+export const TRAINING_REFRESH_TOKEN_STORAGE_KEY = 'training_refresh_token';
+
+/** Intenta refrescar el access token de Training usando el refresh token guardado.
+ * Actualiza localStorage y despacha 'trainingTokenRefreshed' para sincronizar React state.
+ * Retorna el nuevo access token o null si falló. */
+async function _tryRefreshTrainingToken(): Promise<string | null> {
+    if (typeof window === 'undefined') return null;
+    const refreshToken = localStorage.getItem(TRAINING_REFRESH_TOKEN_STORAGE_KEY);
+    if (!refreshToken) return null;
+    try {
+        const res = await fetch(TRAINING_ENDPOINTS.AUTH_REFRESH, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refreshToken }),
+        });
+        if (!res.ok) return null;
+        const data = await res.json() as { token: string; refreshToken?: string };
+        localStorage.setItem(TRAINING_TOKEN_STORAGE_KEY, data.token);
+        if (data.refreshToken) localStorage.setItem(TRAINING_REFRESH_TOKEN_STORAGE_KEY, data.refreshToken);
+        window.dispatchEvent(new CustomEvent('trainingTokenRefreshed', { detail: { token: data.token } }));
+        return data.token;
+    } catch {
+        return null;
+    }
+}
+
+/** fetch con timeout y retry para Training API.
+ * En errores de red reintenta automáticamente.
+ * En respuesta 401, intenta refrescar el access token y reintenta la request original una vez. */
 export async function trainingFetch(
     url: string,
-    options: RequestInit & { timeout?: number } = {}
+    options: RequestInit & { timeout?: number; _isTokenRefreshRetry?: boolean } = {}
 ): Promise<Response> {
-    const { timeout = API_CONFIG.TIMEOUTS.REQUEST, ...fetchOptions } = options;
+    const { timeout = API_CONFIG.TIMEOUTS.REQUEST, _isTokenRefreshRetry = false, ...fetchOptions } = options;
     const controller = new AbortController();
     const timeoutId = setTimeout(() => controller.abort(), timeout);
     let lastError: unknown;
@@ -367,6 +397,15 @@ export async function trainingFetch(
                 signal: controller.signal,
             });
             clearTimeout(timeoutId);
+            // En 401, intentar refrescar token y reintentar una vez
+            if (res.status === 401 && !_isTokenRefreshRetry) {
+                const newToken = await _tryRefreshTrainingToken();
+                if (newToken) {
+                    const existingHeaders = (fetchOptions.headers ?? {}) as Record<string, string>;
+                    const updatedHeaders = { ...existingHeaders, Authorization: `Bearer ${newToken}` };
+                    return trainingFetch(url, { ...options, headers: updatedHeaders, _isTokenRefreshRetry: true, timeout });
+                }
+            }
             return res;
         } catch (err) {
             lastError = err;

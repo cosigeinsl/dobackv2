@@ -20,6 +20,7 @@ import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
 import CircularProgress from '@mui/material/CircularProgress';
 import Alert from '@mui/material/Alert';
+import Chip from '@mui/material/Chip';
 import AddIcon from '@mui/icons-material/Add';
 import BlockIcon from '@mui/icons-material/Block';
 import { toast } from 'react-hot-toast';
@@ -63,18 +64,17 @@ export const AdminRfidPage: React.FC = () => {
         setFetchError(false);
         try {
             const [rfidRes, usersRes] = await Promise.all([
-                trainingFetch(TRAINING_ENDPOINTS.ADMIN_RFID, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
+                trainingFetch(`${TRAINING_ENDPOINTS.ADMIN_RFID}?page=${page}&limit=50`, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
                 trainingFetch(TRAINING_ENDPOINTS.ADMIN_USERS, { headers: createTrainingAuthHeaders(token), timeout: API_CONFIG.TIMEOUTS.REQUEST }),
             ]);
             if (rfidRes.ok) {
                 const d = await rfidRes.json();
-                setCards((d.data || []) as RfidCard[]);
-                setPage(d.pagination?.page ?? 1);
+                setCards((d.cards || []) as RfidCard[]);
                 setTotalPages(d.pagination?.totalPages ?? 1);
             }
             if (usersRes.ok) {
                 const d = await usersRes.json();
-                setUsers((d.data || []) as TrainingUser[]);
+                setUsers((d.users || []) as TrainingUser[]);
             }
         } catch {
             setCards([]);
@@ -82,7 +82,7 @@ export const AdminRfidPage: React.FC = () => {
         } finally {
             setLoading(false);
         }
-    }, [token]);
+    }, [token, page]);
 
     useEffect(() => {
         fetchData();
@@ -178,38 +178,83 @@ export const AdminRfidPage: React.FC = () => {
                     </Box>
                 </Box>
             ) : (
-                <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', ...designTokens.paper, bgcolor: '#ffffff' }}>
-                    <Table size="small" sx={{ width: '100%' }}>
-                        <TableHead>
-                            <TableRow>
-                                <TableCell sx={designTokens.tableHeader}>UID</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Alumno</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Activa</TableCell>
-                                <TableCell sx={designTokens.tableHeader}>Fecha</TableCell>
-                                <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
-                            </TableRow>
-                        </TableHead>
-                        <TableBody>
-                            {cards.map((c) => (
-                                <TableRow key={c.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.uid}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.TrainingUser?.displayName || c.TrainingUser?.identifier || '-'}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>{c.active ? 'Sí' : 'No'}</TableCell>
-                                    <TableCell sx={{ py: 0.5, px: 1 }}>
-                                        {c.createdAt ? new Date(c.createdAt).toLocaleString('es-ES', { dateStyle: 'short' }) : '-'}
-                                    </TableCell>
-                                    <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
-                                        {c.active && (
-                                            <IconButton size="small" onClick={() => setRevokeConfirm(c.id)} aria-label="Revocar" sx={{ color: 'error.main' }}>
-                                                <BlockIcon fontSize="small" />
-                                            </IconButton>
-                                        )}
-                                    </TableCell>
+                <>
+                    <TableContainer component={Paper} variant="outlined" className="training-table-container-with-action-bar" sx={{ flex: 1, minHeight: 0, overflow: 'auto', width: '100%', display: { xs: 'none', md: 'block' }, ...designTokens.paper, bgcolor: '#ffffff' }}>
+                        <Table size="small" sx={{ width: '100%' }}>
+                            <TableHead>
+                                <TableRow>
+                                    <TableCell sx={designTokens.tableHeader}>UID</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Alumno</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Activa</TableCell>
+                                    <TableCell sx={designTokens.tableHeader}>Fecha</TableCell>
+                                    <TableCell align="right" sx={designTokens.tableHeader}>Acciones</TableCell>
                                 </TableRow>
-                            ))}
-                        </TableBody>
-                    </Table>
-                </TableContainer>
+                            </TableHead>
+                            <TableBody>
+                                {cards.map((c) => (
+                                    <TableRow key={c.id} sx={{ '&:hover': { bgcolor: 'rgba(13,71,161,0.04)' } }}>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{c.uid}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{c.TrainingUser?.displayName || c.TrainingUser?.identifier || '-'}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>{c.active ? 'Sí' : 'No'}</TableCell>
+                                        <TableCell sx={{ py: 0.5, px: 1 }}>
+                                            {c.createdAt ? new Date(c.createdAt).toLocaleString('es-ES', { dateStyle: 'short' }) : '-'}
+                                        </TableCell>
+                                        <TableCell align="right" sx={{ py: 0.5, px: 1 }}>
+                                            {c.active && (
+                                                <IconButton size="small" onClick={() => setRevokeConfirm(c.id)} aria-label="Revocar" sx={{ color: 'error.main' }}>
+                                                    <BlockIcon fontSize="small" />
+                                                </IconButton>
+                                            )}
+                                        </TableCell>
+                                    </TableRow>
+                                ))}
+                            </TableBody>
+                        </Table>
+                    </TableContainer>
+
+                    <Box sx={{ flexShrink: 0, display: { xs: 'block', md: 'none' } }}>
+                        {cards.map((c) => (
+                            <Box key={c.id} sx={{ p: 2, mb: 1, border: '1px solid', borderColor: 'divider', borderRadius: 0 }}>
+                                <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 0.5 }}>
+                                    <Typography variant="subtitle2" sx={{ fontFamily: 'monospace' }}>{c.uid}</Typography>
+                                    <Chip
+                                        label={c.active ? 'Activa' : 'Inactiva'}
+                                        color={c.active ? 'success' : 'default'}
+                                        size="small"
+                                        variant={c.active ? 'filled' : 'outlined'}
+                                    />
+                                </Box>
+                                <Typography variant="body2">
+                                    {c.TrainingUser?.displayName || c.TrainingUser?.identifier || '-'}
+                                </Typography>
+                                <Typography variant="caption" color="text.secondary">
+                                    {c.createdAt ? new Date(c.createdAt).toLocaleString('es-ES', { dateStyle: 'short' }) : '-'}
+                                </Typography>
+                                {c.active && (
+                                    <Box sx={{ mt: 1, display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+                                        <Button
+                                            size="small"
+                                            startIcon={<BlockIcon />}
+                                            color="error"
+                                            onClick={() => setRevokeConfirm(c.id)}
+                                            sx={{ minHeight: 44, textTransform: 'none' }}
+                                        >
+                                            Revocar
+                                        </Button>
+                                    </Box>
+                                )}
+                            </Box>
+                        ))}
+                    </Box>
+                </>
+            )}
+
+            {totalPages > 1 && (
+                <Box sx={{ flexShrink: 0, display: 'flex', gap: 1, justifyContent: 'center', alignItems: 'center', py: 1, borderTop: `1px solid ${designTokens.tableBorder}` }}>
+                    <Button size="small" variant="outlined" disabled={page <= 1 || loading} onClick={() => setPage((p) => Math.max(1, p - 1))} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Anterior</Button>
+                    <Typography variant="body2" color="text.secondary">{page} / {totalPages}</Typography>
+                    <Button size="small" variant="outlined" disabled={page >= totalPages || loading} onClick={() => setPage((p) => p + 1)} sx={{ minHeight: 36, textTransform: 'none', borderRadius: 0 }}>Siguiente</Button>
+                </Box>
             )}
 
             <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} maxWidth="sm" fullWidth PaperProps={{ sx: { borderRadius: 0 } }}>
@@ -220,6 +265,7 @@ export const AdminRfidPage: React.FC = () => {
                         label="UID"
                         value={form.uid}
                         onChange={(e) => setForm((f) => ({ ...f, uid: e.target.value }))}
+                        helperText="Escanea la tarjeta en el kiosk o introduce el UID manualmente (ej: A1B2C3D4)"
                         sx={{ mt: 1 }}
                     />
                     <FormControl fullWidth sx={{ mt: 2 }}>

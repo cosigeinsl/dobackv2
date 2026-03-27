@@ -26,6 +26,7 @@ export const KioskPage: React.FC = () => {
     const [kioskError, setKioskError] = useState<string | null>(null);
     const [kioskReady, setKioskReady] = useState(!KIOSK_CODE);
     const inputRef = useRef<HTMLInputElement>(null);
+    const submittingRef = useRef(false);
 
     useEffect(() => {
         if (!KIOSK_CODE) {
@@ -73,14 +74,13 @@ export const KioskPage: React.FC = () => {
     const handleUidSubmit = useCallback(async () => {
         const cleanUid = uid.trim();
         if (!cleanUid) return;
-        if (cleanUid.length < 1) {
-            setError('UID inválido. Vuelva a pasar la tarjeta.');
-            return;
-        }
+        if (submittingRef.current) return;
+        submittingRef.current = true;
         setError('');
         setKioskError(null);
         const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
         const result = await loginRfid(cleanUid, kioskCodeToSend);
+        submittingRef.current = false;
         if (result.ok) {
             setUid('');
         } else {
@@ -91,11 +91,13 @@ export const KioskPage: React.FC = () => {
     useEffect(() => {
         if (uid.includes('\n') && uid.replace(/\n/g, '').trim().length >= 4) {
             const clean = uid.replace(/\n/g, '').trim();
-            if (clean) {
+            if (clean && !submittingRef.current) {
+                submittingRef.current = true;
                 setUid(clean);
                 setKioskError(null);
                 const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
                 loginRfid(clean, kioskCodeToSend).then((r) => {
+                    submittingRef.current = false;
                     if (!r.ok) setError(r.error || 'Error');
                     setUid('');
                 });
@@ -138,7 +140,7 @@ export const KioskPage: React.FC = () => {
                 alignItems: 'center',
                 justifyContent: 'center',
                 minHeight: '50vh',
-                maxWidth: { xs: 360, sm: 440 },
+                maxWidth: { xs: '92vw', sm: 440 },
                 width: '100%',
                 mx: 'auto',
                 p: { xs: 2, sm: 4 },

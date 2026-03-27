@@ -70,6 +70,7 @@ export const AdminUploadPage: React.FC = () => {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const [speedViolationWarning, setSpeedViolationWarning] = useState<string | null>(null);
     const [lastUploadSessions, setLastUploadSessions] = useState<SessionDetail[]>([]);
     const [assignModal, setAssignModal] = useState<SessionDetail | null>(null);
     const [assignForm, setAssignForm] = useState({ routeId: '', studentId: '' });
@@ -116,6 +117,7 @@ export const AdminUploadPage: React.FC = () => {
         setLoading(true);
         setError(null);
         setSuccess(null);
+        setSpeedViolationWarning(null);
         setLastUploadSessions([]);
         try {
             const formData = new FormData();
@@ -136,6 +138,7 @@ export const AdminUploadPage: React.FC = () => {
                 code?: string;
                 details?: unknown;
                 sessionDetails?: SessionDetail[];
+                speedViolationWarning?: string;
             } = {};
             try {
                 data = await res.json();
@@ -145,6 +148,7 @@ export const AdminUploadPage: React.FC = () => {
             }
             if (res.ok && data.success) {
                 setSuccess(data.message || 'Archivos procesados correctamente');
+                setSpeedViolationWarning(data.speedViolationWarning ?? null);
                 setFiles({ ESTABILIDAD: [], GPS: [], ROTATIVO: [] });
                 let sessions = (data.sessionDetails || []).filter(
                     (s: SessionDetail) => s.sessionId && String(s.sessionId).trim() !== ''
@@ -253,6 +257,11 @@ export const AdminUploadPage: React.FC = () => {
             {error && (
                 <Alert severity="error" sx={{ mb: 2 }} onClose={() => setError(null)}>
                     {error}
+                </Alert>
+            )}
+            {speedViolationWarning && (
+                <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setSpeedViolationWarning(null)}>
+                    {speedViolationWarning}
                 </Alert>
             )}
             {success && (
