@@ -89,7 +89,7 @@ async function reprocesarTodasLasSesiones() {
         }
 
         // 5. Verificar nuevos segmentos
-        const nuevosTotales: any[] = await prisma.$queryRaw`
+        const nuevosTotales = await prisma.$queryRaw<Array<{ clave: number; count: bigint; hours: number }>>`
             SELECT 
                 clave,
                 COUNT(*) as count,
@@ -108,15 +108,16 @@ async function reprocesarTodasLasSesiones() {
             logger.error('  2. Geocercas no cargadas');
             logger.error('  3. Error en lógica de cálculo');
         } else {
-            nuevosTotales.forEach((s: any) => {
-                const claveName = {
+            nuevosTotales.forEach((s) => {
+                const claveNames: Record<number, string> = {
                     0: 'Taller',
                     1: 'Parque',
                     2: 'Emergencia',
                     3: 'Siniestro',
                     4: 'Retirada',
                     5: 'Regreso'
-                }[s.clave] || 'Desconocido';
+                };
+                const claveName = claveNames[s.clave] ?? 'Desconocido';
 
                 logger.info(`  Clave ${s.clave} (${claveName}): ${s.count} segmentos, ${s.hours}h`);
             });

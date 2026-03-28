@@ -381,7 +381,7 @@ export class BulkDataProcessorController {
             }
 
             // Obtener rango temporal
-            const timestamps = stabilityData.map(d => {
+            const timestamps = stabilityData.map((d: { timestamp: string | Date }) => {
                 const timestamp = typeof d.timestamp === 'string' ? new Date(d.timestamp) : d.timestamp;
                 return timestamp.getTime();
             }).filter(Boolean);

@@ -45,7 +45,7 @@ export async function getVehicles(req: Request, res: Response) {
             ...vehicle,
             dobackId: vehicle.identifier, // Mapear identifier a dobackId para compatibilidad
             plate: vehicle.licensePlate || 'Sin matrícula',
-            location: null // No existe campo location, así que se pone null
+            location: null as null // No existe campo location, así que se pone null
         }));
 
         logger.info('🚗 [VEHICLES CONTROLLER] Devolviendo vehículos:', vehiclesWithLocation.length);

@@ -654,7 +654,7 @@ export class PanelController {
                     {
                         type: "success" as const,
                         message: "Reducción del 15% en excesos de velocidad. Buen trabajo del equipo.",
-                        action: null
+                        action: null as string | null
                     }
                 ]
             };

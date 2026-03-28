@@ -150,7 +150,7 @@ export class TransactionManager {
 
                 return {
                     success: true,
-                    data: results,
+                    data: results as T[],
                     retryCount,
                     executionTime
                 };

@@ -609,7 +609,7 @@ class GeofenceDatabaseService extends EventEmitter {
                       AND "vehicleId" = ${vehicleId}
                       AND "organizationId" = ${organizationId}
                     ORDER BY "geofenceId", timestamp DESC
-                `.catch(() => []);
+                `.catch((): never[] => []);
 
                 // Crear un mapa para acceso rápido
                 const lastEventMap = new Map<string, { type: string; timestamp: Date }>();

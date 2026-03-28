@@ -95,7 +95,7 @@ class RedisService {
             this.client = createClient({
                 url: redisUrl,
                 socket: {
-                    reconnectStrategy: (retries) => {
+                    reconnectStrategy: (retries: number) => {
                         if (retries > 3) {
                             logger.debug('Redis no disponible, deshabilitando reconexión automática');
                             return new Error('Max retries reached');

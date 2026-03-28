@@ -25,7 +25,16 @@ export class VehicleController {
                     userRole,
                     userId: authReq.user?.id
                 });
-                const mockVehicles = [
+                const mockVehicles: Array<{
+                    id: string;
+                    name: string;
+                    plate: string;
+                    model: string;
+                    brand: string;
+                    type: string;
+                    status: string;
+                    organizationId: string | null;
+                }> = [
                     {
                         id: 'mock-1',
                         name: 'Vehículo Demo 1',

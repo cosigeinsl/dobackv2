@@ -278,7 +278,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                                 if (geofenceEvents.length > 0) {
                                     const existingRows = await prisma.$queryRaw<Array<{ geofenceId: string; type: string; timestamp: Date }>>`
                                         SELECT "geofenceId", type::text as type, timestamp FROM "GeofenceEvent" WHERE "sessionId" = ${session.id}
-                                    `.catch(() => []);
+                                    `.catch((): never[] => []);
                                     const existingKeys = new Set(existingRows.map(r => `${r.geofenceId}|${r.type}|${new Date(r.timestamp).getTime()}`));
                                     for (const event of geofenceEvents) {
                                         const key = `${event.geofenceId}|${event.type}|${event.timestamp.getTime()}`;
