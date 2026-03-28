@@ -20,6 +20,7 @@ interface EventPoint {
  * Renderiza un mapa Leaflet en un navegador real y captura la imagen
  */
 export class PuppeteerMapService {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- puppeteer may not be installed; typed via @ts-ignore import above
     private static browser: any = null;
     private static isAvailable: boolean | null = null;
 

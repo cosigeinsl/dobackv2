@@ -80,10 +80,17 @@ export async function getVehicle(req: Request, res: Response) {
 export async function createVehicle(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
+        const { name, model, licensePlate, brand, identifier, type, parkId } = req.body;
         const vehicle = await prisma.vehicle.create({
             data: {
-                ...req.body,
-                organizationId,
+                name,
+                model,
+                licensePlate,
+                brand,
+                identifier,
+                type,
+                parkId,
+                organizationId: organizationId!,
             },
         });
         res.status(201).json({ success: true, data: vehicle });
@@ -95,9 +102,10 @@ export async function createVehicle(req: Request, res: Response) {
 export async function updateVehicle(req: Request, res: Response) {
     try {
         const organizationId = req.orgId;
+        const { name, model, licensePlate, brand, identifier, type, status, parkId, active } = req.body;
         const vehicle = await prisma.vehicle.updateMany({
             where: { id: req.params.id, organizationId },
-            data: req.body,
+            data: { name, model, licensePlate, brand, identifier, type, status, parkId, active },
         });
         if (vehicle.count === 0) {
             return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });

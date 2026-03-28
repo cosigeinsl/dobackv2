@@ -22,9 +22,20 @@ export class GestorDeEventoController {
                 });
             }
 
-            // Agregar el userId y organizationId a los datos
+            // Allowlist de campos permitidos
+            const { name, description, type, status, isPredefined, logicOperator, timeWindowStart, timeWindowEnd, autoEvaluate, conditions, vehicles } = req.body;
             const eventData = {
-                ...req.body,
+                name,
+                description,
+                type,
+                status,
+                isPredefined,
+                logicOperator,
+                timeWindowStart,
+                timeWindowEnd,
+                autoEvaluate,
+                conditions,
+                vehicles,
                 createdById: userId,
                 organizationId
             };

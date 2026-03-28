@@ -14,54 +14,8 @@ export class VehicleController {
 
     public getVehicles = async (req: Request, res: Response) => {
         try {
+            const organizationId = req.orgId;
             const authReq = req as AuthRequest;
-            const organizationId = authReq.user?.organizationId;
-            const userRole = authReq.user?.role;
-
-            // Para usuarios ADMIN sin organización, devolver datos de prueba
-            if (!organizationId && userRole === 'ADMIN') {
-                logger.info('Usuario ADMIN sin organización - devolviendo datos de prueba', {
-                    organizationId,
-                    userRole,
-                    userId: authReq.user?.id
-                });
-                const mockVehicles: Array<{
-                    id: string;
-                    name: string;
-                    plate: string;
-                    model: string;
-                    brand: string;
-                    type: string;
-                    status: string;
-                    organizationId: string | null;
-                }> = [
-                    {
-                        id: 'mock-1',
-                        name: 'Vehículo Demo 1',
-                        plate: 'DEM-001',
-                        model: 'Ford Transit',
-                        brand: 'Ford',
-                        type: 'CAR',
-                        status: 'ACTIVE',
-                        organizationId: null
-                    },
-                    {
-                        id: 'mock-2',
-                        name: 'Vehículo Demo 2',
-                        plate: 'DEM-002',
-                        model: 'Volkswagen Crafter',
-                        brand: 'Volkswagen',
-                        type: 'TRUCK',
-                        status: 'ACTIVE',
-                        organizationId: null
-                    }
-                ];
-
-                return res.json({
-                    success: true,
-                    data: mockVehicles
-                });
-            }
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a vehículos sin organización', {
@@ -99,7 +53,7 @@ export class VehicleController {
     public getVehicleById = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a vehículo sin organización');
@@ -145,7 +99,7 @@ export class VehicleController {
                 timestamp: new Date().toLocaleTimeString()
             });
 
-            if (!(req as AuthRequest).user?.organizationId) {
+            if (!req.orgId) {
                 logger.warn('Intento de crear vehículo sin organización');
                 res.status(400).json({
                     success: false,
@@ -154,7 +108,7 @@ export class VehicleController {
                 return;
             }
 
-            const orgId = (req as AuthRequest).user!.organizationId!;
+            const orgId = req.orgId!;
             const vehicleData = {
                 name: String(req.body?.name ?? ''),
                 model: String(req.body?.model ?? ''),
@@ -195,7 +149,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const { plate, ...restData } = req.body;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar vehículo sin organización');
@@ -243,7 +197,7 @@ export class VehicleController {
     public deleteVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar vehículo sin organización');
@@ -288,7 +242,7 @@ export class VehicleController {
     public getVehicleStatus = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a estado de vehículo sin organización');
@@ -296,6 +250,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const status = await this.vehicleService.getVehicleStatus(id);
@@ -315,6 +274,21 @@ export class VehicleController {
     public getVehicleTelemetry = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                logger.warn('Intento de acceso a telemetría de vehículo sin organización');
+                return res.status(400).json({
+                    success: false,
+                    message: 'Se requiere una organización'
+                });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
+            }
+
             const telemetry = await this.vehicleService.getVehicleTelemetry(id);
 
             res.json({
@@ -323,13 +297,31 @@ export class VehicleController {
             });
         } catch (error) {
             logger.error('Error getting vehicle telemetry', { error });
-            throw error;
+            res.status(500).json({
+                success: false,
+                message: 'Error al obtener la telemetría del vehículo'
+            });
         }
     };
 
     public getVehicleStability = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                logger.warn('Intento de acceso a estabilidad de vehículo sin organización');
+                return res.status(400).json({
+                    success: false,
+                    message: 'Se requiere una organización'
+                });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
+            }
+
             const stability = await this.vehicleService.getVehicleStability(id);
 
             res.json({
@@ -338,14 +330,17 @@ export class VehicleController {
             });
         } catch (error) {
             logger.error('Error getting vehicle stability', { error });
-            throw error;
+            res.status(500).json({
+                success: false,
+                message: 'Error al obtener la estabilidad del vehículo'
+            });
         }
     };
 
     public getVehicleEvents = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos de vehículo sin organización');
@@ -353,6 +348,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const events = await this.vehicleService.getVehicleEvents(id);
@@ -373,7 +373,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const { startDate, endDate } = req.query;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a sesiones de vehículo sin organización');
@@ -421,7 +421,7 @@ export class VehicleController {
     public activateVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de activar vehículo sin organización');
@@ -429,6 +429,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             await this.vehicleService.activateVehicle(id);
@@ -448,7 +453,7 @@ export class VehicleController {
     public deactivateVehicle = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de desactivar vehículo sin organización');
@@ -456,6 +461,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             await this.vehicleService.deactivateVehicle(id);
@@ -475,7 +485,7 @@ export class VehicleController {
     public getVehicleConfig = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a configuración de vehículo sin organización');
@@ -483,6 +493,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const config = await this.vehicleService.getVehicleConfig(id);
@@ -503,7 +518,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const configData = req.body;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar configuración de vehículo sin organización');
@@ -511,6 +526,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const config = await this.vehicleService.updateVehicleConfig(id, configData);
@@ -530,7 +550,7 @@ export class VehicleController {
     public enableVehicleTelemetry = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de habilitar telemetría de vehículo sin organización');
@@ -538,6 +558,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             await this.vehicleService.enableVehicleTelemetry(id);
@@ -557,7 +582,7 @@ export class VehicleController {
     public disableVehicleTelemetry = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de deshabilitar telemetría de vehículo sin organización');
@@ -565,6 +590,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             await this.vehicleService.disableVehicleTelemetry(id);
@@ -584,7 +614,7 @@ export class VehicleController {
     public getVehicleMaintenance = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a mantenimiento de vehículo sin organización');
@@ -592,6 +622,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const maintenance = await this.vehicleService.getVehicleMaintenance(id);
@@ -612,7 +647,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const maintenanceData = req.body;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de programar mantenimiento de vehículo sin organización');
@@ -620,6 +655,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const maintenance = await this.vehicleService.scheduleVehicleMaintenance(
@@ -643,7 +683,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const maintenanceData = req.body;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de actualizar mantenimiento de vehículo sin organización');
@@ -651,6 +691,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const maintenance = await this.vehicleService.updateVehicleMaintenance(
@@ -673,7 +718,7 @@ export class VehicleController {
     public deleteVehicleMaintenance = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de eliminar mantenimiento de vehículo sin organización');
@@ -681,6 +726,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             await this.vehicleService.deleteVehicleMaintenance(id);
@@ -700,7 +750,7 @@ export class VehicleController {
     public getVehicleStabilityReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn(
@@ -710,6 +760,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const report = await this.vehicleService.getVehicleStabilityReport(id);
@@ -729,7 +784,7 @@ export class VehicleController {
     public getVehiclePerformanceReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn(
@@ -739,6 +794,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const report = await this.vehicleService.getVehiclePerformanceReport(id);
@@ -758,7 +818,7 @@ export class VehicleController {
     public getVehicleMaintenanceReport = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn(
@@ -768,6 +828,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const report = await this.vehicleService.getVehicleMaintenanceReport(id);
@@ -788,7 +853,7 @@ export class VehicleController {
         try {
             const { id } = req.params;
             const reportParams = req.body;
-            const organizationId = (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn(
@@ -798,6 +863,11 @@ export class VehicleController {
                     success: false,
                     message: 'Se requiere una organización'
                 });
+            }
+
+            const vehicle = await this.vehicleService.getVehicleDetails(id);
+            if (!vehicle || vehicle.organizationId !== organizationId) {
+                return res.status(404).json({ success: false, message: 'Vehículo no encontrado' });
             }
 
             const report = await this.vehicleService.getVehicleCustomReport(id, reportParams);

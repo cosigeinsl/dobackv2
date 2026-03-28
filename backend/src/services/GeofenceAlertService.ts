@@ -6,6 +6,8 @@
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { redisPubSub } from './RedisPubSubService';
+import { CC_REDIS_CHANNELS } from '../types/commandCenter';
 
 
 
@@ -205,7 +207,7 @@ export class GeofenceAlertService {
      */
     private async createAlert(alertData: Omit<GeofenceAlert, 'id'>, organizationId: string): Promise<void> {
         try {
-            await prisma.alert.create({
+            const alert = await prisma.alert.create({
                 data: {
                     type: alertData.type,
                     severity: alertData.severity,
@@ -223,6 +225,22 @@ export class GeofenceAlertService {
                     },
                     updatedAt: new Date()
                 }
+            });
+
+            // Publish to Command Center Redis channel for real-time WS forwarding
+            redisPubSub.publish(CC_REDIS_CHANNELS.alerts(organizationId), {
+                id: alert.id,
+                type: alertData.type,
+                severity: alertData.severity,
+                vehicleId: alertData.vehicleId,
+                organizationId,
+                message: alertData.message,
+                timestamp: new Date().toISOString()
+            }).catch((err: unknown) => {
+                logger.warn('[GeofenceAlertService] Error publicando alerta en Redis', {
+                    alertId: alert.id,
+                    error: err instanceof Error ? err.message : String(err)
+                });
             });
 
             // Enviar notificación (implementar según necesidad)
