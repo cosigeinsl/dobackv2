@@ -1,5 +1,6 @@
 import multer from 'multer';
-import { Router } from 'express';
+import path from 'path';
+import { Router, Request, Response, NextFunction } from 'express';
 import { config } from '../config/env';
 import { trainingAuthLimiter, kioskRepairLimiter, trainingUploadLimiter } from '../middleware/rateLimit';
 import { trainingAuth, requireTrainingRole } from '../middleware/trainingAuth';
@@ -75,20 +76,34 @@ router.get('/admin/audit-log', trainingAuth, requireTrainingRole('ADMIN_TRAINING
 router.get('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getExamConfig);
 router.put('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.upsertExamConfig);
 
+const UPLOAD_ALLOWED_EXTENSIONS = new Set(['.csv', '.txt', '.bin', '.dat', '.log', '.gz']);
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 100 * 1024 * 1024, files: 20 },
+    fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, UPLOAD_ALLOWED_EXTENSIONS.has(ext));
+    },
 });
+const uploadFields = upload.fields([
+    { name: 'GPS', maxCount: 20 },
+    { name: 'ESTABILIDAD', maxCount: 20 },
+    { name: 'ROTATIVO', maxCount: 20 },
+]);
 router.post(
     '/admin/upload',
     trainingUploadLimiter,
     trainingAuth,
     requireTrainingRole('ADMIN_TRAINING'),
-    upload.fields([
-        { name: 'GPS', maxCount: 20 },
-        { name: 'ESTABILIDAD', maxCount: 20 },
-        { name: 'ROTATIVO', maxCount: 20 },
-    ]),
+    (req: Request, res: Response, next: NextFunction) => {
+        uploadFields(req, res, (err: unknown) => {
+            if (err instanceof multer.MulterError) {
+                return res.status(400).json({ success: false, error: `Error de archivo: ${err.message}` });
+            }
+            if (err) return next(err);
+            next();
+        });
+    },
     uploadController.uploadFiles
 );
 

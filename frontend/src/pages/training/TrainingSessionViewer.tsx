@@ -180,6 +180,8 @@ export const TrainingSessionViewer: React.FC = () => {
             } else {
                 toast.error('El servidor no devolvió un archivo válido');
             }
+        } catch {
+            toast.error('Error al exportar PDF');
         } finally {
             setExportLoading(false);
         }

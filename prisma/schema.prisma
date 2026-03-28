@@ -1213,6 +1213,7 @@ model TrainingRoute {
 
   @@unique([organizationId, code])
   @@index([organizationId])
+  @@index([organizationId, active])
   @@index([code])
   @@index([vehicleId])
 }
@@ -1252,6 +1253,7 @@ model TrainingAuditLog {
   @@index([createdAt])
   @@index([organizationId])
   @@index([organizationId, createdAt])
+  @@index([actorTrainingUserId])
 }
 
 model TrainingUploadLog {
@@ -2407,6 +2409,7 @@ model TrainingSession {
   @@index([organizationId, studentId])
   @@index([organizationId, routeId])
   @@index([organizationId, status])
+  @@index([organizationId, startedAt])
   @@index([routeId])
   @@map("training_sessions")
 }

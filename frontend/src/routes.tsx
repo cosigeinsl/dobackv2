@@ -4,6 +4,7 @@ import Typography from '@mui/material/Typography';
 import React, { Suspense, lazy } from 'react';
 import { Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { AdminTrainingRoute } from './components/AdminTrainingRoute';
+import ErrorBoundary from './components/ErrorBoundary';
 import { PrivateTrainingRoute } from './components/PrivateTrainingRoute';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { ViewModeRoute } from './components/ViewModeRoute';
@@ -79,6 +80,7 @@ const AdminUsersPage = lazy(() => import('./pages/training/admin/AdminUsersPage'
 const AdminComparatorPage = lazy(() => import('./pages/training/admin/AdminComparatorPage').then(m => ({ default: m.AdminComparatorPage })));
 
 // Directory page (admin landing)
+const CommandCenterPage = lazy(() => import('./pages/CommandCenter/CommandCenterPage'));
 const DirectoryPage = lazy(() => import('./pages/DirectoryPage'));
 
 // Admin sub-pages (ingesta, test, ideas)
@@ -225,11 +227,13 @@ export const AppRoutes: React.FC = () => {
                     px: 0,
                     bgcolor: '#faf9f8',
                 }}>
-                    <TrainingAuthProvider>
-                        <Suspense fallback={<PageLoadingSpinner />}>
-                            <TrainingLayout />
-                        </Suspense>
-                    </TrainingAuthProvider>
+                    <ErrorBoundary>
+                        <TrainingAuthProvider>
+                            <Suspense fallback={<PageLoadingSpinner />}>
+                                <TrainingLayout />
+                            </Suspense>
+                        </TrainingAuthProvider>
+                    </ErrorBoundary>
                 </Box>
             }>
                 <Route index element={<Navigate to="kiosk" replace />} />
@@ -853,6 +857,13 @@ export const AppRoutes: React.FC = () => {
                     <ProtectedRoute>
                         <Suspense fallback={<PageLoadingSpinner />}>
                             <MaintenanceManager />
+                        </Suspense>
+                    </ProtectedRoute>
+                } />
+                <Route path="/command-center" element={
+                    <ProtectedRoute>
+                        <Suspense fallback={<PageLoadingSpinner />}>
+                            <CommandCenterPage />
                         </Suspense>
                     </ProtectedRoute>
                 } />
