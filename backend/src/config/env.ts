@@ -229,7 +229,15 @@ const envSchema = z.object({
     PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK: z
         .string()
         .transform((val) => val === 'true')
-        .default('false')
+        .default('false'),
+
+    // Command Center
+    ENABLE_REALTIME_GPS: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    GPS_UPDATE_INTERVAL_MS: z.string().transform(Number).default('10000'),
+    CC_API_RATE_LIMIT: z.string().transform(Number).default('1000')
 });
 
 const parseEnv = () => {
@@ -267,6 +275,12 @@ if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_SECRET.trim().
 if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_REFRESH_SECRET.trim().toLowerCase())) {
     logger.error(
         'Producción: JWT_REFRESH_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
+if (env.NODE_ENV === 'production' && env.TRAINING_JWT_SECRET && WEAK_JWT_SECRETS.has(env.TRAINING_JWT_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: TRAINING_JWT_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
     );
     process.exit(1);
 }
@@ -319,7 +333,8 @@ const corsConfig = {
         'Cache-Control',
         'Pragma',
         'X-Organization-Id',
-        'X-CSRF-Token'
+        'X-CSRF-Token',
+        'X-API-Key'
     ],
     credentials: true,
     exposedHeaders: ['Content-Length', 'X-Request-Id']
@@ -583,6 +598,11 @@ export const config = {
     pipeline: {
         allowSystemOrgFallback:
             env.NODE_ENV !== 'production' && env.PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK
+    },
+    commandCenter: {
+        enableRealtimeGps: env.ENABLE_REALTIME_GPS,
+        gpsUpdateIntervalMs: env.GPS_UPDATE_INTERVAL_MS,
+        apiRateLimit: env.CC_API_RATE_LIMIT
     }
 } as const;
 

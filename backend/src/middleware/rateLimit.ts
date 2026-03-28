@@ -108,6 +108,38 @@ export const trainingAuthLimiter: express.RequestHandler = (req, res, next) => {
     return trainingAuthLimiterMiddleware(req, res, next);
 };
 
+/** Límite estricto para operaciones sensibles con PIN (kiosk repair) — 5 intentos/15min */
+const kioskRepairLimiterMiddleware = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 5,
+    message: { error: 'Demasiados intentos de PIN. Intente más tarde.' },
+    ...({ trustProxy: true } as Record<string, unknown>),
+    keyGenerator: (req) => req.ip || req.socket.remoteAddress || 'unknown',
+    handler: (req, res, _next, options) => {
+        logger.warn('Kiosk repair PIN rate limit exceeded', { ip: req.ip, path: req.path, endpoint: req.originalUrl });
+        res.status(429).json(options.message);
+    },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+/** Límite permisivo para desarrollo — sigue activo para detectar errores de integración */
+const kioskRepairLimiterDevMiddleware = rateLimit({
+    windowMs: 15 * 60 * 1000,
+    max: 50, // 10x más permisivo que prod, pero nunca deshabilitado
+    message: { error: 'Demasiados intentos de PIN (dev). Intente más tarde.' },
+    keyGenerator: (req) => req.ip || req.socket.remoteAddress || 'unknown',
+    standardHeaders: true,
+    legacyHeaders: false,
+});
+
+// SECURITY: El rate limit nunca se deshabilita — en dev se usa un límite más permisivo
+// para evitar falsos positivos, pero la protección brute-force sigue activa.
+export const kioskRepairLimiter: express.RequestHandler = (req, res, next) => {
+    if (process.env.NODE_ENV === 'development') return kioskRepairLimiterDevMiddleware(req, res, next);
+    return kioskRepairLimiterMiddleware(req, res, next);
+};
+
 export const webhookLimiter = rateLimit({
     windowMs: 60 * 1000, // 1 minuto
     max: 60, // límite de 60 peticiones por minuto

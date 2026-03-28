@@ -387,10 +387,10 @@ export async function trainingFetch(
     options: RequestInit & { timeout?: number; _isTokenRefreshRetry?: boolean } = {}
 ): Promise<Response> {
     const { timeout = API_CONFIG.TIMEOUTS.REQUEST, _isTokenRefreshRetry = false, ...fetchOptions } = options;
-    const controller = new AbortController();
-    const timeoutId = setTimeout(() => controller.abort(), timeout);
     let lastError: unknown;
     for (let attempt = 1; attempt <= API_CONFIG.RETRY.MAX_ATTEMPTS; attempt++) {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeout);
         try {
             const res = await fetch(url, {
                 ...fetchOptions,
@@ -408,6 +408,7 @@ export async function trainingFetch(
             }
             return res;
         } catch (err) {
+            clearTimeout(timeoutId);
             lastError = err;
             const isRetryable =
                 err instanceof Error &&
@@ -415,12 +416,10 @@ export async function trainingFetch(
             if (attempt < API_CONFIG.RETRY.MAX_ATTEMPTS && isRetryable) {
                 await new Promise((r) => setTimeout(r, API_CONFIG.RETRY.DELAY * attempt));
             } else {
-                clearTimeout(timeoutId);
                 throw err;
             }
         }
     }
-    clearTimeout(timeoutId);
     throw lastError;
 }
 

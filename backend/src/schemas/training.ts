@@ -85,15 +85,28 @@ export const createKioskSchema = z.object({
 export const updateKioskSchema = z.object({
     params: z.object({ id: uuidSchema }),
     body: z.object({
-        active: z.boolean().optional(),
+        active: z.boolean({ required_error: 'active es requerido' }),
     }),
 });
+
+/** PINs comunes que deben ser rechazados por ser trivialmente predecibles */
+const COMMON_PINS = new Set([
+    '000000', '111111', '222222', '333333', '444444', '555555',
+    '666666', '777777', '888888', '999999',
+    '123456', '654321', '121212', '112233',
+    '000001', '100000', '123123', '456789',
+]);
 
 export const repairKioskSchema = z.object({
     params: z.object({ id: uuidSchema }),
     body: z.object({
         vehicleId: z.string().uuid('vehicleId debe ser UUID válido'),
-        pin: z.string().min(1, 'PIN requerido'),
+        pin: z
+            .string()
+            .min(6, 'El PIN debe tener al menos 6 dígitos')
+            .max(20, 'El PIN no puede superar los 20 caracteres')
+            .regex(/^\d+$/, 'El PIN debe contener solo dígitos')
+            .refine((val) => !COMMON_PINS.has(val), 'PIN demasiado predecible, use uno más seguro'),
     }),
 });
 

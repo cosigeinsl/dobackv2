@@ -1,7 +1,7 @@
 import multer from 'multer';
 import { Router } from 'express';
 import { config } from '../config/env';
-import { trainingAuthLimiter } from '../middleware/rateLimit';
+import { trainingAuthLimiter, kioskRepairLimiter } from '../middleware/rateLimit';
 import { trainingAuth, requireTrainingRole } from '../middleware/trainingAuth';
 import * as authController from '../controllers/training/authController';
 import * as uploadController from '../controllers/training/uploadController';
@@ -55,7 +55,7 @@ router.get('/admin/vehicles', trainingAuth, requireTrainingRole('ADMIN_TRAINING'
 router.get('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getKiosks);
 router.post('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createKiosk);
 router.put('/admin/kiosks/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateKiosk);
-router.post('/admin/kiosks/:id/repair', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.repairKiosk);
+router.post('/admin/kiosks/:id/repair', kioskRepairLimiter, trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.repairKiosk);
 router.get('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getRoutes);
 router.post('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createRoute);
 router.put('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateRoute);

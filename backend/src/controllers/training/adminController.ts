@@ -130,10 +130,10 @@ export async function reprocessSession(req: Request, res: Response) {
             await prisma.trainingAuditLog.create({
                 data: {
 
-                    action: 'REPROCESS_REQUESTED',
+                    action: 'REPROCESS_FAILED',
                     actorTrainingUserId: actorId,
                     sessionId: id,
-                    metadata: { error: (err as Error)?.message } as object,
+                    metadata: { error: (err as Error)?.message, failed: true } as object,
                     organizationId: orgId,
                 },
             });
@@ -342,7 +342,7 @@ export async function updateKiosk(req: Request, res: Response) {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
         let id: string;
-        let active: boolean | undefined;
+        let active: boolean;
         try {
             const parsed = updateKioskSchema.parse({ params: req.params, body: req.body });
             id = parsed.params.id;
@@ -353,7 +353,7 @@ export async function updateKiosk(req: Request, res: Response) {
         }
         const r = await prisma.trainingKiosk.updateMany({
             where: { id, organizationId: orgId },
-            data: { active: active !== false },
+            data: { active },
         });
         if (r.count === 0) return res.status(404).json({ error: 'Kiosk no encontrado' });
         const kiosk = await prisma.trainingKiosk.findFirst({
@@ -394,6 +394,23 @@ export async function repairKiosk(req: Request, res: Response) {
         }
         const pinValid = await bcrypt.compare(pin, expectedPin);
         if (!pinValid) {
+            logger.warn('Kiosk repair: PIN incorrecto', {
+                kioskId: id,
+                actorId,
+                orgId,
+                ip: req.ip,
+                endpoint: req.originalUrl,
+                timestamp: new Date().toISOString(),
+            });
+            await prisma.trainingAuditLog.create({
+                data: {
+                    action: 'KIOSK_REPAIR_FAILED_PIN',
+                    actorTrainingUserId: actorId,
+                    sessionId: null,
+                    metadata: { kioskId: id, ip: req.ip, endpoint: req.originalUrl } as object,
+                    organizationId: orgId,
+                },
+            });
             return res.status(403).json({ error: 'PIN incorrecto' });
         }
         const vehicle = await prisma.vehicle.findFirst({
