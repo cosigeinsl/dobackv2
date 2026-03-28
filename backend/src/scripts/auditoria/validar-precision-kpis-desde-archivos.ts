@@ -190,13 +190,13 @@ async function calculateDistanceFromFiles(gpsFiles: string[]): Promise<{
     for (const filePath of gpsFiles) {
         try {
             const buffer = fs.readFileSync(filePath);
-            const descartes: any = { GPS: [] };
+            const descartes: Record<string, unknown> = { GPS: [] };
             const gpsData = parseGPSFile(buffer, descartes);
             
             totalPoints += gpsData.length;
             
             // Aplicar filtros estrictos (mismos que en el sistema)
-            const validPoints = gpsData.filter((point: any) => {
+            const validPoints = gpsData.filter((point: Record<string, unknown>) => {
                 if (!point.latitude || !point.longitude) return false;
                 if (point.latitude === 0 && point.longitude === 0) return false;
                 
@@ -226,8 +226,8 @@ async function calculateDistanceFromFiles(gpsFiles: string[]): Promise<{
                     totalDistanceKm += segmentKm;
                 }
             }
-        } catch (error: any) {
-            logger.warn(`Error procesando archivo GPS ${filePath}:`, error.message);
+        } catch (error: unknown) {
+            logger.warn(`Error procesando archivo GPS ${filePath}:`, (error as { message?: string }).message);
         }
     }
     
@@ -280,7 +280,7 @@ async function countEventsFromFiles(stabilityFiles: string[]): Promise<{
     for (const filePath of stabilityFiles) {
         try {
             const buffer = fs.readFileSync(filePath);
-            const descartes: any = { ESTABILIDAD: [] };
+            const descartes: Record<string, unknown> = { ESTABILIDAD: [] };
             const stabilityData = parseStabilityFile(buffer, descartes);
             
             totalPoints += stabilityData.length;
@@ -308,8 +308,8 @@ async function countEventsFromFiles(stabilityFiles: string[]): Promise<{
                     leve++;
                 }
             }
-        } catch (error: any) {
-            logger.warn(`Error procesando archivo de estabilidad ${filePath}:`, error.message);
+        } catch (error: unknown) {
+            logger.warn(`Error procesando archivo de estabilidad ${filePath}:`, (error as { message?: string }).message);
         }
     }
     
@@ -330,7 +330,7 @@ async function calculateRotativoFromFiles(rotativoFiles: string[]): Promise<{
     for (const filePath of rotativoFiles) {
         try {
             const buffer = fs.readFileSync(filePath);
-            const descartes: any = { ROTATIVO: [] };
+            const descartes: Record<string, unknown> = { ROTATIVO: [] };
             const rotativoData = parseRotativoFile(buffer, descartes);
             
             totalSamples += rotativoData.length;
@@ -342,8 +342,8 @@ async function calculateRotativoFromFiles(rotativoFiles: string[]): Promise<{
                     onSamples++;
                 }
             }
-        } catch (error: any) {
-            logger.warn(`Error procesando archivo rotativo ${filePath}:`, error.message);
+        } catch (error: unknown) {
+            logger.warn(`Error procesando archivo rotativo ${filePath}:`, (error as { message?: string }).message);
         }
     }
     
@@ -413,7 +413,7 @@ export async function validateKPIsPrecision(
     
     // Distancia desde BD
     const dbDistance = sessions.reduce((sum, s) => {
-        const matchedDist = (s as any).matcheddistance;
+        const matchedDist = (s as Record<string, unknown>).matcheddistance as number | null;
         if (matchedDist && matchedDist > 0 && matchedDist < 100_000_000) {
             return sum + (matchedDist / 1000);
         }
@@ -433,11 +433,11 @@ export async function validateKPIsPrecision(
     let dbLeve = 0;
     
     for (const event of dbEvents) {
-        const details = (event.details as any) || {};
+        const details = (event.details as Record<string, unknown> & { si?: unknown; valores?: Record<string, unknown> }) || {};
         const si = details.si || details.valores?.si || 0;
         
         // ✅ CORREGIDO: Usar misma normalización que el código real
-        function normalizeSiForDB(rawSi: any): number {
+        function normalizeSiForDB(rawSi: unknown): number {
             if (rawSi === null || rawSi === undefined) return 0;
             const value = Number(rawSi);
             if (!Number.isFinite(value)) return 0;
@@ -513,8 +513,8 @@ export async function validateKPIsPrecision(
         } else {
             logger.warn('⚠️ No se pudo obtener valores del sistema (endpoint requiere autenticación)');
         }
-    } catch (error: any) {
-        logger.warn('⚠️ Error llamando al endpoint del sistema:', error.message);
+    } catch (error: unknown) {
+        logger.warn('⚠️ Error llamando al endpoint del sistema:', (error as { message?: string }).message);
     }
     
     // 5. Calcular diferencias
@@ -634,7 +634,7 @@ export async function validateKPIsPrecision(
         logger.info(`\n💾 Resultado guardado en: ${outputPath}`);
         
         process.exit(0);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en validación de precisión:', error);
         logger.error(error.stack);
         process.exit(1);

@@ -219,18 +219,18 @@ describe('EventService', () => {
                 vehicles: []
             };
 
-            (prisma.event.findUnique as jest.Mock).mockResolvedValue(expectedEvent);
+            (prisma.event.findFirst as jest.Mock).mockResolvedValue(expectedEvent);
 
             // Act
-            const result = await eventService.getEvent(eventId);
+            const result = await eventService.getEvent(eventId, 'org-1');
 
             // Assert
-            expect(prisma.event.findUnique).toHaveBeenCalledWith({
-                where: { id: eventId },
+            expect(prisma.event.findFirst).toHaveBeenCalledWith({
+                where: { id: eventId, organizationId: 'org-1' },
                 include: {
-                    vehicles: {
+                    EventVehicle: {
                         include: {
-                            vehicle: true
+                            Vehicle: true
                         }
                     }
                 }
@@ -241,10 +241,10 @@ describe('EventService', () => {
         it('debe retornar null si evento no existe', async () => {
             // Arrange
             const eventId = 'event-999';
-            (prisma.event.findUnique as jest.Mock).mockResolvedValue(null);
+            (prisma.event.findFirst as jest.Mock).mockResolvedValue(null);
 
             // Act
-            const result = await eventService.getEvent(eventId);
+            const result = await eventService.getEvent(eventId, 'org-1');
 
             // Assert
             expect(result).toBeNull();
@@ -266,10 +266,11 @@ describe('EventService', () => {
                 ...updateData
             };
 
+            (prisma.event.findFirst as jest.Mock).mockResolvedValue({ id: eventId, organizationId: 'org-1' });
             (prisma.event.update as jest.Mock).mockResolvedValue(expectedEvent);
 
             // Act
-            const result = await eventService.updateEvent(eventId, updateData);
+            const result = await eventService.updateEvent(eventId, 'org-1', updateData);
 
             // Assert
             expect(prisma.event.update).toHaveBeenCalled();
@@ -287,10 +288,11 @@ describe('EventService', () => {
                 status: 'RESOLVED'
             };
 
+            (prisma.event.findFirst as jest.Mock).mockResolvedValue({ id: eventId, organizationId: 'org-1' });
             (prisma.event.update as jest.Mock).mockResolvedValue(expectedEvent);
 
             // Act
-            const result = await eventService.updateEventStatus(eventId, status);
+            const result = await eventService.updateEventStatus(eventId, 'org-1', status);
 
             // Assert
             expect(prisma.event.update).toHaveBeenCalledWith({
@@ -309,11 +311,12 @@ describe('EventService', () => {
                 id: eventId
             };
 
+            (prisma.event.findFirst as jest.Mock).mockResolvedValue({ id: eventId, organizationId: 'org-1' });
             (prisma.eventVehicle.deleteMany as jest.Mock).mockResolvedValue({ count: 1 });
             (prisma.event.delete as jest.Mock).mockResolvedValue(expectedEvent);
 
             // Act
-            const result = await eventService.deleteEvent(eventId);
+            const result = await eventService.deleteEvent(eventId, 'org-1');
 
             // Assert
             expect(prisma.eventVehicle.deleteMany).toHaveBeenCalledWith({

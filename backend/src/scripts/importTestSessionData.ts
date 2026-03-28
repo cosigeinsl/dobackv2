@@ -53,7 +53,7 @@ async function main() {
     for (let i = 2; i < estLines.length; i++) {
         const values = estLines[i].split(';').map((v) => v.trim());
         if (values.length < estHeaders.length) continue;
-        const data: any = {};
+        const data: Record<string, unknown> = {};
         estHeaders.forEach((h, idx) => {
             if (STABILITY_FIELDS.includes(h)) {
                 data[h] = parseFloat(values[idx]);
@@ -80,7 +80,7 @@ async function main() {
         for (let i = canHeaderIdx + 1; i < canLines.length; i++) {
             const values = canLines[i].split(',').map((v) => v.trim());
             if (values.length < canHeaders.length) continue;
-            const data: any = {};
+            const data: Record<string, unknown> = {};
             canHeaders.forEach((h, idx) => {
                 // Puedes filtrar aquí si solo quieres los campos del modelo
                 data[h.replace(/\s/g, '')] = isNaN(Number(values[idx]))

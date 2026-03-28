@@ -272,8 +272,8 @@ async function main() {
         logger.info(`   Muestras rotativo ON fuera de parque: ${muestrasRotativoFueraParque}`);
         logger.info(`   Tiempo rotativo (15s × muestras): ${(muestrasRotativoFueraParque * 15 / 3600).toFixed(2)} horas`);
 
-    } catch (error: any) {
-        logger.error(`❌ Error: ${error.message}`);
+    } catch (error: unknown) {
+        logger.error(`❌ Error: ${error instanceof Error ? error.message : String(error)}`);
         throw error;
     } finally {
         await prisma.$disconnect();

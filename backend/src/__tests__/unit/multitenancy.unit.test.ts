@@ -45,7 +45,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     describe('TEST 1: Cross-org read - Token Org A pide datos Org B → 403', () => {
         it('debe bloquear acceso cross-org para MANAGER', () => {
             // Usuario de Org A
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'manager@orgA.com',
                 role: 'MANAGER',
@@ -69,7 +69,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
         it('debe permitir acceso cross-org para ADMIN', () => {
             // Usuario ADMIN de Org A
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'admin-1',
                 email: 'admin@orgA.com',
                 role: 'ADMIN',
@@ -88,7 +88,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
     describe('TEST 2: Sin org - Token válido sin org → 403', () => {
         it('debe rechazar usuario sin organizationId en token', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@noorg.com',
                 role: 'MANAGER'
@@ -111,7 +111,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     describe('TEST 3: Sin autenticación → 401', () => {
         it('debe rechazar request sin usuario autenticado', () => {
             // Sin user en request
-            (mockReq as any).user = undefined;
+            mockReq.user = undefined;
 
             requireOrg(mockReq as Request, mockRes as Response, mockNext);
 
@@ -128,7 +128,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
     describe('TEST 4: Acceso normal - Usuario a su propia org → OK', () => {
         it('debe permitir acceso a la propia organización', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',
@@ -145,7 +145,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
         });
 
         it('debe permitir acceso explícito a la propia organización', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',
@@ -178,7 +178,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
     describe('TEST 6: Body organizationId (POST requests)', () => {
         it('debe bloquear cross-org en body', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',

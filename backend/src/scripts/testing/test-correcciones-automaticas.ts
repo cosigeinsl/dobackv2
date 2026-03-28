@@ -46,7 +46,7 @@ async function testCorrections() {
     logger.info(`📄 Procesando archivo: GPS_DOBACK024_${fecha}.txt`);
 
     const buffer = fs.readFileSync(filePath);
-    const descartes: any = {
+    const descartes: Record<string, unknown[]> = {
         ESTABILIDAD: [],
         GPS: [],
         ROTATIVO: [],

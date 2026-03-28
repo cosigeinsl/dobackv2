@@ -93,7 +93,9 @@ async function main() {
     });
     logger.info('\nMuestra de eventos LEVES (hasta 20):');
     sampleLeves.forEach((e, i) => {
-        const si = (e.details as any)?.valores?.si ?? (e.details as any)?.si ?? '?';
+        const details = e.details as Record<string, unknown>;
+        const valores = details?.valores as Record<string, unknown> | undefined;
+        const si = valores?.si ?? details?.si ?? '?';
         logger.info('  ', i + 1, e.timestamp.toISOString(), e.type, 'severity:', e.severity, 'si:', si);
     });
 

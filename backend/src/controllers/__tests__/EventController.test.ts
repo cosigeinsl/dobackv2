@@ -7,7 +7,7 @@ jest.mock('../../services/EventService');
 
 describe('EventController', () => {
     let eventController: EventController;
-    let mockEventService: any;
+    let mockEventService: jest.Mocked<Partial<InstanceType<typeof EventService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
@@ -25,7 +25,7 @@ describe('EventController', () => {
             getEventStats: jest.fn()
         };
 
-        (EventService as any).mockImplementation(() => mockEventService);
+        (EventService as jest.Mock).mockImplementation(() => mockEventService);
 
         eventController = new EventController();
 

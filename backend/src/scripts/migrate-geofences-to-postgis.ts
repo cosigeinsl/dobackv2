@@ -22,7 +22,7 @@ async function migrateGeofencesToPostGIS() {
             id: string;
             name: string;
             type: string;
-            geometry: any;
+            geometry: Record<string, unknown>;
         }>>`
             SELECT id, name, type, geometry
             FROM "Geofence"

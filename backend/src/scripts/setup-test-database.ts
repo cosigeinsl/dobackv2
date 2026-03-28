@@ -219,8 +219,9 @@ async function cleanTestData(): Promise<void> {
         });
         
         logger.info('✅ Datos de prueba limpiados');
-    } catch (error: any) {
-        logger.warn(`⚠️ Error limpiando datos (puede que no existan): ${error.message}`);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`⚠️ Error limpiando datos (puede que no existan): ${message}`);
     }
 }
 
@@ -263,9 +264,11 @@ async function main() {
             lensId
         };
         
-    } catch (error: any) {
-        logger.error(`❌ Error en setup de BD de pruebas: ${error.message}`, {
-            error: error.stack
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack : undefined;
+        logger.error(`❌ Error en setup de BD de pruebas: ${message}`, {
+            error: stack
         });
         process.exit(1);
     } finally {

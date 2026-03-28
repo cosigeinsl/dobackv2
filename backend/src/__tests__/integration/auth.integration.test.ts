@@ -3,8 +3,8 @@ import request from 'supertest';
 import { app, prisma, server, webSocketService } from '../../app';
 
 describe('Auth Integration Tests', () => {
-    let testOrganization: any;
-    let testUser: any;
+    let testOrganization: { id: string };
+    let testUser: { id: string };
     let authToken: string;
 
     beforeAll(async () => {

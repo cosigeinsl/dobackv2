@@ -64,10 +64,11 @@ async function reprocesarTodasLasSesiones() {
                     logger.info(`\n📊 Progreso: ${procesados}/${sessions.length} (${((procesados / sessions.length) * 100).toFixed(1)}%)\n`);
                 }
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 errors++;
-                logger.error(`  ✗ Error en ${session.id.substring(0, 8)}...: ${error.message}`);
-                errorDetails.push(`${session.id}: ${error.message}`);
+                const msg = error instanceof Error ? error.message : String(error);
+                logger.error(`  ✗ Error en ${session.id.substring(0, 8)}...: ${msg}`);
+                errorDetails.push(`${session.id}: ${msg}`);
             }
         }
 
@@ -125,9 +126,9 @@ async function reprocesarTodasLasSesiones() {
 
         logger.info('\n✅ Reprocesamiento finalizado');
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error fatal:', error);
-        logger.error(error.stack);
+        logger.error(error instanceof Error ? error.stack : String(error));
         process.exit(1);
     } finally {
         await prisma.$disconnect();

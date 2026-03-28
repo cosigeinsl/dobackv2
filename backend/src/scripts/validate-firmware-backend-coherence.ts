@@ -72,7 +72,7 @@ async function validateCoherence() {
     // 3. Validar cada evento
     for (const event of events) {
         stats.total++;
-        const details = event.details as any;
+        const details = event.details as Record<string, unknown>;
         
         // ===== VALIDACIÓN SI =====
         const siValidation = validateAndNormalizeSI(details.si);

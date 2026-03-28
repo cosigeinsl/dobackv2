@@ -91,7 +91,7 @@ async function main() {
         logger.info(`     - Saltos >10km: ${withSmoothing.stats.filteredPoints.jump}`);
 
         // 4. Calcular horas de conducción
-        const whereClause: any = {
+        const whereClause: Record<string, unknown> = {
             sessionId: { in: sessionIds }
         };
 

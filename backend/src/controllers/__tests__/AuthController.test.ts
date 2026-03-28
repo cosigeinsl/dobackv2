@@ -9,8 +9,8 @@ jest.mock('../../services/NotificationService');
 
 describe('AuthController', () => {
     let authController: AuthController;
-    let mockAuthService: any;
-    let mockNotificationService: any;
+    let mockAuthService: jest.Mocked<Partial<InstanceType<typeof AuthService>>>;
+    let mockNotificationService: jest.Mocked<Partial<InstanceType<typeof NotificationService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
@@ -29,8 +29,8 @@ describe('AuthController', () => {
             refreshToken: jest.fn()
         };
 
-        (AuthService as any).mockImplementation(() => mockAuthService);
-        (NotificationService as any).mockImplementation(() => mockNotificationService);
+        (AuthService as jest.Mock).mockImplementation(() => mockAuthService);
+        (NotificationService as jest.Mock).mockImplementation(() => mockNotificationService);
 
         authController = new AuthController();
 

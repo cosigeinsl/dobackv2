@@ -94,7 +94,7 @@ describe('Audit PLASMA - Integration', () => {
             });
 
             expect(saved?.decision).toBe(AuditDecisionTypes.DETECT_EVENT);
-            expect((saved?.what as any).eventsDetected).toBe(5);
+            expect((saved?.what as unknown as Record<string, unknown>).eventsDetected).toBe(5);
         });
     });
 
@@ -123,7 +123,7 @@ describe('Audit PLASMA - Integration', () => {
             });
 
             expect(saved?.decision).toBe(AuditDecisionTypes.APPLY_OFFSET);
-            expect((saved?.what as any).applied).toBe(true);
+            expect((saved?.what as unknown as Record<string, unknown>).applied).toBe(true);
         });
 
         it('debería auditar cuando NO se aplica offset', async () => {
@@ -147,7 +147,7 @@ describe('Audit PLASMA - Integration', () => {
                 where: { id: auditId }
             });
 
-            expect((saved?.what as any).applied).toBe(false);
+            expect((saved?.what as unknown as Record<string, unknown>).applied).toBe(false);
         });
     });
 
@@ -195,7 +195,7 @@ describe('Audit PLASMA - Integration', () => {
                 where: { id: auditId }
             });
 
-            expect((saved?.what as any).inconsistency).toBe(true);
+            expect((saved?.what as unknown as Record<string, unknown>).inconsistency).toBe(true);
             expect(saved?.confidence).toBe(0.8); // Menor confianza con inconsistencia
         });
     });

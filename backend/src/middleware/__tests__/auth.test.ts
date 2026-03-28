@@ -58,7 +58,7 @@ jest.mock('../../config/env', () => ({
 }));
 
 // Mock functions
-const mockRequest = (data: any = {}): Partial<Request> => ({
+const mockRequest = (data: Partial<Request> = {}): Partial<Request> => ({
     body: data.body || {},
     query: data.query || {},
     params: data.params || {},
@@ -117,7 +117,7 @@ describe('Auth Middleware', () => {
                 organizationId: 'org-123'
             };
 
-            (jwt.verify as any).mockReturnValue(decodedToken);
+            (jwt.verify as jest.Mock).mockReturnValue(decodedToken);
             mockPrisma.user.findUnique.mockResolvedValue(mockUser);
             mockPrisma.organization.findUnique.mockResolvedValue(mockOrganization);
 
@@ -177,7 +177,7 @@ describe('Auth Middleware', () => {
 
         it('should reject request with invalid token', async () => {
             // Arrange
-            (jwt.verify as any).mockImplementation(() => {
+            (jwt.verify as jest.Mock).mockImplementation(() => {
                 throw new Error('Invalid token');
             });
 
@@ -205,7 +205,7 @@ describe('Auth Middleware', () => {
                 organizationId: 'org-123'
             };
 
-            (jwt.verify as any).mockReturnValue(decodedToken);
+            (jwt.verify as jest.Mock).mockReturnValue(decodedToken);
             mockPrisma.user.findUnique.mockResolvedValue(null);
 
             req.headers = {
@@ -243,7 +243,7 @@ describe('Auth Middleware', () => {
                 organizationId: 'org-123'
             };
 
-            (jwt.verify as any).mockReturnValue(decodedToken);
+            (jwt.verify as jest.Mock).mockReturnValue(decodedToken);
             mockPrisma.user.findUnique.mockResolvedValue(mockUser);
             mockPrisma.organization.findUnique.mockResolvedValue(null);
 
@@ -322,7 +322,7 @@ describe('Auth Middleware', () => {
             // Arrange
             const password = 'plainPassword123';
             const hashedPassword = 'hashedPassword123';
-            (bcrypt.hash as any).mockResolvedValue(hashedPassword);
+            (bcrypt.hash as jest.Mock).mockResolvedValue(hashedPassword);
 
             // Act
             const result = await hashPassword(password);
@@ -336,7 +336,7 @@ describe('Auth Middleware', () => {
             // Arrange
             const password = 'plainPassword123';
             const error = new Error('Hashing failed');
-            (bcrypt.hash as any).mockRejectedValue(error);
+            (bcrypt.hash as jest.Mock).mockRejectedValue(error);
 
             // Act & Assert
             await expect(hashPassword(password)).rejects.toThrow('Hashing failed');
@@ -348,7 +348,7 @@ describe('Auth Middleware', () => {
             // Arrange
             const password = 'plainPassword123';
             const hashedPassword = 'hashedPassword123';
-            (bcrypt.compare as any).mockResolvedValue(true);
+            (bcrypt.compare as jest.Mock).mockResolvedValue(true);
 
             // Act
             const result = await verifyPassword(password, hashedPassword);
@@ -362,7 +362,7 @@ describe('Auth Middleware', () => {
             // Arrange
             const password = 'wrongPassword';
             const hashedPassword = 'hashedPassword123';
-            (bcrypt.compare as any).mockResolvedValue(false);
+            (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
             // Act
             const result = await verifyPassword(password, hashedPassword);
@@ -377,7 +377,7 @@ describe('Auth Middleware', () => {
             const password = 'plainPassword123';
             const hashedPassword = 'hashedPassword123';
             const error = new Error('Verification failed');
-            (bcrypt.compare as any).mockRejectedValue(error);
+            (bcrypt.compare as jest.Mock).mockRejectedValue(error);
 
             // Act & Assert
             await expect(verifyPassword(password, hashedPassword)).rejects.toThrow('Verification failed');
@@ -414,7 +414,7 @@ describe('Auth Middleware', () => {
                 organizationId: 'org-123'
             };
 
-            (jwt.verify as any).mockReturnValue(decodedToken);
+            (jwt.verify as jest.Mock).mockReturnValue(decodedToken);
             mockPrisma.user.findUnique.mockResolvedValue(mockUser);
             mockPrisma.organization.findUnique.mockResolvedValue(mockOrganization);
 
@@ -433,7 +433,7 @@ describe('Auth Middleware', () => {
 
         it('should handle authentication errors gracefully', async () => {
             // Arrange
-            (jwt.verify as any).mockImplementation(() => {
+            (jwt.verify as jest.Mock).mockImplementation(() => {
                 throw new Error('Token expired');
             });
 

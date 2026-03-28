@@ -175,8 +175,8 @@ function scanFile(filePath: string): CalculationFinding[] {
                 }
             }
         });
-    } catch (error: any) {
-        logger.warn(`Error escaneando archivo ${filePath}:`, error.message);
+    } catch (error: unknown) {
+        logger.warn(`Error escaneando archivo ${filePath}:`, error instanceof Error ? error.message : String(error));
     }
 
     return findings;
@@ -207,8 +207,8 @@ function scanDirectory(dirPath: string, extensions: string[] = ['.ts', '.tsx']):
                 }
             }
         }
-    } catch (error: any) {
-        logger.warn(`Error escaneando directorio ${dirPath}:`, error.message);
+    } catch (error: unknown) {
+        logger.warn(`Error escaneando directorio ${dirPath}:`, error instanceof Error ? error.message : String(error));
     }
 
     return findings;

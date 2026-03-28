@@ -7,7 +7,7 @@ jest.mock('../../services/VehicleService');
 
 describe('VehicleController', () => {
     let vehicleController: VehicleController;
-    let mockVehicleService: any;
+    let mockVehicleService: jest.Mocked<Partial<InstanceType<typeof VehicleService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
@@ -23,7 +23,7 @@ describe('VehicleController', () => {
             getVehicleStats: jest.fn()
         };
 
-        (VehicleService as any).mockImplementation(() => mockVehicleService);
+        (VehicleService as jest.Mock).mockImplementation(() => mockVehicleService);
 
         vehicleController = new VehicleController();
 

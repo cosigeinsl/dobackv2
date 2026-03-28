@@ -13,7 +13,7 @@ describe('Vehicle Monitoring Integration Tests', () => {
     let eventService: EventService;
     let notificationService: NotificationService;
     let validationService: ValidationService;
-    let mockLogger: any;
+    let mockLogger: ReturnType<typeof createMockLogger>;
 
     beforeAll(async () => {
         prisma = new PrismaClient();

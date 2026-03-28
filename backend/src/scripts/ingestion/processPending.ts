@@ -35,7 +35,7 @@ async function main(limit: number = 10) {
         }
 
         process.exit(0);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error fatal en procesamiento', error);
         process.exit(1);
     }

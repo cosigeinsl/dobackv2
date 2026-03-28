@@ -28,8 +28,8 @@ async function testGeoprocessing() {
         logger.info(`   🎯 Confianza: ${(result.confidence * 100).toFixed(1)}%`);
         logger.info(`   🗺️  Eventos geocerca: ${result.geofenceEvents}`);
 
-    } catch (error: any) {
-        logger.error('❌ Error:', error?.message ?? error);
+    } catch (error: unknown) {
+        logger.error('❌ Error:', error instanceof Error ? error.message : error);
     }
 }
 

@@ -3,10 +3,10 @@ import request from 'supertest';
 import { app, prisma, server, webSocketService } from '../../app';
 
 describe('Vehicles Integration Tests', () => {
-    let testOrganization: any;
-    let testUser: any;
+    let testOrganization: { id: string };
+    let testUser: { id: string };
     let authToken: string;
-    let testVehicle: any;
+    let testVehicle: { id: string; name: string; identifier: string; type: string };
 
     beforeAll(async () => {
         // Crear organización de prueba
@@ -369,7 +369,7 @@ describe('Vehicles Integration Tests', () => {
     });
 
     describe.skip('Autorización por roles (OPERATOR - permisos pueden variar)', () => {
-        let operatorUser: any;
+        let operatorUser: { id: string };
         let operatorToken: string;
 
         beforeAll(async () => {

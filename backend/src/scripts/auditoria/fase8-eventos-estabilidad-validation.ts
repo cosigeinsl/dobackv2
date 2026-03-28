@@ -551,7 +551,7 @@ async function auditFase8Eventos(
             report.patterns.byVehicle[session.Vehicle.identifier].eventsBySeverity.LEVE += validEvents.filter(e => e.severity === 'LEVE').length;
             report.patterns.byVehicle[session.Vehicle.identifier].sessions++;
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error(`❌ Error validando eventos de sesión ${session.id}:`, error);
         }
     }

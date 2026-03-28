@@ -9,8 +9,8 @@ jest.mock('../../services/DataValidationService');
 
 describe('UploadsController', () => {
     let uploadsController: UploadsController;
-    let mockFileWatcherService: any;
-    let mockDataValidationService: any;
+    let mockFileWatcherService: jest.Mocked<Partial<InstanceType<typeof FileWatcherService>>>;
+    let mockDataValidationService: jest.Mocked<Partial<InstanceType<typeof DataValidationService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
@@ -28,8 +28,8 @@ describe('UploadsController', () => {
             validateFileFormat: jest.fn()
         };
 
-        (FileWatcherService as any).mockImplementation(() => mockFileWatcherService);
-        (DataValidationService as any).mockImplementation(() => mockDataValidationService);
+        (FileWatcherService as jest.Mock).mockImplementation(() => mockFileWatcherService);
+        (DataValidationService as jest.Mock).mockImplementation(() => mockDataValidationService);
 
         uploadsController = new UploadsController();
 

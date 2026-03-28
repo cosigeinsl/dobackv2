@@ -14,7 +14,7 @@ async function corregirViolacionesModerado(organizationId?: string) {
     logger.info('🔧 Iniciando corrección de violaciones con violationType="moderado"...');
 
     try {
-        const whereClause: any = {
+        const whereClause: Record<string, unknown> = {
             violationType: 'moderado'
         };
         
@@ -56,7 +56,7 @@ async function corregirViolacionesModerado(organizationId?: string) {
             logger.warn(`⚠️ Aún quedan ${countAfter} violaciones con "moderado"`);
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error corrigiendo violaciones:', error);
         throw error;
     } finally {

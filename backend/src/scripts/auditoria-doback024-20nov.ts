@@ -15,7 +15,7 @@ const logger = createLogger('Auditoria-DOBACK024');
 interface AuditoriaResult {
     fase: string;
     resultado: string;
-    datos: any;
+    datos: unknown;
     problemas: string[];
 }
 

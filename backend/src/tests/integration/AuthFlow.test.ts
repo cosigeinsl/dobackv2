@@ -12,7 +12,7 @@ describe('Authentication Flow Integration Tests', () => {
     let notificationService: NotificationService;
     let userService: UserService;
     let validationService: ValidationService;
-    let mockLogger: any;
+    let mockLogger: ReturnType<typeof createMockLogger>;
 
     beforeAll(async () => {
         prisma = new PrismaClient();

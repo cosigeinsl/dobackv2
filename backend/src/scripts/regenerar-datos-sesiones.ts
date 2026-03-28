@@ -132,9 +132,10 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                     } else if (clave1Count > 0) {
                         logger.info(`${progress} ✅ Segmentos: ${segmentos.length} (clave 1 en parque: ${clave1Count}) sesión ${session.id.substring(0, 8)}...`);
                     }
-                } catch (error: any) {
-                    erroresDetalle.push({ fase: 'segmentos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: error.message });
-                    logger.error(`${progress} ❌ Error segmentos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${error.message}`);
+                } catch (error: unknown) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    erroresDetalle.push({ fase: 'segmentos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: message });
+                    logger.error(`${progress} ❌ Error segmentos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${message}`);
                     errores++;
                 }
             }
@@ -159,8 +160,9 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                 logger.info(
                     `📊 [Auditoría Fase 2] stability_events en BD ANTES de regenerar: ${preEventTotal} (${options.vehicleId ? `vehicleId=${options.vehicleId}` : 'toda la org'})`
                 );
-            } catch (e: any) {
-                logger.warn(`No se pudo contar stability_events previos: ${e?.message}`);
+            } catch (e: unknown) {
+                const eMsg = e instanceof Error ? e.message : String(e);
+                logger.warn(`No se pudo contar stability_events previos: ${eMsg}`);
             }
             const BATCH_SIZE = Math.max(1, Math.min(16, options.eventConcurrency));
             if (BATCH_SIZE > 6) {
@@ -169,7 +171,8 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                 );
             }
             logger.info(`⚡ Fase 2: hasta ${BATCH_SIZE} sesiones en paralelo (--event-concurrency)`);
-            const processSession = async (session: any, index: number) => {
+            type SessionItem = typeof sessions[number];
+            const processSession = async (session: SessionItem, index: number) => {
                 const progress = `[${index + 1}/${sessions.length}]`;
                 try {
                     if (options.force) {
@@ -181,9 +184,10 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                     const detector = new EventDetectorWithGPS();
                     const resultado = await detector.detectarYGuardarEventos(session.id);
                     return { eventos: resultado.guardados, total: resultado.total, progress };
-                } catch (error: any) {
-                    erroresDetalle.push({ fase: 'eventos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: error.message });
-                    logger.error(`${progress} ❌ Error eventos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${error.message}`);
+                } catch (error: unknown) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    erroresDetalle.push({ fase: 'eventos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: message });
+                    logger.error(`${progress} ❌ Error eventos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${message}`);
                     throw error;
                 }
             };
@@ -197,10 +201,11 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                         new Promise<{ eventos: number; total: number; progress: string; error?: boolean }>((_, reject) =>
                             setTimeout(() => reject(new Error(`Timeout después de 5 minutos`)), 5 * 60 * 1000)
                         )
-                    ]).catch((error: any) => {
+                    ]).catch((error: unknown) => {
+                        const message = error instanceof Error ? error.message : String(error);
                         const session = batch[batchIndex];
-                        erroresDetalle.push({ fase: 'eventos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: error.message });
-                        logger.error(`[${index}/${sessions.length}] ❌ Error/timeout eventos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${error.message}`);
+                        erroresDetalle.push({ fase: 'eventos', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: message });
+                        logger.error(`[${index}/${sessions.length}] ❌ Error/timeout eventos | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${message}`);
                         return { eventos: 0, total: 0, progress: `[${index}/${sessions.length}]`, error: true };
                     });
                 });
@@ -238,8 +243,9 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                 logger.info(
                     `📊 [Auditoría Fase 2] stability_events en BD DESPUÉS de regenerar: ${postEventTotal} | suma guardados en lote: ${eventosRegenerados} | --force=${options.force}`
                 );
-            } catch (e: any) {
-                logger.warn(`No se pudo contar stability_events finales: ${e?.message}`);
+            } catch (e: unknown) {
+                const eMsg = e instanceof Error ? e.message : String(e);
+                logger.warn(`No se pudo contar stability_events finales: ${eMsg}`);
             }
         } else {
             logger.info('\n📌 Fase 2: Omitida (--only-segments o --only-violations activo)');
@@ -331,9 +337,10 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                                 });
                                 sesionesConDistancia++;
                             }
-                        } catch (error: any) {
-                            erroresDetalle.push({ fase: 'geocercas_distancia', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: error.message });
-                            logger.error(`${progress} ❌ Error geocercas/distancia | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${error.message}`);
+                        } catch (error: unknown) {
+                            const message = error instanceof Error ? error.message : String(error);
+                            erroresDetalle.push({ fase: 'geocercas_distancia', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: message });
+                            logger.error(`${progress} ❌ Error geocercas/distancia | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${message}`);
                             errores++;
                         }
                     }
@@ -343,9 +350,10 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                     }
 
                     // 5. Violaciones: se procesan en lote tras el loop (motor avanzado con durationConsecutiveIntervalsSeconds)
-                } catch (error: any) {
-                    erroresDetalle.push({ fase: 'sesion', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: error.message });
-                    logger.error(`${progress} ❌ Error procesando sesión | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${error.message}`);
+                } catch (error: unknown) {
+                    const message = error instanceof Error ? error.message : String(error);
+                    erroresDetalle.push({ fase: 'sesion', sessionId: session.id, vehicleId: session.vehicleId, startTime: session.startTime?.toISOString(), error: message });
+                    logger.error(`${progress} ❌ Error procesando sesión | sessionId=${session.id} | vehicleId=${session.vehicleId} | error=${message}`);
                     errores++;
                 }
             }
@@ -368,8 +376,9 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
                             errores += res.errors.length;
                         }
                         logger.info(`📌 Fase 5: Motor avanzado → ${violacionesRegeneradas} violaciones en ${res.sessionsWithViolations} sesiones`);
-                    } catch (error: any) {
-                        logger.error(`❌ Error generando violaciones (motor avanzado): ${error.message}`);
+                    } catch (error: unknown) {
+                        const message = error instanceof Error ? error.message : String(error);
+                        logger.error(`❌ Error generando violaciones (motor avanzado): ${message}`);
                         errores++;
                     }
                 } else {
@@ -395,7 +404,7 @@ async function regenerarDatosSesiones(organizationId: string, options: Options):
         }
         logger.info('='.repeat(80));
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en regeneración:', error);
         logger.error('Error regenerando datos', { error, organizationId });
         throw error;

@@ -22,9 +22,9 @@ interface CriticalIssue {
     severity: 'CRITICAL' | 'WARNING' | 'INFO';
     category: string;
     description: string;
-    data: any;
-    expected?: any;
-    actual?: any;
+    data: Record<string, unknown>;
+    expected?: string;
+    actual?: string;
 }
 
 class CriticalDataAnalyzer {
@@ -38,7 +38,7 @@ class CriticalDataAnalyzer {
         logger.info('='.repeat(80));
 
         try {
-            const whereClause: any = { organizationId };
+            const whereClause: { organizationId: string; vehicleId?: string } = { organizationId };
             if (vehicleId) {
                 whereClause.vehicleId = vehicleId;
             }
@@ -240,13 +240,14 @@ class CriticalDataAnalyzer {
                 logger.info(`   matchedDistance: ${session.matcheddistance ? (session.matcheddistance / 1000).toFixed(2) + ' km' : 'N/A'}`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             logger.error('❌ Error analizando distancia:', error);
             this.issues.push({
                 severity: 'CRITICAL',
                 category: 'Error',
-                description: `Error analizando distancia: ${error.message}`,
-                data: { error: error.message }
+                description: `Error analizando distancia: ${message}`,
+                data: { error: message }
             });
         }
     }
@@ -259,7 +260,7 @@ class CriticalDataAnalyzer {
         logger.info('='.repeat(80));
 
         try {
-            const whereClause: any = {
+            const whereClause: { Session: { organizationId: string; vehicleId?: string } } = {
                 Session: { organizationId }
             };
             if (vehicleId) {

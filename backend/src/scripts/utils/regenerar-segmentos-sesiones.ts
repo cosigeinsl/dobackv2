@@ -81,7 +81,7 @@ async function regenerarSegmentos(sessionId?: string) {
                 
                 logger.info(`✅ ${segments.length} segmentos generados para sesión ${session.id}`);
                 successCount++;
-            } catch (error: any) {
+            } catch (error: unknown) {
                 logger.error(`❌ Error regenerando segmentos para sesión ${session.id}:`, error);
                 errorCount++;
             }
@@ -92,7 +92,7 @@ async function regenerarSegmentos(sessionId?: string) {
         logger.info(`  ❌ Errores: ${errorCount}`);
         logger.info(`  📝 Total: ${sessionsToProcess.length}`);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error general:', error);
     } finally {
         await prisma.$disconnect();

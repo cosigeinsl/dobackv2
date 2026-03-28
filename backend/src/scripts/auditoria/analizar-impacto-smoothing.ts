@@ -141,8 +141,8 @@ async function main() {
             logger.info(`   💡 Alpha 0.3 es conservador`);
         }
 
-    } catch (error: any) {
-        logger.error(`❌ Error: ${error.message}`);
+    } catch (error: unknown) {
+        logger.error(`❌ Error: ${error instanceof Error ? error.message : String(error)}`);
         throw error;
     } finally {
         await prisma.$disconnect();
