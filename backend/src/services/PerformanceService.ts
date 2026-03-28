@@ -65,7 +65,7 @@ export class PerformanceService {
             cacheKey,
             async () => {
                 const offset = (page - 1) * limit;
-                const where: any = { organizationId };
+                const where: { organizationId: string; vehicleId?: string; startTime?: { gte?: Date; lte?: Date } } = { organizationId };
 
                 if (vehicleId) where.vehicleId = vehicleId;
                 if (dateFrom || dateTo) {
@@ -153,7 +153,13 @@ export class PerformanceService {
             cacheKey,
             async () => {
                 const offset = (page - 1) * limit;
-                const where: any = { organizationId };
+                const where: {
+                    organizationId: string;
+                    EventVehicle?: { some: { vehicleId: string } };
+                    type?: string;
+                    data?: { path: string[]; equals: string };
+                    timestamp?: { gte?: Date; lte?: Date };
+                } = { organizationId };
 
                 if (vehicleId) {
                     where.EventVehicle = {

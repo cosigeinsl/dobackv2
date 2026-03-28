@@ -37,7 +37,7 @@ export interface AlertRule {
     conditions: {
         field: string;
         operator: 'gt' | 'lt' | 'eq' | 'contains' | 'between';
-        value: any;
+        value: string | number | boolean | Date | null;
         threshold?: number;
     }[];
     severity: FireAlert['severity'];
@@ -278,7 +278,7 @@ class IntelligentAlertsService extends EventEmitter {
 
             // Evaluar condiciones de la regla
             for (const condition of rule.conditions) {
-                let fieldValue: any;
+                let fieldValue: string | number | boolean | Date | null | undefined;
 
                 switch (condition.field) {
                     case 'lastSeen':

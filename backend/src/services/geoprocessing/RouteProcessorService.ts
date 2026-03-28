@@ -368,7 +368,7 @@ export class RouteProcessorService {
             const durationSeconds = route.duration ? this.parseGoogleDuration(route.duration) : 0;
             const warnings = Array.isArray(route.travelAdvisory?.warnings)
                 ? route.travelAdvisory.warnings
-                    .map((warning: any) => warning.detailText || warning.warningCode)
+                    .map((warning: { detailText?: string; warningCode?: string }) => warning.detailText || warning.warningCode)
                     .filter((warning: string | undefined): warning is string => Boolean(warning))
                 : undefined;
 

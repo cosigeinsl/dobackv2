@@ -66,7 +66,12 @@ export class TomTomSpeedService {
                 return null;
             }
 
-            const data = await response.json() as any;
+            const data = await response.json() as {
+                results?: Array<{
+                    poi?: { categories?: string[] };
+                    address?: { freeformAddress?: string; municipality?: string };
+                }>;
+            };
 
             if (data.results && data.results.length > 0) {
                 const road = data.results[0];

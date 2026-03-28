@@ -7,6 +7,7 @@
  * @version 1.0 - Refactor Auditoría 2026-01-05
  */
 
+import { Prisma } from '@prisma/client';
 import { prisma, withPrismaReconnect } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { calculateDistanceFromGPS } from '../utils/distanceCalculator';
@@ -237,7 +238,7 @@ export async function calculateDailySummariesForKPIs(params: {
         return [];
     }
 
-    const where: any = {
+    const where: Prisma.SessionWhereInput = {
         id: { in: sessionIds },
         organizationId
     };

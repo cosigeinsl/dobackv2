@@ -1,6 +1,26 @@
+interface ValidationError {
+    field: string;
+    message: string;
+    code: string;
+}
+
+interface StabilityDataInput {
+    roll: number;
+    pitch: number;
+    yaw: number;
+    lateralAcc: number;
+    verticalAcc: number;
+    longitudinalAcc: number;
+}
+
+interface ValidationResult {
+    isValid: boolean;
+    errors: ValidationError[];
+}
+
 export class DataValidationService {
-    validateStabilityData(data: any): any {
-        const errors: any[] = [];
+    validateStabilityData(data: StabilityDataInput): ValidationResult {
+        const errors: ValidationError[] = [];
         // Validar campos básicos presentes
         if (isNaN(data.roll)) {
             errors.push({ field: 'roll', message: 'Valor inválido', code: 'INVALID_VALUE' });

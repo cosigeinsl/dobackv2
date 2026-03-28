@@ -12,7 +12,7 @@ export interface GPSPoint {
 export interface MatchedRoute {
     distance: number;
     duration: number;
-    geometry: any;
+    geometry: Record<string, unknown>;
     confidence: number;
 }
 
@@ -28,7 +28,7 @@ export class OSRMService {
         axiosRetry(axios, {
             retries: 3,
             retryDelay: axiosRetry.exponentialDelay,
-            retryCondition: (e) => ['ECONNRESET', 'ETIMEDOUT'].includes((e as any)?.code)
+            retryCondition: (e) => ['ECONNRESET', 'ETIMEDOUT'].includes((e as NodeJS.ErrnoException)?.code ?? '')
         });
     }
 

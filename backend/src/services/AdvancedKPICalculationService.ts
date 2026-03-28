@@ -682,10 +682,8 @@ export class AdvancedKPICalculationService {
             const rawSi =
                 rawFromDetails != null && typeof rawFromDetails === 'number'
                     ? normalizeSI(rawFromDetails)
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw_si is a legacy DB column not in Prisma schema
-                    : (event as any).raw_si != null
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw_si is a legacy DB column not in Prisma schema
-                      ? normalizeSI((event as any).raw_si)
+                    : (event as unknown as { raw_si?: number }).raw_si != null
+                      ? normalizeSI((event as unknown as { raw_si: number }).raw_si)
                       : null;
 
             const sev = resolveStabilitySeverityForEvent({

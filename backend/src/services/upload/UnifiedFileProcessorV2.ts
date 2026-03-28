@@ -899,7 +899,7 @@ export class UnifiedFileProcessorV2 {
                         startTime: sessionConContinuidad.startTime,
                         endTime: sessionConContinuidad.endTime,
                         measurementCount: gpsMeasurementCount
-                    } as any;
+                    } as unknown as import('./types/DetectedSession').DetectedSession;
                 }
 
                 // ✅ NUEVO: Guardar detalles de la sesión CON información COMPLETA por archivo

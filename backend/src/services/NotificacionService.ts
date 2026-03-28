@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
@@ -32,7 +33,7 @@ export class NotificacionService {
         maxNotificaciones: 10
     };
 
-    async crearNotificacion(data: any) {
+    async crearNotificacion(data: Prisma.NotificationUncheckedCreateInput) {
         const payload = { ...data, updatedAt: data.updatedAt ?? new Date() };
         return prisma.notification.create({ data: payload });
     }

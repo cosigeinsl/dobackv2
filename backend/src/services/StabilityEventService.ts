@@ -718,7 +718,7 @@ export async function processAndSaveStabilityEvents(
 /**
  * Obtiene eventos de estabilidad para una sesión
  */
-export async function getStabilityEvents(sessionId: string, filters?: any): Promise<any[]> {
+export async function getStabilityEvents(sessionId: string, filters?: Record<string, unknown>): Promise<Record<string, unknown>[]> {
     try {
         logger.info('Buscando eventos de estabilidad', { sessionId, filters });
 
@@ -740,7 +740,7 @@ export async function getStabilityEvents(sessionId: string, filters?: any): Prom
         logger.info('Eventos encontrados en BD', { sessionId, count: events.length });
 
         const formattedEvents = events.map(event => {
-            let details: any = {};
+            let details: Record<string, unknown> = {};
 
             // Parse del JSON details
             if (event.details && typeof event.details === 'object') {

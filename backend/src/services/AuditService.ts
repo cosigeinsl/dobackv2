@@ -5,6 +5,7 @@
  * Permite auditar quién/quién decidió qué, cuándo y por qué.
  */
 
+import { AuditLog } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 
@@ -13,7 +14,7 @@ const logger = createLogger('AuditService');
 export interface AuditLogParams {
     decision: string;           // Tipo de decisión (ej: "VALIDATE_SESSION", "DETECT_EVENT")
     who?: string;               // userId o "SYSTEM"
-    what: any;                  // Datos de la decisión (sessionId, result, details, etc.)
+    what: Record<string, unknown>;  // Datos de la decisión (sessionId, result, details, etc.)
     why?: string;               // Razón de la decisión
     confidence?: number;        // Confianza de la decisión (0-1)
     organizationId?: string;    // ID de organización
@@ -74,8 +75,8 @@ export async function getAuditLogs(filters: {
     startDate?: Date;
     endDate?: Date;
     limit?: number;
-}): Promise<any[]> {
-    const where: any = {};
+}): Promise<AuditLog[]> {
+    const where: { decision?: string; organizationId?: string; sessionId?: string; who?: string; when?: { gte?: Date; lte?: Date } } = {};
 
     if (filters.decision) {
         where.decision = filters.decision;

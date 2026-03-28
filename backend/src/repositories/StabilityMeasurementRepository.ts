@@ -1,4 +1,5 @@
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { StabilityMeasurements } from '../types/stability';
 import { logger } from '../utils/logger';
@@ -95,7 +96,7 @@ export class StabilityMeasurementRepository {
                     // Validar que todos los campos requeridos estén presentes
                     const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                     const hasAllFields = requiredFields.every(
-                        (field) => (m as any)[field] !== undefined && (m as any)[field] !== null
+                        (field) => (m as Record<string, unknown>)[field] !== undefined && (m as Record<string, unknown>)[field] !== null
                     );
 
                     if (!hasAllFields) {
@@ -139,7 +140,7 @@ export class StabilityMeasurementRepository {
 
             if (validMeasurements.length > 0) {
                 await prisma.stabilityMeasurement.createMany({
-                    data: validMeasurements as any
+                    data: validMeasurements as unknown as Prisma.StabilityMeasurementCreateManyInput[]
                 });
                 logger.info(
                     `Created ${validMeasurements.length} stability measurements (filtered from ${measurements.length} total)`

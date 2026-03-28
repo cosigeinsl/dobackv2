@@ -577,9 +577,8 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
      * Construye prompt para análisis de estabilidad
      */
     private buildStabilityPrompt(data: unknown, context: string): string {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
-        const stats = (data as any).statistics;
-        
+        const stats = (data as unknown as { statistics: Record<string, unknown> }).statistics;
+
         return `Analiza estos datos de estabilidad vehicular:
 
 **Contexto**: ${context}
@@ -615,9 +614,8 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
      * Construye prompt para análisis de telemetría
      */
     private buildTelemetryPrompt(data: unknown, context: string): string {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
-        const stats = (data as any).statistics;
-        
+        const stats = (data as unknown as { statistics: Record<string, unknown> }).statistics;
+
         return `Analiza estos datos de telemetría vehicular:
 
 **Contexto**: ${context}

@@ -1,4 +1,5 @@
 
+import { VehicleKPI } from '@prisma/client';
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 
@@ -85,7 +86,7 @@ export class ParkKPIService {
     /**
      * Calcula los KPIs agregados del parque
      */
-    private calculateAggregatedKPIs(vehicleKPIs: any[]): ParkKPICalculationResult {
+    private calculateAggregatedKPIs(vehicleKPIs: VehicleKPI[]): ParkKPICalculationResult {
         let totalClave2 = 0, totalClave5 = 0, totalEventsHigh = 0, totalEventsModerate = 0;
 
         for (const kpi of vehicleKPIs) {

@@ -463,7 +463,7 @@ export async function calcularDisponibilidad(sessionIds: string[]): Promise<{
 export async function calcularClavesOperacionalesReales(sessionIds: string[]): Promise<{
     total_claves: number;
     por_tipo: Record<number, { cantidad: number; duracion_total: number; duracion_promedio: number }>;
-    claves_recientes: any[];
+    claves_recientes: { id: string; sessionId: string; keyType: number; startTime: Date; endTime: Date; duration: number | null; startLat: null; startLon: null; endLat: null; endLon: null; rotativoState: null; geofenceId: null }[];
 }> {
     try {
         if (!sessionIds || sessionIds.length === 0) {
@@ -566,7 +566,7 @@ export async function calcularKPIsCompletos(filters: {
         logger.info('Calculando KPIs completos (sin cache)', filters);
 
         // Construir filtro de sesiones
-        const sessionFilter: any = {
+        const sessionFilter: { organizationId: string; vehicleId?: { in: string[] }; startTime?: { gte?: string; lte?: string } } = {
             organizationId: filters.organizationId
         };
 

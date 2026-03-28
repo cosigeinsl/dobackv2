@@ -38,7 +38,7 @@ export class MetricAggregationService {
             const grouped = new Map<string, typeof metrics>();
             
             for (const metric of metrics) {
-                const route = (metric.labels as any)?.route || 'unknown';
+                const route = (metric.labels as Record<string, unknown>)?.route || 'unknown';
                 const orgId = metric.organizationId || 'global';
                 const key = `${orgId}:${route}`;
                 
@@ -125,7 +125,7 @@ export class MetricAggregationService {
             const grouped = new Map<string, typeof metrics>();
             
             for (const metric of metrics) {
-                const route = (metric.labels as any)?.route || 'unknown';
+                const route = (metric.labels as Record<string, unknown>)?.route || 'unknown';
                 const orgId = metric.organizationId || 'global';
                 const key = `${orgId}:${route}`;
                 

@@ -150,7 +150,7 @@ export class ConductorExerciseService {
         const client = await this.pool.connect();
         try {
             const whereClauses: string[] = ['organization_id = $1'];
-            const values: any[] = [filters.organizationId];
+            const values: (string | number | boolean)[] = [filters.organizationId];
             let paramIndex = 2;
 
             if (filters.caseStudyId) {
@@ -353,7 +353,7 @@ export class ConductorExerciseService {
     /**
      * Mapear fila de base de datos a objeto ConductorExercise
      */
-    private mapRowToExercise(row: any): ConductorExercise {
+    private mapRowToExercise(row: Record<string, unknown>): ConductorExercise {
         return {
             id: row.id,
             caseStudyId: row.case_study_id,
