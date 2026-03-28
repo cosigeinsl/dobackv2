@@ -8,6 +8,19 @@ import { authenticate } from '../middleware/auth';
 import { responseTimeService, ResponseTimeStats } from '../services/responseTimeService';
 import { logger } from '../utils/logger';
 
+/** Stats returned by responseTimeService.getStats() */
+interface ResponseTimeServiceStats {
+    totalRecords: number;
+    totalAlerts: number;
+    activeAlerts: number;
+    acknowledgedAlerts: number;
+    resolvedAlerts: number;
+    isMonitoring: boolean;
+}
+
+/** Single entry in ResponseTimeStats.trends */
+type ResponseTimeTrend = ResponseTimeStats['trends'][number];
+
 const router = Router();
 
 // Aplicar middleware de autenticación a todas las rutas
@@ -223,8 +236,8 @@ router.get('/alerts', async (req: Request, res: Response) => {
 router.post('/alerts/:alertId/acknowledge', async (req: Request, res: Response) => {
     try {
         const { alertId } = req.params;
-        const user = (req as any).user;
-        const acknowledgedBy = user.email || user.name || 'Usuario desconocido';
+        const user = req.user;
+        const acknowledgedBy = user!.email || user!.name || 'Usuario desconocido';
 
         const success = responseTimeService.acknowledgeAlert(alertId, acknowledgedBy);
 
@@ -257,8 +270,8 @@ router.post('/alerts/:alertId/acknowledge', async (req: Request, res: Response) 
 router.post('/alerts/:alertId/resolve', async (req: Request, res: Response) => {
     try {
         const { alertId } = req.params;
-        const user = (req as any).user;
-        const resolvedBy = user.email || user.name || 'Usuario desconocido';
+        const user = req.user;
+        const resolvedBy = user!.email || user!.name || 'Usuario desconocido';
 
         const success = responseTimeService.resolveAlert(alertId, resolvedBy);
 
@@ -459,9 +472,9 @@ router.get('/status', async (req: Request, res: Response) => {
  */
 router.post('/start-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden iniciar el monitoreo'
@@ -490,9 +503,9 @@ router.post('/start-monitoring', async (req: Request, res: Response) => {
  */
 router.post('/stop-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden detener el monitoreo'
@@ -536,7 +549,7 @@ function calculateGrade(score: number): string {
     return 'F';
 }
 
-function calculateTrend(trends: any[]): string {
+function calculateTrend(trends: ResponseTimeTrend[]): string {
     if (trends.length < 2) return 'STABLE';
 
     const recent = trends.slice(-7); // Última semana
@@ -568,7 +581,7 @@ function getVehicleStatus(averageTime: number, efficiency: number): string {
     return 'NEEDS_IMPROVEMENT';
 }
 
-function generatePerformanceRecommendations(stats: ResponseTimeStats, serviceStats: any): string[] {
+function generatePerformanceRecommendations(stats: ResponseTimeStats, serviceStats: ResponseTimeServiceStats): string[] {
     const recommendations: string[] = [];
 
     if (stats.targetCompliance < 80) {

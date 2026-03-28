@@ -232,10 +232,10 @@ export class PuppeteerMapService {
 
             logger.info('✅ Mapa generado exitosamente con Puppeteer');
             return screenshot as Buffer;
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error generando mapa con Puppeteer', {
-                error: error?.message || error,
-                stack: error?.stack
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined
             });
             return null;
         }

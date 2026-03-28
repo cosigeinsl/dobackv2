@@ -52,8 +52,9 @@ export class OSRMService {
 
             return await this.matchSegment(filteredPoints);
 
-        } catch (error: any) {
-            logger.warn('Error en OSRM, usando fallback Haversine:', error.message);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('Error en OSRM, usando fallback Haversine:', message);
             return this.fallbackHaversine(points);
         }
     }

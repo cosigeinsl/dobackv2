@@ -40,7 +40,7 @@ export class NotificacionController {
     async obtenerNotificacion(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             const notificacion = await notificacionService.obtenerNotificacion(id);
             if (!notificacion) return res.status(404).json({ error: 'Notificación no encontrada' });
             if (userId && notificacion.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
@@ -53,7 +53,7 @@ export class NotificacionController {
 
     async listarNotificaciones(req: Request, res: Response) {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             const query = userId ? { ...req.query, userId } : req.query;
             const notificaciones = await notificacionService.listarNotificaciones(query);
             res.json(notificaciones);
@@ -67,7 +67,7 @@ export class NotificacionController {
     async marcarComoLeida(req: Request, res: Response) {
         try {
             const { id } = req.params;
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             const notif = await notificacionService.obtenerNotificacion(id);
             if (!notif) return res.status(404).json({ error: 'Notificación no encontrada' });
             if (notif.userId !== userId) return res.status(403).json({ error: 'No autorizado' });
@@ -82,7 +82,7 @@ export class NotificacionController {
     /** Marcar todas las notificaciones del usuario como leídas */
     async marcarTodasComoLeidas(req: Request, res: Response) {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) return res.status(401).json({ error: 'No autenticado' });
             await notificacionService.marcarTodasComoLeidas(userId);
             res.json({ ok: true });
@@ -117,7 +117,7 @@ export class NotificacionController {
     async listarPorUsuario(req: Request, res: Response) {
         try {
             const { usuarioId } = req.params;
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (userId && usuarioId !== userId) return res.status(403).json({ error: 'Solo puede listar sus propias notificaciones' });
             const notificaciones = await notificacionService.listarPorUsuario(usuarioId);
             res.json(notificaciones);

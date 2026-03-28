@@ -52,9 +52,10 @@ export async function logAudit(params: AuditLogParams): Promise<string> {
         });
 
         return auditLog.id;
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         // No fallar si la auditoría falla (no crítico)
-        logger.warn(`Error registrando auditoría: ${error.message}`, {
+        logger.warn(`Error registrando auditoría: ${message}`, {
             decision: params.decision,
             sessionId: params.sessionId
         });

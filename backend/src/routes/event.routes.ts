@@ -32,8 +32,9 @@ router.get('/:id', boundController.getEvent);
 router.get('/organization/:organizationId', (req, res) => {
     if (req.user?.role === 'ADMIN' && req.params.organizationId) {
         req.orgId = req.params.organizationId;
-        (req as any).user = (req as any).user || {};
-        (req as any).user.organizationId = req.params.organizationId;
+        if (req.user) {
+            req.user.organizationId = req.params.organizationId;
+        }
     }
     boundController.getEvents(req, res);
 });

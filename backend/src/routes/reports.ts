@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { Router } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -19,7 +19,7 @@ router.use(authenticate, requireOrg);
 // GET /api/reports/org-vehicles-ficha?from=2025-10-01&to=2026-03-01&vehicleIds=id1,id2
 router.get('/org-vehicles-ficha', async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -40,11 +40,12 @@ router.get('/org-vehicles-ficha', async (req, res) => {
             : undefined;
         const report = await generateVehicleFichaReport(orgId, from, to, vehicleIds);
         res.json(report);
-    } catch (error: any) {
-        if (error.message?.includes('from') || error.message?.includes('to')) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('from') || message.includes('to')) {
             return res.status(400).json({
                 success: false,
-                error: error.message,
+                error: message,
             });
         }
         logger.error('Error generando preview org-vehicles-ficha:', error);
@@ -59,7 +60,7 @@ router.get('/org-vehicles-ficha', async (req, res) => {
 // GET /api/reports/org-vehicles-incidents?from=2025-10-01&to=2026-03-01&severity=all|moderada_grave|grave
 router.get('/org-vehicles-incidents', async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -77,11 +78,12 @@ router.get('/org-vehicles-incidents', async (req, res) => {
             severity === 'grave' || severity === 'moderada_grave' ? (severity as 'grave' | 'moderada_grave') : 'all';
         const report = await generateOrgVehiclesIncidentsReport(orgId, from, to, severityFilter);
         res.json(report);
-    } catch (error: any) {
-        if (error.message?.includes('from') || error.message?.includes('to')) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('from') || message.includes('to')) {
             return res.status(400).json({
                 success: false,
-                error: error.message,
+                error: message,
             });
         }
         logger.error('Error generando reporte org-vehicles-incidents:', error);
@@ -96,7 +98,7 @@ router.get('/org-vehicles-incidents', async (req, res) => {
 // POST /api/reports/org-vehicles-incidents-pdf (body: { from, to, vehicleIds?: string[] })
 router.post('/org-vehicles-incidents-pdf', async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -164,18 +166,19 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
         res.setHeader('Content-Disposition', `attachment; filename="${fileName}"`);
         res.setHeader('Content-Length', String(pdfBuffer.length));
         res.end(pdfBuffer);
-    } catch (error: any) {
-        if (error.message?.includes('from') || error.message?.includes('to')) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack : undefined;
+        if (message.includes('from') || message.includes('to')) {
             return res.status(400).json({
                 success: false,
-                error: error.message,
+                error: message,
             });
         }
-        logger.error('Error generando PDF reporte org vehículos e incidencias', { error, message: error?.message, stack: error?.stack });
-        const message = error?.message && typeof error.message === 'string' ? error.message : 'Error interno del servidor al generar PDF';
+        logger.error('Error generando PDF reporte org vehículos e incidencias', { error, message, stack });
         res.status(500).json({
             success: false,
-            error: message,
+            error: 'Error interno del servidor al generar PDF',
         });
     }
 });
@@ -183,18 +186,18 @@ router.post('/org-vehicles-incidents-pdf', async (req, res) => {
 // Obtener lista de reportes
 router.get('/', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId;
         if (!organizationId) {
             return res.json({ success: true, data: [] });
         }
         const { limit = 50, offset = 0, type, status } = req.query;
 
-        const where: any = {
+        const where: Prisma.ReportWhereInput = {
             organizationId
         };
 
         if (status) {
-            where.status = status;
+            where.status = status as Prisma.EnumReportStatusFilter;
         }
 
         const reports = await prisma.report.findMany({

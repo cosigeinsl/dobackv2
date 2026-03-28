@@ -34,8 +34,9 @@ router.get('/verification/:vehicleIdentifier/:date', async (req, res) => {
 
         res.send(report);
 
-    } catch (error: any) {
-        logger.error('Error generando reporte de verificación', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error generando reporte de verificación', { error: message });
         res.status(500).json({
             success: false,
             error: 'Error generando reporte'
@@ -66,8 +67,9 @@ router.get('/correlate/:vehicleIdentifier/:date', async (req, res) => {
             }
         });
 
-    } catch (error: any) {
-        logger.error('Error correlacionando sesiones', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error correlacionando sesiones', { error: message });
         res.status(500).json({
             success: false,
             error: 'Error correlacionando sesiones'

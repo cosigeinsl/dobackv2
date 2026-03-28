@@ -98,7 +98,7 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
         }
         try {
             return await createDefaultLens(organizationId);
-        } catch (createError: any) {
+        } catch (createError: unknown) {
             const anyDefault = await prisma.lens.findFirst({
                 where: { name: 'STABILITY_LENS_V1', version: '1.0' },
                 orderBy: { createdAt: 'desc' }
@@ -110,8 +110,8 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
             throw createError;
         }
         
-    } catch (error: any) {
-        const msg = error?.message ?? String(error);
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         const tableMissing = /does not exist|(not available)/i.test(msg);
         if (tableMissing) {
             logger.warn('Tabla Lens no existe en la BD; usando lente por defecto hardcodeado. Ejecuta: npx prisma db push');

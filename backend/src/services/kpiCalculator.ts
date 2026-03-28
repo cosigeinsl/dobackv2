@@ -534,8 +534,9 @@ export async function calcularClavesOperacionalesReales(sessionIds: string[]): P
             por_tipo,
             claves_recientes
         };
-    } catch (error: any) {
-        logger.error('Error calculando claves operacionales', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error calculando claves operacionales', { error: message });
         return {
             total_claves: 0,
             por_tipo: {},

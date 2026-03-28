@@ -28,7 +28,7 @@ router.post('/telemetry/csv', async (req: Request, res: Response) => {
             includeEvents = true
         } = req.body;
 
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -85,7 +85,7 @@ router.post('/telemetry/csv', async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        logger.error('Error exportando telemetría a CSV', { error, orgId: (req as any).orgId });
+        logger.error('Error exportando telemetría a CSV', { error, orgId: req.orgId });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor al generar CSV de telemetría'
@@ -100,7 +100,7 @@ router.post('/telemetry/csv', async (req: Request, res: Response) => {
 router.post('/session/csv/:sessionId', async (req: Request, res: Response) => {
     try {
         const { sessionId } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -140,7 +140,7 @@ router.post('/session/csv/:sessionId', async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        logger.error('Error exportando sesión a CSV', { error, sessionId: req.params.sessionId, orgId: (req as any).orgId });
+        logger.error('Error exportando sesión a CSV', { error, sessionId: req.params.sessionId, orgId: req.orgId });
 
         if (error instanceof Error && error.message === 'Sesión no encontrada') {
             return res.status(404).json({
@@ -163,7 +163,7 @@ router.post('/session/csv/:sessionId', async (req: Request, res: Response) => {
 router.post('/events/csv', async (req: Request, res: Response) => {
     try {
         const { vehicleIds, startDate, endDate } = req.body;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -215,7 +215,7 @@ router.post('/events/csv', async (req: Request, res: Response) => {
         });
 
     } catch (error) {
-        logger.error('Error exportando eventos a CSV', { error, orgId: (req as any).orgId });
+        logger.error('Error exportando eventos a CSV', { error, orgId: req.orgId });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor al generar CSV de eventos'

@@ -53,7 +53,7 @@ router.get('/kpi7/generate', async (req, res) => {
 router.post('/stability/generate', extractOrganizationId, async (req, res) => {
     try {
         const { sessionIds, vehicleIds, dateRange, includeCharts, includeMaps, format = 'pdf' } = req.body;
-        const organizationId = (req as any).organizationId;
+        const organizationId = req.organizationId;
 
         // Generar reporte real usando ReportService
         const report = await ReportService.generateStabilityReport({

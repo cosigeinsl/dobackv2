@@ -134,7 +134,7 @@ export const alertProcessorMiddleware = async (req: Request, res: Response, next
             }
         }
 
-        (req as any).alerts = alerts;
+        req.alerts = alerts;
         next();
     } catch (error) {
         next(error);
@@ -174,7 +174,7 @@ export const alertCheckerMiddleware = async (req: Request, res: Response, next: 
         }, {} as Record<string, typeof activeAlerts>);
 
         // Almacenar alertas en la respuesta
-        (req as any).activeAlerts = {
+        req.activeAlerts = {
             total: activeAlerts.length,
             byType: alertsByType
         };

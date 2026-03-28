@@ -1,4 +1,4 @@
-import axios from 'axios';
+import axios, { isAxiosError } from 'axios';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { speedViolationPersistenceService } from '../SpeedViolationPersistenceService';
@@ -275,8 +275,9 @@ export class RouteProcessorService {
                 }
             };
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error(`Error procesando sesión ${sessionId}:`, error);
+            const message = error instanceof Error ? error.message : String(error);
 
             // Actualizar log con error
             if (logId) {
@@ -284,7 +285,7 @@ export class RouteProcessorService {
                     UPDATE processing_log
                     SET finished_at = NOW(),
                         status = 'failed',
-                        error_message = ${error.message}
+                        error_message = ${message}
                     WHERE id = ${logId}::uuid
                 `;
             }
@@ -380,10 +381,12 @@ export class RouteProcessorService {
                 warnings
             };
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.warn('⚠️ [Google Routes] Error calculando ruta', {
-                message: error?.response?.data?.error?.message || error.message,
-                status: error?.response?.status
+                message: isAxiosError(error)
+                    ? (error.response?.data?.error?.message ?? error.message)
+                    : (error instanceof Error ? error.message : String(error)),
+                status: isAxiosError(error) ? error.response?.status : undefined
             });
             return null;
         }

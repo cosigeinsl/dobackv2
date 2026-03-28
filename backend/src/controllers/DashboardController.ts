@@ -102,7 +102,7 @@ export class DashboardController {
 
     async getAlarmsByType(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId ?? req.user?.organizationId;
             if (!organizationId) {
                 return res.status(400).json({ success: false, error: 'Organization ID not found' });
             }

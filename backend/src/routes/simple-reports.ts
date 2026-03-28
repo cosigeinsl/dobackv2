@@ -352,11 +352,12 @@ router.post('/dashboard', async (req: Request, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('❌ Error generando reporte del dashboard:', error);
         res.status(500).json({
             success: false,
-            error: `Error interno del servidor: ${error.message}`
+            error: 'Error interno del servidor'
         });
     }
 });
@@ -392,7 +393,7 @@ router.get('/download/:fileName', async (req: Request, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en descarga de reporte:', error);
         res.status(500).json({
             success: false,

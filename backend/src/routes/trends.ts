@@ -24,7 +24,7 @@ const DEFAULT_PERIOD = 30;
  */
 router.get('/kpis', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(403).json({ success: false, error: 'Organización no definida', series: [] });
         }
@@ -121,8 +121,9 @@ router.get('/kpis', async (req: Request, res: Response) => {
             to: dateTo.toISOString().slice(0, 10),
             series,
         });
-    } catch (error: any) {
-        logger.error('[Trends] Error en GET /kpis', { error: error?.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('[Trends] Error en GET /kpis', { error: message });
         return res.status(500).json({
             success: false,
             error: 'Error al obtener tendencias KPIs',

@@ -116,8 +116,9 @@ export class TomTomSpeedService {
 
             return null;
 
-        } catch (error: any) {
-            logger.error('Error consultando TomTom', { error: error.message, lat, lon });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error('Error consultando TomTom', { error: message, lat, lon });
             return null;
         }
     }

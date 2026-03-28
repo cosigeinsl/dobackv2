@@ -158,7 +158,7 @@ router.post('/tasks', async (req: Request, res: Response) => {
         const record = await prisma.maintenanceRecord.create({
             data: {
                 vehicleId,
-                userId: (req as any).user?.id,
+                userId: req.user?.id,
                 tipo,
                 descripcion: title,
                 fecha,

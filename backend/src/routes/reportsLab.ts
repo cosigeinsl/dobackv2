@@ -19,7 +19,7 @@ router.use(authenticate, requireOrg);
  */
 router.get('/org-vehicles-incidents', async (req, res) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -37,11 +37,12 @@ router.get('/org-vehicles-incidents', async (req, res) => {
             pointByPoint: pointByPoint === 'true' || pointByPoint === '1',
         });
         res.json(report);
-    } catch (error: any) {
-        if (error.message?.includes('from') || error.message?.includes('to')) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        if (message.includes('from') || message.includes('to')) {
             return res.status(400).json({
                 success: false,
-                error: error.message,
+                error: message,
             });
         }
         logger.error('Error generando reporte lab org-vehicles-incidents:', error);

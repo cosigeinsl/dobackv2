@@ -309,10 +309,10 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.delete('/:reportId', async (req: Request, res: Response) => {
     try {
         const { reportId } = req.params;
-        const user = (req as any).user;
+        const user = req.user;
 
         // Solo administradores pueden eliminar reportes
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden eliminar reportes'

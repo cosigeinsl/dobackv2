@@ -161,11 +161,13 @@ export class ExecutiveDashboardService {
         target
       };
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
       logger.error('Error obteniendo métricas de salud de flota', {
         organizationId,
-        error: error.message,
-        stack: error.stack
+        error: message,
+        stack
       });
       
       // Devolver datos por defecto en caso de error
@@ -298,11 +300,13 @@ export class ExecutiveDashboardService {
         basedOnEvents: eventsCount
       };
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : String(error);
+      const stack = error instanceof Error ? error.stack : undefined;
       logger.error('Error obteniendo métricas de ROI', {
         organizationId,
-        error: error.message,
-        stack: error.stack
+        error: message,
+        stack
       });
       
       // Devolver datos por defecto en caso de error

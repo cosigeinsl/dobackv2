@@ -55,12 +55,13 @@ class SpeedViolationPersistenceService {
             });
 
             return result.count;
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             logger.error('❌ Error almacenando violaciones de velocidad', {
                 sessionId,
                 organizationId,
                 vehicleId,
-                error: error.message,
+                error: message,
             });
             return 0;
         }

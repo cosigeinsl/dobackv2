@@ -40,7 +40,7 @@ const getConfig = async (key: string, organizationId?: string, vehicleId?: strin
 export const configGetMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const key = req.params.key as string;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const config = await getConfig(key, organizationId, vehicleId);
@@ -49,7 +49,7 @@ export const configGetMiddleware = async (req: Request, res: Response, next: Nex
         }
 
         // Almacenar configuración en la respuesta
-        (req as any).config = config;
+        req.config = config;
         next();
     } catch (error) {
         next(error);
@@ -85,7 +85,7 @@ export const configSetMiddleware = async (req: Request, res: Response, next: Nex
             }
         });
 
-        (req as any).config = {
+        req.config = {
             key: config.key,
             value: config.value,
             description: config.description,
@@ -102,7 +102,7 @@ export const configSetMiddleware = async (req: Request, res: Response, next: Nex
 // Middleware para listar configuración
 export const configListMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const configEvents = await prisma.event.findMany({
@@ -130,7 +130,7 @@ export const configListMiddleware = async (req: Request, res: Response, next: Ne
             .filter((c): c is NonNullable<typeof c> => c !== null);
 
         // Almacenar configuraciones en la respuesta
-        (req as any).configs = configs;
+        req.configs = configs;
         next();
     } catch (error) {
         next(error);
@@ -141,7 +141,7 @@ export const configListMiddleware = async (req: Request, res: Response, next: Ne
 export const configDeleteMiddleware = async (req: Request, res: Response, next: NextFunction) => {
     try {
         const key = req.params.key as string;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId ?? undefined;
+        const organizationId = req.orgId ?? req.user?.organizationId ?? undefined;
         const vehicleId = req.query.vehicleId != null ? String(req.query.vehicleId) : undefined;
 
         const config = await getConfig(key, organizationId, vehicleId);

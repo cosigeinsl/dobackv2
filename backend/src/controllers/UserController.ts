@@ -8,8 +8,8 @@ export class UserController {
     public getUsers = async (req: Request, res: Response) => {
         try {
             const { page, limit, search, role, status } = req.query;
-            const authUser = (req as any).user;
-            const orgId = (req as any).orgId ?? authUser?.organizationId;
+            const authUser = req.user;
+            const orgId = req.orgId ?? authUser?.organizationId;
             const options: {
                 page?: number;
                 limit?: number;
@@ -56,10 +56,10 @@ export class UserController {
 
     public createUser = async (req: Request, res: Response) => {
         try {
-            const authUser = (req as any).user;
+            const authUser = req.user;
             let userData = { ...req.body };
             if (authUser?.role === 'MANAGER') {
-                const orgId = (req as any).orgId ?? authUser.organizationId;
+                const orgId = req.orgId ?? authUser.organizationId;
                 if (!orgId) {
                     return res.status(403).json({
                         success: false,
@@ -366,7 +366,7 @@ export class UserController {
 
     public updateMyProfile = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }
@@ -388,7 +388,7 @@ export class UserController {
 
     public getMyConfig = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }
@@ -405,7 +405,7 @@ export class UserController {
 
     public updateMyConfig = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }

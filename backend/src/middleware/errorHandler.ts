@@ -9,7 +9,7 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
     const errorMessage = process.env.NODE_ENV === 'production' && statusCode >= 500
         ? 'Error interno del servidor'
         : err.message;
-    const requestId = (req as any).requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
+    const requestId = req.requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
     const context = { requestId, path: req.path, method: req.method, details: (err as any).details };
     if (statusCode >= 500) {
         logger.error('Error no manejado', { error: err.message, stack: err.stack, path: req.path, method: req.method, requestId });

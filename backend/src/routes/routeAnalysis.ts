@@ -24,7 +24,7 @@ function roundCoord(n: number, decimals = 3): number {
  */
 router.get('/summary', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId;
+        const orgId = req.orgId;
         if (!orgId) {
             return res.status(400).json({
                 success: false,
@@ -210,8 +210,9 @@ router.get('/summary', async (req: Request, res: Response) => {
             success: true,
             data: { routes, bottlenecks, responseAnalysis, suggestions },
         });
-    } catch (error: any) {
-        logger.error('[RouteAnalysis] Error en /summary', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('[RouteAnalysis] Error en /summary', { error: message });
         res.status(500).json({
             success: false,
             error: 'Error al obtener análisis de rutas',

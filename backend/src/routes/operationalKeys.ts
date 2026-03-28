@@ -40,7 +40,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         const prisma = prismaModule.prisma || prismaModule.default;
 
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /estados-summary');
             return res.status(400).json({
@@ -61,7 +61,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
-        const sessionFilters: any = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
@@ -163,7 +163,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         const clavesRaw = clavesRawResult;
 
         // ✅ P0 CRÍTICO: Función para recortar segmento al rango de fechas
-        const clipSegmentToRange = (segment: any, rangeStart: Date, rangeEnd: Date): number => {
+        const clipSegmentToRange = (segment: { startTime: Date; endTime: Date | null; durationSeconds: number }, rangeStart: Date, rangeEnd: Date): number => {
             const segStart = segment.startTime > rangeStart ? segment.startTime : rangeStart;
             const segEndRaw = segment.endTime || segment.startTime;
             const segEnd = segEndRaw < rangeEnd ? segEndRaw : rangeEnd;
@@ -284,7 +284,8 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         }
 
         // Distribución temporal (agrupado por fecha)
-        const timeDistributionMap: Record<string, any> = {};
+        interface TimeDistributionEntry { date: string; parque: number; taller: number; emergencia: number; incendio: number; regreso: number }
+        const timeDistributionMap: Record<string, TimeDistributionEntry> = {};
 
         claves.forEach(clave => {
             if (!clave.startTime) return;
@@ -310,7 +311,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
             }
         });
 
-        const timeDistribution = Object.values(timeDistributionMap).sort((a: any, b: any) =>
+        const timeDistribution = Object.values(timeDistributionMap).sort((a, b) =>
             a.date.localeCompare(b.date)
         );
         const timeCalcMs = Date.now() - tAfterDb;
@@ -355,8 +356,9 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
             }
         });
 
-    } catch (error: any) {
-        logger.error('Error obteniendo resumen de estados', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error obteniendo resumen de estados', { error: message });
         res.setHeader('X-Time-Total-ms', String(Date.now() - t0));
         res.status(500).json({ error: 'Error obteniendo resumen de estados' });
     }
@@ -374,7 +376,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         const prisma = prismaModule.prisma || prismaModule.default;
 
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /summary');
             return res.status(400).json({
@@ -395,7 +397,7 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros para sesiones (Madrid para un solo día, UTC para rango)
-        const sessionFilters: any = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
 
         if (vehicleIds && vehicleIds.length > 0) {
             sessionFilters.vehicleId = { in: vehicleIds };
@@ -437,8 +439,9 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
         // Calcular estadísticas
         const porTipo: Record<number, { cantidad: number; duracionTotal: number }> = {};
         let duracionTotal = 0;
-        let claveMasLarga: any = null;
-        let claveMasCorta: any = null;
+        type OperationalSegment = (typeof claves)[number];
+        let claveMasLarga: OperationalSegment | null = null;
+        let claveMasCorta: OperationalSegment | null = null;
 
         claves.forEach(clave => {
             const keyType = clave.clave;  // ✅ Cambiado
@@ -487,8 +490,9 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             } : null
         });
 
-    } catch (error: any) {
-        logger.error('Error obteniendo resumen de claves', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error obteniendo resumen de claves', { error: message });
         res.status(500).json({ error: 'Error obteniendo resumen de claves' });
     }
 });
@@ -504,7 +508,7 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
         const { prisma } = require('../lib/prisma');
 
         // ✅ CORRECCIÓN P0: Usar organizationId validado por middleware requireOrg
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /timeline');
             return res.status(400).json({
@@ -521,7 +525,7 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
         const { dateFrom, dateToExclusive } = parseDateRangeForFilter(from, to);
 
         // Construir filtros (Madrid para un solo día, UTC para rango)
-        const sessionFilters: any = { organizationId };
+        const sessionFilters: Prisma.SessionWhereInput = { organizationId };
 
         if (vehicleId) {
             sessionFilters.vehicleId = vehicleId;
@@ -602,8 +606,9 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
 
         res.json({ timeline });
 
-    } catch (error: any) {
-        logger.error('Error generando timeline', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error generando timeline', { error: message });
         res.status(500).json({ error: 'Error generando timeline' });
     }
 });
@@ -631,7 +636,7 @@ router.get('/:sessionId', authenticate, requireOrg, async (req: Request, res: Re
             return res.status(404).json({ error: 'Sesión no encontrada' });
         }
 
-        const orgId = (req as any).orgId || (req as any).user?.organizationId;
+        const orgId = req.orgId || req.user?.organizationId;
         if (sesion.organizationId !== orgId) {
             return res.status(403).json({ error: 'Acceso denegado' });
         }
@@ -687,8 +692,9 @@ router.get('/:sessionId', authenticate, requireOrg, async (req: Request, res: Re
             })
         });
 
-    } catch (error: any) {
-        logger.error('Error obteniendo claves de sesión', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error obteniendo claves de sesión', { error: message });
         res.status(500).json({ error: 'Error obteniendo claves operacionales' });
     }
 });

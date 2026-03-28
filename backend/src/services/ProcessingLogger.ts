@@ -136,8 +136,9 @@ Archivo log: ${path.basename(this.logFilePath)}
             const content = this.logs.join('\n') + '\n';
             fs.appendFileSync(this.logFilePath, content, 'utf8');
             this.logs = []; // Limpiar buffer
-        } catch (error: any) {
-            logger.error(`Error escribiendo log: ${error.message}`);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error(`Error escribiendo log: ${message}`);
         }
     }
 

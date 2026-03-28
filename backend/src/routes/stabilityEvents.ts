@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
@@ -160,8 +160,10 @@ async function transformEvents(
     return processed;
 }
 
-function detallesCan(details: any): any {
-    return details.can || details.telemetria || null;
+function detallesCan(details: Prisma.JsonValue): Prisma.JsonValue | null {
+    if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
+    const d = details as Record<string, Prisma.JsonValue>;
+    return d['can'] ?? d['telemetria'] ?? null;
 }
 
 function formatLocation(lat?: number | null, lon?: number | null): string {
@@ -177,7 +179,7 @@ function formatLocation(lat?: number | null, lon?: number | null): string {
  */
 router.get('/', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         const {
             limit = 'all', // ✅ CORRECCIÓN: Cambiado de '100' a 'all' por defecto
             includeGPS = 'false',
@@ -205,7 +207,7 @@ router.get('/', async (req, res) => {
         }
 
         // Construir filtros para la consulta
-        const whereConditions: any = {
+        const whereConditions: Prisma.stability_eventsWhereInput = {
             Session: {
                 organizationId
             }
@@ -305,7 +307,7 @@ router.get('/', async (req, res) => {
  */
 router.get('/events', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
         const { limit = '100', includeGPS = 'false', minSeverity = 'all' } = req.query;
 
         if (!organizationId) {
@@ -476,7 +478,7 @@ router.get('/events', async (req, res) => {
 router.get('/events/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -560,7 +562,7 @@ router.get('/events/:id', async (req, res) => {
  */
 router.get('/statistics', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
         const { period = '7d' } = req.query;
 
         if (!organizationId) {

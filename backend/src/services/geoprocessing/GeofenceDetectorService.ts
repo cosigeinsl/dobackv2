@@ -125,7 +125,7 @@ export class GeofenceDetectorService {
 
             return events;
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('Error detectando eventos de geocerca:', error);
             return [];
         }

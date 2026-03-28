@@ -6,6 +6,17 @@ import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
+import { ProcessingResult } from '../services/upload/types/ProcessingResult';
+
+/** ProcessingResult augmented with runtime post-processing fields */
+interface AugmentedProcessingResult extends ProcessingResult {
+    postProcessing?: {
+        eventsGenerated: number;
+        segmentsGenerated: number;
+        errors: unknown[];
+        duration: number;
+    };
+}
 import {
     UPLOAD_UNIFIED_ERROR_CODES,
     UPLOAD_UNIFIED_MAX_FILES,
@@ -133,7 +144,7 @@ router.post(
         }));
 
         // ✅ MIGRADO A V2: Procesar con el procesador unificado V2 (más robusto)
-        const resultado = await unifiedFileProcessorV2.procesarArchivos(
+        const resultado: AugmentedProcessingResult = await unifiedFileProcessorV2.procesarArchivos(
             archivos,
             organizationId,
             userId
@@ -153,8 +164,9 @@ router.post(
                 try {
                     const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
                     await processSessionsWithAdvancedViolations(resultado.sessionIds);
-                } catch (violErr: any) {
-                    logger.warn('Violaciones motor avanzado omitidas:', violErr?.message);
+                } catch (violErr: unknown) {
+                    const violMsg = violErr instanceof Error ? violErr.message : String(violErr);
+                    logger.warn('Violaciones motor avanzado omitidas:', violMsg);
                 }
 
                 // Añadir resultados del post-procesamiento a la respuesta
@@ -210,13 +222,14 @@ router.post(
                     segmentsGenerated: postProcessResult.segmentsGenerated,
                     duration: postProcessResult.duration
                 });
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const message = error instanceof Error ? error.message : String(error);
                 logger.error('❌ Error en post-procesamiento:', error);
                 // No fallar la respuesta completa, solo advertir
                 if (!Array.isArray((resultado as any).warnings)) {
                     (resultado as any).warnings = [];
                 }
-                (resultado as any).warnings.push(`Post-procesamiento parcial: ${error.message}`);
+                (resultado as any).warnings.push(`Post-procesamiento parcial: ${message}`);
             }
         }
 
@@ -292,7 +305,7 @@ router.post(
  */
 router.get('/unified/quality/:sessionId', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         const { sessionId } = req.params;
         if (!orgId) return res.status(403).json({ success: false, error: 'Organización no resuelta' });
 
@@ -318,8 +331,9 @@ router.get('/unified/quality/:sessionId', async (req: Request, res: Response) =>
             data: calidad
         });
 
-    } catch (error: any) {
-        logger.error('Error obteniendo métricas de calidad', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error obteniendo métricas de calidad', { error: message });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor'

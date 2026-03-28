@@ -19,7 +19,7 @@ router.use(requireOrg);
 router.get('/calculate', unifiedCacheMiddleware, async (req: Request, res: Response) => {
     try {
         const { startDate, endDate, vehicleIds } = req.query;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -73,7 +73,7 @@ router.get('/calculate', unifiedCacheMiddleware, async (req: Request, res: Respo
         });
 
     } catch (error) {
-        logger.error('Error calculando KPIs reales', { error, orgId: (req as any).orgId });
+        logger.error('Error calculando KPIs reales', { error, orgId: req.orgId });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor al calcular KPIs'
@@ -88,7 +88,7 @@ router.get('/calculate', unifiedCacheMiddleware, async (req: Request, res: Respo
 router.get('/calculate/summary', unifiedCacheMiddleware, async (req: Request, res: Response) => {
     try {
         const { vehicleIds } = req.query;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -158,7 +158,7 @@ router.get('/calculate/summary', unifiedCacheMiddleware, async (req: Request, re
         });
 
     } catch (error) {
-        logger.error('Error calculando resumen de KPIs', { error, orgId: (req as any).orgId });
+        logger.error('Error calculando resumen de KPIs', { error, orgId: req.orgId });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor al calcular resumen de KPIs'
