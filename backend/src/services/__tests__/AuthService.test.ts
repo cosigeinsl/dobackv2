@@ -201,7 +201,7 @@ describe('AuthService', () => {
             // Arrange
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
             (bcrypt.compare as jest.Mock).mockResolvedValue(true);
-            (bcrypt.hash as any).mockResolvedValue('newHashedPassword');
+            (bcrypt.hash as jest.Mock).mockResolvedValue('newHashedPassword');
             (prisma.user.update as jest.Mock).mockResolvedValue({
                 ...mockUser,
                 password: 'newHashedPassword'

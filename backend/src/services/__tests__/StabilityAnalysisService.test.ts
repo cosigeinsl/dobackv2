@@ -104,7 +104,7 @@ describe('StabilityAnalysisService', () => {
 
         it('should handle empty measurements array', async () => {
             // Arrange
-            const measurements: any[] = [];
+            const measurements: unknown[] = [];
 
             mockStabilityProcessor.processData.mockResolvedValue({
                 ltr: 0,

@@ -23,7 +23,7 @@ app.locals.pool = pool;
 
 // ✅ FIX: Configurar trust proxy para Apache2 reverse proxy
 // Esto permite que express-rate-limit funcione correctamente con X-Forwarded-For
-app.set('trust proxy', true);
+app.set('trust proxy', 1);
 
 // 🆕 CONFIGURAR PASSPORT ANTES DE IMPORTAR RUTAS
 configurePassport();
