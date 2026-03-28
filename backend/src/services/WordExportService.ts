@@ -5,7 +5,7 @@
  * Basado en el GENERADOR INFORMES (app.py)
  */
 
-import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
+import { Document, FileChild, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { logger } from '../utils/logger';
@@ -23,6 +23,16 @@ export interface WordReportConfig {
     dateRange?: { from: Date; to: Date };
 }
 
+export interface OperationalMetrics {
+    totalDistanceKm: number;
+    totalDurationSeconds: number;
+    avgSpeed: number;
+    maxSpeed: number;
+    rotativoTimeSeconds: number;
+    rotativoPercentage: number;
+    segments?: Array<Record<string, unknown>>;
+}
+
 export interface WordReportData {
     summary: {
         totalSamples: number;
@@ -30,6 +40,7 @@ export interface WordReportData {
         avgStability: number;
         totalEvents: number;
         criticalEvents: number;
+        operationalMetrics?: OperationalMetrics;
     };
     criticalPoints?: Array<{
         timestamp: Date;
@@ -231,7 +242,7 @@ export class WordExportService {
                                     ...narrativesElements
                                 ]
                                 : [])
-                        ] as any[])
+                        ] as FileChild[])
                     }
                 ]
             });
@@ -357,8 +368,8 @@ export class WordExportService {
         ];
 
         // ✅ NUEVO: Añadir métricas operativas si están disponibles
-        if ((summary as any).operationalMetrics) {
-            const opMetrics = (summary as any).operationalMetrics;
+        if (summary.operationalMetrics) {
+            const opMetrics = summary.operationalMetrics;
             paragraphs.push(
                 new Paragraph({
                     text: 'Métricas Operativas',
@@ -408,12 +419,13 @@ export class WordExportService {
                 );
 
                 for (const segment of opMetrics.segments) {
+                    const seg = segment as { nombre: string; duracionSegundos: number; percentage: number };
                     paragraphs.push(
                         new Paragraph({
                             children: [
-                                new TextRun({ text: `${segment.nombre}: `, bold: true }),
-                                new TextRun({ text: this.formatDuration(segment.duracionSegundos) }),
-                                new TextRun({ text: ` (${segment.percentage.toFixed(1)}%)` })
+                                new TextRun({ text: `${seg.nombre}: `, bold: true }),
+                                new TextRun({ text: this.formatDuration(seg.duracionSegundos) }),
+                                new TextRun({ text: ` (${seg.percentage.toFixed(1)}%)` })
                             ]
                         })
                     );

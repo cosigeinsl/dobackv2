@@ -30,7 +30,7 @@ router.get('/kpis', async (req: Request, res: Response) => {
         }
 
         const rawPeriod = req.query.period;
-        const period = ALLOWED_PERIODS.includes(Number(rawPeriod) as any)
+        const period = ALLOWED_PERIODS.includes(Number(rawPeriod) as 30 | 90 | 365)
             ? (Number(rawPeriod) as 30 | 90 | 365)
             : DEFAULT_PERIOD;
 

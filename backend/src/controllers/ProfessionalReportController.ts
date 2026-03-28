@@ -217,7 +217,8 @@ export class ProfessionalReportController {
             };
 
             // Obtener datos para preview sin generar PDF
-            const reportData = await (professionalReportService as any).gatherReportData(config);
+            // TODO: gatherReportData is private — expose a public previewReport method in ProfessionalReportService
+            const reportData = await (professionalReportService as unknown as { gatherReportData: (c: typeof config) => Promise<unknown> }).gatherReportData(config);
 
             res.json({
                 success: true,

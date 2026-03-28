@@ -679,17 +679,14 @@ export async function generateTimelineFromSessions(
         if (gf.geometry_postgis_json) {
             try {
                 const geoJson = gf.geometry_postgis_json;
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geoJson is JsonValue from Prisma, GeoJSON shape at runtime
-                if ((geoJson as any).type === 'Polygon' && (geoJson as any).coordinates) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON coordinates from Prisma JsonValue
-                    polygonCoordinates = (geoJson as any).coordinates.map((ring: number[][]) =>
+                const geoObj = geoJson as Record<string, unknown>;
+                if (geoObj['type'] === 'Polygon' && geoObj['coordinates']) {
+                    polygonCoordinates = (geoObj['coordinates'] as number[][][]).map((ring) =>
                         ring.map(([lon, lat]) => [lat, lon] as [number, number])
                     );
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON MultiPolygon from Prisma JsonValue
-                } else if ((geoJson as any).type === 'MultiPolygon' && (geoJson as any).coordinates) {
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- GeoJSON coordinates from Prisma JsonValue
-                    polygonCoordinates = (geoJson as any).coordinates.flatMap((poly: number[][][]) =>
-                        poly.map((ring: number[][]) =>
+                } else if (geoObj['type'] === 'MultiPolygon' && geoObj['coordinates']) {
+                    polygonCoordinates = (geoObj['coordinates'] as number[][][][]).flatMap((poly) =>
+                        poly.map((ring) =>
                             ring.map(([lon, lat]) => [lat, lon] as [number, number])
                         )
                     );
@@ -1138,8 +1135,7 @@ export async function generateTimelineFromSessions(
         // Buscar punto en timeline para añadir stability
         if (anchorIdx !== undefined && anchorIdx < timelinePoints.length) {
             const point = timelinePoints[anchorIdx];
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stability_events.details is JsonValue from Prisma, shape varies by event type
-            const details = e.details as any;
+            const details = e.details as Record<string, unknown>;
             timelinePoints[anchorIdx] = {
                 ...point,
                 stability: {
@@ -1159,7 +1155,7 @@ export async function generateTimelineFromSessions(
             timestamp: e.timestamp.toISOString(),
             tipo: e.type,
             severidad: e.severity,
-            si: (e.details as any)?.si,
+            si: (e.details as Record<string, unknown>)?.['si'] as number | undefined,
             lat: e.lat || 0,
             lon: e.lon || 0,
             anchorIdx,

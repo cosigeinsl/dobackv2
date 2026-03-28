@@ -1,4 +1,4 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { PrismaClient, Prisma, ReportStatus } from '@prisma/client';
 import { Router } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -197,7 +197,7 @@ router.get('/', async (req, res) => {
         };
 
         if (status) {
-            where.status = status as Prisma.EnumReportStatusFilter;
+            where.status = status as ReportStatus;
         }
 
         const reports = await prisma.report.findMany({
@@ -435,7 +435,7 @@ router.get('/stats', async (req, res) => {
                         }
                         acc[stat.status] += stat._count.id || 0;
                         return acc;
-                    }, {} as any)
+                    }, {} as Record<string, number>)
                 }
             }
         });

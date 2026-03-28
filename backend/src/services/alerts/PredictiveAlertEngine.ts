@@ -14,8 +14,8 @@ export interface PredictiveAlert {
   prediction: string;
   evidence: {
     patterns: string[];
-    historicalComparison: any;
-    statistics: any;
+    historicalComparison: Record<string, unknown>;
+    statistics: Record<string, unknown>;
   };
   recommendedAction: string;
   estimatedCost: {
@@ -237,7 +237,7 @@ export class PredictiveAlertEngine {
   /**
    * Calcula tendencias clave del vehículo
    */
-  private async calculateTrends(vehicleId: string, sessions: any[]): Promise<VehicleTrends> {
+  private async calculateTrends(vehicleId: string, sessions: Awaited<ReturnType<typeof this.getHistoricalSessions>>): Promise<VehicleTrends> {
     try {
       // Calcular tendencia SI (regresión lineal simple)
       const siValues = sessions
@@ -249,7 +249,7 @@ export class PredictiveAlertEngine {
       // Calcular ratio de eventos graves
       const totalEvents = sessions.reduce((sum, s) => sum + (s.stability_events?.length || 0), 0);
       const graveEvents = sessions.reduce(
-        (sum, s) => sum + (s.stability_events?.filter(e => e.severity === 'GRAVE').length || 0),
+        (sum, s) => sum + (s.stability_events?.filter((e: { severity: string }) => e.severity === 'GRAVE').length || 0),
         0
       );
       const eventsRatio = totalEvents > 0 ? graveEvents / totalEvents : 0;

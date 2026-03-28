@@ -2,15 +2,23 @@ import { NextFunction, Request, Response } from 'express';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 
+interface HttpError extends Error {
+    statusCode?: number;
+    status?: number;
+    code?: string;
+    details?: unknown;
+}
+
 export const errorHandler = (err: Error, req: Request, res: Response, _next: NextFunction) => {
     if (res.headersSent) return;
-    const statusCode = (err as any).statusCode || (err as any).status || 500;
-    const code = (err as any).code || err.name || 'INTERNAL_ERROR';
+    const httpErr = err as HttpError;
+    const statusCode = httpErr.statusCode || httpErr.status || 500;
+    const code = httpErr.code || err.name || 'INTERNAL_ERROR';
     const errorMessage = process.env.NODE_ENV === 'production' && statusCode >= 500
         ? 'Error interno del servidor'
         : err.message;
     const requestId = req.requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
-    const context = { requestId, path: req.path, method: req.method, details: (err as any).details };
+    const context = { requestId, path: req.path, method: req.method, details: httpErr.details };
     if (statusCode >= 500) {
         logger.error('Error no manejado', { error: err.message, stack: err.stack, path: req.path, method: req.method, requestId });
     } else {

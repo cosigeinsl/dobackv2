@@ -8,7 +8,7 @@ import { TokenPayload } from '../types/auth';
 import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
 import { getPythonExecutable } from '../utils/pythonExecutable';
-import { parseCANFile, parseGPSFile, parseRotativoFile, parseStabilityFile, synchronizeTimestamps } from '../utils/sessionParsers';
+import { parseCANFile, parseGPSFile, parseRotativoFile, parseStabilityFile, synchronizeTimestamps, ParsedSession } from '../utils/sessionParsers';
 import { EventDetectorWithGPS } from './EventDetectorWithGPS';
 
 
@@ -297,7 +297,7 @@ export class BulkProcessingService {
                         // Validar que todos los campos requeridos estén presentes
                         const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                         const hasAllFields = requiredFields.every(field =>
-                            (data as any)[field] !== undefined && (data as any)[field] !== null
+                            (data as Record<string, unknown>)[field] !== undefined && (data as Record<string, unknown>)[field] !== null
                         );
 
                         if (!hasAllFields) {
@@ -592,9 +592,9 @@ export class BulkProcessingService {
                     archivosPorTipo.CAN = archivosPorTipo.CAN.filter(f => f.endsWith('_TRADUCIDO.csv'));
 
                     // 1. Parsear todos los archivos y extraer metadatos (tipo, inicio, fin, etc)
-                    type ArchivoSesion = { tipo: string, file: string, start: Date, end: Date, rawStart: any, rawEnd: any, desfase?: number };
+                    type ArchivoSesion = { tipo: string, file: string, start: Date, end: Date, rawStart: unknown, rawEnd: unknown, desfase?: number };
                     const fragmentos: ArchivoSesion[] = [];
-                    const descartes: any = { ESTABILIDAD: [], CAN: [], GPS: [], ROTATIVO: [] };
+                    const descartes: Record<string, unknown[]> = { ESTABILIDAD: [], CAN: [], GPS: [], ROTATIVO: [] };
 
                     // ESTABILIDAD
                     for (const file of archivosPorTipo.ESTABILIDAD) {
@@ -625,7 +625,7 @@ export class BulkProcessingService {
                         try {
                             const buffer = fs.readFileSync(file);
                             const result = parseCANFile(buffer, descartes);
-                            const data = result.sessions.flatMap(s => s.data);
+                            const data = result.sessions.flatMap((s: ParsedSession<{ timestamp: string | Date }>) => s.data);
                             if (data.length > 0) {
                                 const startDate = new Date(data[0].timestamp);
                                 const endDate = new Date(data[data.length - 1].timestamp);

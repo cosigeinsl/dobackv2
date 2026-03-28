@@ -432,12 +432,10 @@ export class FormacionReportService {
                     timestamp: e.timestamp.toISOString(),
                     tipo: e.type,
                     severidad: e.severity,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
-                    si: (e.details as any)?.si || 0,
+                    si: ((e.details as Record<string, unknown>)?.['si'] as number | undefined) || 0,
                     lat: e.lat || 0,
                     lon: e.lon || 0,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
-                    turnDirection: (e.details as any)?.turnDirection
+                    turnDirection: (e.details as Record<string, unknown>)?.['turnDirection'] as string | undefined
                 })),
                 speedViolations: speedViolations.map(v => ({
                     timestamp: v.timestamp.toISOString(),
@@ -1048,7 +1046,11 @@ export class FormacionReportService {
         const sessionMetrics = data.metrics[0];
         const sessionInfo = data.sessions[0];
 
-        const wordData: WordReportData = {
+        type ExtendedWordReportData = WordReportData & {
+            narratives?: FormacionReportData['narratives'];
+            aiAnalysis?: FormacionReportData['aiAnalysis'];
+        };
+        const wordData: ExtendedWordReportData = {
             summary: {
                 totalSamples: data.stabilityData[0]?.measurements.length || 0,
                 minStability: data.stabilityData[0] && data.stabilityData[0].measurements.length > 0
@@ -1081,8 +1083,7 @@ export class FormacionReportService {
         // Añadir información de métricas al resumen si está disponible
         if (sessionMetrics) {
             // Extender el resumen con métricas operativas
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData.summary doesn't include operationalMetrics in its type
-            (wordData.summary as any).operationalMetrics = {
+            wordData.summary.operationalMetrics = {
                 totalDistanceKm: sessionMetrics.totalDistanceKm,
                 totalDurationSeconds: sessionMetrics.totalDurationSeconds,
                 avgSpeed: sessionMetrics.avgSpeed,
@@ -1224,14 +1225,12 @@ export class FormacionReportService {
 
         // Añadir narrativas si están disponibles
         if (data.narratives && data.narratives.length > 0) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include narratives field
-            (wordData as any).narratives = data.narratives;
+            wordData.narratives = data.narratives;
         }
 
         // ✅ NUEVO: Añadir análisis IA si está disponible
         if (data.aiAnalysis) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include aiAnalysis field
-            (wordData as any).aiAnalysis = data.aiAnalysis;
+            wordData.aiAnalysis = data.aiAnalysis;
         }
 
         const { filePath, size } = await WordExportService.generateWordReport(wordConfig, wordData);

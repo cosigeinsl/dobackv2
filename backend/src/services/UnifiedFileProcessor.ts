@@ -114,8 +114,8 @@ export class UnifiedFileProcessor {
 
                     // 1. Detectar y guardar eventos de estabilidad
                     const eventModule = await import('./eventDetector') as Record<string, unknown>;
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import module may export via .eventDetector namespace
-                    const detectarYGuardar = eventModule.detectarYGuardarEventos || (eventModule.eventDetector as any)?.detectarYGuardarEventos;
+                    const detectarYGuardar = eventModule['detectarYGuardarEventos'] ||
+                        (eventModule['eventDetector'] as Record<string, unknown> | undefined)?.['detectarYGuardarEventos'];
 
                     if (typeof detectarYGuardar === 'function') {
                         for (const sid of resultado.sessionIds) {
@@ -131,8 +131,8 @@ export class UnifiedFileProcessor {
                     // 2. ✅ NUEVO: Calcular y guardar segmentos de claves operacionales (Mandamiento M2.5)
                     try {
                         const keyModule = await import('./keyCalculator') as Record<string, unknown>;
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- dynamic import module may export via .keyCalculator namespace
-                        const calcularSegmentos = keyModule.calcularYGuardarSegmentos || (keyModule.keyCalculator as any)?.calcularYGuardarSegmentos;
+                        const calcularSegmentos = keyModule['calcularYGuardarSegmentos'] ||
+                            (keyModule['keyCalculator'] as Record<string, unknown> | undefined)?.['calcularYGuardarSegmentos'];
 
                         if (typeof calcularSegmentos === 'function') {
                             for (const sid of resultado.sessionIds) {
