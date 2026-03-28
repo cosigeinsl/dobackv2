@@ -42,13 +42,13 @@ describe('UploadPostProcessor', () => {
             const mockSessionId = 'test-session-id';
             const mockOrganizationId = 'test-org-id';
             
-            (prisma.session.findUnique as any).mockResolvedValue({
+            (prisma.session.findUnique as jest.Mock).mockResolvedValue({
                 id: mockSessionId,
                 organizationId: mockOrganizationId,
             });
             
-            (prisma.gpsMeasurement.count as any).mockResolvedValue(100);
-            (prisma.stabilityMeasurement.count as any).mockResolvedValue(200);
+            (prisma.gpsMeasurement.count as jest.Mock).mockResolvedValue(100);
+            (prisma.stabilityMeasurement.count as jest.Mock).mockResolvedValue(200);
             
             const mockDetector = {
                 detectarYGuardarEventos: jest.fn().mockResolvedValue({
@@ -57,7 +57,7 @@ describe('UploadPostProcessor', () => {
                 }),
             };
             
-            (EventDetectorWithGPS as any).mockImplementation(() => mockDetector);
+            (EventDetectorWithGPS as jest.Mock).mockImplementation(() => mockDetector);
             
             // Mock generateOperationalSegments
             jest.mock('../../OperationalKeyCalculator', () => ({
@@ -77,7 +77,7 @@ describe('UploadPostProcessor', () => {
         it('should handle errors gracefully', async () => {
             const mockSessionId = 'error-session-id';
             
-            (prisma.session.findUnique as any).mockRejectedValue(
+            (prisma.session.findUnique as jest.Mock).mockRejectedValue(
                 new Error('Database error')
             );
             

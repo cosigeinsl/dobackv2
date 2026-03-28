@@ -58,7 +58,7 @@ describe('EvidencePersistence', () => {
             expect(saved?.type).toBe('TEMPORAL_CORRELATION');
             expect(saved?.confidence).toBe(0.85);
             expect(saved?.method).toBe('OFFSET_MEDIAN');
-            expect((saved?.metadata as any).offsetMs).toBe(5000);
+            expect((saved?.metadata as Record<string, unknown>).offsetMs).toBe(5000);
         });
 
         it('debería persistir metadata completo de offset', async () => {
@@ -88,9 +88,9 @@ describe('EvidencePersistence', () => {
                 where: { id: evidence.id }
             });
 
-            expect((saved?.metadata as any).offsetMs).toBe(3000);
-            expect((saved?.metadata as any).offsetSevero).toBe(true);
-            expect((saved?.metadata as any).deltasCount).toBe(30);
+            expect((saved?.metadata as Record<string, unknown>).offsetMs).toBe(3000);
+            expect((saved?.metadata as Record<string, unknown>).offsetSevero).toBe(true);
+            expect((saved?.metadata as Record<string, unknown>).deltasCount).toBe(30);
         });
     });
 

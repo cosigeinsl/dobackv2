@@ -4,7 +4,7 @@ import { StabilityProcessor } from '../StabilityProcessor';
 
 describe('StabilityProcessor', () => {
     let processor: StabilityProcessor;
-    let mockLogger: any;
+    let mockLogger: ReturnType<typeof createMockLogger>;
 
     beforeEach(() => {
         mockLogger = createMockLogger();

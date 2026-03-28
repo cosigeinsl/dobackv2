@@ -59,7 +59,7 @@ async function checkStabilityEventsSI() {
             timestamp: Date;
             type: string | null;
             severity: string | null;
-            details: any;
+            details: Record<string, unknown>;
             si_direct: string | null;
             si_valores: string | null;
             raw_si: number | null;
@@ -90,7 +90,7 @@ async function checkStabilityEventsSI() {
         let moderateCount = 0;
         let lightCount = 0;
         let skippedCount = 0;
-        const criticalEvents: Array<{ id: string; rawSi: number | null; normalizedSi: number; details: any }> = [];
+        const criticalEvents: Array<{ id: string; rawSi: number | null; normalizedSi: number; details: Record<string, unknown> }> = [];
         const moderateEvents: Array<{ id: string; rawSi: number | null; normalizedSi: number }> = [];
         const lightEvents: Array<{ id: string; rawSi: number | null; normalizedSi: number }> = [];
         const skippedEvents: Array<{ id: string; rawSi: number | null; reason: string }> = [];
@@ -208,7 +208,7 @@ async function checkStabilityEventsSI() {
             });
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error verificando eventos:', error);
         throw error;
     } finally {

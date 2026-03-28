@@ -20,18 +20,18 @@ describe('StabilityAnalysisService', () => {
             calculateDRS: jest.fn(),
             calculateRSC: jest.fn(),
             calculateLoadTransfer: jest.fn()
-        } as any;
+        } as unknown as jest.Mocked<StabilityProcessor>;
 
         mockEventService = {
             createEvent: jest.fn(),
             handleEvent: jest.fn(),
             handleEvents: jest.fn()
-        } as any;
+        } as unknown as jest.Mocked<EventService>;
 
         mockNotificationService = {
             sendCriticalAlert: jest.fn(),
             sendWarningAlert: jest.fn()
-        } as any;
+        } as unknown as jest.Mocked<NotificationService>;
 
         prisma = new PrismaClient();
 

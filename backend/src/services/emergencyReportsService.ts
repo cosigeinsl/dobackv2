@@ -304,7 +304,7 @@ class EmergencyReportsService extends EventEmitter {
                 start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
                 end: new Date()
             },
-            data: responseData,
+            data: responseData as unknown as Record<string, unknown>,
             metadata: {
                 generatedAt: new Date(),
                 generatedBy: 'Sistema Automático',

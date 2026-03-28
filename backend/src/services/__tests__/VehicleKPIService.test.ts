@@ -1,7 +1,7 @@
 import { calculateVehicleKPI } from '../calculateVehicleKPI';
 
 jest.mock('@prisma/client');
-const prisma = new PrismaClient() as any;
+const prisma = new PrismaClient() as unknown as jest.Mocked<PrismaClient>;
 
 // Mock turf
 jest.mock('@turf/boolean-point-in-polygon', () => () => true);
@@ -31,7 +31,7 @@ describe('calculateVehicleKPI', () => {
         prisma.event.findMany.mockResolvedValue([]);
         // Mock persistencia
         prisma.vehicleKPI.findFirst.mockResolvedValue(null);
-        prisma.vehicleKPI.create.mockResolvedValue({} as any);
+        prisma.vehicleKPI.create.mockResolvedValue({} as Awaited<ReturnType<typeof prisma.vehicleKPI.create>>);
 
         await calculateVehicleKPI('veh1', new Date('2024-01-01T00:00:00Z'), 'org1');
         expect(prisma.vehicleKPI.create).toHaveBeenCalledWith(
@@ -54,7 +54,7 @@ describe('calculateVehicleKPI', () => {
         prisma.eventVehicle.findMany.mockResolvedValue([]);
         prisma.event.findMany.mockResolvedValue([]);
         prisma.vehicleKPI.findFirst.mockResolvedValue(null);
-        prisma.vehicleKPI.create.mockResolvedValue({} as any);
+        prisma.vehicleKPI.create.mockResolvedValue({} as Awaited<ReturnType<typeof prisma.vehicleKPI.create>>);
 
         await calculateVehicleKPI('veh1', new Date('2024-01-01T00:00:00Z'), 'org1');
         expect(prisma.vehicleKPI.create).toHaveBeenCalledWith(
@@ -79,7 +79,7 @@ describe('calculateVehicleKPI', () => {
         prisma.eventVehicle.findMany.mockResolvedValue([]);
         prisma.event.findMany.mockResolvedValue([]);
         prisma.vehicleKPI.findFirst.mockResolvedValue(null);
-        prisma.vehicleKPI.create.mockResolvedValue({} as any);
+        prisma.vehicleKPI.create.mockResolvedValue({} as Awaited<ReturnType<typeof prisma.vehicleKPI.create>>);
 
         await calculateVehicleKPI('veh1', new Date('2024-01-01T00:00:00Z'), 'org1');
         expect(prisma.vehicleKPI.create).toHaveBeenCalledWith(
@@ -105,7 +105,7 @@ describe('calculateVehicleKPI', () => {
             { id: 'e2', status: 'ACTIVE', type: 'STABILITY', data: { severity: 'MODERATE' } }
         ]);
         prisma.vehicleKPI.findFirst.mockResolvedValue(null);
-        prisma.vehicleKPI.create.mockResolvedValue({} as any);
+        prisma.vehicleKPI.create.mockResolvedValue({} as Awaited<ReturnType<typeof prisma.vehicleKPI.create>>);
 
         await calculateVehicleKPI('veh1', new Date('2024-01-01T00:00:00Z'), 'org1');
         expect(prisma.vehicleKPI.create).toHaveBeenCalledWith(

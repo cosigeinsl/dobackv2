@@ -27,7 +27,7 @@ interface FlowStepResult {
     step: string;
     status: 'OK' | 'ERROR' | 'WARNING';
     details: string;
-    data?: any;
+    data?: Record<string, unknown>;
     discrepancies: string[];
 }
 
@@ -187,12 +187,13 @@ class CompleteFlowAuditor {
                 result.steps[result.steps.length - 1].discrepancies.push(`Más del 10% de GPS inválidos (${gpsInvalid}/${gpsPoints.length})`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -331,12 +332,13 @@ class CompleteFlowAuditor {
                 });
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -482,12 +484,13 @@ class CompleteFlowAuditor {
                 result.steps[result.steps.length - 1].discrepancies.push(`${discrepanciasSeverity} eventos con severity que no coincide con SI`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -640,12 +643,13 @@ class CompleteFlowAuditor {
                 discrepancies: []
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -769,12 +773,13 @@ class CompleteFlowAuditor {
                 discrepancies: []
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }

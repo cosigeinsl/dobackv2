@@ -1,4 +1,4 @@
-import { EventStatus } from '@prisma/client';
+import { EventStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { CreateEventDTO } from '../types/event';
 import { logger } from '../utils/logger';
@@ -31,7 +31,7 @@ export class EventService {
             logger.info('🔍 Filtros recibidos:', filters);
 
             // Construir where clause para la consulta SQL
-            const where: { type?: string; timestamp?: { gte?: Date; lte?: Date } } = {};
+            const where: Prisma.stability_eventsWhereInput = {};
 
             // Filtrar por tipo si se proporciona
             if (filters.type) where.type = filters.type;
@@ -100,7 +100,7 @@ export class EventService {
                 lon: ev.lon || 0,
                 type: ev.type || 'unknown',
                 timestamp: ev.timestamp || new Date(),
-                severity: ev.details?.severity || 'unknown',
+                severity: (ev.details as Record<string, unknown> | null)?.severity as string || 'unknown',
                 vehicleIdentifier: ev.Session?.vehicleId || 'unknown'
             }));
 

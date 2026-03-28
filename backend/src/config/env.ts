@@ -185,11 +185,11 @@ const envSchema = z.object({
     ENABLE_DEBUG_MODE: z
         .string()
         .transform((val) => val === 'true')
-        .default('true'),
+        .default('false'),
     ENABLE_QUERY_LOGGING: z
         .string()
         .transform((val) => val === 'true')
-        .default('true'),
+        .default('false'),
 
     // Training module (login por identifier sin RFID, solo dev/staging)
     TRAINING_DEV_LOGIN: z
@@ -281,6 +281,12 @@ if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_REFRESH_SECRET
 if (env.NODE_ENV === 'production' && env.TRAINING_JWT_SECRET && WEAK_JWT_SECRETS.has(env.TRAINING_JWT_SECRET.trim().toLowerCase())) {
     logger.error(
         'Producción: TRAINING_JWT_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
+if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.SESSION_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: SESSION_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
     );
     process.exit(1);
 }

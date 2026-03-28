@@ -123,8 +123,9 @@ async function analizarBaseDatos() {
         // Intentar conectar explícitamente
         await prisma.$connect();
         logger.info('✅ Conexión exitosa\n');
-    } catch (error: any) {
-        logger.error('❌ Error de conexión:', error?.message || error);
+    } catch (error: unknown) {
+        const err = error as Record<string, unknown>;
+        logger.error('❌ Error de conexión:', err?.message || error);
         // Continuar de todas formas, Prisma puede conectarse automáticamente
         logger.info('⚠️ Continuando de todas formas...\n');
     }
@@ -217,7 +218,7 @@ async function analizarBaseDatos() {
     `;
 
     logger.info(`🔑 Segmentos operacionales:`);
-    segmentos.forEach((seg: any) => {
+    segmentos.forEach((seg: Record<string, unknown>) => {
         const clave = seg.clave;
         const ocurrencias = parseInt(seg.ocurrencias);
         const segundos = parseFloat(seg.total_segundos);
@@ -349,7 +350,7 @@ async function verificarCalculos(sessionIds: string[]) {
     `;
 
     logger.info('\n   Ocurrencias:');
-    segmentos.forEach((seg: any) => {
+    segmentos.forEach((seg: Record<string, unknown>) => {
         const clave = seg.clave;
         const ocurrencias = parseInt(seg.ocurrencias);
         const reporteOcurrencias = REPORTE_VALORES.claves[`clave${clave}` as keyof typeof REPORTE_VALORES.claves]?.ocurrencias || 0;

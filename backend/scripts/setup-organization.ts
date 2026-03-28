@@ -1,5 +1,6 @@
 #!/usr/bin/env ts-node
 
+import bcrypt from 'bcrypt';
 import { PrismaClient } from '@prisma/client';
 import { logger } from '../src/utils/logger';
 
@@ -38,11 +39,12 @@ async function setupOrganization() {
 
         if (!adminUser) {
             // Crear usuario admin
+            const hashedPassword = await bcrypt.hash('admin123', 10);
             adminUser = await prisma.user.create({
                 data: {
                     email: 'admin@cmadrid.com',
                     name: 'Administrador CMadrid',
-                    password: 'admin123', // Password temporal
+                    password: hashedPassword,
                     role: 'ADMIN',
                     organizationId: 'CMadrid'
                 }

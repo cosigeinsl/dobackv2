@@ -253,8 +253,9 @@ async function main() {
             logger.info(`   ✅ Reducción <10% - suave (puede ser insuficiente)`);
         }
 
-    } catch (error: any) {
-        logger.error(`❌ Error: ${error.message}`);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`❌ Error: ${message}`);
         throw error;
     } finally {
         await prisma.$disconnect();

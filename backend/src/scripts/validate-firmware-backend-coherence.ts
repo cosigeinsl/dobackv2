@@ -119,11 +119,11 @@ async function validateCoherence() {
         // ===== VALIDACIÓN EJES =====
         if (details.ax !== undefined && details.az !== undefined && details.roll !== undefined) {
             const axesValidation = validateAxesCoherence({
-                ax: details.ax || 0,
-                ay: details.ay || 0,
-                az: details.az || 0,
-                roll: details.roll || 0,
-                pitch: details.pitch || 0
+                ax: Number(details.ax) || 0,
+                ay: Number(details.ay) || 0,
+                az: Number(details.az) || 0,
+                roll: Number(details.roll) || 0,
+                pitch: Number(details.pitch) || 0
             });
             
             if (!axesValidation.isValid) {
@@ -141,7 +141,7 @@ async function validateCoherence() {
         // ===== VALIDACIÓN UNIDADES =====
         // Detectar umbrales mal aplicados (comparando con g cuando debería ser m/s²)
         if (details.az !== undefined) {
-            const azAbs = Math.abs(details.az);
+            const azAbs = Math.abs(Number(details.az));
             
             // Si az está entre 1.5 y 3.0, podría ser confusión g vs m/s²
             if (azAbs > 1.5 && azAbs < 3.0) {

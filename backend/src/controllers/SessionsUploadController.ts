@@ -393,8 +393,8 @@ export class SessionsUploadController {
                             const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                             const hasAllFields = requiredFields.every(
                                 (field) =>
-                                    (data as Record<string, unknown>)[field] !== undefined &&
-                                    (data as Record<string, unknown>)[field] !== null
+                                    (data as unknown as Record<string, unknown>)[field] !== undefined &&
+                                    (data as unknown as Record<string, unknown>)[field] !== null
                             );
 
                             if (!hasAllFields) {

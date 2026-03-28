@@ -233,7 +233,7 @@ export class TelemetryController {
                     // Validar que todos los campos requeridos estén presentes
                     const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                     const hasAllFields = requiredFields.every(
-                        (field) => (m as Record<string, unknown>)[field] !== undefined && (m as Record<string, unknown>)[field] !== null
+                        (field) => (m as unknown as Record<string, unknown>)[field] !== undefined && (m as unknown as Record<string, unknown>)[field] !== null
                     );
 
                     if (!hasAllFields) {

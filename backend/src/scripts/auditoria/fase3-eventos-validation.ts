@@ -41,8 +41,8 @@ interface ValidationReport {
         sessionId?: string;
         eventId?: string;
         timestamp?: string;
-        valorAnterior?: any;
-        valorNuevo?: any;
+        valorAnterior?: unknown;
+        valorNuevo?: unknown;
     }>;
     warnings: Array<{
         fase: string;
@@ -436,7 +436,7 @@ async function auditFase3Eventos(
                 report.summary.valid++;
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error(`❌ Error validando sesión ${session.id}:`, error);
             report.errors.push({
                 fase: 'FASE 3 - Eventos',

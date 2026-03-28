@@ -102,7 +102,7 @@ export class PredictiveAlertEngine {
             prediction: `Posible ${pattern.name.toLowerCase()} detectado`,
             evidence: {
               patterns: pattern.signals,
-              historicalComparison: trends,
+              historicalComparison: trends as unknown as Record<string, unknown>,
               statistics: {
                 siTrend: trends.siTrend.toFixed(2),
                 eventsRatio: trends.eventsRatio.toFixed(2),
@@ -259,7 +259,7 @@ export class PredictiveAlertEngine {
 
       // Velocidad promedio
       const avgSpeed = sessions.length > 0
-        ? sessions.reduce((sum, s) => sum + (s.avgSpeed || 0), 0) / sessions.length
+        ? sessions.reduce((sum, s) => sum + ((s as unknown as Record<string, number>).avgSpeed || 0), 0) / sessions.length
         : 0;
 
       // Días desde último mantenimiento

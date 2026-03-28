@@ -289,7 +289,7 @@ class CriticalDataAnalyzer {
 
             for (const event of events) {
                 const severity = (event.severity || '').toString().toUpperCase();
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown>;
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
 
                 if (!severity || severity === 'NULL' || severity === '') {
@@ -335,7 +335,7 @@ class CriticalDataAnalyzer {
             logger.info(`   Eventos con SI inválido: ${eventsWithInvalidSI}`);
             logger.info(`   Eventos con mismatch: ${eventsWithMismatch}`);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error analizando eventos:', error);
         }
     }
@@ -420,7 +420,7 @@ class CriticalDataAnalyzer {
             logger.info(`   Duraciones inválidas: ${invalidDurations}`);
             logger.info(`   Segmentos solapados: ${overlappingSegments}`);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error analizando segmentos:', error);
         }
     }
@@ -491,7 +491,7 @@ class CriticalDataAnalyzer {
     /**
      * Normaliza SI
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;

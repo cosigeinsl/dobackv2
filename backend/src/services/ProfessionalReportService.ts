@@ -135,7 +135,7 @@ export class ProfessionalReportService {
         }
 
         // Obtener eventos con filtros
-        const events = await getStabilityEvents(sessionId, filters);
+        const events = await getStabilityEvents(sessionId, filters) as unknown as StabilityEventForReport[];
 
         // Calcular métricas
         const metrics = await this.calculateMetrics(session, events);
