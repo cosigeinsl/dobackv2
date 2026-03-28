@@ -3,7 +3,16 @@ import { Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
 import { EventSeverity, EventType, UserRole } from '../types/enums';
 
-export const mockRequest = (data: any = {}): Partial<Request> => ({
+interface MockRequestData {
+    body?: Record<string, unknown>;
+    query?: Record<string, unknown>;
+    params?: Record<string, unknown>;
+    headers?: Record<string, unknown>;
+    user?: unknown;
+    [key: string]: unknown;
+}
+
+export const mockRequest = (data: MockRequestData = {}): Partial<Request> => ({
     body: data.body || {},
     query: data.query || {},
     params: data.params || {},
