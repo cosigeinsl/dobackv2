@@ -18,7 +18,8 @@ import {
     parseStabilityFile,
     parseGPSFile,
     parseRotativoFile,
-    validateSessionConsistency
+    validateSessionConsistency,
+    type ParsedFileResult
 } from '../../utils/sessionParsers';
 import { createLogger } from '../../utils/logger';
 
@@ -52,14 +53,14 @@ async function testFile(
         }
 
         const buffer = fs.readFileSync(filePath);
-        const descartes: any = {
+        const descartes: Record<string, unknown[]> = {
             ESTABILIDAD: [],
             GPS: [],
             ROTATIVO: [],
             CAN: []
         };
 
-        let result: any;
+        let result: ParsedFileResult<unknown>;
         switch (tipo) {
             case 'ESTABILIDAD':
                 result = parseStabilityFile(buffer, descartes);

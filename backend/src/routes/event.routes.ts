@@ -28,13 +28,12 @@ router.get('/cluster', eventController.getEventClusters.bind(eventController));
 // Obtener evento específico
 router.get('/:id', boundController.getEvent);
 
-// Obtener eventos por organización (ADMIN override: org desde params)
+// Obtener eventos por organización (ADMIN override via requireOrg query param)
+// Use: GET /organization/:organizationId → GET /?organizationId=... (handled by requireOrg)
 router.get('/organization/:organizationId', (req, res) => {
+    // Let requireOrg handle org override via query param — just forward the param
     if (req.user?.role === 'ADMIN' && req.params.organizationId) {
         req.orgId = req.params.organizationId;
-        if (req.user) {
-            req.user.organizationId = req.params.organizationId;
-        }
     }
     boundController.getEvents(req, res);
 });

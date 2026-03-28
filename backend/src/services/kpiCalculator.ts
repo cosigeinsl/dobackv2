@@ -566,7 +566,7 @@ export async function calcularKPIsCompletos(filters: {
         logger.info('Calculando KPIs completos (sin cache)', filters);
 
         // Construir filtro de sesiones
-        const sessionFilter: { organizationId: string; vehicleId?: { in: string[] }; startTime?: { gte?: string; lte?: string } } = {
+        const sessionFilter: { organizationId: string; vehicleId?: { in: string[] }; startTime?: { gte?: Date | string; lte?: Date | string } } = {
             organizationId: filters.organizationId
         };
 

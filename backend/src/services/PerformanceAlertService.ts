@@ -82,14 +82,14 @@ export class PerformanceAlertService {
         for (const rule of rules) {
             const currentValue = aggregation[rule.metric];
 
-            if (currentValue > rule.threshold) {
+            if (Number(currentValue) > rule.threshold) {
                 await this.createAlert({
                     type: rule.type,
                     severity: rule.severity,
                     message: rule.message,
                     metric: rule.metric,
                     threshold: rule.threshold,
-                    currentValue,
+                    currentValue: Number(currentValue),
                     organizationId: aggregation.organizationId
                 });
             }

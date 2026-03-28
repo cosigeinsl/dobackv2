@@ -587,8 +587,8 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
 - Sesiones totales: ${stats.totalSessions}
 - Eventos totales: ${stats.totalEvents}
 - Eventos críticos: ${stats.criticalEvents}
-- Tasa de eventos críticos: ${(stats.criticalEventRate * 100).toFixed(1)}%
-- Promedio eventos por sesión: ${stats.avgEventsPerSession.toFixed(2)}
+- Tasa de eventos críticos: ${(Number(stats.criticalEventRate) * 100).toFixed(1)}%
+- Promedio eventos por sesión: ${Number(stats.avgEventsPerSession).toFixed(2)}
 - Mediciones críticas: ${stats.criticalMeasurements}
 - Total mediciones: ${stats.totalMeasurements}
 
@@ -623,7 +623,7 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
 **Estadísticas GPS**:
 - Mediciones GPS: ${stats.totalGpsMeasurements}
 - Violaciones de velocidad: ${stats.speedViolations}
-- Velocidad promedio: ${stats.avgSpeed.toFixed(1)} km/h
+- Velocidad promedio: ${Number(stats.avgSpeed).toFixed(1)} km/h
 
 **Estadísticas CAN**:
 - Mediciones CAN: ${stats.totalCanMeasurements}

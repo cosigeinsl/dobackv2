@@ -184,7 +184,7 @@ export async function createLens(config: {
             name: config.name,
             version: config.version || '1.0',
             description: config.description,
-            config: config.config as Prisma.InputJsonValue,
+            config: config.config as unknown as Prisma.InputJsonValue,
             organizationId: config.organizationId,
             isDefault: config.isDefault || false,
             isActive: true
@@ -221,7 +221,7 @@ export async function updateLens(lensId: string, updates: {
     const updated = await prisma.lens.update({
         where: { id: lensId },
         data: {
-            ...(updates.config && { config: updates.config as Prisma.InputJsonValue }),
+            ...(updates.config && { config: updates.config as unknown as Prisma.InputJsonValue }),
             ...(updates.description !== undefined && { description: updates.description }),
             ...(updates.isActive !== undefined && { isActive: updates.isActive }),
             ...(updates.isDefault !== undefined && { isDefault: updates.isDefault })

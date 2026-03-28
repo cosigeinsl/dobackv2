@@ -1,6 +1,7 @@
 
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
+import { EventType } from '@prisma/client';
 import { CacheService } from './CacheService';
 
 // Instancia de cache para performance
@@ -156,7 +157,7 @@ export class PerformanceService {
                 const where: {
                     organizationId: string;
                     EventVehicle?: { some: { vehicleId: string } };
-                    type?: string;
+                    type?: EventType;
                     data?: { path: string[]; equals: string };
                     timestamp?: { gte?: Date; lte?: Date };
                 } = { organizationId };
