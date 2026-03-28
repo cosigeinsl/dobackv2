@@ -48,6 +48,7 @@ export class StabilityProcessorService {
             const latest = measurements[measurements.length - 1];
             // Ejemplo: solo métricas básicas
             return {
+                timestamp: latest.timestamp,
                 roll: latest.roll,
                 pitch: latest.pitch,
                 yaw: latest.yaw,

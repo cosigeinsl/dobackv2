@@ -2,6 +2,8 @@
 import haversine from 'haversine-distance';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { redisPubSub } from './RedisPubSubService';
+import { CC_REDIS_CHANNELS } from '../types/commandCenter';
 
 
 
@@ -706,6 +708,41 @@ export async function processAndSaveStabilityEvents(
 
     if (Array.isArray(events) && events.length > 0) {
         await saveStabilityEvents(events);
+
+        // Publish stability update to Command Center via Redis PubSub
+        setImmediate(async () => {
+            try {
+                const session = await prisma.session.findUnique({
+                    where: { id: sessionId },
+                    select: { vehicleId: true, organizationId: true }
+                });
+                if (session?.organizationId) {
+                    const severityCounts = { GRAVE: 0, MODERADA: 0, LEVE: 0 };
+                    for (const evt of events) {
+                        const sev = evt.level as keyof typeof severityCounts;
+                        if (sev in severityCounts) {
+                            severityCounts[sev]++;
+                        }
+                    }
+                    await redisPubSub.publish(
+                        CC_REDIS_CHANNELS.stability(session.organizationId),
+                        {
+                            sessionId,
+                            vehicleId: session.vehicleId,
+                            organizationId: session.organizationId,
+                            eventCount: events.length,
+                            severityCounts,
+                            timestamp: new Date().toISOString()
+                        }
+                    );
+                }
+            } catch (err) {
+                logger.error('[StabilityEvents] Error publicando al Command Center', {
+                    sessionId,
+                    error: err instanceof Error ? err.message : String(err)
+                });
+            }
+        });
     }
 
     logger.info('Procesamiento completado (función de compatibilidad)', {
@@ -744,7 +781,7 @@ export async function getStabilityEvents(sessionId: string, filters?: Record<str
 
             // Parse del JSON details
             if (event.details && typeof event.details === 'object') {
-                details = event.details;
+                details = event.details as Record<string, unknown>;
             } else if (typeof event.details === 'string') {
                 try {
                     details = JSON.parse(event.details);
@@ -759,11 +796,11 @@ export async function getStabilityEvents(sessionId: string, filters?: Record<str
                 timestamp: event.timestamp,
                 lat: event.lat,
                 lon: event.lon,
-                level: details.level || 'unknown',
-                perc: details.perc || 0,
-                tipos: details.tipos || [],
-                valores: details.valores || { si: 0, roll: 0, ay: 0, yaw: 0 },
-                can: details.can || { engineRPM: 0, vehicleSpeed: 0, rotativo: false }
+                level: (details.level as string) || 'unknown',
+                perc: (details.perc as number) || 0,
+                tipos: (details.tipos as string[]) || [],
+                valores: (details.valores as { si: number; roll: number; ay: number; yaw: number }) || { si: 0, roll: 0, ay: 0, yaw: 0 },
+                can: (details.can as { engineRPM: number; vehicleSpeed: number; rotativo: boolean }) || { engineRPM: 0, vehicleSpeed: 0, rotativo: false }
             };
         });
 
@@ -797,8 +834,8 @@ export async function getStabilityEvents(sessionId: string, filters?: Record<str
                 }
 
                 // Filtro por tipos de evento
-                if (filters.selectedTypes && filters.selectedTypes.length > 0) {
-                    if (!filters.selectedTypes.some((type: string) => event.tipos?.includes(type))) {
+                if (filters.selectedTypes && (filters.selectedTypes as string[]).length > 0) {
+                    if (!(filters.selectedTypes as string[]).some((type: string) => event.tipos?.includes(type))) {
                         return false;
                     }
                 }
