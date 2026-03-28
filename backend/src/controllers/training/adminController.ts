@@ -463,12 +463,21 @@ export async function getRoutes(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const routes = await prisma.trainingRoute.findMany({
-            where: { organizationId: orgId, active: true },
-            orderBy: { order: 'asc' },
-            include: { vehicle: { select: { id: true, identifier: true, name: true } } },
-        });
-        res.json({ routes });
+        const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
+        const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
+        const skip = (page - 1) * limit;
+        const where = { organizationId: orgId, active: true };
+        const [routes, total] = await Promise.all([
+            prisma.trainingRoute.findMany({
+                where,
+                orderBy: { order: 'asc' },
+                include: { vehicle: { select: { id: true, identifier: true, name: true } } },
+                skip,
+                take: limit,
+            }),
+            prisma.trainingRoute.count({ where }),
+        ]);
+        res.json({ routes, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } });
     } catch (err: unknown) {
         logger.error('Training getRoutes admin error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener rutas' });
@@ -609,21 +618,30 @@ export async function getUsers(req: Request, res: Response) {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
         const includeInactive = req.query.includeInactive === 'true';
-        const users = await prisma.trainingUser.findMany({
-            where: { organizationId: orgId, ...(includeInactive ? {} : { active: true }) },
-            orderBy: { identifier: 'asc' },
-            select: {
-                id: true,
-                identifier: true,
-                displayName: true,
-                role: true,
-                active: true,
-                defaultVehicleId: true,
-                defaultVehicle: { select: { id: true, identifier: true, name: true } },
-                createdAt: true,
-            },
-        });
-        res.json({ users });
+        const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
+        const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
+        const skip = (page - 1) * limit;
+        const where = { organizationId: orgId, ...(includeInactive ? {} : { active: true }) };
+        const [users, total] = await Promise.all([
+            prisma.trainingUser.findMany({
+                where,
+                orderBy: { identifier: 'asc' },
+                select: {
+                    id: true,
+                    identifier: true,
+                    displayName: true,
+                    role: true,
+                    active: true,
+                    defaultVehicleId: true,
+                    defaultVehicle: { select: { id: true, identifier: true, name: true } },
+                    createdAt: true,
+                },
+                skip,
+                take: limit,
+            }),
+            prisma.trainingUser.count({ where }),
+        ]);
+        res.json({ users, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } });
     } catch (err: unknown) {
         logger.error('Training getUsers admin error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener usuarios' });
@@ -724,21 +742,34 @@ export async function getRfid(req: Request, res: Response) {
     try {
         const orgId = req.trainingOrgId;
         if (!orgId) return res.status(401).json({ error: 'No autenticado' });
-        const cards = await prisma.trainingRfidCard.findMany({
-            where: {
-                active: true,
-                TrainingUser: {
-                    organizationId: orgId,
+        const page = Math.max(1, parseInt(String(req.query.page || '1'), 10));
+        const limit = Math.min(100, Math.max(10, parseInt(String(req.query.limit || '50'), 10)));
+        const skip = (page - 1) * limit;
+        const where = { active: true, TrainingUser: { organizationId: orgId } };
+        const [cards, total] = await Promise.all([
+            prisma.trainingRfidCard.findMany({
+                where,
+                select: {
+                    id: true,
+                    uid: true,
+                    trainingUserId: true,
+                    active: true,
+                    assignedAt: true,
+                    TrainingUser: {
+                        select: { id: true, identifier: true, displayName: true, organizationId: true },
+                    },
                 },
-            },
-            include: {
-                TrainingUser: {
-                    select: { id: true, identifier: true, displayName: true, organizationId: true },
-                },
-            },
-            orderBy: { uid: 'asc' },
-        });
-        res.json({ cards });
+                orderBy: { uid: 'asc' },
+                skip,
+                take: limit,
+            }),
+            prisma.trainingRfidCard.count({ where }),
+        ]);
+        const masked = cards.map(({ uid, ...rest }) => ({
+            ...rest,
+            maskedUid: uid.length > 4 ? `****${uid.slice(-4)}` : '****',
+        }));
+        res.json({ cards: masked, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) } });
     } catch (err: unknown) {
         logger.error('Training getRfid error', { error: (err as Error)?.message });
         res.status(500).json({ error: 'Error al obtener RFID' });
@@ -877,8 +908,9 @@ export async function assignSession(req: Request, res: Response) {
         });
         if (!student) return res.status(404).json({ error: 'Alumno no encontrado' });
 
-        // Importar hasMetrics antes de la transacción
+        // hasMetrics es read-only — ejecutar ANTES de la tx para no mezclar prisma global con tx Serializable
         const { hasMetrics } = await import('../../services/TrainingService');
+        const metricsExist = await hasMetrics(id);
 
         await prisma.$transaction(async (tx) => {
             const session = await tx.session.findFirst({
@@ -902,7 +934,6 @@ export async function assignSession(req: Request, res: Response) {
                 throw Object.assign(new Error('Sesión ya asignada'), { statusCode: 409 });
             }
 
-            const metricsExist = await hasMetrics(id);
             const newStatus = metricsExist ? 'FINISHED' : 'UNASSIGNED';
 
             await tx.session.update({

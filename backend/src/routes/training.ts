@@ -1,7 +1,7 @@
 import multer from 'multer';
 import { Router } from 'express';
 import { config } from '../config/env';
-import { trainingAuthLimiter, kioskRepairLimiter } from '../middleware/rateLimit';
+import { trainingAuthLimiter, kioskRepairLimiter, trainingUploadLimiter } from '../middleware/rateLimit';
 import { trainingAuth, requireTrainingRole } from '../middleware/trainingAuth';
 import * as authController from '../controllers/training/authController';
 import * as uploadController from '../controllers/training/uploadController';
@@ -81,6 +81,7 @@ const upload = multer({
 });
 router.post(
     '/admin/upload',
+    trainingUploadLimiter,
     trainingAuth,
     requireTrainingRole('ADMIN_TRAINING'),
     upload.fields([

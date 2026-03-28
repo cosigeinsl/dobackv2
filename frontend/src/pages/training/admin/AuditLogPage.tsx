@@ -51,6 +51,9 @@ export const AuditLogPage: React.FC = () => {
                 const data = await res.json();
                 setItems((data.items || []) as AuditItem[]);
                 setTotal(data.total ?? 0);
+            } else {
+                setItems([]);
+                setFetchError(true);
             }
         } catch {
             setItems([]);
