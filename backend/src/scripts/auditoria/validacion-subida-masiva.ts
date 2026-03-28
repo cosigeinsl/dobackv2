@@ -435,7 +435,7 @@ class SubidaMasivaValidator {
 
         try {
             // Obtener sesiones
-            const whereClause: any = { organizationId };
+            const whereClause: Record<string, unknown> = { organizationId };
             if (vehicleId) {
                 whereClause.vehicleId = vehicleId;
             }
@@ -584,7 +584,7 @@ class SubidaMasivaValidator {
                 } else if (severity === 'MODERADA' || severity === 'M') {
                     eventosPorSeveridad.moderadas++;
                 } else {
-                    const details = event.details as any;
+                    const details = event.details as Record<string, unknown>;
                     const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                     if (si !== null) {
                         const normalizedSi = this.normalizeSI(si);
@@ -671,7 +671,7 @@ class SubidaMasivaValidator {
     /**
      * Normaliza SI
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;
