@@ -1,7 +1,12 @@
 import { Request, Response, Router } from 'express';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireOrg);
 
 // Ruta de reporte del dashboard simple
 router.post('/dashboard', async (req: Request, res: Response) => {
@@ -19,7 +24,7 @@ router.post('/dashboard', async (req: Request, res: Response) => {
         const dashboardData = {
             period: timePreset.toLowerCase(),
             lastUpdate: new Date().toISOString(),
-            organizationId: 'bomberos-madrid',
+            organizationId: req.orgId,
             timeInPark: 156.5,
             timeOutOfPark: 43.2,
             timeInParkWithRotary: 12.8,

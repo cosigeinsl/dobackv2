@@ -5,6 +5,7 @@
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { apiCacheMiddleware, performanceMetricsMiddleware, queryOptimizationMiddleware } from '../middleware/optimizationMiddleware';
 import { geofenceDatabaseService } from '../services/geofenceDatabaseService';
 import { logger } from '../utils/logger';
@@ -13,6 +14,7 @@ const router = Router();
 
 // Aplicar middleware
 router.use(authenticate);
+router.use(requireOrg);
 router.use(queryOptimizationMiddleware);
 router.use(performanceMetricsMiddleware);
 
@@ -22,7 +24,7 @@ router.use(performanceMetricsMiddleware);
  */
 router.post('/', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const geofenceData = {
             ...req.body,
             organizationId
@@ -50,7 +52,7 @@ router.post('/', async (req: Request, res: Response) => {
  */
 router.get('/', apiCacheMiddleware(60000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const {
             enabled,
             type,
@@ -97,7 +99,7 @@ router.get('/', apiCacheMiddleware(60000), async (req: Request, res: Response) =
  */
 router.get('/:id', apiCacheMiddleware(300000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { id } = req.params;
 
         const geofence = await geofenceDatabaseService.getGeofenceById(id, organizationId);
@@ -128,7 +130,7 @@ router.get('/:id', apiCacheMiddleware(300000), async (req: Request, res: Respons
  */
 router.put('/:id', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { id } = req.params;
 
         const geofence = await geofenceDatabaseService.updateGeofence(id, organizationId, req.body);
@@ -153,7 +155,7 @@ router.put('/:id', async (req: Request, res: Response) => {
  */
 router.delete('/:id', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { id } = req.params;
 
         await geofenceDatabaseService.deleteGeofence(id, organizationId);
@@ -177,7 +179,7 @@ router.delete('/:id', async (req: Request, res: Response) => {
  */
 router.get('/:id/events', apiCacheMiddleware(30000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { id } = req.params;
         const {
             vehicleId,
@@ -226,7 +228,7 @@ router.get('/:id/events', apiCacheMiddleware(30000), async (req: Request, res: R
  */
 router.post('/:id/events', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { id } = req.params;
 
         const eventData = {
@@ -257,7 +259,7 @@ router.post('/:id/events', async (req: Request, res: Response) => {
  */
 router.post('/check-vehicle', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { vehicleId, latitude, longitude } = req.body;
 
         if (!vehicleId || latitude === undefined || longitude === undefined) {
@@ -293,7 +295,7 @@ router.post('/check-vehicle', async (req: Request, res: Response) => {
  */
 router.get('/stats/summary', apiCacheMiddleware(60000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
 
         const stats = await geofenceDatabaseService.getGeofenceStats(organizationId);
 
@@ -316,7 +318,7 @@ router.get('/stats/summary', apiCacheMiddleware(60000), async (req: Request, res
  */
 router.get('/events', apiCacheMiddleware(30000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { limit = 50, vehicleId, geofenceId, type } = req.query;
 
         const filters = {
@@ -353,7 +355,7 @@ router.get('/events', apiCacheMiddleware(30000), async (req: Request, res: Respo
  */
 router.get('/events/recent', apiCacheMiddleware(30000), async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const { limit = 50 } = req.query;
 
         const filters = {

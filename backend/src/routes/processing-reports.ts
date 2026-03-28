@@ -7,18 +7,22 @@
 import { Request, Response, Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { ProcessingReportService } from '../services/ProcessingReportService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
+router.use(authenticate);
+router.use(requireOrg);
+
 /**
  * GET /api/processing-reports/latest
  * Obtener el último reporte de procesamiento
  */
-router.get('/latest', authenticate, async (req: Request, res: Response) => {
+router.get('/latest', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
 
         // ✅ Solo filtrar por organizationId (no por userId) para permitir acceso compartido
         const report = await ProcessingReportService.getLastReport(organizationId);
@@ -48,10 +52,10 @@ router.get('/latest', authenticate, async (req: Request, res: Response) => {
  * GET /api/processing-reports
  * Obtener todos los reportes de procesamiento
  */
-router.get('/', authenticate, async (req: Request, res: Response) => {
+router.get('/', async (req: Request, res: Response) => {
     try {
         const userId = req.user!.id;
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const limit = parseInt(req.query.limit as string) || 10;
 
         const reports = await ProcessingReportService.getAllReports(userId, organizationId, limit);
@@ -75,9 +79,9 @@ router.get('/', authenticate, async (req: Request, res: Response) => {
  * Consultar el estado de un reporte en procesamiento
  * ⚠️ DEBE IR ANTES DE /:id para evitar conflictos de rutas
  */
-router.get('/status/:id', authenticate, async (req: Request, res: Response) => {
+router.get('/status/:id', async (req: Request, res: Response) => {
     try {
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const reportId = req.params.id;
 
         // ✅ Solo filtrar por organizationId (no por userId) para permitir acceso compartido
@@ -126,10 +130,10 @@ router.get('/status/:id', authenticate, async (req: Request, res: Response) => {
  * GET /api/processing-reports/:id
  * Obtener un reporte específico por ID
  */
-router.get('/:id', authenticate, async (req: Request, res: Response) => {
+router.get('/:id', async (req: Request, res: Response) => {
     try {
         const userId = req.user!.id;
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const reportId = req.params.id;
 
         const report = await ProcessingReportService.getReportById(reportId, userId, organizationId);
@@ -159,10 +163,10 @@ router.get('/:id', authenticate, async (req: Request, res: Response) => {
  * DELETE /api/processing-reports/:id
  * Eliminar un reporte
  */
-router.delete('/:id', authenticate, async (req: Request, res: Response) => {
+router.delete('/:id', async (req: Request, res: Response) => {
     try {
         const userId = req.user!.id;
-        const organizationId = req.user!.organizationId;
+        const organizationId = req.orgId!;
         const reportId = req.params.id;
 
         await ProcessingReportService.deleteReport(reportId, userId, organizationId);

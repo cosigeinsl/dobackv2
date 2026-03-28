@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { OrganizationProcessorController } from '../controllers/OrganizationProcessorController';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -17,8 +18,9 @@ router.use((req, res, next) => {
     next();
 });
 
-// Aplicar autenticación a todas las rutas
+// Aplicar autenticación y organización a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 // Procesar todas las sesiones de la organización
 router.post('/process-sessions', controller.processOrganizationSessions.bind(controller));
