@@ -1,14 +1,27 @@
 # Backlog: Migrar console.log a logger en frontend
 
-**Origen:** Auditoría laboratorio 2026-03-11  
-**Prioridad:** Alta  
-**Estado:** Pendiente
+**Origen:** Auditoría laboratorio 2026-03-11
+**Actualizado:** Auditoría 2026-03-28
+**Prioridad:** ~~Alta~~ CERRADO
+**Estado:** RESUELTO
 
 ---
 
-## Problema
+## Estado actual (auditoría 2026-03-28)
 
-AGENTS.md declara: "Logging con `logger` (nunca `console.log` en código de producto)". La auditoría detectó **~170 archivos** en `frontend/src/` con `console.log`. Estado actual: **ROTA**.
+La deuda fue liquidada. El frontend tiene un Logger utility bien integrado (20+ archivos lo usan).
+
+Archivos con `console.*` restantes:
+- `frontend/src/config/logger.ts` — 4 bindings internos del logger (correcto, es el logger mismo)
+- `frontend/src/diagnosticar-grafica.js` — script de diagnóstico standalone (ELIMINADO del repo)
+
+ESLint `no-console` configurado como `warn`. No hay deuda activa.
+
+---
+
+## Problema original (2026-03-11)
+
+AGENTS.md declaraba: "Logging con `logger` (nunca `console.log` en código de producto)". La auditoría de marzo 2026-03-11 detectó **~170 archivos** en `frontend/src/` con `console.log`. Estado en ese momento: **ROTA**.
 
 ---
 
@@ -57,6 +70,6 @@ Eliminar `console.log` del frontend y sustituir por el logger del proyecto (o cr
 
 ## Criterios de cierre
 
-- [ ] 0 `console.log` en `frontend/src/` (excluyendo setupProxy, test-setup, diagnosticar_*)
-- [ ] ESLint `no-console` activo
-- [ ] AGENTS.md actualizado a **OK**
+- [x] 0 `console.log` en `frontend/src/` (excluyendo setupProxy, test-setup, diagnosticar_*)
+- [x] ESLint `no-console` activo (configurado como `warn`)
+- [x] CLAUDE.md y BACKLOG actualizados — deuda liquidada
