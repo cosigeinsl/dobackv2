@@ -58,8 +58,15 @@ router.get('/critical-points', async (req, res) => {
         logger.info('Obteniendo puntos críticos', { organizationId, filters });
 
         // Construir condiciones de filtro (stability_events se filtra por Session)
+        const sessionFilter: Prisma.SessionWhereInput = { organizationId };
+        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+            sessionFilter.vehicleId = { in: filters.vehicleIds };
+        }
+        if (filters.parkId) {
+            sessionFilter.parkId = filters.parkId;
+        }
         const whereConditions: Prisma.stability_eventsWhereInput = {
-            Session: { organizationId }
+            Session: sessionFilter
         };
 
         if (filters.startDate && filters.endDate) {
@@ -67,14 +74,6 @@ router.get('/critical-points', async (req, res) => {
                 gte: new Date(filters.startDate),
                 lte: new Date(filters.endDate)
             };
-        }
-
-        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
-        }
-
-        if (filters.parkId) {
-            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
         const events = await prisma.stability_events.findMany({
@@ -210,8 +209,15 @@ router.get('/events', async (req, res) => {
 
         logger.info('Obteniendo eventos de estabilidad', { organizationId, filters });
 
+        const sessionFilter2: Prisma.SessionWhereInput = { organizationId };
+        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+            sessionFilter2.vehicleId = { in: filters.vehicleIds };
+        }
+        if (filters.parkId) {
+            sessionFilter2.parkId = filters.parkId;
+        }
         const whereConditions: Prisma.stability_eventsWhereInput = {
-            Session: { organizationId }
+            Session: sessionFilter2
         };
 
         // Filtro por fechas
@@ -220,14 +226,6 @@ router.get('/events', async (req, res) => {
                 gte: new Date(filters.startDate),
                 lte: new Date(filters.endDate)
             };
-        }
-
-        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
-        }
-
-        if (filters.parkId) {
-            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
         if (filters.severity && filters.severity !== 'all') {

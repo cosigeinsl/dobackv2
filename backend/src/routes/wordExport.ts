@@ -44,7 +44,7 @@ interface WordReportCustomData {
     blackSpots?: BlackSpot[];
     speedViolations?: SpeedViolation[];
     kpis?: KpiItem[];
-    charts?: unknown[];
+    charts?: Array<{ path: string; title: string; description?: string }>;
 }
 
 /**

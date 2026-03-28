@@ -170,7 +170,7 @@ router.post(
                 }
 
                 // Añadir resultados del post-procesamiento a la respuesta
-                (resultado as any).postProcessing = {
+                resultado.postProcessing = {
                     eventsGenerated: postProcessResult.eventsGenerated,
                     segmentsGenerated: postProcessResult.segmentsGenerated,
                     errors: postProcessResult.errors,
@@ -193,7 +193,7 @@ router.post(
                     );
 
                     // Construir sessionDetails con eventos
-                    (resultado as any).sessionDetails = sessions.map((session: any) => {
+                    resultado.sessionDetails = sessions.map((session) => {
                         const eventInfo = eventsBySession.get(session.id);
                         const startTime = new Date(session.startTime);
                         const endTime = session.endTime ? new Date(session.endTime) : startTime;
@@ -201,18 +201,19 @@ router.post(
 
                         return {
                             sessionId: session.id,
-                            sessionNumber: session.sequence,
-                            vehicleIdentifier: session.vehicle?.identifier || 'Desconocido',
+                            sessionNumber: session.sequence ?? 0,
+                            vehicleIdentifier: session.Vehicle?.identifier || 'Desconocido',
                             startTime: startTime.toISOString(),
                             endTime: endTime.toISOString(),
                             durationSeconds,
                             durationFormatted: formatDuration(durationSeconds),
-                            status: 'CREADA',
+                            status: 'CREADA' as const,
                             reason: 'Sesión procesada correctamente',
                             measurements: 0, // Se puede calcular después si es necesario
                             eventsGenerated: eventInfo?.eventsGenerated || 0,
                             segmentsGenerated: eventInfo?.segmentsGenerated || 0,
-                            events: eventInfo?.events || []
+                            events: eventInfo?.events || [],
+                            archivos: { estabilidad: null, gps: null, rotativo: null }
                         };
                     });
                 }
@@ -226,10 +227,10 @@ router.post(
                 const message = error instanceof Error ? error.message : String(error);
                 logger.error('❌ Error en post-procesamiento:', error);
                 // No fallar la respuesta completa, solo advertir
-                if (!Array.isArray((resultado as any).warnings)) {
-                    (resultado as any).warnings = [];
+                if (!Array.isArray(resultado.warnings)) {
+                    resultado.warnings = [];
                 }
-                (resultado as any).warnings.push(`Post-procesamiento parcial: ${message}`);
+                resultado.warnings.push(`Post-procesamiento parcial: ${message}`);
             }
         }
 
@@ -272,15 +273,15 @@ router.post(
             data: {
                 sesionesCreadas: resultado.sesionesCreadas,
                 sesionesOmitidas: resultado.sesionesOmitidas || 0,
-                sesionesRechazadasPorFiltro: (resultado as any).sesionesRechazadasPorFiltro || 0,
+                sesionesRechazadasPorFiltro: resultado.sesionesRechazadasPorFiltro || 0,
                 sessionIds: resultado.sessionIds,
                 filesProcessed: resultado.filesProcessed,
                 estadisticas: resultado.estadisticas,
                 problemas: resultado.problemas,
                 warnings: resultado.warnings || [],
                 processingTimeMs: resultado.processingTimeMs,
-                metrics: (resultado as any).metrics,
-                postProcessing: (resultado as any).postProcessing,
+                metrics: resultado.metrics,
+                postProcessing: resultado.postProcessing,
                 sessionDetails: resultado.sessionDetails
             }
         });

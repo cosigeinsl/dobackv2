@@ -67,13 +67,11 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
             sessionFilters.vehicleId = { in: vehicleIds };
         }
 
-        if (dateFrom) {
-            sessionFilters.startTime = { gte: dateFrom };
-        }
-        if (dateToExclusive) {
-            sessionFilters.startTime = sessionFilters.startTime
-                ? { ...sessionFilters.startTime, lt: dateToExclusive }
-                : { lt: dateToExclusive };
+        if (dateFrom || dateToExclusive) {
+            const startTimeFilter: Prisma.DateTimeFilter = {};
+            if (dateFrom) startTimeFilter.gte = dateFrom;
+            if (dateToExclusive) startTimeFilter.lt = dateToExclusive;
+            sessionFilters.startTime = startTimeFilter;
         }
 
         // Obtener sesiones
@@ -163,7 +161,7 @@ router.get('/estados-summary', authenticate, requireOrg, unifiedCacheMiddleware,
         const clavesRaw = clavesRawResult;
 
         // ✅ P0 CRÍTICO: Función para recortar segmento al rango de fechas
-        const clipSegmentToRange = (segment: { startTime: Date; endTime: Date | null; durationSeconds: number }, rangeStart: Date, rangeEnd: Date): number => {
+        const clipSegmentToRange = (segment: { startTime: Date; endTime: Date | null }, rangeStart: Date, rangeEnd: Date): number => {
             const segStart = segment.startTime > rangeStart ? segment.startTime : rangeStart;
             const segEndRaw = segment.endTime || segment.startTime;
             const segEnd = segEndRaw < rangeEnd ? segEndRaw : rangeEnd;
@@ -403,13 +401,11 @@ router.get('/summary', authenticate, requireOrg, async (req: Request, res: Respo
             sessionFilters.vehicleId = { in: vehicleIds };
         }
 
-        if (dateFrom) {
-            sessionFilters.startTime = { gte: dateFrom };
-        }
-        if (dateToExclusive) {
-            sessionFilters.startTime = sessionFilters.startTime
-                ? { ...sessionFilters.startTime, lt: dateToExclusive }
-                : { lt: dateToExclusive };
+        if (dateFrom || dateToExclusive) {
+            const startTimeFilter: Prisma.DateTimeFilter = {};
+            if (dateFrom) startTimeFilter.gte = dateFrom;
+            if (dateToExclusive) startTimeFilter.lt = dateToExclusive;
+            sessionFilters.startTime = startTimeFilter;
         }
 
         // Obtener sesiones
@@ -531,13 +527,11 @@ router.get('/timeline', authenticate, requireOrg, async (req: Request, res: Resp
             sessionFilters.vehicleId = vehicleId;
         }
 
-        if (dateFrom) {
-            sessionFilters.startTime = { gte: dateFrom };
-        }
-        if (dateToExclusive) {
-            sessionFilters.startTime = sessionFilters.startTime
-                ? { ...sessionFilters.startTime, lt: dateToExclusive }
-                : { lt: dateToExclusive };
+        if (dateFrom || dateToExclusive) {
+            const startTimeFilter: Prisma.DateTimeFilter = {};
+            if (dateFrom) startTimeFilter.gte = dateFrom;
+            if (dateToExclusive) startTimeFilter.lt = dateToExclusive;
+            sessionFilters.startTime = startTimeFilter;
         }
 
         // Obtener sesiones
