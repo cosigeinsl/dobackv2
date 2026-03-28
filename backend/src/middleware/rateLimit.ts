@@ -2,27 +2,6 @@ import express from 'express';
 import rateLimit from 'express-rate-limit';
 import { logger } from '../utils/logger';
 
-// Límite general de peticiones
-export const generalLimiter = rateLimit({
-    windowMs: 15 * 60 * 1000, // 15 minutos
-    max: 100, // Límite de 100 peticiones por ventana
-    message: 'Demasiadas peticiones desde esta IP, por favor intente más tarde',
-    ...({ trustProxy: true } as Record<string, unknown>),
-    keyGenerator: (req) => {
-        // Usar IP del request o una clave por defecto si no está disponible
-        return req.ip || req.socket.remoteAddress || 'unknown';
-    },
-    handler: (req, res) => {
-        logger.warn('Rate limit excedido', {
-            ip: req.ip,
-            path: req.path
-        });
-        res.status(429).json({
-            error: 'Demasiadas peticiones desde esta IP, por favor intente más tarde'
-        });
-    }
-});
-
 // Límite para autenticación (solo en producción; en desarrollo no se limita)
 const authLimiterMiddleware = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos

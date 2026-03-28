@@ -6,13 +6,14 @@ import {
     listReportsHandler,
     retryReportHandler
 } from '../controllers/reportController';
-import { authenticate, extractOrganizationId } from '../middleware/auth';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { ReportService } from '../services/reportService';
 
 const router = Router();
 
-// Middleware de autenticación aplica a todas las rutas de reportes
-router.use(authenticate);
+// Middleware de autenticación y org aplica a todas las rutas de reportes
+router.use(authenticate, requireOrg);
 
 // GET /api/reports        → listado paginado
 router.get('/', listReportsHandler);
@@ -50,10 +51,10 @@ router.get('/kpi7/generate', async (req, res) => {
 });
 
 // POST /api/reports/stability/generate → generar reporte de estabilidad
-router.post('/stability/generate', extractOrganizationId, async (req, res) => {
+router.post('/stability/generate', async (req, res) => {
     try {
         const { sessionIds, vehicleIds, dateRange, includeCharts, includeMaps, format = 'pdf' } = req.body;
-        const organizationId = req.organizationId;
+        const organizationId = req.orgId;
 
         // Generar reporte real usando ReportService
         const report = await ReportService.generateStabilityReport({

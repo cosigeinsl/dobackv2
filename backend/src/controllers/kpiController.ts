@@ -41,47 +41,6 @@ function speedSeverity(speed: number): number {
     return Math.round(s * 1000) / 1000;
 }
 
-export async function getKpiDashboardHandler(req: Request, res: Response) {
-    logger.info('🎯 Ejecutando getKpiDashboardHandler');
-
-    const mockData = {
-        period: req.query.period || 'day',
-        lastUpdate: new Date().toISOString(),
-        organizationId: 'test-org',
-        timeInPark: 156.5,
-        timeOutOfPark: 43.2,
-        timeInParkWithRotary: 12.8,
-        timeInWorkshopWithRotary: 3.2,
-        timeInEnclave5: 8.5,
-        timeInEnclave2: 15.3,
-        timeOutOfParkWithRotary: 28.7,
-        vehiclesInPark: 12,
-        vehiclesOutOfPark: 8,
-        vehiclesWithRotaryOn: 15,
-        vehiclesWithRotaryOff: 5,
-        vehiclesInWorkshop: 2,
-        totalEvents: 47,
-        criticalEvents: 3,
-        severeEvents: 8,
-        lightEvents: 36,
-        timeExcesses: 4,
-        speedExcesses: 12,
-        complianceRate: 94.2,
-        ltrScore: 8.7,
-        ssfScore: 7.9,
-        drsScore: 8.2,
-        totalVehicles: 20,
-        activeVehicles: 18,
-        totalSessions: 25
-    };
-
-    res.json({
-        success: true,
-        data: mockData,
-        message: 'Dashboard ejecutivo cargado exitosamente'
-    });
-}
-
 export async function getHeatmapHandler(req: Request, res: Response) {
     const orgId = req.orgId;
     if (!orgId) {
