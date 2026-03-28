@@ -3,8 +3,11 @@ import { app } from './config/server';
 import { initializeCronJobs } from './cron';
 import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
+import { commandCenterService } from './services/CommandCenterService';
+import { redisPubSub } from './services/RedisPubSubService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
+import { CommandCenterWebSocket } from './websocket/commandCenterWebSocket';
 
 // ✅ Inicializar worker de reportes BullMQ; si Redis conecta antes, se aplica noeviction y se evita el aviso de BullMQ
 try {
@@ -24,18 +27,24 @@ try {
 // Crear servidor HTTP
 const server = createServer(app);
 
-// Inicializar WebSocket
+// Inicializar WebSockets
 const wsService = new WebSocketService(server);
 AlertWebSocket.init(server);
+CommandCenterWebSocket.init(server);
 
 // Iniciar servidor
 const PORT = parseInt(process.env.PORT || '9998');
 const HOST = process.env.HOST || '0.0.0.0';
 server.listen(PORT, HOST, async () => {
-    // ✅ Reducir logs de inicio - solo información esencial
     logger.info(`🚀 Servidor iniciado en ${HOST}:${PORT}`);
-    // Iniciar cron jobs (ingesta automática, verificaciones, etc.)
     initializeCronJobs();
+
+    // Start Command Center (GPS pipeline + Redis subscriptions)
+    commandCenterService.start().catch((err) => {
+        logger.error('Error iniciando Command Center', {
+            error: err instanceof Error ? err.message : String(err)
+        });
+    });
 
     // Avisar si Redis no está corriendo (tras dar tiempo a la conexión inicial)
     setTimeout(() => {
@@ -73,19 +82,30 @@ process.on('unhandledRejection', (error) => {
 });
 
 // Shutdown graceful (SIGTERM/SIGINT): cerrar servidor HTTP y Redis antes de salir
-function gracefulShutdown(signal: string) {
+async function gracefulShutdown(signal: string) {
     logger.info(`Recibida señal ${signal}; cerrando servidor y conexiones...`);
-    server.close(() => {
-        redisService.disconnect()
-            .then(() => {
-                logger.info('Cierre graceful completado');
-                process.exit(0);
-            })
-            .catch((err) => {
-                logger.error('Error cerrando Redis en shutdown', { error: err?.message });
-                process.exit(1);
+
+    // 1. Stop accepting new WS connections
+    CommandCenterWebSocket.shutdown();
+
+    // 2. Stop command center pipeline
+    await commandCenterService.stop();
+
+    // 3. Close HTTP server (stops new requests)
+    server.close(async () => {
+        try {
+            await redisPubSub.shutdown();
+            await redisService.disconnect();
+            logger.info('Cierre graceful completado');
+            process.exit(0);
+        } catch (err) {
+            logger.error('Error en shutdown', {
+                error: err instanceof Error ? err.message : String(err)
             });
+            process.exit(1);
+        }
     });
+
     setTimeout(() => {
         logger.warn('Shutdown forzado tras timeout');
         process.exit(1);

@@ -432,6 +432,15 @@ export const createOrgHeaders = (token: string, organizationId: string) => ({
 
 // Configuración de proveedores de mapas
 const env = safeEnv();
+// Endpoints del Command Center (mapa en tiempo real, flota)
+export const COMMAND_CENTER_ENDPOINTS = {
+    FLEET: `${API_BASE_URL}/api/command-center/fleet`,
+    POSITIONS: `${API_BASE_URL}/api/command-center/positions`,
+    VEHICLE: (id: string) => `${API_BASE_URL}/api/command-center/vehicle/${id}`,
+    STATUS: `${API_BASE_URL}/api/command-center/status`,
+    WS: `${getWsBaseUrl()}/ws/command-center`,
+} as const;
+
 export const MAP_CONFIG = {
     TOMTOM_KEY: (env.VITE_TOMTOM_API_KEY as string) || '',
     RADAR_KEY: (env.VITE_RADAR_API_KEY as string) || '',
