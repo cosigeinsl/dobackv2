@@ -315,8 +315,9 @@ const jwtConfig = {
     refreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN
 };
 
-// Configuración de CORS (CORS_ORIGIN: lista separada por comas, además de orígenes locales)
-const defaultCorsOrigins = [
+// Configuración de CORS (CORS_ORIGIN: lista separada por comas)
+// En producción, solo usar orígenes explícitos de CORS_ORIGIN (no localhost)
+const defaultCorsOrigins = env.NODE_ENV === 'production' ? [] : [
     'http://localhost:5174',
     'http://127.0.0.1:5174',
     'http://localhost:3000',
