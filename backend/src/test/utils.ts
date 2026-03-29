@@ -83,7 +83,18 @@ export const createMockPrisma = () => {
         },
         vehicle: {
             findUnique: jest.fn(),
+            findFirst: jest.fn(),
             findMany: jest.fn(),
+            count: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            delete: jest.fn()
+        },
+        alert: {
+            findUnique: jest.fn(),
+            findFirst: jest.fn(),
+            findMany: jest.fn(),
+            count: jest.fn(),
             create: jest.fn(),
             update: jest.fn(),
             delete: jest.fn()
