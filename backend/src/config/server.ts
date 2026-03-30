@@ -7,6 +7,7 @@ import passport from 'passport';
 import swaggerUi from 'swagger-ui-express';
 import { prisma } from '../lib/prisma';
 import { AppError } from '../middleware/error';
+import { apiLimiter, attackDetector, authLimiter, requestSizeLimiter, securityHeaders } from '../middleware/security';
 import { sendError } from '../utils/apiResponse';
 import { logger } from '../utils/logger';
 import pool from './database';
@@ -22,7 +23,7 @@ app.locals.pool = pool;
 
 // ✅ FIX: Configurar trust proxy para Apache2 reverse proxy
 // Esto permite que express-rate-limit funcione correctamente con X-Forwarded-For
-app.set('trust proxy', true);
+app.set('trust proxy', 1);
 
 // 🆕 CONFIGURAR PASSPORT ANTES DE IMPORTAR RUTAS
 configurePassport();
@@ -207,7 +208,14 @@ app.get('/api/docs', (_req, res) => res.redirect(302, '/api-docs/'));
     app.get('/api/docs', apiDocsNotFound);
 }
 
-// Configuración de CORS (DEBE IR PRIMERO)
+// Middleware de seguridad (Helmet, detección de ataques, rate limiting)
+app.use(securityHeaders);
+app.use(attackDetector);
+app.use('/api/auth', authLimiter);
+app.use('/api', apiLimiter);
+app.use(requestSizeLimiter('50MB'));
+
+// Configuración de CORS
 app.use(cors(config.cors));
 
 // ✅ OPTIMIZACIÓN: Compresión gzip para responses >1KB (60-80% reducción payload)

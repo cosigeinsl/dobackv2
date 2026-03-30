@@ -8,8 +8,7 @@ export class UserController {
     public getUsers = async (req: Request, res: Response) => {
         try {
             const { page, limit, search, role, status } = req.query;
-            const authUser = (req as any).user;
-            const orgId = (req as any).orgId ?? authUser?.organizationId;
+            const orgId = req.orgId;
             const options: {
                 page?: number;
                 limit?: number;
@@ -24,7 +23,8 @@ export class UserController {
                 role: role as string,
                 status: status as string
             };
-            if (authUser?.role === 'MANAGER' && orgId) {
+            // ALWAYS scope to org — ADMIN sees the org set by requireOrg
+            if (orgId) {
                 options.organizationId = orgId;
             }
             const users = await this.userService.getUsers(options);
@@ -42,7 +42,12 @@ export class UserController {
     public getUserById = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const orgId = req.orgId;
             const user = await this.userService.getUserById(id);
+
+            if (orgId && user.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
 
             res.json({
                 success: true,
@@ -56,10 +61,10 @@ export class UserController {
 
     public createUser = async (req: Request, res: Response) => {
         try {
-            const authUser = (req as any).user;
+            const authUser = req.user;
             let userData = { ...req.body };
             if (authUser?.role === 'MANAGER') {
-                const orgId = (req as any).orgId ?? authUser.organizationId;
+                const orgId = req.orgId ?? authUser.organizationId;
                 if (!orgId) {
                     return res.status(403).json({
                         success: false,
@@ -87,8 +92,22 @@ export class UserController {
     public updateUser = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
-            const userData = req.body;
-            const user = await this.userService.updateUser(id, userData);
+            const orgId = req.orgId;
+
+            // Verify target user belongs to caller's org
+            const targetUser = await this.userService.getUserById(id);
+            if (orgId && targetUser.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
+
+            // Allowlist — NEVER allow role, organizationId, password from body
+            const { name, email, status: userStatus } = req.body;
+            const allowedData: { name?: string; email?: string; status?: string } = {};
+            if (name !== undefined) allowedData.name = name;
+            if (email !== undefined) allowedData.email = email;
+            if (userStatus !== undefined) allowedData.status = userStatus;
+
+            const user = await this.userService.updateUser(id, allowedData);
 
             res.json({
                 success: true,
@@ -103,6 +122,13 @@ export class UserController {
     public deleteUser = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const orgId = req.orgId;
+
+            const targetUser = await this.userService.getUserById(id);
+            if (orgId && targetUser.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
+
             await this.userService.deleteUser(id);
 
             res.json({
@@ -118,6 +144,13 @@ export class UserController {
     public activateUser = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const orgId = req.orgId;
+
+            const targetUser = await this.userService.getUserById(id);
+            if (orgId && targetUser.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
+
             await this.userService.activateUser(id);
 
             res.json({
@@ -133,6 +166,13 @@ export class UserController {
     public deactivateUser = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            const orgId = req.orgId;
+
+            const targetUser = await this.userService.getUserById(id);
+            if (orgId && targetUser.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
+
             await this.userService.deactivateUser(id);
 
             res.json({
@@ -149,6 +189,13 @@ export class UserController {
         try {
             const { id } = req.params;
             const { newPassword } = req.body;
+            const orgId = req.orgId;
+
+            const targetUser = await this.userService.getUserById(id);
+            if (orgId && targetUser.organizationId !== orgId) {
+                return res.status(404).json({ success: false, error: 'Usuario no encontrado' });
+            }
+
             await this.userService.resetUserPassword(id, newPassword);
 
             res.json({
@@ -366,7 +413,7 @@ export class UserController {
 
     public updateMyProfile = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }
@@ -388,7 +435,7 @@ export class UserController {
 
     public getMyConfig = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }
@@ -405,7 +452,7 @@ export class UserController {
 
     public updateMyConfig = async (req: Request, res: Response) => {
         try {
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'No autenticado' });
             }

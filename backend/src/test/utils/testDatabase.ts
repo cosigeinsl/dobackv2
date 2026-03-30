@@ -66,74 +66,82 @@ export async function disconnectTestDatabase(): Promise<void> {
     }
 }
 
+// Track created organization IDs per test run for targeted cleanup
+const createdOrgIds: Set<string> = new Set();
+
 /**
- * Limpia BD de pruebas (elimina datos de prueba)
+ * Register an organization ID for cleanup tracking
+ */
+export function trackOrgForCleanup(orgId: string): void {
+    createdOrgIds.add(orgId);
+}
+
+/**
+ * Limpia BD de pruebas (elimina SOLO datos creados por este test run)
  */
 export async function cleanTestDatabase(): Promise<void> {
     const prisma = getTestPrisma();
     try {
-        // Eliminar en orden de dependencias
+        if (createdOrgIds.size === 0) {
+            logger.debug('No hay organizaciones de prueba para limpiar');
+            return;
+        }
+
+        const orgIds = Array.from(createdOrgIds);
+
+        // Eliminar en orden de dependencias (solo de las orgs que creamos)
         await prisma.auditLog.deleteMany({
-            where: {
-                OR: [
-                    { who: { contains: 'TEST' } },
-                    { what: { path: ['sessionId'], string_contains: 'test' } }
-                ]
-            }
-        });
-        
+            where: { organizationId: { in: orgIds } }
+        }).catch(() => {});
+
+        // Delete evidence, events, measurements via sessions of tracked orgs
         await prisma.evidence.deleteMany({
-            where: {
-                Session: {
-                    source: 'TEST'
-                }
-            }
-        });
-        
+            where: { Session: { organizationId: { in: orgIds } } }
+        }).catch(() => {});
+
         await prisma.stability_events.deleteMany({
-            where: {
-                Session: {
-                    source: 'TEST'
-                }
-            }
-        });
-        
+            where: { Session: { organizationId: { in: orgIds } } }
+        }).catch(() => {});
+
         await prisma.gpsMeasurement.deleteMany({
-            where: {
-                Session: {
-                    source: 'TEST'
-                }
-            }
-        });
-        
+            where: { Session: { organizationId: { in: orgIds } } }
+        }).catch(() => {});
+
         await prisma.stabilityMeasurement.deleteMany({
-            where: {
-                Session: {
-                    source: 'TEST'
-                }
-            }
-        });
-        
+            where: { Session: { organizationId: { in: orgIds } } }
+        }).catch(() => {});
+
+        await prisma.dataQualityMetrics.deleteMany({
+            where: { Session: { organizationId: { in: orgIds } } }
+        }).catch(() => {});
+
         await prisma.session.deleteMany({
-            where: { source: 'TEST' }
-        });
-        
+            where: { organizationId: { in: orgIds } }
+        }).catch(() => {});
+
         await prisma.vehicle.deleteMany({
-            where: { identifier: { startsWith: 'TEST-' } }
-        });
-        
+            where: { organizationId: { in: orgIds } }
+        }).catch(() => {});
+
         await prisma.user.deleteMany({
-            where: { email: { contains: '@test.' } }
-        });
-        
-        await prisma.organization.deleteMany({
-            where: { apiKey: { startsWith: 'test-' } }
-        });
-        
+            where: { organizationId: { in: orgIds } }
+        }).catch(() => {});
+
         await prisma.lens.deleteMany({
-            where: { name: { startsWith: 'TEST_' } }
-        });
-        
+            where: { organizationId: { in: orgIds } }
+        }).catch(() => {});
+
+        // Also delete global lenses (no org) created by tests
+        await prisma.lens.deleteMany({
+            where: { name: { startsWith: 'TEST_' }, organizationId: null }
+        }).catch(() => {});
+
+        await prisma.organization.deleteMany({
+            where: { id: { in: orgIds } }
+        }).catch(() => {});
+
+        createdOrgIds.clear();
+
         logger.debug('BD de pruebas limpiada');
     } catch (error) {
         const message = error instanceof Error ? error.message : String(error);
@@ -178,7 +186,9 @@ export async function createTestOrganization(data?: {
             updatedAt: new Date()
         }
     });
-    
+
+    trackOrgForCleanup(org.id);
+
     return { id: org.id, apiKey: org.apiKey };
 }
 
@@ -206,7 +216,8 @@ export async function createTestUser(
             password: hashedPassword,
             name: data?.name || 'Usuario de Prueba PLASMA',
             role: data?.role || 'ADMIN',
-            organizationId
+            organizationId,
+            updatedAt: new Date()
         }
     });
     
@@ -229,17 +240,17 @@ export async function createTestVehicle(
     
     const vehicle = await prisma.vehicle.upsert({
         where: {
-            organizationId_identifier: {
-                organizationId,
-                identifier
-            }
+            identifier
         },
         update: {},
         create: {
             identifier,
             name: data?.name || 'Vehículo de Prueba PLASMA',
-            type: data?.type || 'EMERGENCY',
-            organizationId
+            model: 'Test Model',
+            licensePlate: `TST-${Date.now()}`,
+            type: data?.type || 'TRUCK',
+            organizationId,
+            updatedAt: new Date()
         }
     });
     
@@ -275,7 +286,8 @@ export async function createTestSession(
             sessionNumber: data?.sessionNumber || 1,
             status: 'ACTIVE',
             type: 'ROUTINE',
-            source: 'TEST'
+            source: 'TEST',
+            updatedAt: new Date()
         }
     });
     
@@ -297,10 +309,11 @@ export async function createTestLens(
     const prisma = getTestPrisma();
     const name = data?.name || `TEST_LENS_${Date.now()}`;
     
+    const version = data?.version || `1.0.${Date.now()}`;
     const lens = await prisma.lens.create({
         data: {
             name,
-            version: data?.version || '1.0',
+            version,
             description: 'Lente de prueba para tests automatizados',
             config: data?.config || {
                 thresholds: {

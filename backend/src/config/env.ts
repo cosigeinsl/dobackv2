@@ -136,6 +136,13 @@ const envSchema = z.object({
         .transform((val) => val === 'true')
         .default('false'),
 
+    // FleetMind (RAG copilot)
+    ENABLE_FLEETMIND: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    OPENAI_API_KEY: z.string().optional(),
+
     // Development Security
     /** En prod activo por defecto salvo ENABLE_CSRF=false. En dev/test desactivado salvo ENABLE_CSRF=true. */
     ENABLE_CSRF: z
@@ -185,11 +192,11 @@ const envSchema = z.object({
     ENABLE_DEBUG_MODE: z
         .string()
         .transform((val) => val === 'true')
-        .default('true'),
+        .default('false'),
     ENABLE_QUERY_LOGGING: z
         .string()
         .transform((val) => val === 'true')
-        .default('true'),
+        .default('false'),
 
     // Training module (login por identifier sin RFID, solo dev/staging)
     TRAINING_DEV_LOGIN: z
@@ -229,7 +236,15 @@ const envSchema = z.object({
     PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK: z
         .string()
         .transform((val) => val === 'true')
-        .default('false')
+        .default('false'),
+
+    // Command Center
+    ENABLE_REALTIME_GPS: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    GPS_UPDATE_INTERVAL_MS: z.string().transform(Number).default('10000'),
+    CC_API_RATE_LIMIT: z.string().transform(Number).default('1000')
 });
 
 const parseEnv = () => {
@@ -270,6 +285,18 @@ if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_REFRESH_SECRET
     );
     process.exit(1);
 }
+if (env.NODE_ENV === 'production' && env.TRAINING_JWT_SECRET && WEAK_JWT_SECRETS.has(env.TRAINING_JWT_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: TRAINING_JWT_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
+if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.SESSION_SECRET.trim().toLowerCase())) {
+    logger.error(
+        'Producción: SESSION_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'
+    );
+    process.exit(1);
+}
 
 // Exportar env para uso en otros módulos
 export { env };
@@ -295,8 +322,9 @@ const jwtConfig = {
     refreshExpiresIn: env.JWT_REFRESH_EXPIRES_IN
 };
 
-// Configuración de CORS (CORS_ORIGIN: lista separada por comas, además de orígenes locales)
-const defaultCorsOrigins = [
+// Configuración de CORS (CORS_ORIGIN: lista separada por comas)
+// En producción, solo usar orígenes explícitos de CORS_ORIGIN (no localhost)
+const defaultCorsOrigins = env.NODE_ENV === 'production' ? [] : [
     'http://localhost:5174',
     'http://127.0.0.1:5174',
     'http://localhost:3000',
@@ -319,7 +347,8 @@ const corsConfig = {
         'Cache-Control',
         'Pragma',
         'X-Organization-Id',
-        'X-CSRF-Token'
+        'X-CSRF-Token',
+        'X-API-Key'
     ],
     credentials: true,
     exposedHeaders: ['Content-Length', 'X-Request-Id']
@@ -472,7 +501,8 @@ const errorReportingConfig = {
 // Configuración de feature flags
 const featureFlagsConfig = {
     featureX: env.ENABLE_FEATURE_X,
-    featureY: env.ENABLE_FEATURE_Y
+    featureY: env.ENABLE_FEATURE_Y,
+    fleetMind: env.ENABLE_FLEETMIND
 };
 
 // Configuración de seguridad de desarrollo
@@ -583,7 +613,21 @@ export const config = {
     pipeline: {
         allowSystemOrgFallback:
             env.NODE_ENV !== 'production' && env.PIPELINE_ALLOW_SYSTEM_ORG_FALLBACK
+    },
+    commandCenter: {
+        enableRealtimeGps: env.ENABLE_REALTIME_GPS,
+        gpsUpdateIntervalMs: env.GPS_UPDATE_INTERVAL_MS,
+        apiRateLimit: env.CC_API_RATE_LIMIT
+    },
+    fleetMind: {
+        enabled: env.ENABLE_FLEETMIND,
+        openaiApiKey: env.OPENAI_API_KEY
     }
 } as const;
+
+/** Guard for FleetMind routes and services. */
+export function isFleetMindEnabled(): boolean {
+    return env.ENABLE_FLEETMIND;
+}
 
 export default config;

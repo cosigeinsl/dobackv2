@@ -1,3 +1,4 @@
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma'; // ✅ SINGLETON DE PRISMA
 import { logger } from '../utils/logger';
 
@@ -74,7 +75,7 @@ export class DashboardService {
                 activeVehicles: vehicleStats.find((v) => v.status === 'ACTIVE')?._count || 0,
                 totalAlerts: eventStats.reduce((acc, curr) => acc + curr._count, 0),
                 activeAlerts: eventStats.find((e) => e.type === 'SYSTEM')?._count || 0,
-                recentEvents: recentEvents.map((event: any) => ({
+                recentEvents: recentEvents.map((event: Prisma.EventGetPayload<{ include: { EventVehicle: { include: { Vehicle: true } } } }>) => ({
                     id: event.id,
                     type: event.type,
                     description:

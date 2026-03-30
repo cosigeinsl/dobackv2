@@ -163,8 +163,8 @@ export class KPIsPrecomputedService {
         if (sessionIds.length > 0) {
             try {
                 quality = await kpiQualityService.computeQuality({ sessionIds });
-            } catch (e: any) {
-                logger.warn('⚠️ Error calculando quality desde precomputados', { error: e?.message });
+            } catch (e: unknown) {
+                logger.warn('⚠️ Error calculando quality desde precomputados', { error: e instanceof Error ? e.message : String(e) });
                 quality = {
                     indice_promedio: 0,
                     calificacion: 'N/A',

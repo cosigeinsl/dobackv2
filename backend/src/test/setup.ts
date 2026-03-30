@@ -14,8 +14,8 @@ export default async function globalSetup() {
     try {
         await setupTestDatabase();
         logger.info('✅ Test database setup complete');
-    } catch (error: any) {
-        logger.error('❌ Error setting up test database:', error.message);
+    } catch (error: unknown) {
+        logger.error('❌ Error setting up test database:', error instanceof Error ? error.message : String(error));
         throw error;
     }
 }

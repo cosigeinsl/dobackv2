@@ -44,9 +44,9 @@ describe('DataValidationService', () => {
             const data = {
                 id: '1',
                 timestamp: new Date(),
-                roll: undefined as any,
-                pitch: undefined as any,
-                yaw: undefined as any,
+                roll: undefined as unknown as number,
+                pitch: undefined as unknown as number,
+                yaw: undefined as unknown as number,
                 lateralAcc: 0.2,
                 verticalAcc: 0.4,
                 longitudinalAcc: 0.6,

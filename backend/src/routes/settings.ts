@@ -32,7 +32,7 @@ export interface UserPreferencesPayload {
  */
 router.get('/preferences', async (req: Request, res: Response) => {
     try {
-        const userId = (req as any).user?.id;
+        const userId = req.user?.id;
         if (!userId) {
             return res.status(401).json({ success: false, error: 'No autorizado' });
         }
@@ -58,8 +58,9 @@ router.get('/preferences', async (req: Request, res: Response) => {
         };
 
         res.json({ success: true, data: preferences });
-    } catch (error: any) {
-        logger.error('[Settings] Error GET /preferences', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('[Settings] Error GET /preferences', { error: message });
         res.status(500).json({ success: false, error: 'Error al cargar preferencias' });
     }
 });
@@ -70,7 +71,7 @@ router.get('/preferences', async (req: Request, res: Response) => {
  */
 router.put('/preferences', async (req: Request, res: Response) => {
     try {
-        const userId = (req as any).user?.id;
+        const userId = req.user?.id;
         if (!userId) {
             return res.status(401).json({ success: false, error: 'No autorizado' });
         }
@@ -111,8 +112,9 @@ router.put('/preferences', async (req: Request, res: Response) => {
         });
 
         res.json({ success: true, message: 'Preferencias guardadas' });
-    } catch (error: any) {
-        logger.error('[Settings] Error PUT /preferences', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('[Settings] Error PUT /preferences', { error: message });
         res.status(500).json({ success: false, error: 'Error al guardar preferencias' });
     }
 });

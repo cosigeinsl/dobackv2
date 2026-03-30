@@ -12,9 +12,9 @@ services:
     ports:
       - "5432:5432"
     environment:
-      POSTGRES_USER: dobacksoft
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: dobacksoft
+      POSTGRES_USER: ${POSTGRES_USER:-dobacksoft}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-dobacksoft_local}
+      POSTGRES_DB: ${POSTGRES_DB:-dobacksoft}
     volumes:
       - dobacksoft_pg_local:/var/lib/postgresql/data
     healthcheck:

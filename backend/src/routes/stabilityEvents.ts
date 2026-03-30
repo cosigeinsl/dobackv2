@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
@@ -92,17 +92,18 @@ async function transformEvents(
     events: StabilityEventWithSession[],
     includeGps: boolean
 ) {
-    const processed: Array<Record<string, any>> = [];
+    const processed: Array<Record<string, unknown>> = [];
 
     for (const event of events) {
         if (!event) continue;
-        const details = (event.details as any) || {};
-        const valores = details.valores || {};
+        const details = (event.details as Record<string, unknown>) || {};
+        interface StabilityValores { si?: number; SI?: number; ax?: number; ay?: number; az?: number; ltr?: number; ssf?: number; drs?: number; [k: string]: unknown }
+        const valores = (details.valores as StabilityValores) || {} as StabilityValores;
 
         const rawSi: RawSi =
             valores.si ??
-            details.si ??
-            details.SI ??
+            (details.si as RawSi) ??
+            (details.SI as RawSi) ??
             null;
 
         let si = normalizeSiValue(rawSi);
@@ -160,8 +161,19 @@ async function transformEvents(
     return processed;
 }
 
-function detallesCan(details: any): any {
-    return details.can || details.telemetria || null;
+interface CanDetails {
+    vehicleSpeed?: number;
+    speedLimit?: number;
+    rotativo?: boolean;
+    roadType?: string;
+    [key: string]: unknown;
+}
+
+function detallesCan(details: Record<string, unknown>): CanDetails | null {
+    if (!details || typeof details !== 'object' || Array.isArray(details)) return null;
+    const canData = details['can'] ?? details['telemetria'];
+    if (!canData || typeof canData !== 'object' || Array.isArray(canData)) return null;
+    return canData as CanDetails;
 }
 
 function formatLocation(lat?: number | null, lon?: number | null): string {
@@ -177,7 +189,7 @@ function formatLocation(lat?: number | null, lon?: number | null): string {
  */
 router.get('/', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId || (req as any).user?.organizationId;
+        const organizationId = req.orgId || req.user?.organizationId;
         const {
             limit = 'all', // ✅ CORRECCIÓN: Cambiado de '100' a 'all' por defecto
             includeGPS = 'false',
@@ -205,10 +217,18 @@ router.get('/', async (req, res) => {
         }
 
         // Construir filtros para la consulta
-        const whereConditions: any = {
-            Session: {
-                organizationId
-            }
+        const sessionFilter: Prisma.SessionWhereInput = { organizationId };
+
+        // Filtro por vehículos
+        if (vehicleIds) {
+            const vehicleIdsArray = (Array.isArray(vehicleIds)
+                ? vehicleIds
+                : (vehicleIds as string).split(',')) as string[];
+            sessionFilter.vehicleId = { in: vehicleIdsArray };
+        }
+
+        const whereConditions: Prisma.stability_eventsWhereInput = {
+            Session: sessionFilter
         };
 
         // Filtro por fechas
@@ -217,14 +237,6 @@ router.get('/', async (req, res) => {
                 gte: new Date(startDate as string),
                 lte: new Date(endDate as string)
             };
-        }
-
-        // Filtro por vehículos
-        if (vehicleIds) {
-            const vehicleIdsArray = Array.isArray(vehicleIds)
-                ? vehicleIds
-                : (vehicleIds as string).split(',');
-            whereConditions.Session.vehicleId = { in: vehicleIdsArray };
         }
 
         // Obtener eventos reales de la base de datos
@@ -267,10 +279,10 @@ router.get('/', async (req, res) => {
         // ✅ Filtro por severidad mínima (solo importantes por defecto si se solicita)
         const minSev = String(minSeverity || 'all').toLowerCase();
         if (minSev === 'grave') {
-            processedEvents = processedEvents.filter((e) => (e.severity || '').toUpperCase() === 'GRAVE');
+            processedEvents = processedEvents.filter((e) => String(e.severity || '').toUpperCase() === 'GRAVE');
         } else if (minSev === 'moderada') {
             processedEvents = processedEvents.filter((e) => {
-                const s = (e.severity || '').toUpperCase();
+                const s = String(e.severity || '').toUpperCase();
                 return s === 'GRAVE' || s === 'MODERADA';
             });
         }
@@ -305,7 +317,7 @@ router.get('/', async (req, res) => {
  */
 router.get('/events', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
         const { limit = '100', includeGPS = 'false', minSeverity = 'all' } = req.query;
 
         if (!organizationId) {
@@ -359,10 +371,10 @@ router.get('/events', async (req, res) => {
 
             const minSev = String(minSeverity || 'all').toLowerCase();
             if (minSev === 'grave') {
-                processedEvents = processedEvents.filter((e) => (e.severity || '').toUpperCase() === 'GRAVE');
+                processedEvents = processedEvents.filter((e) => String(e.severity || '').toUpperCase() === 'GRAVE');
             } else if (minSev === 'moderada') {
                 processedEvents = processedEvents.filter((e) => {
-                    const s = (e.severity || '').toUpperCase();
+                    const s = String(e.severity || '').toUpperCase();
                     return s === 'GRAVE' || s === 'MODERADA';
                 });
             }
@@ -476,7 +488,7 @@ router.get('/events', async (req, res) => {
 router.get('/events/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
 
         if (!organizationId) {
             return res.status(400).json({
@@ -560,7 +572,7 @@ router.get('/events/:id', async (req, res) => {
  */
 router.get('/statistics', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId;
+        const organizationId = req.orgId;
         const { period = '7d' } = req.query;
 
         if (!organizationId) {

@@ -72,8 +72,9 @@ async function applyMigration() {
                 cwd: join(__dirname, '../../..')
             });
             logger.info('Cliente Prisma regenerado exitosamente');
-        } catch (error: any) {
-            logger.warn('Error al regenerar Prisma (puede continuar):', error.message);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('Error al regenerar Prisma (puede continuar):', message);
         }
 
         logger.info('');
@@ -83,9 +84,9 @@ async function applyMigration() {
         logger.info('  3. Reiniciar el backend si esta corriendo');
 
         process.exit(0);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error aplicando migracion:', error);
-        logger.error('Stack:', error.stack);
+        logger.error('Stack:', error instanceof Error ? error.stack : String(error));
         process.exit(1);
     } finally {
         await pool.end();

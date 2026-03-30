@@ -613,7 +613,7 @@ export class AuthService {
         try {
             const allowedFields = ['firstName', 'lastName', 'preferences'];
             const updates: string[] = [];
-            const values: any[] = [];
+            const values: (string | object)[] = [];
 
             for (const [key, value] of Object.entries(userData)) {
                 if (allowedFields.includes(key)) {

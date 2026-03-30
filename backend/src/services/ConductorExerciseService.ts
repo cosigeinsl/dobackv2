@@ -150,7 +150,7 @@ export class ConductorExerciseService {
         const client = await this.pool.connect();
         try {
             const whereClauses: string[] = ['organization_id = $1'];
-            const values: any[] = [filters.organizationId];
+            const values: (string | number | boolean)[] = [filters.organizationId];
             let paramIndex = 2;
 
             if (filters.caseStudyId) {
@@ -353,21 +353,21 @@ export class ConductorExerciseService {
     /**
      * Mapear fila de base de datos a objeto ConductorExercise
      */
-    private mapRowToExercise(row: any): ConductorExercise {
+    private mapRowToExercise(row: Record<string, unknown>): ConductorExercise {
         return {
-            id: row.id,
-            caseStudyId: row.case_study_id,
-            conductorId: row.conductor_id,
-            conductorName: row.conductor_name,
-            identifiedEvents: row.identified_events || [],
-            identifiedIssues: row.identified_issues || [],
-            status: row.status,
-            organizationId: row.organization_id,
-            submittedAt: row.submitted_at,
-            reviewedAt: row.reviewed_at,
-            reviewedBy: row.reviewed_by,
-            createdAt: row.created_at,
-            updatedAt: row.updated_at
+            id: row.id as string,
+            caseStudyId: row.case_study_id as string,
+            conductorId: row.conductor_id as string | undefined,
+            conductorName: row.conductor_name as string | undefined,
+            identifiedEvents: (row.identified_events as string[]) || [],
+            identifiedIssues: (row.identified_issues as string[]) || [],
+            status: row.status as ConductorExercise['status'],
+            organizationId: row.organization_id as string,
+            submittedAt: row.submitted_at as Date,
+            reviewedAt: row.reviewed_at as Date | undefined,
+            reviewedBy: row.reviewed_by as string | undefined,
+            createdAt: row.created_at as Date,
+            updatedAt: row.updated_at as Date
         };
     }
 }

@@ -456,7 +456,7 @@ async function auditFase4Distancia(
             report.patterns.byDay[dayKey].totalSaltos += resultado.reasons.saltoExcesivo;
             report.patterns.byDay[dayKey].sessions++;
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error(`❌ Error calculando distancia de sesión ${session.id}:`, error);
         }
     }

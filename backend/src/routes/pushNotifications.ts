@@ -5,13 +5,15 @@
 
 import { Request, Response, Router } from 'express';
 import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { NotificationSubscription, PushNotification, pushNotificationService } from '../services/pushNotificationService';
 import { logger } from '../utils/logger';
 
 const router = Router();
 
-// Aplicar middleware de autenticación a todas las rutas
+// Aplicar middleware de autenticación y tenant a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * POST /api/push-notifications/send

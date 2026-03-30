@@ -68,6 +68,10 @@ export interface PDFExportConfig {
     includeRecommendations?: boolean;
     filters?: Record<string, unknown>;
     organizationId?: string;
+    kpis?: {
+        operationalKeys?: OperationalKeysData;
+        quality?: DataQualityData;
+    };
 }
 
 export interface SpeedAnalysisConfig {
@@ -463,17 +467,13 @@ export class PDFExportService {
             }
 
             // ✅ NUEVO: Sección de claves operacionales
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig doesn't include kpis field yet, extended at runtime
-            if ((config as any).kpis?.operationalKeys && (config as any).kpis.operationalKeys.total > 0) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
-                this.buildOperationalKeys(doc, (config as any).kpis.operationalKeys);
+            if (config.kpis?.operationalKeys && config.kpis.operationalKeys.total > 0) {
+                this.buildOperationalKeys(doc, config.kpis.operationalKeys);
             }
 
             // ✅ NUEVO: Sección de calidad de datos
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
-            if ((config as any).kpis?.quality) {
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- PDFExportConfig extended at runtime
-                this.buildDataQuality(doc, (config as any).kpis.quality);
+            if (config.kpis?.quality) {
+                this.buildDataQuality(doc, config.kpis.quality);
             }
 
             if (config.includeRecommendations) {
@@ -1501,8 +1501,7 @@ export class PDFExportService {
         for (const event of stabilityEvents) {
             if (doc.y > 720) doc.addPage();
 
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- stability_events.details is JsonValue, shape varies by event type
-            const details = (typeof event.details === 'object' ? event.details : {}) as any;
+            const details = (typeof event.details === 'object' && event.details !== null ? event.details : {}) as Record<string, unknown>;
             const siMin = Number(details.siMin ?? details.si ?? 0.5);
             const roll = Number(details.roll ?? 0);
             const ay = Number(details.ay ?? details.lateralAccel ?? 0);

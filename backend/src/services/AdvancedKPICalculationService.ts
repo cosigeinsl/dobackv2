@@ -3,6 +3,7 @@ import { PrismaClient } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity';
+import { triggerIncrementalIndex } from './fleetmind/indexingHooks';
 import { PostGISGeometryService } from './PostGISGeometryService';
 import { upsertDailyKpiFromAdvanced } from './DailyKpiSyncService';
 
@@ -682,10 +683,8 @@ export class AdvancedKPICalculationService {
             const rawSi =
                 rawFromDetails != null && typeof rawFromDetails === 'number'
                     ? normalizeSI(rawFromDetails)
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw_si is a legacy DB column not in Prisma schema
-                    : (event as any).raw_si != null
-                      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw_si is a legacy DB column not in Prisma schema
-                      ? normalizeSI((event as any).raw_si)
+                    : (event as unknown as { raw_si?: number }).raw_si != null
+                      ? normalizeSI((event as unknown as { raw_si: number }).raw_si)
                       : null;
 
             const sev = resolveStabilitySeverityForEvent({
@@ -758,14 +757,16 @@ export class AdvancedKPICalculationService {
                 where: { id: existingKPI.id },
                 data
             });
+            triggerIncrementalIndex(organizationId, 'AdvancedVehicleKPI', existingKPI.id);
             logger.info(`[AdvancedKPI] KPI actualizado para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
         } else {
-            await this.prisma.advancedVehicleKPI.create({
+            const created = await this.prisma.advancedVehicleKPI.create({
                 data: {
                     ...data,
                     createdAt: new Date()
                 }
             });
+            triggerIncrementalIndex(organizationId, 'AdvancedVehicleKPI', created.id);
             logger.info(`[AdvancedKPI] Nuevo KPI creado para vehículo ${vehicleId} en fecha ${date.toISOString().split('T')[0]}`);
         }
 

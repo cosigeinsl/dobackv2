@@ -100,16 +100,16 @@ ax;ay;az;gx;gy;gz;roll;pitch;yaw;timeantwifi;usciclo1;usciclo2;usciclo3;usciclo4
     describe('Scale validation warnings', () => {
         it('should warn if az is far from gravity', () => {
             // Simular datos con escala incorrecta (sin dividir por 100)
-            const badData = `ESTABILIDAD;01/10/2025 09:36:57;DOBACK024;0;1
+            const header = `ESTABILIDAD;01/10/2025 09:36:57;DOBACK024;0;1
 ax;ay;az;gx;gy;gz;roll;pitch;yaw;timeantwifi;usciclo1;usciclo2;usciclo3;usciclo4;usciclo5;si;accmag;microsds;k3
 09:36:57`;
 
-            // Añadir 110 líneas con az = 950 (debería disparar validación en línea 100)
-            for (let i = 0; i < 110; i++) {
-                badData += `\n50.00;200.00;95000.00;0;0;0;0;0;0;0;19729;10211;19840;19788;19798;0.84;95002.00;0;0.85`;
-            }
+            // Añadir 510 líneas con az = 950 (validación triggers every 500 measurements)
+            const dataLines = Array.from({ length: 510 }, () =>
+                '50.00;200.00;95000.00;0;0;0;0;0;0;0;19729;10211;19840;19788;19798;0.84;95002.00;0;0.85'
+            ).join('\n');
 
-            const buffer = Buffer.from(badData, 'utf-8');
+            const buffer = Buffer.from(header + '\n' + dataLines, 'utf-8');
             const result = parseEstabilidadRobust(buffer);
 
             // Debe haber detectado problema de escala

@@ -201,6 +201,7 @@ testsprite_tests/tmp/
 # Archivos de credenciales y notas locales generadas por agentes
 CREDENCIALES-SISTEMA.txt
 COMO-INICIAR-EL-SISTEMA.txt
+COMO-INICIAR-Y-VER-LOGS.md
 INICIO-MANUAL-PASO-A-PASO.txt
 ESTADO-ACTUAL-SISTEMA.txt
 RESUMEN-FINAL-IMPLEMENTACION.txt

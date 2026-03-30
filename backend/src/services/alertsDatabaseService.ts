@@ -8,6 +8,8 @@ import { EventEmitter } from 'events';
 import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { redisPubSub } from './RedisPubSubService';
+import { CC_REDIS_CHANNELS } from '../types/commandCenter';
 
 
 
@@ -91,6 +93,23 @@ class AlertsDatabaseService extends EventEmitter {
 
             logger.info(`[AlertsDB] Alerta creada: ${alert.id}`);
             this.emit('alertCreated', alert);
+
+            // Publish to Command Center Redis channel for real-time WS forwarding
+            redisPubSub.publish(CC_REDIS_CHANNELS.alerts(data.organizationId), {
+                id: alert.id,
+                type: data.type,
+                severity: data.severity,
+                vehicleId: data.vehicleId,
+                organizationId: data.organizationId,
+                message: data.title,
+                timestamp: new Date().toISOString()
+            }).catch((err: unknown) => {
+                logger.warn('[AlertsDB] Error publicando alerta en Redis', {
+                    alertId: alert.id,
+                    error: err instanceof Error ? err.message : String(err)
+                });
+            });
+
             return alert;
         } catch (error) {
             logger.error(`[AlertsDB] Error creando alerta:`, error);

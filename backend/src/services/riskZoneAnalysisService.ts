@@ -381,8 +381,8 @@ class RiskZoneAnalysisService extends EventEmitter {
             const incident: HistoricalIncident = {
                 id: `${zoneId}_inc_${i + 1}`,
                 date: new Date(Date.now() - Math.random() * 365 * 24 * 60 * 60 * 1000),
-                type: ['FIRE', 'RESCUE', 'HAZMAT', 'TRAFFIC', 'MEDICAL', 'OTHER'][Math.floor(Math.random() * 6)] as any,
-                severity: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'][Math.floor(Math.random() * 4)] as any,
+                type: ['FIRE', 'RESCUE', 'HAZMAT', 'TRAFFIC', 'MEDICAL', 'OTHER'][Math.floor(Math.random() * 6)] as HistoricalIncident['type'],
+                severity: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'][Math.floor(Math.random() * 4)] as HistoricalIncident['severity'],
                 casualties: {
                     fatalities: Math.floor(Math.random() * 3),
                     injured: Math.floor(Math.random() * 10),
@@ -643,7 +643,7 @@ class RiskZoneAnalysisService extends EventEmitter {
         return recommendations;
     }
 
-    private calculateBudget(factors: RiskFactor[], recommendations: any): {
+    private calculateBudget(factors: RiskFactor[], _recommendations: { immediate: string[]; shortTerm: string[]; longTerm: string[] }): {
         immediate: number;
         shortTerm: number;
         longTerm: number;
@@ -668,7 +668,7 @@ class RiskZoneAnalysisService extends EventEmitter {
         };
     }
 
-    private generateComparisonInsights(zones: RiskZone[], metrics: any, ranking: any[]): string[] {
+    private generateComparisonInsights(zones: RiskZone[], metrics: { averageResponseTime: Record<string, number>; incidentCount: Record<string, number> }, ranking: Array<{ zoneId: string; rank: number; score: number }>): string[] {
         const insights: string[] = [];
 
         const highestRisk = ranking[0];

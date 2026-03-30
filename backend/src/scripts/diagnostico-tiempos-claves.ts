@@ -79,7 +79,7 @@ async function diagnosticoCompleto() {
         }
 
         logger.info('📋 PASO 1: Buscando sesiones en BD...');
-        const sessionsWhere: any = {
+        const sessionsWhere: Record<string, unknown> = {
             organizationId,
             startTime: {
                 gte: dateFrom,
@@ -323,7 +323,7 @@ async function diagnosticoCompleto() {
             }
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en diagnóstico:', error);
         logger.error('Error en diagnóstico de tiempos', error);
     } finally {

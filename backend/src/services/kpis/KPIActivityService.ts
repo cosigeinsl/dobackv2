@@ -106,8 +106,9 @@ export class KPIActivityService {
                         stats: distanceResult.stats
                     });
                 }
-            } catch (gpsError: any) {
-                logger.warn('No se pudo calcular distancia desde GPS', { error: gpsError?.message });
+            } catch (gpsError: unknown) {
+                const gpsMsg = gpsError instanceof Error ? gpsError.message : String(gpsError);
+                logger.warn('No se pudo calcular distancia desde GPS', { error: gpsMsg });
             }
         }
 
@@ -158,9 +159,10 @@ export class KPIActivityService {
                 rotativoSeconds,
                 tiempoFueraParqueCalculado
             });
-        } catch (rotativoError: any) {
+        } catch (rotativoError: unknown) {
+            const rotativoMsg = rotativoError instanceof Error ? rotativoError.message : String(rotativoError);
             logger.warn('⚠️ Error calculando rotativo desde muestras, usando fallback de segmentos', {
-                error: rotativoError?.message
+                error: rotativoMsg
             });
             rotativoSeconds = durations[2] + durations[3];
         }
@@ -185,9 +187,10 @@ export class KPIActivityService {
             }
 
             logger.info('✅ Salidas de emergencia calculadas por transición', { count: emergencyDepartures });
-        } catch (transitionError: any) {
+        } catch (transitionError: unknown) {
+            const transitionMsg = transitionError instanceof Error ? transitionError.message : String(transitionError);
             logger.warn('⚠️ Error calculando salidas por transición, usando counts[2] como fallback', {
-                error: transitionError?.message
+                error: transitionMsg
             });
             // Fallback: usar counts[2] si está disponible
             emergencyDepartures = params.counts[2] || 0;

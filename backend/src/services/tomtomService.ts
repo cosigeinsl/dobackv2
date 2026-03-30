@@ -1,4 +1,4 @@
-import fetch from 'node-fetch';
+import fetch, { RequestInit as NodeFetchRequestInit } from 'node-fetch';
 import { logger } from '../utils/logger';
 
 export class TomTomService {
@@ -20,12 +20,12 @@ export class TomTomService {
         }
     }
 
-    private async request<T>(path: string, init?: RequestInit): Promise<T> {
+    private async request<T>(path: string, init?: NodeFetchRequestInit): Promise<T> {
         this.ensureApiKey();
         const url = new URL(`${this.baseUrl}${path}`);
         url.searchParams.set('key', this.apiKey as string);
 
-        const response = await fetch(url.toString(), init as any);
+        const response = await fetch(url.toString(), init);
         if (!response.ok) {
             const text = await response.text();
             logger.error('TomTom request failed', { path, status: response.status, body: text });

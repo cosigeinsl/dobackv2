@@ -15,7 +15,7 @@ router.use(authenticate, requireOrg);
  */
 router.get('/', async (req, res) => {
     try {
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,
@@ -53,7 +53,7 @@ router.get('/', async (req, res) => {
 router.get('/:id', async (req, res) => {
     try {
         const { id } = req.params;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId;
         if (!organizationId) {
             return res.status(400).json({
                 success: false,

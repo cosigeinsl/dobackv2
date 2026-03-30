@@ -172,9 +172,9 @@ router.post('/force-update', async (req: Request, res: Response) => {
  */
 router.post('/start-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden iniciar el monitoreo'
@@ -203,9 +203,9 @@ router.post('/start-monitoring', async (req: Request, res: Response) => {
  */
 router.post('/stop-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden detener el monitoreo'

@@ -1,7 +1,12 @@
 import { Request, Response, Router } from 'express';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireOrg);
 
 // Ruta de reporte del dashboard simple
 router.post('/dashboard', async (req: Request, res: Response) => {
@@ -19,7 +24,7 @@ router.post('/dashboard', async (req: Request, res: Response) => {
         const dashboardData = {
             period: timePreset.toLowerCase(),
             lastUpdate: new Date().toISOString(),
-            organizationId: 'bomberos-madrid',
+            organizationId: req.orgId,
             timeInPark: 156.5,
             timeOutOfPark: 43.2,
             timeInParkWithRotary: 12.8,
@@ -352,11 +357,12 @@ router.post('/dashboard', async (req: Request, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('❌ Error generando reporte del dashboard:', error);
         res.status(500).json({
             success: false,
-            error: `Error interno del servidor: ${error.message}`
+            error: 'Error interno del servidor'
         });
     }
 });
@@ -392,7 +398,7 @@ router.get('/download/:fileName', async (req: Request, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en descarga de reporte:', error);
         res.status(500).json({
             success: false,

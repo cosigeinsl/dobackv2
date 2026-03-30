@@ -189,7 +189,7 @@ export class DatabaseOptimizationService {
     /**
      * Ejecuta una consulta optimizada
      */
-    async executeOptimizedQuery(query: string, params: any[] = []): Promise<any> {
+    async executeOptimizedQuery(query: string, params: unknown[] = []): Promise<unknown> {
         const startTime = Date.now();
 
         try {
@@ -254,7 +254,7 @@ export class DatabaseOptimizationService {
                 SELECT pg_size_pretty(pg_total_relation_size($1)) as size
             `, tableName);
 
-            const tableSize = Array.isArray(sizeResult) ? (sizeResult[0] as any).size : 'Unknown';
+            const tableSize = Array.isArray(sizeResult) ? (sizeResult[0] as Record<string, unknown>)['size'] as string : 'Unknown';
 
             // Obtener número de índices
             const indexResult = await prisma.$queryRawUnsafe(`
@@ -263,12 +263,13 @@ export class DatabaseOptimizationService {
                 WHERE tablename = $1
             `, tableName);
 
-            const indexCount = Array.isArray(indexResult) ? (indexResult[0] as any).index_count : 0;
+            const indexCount = Array.isArray(indexResult) ? Number((indexResult[0] as Record<string, unknown>)['index_count']) : 0;
 
             // Generar sugerencias
             const suggestions: string[] = [];
 
-            if (tableStats && (tableStats as any).dead_rows > (tableStats as any).live_rows * 0.1) {
+            const tableRow = tableStats as Record<string, unknown> | null;
+            if (tableRow && Number(tableRow['dead_rows']) > Number(tableRow['live_rows']) * 0.1) {
                 suggestions.push('Considerar VACUUM para limpiar filas muertas');
             }
 
@@ -276,12 +277,12 @@ export class DatabaseOptimizationService {
                 suggestions.push('Considerar agregar más índices para consultas frecuentes');
             }
 
-            if (tableStats && !(tableStats as any).last_analyze) {
+            if (tableRow && !tableRow['last_analyze']) {
                 suggestions.push('Ejecutar ANALYZE para actualizar estadísticas');
             }
 
             return {
-                rowCount: tableStats ? (tableStats as any).live_rows : 0,
+                rowCount: tableRow ? Number(tableRow['live_rows']) : 0,
                 tableSize,
                 indexCount,
                 suggestions

@@ -305,8 +305,8 @@ async function computeMethodFFromGps(
                 byKeyEpisodes.set(key, (byKeyEpisodes.get(key) ?? 0) + 1);
             }
             processed++;
-        } catch (err: any) {
-            logger.warn(`[Lab] Método F/G: error en sesión ${sessionId}`, { error: err?.message });
+        } catch (err: unknown) {
+            logger.warn(`[Lab] Método F/G: error en sesión ${sessionId}`, { error: err instanceof Error ? err.message : String(err) });
         }
     }
 

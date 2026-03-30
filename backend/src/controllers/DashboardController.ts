@@ -79,7 +79,7 @@ export class DashboardController {
     async getRecentSessions(req: AuthRequest, res: Response) {
         try {
             const organizationId = req.orgId;
-            const limit = parseInt(req.query.limit as string) || 5;
+            const limit = Math.min(100, Math.max(1, parseInt(req.query.limit as string) || 5));
 
             if (!organizationId) {
                 logger.warn('Intento de acceso sin organizationId');
@@ -102,7 +102,7 @@ export class DashboardController {
 
     async getAlarmsByType(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+            const organizationId = req.orgId ?? req.user?.organizationId;
             if (!organizationId) {
                 return res.status(400).json({ success: false, error: 'Organization ID not found' });
             }

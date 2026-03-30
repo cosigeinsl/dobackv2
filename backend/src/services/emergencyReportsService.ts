@@ -16,7 +16,7 @@ export interface EmergencyReport {
         start: Date;
         end: Date;
     };
-    data: any;
+    data: Record<string, unknown>;
     metadata: {
         generatedAt: Date;
         generatedBy: string;
@@ -202,8 +202,8 @@ class EmergencyReportsService extends EventEmitter {
                     address: `Calle ${Math.floor(Math.random() * 200) + 1}, Madrid`,
                     zone: ['Centro', 'Norte', 'Sur', 'Este', 'Oeste'][Math.floor(Math.random() * 5)]
                 },
-                type: ['FIRE', 'RESCUE', 'HAZMAT', 'TRAFFIC', 'MEDICAL', 'OTHER'][Math.floor(Math.random() * 6)] as any,
-                severity: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'][Math.floor(Math.random() * 4)] as any,
+                type: ['FIRE', 'RESCUE', 'HAZMAT', 'TRAFFIC', 'MEDICAL', 'OTHER'][Math.floor(Math.random() * 6)] as IncidentAnalysis['type'],
+                severity: ['LOW', 'MEDIUM', 'HIGH', 'CRITICAL'][Math.floor(Math.random() * 4)] as IncidentAnalysis['severity'],
                 responseTime: Math.floor(Math.random() * 15) + 3,
                 vehiclesDeployed: Array.from({ length: Math.floor(Math.random() * 4) + 1 }, () =>
                     `DOBACK${String(Math.floor(Math.random() * 30) + 1).padStart(3, '0')}`
@@ -304,7 +304,7 @@ class EmergencyReportsService extends EventEmitter {
                 start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
                 end: new Date()
             },
-            data: responseData,
+            data: responseData as unknown as Record<string, unknown>,
             metadata: {
                 generatedAt: new Date(),
                 generatedBy: 'Sistema Automático',

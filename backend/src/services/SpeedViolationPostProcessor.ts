@@ -8,6 +8,7 @@
  * Misma lógica que: regenerar-violaciones-velocidad.ts
  */
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { mapGeofencesToCheck, puntoDentroAlgunaGeocerca } from '../utils/geofencePointCheck';
 import { logger } from '../utils/logger';
@@ -95,7 +96,7 @@ export async function processSessionsWithAdvancedViolations(
             }
             const geocercas = geocercasCache.get(session.organizationId)!;
 
-            const speedViolationsData: any[] = [];
+            const speedViolationsData: Prisma.SpeedViolationCreateManyInput[] = [];
             for (const episodio of episodios as EpisodioExceso[]) {
                 const dentro = puntoDentroAlgunaGeocerca(episodio.lat, episodio.lon, geocercas);
                 if (dentro) continue;
@@ -198,8 +199,8 @@ export async function processSessionsWithAdvancedViolations(
             }
 
             result.sessionsProcessed++;
-        } catch (error: any) {
-            const msg = `Sesión ${session.id}: ${error.message}`;
+        } catch (error: unknown) {
+            const msg = `Sesión ${session.id}: ${error instanceof Error ? error.message : String(error)}`;
             logger.error(`[SpeedViolationPostProcessor] ${msg}`);
             result.errors.push(msg);
         }

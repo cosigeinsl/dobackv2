@@ -6,8 +6,8 @@ import { prisma } from '../lib/prisma';
 
 export async function getParks(req: Request, res: Response) {
     try {
-        const organizationId = (req as any).organizationId;
-        const userRole = (req as any).user?.role;
+        const organizationId = req.organizationId;
+        const userRole = req.user?.role;
 
         // Para usuarios ADMIN sin organización, devolver lista vacía
         if (!organizationId && userRole === 'ADMIN') {
@@ -26,7 +26,7 @@ export async function getParks(req: Request, res: Response) {
 export async function getPark(req: Request, res: Response) {
     try {
         const park = await prisma.park.findFirst({
-            where: { id: req.params.id, organizationId: (req as any).organizationId },
+            where: { id: req.params.id, organizationId: req.organizationId },
         });
         if (!park) return res.status(404).json({ error: 'Parque no encontrado' });
         res.json(park);
@@ -37,10 +37,13 @@ export async function getPark(req: Request, res: Response) {
 
 export async function createPark(req: Request, res: Response) {
     try {
+        const { name, identifier, geometry } = req.body;
         const park = await prisma.park.create({
             data: {
-                ...req.body,
-                organizationId: (req as any).organizationId,
+                name,
+                identifier,
+                geometry,
+                organizationId: req.orgId!,
             },
         });
         res.status(201).json(park);
@@ -51,9 +54,16 @@ export async function createPark(req: Request, res: Response) {
 
 export async function updatePark(req: Request, res: Response) {
     try {
+        const organizationId = req.orgId;
+        const existing = await prisma.park.findFirst({ where: { id: req.params.id, organizationId } });
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Parque no encontrado' });
+        }
+
+        const { name, identifier, geometry } = req.body;
         const park = await prisma.park.update({
             where: { id: req.params.id },
-            data: req.body,
+            data: { name, identifier, geometry },
         });
         res.json(park);
     } catch (err) {
@@ -63,6 +73,12 @@ export async function updatePark(req: Request, res: Response) {
 
 export async function deletePark(req: Request, res: Response) {
     try {
+        const organizationId = req.orgId;
+        const existing = await prisma.park.findFirst({ where: { id: req.params.id, organizationId } });
+        if (!existing) {
+            return res.status(404).json({ success: false, error: 'Parque no encontrado' });
+        }
+
         await prisma.park.delete({ where: { id: req.params.id } });
         res.status(204).send();
     } catch (err) {

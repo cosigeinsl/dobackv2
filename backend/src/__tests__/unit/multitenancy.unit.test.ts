@@ -10,7 +10,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { requireOrg, getOrgId } from '../../middleware/requireOrg';
+import { requireOrg } from '../../middleware/requireOrg';
 
 // Mock del logger para evitar output en tests
 jest.mock('../../utils/logger', () => ({
@@ -19,7 +19,13 @@ jest.mock('../../utils/logger', () => ({
         info: jest.fn(),
         warn: jest.fn(),
         error: jest.fn()
-    }
+    },
+    createLogger: jest.fn(() => ({
+        debug: jest.fn(),
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn()
+    }))
 }));
 
 describe('🔒 Multi-tenancy Security Tests', () => {
@@ -33,7 +39,8 @@ describe('🔒 Multi-tenancy Security Tests', () => {
             path: '/api/test',
             method: 'GET',
             query: {},
-            body: {}
+            body: {},
+            get: jest.fn().mockReturnValue(undefined)
         };
         mockRes = {
             status: jest.fn().mockReturnThis(),
@@ -45,7 +52,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     describe('TEST 1: Cross-org read - Token Org A pide datos Org B → 403', () => {
         it('debe bloquear acceso cross-org para MANAGER', () => {
             // Usuario de Org A
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'manager@orgA.com',
                 role: 'MANAGER',
@@ -69,7 +76,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
         it('debe permitir acceso cross-org para ADMIN', () => {
             // Usuario ADMIN de Org A
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'admin-1',
                 email: 'admin@orgA.com',
                 role: 'ADMIN',
@@ -88,7 +95,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
     describe('TEST 2: Sin org - Token válido sin org → 403', () => {
         it('debe rechazar usuario sin organizationId en token', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@noorg.com',
                 role: 'MANAGER'
@@ -111,7 +118,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     describe('TEST 3: Sin autenticación → 401', () => {
         it('debe rechazar request sin usuario autenticado', () => {
             // Sin user en request
-            (mockReq as any).user = undefined;
+            mockReq.user = undefined;
 
             requireOrg(mockReq as Request, mockRes as Response, mockNext);
 
@@ -128,7 +135,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
 
     describe('TEST 4: Acceso normal - Usuario a su propia org → OK', () => {
         it('debe permitir acceso a la propia organización', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',
@@ -145,7 +152,7 @@ describe('🔒 Multi-tenancy Security Tests', () => {
         });
 
         it('debe permitir acceso explícito a la propia organización', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',
@@ -163,22 +170,25 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     });
 
     describe('TEST 5: getOrgId helper', () => {
-        it('debe retornar orgId si está definido', () => {
-            mockReq.orgId = 'org-test';
-            expect(getOrgId(mockReq as Request)).toBe('org-test');
-        });
+        // getOrgId was removed from requireOrg — downstream code reads req.orgId directly
+        it('orgId is set by requireOrg on the request object', () => {
+            mockReq.user = {
+                id: 'user-1',
+                email: 'user@orgA.com',
+                role: 'MANAGER',
+                organizationId: 'org-A'
+            };
+            mockReq.query = {};
 
-        it('debe lanzar error si orgId no está definido', () => {
-            mockReq.orgId = undefined;
-            expect(() => getOrgId(mockReq as Request)).toThrow(
-                'orgId no disponible - ¿Se ejecutó requireOrg?'
-            );
+            requireOrg(mockReq as Request, mockRes as Response, mockNext);
+
+            expect(mockReq.orgId).toBe('org-A');
         });
     });
 
     describe('TEST 6: Body organizationId (POST requests)', () => {
         it('debe bloquear cross-org en body', () => {
-            (mockReq as any).user = {
+            mockReq.user = {
                 id: 'user-1',
                 email: 'user@orgA.com',
                 role: 'MANAGER',

@@ -347,11 +347,11 @@ export function parseRotativoRobust(buffer: Buffer, fechaSesion?: Date): Rotativ
 
                 contadores.validas++;
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 problemas.push({
                     tipo: 'ERROR_PARSEADO',
                     linea: i + 1,
-                    descripcion: `Error al parsear: ${error.message}`
+                    descripcion: `Error al parsear: ${error instanceof Error ? error.message : String(error)}`
                 });
             }
         }

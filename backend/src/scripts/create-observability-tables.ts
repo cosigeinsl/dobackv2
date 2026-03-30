@@ -117,9 +117,10 @@ async function createObservabilityTables() {
             try {
                 await prisma.$executeRawUnsafe(statement);
                 logger.debug(`✅ Ejecutado: ${statement.substring(0, 50)}...`);
-            } catch (error: any) {
+            } catch (error: unknown) {
                 // Si la tabla/índice ya existe, ignorar el error
-                if (error.message?.includes('already exists') || error.code === '42P07') {
+                const pgError = error as { message?: string; code?: string };
+                if (pgError.message?.includes('already exists') || pgError.code === '42P07') {
                     logger.debug(`⚠️ Ya existe: ${statement.substring(0, 50)}...`);
                 } else {
                     throw error;
@@ -140,7 +141,7 @@ async function createObservabilityTables() {
 
         logger.info('📊 Tablas verificadas:', tables);
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error creando tablas de observabilidad:', error);
         throw error;
     } finally {

@@ -127,8 +127,8 @@ router.get('/stats', async (req: Request, res: Response) => {
 router.post('/acknowledge/:alertId', async (req: Request, res: Response) => {
     try {
         const { alertId } = req.params;
-        const user = (req as any).user;
-        const acknowledgedBy = user.email || user.name || 'Usuario desconocido';
+        const user = req.user;
+        const acknowledgedBy = user!.email || user!.name || 'Usuario desconocido';
 
         const success = intelligentAlertsService.acknowledgeAlert(alertId, acknowledgedBy);
 
@@ -160,9 +160,9 @@ router.post('/acknowledge/:alertId', async (req: Request, res: Response) => {
  */
 router.post('/start-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden iniciar el monitoreo de alertas'
@@ -191,9 +191,9 @@ router.post('/start-monitoring', async (req: Request, res: Response) => {
  */
 router.post('/stop-monitoring', async (req: Request, res: Response) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
 
-        if (user.role !== 'ADMIN') {
+        if (user!.role !== 'ADMIN') {
             return res.status(403).json({
                 success: false,
                 error: 'Solo administradores pueden detener el monitoreo de alertas'

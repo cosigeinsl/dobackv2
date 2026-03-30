@@ -24,7 +24,7 @@ export interface PushNotification {
             longitude: number;
         };
         actionUrl?: string;
-        [key: string]: any;
+        [key: string]: unknown;
     };
     recipients: {
         userIds?: string[];

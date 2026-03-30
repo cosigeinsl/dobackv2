@@ -131,12 +131,13 @@ router.get('/summary', async (req: AuthRequest, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('Error obteniendo resumen de procesamiento:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo métricas',
-            message: error.message
+            message: 'Error interno del servidor'
         });
     }
 });
@@ -206,12 +207,13 @@ router.get('/recent', async (req: AuthRequest, res: Response) => {
             })
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('Error obteniendo logs recientes:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo logs',
-            message: error.message
+            message: 'Error interno del servidor'
         });
     }
 });
@@ -280,12 +282,13 @@ router.get('/health', async (req: AuthRequest, res: Response) => {
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('Error en health check:', error);
         res.status(500).json({
             success: false,
             error: 'Error en health check',
-            message: error.message
+            message: 'Error interno del servidor'
         });
     }
 });
@@ -338,12 +341,13 @@ router.get('/by-vehicle/:vehicleId', async (req: AuthRequest, res: Response) => 
             }
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('Error obteniendo stats por vehículo:', error);
         res.status(500).json({
             success: false,
             error: 'Error obteniendo stats',
-            message: error.message
+            message: 'Error interno del servidor'
         });
     }
 });

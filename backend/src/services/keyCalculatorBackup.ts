@@ -368,8 +368,8 @@ async function calcularTiemposEnTiempoReal(
                     //             apiCalls: 1
                     //         }
                     //     });
-                    // } catch (logError: any) {
-                    //     logger.warn('Error logging Radar.com usage:', logError.message);
+                    // } catch (logError: unknown) {
+                    //     logger.warn('Error logging Radar.com usage:', logError instanceof Error ? logError.message : String(logError));
                     // }
 
                     if (enParque || enTaller) {
@@ -398,8 +398,8 @@ async function calcularTiemposEnTiempoReal(
                     //             apiCalls: 1
                     //         }
                     //     });
-                    // } catch (logError: any) {
-                    //     logger.warn('Error logging fallback usage:', logError.message);
+                    // } catch (logError: unknown) {
+                    //     logger.warn('Error logging fallback usage:', logError instanceof Error ? logError.message : String(logError));
                     // }
 
                     enParque = geocercas.parques.some(p =>
@@ -520,8 +520,8 @@ async function calcularTiemposEnTiempoReal(
     //                 errorMessage: 'RADAR_NOT_CONFIGURED'
     //             }
     //         });
-    //     } catch (logError: any) {
-    //         logger.warn('Error logging local usage:', logError.message);
+    //     } catch (logError: unknown) {
+    //         logger.warn('Error logging local usage:', logError instanceof Error ? logError.message : String(logError));
     //     }
     // }
 

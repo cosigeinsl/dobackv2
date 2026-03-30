@@ -112,7 +112,7 @@ describe('Comprehensive Backend Tests', () => {
                 severity: 'WARNING',
             };
 
-            expect(alert.missingFiles).toContain('CAN');
+            expect(alert.missingFiles).toContain('GPS');
             expect(alert.status).toBe('PENDING');
         });
 
@@ -295,7 +295,7 @@ describe('Comprehensive Backend Tests', () => {
         });
 
         test('Should validate JWT tokens', () => {
-            const decoded = jwt.verify(adminToken, process.env.JWT_SECRET || 'test-secret') as any;
+            const decoded = jwt.verify(adminToken, process.env.JWT_SECRET || 'test-secret') as jwt.JwtPayload;
             expect(decoded.email).toBe(adminUser.email);
         });
     });

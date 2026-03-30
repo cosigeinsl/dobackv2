@@ -90,12 +90,17 @@ class RedisService {
         }
 
         try {
-            const redisUrl = process.env.REDIS_URL || 'redis://localhost:6379';
+            const redisUrl = process.env.REDIS_URL;
+            if (!redisUrl) {
+                logger.warn('REDIS_URL not set — Redis disabled');
+                this.connectionPromise = null;
+                return;
+            }
 
             this.client = createClient({
                 url: redisUrl,
                 socket: {
-                    reconnectStrategy: (retries) => {
+                    reconnectStrategy: (retries: number) => {
                         if (retries > 3) {
                             logger.debug('Redis no disponible, deshabilitando reconexión automática');
                             return new Error('Max retries reached');

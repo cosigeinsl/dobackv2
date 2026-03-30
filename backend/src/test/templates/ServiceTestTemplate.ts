@@ -2,12 +2,12 @@
 import { createTestData, setupTestDatabase, teardownTestDatabase } from '../testUtils';
 
 // Reemplazar con el tipo real del servicio
-interface ServiceType {
+interface ServiceType<TData = Record<string, unknown>, TResult = Record<string, unknown>> {
     // Definir los métodos del servicio aquí
-    create(data: any): Promise<any>;
-    findById(id: number): Promise<any>;
-    update(id: number, data: any): Promise<any>;
-    delete(id: number): Promise<any>;
+    create(data: TData): Promise<TResult>;
+    findById(id: number): Promise<TResult | null>;
+    update(id: number, data: Partial<TData>): Promise<TResult>;
+    delete(id: number): Promise<TResult>;
 }
 
 // Reemplazar con el tipo real de los datos

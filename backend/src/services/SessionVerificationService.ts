@@ -130,8 +130,9 @@ export class SessionVerificationService {
 
             return sessionInfo;
 
-        } catch (error: any) {
-            logger.error('Error obteniendo sesiones', { error: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error('Error obteniendo sesiones', { error: message });
             return [];
         }
     }
@@ -251,8 +252,9 @@ export class SessionVerificationService {
 
             return correlatedSessions;
 
-        } catch (error: any) {
-            logger.error('Error correlacionando sesiones', { error: error.message });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error('Error correlacionando sesiones', { error: message });
             return [];
         }
     }

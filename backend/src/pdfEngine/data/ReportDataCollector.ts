@@ -19,6 +19,13 @@ import type {
     StabilityEventDetails, SpeedViolationDetails, GeofenceEventDetails,
     DashboardData, VehicleSummary, BlackSpot,
 } from '../types';
+
+/** Shape of the JSON stored in stability_events.details */
+interface StabilityEventJson {
+    si?: number;
+    turnDirection?: 'LEFT' | 'RIGHT' | 'UNDEFINED';
+    speed?: number;
+}
 import { MetricsCalculator } from './MetricsCalculator';
 import { GeocodingService } from './GeocodingService';
 import { PDF_EVENT_LIMITS, PDF_SESSION_LIMITS } from '../../utils/pdfLimits';
@@ -219,14 +226,14 @@ export class ReportDataCollector {
             category: 'stability' as const,
             type: e.type,
             severity: normalizeSeverity(e.severity),
-            si: (e.details as any)?.si ?? undefined,
+            si: (e.details as StabilityEventJson)?.si ?? undefined,
             lat: e.lat ?? 0,
             lon: e.lon ?? 0,
             location: '', // Will be geocoded below
             details: {
                 kind: 'stability' as const,
-                turnDirection: (e.details as any)?.turnDirection,
-                speed: (e.details as any)?.speed,
+                turnDirection: (e.details as StabilityEventJson)?.turnDirection,
+                speed: (e.details as StabilityEventJson)?.speed,
             },
         }));
 
@@ -253,8 +260,8 @@ export class ReportDataCollector {
             category: 'geofence' as const,
             type: 'GEOCERCA',
             severity: 'LEVE' as const,
-            lat: (e as any).latitude ?? 0,
-            lon: (e as any).longitude ?? 0,
+            lat: e.latitude ?? 0,
+            lon: e.longitude ?? 0,
             location: '',
             details: {
                 kind: 'geofence' as const,
@@ -492,7 +499,7 @@ export class ReportDataCollector {
             category: 'stability' as const,
             type: e.type,
             severity: normalizeSeverity(e.severity),
-            si: (e.details as any)?.si ?? undefined,
+            si: (e.details as StabilityEventJson)?.si ?? undefined,
             lat: e.lat ?? 0,
             lon: e.lon ?? 0,
             location: '',
@@ -902,7 +909,7 @@ export class ReportDataCollector {
                 category: 'stability' as const,
                 type: e.type,
                 severity: normalizeSeverity(e.severity),
-                si: (e.details as any)?.si ?? undefined,
+                si: (e.details as StabilityEventJson)?.si ?? undefined,
                 lat: e.lat ?? 0,
                 lon: e.lon ?? 0,
                 location: '',

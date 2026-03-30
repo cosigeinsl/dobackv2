@@ -86,7 +86,7 @@ export class EvaluationService {
     /**
      * Mapper de snake_case a camelCase
      */
-    private mapToEvaluation(row: any): Evaluation {
+    private mapToEvaluation(row: Record<string, unknown>): Evaluation {
         return {
             id: row.id,
             sessionId: row.session_id,
@@ -108,7 +108,7 @@ export class EvaluationService {
             organizationId: row.organization_id,
             createdAt: row.created_at,
             updatedAt: row.updated_at
-        };
+        } as Evaluation;
     }
 
     /**
@@ -234,7 +234,7 @@ export class EvaluationService {
 
             // Construir cláusulas WHERE de forma SEGURA
             const whereConditions: string[] = ['organization_id = $1'];
-            const values: any[] = [filters.organizationId];
+            const values: unknown[] = [filters.organizationId];
             let paramIndex = 2;
 
             if (filters.instructorId) {
@@ -321,7 +321,7 @@ export class EvaluationService {
             logger.info('🔄 Actualizando evaluación', { id });
 
             const updates: string[] = [];
-            const values: any[] = [];
+            const values: unknown[] = [];
             let paramIndex = 1;
 
             if (params.score !== undefined) {

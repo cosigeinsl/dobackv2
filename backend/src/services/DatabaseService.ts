@@ -12,7 +12,7 @@ interface HealthCheckResult {
 interface BackupResult {
     success: boolean;
     timestamp: Date;
-    data?: any;
+    data?: Record<string, unknown[]>;
     error?: string;
 }
 
@@ -88,7 +88,7 @@ export class DatabaseService {
 
             // Obtener datos de cada tabla
             const data: Record<string, any> = {};
-            for (const table of tables as any[]) {
+            for (const table of tables as Array<{ table_name: string }>) {
                 const tableName = table.table_name;
                 const records = await prisma.$queryRaw`
                     SELECT * FROM "${tableName}"
@@ -111,7 +111,7 @@ export class DatabaseService {
         }
     }
 
-    async restore(backupData: any): Promise<RestoreResult> {
+    async restore(backupData: Record<string, unknown[]>): Promise<RestoreResult> {
         try {
             const restoredTables: string[] = [];
 

@@ -188,7 +188,7 @@ export const basicAuthMiddleware = async (req: Request, res: Response, next: Nex
             throw new AppError('Credenciales inválidas', 401);
         }
 
-        (req as any).user = {
+        req.user = {
             id: user.id,
             email: user.email,
             role: user.role as UserRole,
@@ -218,7 +218,7 @@ export const apiKeyMiddleware = async (req: Request, res: Response, next: NextFu
             throw new AppError('API Key inválida', 401);
         }
 
-        (req as any).organization = organization;
+        req.organization = { id: organization.id, name: organization.name };
         next();
     } catch (error) {
         next(error);
@@ -273,7 +273,7 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
             return next();
         }
 
-        if ((req as any).orgId !== organizacionId) {
+        if (req.orgId !== organizacionId) {
             return res.status(403).json({ error: 'Forbidden' });
         }
 
@@ -284,55 +284,9 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
     }
 };
 
-// Middleware para verificar JWT y añadir usuario a req.user
-// Usa el mismo secret que authenticate (config.jwt.secret). Sin fallback a literal para evitar forja de tokens.
-export function requireAuth(req: Request, res: Response, next: NextFunction) {
-    if (req.method === 'OPTIONS') {
-        return next();
-    }
-
-    const secret = config.jwt.secret;
-    if (!secret || secret.length === 0) {
-        logger.error('JWT_SECRET no configurado; requireAuth no puede validar tokens');
-        return res.status(500).json({ error: 'Configuración de servidor incompleta' });
-    }
-
-    const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-        return res.status(401).json({ error: 'No autorizado' });
-    }
-    const token = authHeader.split(' ')[1];
-    try {
-        const user = jwt.verify(token, secret);
-        (req as any).user = user;
-        next();
-    } catch (err) {
-        return res.status(401).json({ error: 'Token inválido' });
-    }
-}
-
-// Middleware para extraer organizationId del usuario autenticado
-export function extractOrganizationId(req: Request, res: Response, next: NextFunction) {
-    // Permitir solicitudes OPTIONS sin autenticación (CORS preflight)
-    if (req.method === 'OPTIONS') {
-        return next();
-    }
-
-    const user = (req as any).user;
-
-    // Para usuarios ADMIN sin organización, permitir acceso
-    if (!user || (!user.organizationId && user.role !== 'ADMIN')) {
-        return res.status(403).json({ error: 'Organización no encontrada en el token' });
-    }
-
-    (req as any).organizationId = user.organizationId;
-    (req as any).orgId = user.organizationId;
-    next();
-}
-
 // Middleware para permitir solo a ADMIN
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
-    const user = (req as any).user;
+    const user = req.user;
     if (!user || user.role !== 'ADMIN') {
         return res.status(403).json({ error: 'Permiso denegado: solo ADMIN' });
     }

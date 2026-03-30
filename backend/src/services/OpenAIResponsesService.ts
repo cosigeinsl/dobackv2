@@ -577,9 +577,8 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
      * Construye prompt para análisis de estabilidad
      */
     private buildStabilityPrompt(data: unknown, context: string): string {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
-        const stats = (data as any).statistics;
-        
+        const stats = (data as unknown as { statistics: Record<string, unknown> }).statistics;
+
         return `Analiza estos datos de estabilidad vehicular:
 
 **Contexto**: ${context}
@@ -588,8 +587,8 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
 - Sesiones totales: ${stats.totalSessions}
 - Eventos totales: ${stats.totalEvents}
 - Eventos críticos: ${stats.criticalEvents}
-- Tasa de eventos críticos: ${(stats.criticalEventRate * 100).toFixed(1)}%
-- Promedio eventos por sesión: ${stats.avgEventsPerSession.toFixed(2)}
+- Tasa de eventos críticos: ${(Number(stats.criticalEventRate) * 100).toFixed(1)}%
+- Promedio eventos por sesión: ${Number(stats.avgEventsPerSession).toFixed(2)}
 - Mediciones críticas: ${stats.criticalMeasurements}
 - Total mediciones: ${stats.totalMeasurements}
 
@@ -615,9 +614,8 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
      * Construye prompt para análisis de telemetría
      */
     private buildTelemetryPrompt(data: unknown, context: string): string {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data is polymorphic unknown from AI response, statistics shape varies
-        const stats = (data as any).statistics;
-        
+        const stats = (data as unknown as { statistics: Record<string, unknown> }).statistics;
+
         return `Analiza estos datos de telemetría vehicular:
 
 **Contexto**: ${context}
@@ -625,7 +623,7 @@ Usa un tono profesional y técnico, pero comprensible para gestores de flotas.`;
 **Estadísticas GPS**:
 - Mediciones GPS: ${stats.totalGpsMeasurements}
 - Violaciones de velocidad: ${stats.speedViolations}
-- Velocidad promedio: ${stats.avgSpeed.toFixed(1)} km/h
+- Velocidad promedio: ${Number(stats.avgSpeed).toFixed(1)} km/h
 
 **Estadísticas CAN**:
 - Mediciones CAN: ${stats.totalCanMeasurements}

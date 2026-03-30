@@ -32,7 +32,7 @@ async function testGeofences() {
                 logger.info(`   Tipo: ${g.type} | Activa: ${g.enabled ? '✅' : '❌'} | Eventos: ${eventCount}`);
                 logger.info(`   ID: ${g.id}`);
                 if (g.geometryCenter) {
-                    const center = g.geometryCenter as any;
+                    const center = g.geometryCenter as { coordinates: [number, number] };
                     logger.info(`   Centro: [${center.coordinates[1]}, ${center.coordinates[0]}]`);
                 }
                 if (g.geometryRadius) {

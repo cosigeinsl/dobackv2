@@ -135,6 +135,66 @@ if (Test-Path $logsDir) {
 
 Write-Host ""
 
+# ─── [0.9] Levantar Docker (PostgreSQL + Redis) si no está corriendo ─────────
+Write-Host "[0.9] Verificando servicios Docker (PostgreSQL + Redis)..." -ForegroundColor Yellow
+
+$dockerAvailable = $false
+try {
+    docker version | Out-Null 2>&1
+    $dockerAvailable = $true
+} catch {
+    Write-Host "   [ERROR] Docker no está instalado o no está corriendo" -ForegroundColor Red
+    Write-Host "   Instalá Docker Desktop desde: https://www.docker.com/products/docker-desktop/" -ForegroundColor Yellow
+    exit 1
+}
+
+$dbRunning = docker ps --filter "name=dobacksoft-db-dev" --filter "status=running" -q 2>$null
+$redisRunning = docker ps --filter "name=dobacksoft-redis-dev" --filter "status=running" -q 2>$null
+
+if ($dbRunning -and $redisRunning) {
+    Write-Host "   [OK] PostgreSQL y Redis ya están corriendo" -ForegroundColor Green
+} else {
+    Write-Host "   Levantando PostgreSQL + Redis con docker compose..." -ForegroundColor Gray
+    Push-Location $projectRoot
+    docker compose -f docker-compose.dev.yml up -d 2>&1 | ForEach-Object { Write-Host "   $_" -ForegroundColor Gray }
+    Pop-Location
+
+    Write-Host "   Esperando a que PostgreSQL esté listo..." -ForegroundColor Gray
+    $pgReady = $false
+    for ($i = 1; $i -le 30; $i++) {
+        try {
+            $result = docker exec dobacksoft-db-dev pg_isready -U postgres -d dobacksoft 2>$null
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "   [OK] PostgreSQL listo" -ForegroundColor Green
+                $pgReady = $true
+                break
+            }
+        } catch {}
+        Start-Sleep -Seconds 1
+    }
+    if (-not $pgReady) {
+        Write-Host "   [ERROR] PostgreSQL no respondió en 30 intentos" -ForegroundColor Red
+        exit 1
+    }
+
+    try {
+        docker exec dobacksoft-redis-dev redis-cli ping | Out-Null 2>&1
+        Write-Host "   [OK] Redis listo" -ForegroundColor Green
+    } catch {
+        Write-Host "   [WARNING] Redis no respondió (el sistema funciona sin Redis)" -ForegroundColor Yellow
+    }
+}
+
+# Si no existe .env, crear uno desde .env.example
+$rootEnv = Join-Path $projectRoot ".env"
+$envExample = Join-Path $projectRoot ".env.example"
+if ((-not (Test-Path $rootEnv)) -and (Test-Path $envExample)) {
+    Write-Host "   [INFO] Creando .env desde .env.example..." -ForegroundColor Yellow
+    Copy-Item $envExample $rootEnv
+    Write-Host "   [OK] .env creado — revisá las variables antes de usar en producción" -ForegroundColor Green
+}
+Write-Host ""
+
 # Verificar que los directorios existen
 if (-not (Test-Path $backendDir)) {
     Write-Host "[ERROR] Directorio backend no encontrado: $backendDir" -ForegroundColor Red
@@ -303,6 +363,23 @@ if (-not $prismaClientExists) {
     if ($prismaClientBackend) { Write-Host "   [OK] Prisma Client disponible en backend" -ForegroundColor Green }
     elseif (Test-Path $prismaClientPath) { Write-Host "   [OK] Prisma Client en raíz" -ForegroundColor Green }
     else { Write-Host "   [WARNING] Prisma Client no encontrado; ejecuta: cd backend; npx prisma generate --schema=../prisma/schema.prisma" -ForegroundColor Yellow }
+}
+Write-Host ""
+
+# Aplicar migraciones pendientes de Prisma
+Write-Host "[5.6] Aplicando migraciones de Prisma..." -ForegroundColor Yellow
+try {
+    Push-Location $backendDir
+    $migrateOutput = npx prisma migrate deploy --schema=../prisma/schema.prisma 2>&1
+    if ($LASTEXITCODE -eq 0) {
+        Write-Host "   [OK] Migraciones aplicadas" -ForegroundColor Green
+    } else {
+        Write-Host "   [WARNING] No se pudieron aplicar migraciones — verificá DATABASE_URL en .env" -ForegroundColor Yellow
+    }
+} catch {
+    Write-Host "   [WARNING] Error en migraciones: $_" -ForegroundColor Yellow
+} finally {
+    Pop-Location
 }
 Write-Host ""
 

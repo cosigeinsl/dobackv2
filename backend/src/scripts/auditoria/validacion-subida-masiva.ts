@@ -27,7 +27,7 @@ interface ValidationResult {
     step: string;
     status: 'OK' | 'ERROR' | 'WARNING';
     details: string;
-    data?: any;
+    data?: Record<string, unknown>;
     discrepancies: string[];
 }
 
@@ -75,10 +75,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push('No hay sesiones en la BD');
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -138,10 +139,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push('No hay puntos GPS en ninguna sesión');
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -194,10 +196,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push(`${sessionsWithoutStability} sesiones sin mediciones de estabilidad`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -250,10 +253,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push(`${sessionsWithoutRotativo} sesiones sin mediciones de rotativo`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -326,10 +330,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push(`Claves sin segmentos: ${missingClaves.join(', ')}`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -407,10 +412,11 @@ class SubidaMasivaValidator {
                 result.discrepancies.push(`${eventsBySeverity.sinSeverity} eventos sin campo severity`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -429,7 +435,7 @@ class SubidaMasivaValidator {
 
         try {
             // Obtener sesiones
-            const whereClause: any = { organizationId };
+            const whereClause: Record<string, unknown> = { organizationId };
             if (vehicleId) {
                 whereClause.vehicleId = vehicleId;
             }
@@ -578,7 +584,7 @@ class SubidaMasivaValidator {
                 } else if (severity === 'MODERADA' || severity === 'M') {
                     eventosPorSeveridad.moderadas++;
                 } else {
-                    const details = event.details as any;
+                    const details = event.details as Record<string, unknown>;
                     const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                     if (si !== null) {
                         const normalizedSi = this.normalizeSI(si);
@@ -636,10 +642,11 @@ class SubidaMasivaValidator {
                 sesiones: sessions.length
             };
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.details = `Error: ${error.message}`;
-            result.discrepancies.push(error.message);
+            result.details = `Error: ${err.message}`;
+            result.discrepancies.push(err.message ?? 'Unknown error');
         }
 
         return result;
@@ -664,7 +671,7 @@ class SubidaMasivaValidator {
     /**
      * Normaliza SI
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;

@@ -64,10 +64,11 @@ async function reprocesarTodasLasSesiones() {
                     logger.info(`\n📊 Progreso: ${procesados}/${sessions.length} (${((procesados / sessions.length) * 100).toFixed(1)}%)\n`);
                 }
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 errors++;
-                logger.error(`  ✗ Error en ${session.id.substring(0, 8)}...: ${error.message}`);
-                errorDetails.push(`${session.id}: ${error.message}`);
+                const msg = error instanceof Error ? error.message : String(error);
+                logger.error(`  ✗ Error en ${session.id.substring(0, 8)}...: ${msg}`);
+                errorDetails.push(`${session.id}: ${msg}`);
             }
         }
 
@@ -89,7 +90,7 @@ async function reprocesarTodasLasSesiones() {
         }
 
         // 5. Verificar nuevos segmentos
-        const nuevosTotales: any[] = await prisma.$queryRaw`
+        const nuevosTotales = await prisma.$queryRaw<Array<{ clave: number; count: bigint; hours: number }>>`
             SELECT 
                 clave,
                 COUNT(*) as count,
@@ -108,15 +109,16 @@ async function reprocesarTodasLasSesiones() {
             logger.error('  2. Geocercas no cargadas');
             logger.error('  3. Error en lógica de cálculo');
         } else {
-            nuevosTotales.forEach((s: any) => {
-                const claveName = {
+            nuevosTotales.forEach((s) => {
+                const claveNames: Record<number, string> = {
                     0: 'Taller',
                     1: 'Parque',
                     2: 'Emergencia',
                     3: 'Siniestro',
                     4: 'Retirada',
                     5: 'Regreso'
-                }[s.clave] || 'Desconocido';
+                };
+                const claveName = claveNames[s.clave] ?? 'Desconocido';
 
                 logger.info(`  Clave ${s.clave} (${claveName}): ${s.count} segmentos, ${s.hours}h`);
             });
@@ -124,9 +126,9 @@ async function reprocesarTodasLasSesiones() {
 
         logger.info('\n✅ Reprocesamiento finalizado');
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error fatal:', error);
-        logger.error(error.stack);
+        logger.error(error instanceof Error ? error.stack : String(error));
         process.exit(1);
     } finally {
         await prisma.$disconnect();

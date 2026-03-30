@@ -12,7 +12,7 @@ export class ProcessingTrackingController {
     getProcessingStats = async (req: Request, res: Response) => {
         try {
             const { startDate, endDate } = req.query;
-            const organizationId = (req as any).orgId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 return res.status(400).json({
@@ -35,7 +35,7 @@ export class ProcessingTrackingController {
             });
 
         } catch (error) {
-            logger.error('Error obteniendo estadísticas de procesamiento', { error, orgId: (req as any).orgId });
+            logger.error('Error obteniendo estadísticas de procesamiento', { error, orgId: req.orgId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al obtener estadísticas'
@@ -49,7 +49,7 @@ export class ProcessingTrackingController {
      */
     getProcessingHealth = async (req: Request, res: Response) => {
         try {
-            const organizationId = (req as any).orgId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 return res.status(400).json({
@@ -67,7 +67,7 @@ export class ProcessingTrackingController {
             });
 
         } catch (error) {
-            logger.error('Error obteniendo salud del procesamiento', { error, orgId: (req as any).orgId });
+            logger.error('Error obteniendo salud del procesamiento', { error, orgId: req.orgId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al evaluar salud del procesamiento'
@@ -82,7 +82,7 @@ export class ProcessingTrackingController {
     getRecentEvents = async (req: Request, res: Response) => {
         try {
             const { limit = '50' } = req.query;
-            const organizationId = (req as any).orgId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 return res.status(400).json({
@@ -103,7 +103,7 @@ export class ProcessingTrackingController {
             });
 
         } catch (error) {
-            logger.error('Error obteniendo eventos recientes', { error, orgId: (req as any).orgId });
+            logger.error('Error obteniendo eventos recientes', { error, orgId: req.orgId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al obtener eventos'
@@ -117,7 +117,7 @@ export class ProcessingTrackingController {
      */
     getProcessingFiles = async (req: Request, res: Response) => {
         try {
-            const organizationId = (req as Request & { orgId?: string }).orgId;
+            const organizationId = req.orgId;
             if (!organizationId) {
                 return res.status(400).json({
                     success: false,
@@ -135,7 +135,7 @@ export class ProcessingTrackingController {
                 timestamp: new Date().toISOString()
             });
         } catch (error) {
-            logger.error('Error listando archivos de procesamiento', { error, orgId: (req as any).orgId });
+            logger.error('Error listando archivos de procesamiento', { error, orgId: req.orgId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno al listar archivos'
@@ -176,7 +176,7 @@ export class ProcessingTrackingController {
     startProcessing = async (req: Request, res: Response) => {
         try {
             const { fileName, filePath, fileType, vehicleId, metadata } = req.body;
-            const organizationId = (req as any).orgId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 return res.status(400).json({
@@ -208,7 +208,7 @@ export class ProcessingTrackingController {
             });
 
         } catch (error) {
-            logger.error('Error registrando inicio de procesamiento', { error, orgId: (req as any).orgId });
+            logger.error('Error registrando inicio de procesamiento', { error, orgId: req.orgId });
             res.status(500).json({
                 success: false,
                 error: 'Error interno del servidor al registrar inicio de procesamiento'

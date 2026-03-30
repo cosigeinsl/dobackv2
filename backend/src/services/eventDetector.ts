@@ -132,9 +132,26 @@ export interface EventoDetectado {
         pitch?: number;
         velocity?: number;
         cambioGx?: number;
+        // Extended metrics added by detector
+        duracionS?: number;
+        tiempoBajo60?: number;
+        tiempoBajo50?: number;
+        tiempoBajo30?: number;
+        rollMaxAbs?: number;
+        ayMaxAbsG?: number;
+        rollRateMaxAbs?: number;
+        azMax?: number;
+        accmagMax?: number;
+        timestampMinus?: Date;
+        timestampPlus?: Date;
+        samplingHz?: number;
     };
     descripcion: string;
     rotativo?: boolean;
+    /** Set during GPS correlation pass */
+    interpolatedGPS?: boolean;
+    /** Rotativo state at event time: 0 = off, 1 = on */
+    rotativoState?: 0 | 1;
 }
 
 // ============================================================================
@@ -770,7 +787,7 @@ export async function detectarEventosSesion(sessionId: string): Promise<EventoDe
                 evento.lat = gpsMatch.latitude;
                 evento.lon = gpsMatch.longitude;
                 // Velocidad en km/h (datos vienen en km/h)
-                (evento.valores as any).velocity = gpsMatch.speed || 0;
+                evento.valores.velocity = gpsMatch.speed || 0;
                 logger.debug(`GPS correlacionado para evento: diff=${minDiff}ms`);
             } else {
                 logger.warn(`⚠️ No se encontró GPS para evento en ${evento.timestamp}`);
@@ -1363,7 +1380,7 @@ export async function generateStabilityEventsForSession(
                         timestampPlus: tPlus,
                         // ✅ MEJORA: Información de frecuencia detectada
                         samplingHz: samplingHz
-                    } as any, // Usar 'as any' para permitir campos adicionales
+                    },
                     descripcion: `Evento detectado: ${tipoEvento}, SI=${(siMin * 100).toFixed(1)}%, Duración=${durationS.toFixed(2)}s, Severidad=${severidad}`
                 };
 
@@ -1568,7 +1585,7 @@ export async function generateStabilityEventsForSession(
                 // ✅ GPS exacto encontrado (diferencia < 100ms)
                 evento.lat = exactGps.latitude;
                 evento.lon = exactGps.longitude;
-                (evento as any).interpolatedGPS = false;
+                evento.interpolatedGPS = false;
 
                 if (exactGps.speed !== null && exactGps.speed !== undefined && exactGps.speed > 0) {
                     const speedKmh = exactGps.speed < 100 ? exactGps.speed * 3.6 : exactGps.speed;
@@ -1605,7 +1622,7 @@ export async function generateStabilityEventsForSession(
                         const interpolated = interpolarGPS(targetTime, prevGps, nextGps);
                         evento.lat = interpolated.lat;
                         evento.lon = interpolated.lon;
-                        (evento as any).interpolatedGPS = true;
+                        evento.interpolatedGPS = true;
 
                         if (interpolated.speed !== null && interpolated.speed > 0) {
                             const speedKmh = interpolated.speed < 100 ? interpolated.speed * 3.6 : interpolated.speed;
@@ -1624,7 +1641,7 @@ export async function generateStabilityEventsForSession(
                             evento.lon = closest.longitude;
                             // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
                             const timeDiff = Math.abs(closest.timestamp.getTime() - targetMs);
-                            (evento as any).interpolatedGPS = timeDiff >= 100;
+                            evento.interpolatedGPS = timeDiff >= 100;
 
                             if (closest.speed !== null && closest.speed !== undefined && closest.speed > 0) {
                                 const speedKmh = closest.speed < 100 ? closest.speed * 3.6 : closest.speed;
@@ -1652,7 +1669,7 @@ export async function generateStabilityEventsForSession(
                         evento.lat = prevGps.latitude;
                         evento.lon = prevGps.longitude;
                         // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
-                        (evento as any).interpolatedGPS = diffPrev >= 100;
+                        evento.interpolatedGPS = diffPrev >= 100;
 
                         if (prevGps.speed !== null && prevGps.speed !== undefined && prevGps.speed > 0) {
                             const speedKmh = prevGps.speed < 100 ? prevGps.speed * 3.6 : prevGps.speed;
@@ -1679,7 +1696,7 @@ export async function generateStabilityEventsForSession(
                         evento.lat = nextGps.latitude;
                         evento.lon = nextGps.longitude;
                         // ✅ CORRECCIÓN: Marcar como interpolado si la diferencia es > 100ms
-                        (evento as any).interpolatedGPS = diffNext >= 100;
+                        evento.interpolatedGPS = diffNext >= 100;
 
                         if (nextGps.speed !== null && nextGps.speed !== undefined && nextGps.speed > 0) {
                             const speedKmh = nextGps.speed < 100 ? nextGps.speed * 3.6 : nextGps.speed;
@@ -1730,17 +1747,17 @@ export async function generateStabilityEventsForSession(
                 // ✅ CORRECCIÓN: Mapear correctamente el estado del rotativo (solo 0 o 1)
                 const mappedState = stateMap[stateStr];
                 if (mappedState !== undefined) {
-                    (evento as any).rotativoState = mappedState;
+                    evento.rotativoState = mappedState as 0 | 1;
                 } else {
                     // Si no está en el mapa, intentar parsear como número (0 o 1)
                     const parsed = parseInt(stateStr);
-                    (evento as any).rotativoState = (parsed === 1) ? 1 : 0;
+                    evento.rotativoState = (parsed === 1) ? 1 : 0;
                 }
                 rotativoCorrelated++;
             } else {
                 // ✅ CORRECCIÓN: Si no se encuentra rotativo, usar 0 (apagado) como default
                 evento.rotativo = false;
-                (evento as any).rotativoState = 0;
+                evento.rotativoState = 0;
             }
         }
         logger.info(`🔄 Rotativo correlacionado en ${rotativoCorrelated}/${eventos.length} eventos (resto con default 0)`);
@@ -1783,13 +1800,13 @@ export async function generateStabilityEventsForSession(
         // 7. Verificar si ya existen eventos para esta sesión (usar snake_case)
         // ✅ CORRECCIÓN: Solo saltar si NO se fuerza la regeneración
         if (!options?.force) {
-            const existingCount = await prisma.$queryRaw<any[]>`
-                SELECT COUNT(*) as count 
-                FROM stability_events 
+            const existingCount = await prisma.$queryRaw<Array<{ count: string | number }>>`
+                SELECT COUNT(*) as count
+                FROM stability_events
                 WHERE session_id = ${sessionId}
             `;
 
-            const count = parseInt((existingCount[0] as any).count);
+            const count = parseInt(String(existingCount[0].count));
 
             if (count > 0) {
                 logger.warn('⚠️ Eventos ya existen para esta sesión, saltando creación (usar force=true para regenerar)', {
@@ -1851,7 +1868,7 @@ export async function generateStabilityEventsForSession(
         for (const e of eventosValidos) {
             // ✅ CORRECCIÓN: rotativoState solo tiene 2 estados: 0 (apagado) o 1 (encendido)
             // Si no se encontró correlación, usar 0 (apagado) como default
-            const rotativoState = (e as any).rotativoState ?? 0;
+            const rotativoState = e.rotativoState ?? 0;
             // ✅ Validar que rotativoState sea 0 o 1 (nunca otro valor)
             const rotativoStateValidado = (rotativoState === 1) ? 1 : 0;
 
@@ -1863,7 +1880,7 @@ export async function generateStabilityEventsForSession(
             const speed = (e.valores.velocity && e.valores.velocity > 0) ? e.valores.velocity : null;
 
             // ✅ IMPLEMENTADO: interpolatedGPS es true si realmente se interpoló GPS
-            const interpolatedGPS = (e as any).interpolatedGPS ?? false;
+            const interpolatedGPS = e.interpolatedGPS ?? false;
 
             await prisma.$executeRaw`
                 INSERT INTO stability_events (

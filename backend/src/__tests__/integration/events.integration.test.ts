@@ -3,10 +3,10 @@ import request from 'supertest';
 import { app, prisma, server, webSocketService } from '../../app';
 
 describe.skip('Events Integration Tests (API Event schema difiere del test - pendiente adaptar)', () => {
-    let testOrganization: any;
-    let testUser: any;
-    let testVehicle: any;
-    let testSession: any;
+    let testOrganization: { id: string };
+    let testUser: { id: string };
+    let testVehicle: { id: string };
+    let testSession: { id: string };
     let authToken: string;
 
     beforeAll(async () => {
@@ -225,7 +225,7 @@ describe.skip('Events Integration Tests (API Event schema difiere del test - pen
     });
 
     describe('GET /api/events/:id', () => {
-        let testEvent: any;
+        let testEvent: { id: string; type: string; severity: string };
 
         beforeEach(async () => {
             // Crear evento de prueba
@@ -447,7 +447,7 @@ describe.skip('Events Integration Tests (API Event schema difiere del test - pen
     });
 
     describe('PUT /api/events/:id', () => {
-        let testEvent: any;
+        let testEvent: { id: string };
 
         beforeEach(async () => {
             // Crear evento de prueba
@@ -516,7 +516,7 @@ describe.skip('Events Integration Tests (API Event schema difiere del test - pen
     });
 
     describe('DELETE /api/events/:id', () => {
-        let testEvent: any;
+        let testEvent: { id: string };
 
         beforeEach(async () => {
             // Crear evento de prueba

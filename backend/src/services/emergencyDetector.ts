@@ -4,6 +4,7 @@
  */
 
 
+import { Park, SessionType } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 import { haversineDistance } from '../utils/geo';
@@ -114,7 +115,7 @@ export async function puntoEstaEnParque(
     lat: number,
     lon: number,
     parkId?: string
-): Promise<{ estaEnParque: boolean; parque?: any }> {
+): Promise<{ estaEnParque: boolean; parque?: Park }> {
     // Si se proporciona parkId, verificar ese parque específico
     if (parkId) {
         const park = await prisma.park.findUnique({
@@ -384,7 +385,7 @@ export async function analizarOperacionesVehiculo(
     parques_detectados: ParqueBomberos[];
 }> {
     // Obtener sesiones del vehículo
-    const sessionFilter: any = { vehicleId };
+    const sessionFilter: { vehicleId: string; startTime?: { gte?: Date; lte?: Date } } = { vehicleId };
     if (from || to) {
         sessionFilter.startTime = {};
         if (from) sessionFilter.startTime.gte = from;
@@ -457,7 +458,7 @@ export async function actualizarClasificacionSesion(
         await prisma.session.update({
             where: { id: clasificacion.sessionId },
             data: {
-                type: clasificacion.tipo as any, // Mapear a SessionType del schema
+                type: clasificacion.tipo as unknown as SessionType, // TipoSesion → SessionType cross-enum mapping
                 parkId: clasificacion.parqueOrigen?.id || clasificacion.parqueDestino?.id
             }
         });

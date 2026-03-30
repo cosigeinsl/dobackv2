@@ -48,11 +48,11 @@ export class TelemetryV2Controller {
         const to = params.to;
         const vehicleId = params.vehicleId;
         const vehicleIds = params.vehicleIds ?? [];
-        const page = params.page ?? 1;
-        const limit = params.limit ?? 20;
+        const page = Math.max(1, params.page ?? 1);
+        const limit = Math.min(100, Math.max(1, params.limit ?? 20));
 
-        const skip = (Number(page) - 1) * Number(limit);
-        const take = Number(limit);
+        const skip = (page - 1) * limit;
+        const take = limit;
 
         type SessionRow = {
             id: string;
@@ -1440,8 +1440,8 @@ export class TelemetryV2Controller {
         const from = (req.query.from as string) || (req.query.startDate as string);
         const to = (req.query.to as string) || (req.query.endDate as string);
         const vehicleId = req.query.vehicleId as string | undefined;
-        const page = Number(req.query.page) || 1;
-        const limit = Number(req.query.limit) || 50;
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 50));
         const orgId = req.orgId;
 
         logger.debug('[TelemetryV2Controller.getVisorBootstrap] entry', { from, to, vehicleId, page, limit, hasOrgId: !!orgId });

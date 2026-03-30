@@ -294,7 +294,13 @@ export class LocalSpeedLimitService {
         type OsmRow = { idx: number; lat: number; lon: number; maxspeed: number; road_type: string | null; highway?: string | null; zone_maxspeed?: string | null; dist_m: number };
 
         try {
-            const values = unique.map((p, i) => `(${i}, ${p.lat}::float, ${p.lon}::float)`).join(', ');
+            // SECURITY: validate lat/lon are finite numbers before SQL interpolation
+            // (PostgreSQL VALUES clause doesn't support $N parameterized placeholders)
+            const sanitized = unique.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
+            if (sanitized.length === 0) return result;
+
+            const values = sanitized.map((p, i) => `(${i}, ${Number(p.lat)}::float, ${Number(p.lon)}::float)`).join(', ');
+            const safeK = Math.max(1, Math.min(Number(K) || 3, 10));
             const rows = await prisma.$queryRawUnsafe<OsmRow[]>(`
                 SELECT p.idx, p.lat, p.lon, r.maxspeed, r.road_type, r.highway, r.zone_maxspeed,
                     ST_Distance(r.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography)::double precision AS dist_m
@@ -304,7 +310,7 @@ export class LocalSpeedLimitService {
                     FROM road_speed_limits
                     WHERE ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, ${SEARCH_RADIUS_SECONDARY_M})
                     ORDER BY geom <-> ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography
-                    LIMIT ${K}
+                    LIMIT ${safeK}
                 ) r
             `);
 

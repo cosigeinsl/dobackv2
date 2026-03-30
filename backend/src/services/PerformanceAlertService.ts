@@ -56,7 +56,12 @@ export class PerformanceAlertService {
     /**
      * Evalúa reglas para una agregación específica
      */
-    private async evaluateAggregationRules(aggregation: any) {
+    private async evaluateAggregationRules(aggregation: {
+        p95: number;
+        p99: number;
+        organizationId: string | null;
+        [key: string]: unknown;
+    }) {
         const rules = [
             {
                 type: 'latency',
@@ -77,14 +82,14 @@ export class PerformanceAlertService {
         for (const rule of rules) {
             const currentValue = aggregation[rule.metric];
 
-            if (currentValue > rule.threshold) {
+            if (Number(currentValue) > rule.threshold) {
                 await this.createAlert({
                     type: rule.type,
-                    severity: rule.severity as any,
+                    severity: rule.severity,
                     message: rule.message,
                     metric: rule.metric,
                     threshold: rule.threshold,
-                    currentValue,
+                    currentValue: Number(currentValue),
                     organizationId: aggregation.organizationId
                 });
             }
@@ -138,18 +143,18 @@ export class PerformanceAlertService {
 
             // Filtrar métricas que tengan 'status' en el path de labels
             const errorMetrics = allMetrics.filter(m => {
-                const labels = m.labels as any;
-                if (!labels || !labels.path) return false;
-                const path = typeof labels.path === 'string' ? labels.path : JSON.stringify(labels.path);
-                return path.includes('status');
+                const labels = m.labels as Record<string, unknown>;
+                if (!labels || !labels['path']) return false;
+                const labelPath = typeof labels['path'] === 'string' ? labels['path'] : JSON.stringify(labels['path']);
+                return labelPath.includes('status');
             });
 
             // Calcular tasa de errores (simplificado)
             // En producción, esto debería ser más sofisticado
             const totalRequests = errorMetrics.length;
             const errorRequests = errorMetrics.filter(m => {
-                const labels = m.labels as any;
-                return labels?.status && parseInt(labels.status) >= 500;
+                const labels = m.labels as Record<string, unknown>;
+                return labels?.['status'] && parseInt(String(labels['status'])) >= 500;
             }).length;
 
             if (totalRequests > 0) {
@@ -211,7 +216,7 @@ export class PerformanceAlertService {
                     data: {
                         currentValue: data.currentValue,
                         message: data.message,
-                        severity: data.severity as any
+                        severity: data.severity
                     }
                 });
                 logger.debug('Alerta actualizada', { alertId: existingAlert.id });
@@ -223,7 +228,7 @@ export class PerformanceAlertService {
                     data: {
                         id: crypto.randomUUID(),
                         type: data.type,
-                        severity: data.severity as any,
+                        severity: data.severity,
                         message: data.message,
                         metric: data.metric,
                         threshold: data.threshold,
@@ -251,7 +256,13 @@ export class PerformanceAlertService {
     /**
      * Envía notificación de alerta
      */
-    private async sendNotification(alert: any) {
+    private async sendNotification(alert: {
+        id: string;
+        type: string;
+        severity: string;
+        message: string;
+        organizationId: string | null;
+    }) {
         try {
             // Enviar email si la severidad es alta o crítica
             if (alert.severity === 'high' || alert.severity === 'critical') {
@@ -302,7 +313,7 @@ export class PerformanceAlertService {
             return [];
         }
 
-        const where: any = {
+        const where: { resolved: boolean; organizationId?: string } = {
             resolved: false
         };
 

@@ -67,6 +67,12 @@ export class EventController {
         try {
             const { id } = req.params;
             const { type, status, data, displayData, vehicleIds } = req.body;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                res.status(400).json({ success: false, message: 'ID de organización no válido' });
+                return;
+            }
 
             if (!id) {
                 res.status(400).json({ success: false, message: 'ID de evento no válido' });
@@ -82,7 +88,7 @@ export class EventController {
                 return;
             }
 
-            const event = await eventService.updateEvent(id, {
+            const event = await eventService.updateEvent(id, organizationId, {
                 name: data.name,
                 description: data.description,
                 type: type as EventType,
@@ -90,7 +96,7 @@ export class EventController {
                 isPredefined: data.isPredefined || false,
                 conditions: data.conditions || [],
                 vehicles: vehicleIds,
-                organizationId: (req as AuthRequest).user?.organizationId || ''
+                organizationId
             });
 
             res.json({ success: true, data: event });
@@ -106,7 +112,7 @@ export class EventController {
     async getEvents(req: AuthRequest, res: Response): Promise<void> {
         try {
             const { status, type, vehicleId } = req.query;
-            const organizationId = (req as any).orgId ?? (req as AuthRequest).user?.organizationId;
+            const organizationId = req.orgId;
 
             if (!organizationId) {
                 logger.warn('Intento de acceso a eventos sin organizationId');
@@ -140,13 +146,24 @@ export class EventController {
     async getEvent(req: Request, res: Response): Promise<void> {
         try {
             const { id } = req.params;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                res.status(400).json({ success: false, message: 'ID de organización no válido' });
+                return;
+            }
 
             if (!id) {
                 res.status(400).json({ success: false, message: 'ID de evento no válido' });
                 return;
             }
 
-            const event = await eventService.getEvent(id);
+            const event = await eventService.getEvent(id, organizationId);
+
+            if (!event) {
+                res.status(404).json({ success: false, message: 'Evento no encontrado' });
+                return;
+            }
 
             res.json({ success: true, data: event });
         } catch (error) {
@@ -159,6 +176,12 @@ export class EventController {
         try {
             const { id } = req.params;
             const { status } = req.body;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                res.status(400).json({ success: false, message: 'ID de organización no válido' });
+                return;
+            }
 
             if (!id || !status) {
                 res.status(400).json({
@@ -168,7 +191,7 @@ export class EventController {
                 return;
             }
 
-            const event = await eventService.updateEventStatus(id, status as EventStatus);
+            const event = await eventService.updateEventStatus(id, organizationId, status as EventStatus);
 
             res.json({ success: true, data: event });
         } catch (error) {
@@ -183,13 +206,19 @@ export class EventController {
     async deleteEvent(req: Request, res: Response): Promise<void> {
         try {
             const { id } = req.params;
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                res.status(400).json({ success: false, message: 'ID de organización no válido' });
+                return;
+            }
 
             if (!id) {
                 res.status(400).json({ success: false, message: 'ID de evento no válido' });
                 return;
             }
 
-            await eventService.deleteEvent(id);
+            await eventService.deleteEvent(id, organizationId);
 
             res.json({ success: true, message: 'Evento eliminado correctamente' });
         } catch (error) {
@@ -200,7 +229,14 @@ export class EventController {
 
     async deleteAllEvents(req: Request, res: Response): Promise<void> {
         try {
-            await eventService.deleteAllEvents();
+            const organizationId = req.orgId;
+
+            if (!organizationId) {
+                res.status(400).json({ success: false, message: 'ID de organización no válido' });
+                return;
+            }
+
+            await eventService.deleteAllEvents(organizationId);
 
             res.json({ success: true, message: 'Todos los eventos han sido eliminados' });
         } catch (error) {

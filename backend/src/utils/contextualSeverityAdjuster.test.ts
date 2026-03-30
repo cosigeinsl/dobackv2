@@ -228,7 +228,7 @@ describe('ContextualSeverityAdjuster', () => {
         it('debe manejar valores null/undefined', () => {
             const result = adjuster.adjust('MODERADA', {
                 pitch: undefined,
-                speed: null as any,
+                speed: null as unknown as number,
                 speedLimit: undefined
             });
             

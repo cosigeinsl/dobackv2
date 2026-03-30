@@ -12,7 +12,12 @@ export class PostGISGeometryService {
     /**
      * Convierte geometría JSON a formato PostGIS
      */
-    async convertJsonToPostGIS(geometry: any): Promise<string | null> {
+    async convertJsonToPostGIS(geometry: {
+        type?: string;
+        coordinates?: unknown;
+        center?: { lat: number; lon: number };
+        radius?: number;
+    } | null | undefined): Promise<string | null> {
         try {
             if (!geometry || typeof geometry !== 'object') {
                 return null;

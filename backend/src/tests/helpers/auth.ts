@@ -18,7 +18,7 @@ export const createTestUser = async () => {
     return user;
 };
 
-export const generateTestToken = (user: any) => {
+export const generateTestToken = (user: { id: string | number; email: string; role: string; organizationId?: string | number | null }) => {
     return jwt.sign(
         {
             id: user.id,

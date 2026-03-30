@@ -1,4 +1,4 @@
-import { EventStatus } from '@prisma/client';
+import { EventStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { CreateEventDTO } from '../types/event';
 import { logger } from '../utils/logger';
@@ -31,7 +31,7 @@ export class EventService {
             logger.info('🔍 Filtros recibidos:', filters);
 
             // Construir where clause para la consulta SQL
-            const where: any = {};
+            const where: Prisma.stability_eventsWhereInput = {};
 
             // Filtrar por tipo si se proporciona
             if (filters.type) where.type = filters.type;
@@ -95,12 +95,12 @@ export class EventService {
             }
 
             // Mapear a formato para clustering
-            const result = events.map((ev: any) => ({
+            const result = events.map((ev) => ({
                 lat: ev.lat || 0,
                 lon: ev.lon || 0,
                 type: ev.type || 'unknown',
                 timestamp: ev.timestamp || new Date(),
-                severity: ev.details?.severity || 'unknown',
+                severity: (ev.details as Record<string, unknown> | null)?.severity as string || 'unknown',
                 vehicleIdentifier: ev.Session?.vehicleId || 'unknown'
             }));
 
@@ -152,7 +152,13 @@ export class EventService {
         return event;
     }
 
-    async updateEvent(id: string, updateData: Partial<CreateEventDTO>) {
+    async updateEvent(id: string, organizationId: string, updateData: Partial<CreateEventDTO>) {
+        // Verify ownership before updating
+        const existing = await prisma.event.findFirst({ where: { id, organizationId } });
+        if (!existing) {
+            throw new Error('Evento no encontrado o no pertenece a la organización');
+        }
+
         const event = await prisma.event.update({
             where: { id },
             data: {
@@ -193,9 +199,9 @@ export class EventService {
         return event;
     }
 
-    async getEvent(id: string) {
-        return prisma.event.findUnique({
-            where: { id },
+    async getEvent(id: string, organizationId: string) {
+        return prisma.event.findFirst({
+            where: { id, organizationId },
             include: {
                 EventVehicle: {
                     include: {
@@ -206,14 +212,24 @@ export class EventService {
         });
     }
 
-    async updateEventStatus(id: string, status: EventStatus) {
+    async updateEventStatus(id: string, organizationId: string, status: EventStatus) {
+        const existing = await prisma.event.findFirst({ where: { id, organizationId } });
+        if (!existing) {
+            throw new Error('Evento no encontrado o no pertenece a la organización');
+        }
+
         return prisma.event.update({
             where: { id },
             data: { status }
         });
     }
 
-    async deleteEvent(id: string) {
+    async deleteEvent(id: string, organizationId: string) {
+        const existing = await prisma.event.findFirst({ where: { id, organizationId } });
+        if (!existing) {
+            throw new Error('Evento no encontrado o no pertenece a la organización');
+        }
+
         // Eliminar relaciones con vehículos primero
         await prisma.eventVehicle.deleteMany({
             where: { eventId: id }
@@ -225,11 +241,21 @@ export class EventService {
         });
     }
 
-    async deleteAllEvents() {
-        // Eliminar todas las relaciones con vehículos
-        await prisma.eventVehicle.deleteMany({});
+    async deleteAllEvents(organizationId: string) {
+        const orgEvents = await prisma.event.findMany({
+            where: { organizationId },
+            select: { id: true }
+        });
+        const eventIds = orgEvents.map(e => e.id);
 
-        // Eliminar todos los eventos
-        return prisma.event.deleteMany({});
+        // Eliminar relaciones con vehículos de esta org
+        await prisma.eventVehicle.deleteMany({
+            where: { eventId: { in: eventIds } }
+        });
+
+        // Eliminar eventos de esta org
+        return prisma.event.deleteMany({
+            where: { organizationId }
+        });
     }
 }

@@ -1867,7 +1867,7 @@ export async function processGPSArrayForSpeedAnalysis(
 
             // ✅ NUEVO: Agregar contexto de registros anteriores/posteriores
             const idx = speedData.findIndex(d => d.timestamp === timestamp);
-            const contexto: { anterior?: any; posterior?: any } = {};
+            const contexto: { anterior?: { timestamp: string; velocidad: number; lat: number; lon: number }; posterior?: { timestamp: string; velocidad: number; lat: number; lon: number } } = {};
             
             if (idx >= 0) {
                 // Buscar registro anterior (hasta 5 segundos antes)
@@ -2193,7 +2193,7 @@ export async function analizarVelocidades(sessionIds: string[], from?: Date | st
 
     // Calcular velocidades de todas las sesiones
 
-    const gpsWhere: any = {
+    const gpsWhere: { sessionId: { in: string[] }; speed: { gt: number }; timestamp?: { gte: Date; lte: Date } } = {
         sessionId: { in: sessionIds },
         speed: { gt: 0 }
     };

@@ -258,7 +258,7 @@ export const reportGeneratorMiddleware = async (
             startDate: new Date(req.query.startDate as string),
             endDate: new Date(req.query.endDate as string),
             vehicleId: req.query.vehicleId != null ? String(req.query.vehicleId) : undefined,
-            organizationId: (req as any).orgId ?? (req as any).user?.organizationId ?? undefined,
+            organizationId: req.orgId ?? req.user?.organizationId ?? undefined,
             type: req.query.type as 'stability' | 'maintenance' | 'activity'
         };
 
@@ -284,7 +284,7 @@ export const reportGeneratorMiddleware = async (
         }
 
         // Almacenar reporte en la respuesta
-        (req as any).report = report;
+        req.report = report;
         next();
     } catch (error) {
         next(error);

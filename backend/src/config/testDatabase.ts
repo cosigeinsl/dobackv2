@@ -10,7 +10,7 @@ export class TestDatabaseManager {
         this.prisma = new PrismaClient({
             datasources: {
                 db: {
-                    url: process.env.TEST_DATABASE_URL || 'postgresql://test:test@localhost:5432/dobacksoft_test'
+                    url: process.env.TEST_DATABASE_URL || process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5434/dobacksoft?schema=public'
                 }
             }
         });

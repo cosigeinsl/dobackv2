@@ -1,5 +1,7 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { redisPubSub } from './RedisPubSubService';
+import { CC_REDIS_CHANNELS, VehiclePosition } from '../types/commandCenter';
 
 export interface VehicleStatePosition {
     latitude: number;
@@ -217,6 +219,57 @@ class VehicleStateTrackerService {
 
     clearCache(): void {
         this.cache.clear();
+    }
+
+    /**
+     * Update the in-memory position for a vehicle from a live GPS event and
+     * publish the state change to Redis PubSub so connected Command Center
+     * clients receive the update in real time.
+     *
+     * @param vehicleId - The vehicle's DB id (UUID)
+     * @param position  - The new VehiclePosition from RealTimeGPSServiceV2
+     */
+    async updatePosition(vehicleId: string, position: VehiclePosition): Promise<void> {
+        const previousState = this.cache.has(vehicleId)
+            ? this.cache.get(vehicleId)!
+            : null;
+
+        // Build a minimal state update from the incoming position
+        const newState: VehicleState = {
+            vehicleId,
+            lastState: previousState?.lastState ?? null,
+            lastSeenAt: new Date(),
+            lastPosition: {
+                latitude: position.latitude,
+                longitude: position.longitude,
+                altitude: position.altitude ?? null,
+                timestamp: new Date()
+            },
+            lastGeofenceId: previousState?.lastGeofenceId ?? null,
+            inferred: true
+        };
+
+        // 1. Update in-memory cache
+        this.cache.set(vehicleId, newState);
+
+        // 2. Publish state change to Redis PubSub (scoped to org)
+        try {
+            await redisPubSub.publish(
+                CC_REDIS_CHANNELS.vehicleState(position.organizationId),
+                {
+                    vehicleId,
+                    organizationId: position.organizationId,
+                    previousState,
+                    newState
+                }
+            );
+        } catch (err) {
+            // Never crash the caller — log and continue
+            logger.error('[VehicleStateTracker] Error publicando estado en Redis PubSub', {
+                vehicleId,
+                err
+            });
+        }
     }
 
     private async loadStateFromDatabase(vehicleId: string): Promise<VehicleState> {

@@ -164,31 +164,32 @@ export class GeofenceService {
             }
 
             switch (geofence.type) {
-                case 'CIRCLE':
+                case 'CIRCLE': {
+                    const center = geofence.geometryCenter as Record<string, unknown>;
+                    const coords = center['coordinates'] as number[];
                     return this.isPointInsideCircle(
                         latitude,
                         longitude,
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
-                    (geofence.geometryCenter as any).coordinates[1],
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
-                        (geofence.geometryCenter as any).coordinates[0],
+                        coords[1],
+                        coords[0],
                         geofence.geometryRadius || 0
                     );
+                }
 
-                case 'POLYGON':
+                case 'POLYGON': {
+                    const geom = geofence.geometry as Record<string, unknown>;
                     return this.isPointInsidePolygon(
                         latitude,
                         longitude,
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
-                        (geofence.geometry as any).coordinates[0]
+                        (geom['coordinates'] as number[][][])[0]
                     );
+                }
 
                 case 'RECTANGLE':
                     return this.isPointInsideRectangle(
                         latitude,
                         longitude,
-                        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue geometry, GeoJSON shape at runtime
-                        geofence.geometry as any
+                        geofence.geometry as Record<string, number>
                     );
 
                 default:

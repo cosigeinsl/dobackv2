@@ -3,11 +3,13 @@
  */
 
 import { computeConfirmationStatusAndReasons } from '../../services/speedAnalyzer';
+import type { SpeedLimitDecision } from '../../types/speedLimit';
+import type { TipoVia } from '../../services/speedAnalyzer';
 
 describe('computeConfirmationStatusAndReasons', () => {
     it('debe retornar CONFIRMED cuando source valhalla, match OK, gps OK, speed OK, roadType y limit OK', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
@@ -21,7 +23,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('debe retornar REJECTED cuando antiParallelRejected', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'default', ruleApplied: 'FALLBACK_URBANA_50' } as any,
+            decision: { source: 'default', ruleApplied: 'FALLBACK_URBANA_50' } as unknown as SpeedLimitDecision,
             limitSource: 'fallback',
             matchQuality: { acceptable: false, matchDistance: 30, matchType: 'matched', roadClass: 'residential' },
             gpsQuality: 'GOOD',
@@ -34,7 +36,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('debe retornar REJECTED cuando gpsQuality BAD', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla' } as any,
+            decision: { source: 'valhalla' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: true },
             gpsQuality: 'BAD',
@@ -46,7 +48,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('debe retornar NOT_CONFIRMED cuando fallback limit', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'default', ruleApplied: 'FALLBACK_URBANA_50' } as any,
+            decision: { source: 'default', ruleApplied: 'FALLBACK_URBANA_50' } as unknown as SpeedLimitDecision,
             limitSource: 'fallback',
             matchQuality: { acceptable: false },
             gpsQuality: 'GOOD',
@@ -58,7 +60,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('debe retornar REJECTED cuando ruleApplied NO_EVIDENCE', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'default', ruleApplied: 'NO_EVIDENCE' } as any,
+            decision: { source: 'default', ruleApplied: 'NO_EVIDENCE' } as unknown as SpeedLimitDecision,
             limitSource: 'fallback',
             matchQuality: { acceptable: true },
             gpsQuality: 'GOOD',
@@ -70,7 +72,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('MATCH_DISTANCE_HIGH solo => NOT_CONFIRMED (no REJECTED)', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla' } as any,
+            decision: { source: 'valhalla' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: false, matchDistance: 35, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
@@ -83,7 +85,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('matchDistance=35, matchType=matched, gps OK => NOT_CONFIRMED (zona gris 25–40m)', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla' } as any,
+            decision: { source: 'valhalla' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: false, matchDistance: 35, matchType: 'matched', roadClass: 'residential' },
             gpsQuality: 'GOOD',
@@ -96,7 +98,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('MATCH_DISTANCE_HIGH + consistencia de tramo => CONFIRMED (promotedBySegmentConsistency)', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: false, matchDistance: 35, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
@@ -113,12 +115,12 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('tipoVia=unknown => NOT_CONFIRMED con MISSING_ROADTYPE', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
             speedQuality: 'VALID',
-            tipoVia: 'unknown' as any,
+            tipoVia: 'unknown' as unknown as TipoVia,
             speedLimit: 90
         });
         expect(result.confirmationStatus).toBe('NOT_CONFIRMED');
@@ -131,7 +133,7 @@ describe('computeConfirmationStatusAndReasons', () => {
                 source: 'osm_explicit',
                 ruleApplied: 'MIN_TRUCK_AND_ROAD',
                 rawOsmTags: { highway: 'path' }
-            } as any,
+            } as unknown as SpeedLimitDecision,
             limitSource: 'osm_explicit',
             matchQuality: { acceptable: true, matchDistance: 5, matchType: 'matched', roadClass: 'path' },
             gpsQuality: 'GOOD',
@@ -146,7 +148,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('speedLimit=0 => NOT_CONFIRMED con MISSING_LIMIT', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as any,
+            decision: { source: 'valhalla', ruleApplied: 'VALHALLA_EDGE_SPEED_LIMIT' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: true, matchDistance: 10, matchType: 'matched', roadClass: 'primary' },
             gpsQuality: 'GOOD',
@@ -160,7 +162,7 @@ describe('computeConfirmationStatusAndReasons', () => {
 
     it('MATCH_DISTANCE_HIGH sin consistencia suficiente => NOT_CONFIRMED', () => {
         const result = computeConfirmationStatusAndReasons({
-            decision: { source: 'valhalla' } as any,
+            decision: { source: 'valhalla' } as unknown as SpeedLimitDecision,
             limitSource: 'valhalla',
             matchQuality: { acceptable: false, matchDistance: 35, matchType: 'matched' },
             gpsQuality: 'GOOD',

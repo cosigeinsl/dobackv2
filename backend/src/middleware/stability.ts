@@ -92,7 +92,7 @@ export const stabilityProcessorMiddleware = async (
         });
 
         // Añadir métricas a la respuesta
-        (req as any).stabilityMetrics = metrics;
+        req.stabilityMetrics = metrics;
         next();
     } catch (error) {
         next(error);
@@ -113,7 +113,7 @@ export const stabilityLimitsMiddleware = async (
         }
 
         // Usar límites por defecto
-        (req as any).stabilityLimits = {
+        req.stabilityLimits = {
             ltrMax: 0.8,
             ssfMin: 1.2,
             drsMax: 0.5
@@ -200,7 +200,7 @@ export const stabilityHistoryMiddleware = async (
         };
 
         // Añadir datos históricos a la respuesta
-        (req as any).stabilityHistory = {
+        req.stabilityHistory = {
             data: stabilityData,
             trends
         };

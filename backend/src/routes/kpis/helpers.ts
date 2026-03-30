@@ -54,6 +54,6 @@ export function parseDates(from?: string, to?: string): ParsedDates {
  * Obtiene organizationId del request (después de requireOrg)
  */
 export function getOrgId(req: Request): string | null {
-    return (req as any).orgId || (req as any).user?.organizationId || null;
+    return req.orgId || req.user?.organizationId || null;
 }
 

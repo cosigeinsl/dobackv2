@@ -44,7 +44,7 @@ export class ErrorTrackingService {
                         count: existingError.count + 1,
                         lastSeen: new Date(),
                         context: {
-                            ...(existingError.context as any || {}),
+                            ...(existingError.context as Record<string, unknown> || {}),
                             lastOccurrence: {
                                 route: context.route,
                                 method: context.method,
@@ -112,7 +112,7 @@ export class ErrorTrackingService {
         offset?: number;
     }) {
         try {
-            const where: any = {};
+            const where: { organizationId?: string; resolved?: boolean } = {};
 
             if (filters.organizationId) {
                 where.organizationId = filters.organizationId;

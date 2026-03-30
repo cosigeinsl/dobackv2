@@ -77,7 +77,7 @@ describe('DataCorrelationService - PLASMA Integration', () => {
             if (evidence.length > 0) {
                 expect(evidence[0].confidence).toBeDefined();
                 expect(evidence[0].method).toBe('OFFSET_MEDIAN');
-                expect((evidence[0].metadata as any).offsetMs).toBeDefined();
+                expect((evidence[0].metadata as unknown as Record<string, unknown>).offsetMs).toBeDefined();
             }
         });
 
@@ -122,7 +122,7 @@ describe('DataCorrelationService - PLASMA Integration', () => {
             }
 
             expect(evidence.metadata).toBeDefined();
-            const metadata = evidence.metadata as any;
+            const metadata = evidence.metadata as unknown as Record<string, unknown>;
             expect(metadata.offsetMs).toBeDefined();
             expect(metadata.offsetSec).toBeDefined();
             expect(metadata.offsetStability).toBeDefined();

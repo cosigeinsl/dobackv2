@@ -24,17 +24,33 @@ jest.mock('bcrypt', () => ({
 }));
 
 // Mock de jsonwebtoken
-jest.mock('jsonwebtoken', () => ({
-    sign: jest.fn(),
-    verify: jest.fn()
-}));
+jest.mock('jsonwebtoken', () => {
+    class TokenExpiredError extends Error {
+        constructor(message: string) {
+            super(message);
+            this.name = 'TokenExpiredError';
+        }
+    }
+    class JsonWebTokenError extends Error {
+        constructor(message: string) {
+            super(message);
+            this.name = 'JsonWebTokenError';
+        }
+    }
+    return {
+        sign: jest.fn(),
+        verify: jest.fn(),
+        TokenExpiredError,
+        JsonWebTokenError
+    };
+});
 
 import { prisma } from '../../lib/prisma';
 
 describe('AuthService', () => {
     let service: AuthService;
-    let mockLogger: any;
-    let mockPrismaClient: any;
+    let mockLogger: { info: jest.Mock; error: jest.Mock; warn: jest.Mock; debug: jest.Mock };
+    let mockPrismaClient: jest.Mocked<Partial<PrismaClient>>;
 
     const mockUser = {
         id: '1',
@@ -64,18 +80,18 @@ describe('AuthService', () => {
             sendPasswordResetEmail: jest.fn()
         };
         
-        service = new AuthService(mockNotificationService as any);
+        service = new AuthService(mockNotificationService as unknown as ConstructorParameters<typeof AuthService>[0]);
     });
 
     describe('login', () => {
         it('should successfully login with valid credentials', async () => {
             // Arrange
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-            (bcrypt.compare as any).mockResolvedValue(true);
-            (jwt.sign as any).mockReturnValue('test-token');
+            (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+            (jwt.sign as jest.Mock).mockReturnValue('test-token');
 
             // Act
-            const result = await service.login('test@example.com', 'password123');
+            const result = await service.login({ email: 'test@example.com', password: 'password123' });
 
             // Assert
             expect(result.success).toBe(true);
@@ -83,7 +99,13 @@ describe('AuthService', () => {
             expect(result.data).toHaveProperty('access_token');
             expect(result.data.user.email).toBe(mockUser.email);
             expect(prisma.user.findUnique).toHaveBeenCalledWith({
-                where: { email: 'test@example.com' }
+                where: { email: 'test@example.com' },
+                select: expect.objectContaining({
+                    id: true,
+                    email: true,
+                    name: true,
+                    password: true
+                })
             });
             expect(bcrypt.compare).toHaveBeenCalledWith('password123', mockUser.password);
         });
@@ -93,7 +115,7 @@ describe('AuthService', () => {
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(null);
 
             // Act & Assert
-            await expect(service.login('nonexistent@example.com', 'password123')).rejects.toThrow(
+            await expect(service.login({ email: 'nonexistent@example.com', password: 'password123' })).rejects.toThrow(
                 /Credenciales inv/
             );
         });
@@ -101,10 +123,10 @@ describe('AuthService', () => {
         it('should throw error with invalid password', async () => {
             // Arrange
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-            (bcrypt.compare as any).mockResolvedValue(false);
+            (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
             // Act & Assert
-            await expect(service.login('test@example.com', 'wrongpassword')).rejects.toThrow(
+            await expect(service.login({ email: 'test@example.com', password: 'wrongpassword' })).rejects.toThrow(
                 /Credenciales inv/
             );
         });
@@ -122,7 +144,7 @@ describe('AuthService', () => {
             };
 
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(null); // Email no existe
-            (bcrypt.hash as any).mockResolvedValue('hashedPassword123');
+            (bcrypt.hash as jest.Mock).mockResolvedValue('hashedPassword123');
             (prisma.user.create as jest.Mock).mockResolvedValue({
                 id: '2',
                 ...registerData,
@@ -171,7 +193,7 @@ describe('AuthService', () => {
                 role: mockUser.role,
                 organizationId: mockUser.organizationId
             };
-            (jwt.verify as any).mockReturnValue(decodedToken);
+            (jwt.verify as jest.Mock).mockReturnValue(decodedToken);
 
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
             
@@ -187,12 +209,12 @@ describe('AuthService', () => {
 
         it('should throw error with invalid token', async () => {
             // Arrange
-            (jwt.verify as any).mockImplementation(() => {
-                throw new Error('Token inválido');
+            (jwt.verify as jest.Mock).mockImplementation(() => {
+                throw new jwt.JsonWebTokenError('invalid token');
             });
 
             // Act & Assert
-            await expect(service.validateToken('invalid-token')).rejects.toThrow('Token inválido');
+            await expect(service.validateToken('invalid-token')).rejects.toThrow(/Token inv/);
         });
     });
 
@@ -200,8 +222,8 @@ describe('AuthService', () => {
         it('should successfully change password', async () => {
             // Arrange
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-            (bcrypt.compare as any).mockResolvedValue(true);
-            (bcrypt.hash as any).mockResolvedValue('newHashedPassword');
+            (bcrypt.compare as jest.Mock).mockResolvedValue(true);
+            (bcrypt.hash as jest.Mock).mockResolvedValue('newHashedPassword');
             (prisma.user.update as jest.Mock).mockResolvedValue({
                 ...mockUser,
                 password: 'newHashedPassword'
@@ -222,11 +244,11 @@ describe('AuthService', () => {
         it('should throw error with incorrect current password', async () => {
             // Arrange
             (prisma.user.findUnique as jest.Mock).mockResolvedValue(mockUser);
-            (bcrypt.compare as any).mockResolvedValue(false);
+            (bcrypt.compare as jest.Mock).mockResolvedValue(false);
 
             // Act & Assert
             await expect(service.changePassword('1', 'wrongPassword', 'newPassword')).rejects.toThrow(
-                /Contraseña actual incorrecta|Contrasea actual incorrecta/
+                /Contrase.*a actual incorrecta/
             );
         });
     });
@@ -236,13 +258,15 @@ describe('AuthService', () => {
             // Arrange
             const mockToken = 'valid-reset-token';
             const mockVerification = [{ userId: '1' }];
-            
+
             // Mock Prisma queryRaw
-            (prisma.$queryRaw as any) = jest.fn().mockResolvedValue(mockVerification);
-            (prisma.$executeRaw as any) = jest.fn().mockResolvedValue(1);
+            (prisma as unknown as Record<string, jest.Mock>).$queryRaw = jest.fn().mockResolvedValue(mockVerification);
+            (prisma as unknown as Record<string, jest.Mock>).$executeRaw = jest.fn().mockResolvedValue(1);
+            (bcrypt.hash as jest.Mock).mockResolvedValue('newHashedPassword');
+            (prisma.user.update as jest.Mock).mockResolvedValue({ id: '1' });
 
             // Act
-            await service.resetPassword(mockToken);
+            await service.resetPassword(mockToken, 'newPassword123');
 
             // Assert
             expect(prisma.$queryRaw).toHaveBeenCalled();
@@ -252,13 +276,13 @@ describe('AuthService', () => {
         it('should throw error for invalid or expired token', async () => {
             // Arrange
             const mockToken = 'invalid-token';
-            
+
             // Mock Prisma queryRaw to return empty array
-            (prisma.$queryRaw as any) = jest.fn().mockResolvedValue([]);
+            (prisma as unknown as Record<string, jest.Mock>).$queryRaw = jest.fn().mockResolvedValue([]);
 
             // Act & Assert
-            await expect(service.resetPassword(mockToken)).rejects.toThrow(
-                /Token de verificación inválido o expirado/
+            await expect(service.resetPassword(mockToken, 'newPassword123')).rejects.toThrow(
+                /Token de verificaci.*n inv.*lido o expirado/
             );
         });
     });

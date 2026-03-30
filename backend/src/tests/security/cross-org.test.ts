@@ -20,7 +20,10 @@ const mockLogger = {
 };
 
 jest.mock('../../utils/logger', () => ({
-    createLogger: () => mockLogger
+    createLogger: () => mockLogger,
+    logger: mockLogger,
+    loggerMiddleware: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+    loggerApp: mockLogger
 }));
 
 // Importar el middleware después del mock
@@ -33,8 +36,8 @@ const ORG_B_ID = 'org-b-test-id';
 
 // Helpers
 function generateToken(userId: string, orgId: string | null, role: 'ADMIN' | 'MANAGER' | 'VIEWER') {
-    const payload: any = { 
-        id: userId, 
+    const payload: Record<string, unknown> = {
+        id: userId,
         role,
         email: `${userId}@test.com`
     };
@@ -44,20 +47,26 @@ function generateToken(userId: string, orgId: string | null, role: 'ADMIN' | 'MA
     return jwt.sign(payload, JWT_SECRET, { expiresIn: '1h' });
 }
 
-function createMockRequest(user: any, query: any = {}, body: any = {}): Partial<Request> {
+function createMockRequest(
+    user: Record<string, unknown> | null,
+    query: Record<string, unknown> = {},
+    body: Record<string, unknown> = {}
+): Partial<Request> {
     return {
-        user,
-        query,
+        user: user as unknown as Request['user'],
+        query: query as Request['query'],
         body,
         path: '/test',
-        ip: '127.0.0.1'
-    } as any;
+        ip: '127.0.0.1',
+        get: jest.fn().mockReturnValue(undefined) as unknown as Request['get'],
+        header: jest.fn().mockReturnValue(undefined) as unknown as Request['header']
+    };
 }
 
 function createMockResponse(): Partial<Response> {
     const res: Partial<Response> = {};
-    res.status = jest.fn().mockReturnValue(res) as any;
-    res.json = jest.fn().mockReturnValue(res) as any;
+    res.status = jest.fn().mockReturnValue(res) as jest.Mock;
+    res.json = jest.fn().mockReturnValue(res) as jest.Mock;
     return res;
 }
 
@@ -120,8 +129,8 @@ describe('🔐 Middleware requireOrg - Seguridad Multi-Tenant', () => {
             requireOrg(req as Request, res as Response, mockNext as NextFunction);
 
             expect(mockNext).toHaveBeenCalled();
-            expect((req as any).orgId).toBe(ORG_A_ID);
-            expect((req as any).org).toEqual({ id: ORG_A_ID, fromToken: true });
+            expect((req as Request).orgId).toBe(ORG_A_ID);
+            expect((req as Request).org).toEqual({ id: ORG_A_ID, fromToken: true });
         });
 
         it('MANAGER de Org A accede con query de su org → OK', () => {
@@ -132,7 +141,7 @@ describe('🔐 Middleware requireOrg - Seguridad Multi-Tenant', () => {
             requireOrg(req as Request, res as Response, mockNext as NextFunction);
 
             expect(mockNext).toHaveBeenCalled();
-            expect((req as any).orgId).toBe(ORG_A_ID);
+            expect((req as Request).orgId).toBe(ORG_A_ID);
         });
     });
 
@@ -190,8 +199,8 @@ describe('🔐 Middleware requireOrg - Seguridad Multi-Tenant', () => {
             requireOrg(req as Request, res as Response, mockNext as NextFunction);
 
             expect(mockNext).toHaveBeenCalled();
-            expect((req as any).orgId).toBe(ORG_B_ID);
-            expect((req as any).org).toEqual({ id: ORG_B_ID, fromToken: false });
+            expect((req as Request).orgId).toBe(ORG_B_ID);
+            expect((req as Request).org).toEqual({ id: ORG_B_ID, fromToken: false });
         });
 
         it('ADMIN accede a su propia org → OK', () => {
@@ -202,8 +211,8 @@ describe('🔐 Middleware requireOrg - Seguridad Multi-Tenant', () => {
             requireOrg(req as Request, res as Response, mockNext as NextFunction);
 
             expect(mockNext).toHaveBeenCalled();
-            expect((req as any).orgId).toBe(ORG_A_ID);
-            expect((req as any).org.fromToken).toBe(true);
+            expect((req as Request).orgId).toBe(ORG_A_ID);
+            expect((req as Request).org.fromToken).toBe(true);
         });
     });
 
@@ -219,7 +228,7 @@ describe('🔐 Middleware requireOrg - Seguridad Multi-Tenant', () => {
             requireOrg(req as Request, res as Response, mockNext as NextFunction);
 
             expect(mockNext).toHaveBeenCalled();
-            expect((req as any).orgId).toBe(ORG_A_ID);
+            expect((req as Request).orgId).toBe(ORG_A_ID);
         });
 
         it('MANAGER con orgId diferente en body → 403', () => {

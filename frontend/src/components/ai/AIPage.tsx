@@ -327,68 +327,8 @@ export const AIPage: React.FC<AIPageProps> = ({
                     )}
 
                     {activeTab === 1 && (
-                        <Box className="h-full flex flex-col">
-                            <Typography variant="h6" className="mb-4">
-                                Chat con IA
-                            </Typography>
-
-                            <Box className="flex-1 flex flex-col">
-                                {/* Chat Messages */}
-                                <Paper className="flex-1 p-4 mb-4 overflow-y-auto">
-                                    {mockChatMessages.map((message) => (
-                                        <Box key={message.id} className="mb-4">
-                                            <Box className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-                                                <Box className={`flex items-start gap-2 max-w-xs ${message.role === 'user' ? 'flex-row-reverse' : 'flex-row'}`}>
-                                                    <Avatar className="w-8 h-8">
-                                                        {message.role === 'user' ? 'U' : 'AI'}
-                                                    </Avatar>
-                                                    <Box className={`p-3 rounded-lg ${message.role === 'user' ? 'bg-blue-500 text-white' : 'bg-gray-100'}`}>
-                                                        <Typography variant="body2">
-                                                            {message.content}
-                                                        </Typography>
-                                                        {message.metadata?.suggestions && (
-                                                            <Box className="mt-2">
-                                                                {message.metadata.suggestions.map((suggestion) => (
-                                                                    <Chip
-                                                                        key={suggestion.id}
-                                                                        label={suggestion.title}
-                                                                        size="small"
-                                                                        color={getPriorityColor(suggestion.priority)}
-                                                                        variant="outlined"
-                                                                        className="mr-1 mb-1"
-                                                                    />
-                                                                ))}
-                                                            </Box>
-                                                        )}
-                                                    </Box>
-                                                </Box>
-                                            </Box>
-                                        </Box>
-                                    ))}
-                                </Paper>
-
-                                {/* Chat Input */}
-                                <Box className="flex gap-2">
-                                    <TextField
-                                        fullWidth
-                                        multiline
-                                        maxRows={3}
-                                        placeholder="Pregunta algo a la IA..."
-                                        value={chatMessage}
-                                        onChange={(e) => setChatMessage(e.target.value)}
-                                        onKeyPress={handleKeyPress}
-                                        size="small"
-                                    />
-                                    <Button
-                                        variant="contained"
-                                        onClick={handleSendMessage}
-                                        disabled={!chatMessage.trim()}
-                                        startIcon={<Send />}
-                                    >
-                                        Enviar
-                                    </Button>
-                                </Box>
-                            </Box>
+                        <Box sx={{ height: '100%', minHeight: 500 }}>
+                            <FleetMindChat />
                         </Box>
                     )}
 

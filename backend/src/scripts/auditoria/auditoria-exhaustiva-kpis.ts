@@ -25,9 +25,9 @@ const logger = createLogger('AuditoriaExhaustivaKPIs');
 interface KPIAuditResult {
     kpiName: string;
     status: 'OK' | 'ERROR' | 'WARNING';
-    rawData: any;
-    calculatedValue: any;
-    expectedValue: any;
+    rawData: Record<string, unknown>;
+    calculatedValue: unknown;
+    expectedValue: unknown;
     formula: string;
     discrepancies: string[];
     recommendations: string[];
@@ -67,7 +67,7 @@ class ExhaustiveKPIAuditor {
     /**
      * Normaliza SI a [0, 1]
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;
@@ -181,10 +181,11 @@ class ExhaustiveKPIAuditor {
                 result.discrepancies.push(`Distancia promedio por segmento muy alta: ${avgDistancePerPoint.toFixed(2)} km`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
-            logger.info(`  ✗ ERROR: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
+            logger.info(`  ✗ ERROR: ${err.message}`);
         }
 
         return result;
@@ -293,10 +294,11 @@ class ExhaustiveKPIAuditor {
                 result.discrepancies.push(`Se encontraron ${durationMismatches} segmentos con duración inconsistente`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
-            logger.info(`  ✗ ERROR: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
+            logger.info(`  ✗ ERROR: ${err.message}`);
         }
 
         return result;
@@ -353,9 +355,10 @@ class ExhaustiveKPIAuditor {
             logger.info(`  ✓ Segmentos Clave 0: ${segments.length}`);
             logger.info(`  ✓ Tiempo total: ${result.calculatedValue.formatted}`);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
         }
 
         return result;
@@ -422,7 +425,7 @@ class ExhaustiveKPIAuditor {
 
             logger.info(`  📊 Análisis completo de ${events.length} eventos:`);
             for (const event of events) {
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown> & { valores?: Record<string, unknown>; si?: unknown; SI?: unknown };
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                 const normalizedSi = si !== null ? this.normalizeSI(si) : null;
                 const severity = (event.severity || '').toString().toUpperCase();
@@ -446,7 +449,7 @@ class ExhaustiveKPIAuditor {
             // Verificar si hay discrepancias entre SI y severity
             let discrepanciasSeverity = 0;
             for (const event of events) {
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown> & { valores?: Record<string, unknown>; si?: unknown; SI?: unknown };
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                 const normalizedSi = si !== null ? this.normalizeSI(si) : null;
                 const severity = (event.severity || '').toString().toUpperCase();
@@ -479,7 +482,7 @@ class ExhaustiveKPIAuditor {
                     leves++;
                 } else {
                     // Fallback: calcular desde SI
-                    const details = event.details as any;
+                    const details = event.details as Record<string, unknown> & { valores?: Record<string, unknown>; si?: unknown; SI?: unknown };
                     const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
 
                     if (si === null) {
@@ -528,7 +531,7 @@ class ExhaustiveKPIAuditor {
             // 4. Validar que los eventos tienen SI válido
             let eventosConSIInvalido = 0;
             for (const event of events) {
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown> & { valores?: Record<string, unknown>; si?: unknown; SI?: unknown };
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                 if (si !== null) {
                     const normalizedSi = this.normalizeSI(si);
@@ -543,9 +546,10 @@ class ExhaustiveKPIAuditor {
                 result.discrepancies.push(`${eventosConSIInvalido} eventos con SI >= 0.50 (no deberían ser eventos)`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
         }
 
         return result;
@@ -621,9 +625,10 @@ class ExhaustiveKPIAuditor {
                 result.discrepancies.push('No hay mediciones de rotativo');
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
         }
 
         return result;
@@ -745,9 +750,10 @@ class ExhaustiveKPIAuditor {
                 result.status = 'WARNING';
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const err = error as { message?: string };
             result.status = 'ERROR';
-            result.discrepancies.push(`Error: ${error.message}`);
+            result.discrepancies.push(`Error: ${err.message}`);
         }
 
         return result;
