@@ -1,35 +1,38 @@
 import { Request, Response } from 'express';
-import { DataValidationService } from '../../services/DataValidationService';
-import { FileWatcherService } from '../../services/FileWatcherService';
 import { UploadsController } from '../UploadsController';
 
-// Mock de servicios
-jest.mock('../../services/FileWatcherService');
-jest.mock('../../services/DataValidationService');
+// Mock de logger
+jest.mock('../../utils/logger', () => ({
+    logger: {
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
+    }
+}));
+
+// Mock de prisma
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        $disconnect: jest.fn(),
+        $connect: jest.fn()
+    }
+}));
+
+// Mock uuid
+jest.mock('uuid', () => ({
+    v4: jest.fn(() => 'mock-uuid-1234')
+}));
 
 describe('UploadsController', () => {
     let uploadsController: UploadsController;
-    let mockFileWatcherService: jest.Mocked<Partial<InstanceType<typeof FileWatcherService>>>;
-    let mockDataValidationService: jest.Mocked<Partial<InstanceType<typeof DataValidationService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
     beforeEach(() => {
-        mockFileWatcherService = {
-            processFile: jest.fn(),
-            validateFile: jest.fn(),
-            getFileStatus: jest.fn(),
-            getProcessingQueue: jest.fn()
-        };
-
-        mockDataValidationService = {
-            validateStabilityData: jest.fn(),
-            validateTelemetryData: jest.fn(),
-            validateFileFormat: jest.fn()
-        };
-
-        (FileWatcherService as jest.Mock).mockImplementation(() => mockFileWatcherService);
-        (DataValidationService as jest.Mock).mockImplementation(() => mockDataValidationService);
+        // Re-set uuid mock after clearAllMocks
+        const { v4 } = require('uuid');
+        v4.mockReturnValue('mock-uuid-1234');
 
         uploadsController = new UploadsController();
 
@@ -37,10 +40,8 @@ describe('UploadsController', () => {
             body: {},
             params: {},
             query: {},
-            file: undefined,
-            files: undefined,
-            user: { id: 1, organizationId: 1, role: 'ADMIN' },
-            orgId: 1
+            user: { id: 'user-1', organizationId: 'org-1', role: 'ADMIN' },
+            orgId: 'org-1'
         };
 
         mockResponse = {
@@ -51,382 +52,313 @@ describe('UploadsController', () => {
         jest.clearAllMocks();
     });
 
-    describe('uploadFile', () => {
-        it('debe subir archivo exitosamente', async () => {
-            // Arrange
-            const mockFile = {
-                fieldname: 'file',
-                originalname: 'test_stability.txt',
-                encoding: '7bit',
-                mimetype: 'text/plain',
-                size: 1024,
-                buffer: Buffer.from('test data'),
-                destination: '/uploads',
-                filename: 'test_stability.txt',
-                path: '/uploads/test_stability.txt'
-            };
-
-            const expectedResult = {
-                id: 1,
-                filename: 'test_stability.txt',
-                originalName: 'test_stability.txt',
-                size: 1024,
-                status: 'PROCESSING',
-                organizationId: 1,
-                uploadedBy: 1
-            };
-
-            mockRequest.file = mockFile;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(true);
-            mockFileWatcherService.processFile.mockResolvedValue(expectedResult);
-
+    describe('getBatches', () => {
+        it('debe obtener lotes de subida exitosamente', async () => {
             // Act
-            await uploadsController.uploadFile(mockRequest as Request, mockResponse as Response);
+            await uploadsController.getBatches(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockDataValidationService.validateFileFormat).toHaveBeenCalledWith(mockFile);
-            expect(mockFileWatcherService.processFile).toHaveBeenCalledWith(mockFile, 1, 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedResult
-            });
-        });
-
-        it('debe manejar error cuando no se proporciona archivo', async () => {
-            // Arrange
-            mockRequest.file = undefined;
-
-            // Act
-            await uploadsController.uploadFile(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'No se proporcionó archivo'
-            });
-        });
-
-        it('debe manejar error de formato de archivo inválido', async () => {
-            // Arrange
-            const mockFile = {
-                fieldname: 'file',
-                originalname: 'test.txt',
-                encoding: '7bit',
-                mimetype: 'text/plain',
-                size: 1024,
-                buffer: Buffer.from('test data')
-            };
-
-            mockRequest.file = mockFile;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(false);
-
-            // Act
-            await uploadsController.uploadFile(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Formato de archivo no válido'
-            });
-        });
-
-        it('debe manejar error durante el procesamiento', async () => {
-            // Arrange
-            const mockFile = {
-                fieldname: 'file',
-                originalname: 'test_stability.txt',
-                encoding: '7bit',
-                mimetype: 'text/plain',
-                size: 1024,
-                buffer: Buffer.from('test data')
-            };
-
-            mockRequest.file = mockFile;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(true);
-            mockFileWatcherService.processFile.mockRejectedValue(new Error('Error de procesamiento'));
-
-            // Act
-            await uploadsController.uploadFile(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(500);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        });
-    });
-
-    describe('uploadMultipleFiles', () => {
-        it('debe subir múltiples archivos exitosamente', async () => {
-            // Arrange
-            const mockFiles = [
-                {
-                    fieldname: 'files',
-                    originalname: 'test1.txt',
-                    encoding: '7bit',
-                    mimetype: 'text/plain',
-                    size: 1024,
-                    buffer: Buffer.from('test data 1')
-                },
-                {
-                    fieldname: 'files',
-                    originalname: 'test2.txt',
-                    encoding: '7bit',
-                    mimetype: 'text/plain',
-                    size: 2048,
-                    buffer: Buffer.from('test data 2')
-                }
-            ];
-
-            const expectedResults = [
-                {
-                    id: 1,
-                    filename: 'test1.txt',
-                    status: 'PROCESSING'
-                },
-                {
-                    id: 2,
-                    filename: 'test2.txt',
-                    status: 'PROCESSING'
-                }
-            ];
-
-            mockRequest.files = mockFiles;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(true);
-            mockFileWatcherService.processFile
-                .mockResolvedValueOnce(expectedResults[0])
-                .mockResolvedValueOnce(expectedResults[1]);
-
-            // Act
-            await uploadsController.uploadMultipleFiles(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockDataValidationService.validateFileFormat).toHaveBeenCalledTimes(2);
-            expect(mockFileWatcherService.processFile).toHaveBeenCalledTimes(2);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedResults
-            });
-        });
-
-        it('debe manejar error cuando no se proporcionan archivos', async () => {
-            // Arrange
-            mockRequest.files = undefined;
-
-            // Act
-            await uploadsController.uploadMultipleFiles(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'No se proporcionaron archivos'
-            });
-        });
-    });
-
-    describe('getFileStatus', () => {
-        it('debe obtener estado de archivo exitosamente', async () => {
-            // Arrange
-            const fileId = '1';
-            const expectedStatus = {
-                id: 1,
-                filename: 'test_stability.txt',
-                status: 'COMPLETED',
-                progress: 100,
-                processedAt: new Date(),
-                error: null
-            };
-
-            mockRequest.params = { id: fileId };
-            mockFileWatcherService.getFileStatus.mockResolvedValue(expectedStatus);
-
-            // Act
-            await uploadsController.getFileStatus(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockFileWatcherService.getFileStatus).toHaveBeenCalledWith(parseInt(fileId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedStatus
-            });
-        });
-
-        it('debe manejar archivo no encontrado', async () => {
-            // Arrange
-            const fileId = '999';
-            mockRequest.params = { id: fileId };
-            mockFileWatcherService.getFileStatus.mockResolvedValue(null);
-
-            // Act
-            await uploadsController.getFileStatus(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(404);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Archivo no encontrado'
-            });
-        });
-    });
-
-    describe('getProcessingQueue', () => {
-        it('debe obtener cola de procesamiento exitosamente', async () => {
-            // Arrange
-            const expectedQueue = [
-                {
-                    id: 1,
-                    filename: 'test1.txt',
-                    status: 'PENDING',
-                    priority: 1,
-                    createdAt: new Date()
-                },
-                {
-                    id: 2,
-                    filename: 'test2.txt',
-                    status: 'PROCESSING',
-                    priority: 2,
-                    createdAt: new Date()
-                }
-            ];
-
-            mockFileWatcherService.getProcessingQueue.mockResolvedValue(expectedQueue);
-
-            // Act
-            await uploadsController.getProcessingQueue(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockFileWatcherService.getProcessingQueue).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedQueue
-            });
-        });
-    });
-
-    describe('validateFile', () => {
-        it('debe validar archivo exitosamente', async () => {
-            // Arrange
-            const mockFile = {
-                fieldname: 'file',
-                originalname: 'test_stability.txt',
-                encoding: '7bit',
-                mimetype: 'text/plain',
-                size: 1024,
-                buffer: Buffer.from('test data')
-            };
-
-            const expectedValidation = {
-                isValid: true,
-                type: 'STABILITY',
-                vehicleId: 'VH001',
-                sessionDate: '2024-01-15',
-                warnings: []
-            };
-
-            mockRequest.file = mockFile;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(true);
-            mockDataValidationService.validateStabilityData.mockResolvedValue(expectedValidation);
-
-            // Act
-            await uploadsController.validateFile(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockDataValidationService.validateFileFormat).toHaveBeenCalledWith(mockFile);
-            expect(mockDataValidationService.validateStabilityData).toHaveBeenCalledWith(mockFile);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedValidation
-            });
-        });
-
-        it('debe manejar archivo inválido', async () => {
-            // Arrange
-            const mockFile = {
-                fieldname: 'file',
-                originalname: 'test.txt',
-                encoding: '7bit',
-                mimetype: 'text/plain',
-                size: 1024,
-                buffer: Buffer.from('invalid data')
-            };
-
-            const expectedValidation = {
-                isValid: false,
-                errors: ['Formato de archivo no válido'],
-                warnings: []
-            };
-
-            mockRequest.file = mockFile;
-            mockDataValidationService.validateFileFormat.mockResolvedValue(false);
-
-            // Act
-            await uploadsController.validateFile(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedValidation
-            });
-        });
-    });
-
-    describe('retryProcessing', () => {
-        it('debe reintentar procesamiento exitosamente', async () => {
-            // Arrange
-            const fileId = '1';
-            const expectedResult = {
-                id: 1,
-                filename: 'test_stability.txt',
-                status: 'PROCESSING'
-            };
-
-            mockRequest.params = { id: fileId };
-            mockFileWatcherService.processFile.mockResolvedValue(expectedResult);
-
-            // Act
-            await uploadsController.retryProcessing(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockFileWatcherService.processFile).toHaveBeenCalledWith(
-                expect.objectContaining({ id: parseInt(fileId) }),
-                1,
-                1
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.any(Array),
+                    meta: expect.objectContaining({
+                        total: expect.any(Number),
+                        limit: expect.any(Number),
+                        offset: expect.any(Number)
+                    })
+                })
             );
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedResult
+        });
+
+        it('debe aplicar filtros de query', async () => {
+            // Arrange
+            mockRequest.query = { status: 'completed', limit: '10', offset: '0' };
+
+            // Act
+            await uploadsController.getBatches(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.any(Array)
+                })
+            );
+        });
+
+        it('debe aplicar filtro de source', async () => {
+            // Arrange
+            mockRequest.query = { source: 'ftp' };
+
+            // Act
+            await uploadsController.getBatches(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            const response = (mockResponse.json as jest.Mock).mock.calls[0][0];
+            expect(response.success).toBe(true);
+            response.data.forEach((batch: any) => {
+                expect(batch.source).toBe('ftp');
             });
         });
     });
 
-    describe('cancelProcessing', () => {
-        it('debe cancelar procesamiento exitosamente', async () => {
+    describe('getBatch', () => {
+        it('debe obtener lote espec\u00edfico exitosamente', async () => {
             // Arrange
-            const fileId = '1';
-            mockRequest.params = { id: fileId };
-            mockFileWatcherService.cancelProcessing = jest.fn().mockResolvedValue(true);
+            mockRequest.params = { id: 'batch-1' };
 
             // Act
-            await uploadsController.cancelProcessing(mockRequest as Request, mockResponse as Response);
+            await uploadsController.getBatch(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockFileWatcherService.cancelProcessing).toHaveBeenCalledWith(parseInt(fileId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                message: 'Procesamiento cancelado exitosamente'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        id: 'batch-1',
+                        status: expect.any(String),
+                        source: expect.any(String)
+                    })
+                })
+            );
+        });
+    });
+
+    describe('createBatch', () => {
+        it('debe crear lote de subida exitosamente', async () => {
+            // Arrange
+            mockRequest.body = {
+                source: 'ftp',
+                filePatterns: [{ id: 'p1', pattern: '*.csv' }],
+                processingOptions: {
+                    autoCreateVehicles: true,
+                    skipDuplicates: true,
+                    validateData: true,
+                    normalizeData: true,
+                    linkToSessions: true,
+                    maxFileSize: 100,
+                    allowedExtensions: ['.csv'],
+                    timezone: 'UTC'
+                }
+            };
+
+            // Act
+            await uploadsController.createBatch(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        id: expect.any(String),
+                        status: 'scanning',
+                        source: 'ftp'
+                    })
+                })
+            );
+        });
+
+        it('debe rechazar configuración incompleta', async () => {
+            // Arrange - missing required fields
+            mockRequest.body = {
+                source: 'ftp'
+                // missing filePatterns and processingOptions
+            };
+
+            // Act
+            await uploadsController.createBatch(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.status).toHaveBeenCalledWith(400);
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false,
+                    error: expect.stringContaining('incompleta')
+                })
+            );
+        });
+    });
+
+    describe('startBatch', () => {
+        it('debe iniciar procesamiento de lote exitosamente', async () => {
+            // Arrange
+            mockRequest.params = { id: 'batch-1' };
+
+            // Act
+            await uploadsController.startBatch(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        id: 'batch-1',
+                        status: 'processing'
+                    })
+                })
+            );
+        });
+    });
+
+    describe('cancelBatch', () => {
+        it('debe cancelar lote exitosamente', async () => {
+            // Arrange
+            mockRequest.params = { id: 'batch-1' };
+
+            // Act
+            await uploadsController.cancelBatch(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        id: 'batch-1',
+                        status: 'cancelled'
+                    })
+                })
+            );
+        });
+    });
+
+    describe('getBatchProgress', () => {
+        it('debe obtener progreso del lote exitosamente', async () => {
+            // Arrange
+            mockRequest.params = { id: 'batch-1' };
+
+            // Act
+            await uploadsController.getBatchProgress(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        batchId: 'batch-1',
+                        progress: expect.any(Number)
+                    })
+                })
+            );
+        });
+    });
+
+    describe('retryFile', () => {
+        it('debe reintentar archivo exitosamente', async () => {
+            // Arrange
+            mockRequest.params = { batchId: 'batch-1', fileId: 'file-1' };
+
+            // Act
+            await uploadsController.retryFile(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        batchId: 'batch-1',
+                        fileId: 'file-1',
+                        status: 'retrying'
+                    })
+                })
+            );
+        });
+    });
+
+    describe('discardFile', () => {
+        it('debe descartar archivo exitosamente', async () => {
+            // Arrange
+            mockRequest.params = { batchId: 'batch-1', fileId: 'file-1' };
+
+            // Act
+            await uploadsController.discardFile(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        batchId: 'batch-1',
+                        fileId: 'file-1',
+                        status: 'discarded'
+                    })
+                })
+            );
+        });
+    });
+
+    describe('getUploadStats', () => {
+        it('debe obtener estadísticas de subidas exitosamente', async () => {
+            // Act
+            await uploadsController.getUploadStats(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        totalBatches: expect.any(Number),
+                        totalFiles: expect.any(Number),
+                        successRate: expect.any(Number)
+                    })
+                })
+            );
+        });
+    });
+
+    describe('getUploadSettings', () => {
+        it('debe obtener configuración de subidas exitosamente', async () => {
+            // Act
+            await uploadsController.getUploadSettings(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.objectContaining({
+                        ftp: expect.any(Object),
+                        local: expect.any(Object),
+                        processing: expect.any(Object)
+                    })
+                })
+            );
+        });
+    });
+
+    describe('getFilePatterns', () => {
+        it('debe obtener patrones de archivo exitosamente', async () => {
+            // Act
+            await uploadsController.getFilePatterns(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.any(Array)
+                })
+            );
+        });
+    });
+
+    describe('testFTPConnection', () => {
+        it('debe probar conexión FTP exitosamente', async () => {
+            // Arrange
+            mockRequest.body = {
+                host: 'ftp.example.com',
+                port: 21,
+                username: 'user',
+                password: 'pass'
+            };
+
+            // Act
+            await uploadsController.testFTPConnection(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true
+                })
+            );
         });
     });
 });

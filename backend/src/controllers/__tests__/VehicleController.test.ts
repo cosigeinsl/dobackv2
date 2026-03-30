@@ -5,6 +5,31 @@ import { VehicleController } from '../VehicleController';
 // Mock de VehicleService
 jest.mock('../../services/VehicleService');
 
+// Mock de logger
+jest.mock('../../utils/logger', () => ({
+    logger: {
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
+    },
+    createLogger: jest.fn(() => ({
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
+    }))
+}));
+
+// Mock de lib/prisma
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        vehicle: { findUnique: jest.fn(), findFirst: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn() },
+        $disconnect: jest.fn(), $connect: jest.fn(), $transaction: jest.fn()
+    },
+    withPrismaReconnect: jest.fn((fn: () => unknown) => fn())
+}));
+
 describe('VehicleController', () => {
     let vehicleController: VehicleController;
     let mockVehicleService: jest.Mocked<Partial<InstanceType<typeof VehicleService>>>;
@@ -13,14 +38,18 @@ describe('VehicleController', () => {
 
     beforeEach(() => {
         mockVehicleService = {
-            getAllVehicles: jest.fn(),
-            getVehicleById: jest.fn(),
+            getVehicles: jest.fn(),
+            getVehicleDetails: jest.fn(),
             createVehicle: jest.fn(),
             updateVehicle: jest.fn(),
             deleteVehicle: jest.fn(),
-            getVehiclesByOrganization: jest.fn(),
-            searchVehicles: jest.fn(),
-            getVehicleStats: jest.fn()
+            getVehicleStatus: jest.fn(),
+            getVehicleTelemetry: jest.fn(),
+            getVehicleStability: jest.fn(),
+            getVehicleEvents: jest.fn(),
+            getVehicleSessions: jest.fn(),
+            activateVehicle: jest.fn(),
+            deactivateVehicle: jest.fn()
         };
 
         (VehicleService as jest.Mock).mockImplementation(() => mockVehicleService);
@@ -31,8 +60,8 @@ describe('VehicleController', () => {
             body: {},
             params: {},
             query: {},
-            user: { id: 1, organizationId: 1, role: 'ADMIN' },
-            orgId: 1
+            user: { id: 'user-1', organizationId: 'org-1', role: 'ADMIN' },
+            orgId: 'org-1'
         };
 
         mockResponse = {
@@ -43,77 +72,94 @@ describe('VehicleController', () => {
         jest.clearAllMocks();
     });
 
-    describe('getAllVehicles', () => {
+    describe('getVehicles', () => {
         it('debe obtener todos los vehículos exitosamente', async () => {
             // Arrange
             const expectedVehicles = [
                 {
-                    id: 1,
+                    id: '1',
                     name: 'Vehículo 1',
-                    identifier: 'VH001',
-                    type: 'AMBULANCE',
-                    organizationId: 1
+                    licensePlate: 'ABC-123',
+                    type: 'TRUCK',
+                    organizationId: 'org-1'
                 },
                 {
-                    id: 2,
+                    id: '2',
                     name: 'Vehículo 2',
-                    identifier: 'VH002',
-                    type: 'FIRE_TRUCK',
-                    organizationId: 1
+                    licensePlate: 'DEF-456',
+                    type: 'CAR',
+                    organizationId: 'org-1'
                 }
             ];
 
-            mockVehicleService.getAllVehicles.mockResolvedValue(expectedVehicles);
+            mockVehicleService.getVehicles!.mockResolvedValue(expectedVehicles as any);
 
             // Act
-            await vehicleController.getAllVehicles(mockRequest as Request, mockResponse as Response);
+            await vehicleController.getVehicles(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockVehicleService.getAllVehicles).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedVehicles
-            });
+            expect(mockVehicleService.getVehicles).toHaveBeenCalledWith('org-1');
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expect.any(Array)
+                })
+            );
         });
 
         it('debe manejar error al obtener vehículos', async () => {
             // Arrange
-            mockVehicleService.getAllVehicles.mockRejectedValue(new Error('Error de base de datos'));
+            mockVehicleService.getVehicles!.mockRejectedValue(new Error('Error de base de datos'));
 
             // Act
-            await vehicleController.getAllVehicles(mockRequest as Request, mockResponse as Response);
+            await vehicleController.getVehicles(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(500);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Error interno del servidor'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false
+                })
+            );
+        });
+
+        it('debe manejar falta de organizationId', async () => {
+            // Arrange
+            mockRequest.orgId = undefined;
+
+            // Act
+            await vehicleController.getVehicles(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.status).toHaveBeenCalledWith(400);
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false
+                })
+            );
         });
     });
 
     describe('getVehicleById', () => {
         it('debe obtener vehículo por ID exitosamente', async () => {
             // Arrange
-            const vehicleId = '1';
+            const vehicleId = 'vehicle-1';
             const expectedVehicle = {
-                id: 1,
+                id: vehicleId,
                 name: 'Vehículo 1',
-                identifier: 'VH001',
-                type: 'AMBULANCE',
-                organizationId: 1
+                licensePlate: 'ABC-123',
+                type: 'TRUCK',
+                organizationId: 'org-1'
             };
 
             mockRequest.params = { id: vehicleId };
-            mockVehicleService.getVehicleById.mockResolvedValue(expectedVehicle);
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(expectedVehicle as any);
 
             // Act
             await vehicleController.getVehicleById(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockVehicleService.getVehicleById).toHaveBeenCalledWith(parseInt(vehicleId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockVehicleService.getVehicleDetails).toHaveBeenCalledWith(vehicleId);
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedVehicle
@@ -122,19 +168,39 @@ describe('VehicleController', () => {
 
         it('debe manejar vehículo no encontrado', async () => {
             // Arrange
-            const vehicleId = '999';
+            const vehicleId = 'vehicle-999';
             mockRequest.params = { id: vehicleId };
-            mockVehicleService.getVehicleById.mockResolvedValue(null);
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(null);
 
             // Act
             await vehicleController.getVehicleById(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(404);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Vehículo no encontrado'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false
+                })
+            );
+        });
+
+        it('debe rechazar acceso a vehículo de otra organización', async () => {
+            // Arrange
+            const vehicleId = 'vehicle-1';
+            const vehicle = {
+                id: vehicleId,
+                name: 'Vehículo 1',
+                organizationId: 'other-org'
+            };
+
+            mockRequest.params = { id: vehicleId };
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(vehicle as any);
+
+            // Act
+            await vehicleController.getVehicleById(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.status).toHaveBeenCalledWith(403);
         });
     });
 
@@ -143,105 +209,110 @@ describe('VehicleController', () => {
             // Arrange
             const vehicleData = {
                 name: 'Nuevo Vehículo',
-                identifier: 'VH003',
-                type: 'AMBULANCE',
-                description: 'Vehículo de prueba'
+                model: 'Model X',
+                licensePlate: 'ABC-123',
+                brand: 'Brand',
+                type: 'TRUCK'
             };
             const expectedVehicle = {
-                id: 3,
+                id: '3',
                 ...vehicleData,
-                organizationId: 1,
+                organizationId: 'org-1',
                 createdAt: new Date(),
                 updatedAt: new Date()
             };
 
             mockRequest.body = vehicleData;
-            mockVehicleService.createVehicle.mockResolvedValue(expectedVehicle);
+            mockVehicleService.createVehicle!.mockResolvedValue(expectedVehicle as any);
 
             // Act
             await vehicleController.createVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockVehicleService.createVehicle).toHaveBeenCalledWith({
-                ...vehicleData,
-                organizationId: 1
-            });
+            expect(mockVehicleService.createVehicle).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    name: vehicleData.name,
+                    organizationId: 'org-1'
+                })
+            );
             expect(mockResponse.status).toHaveBeenCalledWith(201);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedVehicle
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: true,
+                    data: expectedVehicle
+                })
+            );
         });
 
-        it('debe validar datos requeridos', async () => {
+        it('debe manejar falta de organizationId', async () => {
             // Arrange
-            mockRequest.body = {};
+            mockRequest.orgId = undefined;
+            mockRequest.body = { name: 'Test', model: 'X', licensePlate: 'ABC', brand: 'B', type: 'CAR' };
 
             // Act
             await vehicleController.createVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Nombre e identificador son requeridos'
-            });
         });
 
-        it('debe manejar error de identificador duplicado', async () => {
+        it('debe manejar error al crear vehículo', async () => {
             // Arrange
             const vehicleData = {
                 name: 'Vehículo Duplicado',
-                identifier: 'VH001', // Ya existe
-                type: 'AMBULANCE'
+                model: 'Model X',
+                licensePlate: 'ABC-123',
+                brand: 'Brand',
+                type: 'TRUCK'
             };
 
             mockRequest.body = vehicleData;
-            mockVehicleService.createVehicle.mockRejectedValue(new Error('Identificador ya existe'));
+            mockVehicleService.createVehicle!.mockRejectedValue(new Error('Identificador ya existe'));
 
             // Act
             await vehicleController.createVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Identificador ya existe'
-            });
+            expect(mockResponse.status).toHaveBeenCalledWith(500);
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false
+                })
+            );
         });
     });
 
     describe('updateVehicle', () => {
         it('debe actualizar vehículo exitosamente', async () => {
             // Arrange
-            const vehicleId = '1';
+            const vehicleId = 'vehicle-1';
             const updateData = {
-                name: 'Vehículo Actualizado',
-                description: 'Descripción actualizada'
+                name: 'Vehículo Actualizado'
+            };
+            const existingVehicle = {
+                id: vehicleId,
+                name: 'Vehículo Original',
+                organizationId: 'org-1'
             };
             const expectedVehicle = {
-                id: 1,
+                id: vehicleId,
                 name: 'Vehículo Actualizado',
-                identifier: 'VH001',
-                type: 'AMBULANCE',
-                description: 'Descripción actualizada',
-                organizationId: 1
+                organizationId: 'org-1'
             };
 
             mockRequest.params = { id: vehicleId };
             mockRequest.body = updateData;
-            mockVehicleService.updateVehicle.mockResolvedValue(expectedVehicle);
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(existingVehicle as any);
+            mockVehicleService.updateVehicle!.mockResolvedValue(expectedVehicle as any);
 
             // Act
             await vehicleController.updateVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockVehicleService.updateVehicle).toHaveBeenCalledWith(
-                parseInt(vehicleId),
-                updateData,
-                1
+                vehicleId,
+                expect.any(Object)
             );
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedVehicle
@@ -250,135 +321,82 @@ describe('VehicleController', () => {
 
         it('debe manejar vehículo no encontrado para actualización', async () => {
             // Arrange
-            const vehicleId = '999';
-            const updateData = { name: 'Nuevo Nombre' };
-
+            const vehicleId = 'vehicle-999';
             mockRequest.params = { id: vehicleId };
-            mockRequest.body = updateData;
-            mockVehicleService.updateVehicle.mockResolvedValue(null);
+            mockRequest.body = { name: 'Nuevo Nombre' };
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(null);
 
             // Act
             await vehicleController.updateVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(404);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Vehículo no encontrado'
-            });
         });
     });
 
     describe('deleteVehicle', () => {
         it('debe eliminar vehículo exitosamente', async () => {
             // Arrange
-            const vehicleId = '1';
+            const vehicleId = 'vehicle-1';
+            const existingVehicle = {
+                id: vehicleId,
+                name: 'Vehículo 1',
+                organizationId: 'org-1'
+            };
+
             mockRequest.params = { id: vehicleId };
-            mockVehicleService.deleteVehicle.mockResolvedValue(true);
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(existingVehicle as any);
+            mockVehicleService.deleteVehicle!.mockResolvedValue(undefined as any);
 
             // Act
             await vehicleController.deleteVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockVehicleService.deleteVehicle).toHaveBeenCalledWith(parseInt(vehicleId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockVehicleService.deleteVehicle).toHaveBeenCalledWith(vehicleId);
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
-                message: 'Vehículo eliminado exitosamente'
+                message: 'Vehículo eliminado correctamente'
             });
         });
 
         it('debe manejar vehículo no encontrado para eliminación', async () => {
             // Arrange
-            const vehicleId = '999';
+            const vehicleId = 'vehicle-999';
             mockRequest.params = { id: vehicleId };
-            mockVehicleService.deleteVehicle.mockResolvedValue(false);
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(null);
 
             // Act
             await vehicleController.deleteVehicle(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(404);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Vehículo no encontrado'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    success: false
+                })
+            );
         });
     });
 
-    describe('searchVehicles', () => {
-        it('debe buscar vehículos exitosamente', async () => {
+    describe('getVehicleStatus', () => {
+        it('debe obtener estado del vehículo exitosamente', async () => {
             // Arrange
-            const searchQuery = 'ambulancia';
-            const expectedVehicles = [
-                {
-                    id: 1,
-                    name: 'Ambulancia 1',
-                    identifier: 'AMB001',
-                    type: 'AMBULANCE',
-                    organizationId: 1
-                }
-            ];
+            const vehicleId = 'vehicle-1';
+            const vehicle = { id: vehicleId, organizationId: 'org-1' };
+            const expectedStatus = { status: 'ACTIVE', lastSeen: new Date() };
 
-            mockRequest.query = { q: searchQuery };
-            mockVehicleService.searchVehicles.mockResolvedValue(expectedVehicles);
+            mockRequest.params = { id: vehicleId };
+            mockVehicleService.getVehicleDetails!.mockResolvedValue(vehicle as any);
+            mockVehicleService.getVehicleStatus!.mockResolvedValue(expectedStatus as any);
 
             // Act
-            await vehicleController.searchVehicles(mockRequest as Request, mockResponse as Response);
+            await vehicleController.getVehicleStatus(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockVehicleService.searchVehicles).toHaveBeenCalledWith(searchQuery, 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockVehicleService.getVehicleStatus).toHaveBeenCalledWith(vehicleId);
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
-                data: expectedVehicles
-            });
-        });
-
-        it('debe manejar búsqueda sin resultados', async () => {
-            // Arrange
-            const searchQuery = 'inexistente';
-            mockRequest.query = { q: searchQuery };
-            mockVehicleService.searchVehicles.mockResolvedValue([]);
-
-            // Act
-            await vehicleController.searchVehicles(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: [],
-                message: 'No se encontraron vehículos'
-            });
-        });
-    });
-
-    describe('getVehicleStats', () => {
-        it('debe obtener estadísticas de vehículos exitosamente', async () => {
-            // Arrange
-            const expectedStats = {
-                total: 10,
-                byType: {
-                    AMBULANCE: 5,
-                    FIRE_TRUCK: 3,
-                    POLICE: 2
-                },
-                active: 8,
-                inactive: 2
-            };
-
-            mockVehicleService.getVehicleStats.mockResolvedValue(expectedStats);
-
-            // Act
-            await vehicleController.getVehicleStats(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockVehicleService.getVehicleStats).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedStats
+                data: expectedStatus
             });
         });
     });

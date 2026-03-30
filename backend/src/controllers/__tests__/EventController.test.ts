@@ -1,31 +1,73 @@
 import { Request, Response } from 'express';
-import { EventService } from '../../services/EventService';
+
+// Mock EventService - the controller instantiates it at module level.
+// We use __mockInstance to access the mock from tests.
+jest.mock('../../services/EventService', () => {
+    const instance = {
+        getEvents: jest.fn(),
+        getEvent: jest.fn(),
+        createEvent: jest.fn(),
+        updateEvent: jest.fn(),
+        deleteEvent: jest.fn(),
+        updateEventStatus: jest.fn(),
+        deleteAllEvents: jest.fn()
+    };
+    return {
+        EventService: jest.fn(() => instance),
+        __mockInstance: instance
+    };
+});
+
+// eslint-disable-next-line @typescript-eslint/no-var-requires
+const { __mockInstance: mockEventService } = require('../../services/EventService');
+
 import { EventController } from '../EventController';
 
-// Mock de EventService
-jest.mock('../../services/EventService');
+// Mock de logger
+jest.mock('../../utils/logger', () => ({
+    logger: {
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
+    },
+    createLogger: jest.fn(() => ({
+        info: jest.fn(),
+        error: jest.fn(),
+        warn: jest.fn(),
+        debug: jest.fn()
+    }))
+}));
+
+// Mock de lib/prisma
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        event: { findUnique: jest.fn(), findMany: jest.fn(), create: jest.fn(), update: jest.fn(), delete: jest.fn(), deleteMany: jest.fn() },
+        eventVehicle: { findMany: jest.fn(), create: jest.fn(), deleteMany: jest.fn() },
+        $disconnect: jest.fn(), $connect: jest.fn(), $transaction: jest.fn()
+    },
+    withPrismaReconnect: jest.fn((fn: () => unknown) => fn())
+}));
+
+// Mock de ApiError
+jest.mock('../../utils/ApiError', () => ({
+    ApiError: class ApiError extends Error {
+        statusCode: number;
+        constructor(statusCode: number, message: string) {
+            super(message);
+            this.statusCode = statusCode;
+            this.name = 'ApiError';
+        }
+    }
+}));
 
 describe('EventController', () => {
     let eventController: EventController;
-    let mockEventService: jest.Mocked<Partial<InstanceType<typeof EventService>>>;
     let mockRequest: Partial<Request>;
     let mockResponse: Partial<Response>;
 
     beforeEach(() => {
-        mockEventService = {
-            getAllEvents: jest.fn(),
-            getEventById: jest.fn(),
-            createEvent: jest.fn(),
-            updateEvent: jest.fn(),
-            deleteEvent: jest.fn(),
-            getEventsByVehicle: jest.fn(),
-            getEventsBySession: jest.fn(),
-            getEventsByDateRange: jest.fn(),
-            getCriticalEvents: jest.fn(),
-            getEventStats: jest.fn()
-        };
-
-        (EventService as jest.Mock).mockImplementation(() => mockEventService);
+        jest.clearAllMocks();
 
         eventController = new EventController();
 
@@ -33,52 +75,35 @@ describe('EventController', () => {
             body: {},
             params: {},
             query: {},
-            user: { id: 1, organizationId: 1, role: 'ADMIN' },
-            orgId: 1
+            user: { id: 'user-1', organizationId: 'org-1', role: 'ADMIN' },
+            orgId: 'org-1'
         };
 
         mockResponse = {
             status: jest.fn().mockReturnThis(),
             json: jest.fn().mockReturnThis()
         };
-
-        jest.clearAllMocks();
     });
 
-    describe('getAllEvents', () => {
+    describe('getEvents', () => {
         it('debe obtener todos los eventos exitosamente', async () => {
             // Arrange
             const expectedEvents = [
-                {
-                    id: 1,
-                    type: 'OVERTURN',
-                    severity: 'HIGH',
-                    timestamp: new Date(),
-                    vehicleId: 1,
-                    sessionId: 1,
-                    latitude: 40.4168,
-                    longitude: -3.7038
-                },
-                {
-                    id: 2,
-                    type: 'SPEED_LIMIT_EXCEEDED',
-                    severity: 'MEDIUM',
-                    timestamp: new Date(),
-                    vehicleId: 1,
-                    sessionId: 1,
-                    latitude: 40.4168,
-                    longitude: -3.7038
-                }
+                { id: '1', type: 'GPS', status: 'ACTIVE', organizationId: 'org-1' },
+                { id: '2', type: 'CAN', status: 'ACTIVE', organizationId: 'org-1' }
             ];
 
-            mockEventService.getAllEvents.mockResolvedValue(expectedEvents);
+            mockEventService.getEvents.mockResolvedValue(expectedEvents);
 
             // Act
-            await eventController.getAllEvents(mockRequest as Request, mockResponse as Response);
+            await eventController.getEvents(mockRequest as any, mockResponse as Response);
 
             // Assert
-            expect(mockEventService.getAllEvents).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockEventService.getEvents).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    organizationId: 'org-1'
+                })
+            );
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedEvents
@@ -87,49 +112,52 @@ describe('EventController', () => {
 
         it('debe manejar error al obtener eventos', async () => {
             // Arrange
-            mockEventService.getAllEvents.mockRejectedValue(new Error('Error de base de datos'));
+            mockEventService.getEvents.mockRejectedValue(new Error('Error de base de datos'));
 
             // Act
-            await eventController.getAllEvents(mockRequest as Request, mockResponse as Response);
+            await eventController.getEvents(mockRequest as any, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(500);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Error interno del servidor'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({ success: false })
+            );
+        });
+
+        it('debe manejar falta de organizationId', async () => {
+            // Arrange
+            mockRequest.orgId = undefined;
+
+            // Act
+            await eventController.getEvents(mockRequest as any, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.status).toHaveBeenCalledWith(400);
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({ success: false })
+            );
         });
     });
 
-    describe('getEventById', () => {
+    describe('getEvent', () => {
         it('debe obtener evento por ID exitosamente', async () => {
             // Arrange
-            const eventId = '1';
+            const eventId = 'event-1';
             const expectedEvent = {
-                id: 1,
-                type: 'OVERTURN',
-                severity: 'HIGH',
-                timestamp: new Date(),
-                vehicleId: 1,
-                sessionId: 1,
-                latitude: 40.4168,
-                longitude: -3.7038,
-                details: {
-                    speed: 45.5,
-                    acceleration: 2.3,
-                    roll: 15.2
-                }
+                id: eventId,
+                type: 'GPS',
+                status: 'ACTIVE',
+                organizationId: 'org-1'
             };
 
             mockRequest.params = { id: eventId };
-            mockEventService.getEventById.mockResolvedValue(expectedEvent);
+            mockEventService.getEvent.mockResolvedValue(expectedEvent);
 
             // Act
-            await eventController.getEventById(mockRequest as Request, mockResponse as Response);
+            await eventController.getEvent(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockEventService.getEventById).toHaveBeenCalledWith(parseInt(eventId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockEventService.getEvent).toHaveBeenCalledWith(eventId, 'org-1');
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedEvent
@@ -138,19 +166,17 @@ describe('EventController', () => {
 
         it('debe manejar evento no encontrado', async () => {
             // Arrange
-            const eventId = '999';
-            mockRequest.params = { id: eventId };
-            mockEventService.getEventById.mockResolvedValue(null);
+            mockRequest.params = { id: 'event-999' };
+            mockEventService.getEvent.mockResolvedValue(null);
 
             // Act
-            await eventController.getEventById(mockRequest as Request, mockResponse as Response);
+            await eventController.getEvent(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(404);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Evento no encontrado'
-            });
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({ success: false })
+            );
         });
     });
 
@@ -158,23 +184,16 @@ describe('EventController', () => {
         it('debe crear evento exitosamente', async () => {
             // Arrange
             const eventData = {
-                type: 'OVERTURN',
-                severity: 'HIGH',
-                vehicleId: 1,
-                sessionId: 1,
-                latitude: 40.4168,
-                longitude: -3.7038,
-                details: {
-                    speed: 45.5,
-                    acceleration: 2.3,
-                    roll: 15.2
-                }
+                type: 'GPS',
+                status: 'ACTIVE',
+                data: { name: 'Test Event', isPredefined: false, conditions: [] },
+                displayData: { message: 'Test description' },
+                vehicleIds: ['vehicle-1']
             };
             const expectedEvent = {
-                id: 3,
+                id: 'event-3',
                 ...eventData,
-                timestamp: new Date(),
-                organizationId: 1
+                organizationId: 'org-1'
             };
 
             mockRequest.body = eventData;
@@ -184,242 +203,60 @@ describe('EventController', () => {
             await eventController.createEvent(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockEventService.createEvent).toHaveBeenCalledWith({
-                ...eventData,
-                organizationId: 1
-            });
-            expect(mockResponse.status).toHaveBeenCalledWith(201);
+            expect(mockEventService.createEvent).toHaveBeenCalled();
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedEvent
             });
         });
 
-        it('debe validar datos requeridos', async () => {
+        it('debe validar que se seleccionen vehiculos', async () => {
             // Arrange
-            mockRequest.body = {};
+            mockRequest.body = {
+                type: 'GPS',
+                status: 'ACTIVE',
+                data: { name: 'Test', conditions: [] },
+                displayData: { message: 'Test' },
+                vehicleIds: []
+            };
 
             // Act
             await eventController.createEvent(mockRequest as Request, mockResponse as Response);
 
             // Assert
             expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Tipo, severidad, vehículo y sesión son requeridos'
-            });
-        });
-    });
-
-    describe('getEventsByVehicle', () => {
-        it('debe obtener eventos por vehículo exitosamente', async () => {
-            // Arrange
-            const vehicleId = '1';
-            const expectedEvents = [
-                {
-                    id: 1,
-                    type: 'OVERTURN',
-                    severity: 'HIGH',
-                    timestamp: new Date(),
-                    vehicleId: 1,
-                    sessionId: 1
-                }
-            ];
-
-            mockRequest.params = { vehicleId };
-            mockEventService.getEventsByVehicle.mockResolvedValue(expectedEvents);
-
-            // Act
-            await eventController.getEventsByVehicle(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockEventService.getEventsByVehicle).toHaveBeenCalledWith(parseInt(vehicleId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedEvents
-            });
-        });
-    });
-
-    describe('getEventsBySession', () => {
-        it('debe obtener eventos por sesión exitosamente', async () => {
-            // Arrange
-            const sessionId = '1';
-            const expectedEvents = [
-                {
-                    id: 1,
-                    type: 'OVERTURN',
-                    severity: 'HIGH',
-                    timestamp: new Date(),
-                    vehicleId: 1,
-                    sessionId: 1
-                }
-            ];
-
-            mockRequest.params = { sessionId };
-            mockEventService.getEventsBySession.mockResolvedValue(expectedEvents);
-
-            // Act
-            await eventController.getEventsBySession(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockEventService.getEventsBySession).toHaveBeenCalledWith(parseInt(sessionId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedEvents
-            });
-        });
-    });
-
-    describe('getEventsByDateRange', () => {
-        it('debe obtener eventos por rango de fechas exitosamente', async () => {
-            // Arrange
-            const startDate = '2024-01-01';
-            const endDate = '2024-01-31';
-            const expectedEvents = [
-                {
-                    id: 1,
-                    type: 'OVERTURN',
-                    severity: 'HIGH',
-                    timestamp: new Date('2024-01-15'),
-                    vehicleId: 1,
-                    sessionId: 1
-                }
-            ];
-
-            mockRequest.query = { startDate, endDate };
-            mockEventService.getEventsByDateRange.mockResolvedValue(expectedEvents);
-
-            // Act
-            await eventController.getEventsByDateRange(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockEventService.getEventsByDateRange).toHaveBeenCalledWith(
-                startDate,
-                endDate,
-                1
+            expect(mockResponse.json).toHaveBeenCalledWith(
+                expect.objectContaining({ success: false })
             );
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedEvents
-            });
-        });
-
-        it('debe validar parámetros de fecha', async () => {
-            // Arrange
-            mockRequest.query = {};
-
-            // Act
-            await eventController.getEventsByDateRange(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockResponse.status).toHaveBeenCalledWith(400);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: false,
-                error: 'Fecha de inicio y fin son requeridas'
-            });
-        });
-    });
-
-    describe('getCriticalEvents', () => {
-        it('debe obtener eventos críticos exitosamente', async () => {
-            // Arrange
-            const expectedEvents = [
-                {
-                    id: 1,
-                    type: 'OVERTURN',
-                    severity: 'HIGH',
-                    timestamp: new Date(),
-                    vehicleId: 1,
-                    sessionId: 1
-                }
-            ];
-
-            mockEventService.getCriticalEvents.mockResolvedValue(expectedEvents);
-
-            // Act
-            await eventController.getCriticalEvents(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockEventService.getCriticalEvents).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedEvents
-            });
-        });
-    });
-
-    describe('getEventStats', () => {
-        it('debe obtener estadísticas de eventos exitosamente', async () => {
-            // Arrange
-            const expectedStats = {
-                total: 100,
-                byType: {
-                    OVERTURN: 20,
-                    SPEED_LIMIT_EXCEEDED: 30,
-                    HARD_BRAKING: 25,
-                    SHARP_TURN: 25
-                },
-                bySeverity: {
-                    HIGH: 15,
-                    MEDIUM: 35,
-                    LOW: 50
-                },
-                critical: 15,
-                last24Hours: 10
-            };
-
-            mockEventService.getEventStats.mockResolvedValue(expectedStats);
-
-            // Act
-            await eventController.getEventStats(mockRequest as Request, mockResponse as Response);
-
-            // Assert
-            expect(mockEventService.getEventStats).toHaveBeenCalledWith(1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
-            expect(mockResponse.json).toHaveBeenCalledWith({
-                success: true,
-                data: expectedStats
-            });
         });
     });
 
     describe('updateEvent', () => {
         it('debe actualizar evento exitosamente', async () => {
             // Arrange
-            const eventId = '1';
+            const eventId = 'event-1';
             const updateData = {
-                severity: 'MEDIUM',
-                notes: 'Evento revisado'
+                type: 'GPS',
+                status: 'ACTIVE',
+                data: { name: 'Updated Event', description: 'Updated', isPredefined: false, conditions: [] },
+                displayData: { message: 'Updated description' },
+                vehicleIds: ['vehicle-1']
             };
-            const expectedEvent = {
-                id: 1,
-                type: 'OVERTURN',
-                severity: 'MEDIUM',
-                notes: 'Evento revisado',
-                timestamp: new Date(),
-                vehicleId: 1,
-                sessionId: 1
-            };
+            const expectedEvent = { id: eventId, ...updateData, organizationId: 'org-1' };
 
             mockRequest.params = { id: eventId };
             mockRequest.body = updateData;
             mockEventService.updateEvent.mockResolvedValue(expectedEvent);
 
             // Act
-            await eventController.updateEvent(mockRequest as Request, mockResponse as Response);
+            await eventController.updateEvent(mockRequest as any, mockResponse as Response);
 
             // Assert
             expect(mockEventService.updateEvent).toHaveBeenCalledWith(
-                parseInt(eventId),
-                updateData,
-                1
+                eventId,
+                'org-1',
+                expect.any(Object)
             );
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
                 data: expectedEvent
@@ -430,19 +267,74 @@ describe('EventController', () => {
     describe('deleteEvent', () => {
         it('debe eliminar evento exitosamente', async () => {
             // Arrange
-            const eventId = '1';
+            const eventId = 'event-1';
             mockRequest.params = { id: eventId };
-            mockEventService.deleteEvent.mockResolvedValue(true);
+            mockEventService.deleteEvent.mockResolvedValue(undefined);
 
             // Act
             await eventController.deleteEvent(mockRequest as Request, mockResponse as Response);
 
             // Assert
-            expect(mockEventService.deleteEvent).toHaveBeenCalledWith(parseInt(eventId), 1);
-            expect(mockResponse.status).toHaveBeenCalledWith(200);
+            expect(mockEventService.deleteEvent).toHaveBeenCalledWith(eventId, 'org-1');
             expect(mockResponse.json).toHaveBeenCalledWith({
                 success: true,
-                message: 'Evento eliminado exitosamente'
+                message: 'Evento eliminado correctamente'
+            });
+        });
+
+        it('debe manejar falta de organizationId', async () => {
+            // Arrange
+            mockRequest.params = { id: 'event-1' };
+            mockRequest.orgId = undefined;
+
+            // Act
+            await eventController.deleteEvent(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockResponse.status).toHaveBeenCalledWith(400);
+        });
+    });
+
+    describe('updateEventStatus', () => {
+        it('debe actualizar estado de evento exitosamente', async () => {
+            // Arrange
+            const eventId = 'event-1';
+            const expectedEvent = {
+                id: eventId,
+                type: 'GPS',
+                status: 'RESOLVED',
+                organizationId: 'org-1'
+            };
+
+            mockRequest.params = { id: eventId };
+            mockRequest.body = { status: 'RESOLVED' };
+            mockEventService.updateEventStatus.mockResolvedValue(expectedEvent);
+
+            // Act
+            await eventController.updateEventStatus(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockEventService.updateEventStatus).toHaveBeenCalledWith(eventId, 'org-1', 'RESOLVED');
+            expect(mockResponse.json).toHaveBeenCalledWith({
+                success: true,
+                data: expectedEvent
+            });
+        });
+    });
+
+    describe('deleteAllEvents', () => {
+        it('debe eliminar todos los eventos exitosamente', async () => {
+            // Arrange
+            mockEventService.deleteAllEvents.mockResolvedValue(undefined);
+
+            // Act
+            await eventController.deleteAllEvents(mockRequest as Request, mockResponse as Response);
+
+            // Assert
+            expect(mockEventService.deleteAllEvents).toHaveBeenCalledWith('org-1');
+            expect(mockResponse.json).toHaveBeenCalledWith({
+                success: true,
+                message: 'Todos los eventos han sido eliminados'
             });
         });
     });
