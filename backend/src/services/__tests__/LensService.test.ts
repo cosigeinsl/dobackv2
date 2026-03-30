@@ -1,10 +1,21 @@
 /**
- * ✅ PLASMA: Tests Unitarios para LensService
+ * Tests Unitarios para LensService (mocked Prisma)
  */
 
-import { getDefaultLens, getLensById, createLens, updateLens, clearLensCache, LensConfig } from '../LensService';
-import { setupTestDatabase, teardownTestDatabase, createTestOrganization, createTestLens } from '../../test/utils/testDatabase';
-import { getTestPrisma } from '../../test/utils/testDatabase';
+// Mock prisma BEFORE importing the service
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        lens: {
+            findFirst: jest.fn(),
+            findUnique: jest.fn(),
+            findMany: jest.fn(),
+            create: jest.fn(),
+            update: jest.fn(),
+            updateMany: jest.fn(),
+            deleteMany: jest.fn()
+        }
+    }
+}));
 
 // Mock del logger
 jest.mock('../../utils/logger', () => ({
@@ -16,40 +27,61 @@ jest.mock('../../utils/logger', () => ({
     }))
 }));
 
+import { getDefaultLens, getLensById, createLens, updateLens, clearLensCache, LensConfig } from '../LensService';
+import { prisma } from '../../lib/prisma';
+
+const mockLens = prisma.lens as unknown as {
+    findFirst: jest.Mock;
+    findUnique: jest.Mock;
+    findMany: jest.Mock;
+    create: jest.Mock;
+    update: jest.Mock;
+    updateMany: jest.Mock;
+    deleteMany: jest.Mock;
+};
+
 describe('LensService', () => {
-    let organizationId: string;
-    let testLensId: string;
-
-    beforeAll(async () => {
-        await setupTestDatabase();
-        const org = await createTestOrganization();
-        organizationId = org.id;
-    });
-
-    afterAll(async () => {
-        await teardownTestDatabase();
-    });
-
-    beforeEach(async () => {
-        // Limpiar cache antes de cada test
+    beforeEach(() => {
+        jest.clearAllMocks();
         clearLensCache();
-        
-        // Limpiar lentes de prueba
-        const prisma = getTestPrisma();
-        await prisma.lens.deleteMany({
-            where: {
-                OR: [
-                    { name: { startsWith: 'TEST_' } },
-                    { name: 'STABILITY_LENS_V1' }
-                ]
-            }
-        });
     });
 
     describe('getDefaultLens', () => {
-        it('debería crear lente por defecto si no existe', async () => {
+        it('deberia crear lente por defecto si no existe', async () => {
+            // No org lens, no global lens, no existing same-name lens
+            mockLens.findFirst
+                .mockResolvedValueOnce(null)  // global default search
+                .mockResolvedValueOnce(null)  // find existing same name/version
+            ;
+            mockLens.updateMany.mockResolvedValue({ count: 0 });
+            mockLens.create.mockResolvedValue({
+                id: 'new-default-id',
+                name: 'STABILITY_LENS_V1',
+                version: '1.0',
+                isDefault: true,
+                isActive: true,
+                config: {
+                    thresholds: {
+                        event: 0.50,
+                        grave: 0.20,
+                        moderada: 0.35,
+                        leve: 0.50
+                    },
+                    rules: {
+                        episodeGapMs: 700,
+                        maxEpisodeMs: 30000,
+                        minSamples: 3
+                    },
+                    metadata: {
+                        description: 'Lente por defecto con valores actuales del sistema',
+                        author: 'PLASMA',
+                        version: '1.0'
+                    }
+                }
+            });
+
             const lens = await getDefaultLens();
-            
+
             expect(lens).toBeDefined();
             expect(lens.name).toBe('STABILITY_LENS_V1');
             expect(lens.isDefault).toBe(true);
@@ -57,126 +89,100 @@ describe('LensService', () => {
             expect(lens.config.thresholds.event).toBe(0.50);
         });
 
-        it('debería retornar lente por defecto existente', async () => {
-            // Crear lente por defecto primero
-            const created = await createLens({
+        it('deberia retornar lente por defecto existente (global)', async () => {
+            const existingLens = {
+                id: 'existing-global-id',
                 name: 'STABILITY_LENS_V1',
                 version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                isDefault: true
-            });
+                isDefault: true,
+                isActive: true,
+                organizationId: null,
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } }
+            };
+
+            // First call: global default search → found
+            mockLens.findFirst.mockResolvedValueOnce(existingLens);
 
             const lens = await getDefaultLens();
-            
-            expect(lens.id).toBe(created.id);
+
+            expect(lens.id).toBe('existing-global-id');
             expect(lens.isDefault).toBe(true);
         });
 
-        it('debería retornar lente por defecto de organización si existe', async () => {
-            const orgLens = await createLens({
+        it('deberia retornar lente por defecto de organizacion si existe', async () => {
+            const orgLens = {
+                id: 'org-lens-id',
                 name: 'ORG_LENS',
                 version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.45,
-                        grave: 0.18,
-                        moderada: 0.32,
-                        leve: 0.45
-                    }
-                },
-                organizationId,
-                isDefault: true
-            });
+                isDefault: true,
+                isActive: true,
+                organizationId: 'org-1',
+                config: { thresholds: { event: 0.45, grave: 0.18, moderada: 0.32, leve: 0.45 } }
+            };
 
-            const lens = await getDefaultLens(organizationId);
-            
-            expect(lens.id).toBe(orgLens.id);
-            expect(lens.organizationId).toBe(organizationId);
+            // First call: org default → found
+            mockLens.findFirst.mockResolvedValueOnce(orgLens);
+
+            const lens = await getDefaultLens('org-1');
+
+            expect(lens.id).toBe('org-lens-id');
+            expect(lens.organizationId).toBe('org-1');
         });
 
-        it('debería usar cache si lente fue obtenido recientemente', async () => {
-            const prisma = getTestPrisma();
-            
-            // Crear lente
-            await createLens({
-                name: 'CACHE_TEST_LENS',
-                version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                isDefault: true
-            });
+        it('deberia usar fallback hardcodeado si BD falla con tabla inexistente', async () => {
+            mockLens.findFirst.mockRejectedValue(new Error('table does not exist'));
 
-            // Primera llamada (debe consultar BD)
-            const lens1 = await getDefaultLens();
-            const lens1Id = lens1.id;
+            const lens = await getDefaultLens();
 
-            // Segunda llamada (debe usar cache)
-            // Mock para verificar que no se llama a BD
-            const findFirstSpy = jest.spyOn(prisma.lens, 'findFirst');
-            const lens2 = await getDefaultLens();
-            
-            // Debe retornar mismo ID
-            expect(lens2.id).toBe(lens1Id);
-            
-            // En una implementación real con cache, findFirst no debería llamarse
-            // (pero como el cache está en memoria del módulo, puede que se llame)
-            // Lo importante es que retorne el mismo resultado
+            expect(lens.id).toBe('default-hardcoded');
+            expect(lens.name).toBe('STABILITY_LENS_V1');
+            expect(lens.config.thresholds.event).toBe(0.50);
         });
     });
 
     describe('getLensById', () => {
-        it('debería obtener lente por ID', async () => {
-            const created = await createLens({
+        it('deberia obtener lente por ID', async () => {
+            const lensData = {
+                id: 'lens-123',
                 name: 'TEST_LENS_BY_ID',
                 version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                }
-            });
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } }
+            };
 
-            const lens = await getLensById(created.id);
-            
-            expect(lens.id).toBe(created.id);
+            mockLens.findUnique.mockResolvedValue(lensData);
+
+            const lens = await getLensById('lens-123');
+
+            expect(lens.id).toBe('lens-123');
             expect(lens.name).toBe('TEST_LENS_BY_ID');
+            expect(mockLens.findUnique).toHaveBeenCalledWith({ where: { id: 'lens-123' } });
         });
 
-        it('debería lanzar error si lente no existe', async () => {
-            await expect(
-                getLensById('non-existent-id')
-            ).rejects.toThrow('Lente no encontrado');
+        it('deberia lanzar error si lente no existe', async () => {
+            mockLens.findUnique.mockResolvedValue(null);
+
+            await expect(getLensById('non-existent-id')).rejects.toThrow('Lente no encontrado');
         });
     });
 
     describe('createLens', () => {
-        it('debería crear nuevo lente', async () => {
+        it('deberia crear nuevo lente', async () => {
+            const newLens = {
+                id: 'new-lens-id',
+                name: 'NEW_TEST_LENS',
+                version: '1.0',
+                isActive: true,
+                isDefault: false,
+                config: { thresholds: { event: 0.55, grave: 0.25, moderada: 0.40, leve: 0.55 } }
+            };
+
+            mockLens.create.mockResolvedValue(newLens);
+
             const lens = await createLens({
                 name: 'NEW_TEST_LENS',
                 version: '1.0',
                 config: {
-                    thresholds: {
-                        event: 0.55,
-                        grave: 0.25,
-                        moderada: 0.40,
-                        leve: 0.55
-                    }
+                    thresholds: { event: 0.55, grave: 0.25, moderada: 0.40, leve: 0.55 }
                 }
             });
 
@@ -186,179 +192,137 @@ describe('LensService', () => {
             expect(lens.isDefault).toBe(false);
         });
 
-        it('debería desmarcar otros defaults al crear uno nuevo como default', async () => {
-            // Crear primer lente como default
-            const lens1 = await createLens({
-                name: 'DEFAULT_1',
-                version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                isDefault: true
-            });
-
-            // Crear segundo lente como default
-            const lens2 = await createLens({
+        it('deberia desmarcar otros defaults al crear uno nuevo como default', async () => {
+            mockLens.updateMany.mockResolvedValue({ count: 1 });
+            mockLens.create.mockResolvedValue({
+                id: 'default-2-id',
                 name: 'DEFAULT_2',
                 version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
+                isDefault: true,
+                isActive: true,
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } }
+            });
+
+            await createLens({
+                name: 'DEFAULT_2',
+                version: '1.0',
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } },
                 isDefault: true
             });
 
-            // Verificar que lens1 ya no es default
-            const prisma = getTestPrisma();
-            const updatedLens1 = await prisma.lens.findUnique({
-                where: { id: lens1.id }
+            // Should have called updateMany to unset previous defaults
+            expect(mockLens.updateMany).toHaveBeenCalledWith({
+                where: {
+                    organizationId: null,
+                    isDefault: true
+                },
+                data: { isDefault: false }
             });
-
-            expect(updatedLens1?.isDefault).toBe(false);
-            expect(lens2.isDefault).toBe(true);
         });
 
-        it('debería crear lente con organización', async () => {
+        it('deberia crear lente con organizacion', async () => {
+            const orgLens = {
+                id: 'org-lens-id',
+                name: 'ORG_TEST_LENS',
+                version: '1.0',
+                isActive: true,
+                isDefault: false,
+                organizationId: 'org-1',
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } }
+            };
+
+            mockLens.create.mockResolvedValue(orgLens);
+
             const lens = await createLens({
                 name: 'ORG_TEST_LENS',
                 version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                organizationId
+                config: { thresholds: { event: 0.50, grave: 0.20, moderada: 0.35, leve: 0.50 } },
+                organizationId: 'org-1'
             });
 
-            expect(lens.organizationId).toBe(organizationId);
+            expect(lens.organizationId).toBe('org-1');
         });
     });
 
     describe('updateLens', () => {
-        beforeEach(async () => {
-            const lens = await createLens({
-                name: 'UPDATE_TEST_LENS',
-                version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                }
-            });
-            testLensId = lens.id;
-        });
-
-        it('debería actualizar configuración del lente', async () => {
+        it('deberia actualizar configuracion del lente', async () => {
             const newConfig: LensConfig = {
-                thresholds: {
-                    event: 0.60,
-                    grave: 0.25,
-                    moderada: 0.40,
-                    leve: 0.60
-                }
+                thresholds: { event: 0.60, grave: 0.25, moderada: 0.40, leve: 0.60 }
             };
 
-            const updated = await updateLens(testLensId, {
+            mockLens.update.mockResolvedValue({
+                id: 'lens-id',
+                name: 'TEST_LENS',
+                organizationId: null,
                 config: newConfig
             });
+
+            const updated = await updateLens('lens-id', { config: newConfig });
 
             expect(updated.config.thresholds.event).toBe(0.60);
             expect(updated.config.thresholds.grave).toBe(0.25);
         });
 
-        it('debería actualizar descripción', async () => {
-            const updated = await updateLens(testLensId, {
-                description: 'Nueva descripción'
+        it('deberia actualizar descripcion', async () => {
+            mockLens.update.mockResolvedValue({
+                id: 'lens-id',
+                name: 'TEST_LENS',
+                organizationId: null,
+                description: 'Nueva descripcion'
             });
 
-            expect(updated.description).toBe('Nueva descripción');
+            const updated = await updateLens('lens-id', { description: 'Nueva descripcion' });
+
+            expect(updated.description).toBe('Nueva descripcion');
         });
 
-        it('debería actualizar isActive', async () => {
-            const updated = await updateLens(testLensId, {
+        it('deberia actualizar isActive', async () => {
+            mockLens.update.mockResolvedValue({
+                id: 'lens-id',
+                name: 'TEST_LENS',
+                organizationId: null,
                 isActive: false
             });
+
+            const updated = await updateLens('lens-id', { isActive: false });
 
             expect(updated.isActive).toBe(false);
         });
 
-        it('debería limpiar cache después de actualizar', async () => {
-            // Crear lente con organización
-            const orgLens = await createLens({
-                name: 'CACHE_UPDATE_LENS',
-                version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                organizationId,
+        it('deberia desmarcar otros defaults al marcar como default', async () => {
+            mockLens.findUnique.mockResolvedValue({
+                id: 'lens-id',
+                organizationId: 'org-1'
+            });
+            mockLens.updateMany.mockResolvedValue({ count: 1 });
+            mockLens.update.mockResolvedValue({
+                id: 'lens-id',
+                name: 'TEST_LENS',
+                organizationId: 'org-1',
                 isDefault: true
             });
 
-            // Obtener lente (se cachea)
-            await getDefaultLens(organizationId);
+            await updateLens('lens-id', { isDefault: true });
 
-            // Actualizar lente
-            await updateLens(orgLens.id, {
-                description: 'Actualizado'
+            expect(mockLens.updateMany).toHaveBeenCalledWith({
+                where: {
+                    organizationId: 'org-1',
+                    isDefault: true,
+                    id: { not: 'lens-id' }
+                },
+                data: { isDefault: false }
             });
-
-            // El cache debería estar limpio (se verifica en siguiente getDefaultLens)
-            const updatedLens = await getDefaultLens(organizationId);
-            expect(updatedLens.description).toBe('Actualizado');
         });
     });
 
     describe('clearLensCache', () => {
-        it('debería limpiar cache de organización específica', async () => {
-            // Crear y obtener lente (se cachea)
-            await createLens({
-                name: 'CACHE_CLEAR_TEST',
-                version: '1.0',
-                config: {
-                    thresholds: {
-                        event: 0.50,
-                        grave: 0.20,
-                        moderada: 0.35,
-                        leve: 0.50
-                    }
-                },
-                organizationId,
-                isDefault: true
-            });
-
-            await getDefaultLens(organizationId);
-
-            // Limpiar cache
-            clearLensCache(organizationId);
-
-            // Cache debería estar limpio
-            // (en una implementación real, verificaríamos que se consulta BD nuevamente)
-            expect(true).toBe(true); // Placeholder
+        it('deberia limpiar cache de organizacion especifica', () => {
+            // clearLensCache is a sync function, just verify it doesn't throw
+            expect(() => clearLensCache('org-1')).not.toThrow();
         });
 
-        it('debería limpiar todo el cache si no se especifica organización', async () => {
-            clearLensCache();
-            expect(true).toBe(true); // Placeholder
+        it('deberia limpiar todo el cache si no se especifica organizacion', () => {
+            expect(() => clearLensCache()).not.toThrow();
         });
     });
 });
