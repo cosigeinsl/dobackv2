@@ -10,7 +10,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { requireOrg, getOrgId } from '../../middleware/requireOrg';
+import { requireOrg } from '../../middleware/requireOrg';
 
 // Mock del logger para evitar output en tests
 jest.mock('../../utils/logger', () => ({
@@ -19,7 +19,13 @@ jest.mock('../../utils/logger', () => ({
         info: jest.fn(),
         warn: jest.fn(),
         error: jest.fn()
-    }
+    },
+    createLogger: jest.fn(() => ({
+        debug: jest.fn(),
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn()
+    }))
 }));
 
 describe('🔒 Multi-tenancy Security Tests', () => {
@@ -33,7 +39,8 @@ describe('🔒 Multi-tenancy Security Tests', () => {
             path: '/api/test',
             method: 'GET',
             query: {},
-            body: {}
+            body: {},
+            get: jest.fn().mockReturnValue(undefined)
         };
         mockRes = {
             status: jest.fn().mockReturnThis(),
@@ -163,16 +170,19 @@ describe('🔒 Multi-tenancy Security Tests', () => {
     });
 
     describe('TEST 5: getOrgId helper', () => {
-        it('debe retornar orgId si está definido', () => {
-            mockReq.orgId = 'org-test';
-            expect(getOrgId(mockReq as Request)).toBe('org-test');
-        });
+        // getOrgId was removed from requireOrg — downstream code reads req.orgId directly
+        it('orgId is set by requireOrg on the request object', () => {
+            mockReq.user = {
+                id: 'user-1',
+                email: 'user@orgA.com',
+                role: 'MANAGER',
+                organizationId: 'org-A'
+            };
+            mockReq.query = {};
 
-        it('debe lanzar error si orgId no está definido', () => {
-            mockReq.orgId = undefined;
-            expect(() => getOrgId(mockReq as Request)).toThrow(
-                'orgId no disponible - ¿Se ejecutó requireOrg?'
-            );
+            requireOrg(mockReq as Request, mockRes as Response, mockNext);
+
+            expect(mockReq.orgId).toBe('org-A');
         });
     });
 

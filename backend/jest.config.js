@@ -12,6 +12,11 @@ module.exports = {
         '**/__tests__/**/*.test.ts',
         '**/?(*.)+(spec|test).ts'
     ],
+    testPathIgnorePatterns: [
+        '/node_modules/',
+        '/dist/',
+        'src/routes/test\\.ts'  // Express route file, not a test
+    ],
     transform: {
         '^.+\\.tsx?$': [
             'ts-jest',

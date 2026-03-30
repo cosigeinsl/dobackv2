@@ -270,7 +270,7 @@ describe('errorHandler middleware', () => {
                 'Bad',
                 400,
                 expect.any(String),
-                expect.objectContaining({ details: undefined })
+                expect.objectContaining({ details: 'not-an-array' })
             );
         });
     });

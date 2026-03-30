@@ -900,7 +900,7 @@ describe('calcularKPIsCompletos', () => {
     });
 
     const callArgs = mockPrisma.session.findMany.mock.calls[0][0];
-    expect(callArgs.where.startTime.gte).toBe(from.toISOString());
-    expect(callArgs.where.startTime.lte).toBe(to.toISOString());
+    expect(callArgs.where.startTime.gte).toEqual(from);
+    expect(callArgs.where.startTime.lte).toEqual(to);
   });
 });
