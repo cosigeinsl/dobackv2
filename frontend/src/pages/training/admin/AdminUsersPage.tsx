@@ -99,7 +99,11 @@ export const AdminUsersPage: React.FC = () => {
     }, [token, page]);
 
     useEffect(() => {
-        fetchData();
+        let cancelled = false;
+        fetchData().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchData]);
 
     const handleOpenCreate = () => {

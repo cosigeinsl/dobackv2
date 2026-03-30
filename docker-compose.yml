@@ -4,7 +4,9 @@
 
 services:
   db:
-    image: postgis/postgis:17-3.5
+    build:
+      context: ./config/docker/postgres
+      dockerfile: Dockerfile
     container_name: dobacksoft-db
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
@@ -14,6 +16,7 @@ services:
       - "127.0.0.1:5433:5432"
     volumes:
       - dobacksoft_pgdata:/var/lib/postgresql/data
+      - ./config/docker/postgres/init-pgvector.sql:/docker-entrypoint-initdb.d/10-pgvector.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-dobacksoft}"]
       interval: 5s

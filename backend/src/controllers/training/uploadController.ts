@@ -23,10 +23,62 @@ interface FileInfo {
 // SECURITY: extensiones permitidas para archivos de telemetría training
 const ALLOWED_EXTENSIONS = new Set(['.csv', '.txt', '.bin', '.dat', '.log', '.gz']);
 
+// SECURITY: Magic bytes para tipos de archivo permitidos
+// CSV/TEXT: puede empezar con texto, no hay magic bytes fijos
+// BIN/DAT/LOG: binario genérico, sin magic bytes específicos
+// GZ: 0x1f 0x8b (gzip header)
+const MAGIC_BYTES: Record<string, number[][]> = {
+    '.gz': [[0x1f, 0x8b]], // gzip magic bytes
+};
+
 function validateFileExtension(filename: string): boolean {
     const ext = filename.toLowerCase().lastIndexOf('.');
     if (ext === -1) return false;
     return ALLOWED_EXTENSIONS.has(filename.toLowerCase().substring(ext));
+}
+
+/**
+ * SECURITY: Valida magic bytes para detectar archivos disfrazados.
+ * Los archivos .gz deben tener el header gzip correcto (0x1f 0x8b).
+ * Para otros tipos (csv, txt, bin, dat, log) no hay magic bytes estrictos,
+ * pero verificamos que no sean ejecutables (ELF, MZ, etc).
+ */
+function validateMagicBytes(buffer: Buffer, filename: string): { valid: boolean; reason?: string } {
+    if (buffer.length < 2) {
+        return { valid: false, reason: 'Archivo vacío o muy pequeño' };
+    }
+
+    const ext = filename.toLowerCase().substring(filename.toLowerCase().lastIndexOf('.'));
+
+    // Verificar que no sea un ejecutablo
+    // ELF header: 0x7f 0x45 0x4c 0x46
+    if (buffer.length >= 4 && buffer[0] === 0x7f && buffer[1] === 0x45 && buffer[2] === 0x4c && buffer[3] === 0x46) {
+        return { valid: false, reason: 'Archivo ELF detectado (ejecutable)' };
+    }
+    // MZ header (DOS/Windows executable): 0x4d 0x5a
+    if (buffer.length >= 2 && buffer[0] === 0x4d && buffer[1] === 0x5a) {
+        return { valid: false, reason: 'Archivo ejecutable Windows detectado' };
+    }
+    // ZIP/JAR (puede contener ejecutables): 0x50 0x4b 0x03 0x04
+    if (buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && buffer[2] === 0x03 && buffer[3] === 0x04) {
+        return { valid: false, reason: 'Archivo ZIP/JAR detectado (puede contener ejecutables)' };
+    }
+
+    // Para archivos .gz, verificar magic bytes específicos
+    if (ext === '.gz') {
+        const expectedMagic = MAGIC_BYTES['.gz'];
+        if (expectedMagic) {
+            for (const magic of expectedMagic) {
+                if (magic.every((byte, idx) => buffer[idx] === byte)) {
+                    return { valid: true };
+                }
+            }
+            return { valid: false, reason: 'Archivo .gz con header inválido' };
+        }
+    }
+
+    // Para csv/txt/bin/dat/log, aceptamos cualquier contenido
+    return { valid: true };
 }
 
 export async function uploadFiles(req: Request, res: Response) {
@@ -43,18 +95,37 @@ export async function uploadFiles(req: Request, res: Response) {
 
         // SECURITY: validar extensiones antes de procesar para evitar subida de ejecutables u otros archivos no permitidos
         const invalidFiles: string[] = [];
+        const invalidMagicFiles: string[] = [];
+        
         for (const fileList of Object.values(files)) {
             for (const file of fileList) {
+                // Validar extensión
                 if (!validateFileExtension(file.originalname)) {
                     invalidFiles.push(file.originalname);
+                    continue;
+                }
+                
+                // SECURITY: validar magic bytes para detectar archivos disfrazados
+                const magicValidation = validateMagicBytes(file.buffer, file.originalname);
+                if (!magicValidation.valid) {
+                    invalidMagicFiles.push(`${file.originalname} (${magicValidation.reason})`);
                 }
             }
         }
+        
         if (invalidFiles.length > 0) {
             logger.warn('Training upload: archivos con extensión no permitida rechazados', { orgId, invalidFiles });
             return res.status(400).json({
                 success: false,
                 error: `Extensión de archivo no permitida: ${invalidFiles.join(', ')}. Se aceptan: ${[...ALLOWED_EXTENSIONS].join(', ')}`,
+            });
+        }
+        
+        if (invalidMagicFiles.length > 0) {
+            logger.warn('Training upload: archivos con magic bytes inválidos rechazados', { orgId, invalidMagicFiles });
+            return res.status(400).json({
+                success: false,
+                error: `Archivos rechazados por contenido sospechoso: ${invalidMagicFiles.join(', ')}`,
             });
         }
 

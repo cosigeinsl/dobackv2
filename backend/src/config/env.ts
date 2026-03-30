@@ -136,6 +136,13 @@ const envSchema = z.object({
         .transform((val) => val === 'true')
         .default('false'),
 
+    // FleetMind (RAG copilot)
+    ENABLE_FLEETMIND: z
+        .string()
+        .transform((val) => val === 'true')
+        .default('false'),
+    OPENAI_API_KEY: z.string().optional(),
+
     // Development Security
     /** En prod activo por defecto salvo ENABLE_CSRF=false. En dev/test desactivado salvo ENABLE_CSRF=true. */
     ENABLE_CSRF: z
@@ -494,7 +501,8 @@ const errorReportingConfig = {
 // Configuración de feature flags
 const featureFlagsConfig = {
     featureX: env.ENABLE_FEATURE_X,
-    featureY: env.ENABLE_FEATURE_Y
+    featureY: env.ENABLE_FEATURE_Y,
+    fleetMind: env.ENABLE_FLEETMIND
 };
 
 // Configuración de seguridad de desarrollo
@@ -610,7 +618,16 @@ export const config = {
         enableRealtimeGps: env.ENABLE_REALTIME_GPS,
         gpsUpdateIntervalMs: env.GPS_UPDATE_INTERVAL_MS,
         apiRateLimit: env.CC_API_RATE_LIMIT
+    },
+    fleetMind: {
+        enabled: env.ENABLE_FLEETMIND,
+        openaiApiKey: env.OPENAI_API_KEY
     }
 } as const;
+
+/** Guard for FleetMind routes and services. */
+export function isFleetMindEnabled(): boolean {
+    return env.ENABLE_FLEETMIND;
+}
 
 export default config;

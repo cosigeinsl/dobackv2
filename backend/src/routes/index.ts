@@ -58,6 +58,7 @@ import stabilityRoutes from './stability';
 import stabilityEventsRoutes from './stabilityEvents';
 import wordExportRoutes from './wordExport';
 import alertEscalationRoutes from './alertEscalation';
+import fleetmindRoutes from './fleetmind.routes';
 import caseStudiesRoutes from './caseStudies';
 import commandCenterRoutes from './commandCenter';
 import evaluationsRoutes from './evaluations';
@@ -234,6 +235,11 @@ router.use('/notifications', authenticate, requireOrg, notificacionesRoutes);
 router.use('/alert-escalation', alertEscalationRoutes);
 router.use('/alerts', alertsRoutes);
 router.use('/alert-rules', alertRulesRoutes);
+
+// ============================================================================
+// RUTAS DE FLEETMIND (RAG COPILOT)
+// ============================================================================
+router.use('/fleetmind', fleetmindRoutes);
 
 // ============================================================================
 // RUTAS DE EXPORTACIÓN

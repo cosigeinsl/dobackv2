@@ -97,7 +97,11 @@ export const AdminUploadPage: React.FC = () => {
     }, [token]);
 
     useEffect(() => {
-        fetchOptions();
+        let cancelled = false;
+        fetchOptions().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchOptions]);
 
     const handleFileChange = (type: keyof typeof files, e: React.ChangeEvent<HTMLInputElement>) => {

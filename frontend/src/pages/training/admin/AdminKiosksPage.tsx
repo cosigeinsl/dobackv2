@@ -84,7 +84,11 @@ export const AdminKiosksPage: React.FC = () => {
     }, [token]);
 
     useEffect(() => {
-        fetchData();
+        let cancelled = false;
+        fetchData().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchData]);
 
     const handleOpenCreate = () => {

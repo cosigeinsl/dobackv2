@@ -11,5 +11,6 @@ export const FEATURE_FLAGS = {
     KNOWLEDGE_BASE: true,
     STABILITY_COMPARISON: true,
     EXECUTIVE_KPIS: true,
-    ADVANCED_ANALYTICS: true
+    ADVANCED_ANALYTICS: true,
+    FLEETMIND: import.meta.env.VITE_FLEETMIND_ENABLED === 'true'
 } as const;

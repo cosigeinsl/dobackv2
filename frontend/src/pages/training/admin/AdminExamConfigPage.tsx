@@ -91,11 +91,19 @@ export const AdminExamConfigPage: React.FC = () => {
     }, [token]);
 
     useEffect(() => {
-        fetchRoutes();
+        let cancelled = false;
+        fetchRoutes().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchRoutes]);
 
     useEffect(() => {
-        fetchConfig();
+        let cancelled = false;
+        fetchConfig().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchConfig]);
 
     const handleSave = useCallback(async () => {

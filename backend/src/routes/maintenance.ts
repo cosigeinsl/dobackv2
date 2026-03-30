@@ -15,6 +15,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
+import { triggerIncrementalIndex } from '../services/fleetmind/indexingHooks';
 
 const router = Router();
 router.use(authenticate);
@@ -171,6 +172,7 @@ router.post('/tasks', async (req: Request, res: Response) => {
             },
             include: { Vehicle: true, User: { select: { name: true } } }
         });
+        triggerIncrementalIndex(orgId, 'MaintenanceRecord', record.id);
         res.status(201).json({
             success: true,
             data: {

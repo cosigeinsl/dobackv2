@@ -22,6 +22,7 @@ import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { redisPubSub } from './RedisPubSubService';
 import { CC_REDIS_CHANNELS } from '../types/commandCenter';
+import { score as fleetmindScore } from './fleetmind/AlertScoringService';
 
 type IngestionState = 'OK' | 'MISSING' | 'PROCESSING';
 
@@ -666,6 +667,12 @@ export class AlertService {
                 select: { name: true, identifier: true }
             });
 
+            // FleetMind: score alert before persisting
+            const scoreResult = await fleetmindScore(
+                { type: 'GPS_QUALITY', severity, vehicleId, organizationId },
+                organizationId
+            );
+
             const alert = await prisma.alert.create({
                 data: {
                     type: 'GPS_QUALITY',
@@ -677,7 +684,10 @@ export class AlertService {
                     metadata: {
                         gpsQuality,
                         sessionIds,
-                        threshold: gpsQuality < 30 ? 30 : 50
+                        threshold: gpsQuality < 30 ? 30 : 50,
+                        fleetmindScore: scoreResult.score,
+                        fleetmindScoredAt: scoreResult.scoredAt,
+                        fleetmindDimensions: scoreResult.dimensions
                     },
                     updatedAt: new Date()
                 }
