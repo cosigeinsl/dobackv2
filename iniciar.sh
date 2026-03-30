@@ -111,6 +111,60 @@ if [ -d "$LOGS_DIR" ]; then
 fi
 echo ""
 
+# ─── [0.9] Levantar Docker (PostgreSQL + Redis) si no está corriendo ─────────
+echo -e "${YELLOW}[0.9] Verificando servicios Docker (PostgreSQL + Redis)...${NC}"
+
+if ! command -v docker &>/dev/null; then
+  echo -e "${RED}   [ERROR] Docker no está instalado${NC}"
+  echo -e "${YELLOW}   Instalá Docker Desktop desde: https://www.docker.com/products/docker-desktop/${NC}"
+  exit 1
+fi
+
+COMPOSE_FILE="$PROJECT_ROOT/docker-compose.dev.yml"
+
+# Verificar si los containers ya están corriendo
+DB_RUNNING=$(docker ps --filter "name=dobacksoft-db-dev" --filter "status=running" -q 2>/dev/null)
+REDIS_RUNNING=$(docker ps --filter "name=dobacksoft-redis-dev" --filter "status=running" -q 2>/dev/null)
+
+if [ -n "$DB_RUNNING" ] && [ -n "$REDIS_RUNNING" ]; then
+  echo -e "${GREEN}   [OK] PostgreSQL y Redis ya están corriendo${NC}"
+else
+  echo -e "${GRAY}   Levantando PostgreSQL + Redis con docker compose...${NC}"
+  (cd "$PROJECT_ROOT" && docker compose -f docker-compose.dev.yml up -d) 2>&1 | while read -r line; do
+    echo -e "${GRAY}   $line${NC}"
+  done
+
+  # Esperar a que PostgreSQL esté healthy
+  echo -e "${GRAY}   Esperando a que PostgreSQL esté listo...${NC}"
+  for i in $(seq 1 30); do
+    if docker exec dobacksoft-db-dev pg_isready -U postgres -d dobacksoft >/dev/null 2>&1; then
+      echo -e "${GREEN}   [OK] PostgreSQL listo${NC}"
+      break
+    fi
+    if [ "$i" -eq 30 ]; then
+      echo -e "${RED}   [ERROR] PostgreSQL no respondió en 30 intentos${NC}"
+      exit 1
+    fi
+    sleep 1
+  done
+
+  # Verificar Redis
+  if docker exec dobacksoft-redis-dev redis-cli ping >/dev/null 2>&1; then
+    echo -e "${GREEN}   [OK] Redis listo${NC}"
+  else
+    echo -e "${YELLOW}   [WARNING] Redis no respondió (el sistema funciona sin Redis)${NC}"
+  fi
+fi
+
+# Si no existe .env, crear uno desde .env.example
+ROOT_ENV_CHECK="$PROJECT_ROOT/.env"
+if [ ! -f "$ROOT_ENV_CHECK" ] && [ -f "$PROJECT_ROOT/.env.example" ]; then
+  echo -e "${YELLOW}   [INFO] Creando .env desde .env.example...${NC}"
+  cp "$PROJECT_ROOT/.env.example" "$ROOT_ENV_CHECK"
+  echo -e "${GREEN}   [OK] .env creado — revisá las variables antes de usar en producción${NC}"
+fi
+echo ""
+
 # ─── [1] Verificar estructura ─────────────────────────────────────────────────
 [ ! -d "$BACKEND_DIR" ]  && { echo -e "${RED}[ERROR] Directorio backend no encontrado: $BACKEND_DIR${NC}"; exit 1; }
 [ ! -d "$FRONTEND_DIR" ] && { echo -e "${RED}[ERROR] Directorio frontend no encontrado: $FRONTEND_DIR${NC}"; exit 1; }
@@ -225,6 +279,13 @@ else
   else
     echo -e "${YELLOW}   [WARNING] generate falló — ejecutá: cd backend && npx prisma generate --schema=../prisma/schema.prisma${NC}"
   fi
+fi
+# Aplicar migraciones pendientes de Prisma (solo si hay BD accesible)
+echo -e "${YELLOW}[5.6] Aplicando migraciones de Prisma...${NC}"
+if (cd "$BACKEND_DIR" && npx prisma migrate deploy --schema=../prisma/schema.prisma 2>&1); then
+  echo -e "${GREEN}   [OK] Migraciones aplicadas${NC}"
+else
+  echo -e "${YELLOW}   [WARNING] No se pudieron aplicar migraciones — verificá DATABASE_URL en .env${NC}"
 fi
 echo ""
 

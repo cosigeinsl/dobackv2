@@ -112,7 +112,7 @@ describe('Comprehensive Backend Tests', () => {
                 severity: 'WARNING',
             };
 
-            expect(alert.missingFiles).toContain('CAN');
+            expect(alert.missingFiles).toContain('GPS');
             expect(alert.status).toBe('PENDING');
         });
 

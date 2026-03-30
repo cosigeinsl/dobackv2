@@ -10,17 +10,36 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
-import { requireOrg, getOrgId } from '../../middleware/requireOrg';
 
 // Mock del logger para evitar output en tests
-jest.mock('../../utils/logger', () => ({
-    logger: {
+jest.mock('../../utils/logger', () => {
+    const mockLogger = {
         debug: jest.fn(),
         info: jest.fn(),
         warn: jest.fn(),
-        error: jest.fn()
+        error: jest.fn(),
+        http: jest.fn()
+    };
+    return {
+        createLogger: jest.fn(() => mockLogger),
+        logger: mockLogger,
+        loggerMiddleware: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+        loggerApp: mockLogger
+    };
+});
+
+import { requireOrg } from '../../middleware/requireOrg';
+
+/**
+ * Helper: extracts orgId from req, throws if not present.
+ * (Previously imported from requireOrg but no longer exported there.)
+ */
+function getOrgId(req: Request): string {
+    if (!req.orgId) {
+        throw new Error('orgId no disponible - ¿Se ejecutó requireOrg?');
     }
-}));
+    return req.orgId;
+}
 
 describe('🔒 Multi-tenancy Security Tests', () => {
     let mockReq: Partial<Request>;
@@ -33,7 +52,9 @@ describe('🔒 Multi-tenancy Security Tests', () => {
             path: '/api/test',
             method: 'GET',
             query: {},
-            body: {}
+            body: {},
+            get: jest.fn().mockReturnValue(undefined) as unknown as Request['get'],
+            header: jest.fn().mockReturnValue(undefined) as unknown as Request['header']
         };
         mockRes = {
             status: jest.fn().mockReturnThis(),

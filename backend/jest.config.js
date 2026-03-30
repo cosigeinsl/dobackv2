@@ -34,7 +34,7 @@ module.exports = {
     // ✅ FASE -1: Configuración de entorno para tests
     testEnvironmentOptions: {
         env: {
-            DATABASE_URL: process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public',
+            DATABASE_URL: process.env.DATABASE_URL || 'postgresql://postgres:postgres@localhost:5434/dobacksoft?schema=public',
             JWT_SECRET: 'test-secret-key-for-jwt-tokens',
             NODE_ENV: 'test',
             USE_ADVANCED_DETECTOR: 'false'

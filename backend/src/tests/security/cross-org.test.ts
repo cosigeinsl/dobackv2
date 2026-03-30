@@ -20,7 +20,10 @@ const mockLogger = {
 };
 
 jest.mock('../../utils/logger', () => ({
-    createLogger: () => mockLogger
+    createLogger: () => mockLogger,
+    logger: mockLogger,
+    loggerMiddleware: jest.fn((_req: unknown, _res: unknown, next: () => void) => next()),
+    loggerApp: mockLogger
 }));
 
 // Importar el middleware después del mock
@@ -54,7 +57,9 @@ function createMockRequest(
         query: query as Request['query'],
         body,
         path: '/test',
-        ip: '127.0.0.1'
+        ip: '127.0.0.1',
+        get: jest.fn().mockReturnValue(undefined) as unknown as Request['get'],
+        header: jest.fn().mockReturnValue(undefined) as unknown as Request['header']
     };
 }
 

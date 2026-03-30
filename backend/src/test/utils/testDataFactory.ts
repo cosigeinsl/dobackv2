@@ -37,7 +37,8 @@ export async function createGPSMeasurement(data: {
                 data.satellites || 8,
                 data.hdop || 1.5,
                 data.speed || 0
-            )
+            ),
+            updatedAt: new Date()
         }
     });
     
@@ -72,7 +73,8 @@ export async function createStabilityMeasurement(data: {
             gy: data.gy,
             gz: data.gz,
             si: data.si,
-            confidence: data.confidence ?? calculateStabilityConfidence(data.si, true)
+            confidence: data.confidence ?? calculateStabilityConfidence(data.si, true),
+            updatedAt: new Date()
         }
     });
     
