@@ -59,7 +59,7 @@
     "playwright": "^1.55.1",
     "puppeteer": "^24.23.0",
     "ts-node": "^10.9.2",
-    "typescript": "^5.3.3",
+    "typescript": "^6.0.2",
     "uuid": "^11.1.0"
   },
   "devDependencies": {
