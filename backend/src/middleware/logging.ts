@@ -113,7 +113,7 @@ export const loggingMiddleware = (config: LogConfig = defaultConfig) => {
                         path: req.path,
                         statusCode: res.statusCode,
                         responseTime,
-                        userId: (req as any).user?.id || 'anonymous'
+                        userId: req.user?.id || 'anonymous'
                     }
                 };
 
@@ -148,7 +148,7 @@ export const errorLoggingMiddleware = (
             method: req.method,
             path: req.path,
             ip: req.ip,
-            userId: (req as any).user?.id,
+            userId: req.user?.id,
             error: {
                 name: error.name,
                 message: error.message,

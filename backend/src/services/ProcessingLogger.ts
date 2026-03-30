@@ -96,12 +96,13 @@ Archivo log: ${path.basename(this.logFilePath)}
     /**
      * Guardar un error
      */
-    error(message: string, error?: any): void {
+    error(message: string, error?: unknown): void {
         this.log(`❌ ERROR: ${message}`);
         if (error) {
-            this.log(`   Detalle: ${error.message || error}`);
-            if (error.stack) {
-                this.log(`   Stack: ${error.stack.split('\n')[0]}`);
+            const err = error instanceof Error ? error : null;
+            this.log(`   Detalle: ${err?.message ?? String(error)}`);
+            if (err?.stack) {
+                this.log(`   Stack: ${err.stack.split('\n')[0]}`);
             }
         }
         this.flush(); // Flush inmediato para errores
@@ -136,8 +137,9 @@ Archivo log: ${path.basename(this.logFilePath)}
             const content = this.logs.join('\n') + '\n';
             fs.appendFileSync(this.logFilePath, content, 'utf8');
             this.logs = []; // Limpiar buffer
-        } catch (error: any) {
-            logger.error(`Error escribiendo log: ${error.message}`);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error(`Error escribiendo log: ${message}`);
         }
     }
 

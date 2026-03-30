@@ -1,53 +1,55 @@
 /**
  * Tests unitarios para KPIsRepository
- * 
- * @version 1.0 - Refactor Profundo 2026-01-05
+ *
+ * @version 1.1 - Fixed mock hoisting for Prisma
  */
+
+// Logger mock must come before any import that uses createLogger
+jest.mock('../../utils/logger', () => ({
+    createLogger: jest.fn(() => ({
+        debug: jest.fn(),
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+    })),
+    logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+// Build mock inside factory to avoid TDZ (jest.mock is hoisted above const declarations)
+jest.mock('../../lib/prisma', () => {
+    const mock = {
+        session: { findMany: jest.fn() },
+        operationalStateSegment: { findMany: jest.fn(), groupBy: jest.fn() },
+        rotativoMeasurement: { findMany: jest.fn(), groupBy: jest.fn() },
+        gpsMeasurement: { findMany: jest.fn(), groupBy: jest.fn() },
+        stabilityMeasurement: { findMany: jest.fn(), aggregate: jest.fn(), groupBy: jest.fn() },
+        stability_events: { count: jest.fn() },
+        advancedVehicleKPI: { findMany: jest.fn() },
+        $queryRaw: jest.fn(),
+        $executeRaw: jest.fn(),
+    };
+    return {
+        __mockPrisma: mock,
+        prisma: mock,
+        withPrismaReconnect: jest.fn((fn: () => unknown) => fn()),
+    };
+});
 
 import { KPIsRepository } from '../../repositories/KPIsRepository';
 
-// Mock de Prisma
-const mockPrisma = {
-    session: {
-        findMany: jest.fn(),
-    },
-    operationalStateSegment: {
-        findMany: jest.fn(),
-        groupBy: jest.fn(),
-    },
-    rotativoMeasurement: {
-        findMany: jest.fn(),
-    },
-    gpsMeasurement: {
-        findMany: jest.fn(),
-        groupBy: jest.fn(),
-    },
-    stabilityMeasurement: {
-        findMany: jest.fn(),
-        aggregate: jest.fn(),
-        groupBy: jest.fn(),
-    },
-    stability_events: {
-        count: jest.fn(),
-    },
-    advancedVehicleKPI: {
-        findMany: jest.fn(),
-    },
-    $queryRaw: jest.fn(),
-    $executeRaw: jest.fn(),
-};
-
-jest.mock('../../lib/prisma', () => ({
-    prisma: mockPrisma,
-    withPrismaReconnect: jest.fn((fn) => fn()),
-}));
+// eslint-disable-next-line @typescript-eslint/no-require-imports
+const prismaMod = require('../../lib/prisma');
+const mockPrisma = prismaMod.__mockPrisma;
 
 describe('KPIsRepository', () => {
     let repository: KPIsRepository;
 
     beforeEach(() => {
         repository = new KPIsRepository();
+        // Clear call history but preserve mock implementations
         jest.clearAllMocks();
+        // Restore withPrismaReconnect after clearAllMocks wipes its implementation
+        prismaMod.withPrismaReconnect.mockImplementation((fn: () => unknown) => fn());
     });
 
     describe('fetchSessions', () => {
@@ -132,4 +134,3 @@ describe('KPIsRepository', () => {
         });
     });
 });
-

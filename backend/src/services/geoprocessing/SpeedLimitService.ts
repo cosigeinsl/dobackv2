@@ -46,8 +46,8 @@ export class SpeedLimitService {
                 }
 
                 logger.debug('Google Roads devolvió resultado por defecto, intentando fallback...');
-            } catch (error: any) {
-                logger.warn(`Error en Google Roads API: ${error.message}, intentando fallback...`);
+            } catch (error: unknown) {
+                logger.warn(`Error en Google Roads API: ${error instanceof Error ? error.message : String(error)}, intentando fallback...`);
             }
         }
 
@@ -60,8 +60,8 @@ export class SpeedLimitService {
                     logger.info('Usando TomTom como fallback');
                     return tomtomResult;
                 }
-            } catch (error: any) {
-                logger.warn(`Error en TomTom API: ${error.message}`);
+            } catch (error: unknown) {
+                logger.warn(`Error en TomTom API: ${error instanceof Error ? error.message : String(error)}`);
             }
         }
 
@@ -135,8 +135,8 @@ export class SpeedLimitService {
             });
 
             return config;
-        } catch (error: any) {
-            logger.debug(`No se encontró configuración de emergencia: ${error.message}`);
+        } catch (error: unknown) {
+            logger.debug(`No se encontró configuración de emergencia: ${error instanceof Error ? error.message : String(error)}`);
             return null;
         }
     }

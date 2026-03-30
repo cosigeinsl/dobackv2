@@ -871,7 +871,7 @@ export class AIService {
                 id: 'peak-hours-monitoring',
                 type: 'operational',
                 title: 'Reforzar monitoreo en horarios pico',
-                description: 'Implementar supervisión adicional durante las ' + temporalPattern.data.peakHours[0].hour + ':00 horas',
+                description: 'Implementar supervisión adicional durante las ' + (temporalPattern.data.peakHours as Array<{ hour: number; count: number }>)[0].hour + ':00 horas',
                 priority: 'high',
                 actionable: true,
                 confidence: 85,

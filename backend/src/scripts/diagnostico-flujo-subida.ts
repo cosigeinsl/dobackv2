@@ -38,12 +38,13 @@ async function diagnostico(organizationId?: string) {
                     `SELECT COUNT(*)::bigint as count FROM "${tabla}" LIMIT 1`
                 );
                 logger.info(`   ✅ ${tabla}: existe`);
-            } catch (e: any) {
-                if (e?.code === '42P01') {
+            } catch (e: unknown) {
+                const err = e as Record<string, unknown>;
+                if (err?.code === '42P01') {
                     problemas.push(`Tabla "${tabla}" NO EXISTE`);
                     logger.error(`   ❌ ${tabla}: NO EXISTE`);
                 } else {
-                    advertencias.push(`${tabla}: ${e?.message}`);
+                    advertencias.push(`${tabla}: ${err?.message}`);
                     logger.warn(`   ⚠️ ${tabla}: ${e?.message}`);
                 }
             }
@@ -153,7 +154,7 @@ async function diagnostico(organizationId?: string) {
         }
 
         logger.info('\n' + '='.repeat(70));
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('Error en diagnóstico:', error);
         throw error;
     } finally {

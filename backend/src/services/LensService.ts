@@ -8,6 +8,7 @@
  * @author PLASMA
  */
 
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 
@@ -98,7 +99,7 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
         }
         try {
             return await createDefaultLens(organizationId);
-        } catch (createError: any) {
+        } catch (createError: unknown) {
             const anyDefault = await prisma.lens.findFirst({
                 where: { name: 'STABILITY_LENS_V1', version: '1.0' },
                 orderBy: { createdAt: 'desc' }
@@ -110,8 +111,8 @@ export async function getDefaultLens(organizationId?: string): Promise<any> {
             throw createError;
         }
         
-    } catch (error: any) {
-        const msg = error?.message ?? String(error);
+    } catch (error: unknown) {
+        const msg = error instanceof Error ? error.message : String(error);
         const tableMissing = /does not exist|(not available)/i.test(msg);
         if (tableMissing) {
             logger.warn('Tabla Lens no existe en la BD; usando lente por defecto hardcodeado. Ejecuta: npx prisma db push');
@@ -183,7 +184,7 @@ export async function createLens(config: {
             name: config.name,
             version: config.version || '1.0',
             description: config.description,
-            config: config.config as any,
+            config: config.config as unknown as Prisma.InputJsonValue,
             organizationId: config.organizationId,
             isDefault: config.isDefault || false,
             isActive: true
@@ -220,7 +221,7 @@ export async function updateLens(lensId: string, updates: {
     const updated = await prisma.lens.update({
         where: { id: lensId },
         data: {
-            ...(updates.config && { config: updates.config as any }),
+            ...(updates.config && { config: updates.config as unknown as Prisma.InputJsonValue }),
             ...(updates.description !== undefined && { description: updates.description }),
             ...(updates.isActive !== undefined && { isActive: updates.isActive }),
             ...(updates.isDefault !== undefined && { isDefault: updates.isDefault })

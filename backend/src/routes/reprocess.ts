@@ -57,14 +57,16 @@ router.post('/segments', authenticate, requireOrg, async (req, res) => {
                 if (procesados % 10 === 0) {
                     logger.info(`Progreso: ${procesados}/${sessions.length}`);
                 }
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const message = error instanceof Error ? error.message : String(error);
                 errores++;
-                logger.error(`Error en sesión ${session.id}: ${error.message}`);
+                logger.error(`Error en sesión ${session.id}: ${message}`);
             }
         }
 
         // 4. Verificar resultados
-        const totales: any[] = await prisma.$queryRaw`
+        interface ClaveTotal { clave: number; count: bigint; hours: number }
+        const totales = await prisma.$queryRaw<ClaveTotal[]>`
             SELECT clave, COUNT(*) as count, ROUND(SUM("durationSeconds")::numeric/3600, 2) as hours
             FROM operational_state_segments
             GROUP BY clave
@@ -82,9 +84,10 @@ router.post('/segments', authenticate, requireOrg, async (req, res) => {
             segmentosPorClave: totales
         });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         logger.error('❌ Error:', error);
-        res.status(500).json({ error: error.message });
+        res.status(500).json({ error: 'Error interno del servidor' });
     }
 });
 

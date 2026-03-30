@@ -1,8 +1,57 @@
 /**
  * Tests unitarios para servicios de KPIs
- * 
- * @version 1.0 - Refactor Profundo 2026-01-05
+ *
+ * @version 1.1 - Fixed mocks for KPIsCalculatorService constants and logAudit
  */
+
+// Mock logger + debugLogger before any service import
+jest.mock('../../utils/logger', () => ({
+    createLogger: jest.fn(() => ({
+        debug: jest.fn(),
+        info: jest.fn(),
+        warn: jest.fn(),
+        error: jest.fn(),
+    })),
+    logger: { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() },
+}));
+
+jest.mock('../../utils/debugLogger', () => ({
+    debugLog: jest.fn(),
+    debugLogEntry: jest.fn(),
+    debugLogExit: jest.fn(),
+    debugLogBefore: jest.fn(),
+    debugLogAfter: jest.fn(),
+    debugLogBranch: jest.fn(),
+    debugLogError: jest.fn(),
+}));
+
+jest.mock('../../services/AuditService', () => ({
+    logAudit: jest.fn(() => Promise.resolve()),
+    AuditDecisionTypes: {},
+}));
+
+jest.mock('../../repositories/KPIsRepository');
+
+// Only mock functions from KPIsCalculatorService, keep real constants
+jest.mock('../../services/KPIsCalculatorService', () => {
+    const actual = jest.requireActual('../../services/KPIsCalculatorService');
+    return {
+        ...actual,
+        calculateDailySummariesForKPIs: jest.fn(),
+    };
+});
+
+jest.mock('../../services/VehicleStateTracker', () => ({
+    VehicleStateTracker: {
+        getState: jest.fn(),
+    },
+}));
+
+jest.mock('../../services/kpis/KPIsPrecomputedService', () => ({
+    kpisPrecomputedService: {
+        tryGetPrecomputedSummary: jest.fn().mockResolvedValue(null),
+    },
+}));
 
 import { kpiTimelineService } from '../../services/kpis/KPITimelineService';
 import { kpiActivityService } from '../../services/kpis/KPIActivityService';
@@ -11,35 +60,27 @@ import { kpiQualityService } from '../../services/kpis/KPIQualityService';
 import { kpisSummaryService } from '../../services/kpis/KPIsSummaryService';
 import { kpisRepository } from '../../repositories/KPIsRepository';
 import { calculateDailySummariesForKPIs } from '../../services/KPIsCalculatorService';
-
-// Mocks
-jest.mock('../../repositories/KPIsRepository');
-jest.mock('../../services/KPIsCalculatorService');
-jest.mock('../../services/VehicleStateTracker', () => ({
-    VehicleStateTracker: {
-        getState: jest.fn(),
-    },
-}));
+import { logAudit } from '../../services/AuditService';
 
 describe('KPIs Services', () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        // Restore mocks that resetMocks (jest config) wipes between tests
+        (logAudit as jest.Mock).mockReturnValue(Promise.resolve());
     });
 
     describe('KPITimelineService', () => {
         it('debe calcular estados correctamente', async () => {
-            const mockSegments = [
-                {
-                    sessionId: 'session-1',
-                    clave: 2,
-                    startTime: new Date('2026-01-01T10:00:00Z'),
-                    endTime: new Date('2026-01-01T11:00:00Z'),
-                    Session: { vehicleId: 'vehicle-1' },
-                },
-            ];
+            const mockTimelineResult = {
+                durations: { 0: 0, 1: 3600, 2: 7200, 3: 1800, 5: 900 },
+                counts: { 0: 0, 1: 1, 2: 2, 3: 1, 5: 1 },
+                totalSeconds: 13500,
+                totalGapSeconds: 0,
+                gapSecondsByVehicle: new Map(),
+                perDayTotals: [],
+            };
 
-            (kpisRepository.fetchOperationalSegments as jest.Mock).mockResolvedValue(mockSegments);
-            (kpisRepository.fetchSegmentCountsByClave as jest.Mock).mockResolvedValue(new Map([[2, 1]]));
+            jest.spyOn(kpiTimelineService, 'getOperationalTimelineAggregation').mockResolvedValue(mockTimelineResult);
 
             const result = await kpiTimelineService.getStates({
                 organizationId: 'org-1',
@@ -98,7 +139,7 @@ describe('KPIs Services', () => {
             expect(result).toHaveProperty('driving_hours');
             expect(result).toHaveProperty('rotativo_on_seconds');
             expect(result).toHaveProperty('emergency_departures');
-            expect(result.emergency_departures).toBe(1); // Transición de 1 a 2
+            expect(result.emergency_departures).toBe(1); // Transicion de 1 a 2
         });
     });
 
@@ -112,7 +153,7 @@ describe('KPIs Services', () => {
                     severity: 'GRAVE',
                     raw_si: 0.15,
                     vehicle_identifier: 'V-001',
-                    vehicle_name: 'Vehículo 1',
+                    vehicle_name: 'Vehiculo 1',
                     session_start: new Date('2026-01-01T09:00:00Z'),
                 },
             ];
@@ -186,7 +227,7 @@ describe('KPIs Services', () => {
             jest.spyOn(kpiQualityService, 'computeQuality').mockResolvedValue({
                 indice_promedio: 0.85,
                 calificacion: 'BUENA',
-                estrellas: '⭐⭐⭐⭐',
+                estrellas: '****',
                 total_muestras: 1000,
             });
 
@@ -205,7 +246,7 @@ describe('KPIs Services', () => {
             expect(result.states.states.length).toBe(5); // Claves 0, 1, 2, 3, 5
         });
 
-        it('debe retornar resumen vacío si no hay sesiones', async () => {
+        it('debe retornar resumen vacio si no hay sesiones', async () => {
             const result = await kpisSummaryService.getSummary({
                 organizationId: 'org-1',
                 sessionIds: [],
@@ -217,4 +258,3 @@ describe('KPIs Services', () => {
         });
     });
 });
-

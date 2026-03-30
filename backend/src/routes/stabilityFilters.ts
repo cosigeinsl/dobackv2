@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { PrismaClient, Prisma } from '@prisma/client';
 import { Router } from 'express';
 import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
@@ -41,13 +41,13 @@ interface StabilityFilters {
 router.get('/critical-points', async (req, res) => {
     try {
         // ✅ SEGURIDAD: Validación estricta de organizationId (sin fallback)
-        const organizationId = (req as any).user?.organizationId || (req as any).orgId;
+        const organizationId = req.user?.organizationId || req.orgId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /critical-points');
             return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
         const filters: StabilityFilters = {
-            severity: req.query.severity as any || 'all',
+            severity: (req.query.severity as StabilityFilters['severity']) || 'all',
             minFrequency: parseInt(req.query.minFrequency as string) || 1,
             vehicleIds: req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined,
             startDate: req.query.startDate as string,
@@ -58,8 +58,15 @@ router.get('/critical-points', async (req, res) => {
         logger.info('Obteniendo puntos críticos', { organizationId, filters });
 
         // Construir condiciones de filtro (stability_events se filtra por Session)
-        const whereConditions: any = {
-            Session: { organizationId }
+        const sessionFilter: Prisma.SessionWhereInput = { organizationId };
+        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+            sessionFilter.vehicleId = { in: filters.vehicleIds };
+        }
+        if (filters.parkId) {
+            sessionFilter.parkId = filters.parkId;
+        }
+        const whereConditions: Prisma.stability_eventsWhereInput = {
+            Session: sessionFilter
         };
 
         if (filters.startDate && filters.endDate) {
@@ -67,14 +74,6 @@ router.get('/critical-points', async (req, res) => {
                 gte: new Date(filters.startDate),
                 lte: new Date(filters.endDate)
             };
-        }
-
-        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
-        }
-
-        if (filters.parkId) {
-            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
         const events = await prisma.stability_events.findMany({
@@ -195,13 +194,13 @@ router.get('/critical-points', async (req, res) => {
 router.get('/events', async (req, res) => {
     try {
         // ✅ SEGURIDAD: Validación estricta de organizationId (sin fallback)
-        const organizationId = (req as any).user?.organizationId || (req as any).orgId;
+        const organizationId = req.user?.organizationId || req.orgId;
         if (!organizationId) {
             logger.error('Organization ID no encontrado en /events');
             return res.status(400).json({ success: false, error: 'Organization ID requerido' });
         }
         const filters: StabilityFilters = {
-            severity: req.query.severity as any || 'all',
+            severity: (req.query.severity as StabilityFilters['severity']) || 'all',
             vehicleIds: req.query.vehicleIds ? (req.query.vehicleIds as string).split(',') : undefined,
             startDate: req.query.startDate as string,
             endDate: req.query.endDate as string,
@@ -210,8 +209,15 @@ router.get('/events', async (req, res) => {
 
         logger.info('Obteniendo eventos de estabilidad', { organizationId, filters });
 
-        const whereConditions: any = {
-            Session: { organizationId }
+        const sessionFilter2: Prisma.SessionWhereInput = { organizationId };
+        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
+            sessionFilter2.vehicleId = { in: filters.vehicleIds };
+        }
+        if (filters.parkId) {
+            sessionFilter2.parkId = filters.parkId;
+        }
+        const whereConditions: Prisma.stability_eventsWhereInput = {
+            Session: sessionFilter2
         };
 
         // Filtro por fechas
@@ -220,14 +226,6 @@ router.get('/events', async (req, res) => {
                 gte: new Date(filters.startDate),
                 lte: new Date(filters.endDate)
             };
-        }
-
-        if (filters.vehicleIds && filters.vehicleIds.length > 0) {
-            whereConditions.Session = { ...whereConditions.Session, vehicleId: { in: filters.vehicleIds } };
-        }
-
-        if (filters.parkId) {
-            whereConditions.Session = { ...whereConditions.Session, parkId: filters.parkId };
         }
 
         if (filters.severity && filters.severity !== 'all') {

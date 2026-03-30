@@ -56,7 +56,7 @@ connection.connect().catch((error) => {
 
 // Crear cola de reportes
 export const reportQueue = new Queue('reports', { 
-    connection: connection as any,
+    connection,
     defaultJobOptions: {
         attempts: 3,
         backoff: {

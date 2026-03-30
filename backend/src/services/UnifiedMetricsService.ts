@@ -593,7 +593,7 @@ class UnifiedMetricsService {
         const { organizationId, vehicleId, dateFrom, dateTo } = params;
 
         // Obtener sesiones
-        const where: any = { organizationId };
+        const where: Prisma.SessionWhereInput = { organizationId };
 
         if (vehicleId) {
             where.vehicleId = vehicleId;

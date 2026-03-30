@@ -47,7 +47,7 @@ export const simulationStartMiddleware = async (
             throw new AppError('Vehículo no encontrado', 404);
         }
 
-        const userId = (req as any).user?.id ?? '';
+        const userId = req.user?.id ?? '';
         const session = await prisma.session.create({
             data: {
                 vehicleId: config.vehicleId,
@@ -106,7 +106,7 @@ export const simulationStartMiddleware = async (
         }, config.interval);
 
         // Almacenar referencia a la simulación
-        (req as any).simulation = {
+        req.simulation = {
             sessionId: session.id,
             interval: simulationInterval
         };

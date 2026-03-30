@@ -67,9 +67,13 @@ export async function getZone(req: Request, res: Response) {
 
 export async function createZone(req: Request, res: Response) {
     try {
+        const { name, type, geometry, parkId } = req.body;
         const zone = await prisma.zone.create({
             data: {
-                ...req.body,
+                name,
+                type,
+                geometry,
+                parkId,
                 organizationId: req.orgId!,
             },
         });
@@ -81,9 +85,16 @@ export async function createZone(req: Request, res: Response) {
 
 export async function updateZone(req: Request, res: Response) {
     try {
+        const organizationId = req.orgId;
+        const existing = await prisma.zone.findFirst({ where: { id: req.params.id, organizationId } });
+        if (!existing) {
+            return res.status(404).json({ error: 'Zona no encontrada' });
+        }
+
+        const { name, type, geometry, parkId } = req.body;
         const zone = await prisma.zone.update({
             where: { id: req.params.id },
-            data: req.body,
+            data: { name, type, geometry, parkId },
         });
         res.json(zone);
     } catch (err) {
@@ -93,6 +104,12 @@ export async function updateZone(req: Request, res: Response) {
 
 export async function deleteZone(req: Request, res: Response) {
     try {
+        const organizationId = req.orgId;
+        const existing = await prisma.zone.findFirst({ where: { id: req.params.id, organizationId } });
+        if (!existing) {
+            return res.status(404).json({ error: 'Zona no encontrada' });
+        }
+
         await prisma.zone.delete({
             where: { id: req.params.id },
         });

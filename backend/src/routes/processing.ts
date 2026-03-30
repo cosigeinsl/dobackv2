@@ -16,7 +16,7 @@ router.use(requireOrg);
 // Estadísticas del sistema de procesamiento (scoped by organization)
 router.get('/stats', async (req, res) => {
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
         const totalSessions = await prisma.session.count({ where: { organizationId: orgId } });
@@ -60,7 +60,7 @@ router.get('/stats', async (req, res) => {
 // Sesiones recientes (scoped by organization)
 router.get('/sessions', async (req, res) => {
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
         const sessions = await prisma.session.findMany({
@@ -113,7 +113,8 @@ router.get('/logs', async (req, res) => {
             { path: path.join(process.cwd(), 'correct-sessions-log.txt'), type: 'main' }
         ];
 
-        let logs: any[] = [];
+        interface ProcessingLogEntry { timestamp: string; level: 'info' | 'error' | 'warning' | 'success'; message: string }
+        let logs: ProcessingLogEntry[] = [];
 
         for (const logFile of logFiles) {
             if (fs.existsSync(logFile.path)) {
@@ -204,7 +205,7 @@ router.post('/reset', async (req, res) => {
         return res.status(404).json({ error: 'Not Found' });
     }
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
         const sessionIds = await prisma.session.findMany({ where: { organizationId: orgId }, select: { id: true } }).then((s) => s.map((x) => x.id));
@@ -253,7 +254,7 @@ router.get('/report/:type', async (req, res) => {
             });
 
         } else if (type === 'json') {
-            const orgId = (req as any).orgId as string;
+            const orgId = req.orgId as string;
             if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
             const stats = await prisma.session.groupBy({
@@ -290,7 +291,7 @@ router.get('/report/:type', async (req, res) => {
 // Verificar estructura de sesiones (scoped by organization)
 router.get('/validate-sessions', async (req, res) => {
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         if (!orgId) return res.status(403).json({ error: 'Organización no resuelta' });
 
         const sessions = await prisma.session.findMany({

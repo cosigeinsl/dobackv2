@@ -63,15 +63,17 @@ describe('SessionService', () => {
             // Assert
             expect(prisma.session.create).toHaveBeenCalledWith({
                 data: {
-                    vehicleId: sessionData.vehicleId,
-                    userId: sessionData.userId,
+                    Vehicle: { connect: { id: sessionData.vehicleId } },
+                    User: { connect: { id: sessionData.userId } },
+                    Organization: { connect: { id: sessionData.organizationId } },
                     startTime: sessionData.startTime,
                     endTime: sessionData.endTime,
                     sequence: sessionData.sequence,
                     sessionNumber: sessionData.sessionNumber,
                     status: SessionStatus.ACTIVE,
                     type: SessionType.ROUTINE,
-                    organizationId: sessionData.organizationId
+                    source: 'API',
+                    updatedAt: expect.any(Date)
                 }
             });
             expect(result).toEqual(expectedSession);
@@ -105,15 +107,17 @@ describe('SessionService', () => {
             // Assert
             expect(prisma.session.create).toHaveBeenCalledWith({
                 data: {
-                    vehicleId: sessionData.vehicleId,
-                    userId: sessionData.userId,
+                    Vehicle: { connect: { id: sessionData.vehicleId } },
+                    User: { connect: { id: sessionData.userId } },
+                    Organization: { connect: { id: sessionData.organizationId } },
                     startTime: sessionData.startTime,
                     endTime: sessionData.endTime,
                     sequence: sessionData.sequence,
                     sessionNumber: sessionData.sessionNumber,
                     status: SessionStatus.COMPLETED,
                     type: SessionType.EMERGENCY,
-                    organizationId: sessionData.organizationId
+                    source: 'API',
+                    updatedAt: expect.any(Date)
                 }
             });
             expect(result).toEqual(expectedSession);

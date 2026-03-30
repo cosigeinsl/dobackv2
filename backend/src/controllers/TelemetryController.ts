@@ -5,6 +5,9 @@ import { prisma } from '../lib/prisma';
 import { readFile } from 'fs/promises';
 import { OverspeedProcessorService } from '../services/OverspeedProcessorService';
 import { StabilityAnalysisService } from '../services/StabilityAnalysisService';
+import { EventService } from '../services/EventService';
+import { NotificationService } from '../services/NotificationService';
+import { StabilityProcessor } from '../types/stability';
 import { CANFrame, GPSPoint, parseCANFile, parseGPSFile } from '../utils/fileParser';
 import { logger } from '../utils/logger';
 
@@ -13,7 +16,13 @@ import { logger } from '../utils/logger';
 // Instancia mínima del servicio de estabilidad para reutilizar su parser.
 // Se pasan objetos vacíos porque solo usaremos parseStabilityFile, el cual no
 // depende de los servicios inyectados.
-const stabilityService = new StabilityAnalysisService({} as any, {} as any, {} as any);
+// TODO: StabilityAnalysisService.parseStabilityFile should be a static method — only the parser is needed here,
+// not the full service with its injected dependencies (StabilityProcessor, EventService, NotificationService).
+const stabilityService = new StabilityAnalysisService(
+    {} as StabilityProcessor,
+    {} as EventService,
+    {} as NotificationService
+);
 
 // Instancia del procesador de eventos de velocidad
 const overspeedProcessor = new OverspeedProcessorService(prisma);
@@ -224,7 +233,7 @@ export class TelemetryController {
                     // Validar que todos los campos requeridos estén presentes
                     const requiredFields = ['ax', 'ay', 'az', 'gx', 'gy', 'gz'];
                     const hasAllFields = requiredFields.every(
-                        (field) => (m as any)[field] !== undefined && (m as any)[field] !== null
+                        (field) => (m as unknown as Record<string, unknown>)[field] !== undefined && (m as unknown as Record<string, unknown>)[field] !== null
                     );
 
                     if (!hasAllFields) {

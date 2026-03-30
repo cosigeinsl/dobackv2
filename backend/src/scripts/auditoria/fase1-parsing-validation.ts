@@ -35,8 +35,8 @@ export interface ValidationReport {
     severidad: 'ERROR' | 'WARNING';
     sessionId?: string;
     timestamp?: string;
-    valorAnterior?: any;
-    valorNuevo?: any;
+    valorAnterior?: unknown;
+    valorNuevo?: unknown;
   }>;
   warnings: Array<{
     fase: string;

@@ -6,6 +6,7 @@
  */
 
 import { Router } from 'express';
+import { config } from '../config/env';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { requireRole } from '../middleware/authorization';
@@ -57,7 +58,9 @@ import stabilityRoutes from './stability';
 import stabilityEventsRoutes from './stabilityEvents';
 import wordExportRoutes from './wordExport';
 import alertEscalationRoutes from './alertEscalation';
+import fleetmindRoutes from './fleetmind.routes';
 import caseStudiesRoutes from './caseStudies';
+import commandCenterRoutes from './commandCenter';
 import evaluationsRoutes from './evaluations';
 import mapRoutes from './mapRoutes';
 import notificacionesRoutes from './notificaciones';
@@ -155,8 +158,8 @@ router.use('/ai', unifiedCacheMiddleware, aiRoutes);
 router.use('/analytics', analyticsRoutes);
 router.use('/trends', trendsRoutes);
 router.use('/admin', adminRoutes);
-// Ruta de debug (solo si el módulo está disponible)
-if (debugRoutes) {
+// Ruta de debug (solo si el módulo está disponible Y habilitado por config)
+if (debugRoutes && config.app.debugApi) {
     router.use('/debug', debugRoutes); // DEBUG: Análisis de ingestión diaria
 }
 router.use('/observability', observabilityRoutes);
@@ -232,6 +235,11 @@ router.use('/notifications', authenticate, requireOrg, notificacionesRoutes);
 router.use('/alert-escalation', alertEscalationRoutes);
 router.use('/alerts', alertsRoutes);
 router.use('/alert-rules', alertRulesRoutes);
+
+// ============================================================================
+// RUTAS DE FLEETMIND (RAG COPILOT)
+// ============================================================================
+router.use('/fleetmind', fleetmindRoutes);
 
 // ============================================================================
 // RUTAS DE EXPORTACIÓN
@@ -391,5 +399,10 @@ router.post('/clean-all-sessions', authenticate, requireOrg, requireRole([UserRo
         res.status(500).json({ success: false, error: 'Error al limpiar base de datos', details: error instanceof Error ? error.message : 'Error desconocido' });
     }
 });
+
+// ============================================================================
+// COMMAND CENTER (LIVE OPS)
+// ============================================================================
+router.use('/command-center', commandCenterRoutes);
 
 export default router;

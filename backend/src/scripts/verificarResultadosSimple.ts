@@ -68,7 +68,7 @@ async function verificar() {
 
   // 6. KPIs
   try {
-    const kpis: any[] = await prisma.$queryRaw`
+    const kpis: Record<string, unknown>[] = await prisma.$queryRaw`
       SELECT COUNT(*) as count
       FROM daily_kpi
       WHERE "vehicleId" = ${vehicle.id}::uuid
@@ -91,7 +91,7 @@ async function verificar() {
 
   // 8. Violaciones
   try {
-    const violations: any[] = await prisma.$queryRaw`
+    const violations: Record<string, unknown>[] = await prisma.$queryRaw`
       SELECT COUNT(*) as count
       FROM speed_violations sv
       JOIN "Session" s ON s.id = sv.session_id

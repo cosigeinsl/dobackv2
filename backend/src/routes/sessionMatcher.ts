@@ -1,11 +1,16 @@
 import { spawn } from 'child_process';
 import { Router } from 'express';
 import { join } from 'path';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { getBackendRoot } from '../utils/backendRoot';
 import { logger } from '../utils/logger';
 import { getPythonExecutable } from '../utils/pythonExecutable';
 
 const router = Router();
+
+router.use(authenticate);
+router.use(requireOrg);
 
 // Endpoint para ejecutar el emparejador de sesiones
 router.post('/run', async (req, res) => {

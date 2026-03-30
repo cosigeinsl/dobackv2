@@ -20,6 +20,9 @@
 import { AlertSeverity, AlertStatus } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { redisPubSub } from './RedisPubSubService';
+import { CC_REDIS_CHANNELS } from '../types/commandCenter';
+import { score as fleetmindScore } from './fleetmind/AlertScoringService';
 
 type IngestionState = 'OK' | 'MISSING' | 'PROCESSING';
 
@@ -664,6 +667,12 @@ export class AlertService {
                 select: { name: true, identifier: true }
             });
 
+            // FleetMind: score alert before persisting
+            const scoreResult = await fleetmindScore(
+                { type: 'GPS_QUALITY', severity, vehicleId, organizationId },
+                organizationId
+            );
+
             const alert = await prisma.alert.create({
                 data: {
                     type: 'GPS_QUALITY',
@@ -675,10 +684,29 @@ export class AlertService {
                     metadata: {
                         gpsQuality,
                         sessionIds,
-                        threshold: gpsQuality < 30 ? 30 : 50
+                        threshold: gpsQuality < 30 ? 30 : 50,
+                        fleetmindScore: scoreResult.score,
+                        fleetmindScoredAt: scoreResult.scoredAt,
+                        fleetmindDimensions: scoreResult.dimensions
                     },
                     updatedAt: new Date()
                 }
+            });
+
+            // Publish to Command Center Redis channel for real-time WS forwarding
+            redisPubSub.publish(CC_REDIS_CHANNELS.alerts(organizationId), {
+                id: alert.id,
+                type: 'GPS_QUALITY',
+                severity,
+                vehicleId,
+                organizationId,
+                message: alert.title,
+                timestamp: new Date().toISOString()
+            }).catch((err: unknown) => {
+                logger.warn('[AlertService] Error publicando alerta GPS en Redis', {
+                    alertId: alert.id,
+                    error: err instanceof Error ? err.message : String(err)
+                });
             });
 
             // Notificar MANAGER

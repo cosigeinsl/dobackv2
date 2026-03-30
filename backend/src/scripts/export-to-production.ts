@@ -72,12 +72,13 @@ async function main() {
             try {
                 await prodPrisma.organization.upsert({
                     where: { id: o.id },
-                    create: o as any,
+                    create: o,
                     update: { name: o.name, formacionHabilitada: o.formacionHabilitada, viewMode: o.viewMode, anonymize: o.anonymize, updatedAt: o.updatedAt }
                 });
                 totalExported++;
-            } catch (e: any) {
-                if (e.code !== 'P2002') logger.warn(`Organization ${o.id}:`, e.message);
+            } catch (e: unknown) {
+                const err = e as { code?: string; message?: string };
+                if (err.code !== 'P2002') logger.warn(`Organization ${o.id}:`, err.message);
             }
         }
         logger.info(`Organization: ${orgs.length} exportadas`);
@@ -95,12 +96,13 @@ async function main() {
             try {
                 await prodPrisma.user.upsert({
                     where: { id: u.id },
-                    create: u as any,
+                    create: u,
                     update: {}
                 });
                 totalExported++;
-            } catch (e: any) {
-                if (e.code !== 'P2002') logger.warn(`User ${u.id}:`, e.message);
+            } catch (e: unknown) {
+                const err = e as { code?: string; message?: string };
+                if (err.code !== 'P2002') logger.warn(`User ${u.id}:`, err.message);
             }
         }
         logger.info(`User: ${users.length} exportados`);
@@ -112,12 +114,13 @@ async function main() {
                 try {
                     await prodPrisma.park.upsert({
                         where: { id: p.id },
-                        create: p as any,
+                        create: p,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`Park ${p.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`Park ${p.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -130,12 +133,13 @@ async function main() {
                 try {
                     await prodPrisma.zone.upsert({
                         where: { id: z.id },
-                        create: z as any,
+                        create: z,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`Zone ${z.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`Zone ${z.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -148,12 +152,13 @@ async function main() {
                 try {
                     await prodPrisma.vehicle.upsert({
                         where: { id: v.id },
-                        create: v as any,
+                        create: v,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`Vehicle ${v.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`Vehicle ${v.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -167,12 +172,13 @@ async function main() {
                     const { TrainingRfidCard, ...data } = tu;
                     await prodPrisma.trainingUser.upsert({
                         where: { id: tu.id },
-                        create: data as any,
+                        create: data,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`TrainingUser ${tu.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`TrainingUser ${tu.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -187,12 +193,13 @@ async function main() {
                 try {
                     await prodPrisma.trainingRfidCard.upsert({
                         where: { id: r.id },
-                        create: r as any,
+                        create: r,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`TrainingRfidCard ${r.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`TrainingRfidCard ${r.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -205,12 +212,13 @@ async function main() {
                 try {
                     await prodPrisma.trainingRoute.upsert({
                         where: { id: r.id },
-                        create: r as any,
+                        create: r,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`TrainingRoute ${r.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`TrainingRoute ${r.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -223,12 +231,13 @@ async function main() {
                 try {
                     await prodPrisma.trainingKiosk.upsert({
                         where: { id: k.id },
-                        create: k as any,
+                        create: k,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`TrainingKiosk ${k.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`TrainingKiosk ${k.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -241,12 +250,13 @@ async function main() {
                 try {
                     await prodPrisma.trainingExamConfig.upsert({
                         where: { id: e.id },
-                        create: e as any,
+                        create: e,
                         update: {}
                     });
                     totalExported++;
-                } catch (err: any) {
-                    if (err.code !== 'P2002') logger.warn(`TrainingExamConfig ${e.id}:`, err.message);
+                } catch (err: unknown) {
+                    const prismaErr = err as { code?: string; message?: string };
+                    if (prismaErr.code !== 'P2002') logger.warn(`TrainingExamConfig ${e.id}:`, prismaErr.message);
                 }
             } else totalExported++;
         }
@@ -260,14 +270,15 @@ async function main() {
                 try {
                     await prodPrisma.case_studies.upsert({
                         where: { id: cs.id },
-                        create: cs as any,
+                        create: cs,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code === 'P2003') {
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code === 'P2003') {
                         logger.warn(`case_studies ${cs.id}: FK session/vehicle inexistente en prod, omitiendo`);
-                    } else if (e.code !== 'P2002') logger.warn(`case_studies ${cs.id}:`, e.message);
+                    } else if (err.code !== 'P2002') logger.warn(`case_studies ${cs.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -280,12 +291,13 @@ async function main() {
                 try {
                     await prodPrisma.conductores.upsert({
                         where: { id: c.id },
-                        create: c as any,
+                        create: c,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`conductores ${c.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`conductores ${c.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -301,12 +313,13 @@ async function main() {
                 try {
                     await prodPrisma.conductor_badges.upsert({
                         where: { id: b.id },
-                        create: b as any,
+                        create: b,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`conductor_badges ${b.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`conductor_badges ${b.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -319,12 +332,13 @@ async function main() {
                 try {
                     await prodPrisma.conductor_exercises.upsert({
                         where: { id: ex.id },
-                        create: ex as any,
+                        create: ex,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`conductor_exercises ${ex.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`conductor_exercises ${ex.id}:`, err.message);
                 }
             } else totalExported++;
         }
@@ -339,12 +353,13 @@ async function main() {
                 try {
                     await prodPrisma.conductor_progress.upsert({
                         where: { id: p.id },
-                        create: p as any,
+                        create: p,
                         update: {}
                     });
                     totalExported++;
-                } catch (e: any) {
-                    if (e.code !== 'P2002') logger.warn(`conductor_progress ${p.id}:`, e.message);
+                } catch (e: unknown) {
+                    const err = e as { code?: string; message?: string };
+                    if (err.code !== 'P2002') logger.warn(`conductor_progress ${p.id}:`, err.message);
                 }
             } else totalExported++;
         }

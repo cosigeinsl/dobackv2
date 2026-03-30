@@ -16,7 +16,7 @@ export class WebfleetReportController {
     async generateWebfleetReport(req: Request, res: Response) {
         logger.info('=== INICIO WEBFLEET REPORT ===');
         logger.info('Body:', req.body);
-        logger.info('User:', (req as any).user);
+        logger.info('User:', req.user);
 
         try {
             const {
@@ -47,7 +47,7 @@ export class WebfleetReportController {
             }
 
             // Obtener organizationId del usuario autenticado
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
             if (!organizationId) {
                 logger.info('ERROR: organizationId faltante');
                 return res.status(401).json({
@@ -80,7 +80,7 @@ export class WebfleetReportController {
             logger.info('Reporte PDF generado:', { filePath, size });
 
             logger.info('Intentando guardar en BD...');
-            const userId = (req as any).user?.id;
+            const userId = req.user?.id;
             if (!userId) {
                 return res.status(401).json({ success: false, error: 'Usuario no autenticado' });
             }
@@ -137,7 +137,7 @@ export class WebfleetReportController {
             logger.info('ReportId:', req.params.reportId);
 
             const { reportId } = req.params;
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 return res.status(401).json({
@@ -208,7 +208,7 @@ export class WebfleetReportController {
      */
     async listWebfleetReports(req: Request, res: Response) {
         try {
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
             const { page = 1, limit = 10 } = req.query;
 
             if (!organizationId) {
@@ -283,7 +283,7 @@ export class WebfleetReportController {
     async deleteWebfleetReport(req: Request, res: Response) {
         try {
             const { reportId } = req.params;
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 return res.status(401).json({
@@ -356,7 +356,7 @@ export class WebfleetReportController {
     async getWebfleetReportPreview(req: Request, res: Response) {
         try {
             const { startDate, endDate, vehicleIds } = req.query;
-            const organizationId = (req as any).user?.organizationId;
+            const organizationId = req.user?.organizationId;
 
             if (!organizationId) {
                 return res.status(401).json({

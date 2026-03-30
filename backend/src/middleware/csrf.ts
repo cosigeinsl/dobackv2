@@ -31,7 +31,7 @@ const getSessionIdentifier = (req: Request): string => {
     if (authCookie && typeof authCookie === 'string') {
         return authCookie.slice(0, 32);
     }
-    return (req as any).requestId || req.ip || 'anonymous';
+    return req.requestId || req.ip || 'anonymous';
 };
 
 const {
@@ -50,7 +50,7 @@ const {
     getCsrfTokenFromRequest: (req) => {
         const header = req.headers[CSRF_HEADER_NAME];
         if (typeof header === 'string') return header;
-        const body = (req as any).body;
+        const body = req.body as Record<string, unknown> | undefined;
         if (body && typeof body._csrf === 'string') return body._csrf;
         return undefined;
     },

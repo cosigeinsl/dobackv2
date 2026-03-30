@@ -173,7 +173,7 @@ describe('SI Validator', () => {
         it('resultado NO debe contener si_normalized', () => {
             const result = validateAndNormalizeSI(0.65);
             
-            expect((result as any).si_normalized).toBeUndefined();
+            expect((result as Record<string, unknown>).si_normalized).toBeUndefined();
             expect(Object.keys(result)).not.toContain('si_normalized');
         });
     });

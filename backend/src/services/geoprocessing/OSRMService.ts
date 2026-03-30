@@ -12,7 +12,7 @@ export interface GPSPoint {
 export interface MatchedRoute {
     distance: number;
     duration: number;
-    geometry: any;
+    geometry: Record<string, unknown>;
     confidence: number;
 }
 
@@ -28,7 +28,7 @@ export class OSRMService {
         axiosRetry(axios, {
             retries: 3,
             retryDelay: axiosRetry.exponentialDelay,
-            retryCondition: (e) => ['ECONNRESET', 'ETIMEDOUT'].includes((e as any)?.code)
+            retryCondition: (e) => ['ECONNRESET', 'ETIMEDOUT'].includes((e as NodeJS.ErrnoException)?.code ?? '')
         });
     }
 
@@ -52,8 +52,9 @@ export class OSRMService {
 
             return await this.matchSegment(filteredPoints);
 
-        } catch (error: any) {
-            logger.warn('Error en OSRM, usando fallback Haversine:', error.message);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn('Error en OSRM, usando fallback Haversine:', message);
             return this.fallbackHaversine(points);
         }
     }

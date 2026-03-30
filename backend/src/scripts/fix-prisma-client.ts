@@ -32,7 +32,7 @@ try {
     logger.info('   2. Verificar que los errores de "existe" desaparecen');
     logger.info('   3. Verificar que los errores de "undefined findMany" desaparecen');
 
-} catch (error: any) {
-    logger.error('\n❌ Error al regenerar Prisma Client:', error.message);
+} catch (error: unknown) {
+    logger.error('\n❌ Error al regenerar Prisma Client:', error instanceof Error ? error.message : String(error));
     process.exit(1);
 }

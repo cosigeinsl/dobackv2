@@ -1,7 +1,8 @@
 import multer from 'multer';
-import { Router } from 'express';
+import path from 'path';
+import { Router, Request, Response, NextFunction } from 'express';
 import { config } from '../config/env';
-import { trainingAuthLimiter } from '../middleware/rateLimit';
+import { trainingAuthLimiter, kioskRepairLimiter, trainingUploadLimiter } from '../middleware/rateLimit';
 import { trainingAuth, requireTrainingRole } from '../middleware/trainingAuth';
 import * as authController from '../controllers/training/authController';
 import * as uploadController from '../controllers/training/uploadController';
@@ -55,7 +56,7 @@ router.get('/admin/vehicles', trainingAuth, requireTrainingRole('ADMIN_TRAINING'
 router.get('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getKiosks);
 router.post('/admin/kiosks', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createKiosk);
 router.put('/admin/kiosks/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateKiosk);
-router.post('/admin/kiosks/:id/repair', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.repairKiosk);
+router.post('/admin/kiosks/:id/repair', kioskRepairLimiter, trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.repairKiosk);
 router.get('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getRoutes);
 router.post('/admin/routes', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.createRoute);
 router.put('/admin/routes/:id', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.updateRoute);
@@ -75,19 +76,34 @@ router.get('/admin/audit-log', trainingAuth, requireTrainingRole('ADMIN_TRAINING
 router.get('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.getExamConfig);
 router.put('/admin/exam-config', trainingAuth, requireTrainingRole('ADMIN_TRAINING'), adminController.upsertExamConfig);
 
+const UPLOAD_ALLOWED_EXTENSIONS = new Set(['.csv', '.txt', '.bin', '.dat', '.log', '.gz']);
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 100 * 1024 * 1024, files: 20 },
+    fileFilter: (_req, file, cb) => {
+        const ext = path.extname(file.originalname).toLowerCase();
+        cb(null, UPLOAD_ALLOWED_EXTENSIONS.has(ext));
+    },
 });
+const uploadFields = upload.fields([
+    { name: 'GPS', maxCount: 20 },
+    { name: 'ESTABILIDAD', maxCount: 20 },
+    { name: 'ROTATIVO', maxCount: 20 },
+]);
 router.post(
     '/admin/upload',
+    trainingUploadLimiter,
     trainingAuth,
     requireTrainingRole('ADMIN_TRAINING'),
-    upload.fields([
-        { name: 'GPS', maxCount: 20 },
-        { name: 'ESTABILIDAD', maxCount: 20 },
-        { name: 'ROTATIVO', maxCount: 20 },
-    ]),
+    (req: Request, res: Response, next: NextFunction) => {
+        uploadFields(req, res, (err: unknown) => {
+            if (err instanceof multer.MulterError) {
+                return res.status(400).json({ success: false, error: `Error de archivo: ${err.message}` });
+            }
+            if (err) return next(err);
+            next();
+        });
+    },
     uploadController.uploadFiles
 );
 

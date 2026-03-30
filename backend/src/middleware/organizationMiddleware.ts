@@ -13,7 +13,7 @@ export const organizationMiddleware = (req: Request, res: Response, next: NextFu
         }
 
         // Verificar que el usuario esté autenticado
-        const user = (req as any).user;
+        const user = req.user;
 
         if (!user) {
             return res.status(401).json({

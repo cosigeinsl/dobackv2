@@ -34,26 +34,56 @@ export const KioskPage: React.FC = () => {
             return;
         }
         let cancelled = false;
-        trainingFetch(TRAINING_ENDPOINTS.AUTH_START, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ kioskCode: KIOSK_CODE }),
-            timeout: API_CONFIG.TIMEOUTS.AUTH,
-        })
-            .then((res) => res.json())
-            .then((data) => {
+        let retryCount = 0;
+        const maxRetries = 5;
+        const baseDelay = 5000; // 5 segundos
+        
+        const connectKiosk = async () => {
+            try {
+                const res = await trainingFetch(TRAINING_ENDPOINTS.AUTH_START, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ kioskCode: KIOSK_CODE }),
+                    timeout: API_CONFIG.TIMEOUTS.AUTH,
+                });
+                
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                
+                const data = await res.json();
                 if (cancelled) return;
+                
                 if (data.vehicleId && data.kioskCode) {
                     setKioskInfo(data.vehicleId, data.kioskCode);
                 }
                 setKioskReady(true);
-            })
-            .catch(() => {
-                if (!cancelled) {
-                    setKioskError('No se pudo conectar con el servidor del kiosk. Comprobá la conexión e intentá de nuevo.');
+                setKioskError(null);
+                retryCount = 0; // Reset retry count on success
+            } catch (err) {
+                if (cancelled) return;
+                
+                retryCount++;
+                if (retryCount >= maxRetries) {
+                    setKioskError(`No se pudo conectar después de ${maxRetries} intentos. Verificá la conexión del kiosk.`);
                     setKioskReady(true);
+                    return;
                 }
-            });
+                
+                // Backoff exponencial: 5s, 10s, 20s, 40s, 80s
+                const delay = baseDelay * Math.pow(2, retryCount - 1);
+                setKioskError(`Error de conexión. Reintentando en ${delay / 1000}s... (${retryCount}/${maxRetries})`);
+                
+                setTimeout(() => {
+                    if (!cancelled) {
+                        connectKiosk();
+                    }
+                }, delay);
+            }
+        };
+        
+        connectKiosk();
+        
         return () => {
             cancelled = true;
         };
@@ -89,6 +119,7 @@ export const KioskPage: React.FC = () => {
     }, [uid, loginRfid, kioskCode]);
 
     useEffect(() => {
+        let cancelled = false;
         if (uid.includes('\n') && uid.replace(/\n/g, '').trim().length >= 4) {
             const clean = uid.replace(/\n/g, '').trim();
             if (clean && !submittingRef.current) {
@@ -97,12 +128,14 @@ export const KioskPage: React.FC = () => {
                 setKioskError(null);
                 const kioskCodeToSend = KIOSK_CODE || kioskCode || undefined;
                 loginRfid(clean, kioskCodeToSend).then((r) => {
+                    if (cancelled) return;
                     submittingRef.current = false;
                     if (!r.ok) setError(r.error || 'Error');
                     setUid('');
                 });
             }
         }
+        return () => { cancelled = true; };
     }, [uid, loginRfid, kioskCode]);
 
     const handleDevSubmit = useCallback(async () => {

@@ -300,13 +300,13 @@ export const applyOrganizationFilter = () => {
 
             // ADMIN: sin filtro (ve todo)
             if (req.user.role === UserRole.ADMIN) {
-                (req as any).organizationFilter = {};
+                req.organizationFilter = {};
                 logger.debug('Sin filtro de organización (ADMIN)', {
                     userId: req.user.id
                 });
             } else {
                 // MANAGER/OPERATOR/VIEWER: filtrar por su organización
-                (req as any).organizationFilter = {
+                req.organizationFilter = {
                     organizationId: req.orgId
                 };
                 logger.debug('Filtro de organización aplicado', {

@@ -89,7 +89,10 @@ async function main() {
     }
     for (const v of speedViolations) {
         const sev = (v.violationType || 'leve').toLowerCase();
-        if (sev in svBySession[v.sessionId]) (svBySession[v.sessionId] as any)[sev]++;
+        if (sev in svBySession[v.sessionId]) {
+            const entry = svBySession[v.sessionId] as Record<string, number>;
+            entry[sev]++;
+        }
     }
     logger.info('\n--- VELOCIDAD por sesión (speed_violations / violationType) ---');
     sessions.forEach((s, i) => {

@@ -33,7 +33,7 @@ interface StreamingResult<T> {
 }
 
 interface ProcessedChunk {
-    data: any[];
+    data: Record<string, unknown>[];
     chunkNumber: number;
     lineStart: number;
     lineEnd: number;
@@ -110,7 +110,7 @@ export class StreamingFileProcessor {
                 objectMode: true,
                 transform(chunk: Buffer, encoding, callback) {
                     const lines = chunk.toString().split('\n');
-                    const chunkData: any[] = [];
+                    const chunkData: T[] = [];
                     const chunkErrors: Array<{ lineNumber: number; error: string }> = [];
 
                     for (const line of lines) {
@@ -133,7 +133,7 @@ export class StreamingFileProcessor {
 
                     // Crear chunk procesado
                     const processedChunk: ProcessedChunk = {
-                        data: chunkData,
+                        data: chunkData as unknown as Record<string, unknown>[],
                         chunkNumber: chunkNumber++,
                         lineStart: currentLineNumber - lines.length + 1,
                         lineEnd: currentLineNumber,
@@ -294,7 +294,7 @@ export class StreamingFileProcessor {
 
     private processChunks<T>(chunks: ProcessedChunk[], result: StreamingResult<T>): void {
         for (const chunk of chunks) {
-            result.data!.push(...chunk.data);
+            result.data!.push(...(chunk.data as T[]));
             result.totalProcessed += chunk.data.length;
             result.totalErrors += chunk.errors.length;
 

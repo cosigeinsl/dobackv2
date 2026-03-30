@@ -1,0 +1,90 @@
+import { logger } from '../../utils/logger';
+import { config } from '../../config/env';
+
+const EMBEDDING_MODEL = 'text-embedding-3-small';
+const EMBEDDING_DIMENSIONS = 1536;
+const MAX_BATCH_SIZE = 2048;
+const MAX_RETRIES = 3;
+const BASE_DELAY_MS = 1000;
+
+let openaiClient: { embeddings: { create: (params: { model: string; input: string[] }) => Promise<{ data: { embedding: number[] }[] }> } } | null = null;
+
+async function getClient() {
+    if (openaiClient) return openaiClient;
+
+    const apiKey = config.fleetMind.openaiApiKey;
+    if (!apiKey) {
+        throw new Error('OPENAI_API_KEY is not configured');
+    }
+
+    const { default: OpenAI } = await import('openai');
+    openaiClient = new OpenAI({ apiKey });
+    return openaiClient;
+}
+
+async function sleep(ms: number): Promise<void> {
+    return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+/**
+ * Embed a single query string. Returns a 1536-dim vector.
+ */
+export async function embedQuery(text: string): Promise<number[]> {
+    const [result] = await embedBatch([text]);
+    return result;
+}
+
+/**
+ * Embed multiple texts in batches of up to 2048.
+ * Retries with exponential backoff on 429/5xx.
+ */
+export async function embedBatch(texts: string[]): Promise<number[][]> {
+    if (texts.length === 0) return [];
+
+    const results: number[][] = [];
+
+    for (let i = 0; i < texts.length; i += MAX_BATCH_SIZE) {
+        const batch = texts.slice(i, i + MAX_BATCH_SIZE);
+        const embeddings = await embedWithRetry(batch);
+        results.push(...embeddings);
+    }
+
+    return results;
+}
+
+async function embedWithRetry(texts: string[]): Promise<number[][]> {
+    for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+        try {
+            const client = await getClient();
+            const response = await client.embeddings.create({
+                model: EMBEDDING_MODEL,
+                input: texts
+            });
+            return response.data.map(d => d.embedding);
+        } catch (error: unknown) {
+            const status = (error as { status?: number }).status;
+            const isRetryable = status === 429 || (status !== undefined && status >= 500);
+
+            if (!isRetryable || attempt === MAX_RETRIES - 1) {
+                logger.error('[EmbeddingService] Embedding failed after retries', {
+                    attempt: attempt + 1,
+                    textsCount: texts.length,
+                    error: error instanceof Error ? error.message : String(error)
+                });
+                throw error;
+            }
+
+            const delay = BASE_DELAY_MS * Math.pow(2, attempt);
+            logger.warn('[EmbeddingService] Retrying embedding request', {
+                attempt: attempt + 1,
+                status,
+                delayMs: delay
+            });
+            await sleep(delay);
+        }
+    }
+
+    throw new Error('Unreachable');
+}
+
+export { EMBEDDING_DIMENSIONS };

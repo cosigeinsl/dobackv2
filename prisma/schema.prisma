@@ -1163,7 +1163,7 @@ model TrainingUser {
   TrainingAuditLogAsActor TrainingAuditLog[] @relation("AuditActor")
   TrainingUploadLog       TrainingUploadLog[]
   TrainingRfidCard        TrainingRfidCard[]
-  defaultVehicle          Vehicle?           @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id])
+  defaultVehicle          Vehicle?           @relation("TrainingUserDefaultVehicle", fields: [defaultVehicleId], references: [id], onDelete: SetNull)
   Organization            Organization       @relation(fields: [organizationId], references: [id], onDelete: Cascade)
   trainingSessions        TrainingSession[]  @relation("TrainingSessionStudent")
   sessionEvaluationOverrides   SessionEvaluation[]      @relation("SessionEvaluationOverride")
@@ -1209,10 +1209,11 @@ model TrainingRoute {
   TrainingEvaluationRule TrainingEvaluationRule[]
   trainingSessions       TrainingSession[]
   Organization           Organization             @relation(fields: [organizationId], references: [id], onDelete: Cascade)
-  vehicle            Vehicle?             @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id])
+  vehicle            Vehicle?             @relation("TrainingRouteVehicle", fields: [vehicleId], references: [id], onDelete: SetNull)
 
   @@unique([organizationId, code])
   @@index([organizationId])
+  @@index([organizationId, active])
   @@index([code])
   @@index([vehicleId])
 }
@@ -1252,6 +1253,7 @@ model TrainingAuditLog {
   @@index([createdAt])
   @@index([organizationId])
   @@index([organizationId, createdAt])
+  @@index([actorTrainingUserId])
 }
 
 model TrainingUploadLog {
@@ -1264,8 +1266,8 @@ model TrainingUploadLog {
   uploadedBy     String
   createdAt      DateTime @default(now())
 
-  session      Session      @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  session      Session      @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+  organization Organization @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   uploader     TrainingUser @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
 
   @@unique([sessionId, fileHash])
@@ -2340,7 +2342,9 @@ enum TrainingAuditAction {
   PDF_GENERATED
   SESSION_INVALIDATED
   REPROCESS_REQUESTED
+  REPROCESS_FAILED
   KIOSK_REPAIRED
+  KIOSK_REPAIR_FAILED_PIN
   MANUAL_UPLOAD_USED
   AMBIGUOUS_MATCH
   SESSION_UNASSIGNED
@@ -2395,7 +2399,7 @@ model TrainingSession {
   session        Session        @relation(fields: [sessionId], references: [id], onDelete: Cascade)
   student        TrainingUser   @relation("TrainingSessionStudent", fields: [studentId], references: [id], onDelete: Restrict)
   route          TrainingRoute  @relation(fields: [routeId], references: [id], onDelete: Restrict)
-  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization   Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   evaluations    SessionEvaluation[]
 
   createdAt      DateTime @default(now())
@@ -2406,6 +2410,7 @@ model TrainingSession {
   @@index([organizationId, studentId])
   @@index([organizationId, routeId])
   @@index([organizationId, status])
+  @@index([organizationId, startedAt])
   @@index([routeId])
   @@map("training_sessions")
 }
@@ -2483,7 +2488,7 @@ model TrainingEvaluationRule {
   createdBy String
   createdAt DateTime @default(now())
 
-  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Cascade)
+  organization  Organization   @relation(fields: [organizationId], references: [id], onDelete: Restrict)
   route         TrainingRoute? @relation(fields: [routeId], references: [id], onDelete: SetNull)
   createdByUser TrainingUser   @relation("EvaluationRuleCreator", fields: [createdBy], references: [id], onDelete: Restrict)
 

@@ -49,7 +49,7 @@ async function testIngestion() {
         }
 
         logger.info('✅ Prueba completada');
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en prueba de ingesta:', error);
         throw error;
     }

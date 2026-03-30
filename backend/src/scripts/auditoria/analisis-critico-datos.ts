@@ -22,9 +22,9 @@ interface CriticalIssue {
     severity: 'CRITICAL' | 'WARNING' | 'INFO';
     category: string;
     description: string;
-    data: any;
-    expected?: any;
-    actual?: any;
+    data: Record<string, unknown>;
+    expected?: string;
+    actual?: string;
 }
 
 class CriticalDataAnalyzer {
@@ -38,7 +38,7 @@ class CriticalDataAnalyzer {
         logger.info('='.repeat(80));
 
         try {
-            const whereClause: any = { organizationId };
+            const whereClause: { organizationId: string; vehicleId?: string } = { organizationId };
             if (vehicleId) {
                 whereClause.vehicleId = vehicleId;
             }
@@ -240,13 +240,14 @@ class CriticalDataAnalyzer {
                 logger.info(`   matchedDistance: ${session.matcheddistance ? (session.matcheddistance / 1000).toFixed(2) + ' km' : 'N/A'}`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             logger.error('❌ Error analizando distancia:', error);
             this.issues.push({
                 severity: 'CRITICAL',
                 category: 'Error',
-                description: `Error analizando distancia: ${error.message}`,
-                data: { error: error.message }
+                description: `Error analizando distancia: ${message}`,
+                data: { error: message }
             });
         }
     }
@@ -259,7 +260,7 @@ class CriticalDataAnalyzer {
         logger.info('='.repeat(80));
 
         try {
-            const whereClause: any = {
+            const whereClause: { Session: { organizationId: string; vehicleId?: string } } = {
                 Session: { organizationId }
             };
             if (vehicleId) {
@@ -288,7 +289,7 @@ class CriticalDataAnalyzer {
 
             for (const event of events) {
                 const severity = (event.severity || '').toString().toUpperCase();
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown>;
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
 
                 if (!severity || severity === 'NULL' || severity === '') {
@@ -334,7 +335,7 @@ class CriticalDataAnalyzer {
             logger.info(`   Eventos con SI inválido: ${eventsWithInvalidSI}`);
             logger.info(`   Eventos con mismatch: ${eventsWithMismatch}`);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error analizando eventos:', error);
         }
     }
@@ -419,7 +420,7 @@ class CriticalDataAnalyzer {
             logger.info(`   Duraciones inválidas: ${invalidDurations}`);
             logger.info(`   Segmentos solapados: ${overlappingSegments}`);
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             logger.error('❌ Error analizando segmentos:', error);
         }
     }
@@ -490,7 +491,7 @@ class CriticalDataAnalyzer {
     /**
      * Normaliza SI
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;

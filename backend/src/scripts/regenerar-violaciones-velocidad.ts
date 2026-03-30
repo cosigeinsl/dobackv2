@@ -58,7 +58,7 @@ async function regenerarViolacionesVelocidad(
             logger.info('✅ Tabla truncada');
         }
 
-        const whereClause: any = {};
+        const whereClause: Record<string, unknown> = {};
         if (organizationId) {
             whereClause.organizationId = organizationId;
             logger.info(`📋 Filtrando por organización: ${organizationId}`);
@@ -141,7 +141,7 @@ async function regenerarViolacionesVelocidad(
                 logger.warn(`   ... y ${allErrors.length - 10} errores más`);
             }
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error crítico en regeneración de violaciones:', error);
         throw error;
     } finally {

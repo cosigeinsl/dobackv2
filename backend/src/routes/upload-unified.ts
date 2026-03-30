@@ -6,6 +6,17 @@ import { requireOrg } from '../middleware/requireOrg';
 import { kpiCacheService } from '../services/KPICacheService';
 import { unifiedFileProcessorV2 } from '../services/upload/UnifiedFileProcessorV2';
 import { createLogger } from '../utils/logger';
+import { ProcessingResult } from '../services/upload/types/ProcessingResult';
+
+/** ProcessingResult augmented with runtime post-processing fields */
+interface AugmentedProcessingResult extends ProcessingResult {
+    postProcessing?: {
+        eventsGenerated: number;
+        segmentsGenerated: number;
+        errors: unknown[];
+        duration: number;
+    };
+}
 import {
     UPLOAD_UNIFIED_ERROR_CODES,
     UPLOAD_UNIFIED_MAX_FILES,
@@ -133,7 +144,7 @@ router.post(
         }));
 
         // ✅ MIGRADO A V2: Procesar con el procesador unificado V2 (más robusto)
-        const resultado = await unifiedFileProcessorV2.procesarArchivos(
+        const resultado: AugmentedProcessingResult = await unifiedFileProcessorV2.procesarArchivos(
             archivos,
             organizationId,
             userId
@@ -153,12 +164,13 @@ router.post(
                 try {
                     const { processSessionsWithAdvancedViolations } = await import('../services/SpeedViolationPostProcessor');
                     await processSessionsWithAdvancedViolations(resultado.sessionIds);
-                } catch (violErr: any) {
-                    logger.warn('Violaciones motor avanzado omitidas:', violErr?.message);
+                } catch (violErr: unknown) {
+                    const violMsg = violErr instanceof Error ? violErr.message : String(violErr);
+                    logger.warn('Violaciones motor avanzado omitidas:', violMsg);
                 }
 
                 // Añadir resultados del post-procesamiento a la respuesta
-                (resultado as any).postProcessing = {
+                resultado.postProcessing = {
                     eventsGenerated: postProcessResult.eventsGenerated,
                     segmentsGenerated: postProcessResult.segmentsGenerated,
                     errors: postProcessResult.errors,
@@ -181,7 +193,7 @@ router.post(
                     );
 
                     // Construir sessionDetails con eventos
-                    (resultado as any).sessionDetails = sessions.map((session: any) => {
+                    resultado.sessionDetails = sessions.map((session) => {
                         const eventInfo = eventsBySession.get(session.id);
                         const startTime = new Date(session.startTime);
                         const endTime = session.endTime ? new Date(session.endTime) : startTime;
@@ -189,18 +201,19 @@ router.post(
 
                         return {
                             sessionId: session.id,
-                            sessionNumber: session.sequence,
-                            vehicleIdentifier: session.vehicle?.identifier || 'Desconocido',
+                            sessionNumber: session.sequence ?? 0,
+                            vehicleIdentifier: session.Vehicle?.identifier || 'Desconocido',
                             startTime: startTime.toISOString(),
                             endTime: endTime.toISOString(),
                             durationSeconds,
                             durationFormatted: formatDuration(durationSeconds),
-                            status: 'CREADA',
+                            status: 'CREADA' as const,
                             reason: 'Sesión procesada correctamente',
                             measurements: 0, // Se puede calcular después si es necesario
                             eventsGenerated: eventInfo?.eventsGenerated || 0,
                             segmentsGenerated: eventInfo?.segmentsGenerated || 0,
-                            events: eventInfo?.events || []
+                            events: eventInfo?.events || [],
+                            archivos: { estabilidad: null, gps: null, rotativo: null }
                         };
                     });
                 }
@@ -210,13 +223,14 @@ router.post(
                     segmentsGenerated: postProcessResult.segmentsGenerated,
                     duration: postProcessResult.duration
                 });
-            } catch (error: any) {
+            } catch (error: unknown) {
+                const message = error instanceof Error ? error.message : String(error);
                 logger.error('❌ Error en post-procesamiento:', error);
                 // No fallar la respuesta completa, solo advertir
-                if (!Array.isArray((resultado as any).warnings)) {
-                    (resultado as any).warnings = [];
+                if (!Array.isArray(resultado.warnings)) {
+                    resultado.warnings = [];
                 }
-                (resultado as any).warnings.push(`Post-procesamiento parcial: ${error.message}`);
+                resultado.warnings.push(`Post-procesamiento parcial: ${message}`);
             }
         }
 
@@ -259,15 +273,15 @@ router.post(
             data: {
                 sesionesCreadas: resultado.sesionesCreadas,
                 sesionesOmitidas: resultado.sesionesOmitidas || 0,
-                sesionesRechazadasPorFiltro: (resultado as any).sesionesRechazadasPorFiltro || 0,
+                sesionesRechazadasPorFiltro: resultado.sesionesRechazadasPorFiltro || 0,
                 sessionIds: resultado.sessionIds,
                 filesProcessed: resultado.filesProcessed,
                 estadisticas: resultado.estadisticas,
                 problemas: resultado.problemas,
                 warnings: resultado.warnings || [],
                 processingTimeMs: resultado.processingTimeMs,
-                metrics: (resultado as any).metrics,
-                postProcessing: (resultado as any).postProcessing,
+                metrics: resultado.metrics,
+                postProcessing: resultado.postProcessing,
                 sessionDetails: resultado.sessionDetails
             }
         });
@@ -292,7 +306,7 @@ router.post(
  */
 router.get('/unified/quality/:sessionId', async (req: Request, res: Response) => {
     try {
-        const orgId = (req as any).orgId as string;
+        const orgId = req.orgId as string;
         const { sessionId } = req.params;
         if (!orgId) return res.status(403).json({ success: false, error: 'Organización no resuelta' });
 
@@ -318,8 +332,9 @@ router.get('/unified/quality/:sessionId', async (req: Request, res: Response) =>
             data: calidad
         });
 
-    } catch (error: any) {
-        logger.error('Error obteniendo métricas de calidad', { error: error.message });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error('Error obteniendo métricas de calidad', { error: message });
         res.status(500).json({
             success: false,
             error: 'Error interno del servidor'

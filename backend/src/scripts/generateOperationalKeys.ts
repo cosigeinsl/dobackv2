@@ -62,7 +62,7 @@ async function main() {
 
                 logger.info(`✅ Sesión ${session.sessionId} procesada: ${keysCreated} claves creadas`);
 
-            } catch (error: any) {
+            } catch (error: unknown) {
                 sessionsFailed++;
                 logger.error(`❌ Error procesando sesión ${session.sessionId}:`, error);
             }
@@ -86,7 +86,7 @@ async function main() {
 
         logger.info('✅ Generación de OperationalKeys completada');
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error fatal en el script:', error);
         throw error;
     } finally {

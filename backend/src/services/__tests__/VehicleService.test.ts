@@ -10,6 +10,9 @@ jest.mock('../../lib/prisma', () => ({
             update: jest.fn(),
             delete: jest.fn(),
             count: jest.fn()
+        },
+        session: {
+            count: jest.fn()
         }
     }
 }));
@@ -144,8 +147,9 @@ describe('VehicleService', () => {
                     brand: vehicleData.brand,
                     type: vehicleData.type,
                     status: 'ACTIVE',
-                    organizationId: vehicleData.organizationId,
-                    identifier: expect.stringContaining(vehicleData.licensePlate)
+                    Organization: { connect: { id: vehicleData.organizationId } },
+                    identifier: expect.stringContaining(vehicleData.licensePlate),
+                    updatedAt: expect.any(Date)
                 }
             });
             expect(result).toEqual(expectedVehicle);
@@ -231,21 +235,38 @@ describe('VehicleService', () => {
                 organizationId: '1'
             };
 
+            (prisma.session.count as jest.Mock).mockResolvedValue(0);
             (prisma.vehicle.delete as jest.Mock).mockResolvedValue(expectedVehicle);
 
             // Act
             await vehicleService.deleteVehicle(vehicleId);
 
             // Assert
+            expect(prisma.session.count).toHaveBeenCalledWith({
+                where: { vehicleId }
+            });
             expect(prisma.vehicle.delete).toHaveBeenCalledWith({
                 where: { id: vehicleId }
             });
+        });
+
+        it('debe bloquear eliminación si vehículo tiene sesiones', async () => {
+            // Arrange
+            const vehicleId = '1';
+
+            (prisma.session.count as jest.Mock).mockResolvedValue(3);
+
+            // Act & Assert
+            await expect(vehicleService.deleteVehicle(vehicleId)).rejects.toThrow(
+                /Root delete blocked/
+            );
         });
 
         it('debe manejar vehículo no encontrado para eliminación', async () => {
             // Arrange
             const vehicleId = '999';
 
+            (prisma.session.count as jest.Mock).mockResolvedValue(0);
             (prisma.vehicle.delete as jest.Mock).mockRejectedValue(
                 new Error('Record to delete does not exist')
             );

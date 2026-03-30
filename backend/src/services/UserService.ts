@@ -1,4 +1,4 @@
-import { PrismaClient, User } from '@prisma/client';
+import { PrismaClient, User, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import bcrypt from 'bcrypt';
 import { ApiError } from '../utils/ApiError';
@@ -18,16 +18,16 @@ export class UserService {
     async getUsers(options: GetUsersOptions = {}): Promise<{ users: User[]; total: number }> {
         const { page = 1, limit = 10, search, role, status, organizationId } = options;
         const skip = (page - 1) * limit;
-        const where: Record<string, unknown> = {};
+        const where: Prisma.UserWhereInput = {};
         if (search) {
-            (where as any).OR = [
+            where.OR = [
                 { email: { contains: search, mode: 'insensitive' } },
                 { name: { contains: search, mode: 'insensitive' } }
             ];
         }
-        if (role) (where as any).role = role;
-        if (status) (where as any).status = status;
-        if (organizationId) (where as any).organizationId = organizationId;
+        if (role) where.role = role as User['role'];
+        if (status) where.status = status;
+        if (organizationId) where.organizationId = organizationId;
 
         const [users, total] = await Promise.all([
             prisma.user.findMany({

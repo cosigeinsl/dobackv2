@@ -205,7 +205,7 @@ export class ReportService {
                 }
             });
 
-            return pdfBuffer;
+            return Buffer.from(pdfBuffer);
         } finally {
             if (browser) {
                 await browser.close();

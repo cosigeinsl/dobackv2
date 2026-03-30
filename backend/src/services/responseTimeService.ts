@@ -168,10 +168,10 @@ class ResponseTimeService extends EventEmitter {
         const incidentId = `inc_${String(index + 1).padStart(4, '0')}`;
         const vehicleId = `DOBACK${String(Math.floor(Math.random() * 30) + 1).padStart(3, '0')}`;
         const zone = zones[Math.floor(Math.random() * zones.length)];
-        const incidentType = incidentTypes[Math.floor(Math.random() * incidentTypes.length)] as any;
-        const severity = severities[Math.floor(Math.random() * severities.length)] as any;
-        const weatherCondition = weather[Math.floor(Math.random() * weather.length)] as any;
-        const trafficCondition = traffic[Math.floor(Math.random() * traffic.length)] as any;
+        const incidentType = incidentTypes[Math.floor(Math.random() * incidentTypes.length)] as ResponseTimeRecord['metadata']['incidentType'];
+        const severity = severities[Math.floor(Math.random() * severities.length)] as ResponseTimeRecord['metadata']['severity'];
+        const weatherCondition = weather[Math.floor(Math.random() * weather.length)] as ResponseTimeRecord['metadata']['weather'];
+        const trafficCondition = traffic[Math.floor(Math.random() * traffic.length)] as ResponseTimeRecord['metadata']['traffic'];
 
         // Generar tiempos realistas basados en tipo de incidente y severidad
         const baseTime = this.getBaseResponseTime(incidentType, severity);

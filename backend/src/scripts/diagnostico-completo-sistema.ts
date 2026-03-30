@@ -79,7 +79,7 @@ async function diagnosticarSistema(organizationId?: string): Promise<void> {
             mostrarResultados(result);
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error en diagnóstico:', error);
         logger.error('Error en diagnóstico completo', { error });
     }

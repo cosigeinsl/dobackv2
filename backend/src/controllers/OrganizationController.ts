@@ -1,4 +1,5 @@
 import { Request, Response } from 'express';
+import { Organization } from '@prisma/client';
 import { OrganizationService } from '../services/OrganizationService';
 import { logger } from '../utils/logger';
 
@@ -75,7 +76,7 @@ export class OrganizationController {
             if (organizationData.anonymize !== undefined) {
                 organizationData.anonymize = Boolean(organizationData.anonymize);
             }
-            const organization = await this.organizationService.updateOrganization(id, organizationData as any);
+            const organization = await this.organizationService.updateOrganization(id, organizationData as Partial<Organization>);
 
             res.json({
                 success: true,

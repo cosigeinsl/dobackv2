@@ -41,7 +41,7 @@ async function crearEventosPrueba() {
         const now = new Date();
 
         for (const geofence of geofences) {
-            const center = geofence.geometryCenter as any;
+            const center = geofence.geometryCenter as { coordinates: [number, number] };
             if (!center) continue;
 
             const lat = center.coordinates[1];

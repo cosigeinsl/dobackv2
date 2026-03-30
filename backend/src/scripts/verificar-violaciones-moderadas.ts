@@ -14,8 +14,8 @@ async function verificarViolacionesModeradas(organizationId?: string) {
     logger.info('🔍 Verificando violaciones moderadas...');
 
     try {
-        const whereClause: any = {};
-        
+        const whereClause: { organizationId?: string } = {};
+
         if (organizationId) {
             whereClause.organizationId = organizationId;
             logger.info(`📋 Filtrando por organización: ${organizationId}`);
@@ -88,7 +88,7 @@ async function verificarViolacionesModeradas(organizationId?: string) {
             logger.warn('⚠️ No se encontraron violaciones con exceso entre 10-20 km/h');
         }
 
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error verificando violaciones:', error);
         throw error;
     } finally {

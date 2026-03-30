@@ -239,14 +239,15 @@ async function auditFase9PuntosNegros(
     });
 
     // Cargar reporte de FASE 8 (para obtener eventos validados con GPS)
-    let fase8Data: any = null;
+    let fase8Data: Record<string, unknown> | null = null;
     if (fase8ReportPath) {
         try {
             const fase8Content = readFileSync(fase8ReportPath, 'utf-8');
             fase8Data = JSON.parse(fase8Content);
             logger.info(`✅ Reporte FASE 8 cargado: ${fase8ReportPath}`);
-        } catch (error: any) {
-            logger.warn(`⚠️ No se pudo cargar reporte FASE 8: ${error.message}`);
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.warn(`⚠️ No se pudo cargar reporte FASE 8: ${message}`);
         }
     }
 

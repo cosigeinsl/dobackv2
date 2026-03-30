@@ -80,7 +80,7 @@ export const maintenanceCheckMiddleware = async (
 ) => {
     try {
         const vehicleId = req.params.vehicleId as string;
-        const organizationId = (req as any).orgId ?? (req as any).user?.organizationId;
+        const organizationId = req.orgId ?? req.user?.organizationId;
         if (!vehicleId) {
             throw new AppError('ID de vehículo inválido', 400);
         }
@@ -118,7 +118,7 @@ export const maintenanceCheckMiddleware = async (
             });
         }
 
-        (req as any).maintenanceChecks = checks;
+        req.maintenanceChecks = checks;
         next();
     } catch (error) {
         next(error);

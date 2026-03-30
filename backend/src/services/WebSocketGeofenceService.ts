@@ -99,7 +99,7 @@ export class WebSocketGeofenceService {
     /**
      * Autentica la conexión WebSocket
      */
-    private async authenticateConnection(ws: WebSocket, request: { headers: Record<string, string | string[] | undefined>; url: string }): Promise<WebSocketClient | null> {
+    private async authenticateConnection(ws: WebSocket, request: { headers: Record<string, string | string[] | undefined>; url?: string }): Promise<WebSocketClient | null> {
         try {
             // Extraer token del header o query string
             const token = this.extractToken(request);
@@ -133,7 +133,7 @@ export class WebSocketGeofenceService {
     /**
      * Extrae token de la request
      */
-    private extractToken(request: { headers: Record<string, string | string[] | undefined>; url: string }): string | null {
+    private extractToken(request: { headers: Record<string, string | string[] | undefined>; url?: string }): string | null {
         // Buscar en headers
         const authHeader = request.headers.authorization as string | undefined;
         if (authHeader && authHeader.startsWith('Bearer ')) {
@@ -141,6 +141,9 @@ export class WebSocketGeofenceService {
         }
 
         // Buscar en query string
+        if (!request.url) {
+            return null;
+        }
         const url = new URL(request.url, 'http://localhost');
         return url.searchParams.get('token');
     }

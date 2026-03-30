@@ -78,7 +78,7 @@ export async function calcularTiemposPorClave(
         // Importar prisma dinámicamente
 
         // ✅ MANDAMIENTO M2: Usar segmentos persistidos en lugar de calcular en tiempo real
-        const segmentosWhere: any = { sessionId: { in: sessionIds } };
+        const segmentosWhere: { sessionId: { in: string[] }; startTime?: { gte: Date; lte: Date } } = { sessionId: { in: sessionIds } };
         if (dateFrom && dateTo) {
             segmentosWhere.startTime = { gte: dateFrom, lte: dateTo };
         }
@@ -98,7 +98,7 @@ export async function calcularTiemposPorClave(
             clave0: 0, clave1: 0, clave2: 0, clave3: 0, clave4: 0, clave5: 0
         };
 
-        segmentos.forEach((segmento: any) => {
+        segmentos.forEach((segmento) => {
             const duracionSegundos = (segmento.endTime.getTime() - segmento.startTime.getTime()) / 1000;
             tiempos[`clave${segmento.clave}` as keyof typeof tiempos] += duracionSegundos;
         });

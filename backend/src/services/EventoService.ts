@@ -1,12 +1,24 @@
 import { logger } from '../utils/logger';
 
+interface NotificacionService {
+    enviar: (params: { destinatarios: string[]; mensaje: string; retardo?: number }) => Promise<void>;
+}
+
+interface EventoConAcciones {
+    id: string;
+    acciones: Array<{
+        tipo: 'NOTIFICACION' | 'REGISTRO' | 'COMANDO';
+        configuracion: { destinatarios?: string[]; mensaje?: string; retardo?: number; comando?: string };
+    }>;
+}
+
 export class EventoService {
-    private notificaciones: any;
+    private notificaciones: NotificacionService;
     constructor() {
         this.notificaciones = { enviar: async () => {} };
     }
 
-    private async ejecutarAcciones(evento: any, datos: any): Promise<void> {
+    private async ejecutarAcciones(evento: EventoConAcciones, datos: Record<string, unknown>): Promise<void> {
         try {
             for (const accion of evento.acciones) {
                 switch (accion.tipo) {

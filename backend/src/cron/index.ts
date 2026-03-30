@@ -13,6 +13,9 @@ import { MetricAggregationService } from '../services/MetricAggregationService';
 import { PerformanceAlertService } from '../services/PerformanceAlertService';
 import { initializeReportScheduler } from '../services/ReportScheduler';
 import { ScheduledReportService } from '../services/ScheduledReportService';
+import { isFleetMindEnabled } from '../config/env';
+import { enqueueReindexOrg } from '../services/fleetmind/FleetMindQueueService';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 /**
@@ -250,6 +253,35 @@ export function initializeCronJobs(): void {
     // }
     //
     // logger.info('✅ Cron jobs de ingesta automática configurados (07:30, 10:30, 13:30, 16:30)');
+
+    // ==================== FLEETMIND: RAG RE-INDEX DIARIO ====================
+    cron.schedule(
+        '0 4 * * *',
+        async () => {
+            if (!isFleetMindEnabled()) return;
+            logger.info('[FleetMind] Starting daily re-index');
+            try {
+                const configs = await prisma.organizationConfig.findMany({
+                    where: { fleetmindEnabled: true },
+                    select: { organizationId: true }
+                });
+                for (const cfg of configs) {
+                    try {
+                        await enqueueReindexOrg(cfg.organizationId);
+                    } catch (err) {
+                        logger.error('[FleetMind] Failed to enqueue reindex', {
+                            organizationId: cfg.organizationId,
+                            error: err instanceof Error ? err.message : String(err)
+                        });
+                    }
+                }
+                logger.info('[FleetMind] Daily re-index enqueued', { orgs: configs.length });
+            } catch (error) {
+                logger.error('[FleetMind] Error in daily re-index cron', { error });
+            }
+        },
+        { timezone: 'Europe/Madrid' }
+    );
 
     logger.info('✅ Todos los cron jobs inicializados correctamente');
 }

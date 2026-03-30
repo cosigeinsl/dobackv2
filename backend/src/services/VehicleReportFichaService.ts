@@ -194,7 +194,7 @@ async function getVehicles(
     organizationId: string,
     vehicleIds?: string[]
 ): Promise<Array<{ id: string; name: string }>> {
-    const where: any = { organizationId };
+    const where: Prisma.VehicleWhereInput = { organizationId };
     if (vehicleIds && vehicleIds.length > 0) {
         where.id = { in: vehicleIds };
     }

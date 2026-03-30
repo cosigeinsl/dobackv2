@@ -4,6 +4,15 @@
  */
 
 import { MaintenanceStatus, MaintenanceType, Prisma } from '@prisma/client';
+
+/** Estructura JSON del campo details en stability_events */
+interface StabilityEventDetails {
+    level?: string;
+    perc?: number;
+    tipos?: string[];
+    valores?: Record<string, number>;
+    can?: Record<string, unknown>;
+}
 import { Request, Response, Router } from 'express';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
@@ -86,7 +95,7 @@ router.get('/critical-events', async (req: Request, res: Response) => {
         ]);
 
         const transformedEvents = events.map(event => {
-            const details = (event.details as any) || {};
+            const details = (event.details as StabilityEventDetails | null) ?? {};
             const vehicle = event.Session?.Vehicle;
             return {
                 id: event.id,
@@ -120,10 +129,10 @@ router.get('/critical-events', async (req: Request, res: Response) => {
         // Calcular estadísticas
         const stats = {
             total: totalCount,
-            critical: transformedEvents.filter((e: any) => e.level === 'critico').length,
-            high: transformedEvents.filter((e: any) => e.level === 'peligroso').length,
-            medium: transformedEvents.filter((e: any) => e.level === 'moderado').length,
-            low: transformedEvents.filter((e: any) => e.level === 'leve').length
+            critical: transformedEvents.filter(e => e.level === 'critico').length,
+            high: transformedEvents.filter(e => e.level === 'peligroso').length,
+            medium: transformedEvents.filter(e => e.level === 'moderado').length,
+            low: transformedEvents.filter(e => e.level === 'leve').length
         };
 
         logger.info('[Operations] Eventos críticos obtenidos', {
@@ -210,7 +219,7 @@ router.get('/alerts', async (req: Request, res: Response) => {
 
         // Transformar eventos en alertas
         let alerts = recentEvents.map(event => {
-            const details = (event.details as any) || {};
+            const details = (event.details as StabilityEventDetails | null) ?? {};
             const level = details?.level || 'moderado';
 
             // Mapear nivel a severidad

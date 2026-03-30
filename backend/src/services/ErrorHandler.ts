@@ -33,7 +33,7 @@ interface StructuredError {
     severity: ErrorSeverity;
     category: ErrorCategory;
     message: string;
-    details?: any;
+    details?: unknown;
     context: {
         operation: string;
         filePath?: string;
@@ -90,7 +90,7 @@ export class ErrorHandler {
             severity?: ErrorSeverity;
             category?: ErrorCategory;
             action?: ErrorAction;
-            details?: any;
+            details?: unknown;
             retryCount?: number;
         } = {}
     ): StructuredError {
@@ -184,7 +184,7 @@ export class ErrorHandler {
             severity?: ErrorSeverity;
             category?: ErrorCategory;
             action?: ErrorAction;
-            details?: any;
+            details?: unknown;
             retryCount?: number;
         }
     ): StructuredError {

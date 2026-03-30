@@ -925,10 +925,15 @@ export class AIController {
     // NUEVO: Análisis optimizado en tiempo real
     getOptimizedAnalysis = async (req: Request, res: Response) => {
         try {
-            const { timeWindow = '24h' } = req.query;
             const orgId = req.orgId!;
+            const VALID_WINDOWS = ['1h', '24h', '7d', '30d'] as const;
+            type TimeWindow = typeof VALID_WINDOWS[number];
+            const rawWindow = String(req.query.timeWindow ?? '24h');
+            const timeWindow: TimeWindow = (VALID_WINDOWS as ReadonlyArray<string>).includes(rawWindow)
+                ? (rawWindow as TimeWindow)
+                : '24h';
 
-            const analysis = await aiService.getOptimizedAnalysis(orgId, timeWindow as any);
+            const analysis = await aiService.getOptimizedAnalysis(orgId, timeWindow);
 
             res.json({
                 success: true,

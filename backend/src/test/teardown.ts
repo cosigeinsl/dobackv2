@@ -14,8 +14,8 @@ export default async function globalTeardown() {
     try {
         await teardownTestDatabase();
         logger.info('✅ Test database teardown complete');
-    } catch (error: any) {
-        logger.error('❌ Error tearing down test database:', error.message);
+    } catch (error: unknown) {
+        logger.error('❌ Error tearing down test database:', error instanceof Error ? error.message : String(error));
         // No lanzar error en teardown para no ocultar errores de tests
     }
 }

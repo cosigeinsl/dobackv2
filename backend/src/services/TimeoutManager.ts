@@ -210,10 +210,10 @@ export class TimeoutManager {
     /**
      * Determina si un error es de timeout
      */
-    private isTimeoutError(error: any): boolean {
+    private isTimeoutError(error: unknown): boolean {
         if (!error) return false;
 
-        const errorMessage = error.message || '';
+        const errorMessage = (error instanceof Error ? error.message : String(error)) || '';
         return errorMessage.includes('TIMEOUT_') ||
             errorMessage.toLowerCase().includes('timeout') ||
             errorMessage.includes('Timeout');

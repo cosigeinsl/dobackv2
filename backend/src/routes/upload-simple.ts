@@ -38,7 +38,7 @@ const upload = multer({
         if (file.originalname.match(/\.(txt)$/)) {
             cb(null, true);
         } else {
-            cb(new Error('Solo se permiten archivos .txt') as any, false);
+            cb(new Error('Solo se permiten archivos .txt'));
         }
     }
 });
@@ -121,8 +121,10 @@ router.post('/multiple', upload.array('files', 10), async (req, res) => {
             return res.status(400).json({ error: 'No se proporcionaron archivos' });
         }
 
-        const results: any[] = [];
-        const errors: any[] = [];
+        interface UploadSimpleResult { fileName: string; vehicle: string; type: string; date: string; dataLines: number; fileSize: number }
+        interface UploadSimpleError { file: string; error: string }
+        const results: UploadSimpleResult[] = [];
+        const errors: UploadSimpleError[] = [];
 
         // Procesar cada archivo
         for (const file of req.files as Express.Multer.File[]) {
@@ -265,8 +267,8 @@ router.get('/analyze-cmadrid', async (req, res) => {
                 totalFiles: 0,
                 totalDataLines: 0
             },
-            vehicles: {} as any,
-            files: [] as any[]
+            vehicles: {} as Record<string, { vehicleId: string; files: Record<string, number>; dataLines: number }>,
+            files: [] as Array<{ fileName: string; vehicleId: string; type: string; dataLines: number; fileSize: number }>
         };
 
         // Leer directorios de vehículos

@@ -211,7 +211,7 @@ export class AdvancedEventDetector {
      * Detecta rebote severo (bache, impacto)
      */
     private detectReboteSevero(
-        measurement: any, // StabilityMeasurement sin import circular
+        measurement: { gx: number; gy: number; gz: number },
         metrics: ImprovedStabilityMetrics
     ): DetectedEvent | null {
         
@@ -255,7 +255,7 @@ export class AdvancedEventDetector {
      * Detecta deriva controlada (maniobra segura vs peligrosa)
      */
     private detectDerivaControlada(
-        measurement: any,
+        measurement: { gx: number; gy: number; gz: number },
         metrics: ImprovedStabilityMetrics,
         speedKmh: number
     ): DetectedEvent | null {
@@ -383,7 +383,7 @@ export class AdvancedEventDetector {
      * Detecta todos los eventos en un punto de medición
      */
     detectAllEvents(
-        measurement: any, // StabilityMeasurement
+        measurement: { gx: number; gy: number; gz: number },
         metrics: ImprovedStabilityMetrics,
         speedKmh: number,
         prevSpeedKmh?: number,

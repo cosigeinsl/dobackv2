@@ -4,7 +4,7 @@
  * Factories para crear datos de prueba con confidence, lensId, Evidence, etc.
  */
 
-import { PrismaClient } from '@prisma/client';
+import { Prisma, PrismaClient } from '@prisma/client';
 import { getTestPrisma } from './testDatabase';
 
 /**
@@ -37,7 +37,8 @@ export async function createGPSMeasurement(data: {
                 data.satellites || 8,
                 data.hdop || 1.5,
                 data.speed || 0
-            )
+            ),
+            updatedAt: new Date()
         }
     });
     
@@ -72,7 +73,8 @@ export async function createStabilityMeasurement(data: {
             gy: data.gy,
             gz: data.gz,
             si: data.si,
-            confidence: data.confidence ?? calculateStabilityConfidence(data.si, true)
+            confidence: data.confidence ?? calculateStabilityConfidence(data.si, true),
+            updatedAt: new Date()
         }
     });
     
@@ -125,8 +127,8 @@ export async function createEvidence(data: {
     gpsMeasurementId?: string;
     stabilityMeasurementId?: string;
     eventId?: string;
-    metadata?: any;
-    validated?: any;
+    metadata?: Prisma.InputJsonValue;
+    validated?: Prisma.InputJsonValue;
 }): Promise<{ id: string }> {
     const prisma = getTestPrisma();
     
@@ -153,7 +155,7 @@ export async function createEvidence(data: {
 export async function createAuditLog(data: {
     decision: string;
     who?: string;
-    what: any;
+    what: Prisma.InputJsonValue;
     why?: string;
     confidence?: number;
     organizationId?: string;

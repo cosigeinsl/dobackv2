@@ -93,7 +93,7 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 
 **Logging:**
 - Backend: usar `logger` (Winston) — nunca `console.log` en código de producto
-- Frontend: ~170 archivos aún con `console.log` (deuda técnica documentada, no la agraves)
+- Frontend: Logger utility existe y está bien integrado (20+ archivos lo usan). Solo 2 archivos tienen `console.*`: `logger.ts` (4 bindings internos, correcto) y `diagnosticar-grafica.js` (script de diagnóstico eliminado). ESLint `no-console` configurado como warn.
 
 **TypeScript:**
 - No usar `: any` sin justificación explícita (deuda técnica existente, no la agraves)
@@ -134,7 +134,7 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 - **Valhalla:** servicio de map-matching y speed limits. Usa OSM data de Madrid/España. Arranque lento (hasta 600s de start_period en Docker). Si no está disponible, el sistema cae back a límites estáticos.
 - **PostGIS:** la imagen Docker es `postgis/postgis:17-3.5` — se necesita PostGIS para geofences y geoprocesamiento.
 - **Schema drift risk:** el schema Prisma está en raíz pero el cliente se genera en `backend/node_modules/.prisma/client`. Nunca olvidar `prisma:generate` después de cambiar el schema.
-- **Console.log debt:** ~170 archivos frontend con `console.log`. Ver `docs/BACKLOG-CONSOLE-LOG.md`. No agregar más.
-- **TypeScript any debt:** ~170 archivos frontend con `: any`. No agregar más sin justificación.
+- **Console.log debt:** RESUELTO en frontend — Logger utility integrado, solo 2 archivos con `console.*` (ambos justificados). Ver `docs/BACKLOG-CONSOLE-LOG.md`. No agregar `console.log` directo en código de producto.
+- **TypeScript any debt:** ~1.151 ocurrencias en 215 archivos del BACKEND (no frontend). No agregar `: any` sin justificación explícita.
 - **E2E requiere stack levantado:** levantar con `iniciar.ps1` o `./iniciar.sh` (el agente puede ejecutar `./iniciar.sh` si el usuario lo pide).
 - **DoD antes de merge:** `tsc` sin errores + grep de secretos + health 200 + prisma migrate status limpio.

@@ -39,7 +39,7 @@ interface IngestionErrorData {
     vehicleName?: string;
     vehicleId?: string;
     errorMessage: string;
-    errorDetails?: any;
+    errorDetails?: unknown;
     detectedAt: Date;
 }
 
@@ -49,7 +49,7 @@ interface IngestionAlertData {
     vehicleName?: string;
     vehicleId?: string;
     severity: 'INFO' | 'WARNING' | 'HIGH' | 'CRITICAL';
-    details?: any;
+    details?: unknown;
 }
 
 export class EmailService {
@@ -186,7 +186,7 @@ export class EmailService {
      */
     private async sendEmail(options: EmailOptions): Promise<void> {
         try {
-            const mailOptions: any = {
+            const mailOptions: nodemailer.SendMailOptions = {
                 from: this.fromEmail,
                 to: Array.isArray(options.to) ? options.to.join(', ') : options.to,
                 subject: options.subject,

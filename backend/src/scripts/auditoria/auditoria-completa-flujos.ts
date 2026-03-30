@@ -27,7 +27,7 @@ interface FlowStepResult {
     step: string;
     status: 'OK' | 'ERROR' | 'WARNING';
     details: string;
-    data?: any;
+    data?: Record<string, unknown>;
     discrepancies: string[];
 }
 
@@ -187,12 +187,13 @@ class CompleteFlowAuditor {
                 result.steps[result.steps.length - 1].discrepancies.push(`Más del 10% de GPS inválidos (${gpsInvalid}/${gpsPoints.length})`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -331,12 +332,13 @@ class CompleteFlowAuditor {
                 });
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -397,7 +399,7 @@ class CompleteFlowAuditor {
             const siValues: number[] = [];
 
             for (const event of events) {
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown>;
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                 
                 if (si !== null) {
@@ -460,7 +462,7 @@ class CompleteFlowAuditor {
             // Paso 5: Validar que severity coincide con SI
             let discrepanciasSeverity = 0;
             for (const event of events) {
-                const details = event.details as any;
+                const details = event.details as Record<string, unknown>;
                 const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                 const normalizedSi = si !== null ? this.normalizeSI(si) : null;
                 const severity = (event.severity || '').toString().toUpperCase();
@@ -482,12 +484,13 @@ class CompleteFlowAuditor {
                 result.steps[result.steps.length - 1].discrepancies.push(`${discrepanciasSeverity} eventos con severity que no coincide con SI`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -619,7 +622,7 @@ class CompleteFlowAuditor {
                     eventosPorSeveridad.moderadas++;
                 } else {
                     // Fallback desde SI si no hay severity
-                    const details = event.details as any;
+                    const details = event.details as Record<string, unknown>;
                     const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                     if (si !== null) {
                         const normalizedSi = this.normalizeSI(si);
@@ -640,12 +643,13 @@ class CompleteFlowAuditor {
                 discrepancies: []
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -740,7 +744,7 @@ class CompleteFlowAuditor {
                 } else if (severity === 'MODERADA' || severity === 'M') {
                     kpis.eventosModeradas++;
                 } else {
-                    const details = event.details as any;
+                    const details = event.details as Record<string, unknown>;
                     const si = details?.valores?.si ?? details?.si ?? details?.SI ?? null;
                     if (si !== null) {
                         const normalizedSi = this.normalizeSI(si);
@@ -769,12 +773,13 @@ class CompleteFlowAuditor {
                 discrepancies: []
             });
 
-        } catch (error: any) {
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
             result.status = 'ERROR';
             result.steps.push({
                 step: 'Error general',
                 status: 'ERROR',
-                details: error.message,
+                details: message,
                 discrepancies: []
             });
         }
@@ -785,7 +790,7 @@ class CompleteFlowAuditor {
     /**
      * Normaliza SI a [0, 1]
      */
-    private normalizeSI(rawSi: any): number {
+    private normalizeSI(rawSi: unknown): number {
         if (rawSi === null || rawSi === undefined) return 0;
         const value = Number(rawSi);
         if (!Number.isFinite(value)) return 0;

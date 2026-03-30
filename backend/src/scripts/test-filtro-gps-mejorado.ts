@@ -24,7 +24,14 @@ const CONSTANTS = {
     MIN_GPS_SATELLITES: 4
 };
 
-function filtrarGPSMejorado(gps: any): boolean {
+interface GPSPoint {
+    lat: number;
+    lon: number;
+    satellites?: number | null;
+    fix?: string | null;
+}
+
+function filtrarGPSMejorado(gps: GPSPoint): boolean {
     const lat = Number(gps.lat);
     const lon = Number(gps.lon);
 

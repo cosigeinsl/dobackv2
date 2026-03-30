@@ -82,8 +82,10 @@ export const requestSizeLimiter = (maxSize: string) => {
   return (req: Request, res: Response, next: NextFunction) => {
     const contentLength = parseInt(req.get('content-length') || '0');
     const maxBytes = parseSize(maxSize);
-    
-    if (contentLength > maxBytes) {
+
+    // Block requests that declare a Content-Length exceeding the limit
+    // Note: express.json({ limit }) handles actual body size enforcement for chunked requests
+    if (contentLength > 0 && contentLength > maxBytes) {
       logger.warn('Request demasiado grande', {
         contentLength,
         maxBytes,

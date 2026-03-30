@@ -3,6 +3,7 @@
  */
 
 import { Router } from 'express';
+import { Prisma } from '@prisma/client';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { WordExportService, WordReportConfig, WordReportData } from '../services/WordExportService';
@@ -11,13 +12,48 @@ import { prisma } from '../lib/prisma';
 
 const router = Router();
 
+/** Coordenadas lat/lng usadas en datos de exportación Word */
+interface GeoCoordinates {
+    lat: number;
+    lng: number;
+}
+
+/** Punto negro (cluster de eventos en mapa) */
+interface BlackSpot {
+    rank?: number;
+    totalEvents: number;
+    grave: number;
+    coordinates?: GeoCoordinates;
+}
+
+/** Violación de velocidad */
+interface SpeedViolation {
+    violationType?: string;
+    timestamp?: string | Date;
+    coordinates?: GeoCoordinates;
+}
+
+/** KPI individual */
+interface KpiItem {
+    title?: string;
+    value?: number;
+}
+
+/** Datos personalizados enviados desde el frontend para exportación Word */
+interface WordReportCustomData {
+    blackSpots?: BlackSpot[];
+    speedViolations?: SpeedViolation[];
+    kpis?: KpiItem[];
+    charts?: Array<{ path: string; title: string; description?: string }>;
+}
+
 /**
  * POST /api/word-export/generate
  * Genera un reporte Word (.docx) con gráficas
  */
 router.post('/generate', authenticate, requireOrg, async (req, res) => {
     try {
-        const user = (req as any).user;
+        const user = req.user;
         const organizationId = req.orgId;
         const {
             title,
@@ -44,7 +80,7 @@ router.post('/generate', authenticate, requireOrg, async (req, res) => {
             title,
             client,
             vehicle,
-            author: author || user.email,
+            author: author || user?.email,
             date: new Date(),
             organizationId,
             sessionId,
@@ -103,7 +139,7 @@ router.post('/generate', authenticate, requireOrg, async (req, res) => {
  * ✅ NUEVO: Recopila datos desde datos personalizados de páginas principales
  */
 async function gatherReportDataFromCustomData(
-    customData: any,
+    customData: WordReportCustomData,
     tabName: string,
     organizationId: string
 ): Promise<WordReportData> {
@@ -121,11 +157,11 @@ async function gatherReportDataFromCustomData(
     if (tabName.includes('Puntos Negros') || tabName.includes('Black Spots')) {
         // Datos de puntos negros
         const blackSpots = customData.blackSpots || [];
-        summary.totalEvents = blackSpots.reduce((sum: number, spot: any) => sum + (spot.totalEvents || 0), 0);
-        summary.criticalEvents = blackSpots.reduce((sum: number, spot: any) => sum + (spot.grave || 0), 0);
+        summary.totalEvents = blackSpots.reduce((sum, spot) => sum + (spot.totalEvents || 0), 0);
+        summary.criticalEvents = blackSpots.reduce((sum, spot) => sum + (spot.grave || 0), 0);
 
         // Convertir puntos negros a criticalPoints
-        blackSpots.slice(0, 10).forEach((spot: any, index: number) => {
+        blackSpots.slice(0, 10).forEach((spot, index) => {
             if (spot.coordinates) {
                 criticalPoints.push({
                     timestamp: new Date(),
@@ -140,13 +176,13 @@ async function gatherReportDataFromCustomData(
         // Datos de velocidad
         const violations = customData.speedViolations || [];
         summary.totalEvents = violations.length;
-        summary.criticalEvents = violations.filter((v: any) => v.violationType === 'grave').length;
+        summary.criticalEvents = violations.filter(v => v.violationType === 'grave').length;
 
         // Convertir violaciones a criticalPoints
-        violations.slice(0, 10).forEach((violation: any, index: number) => {
+        violations.slice(0, 10).forEach((violation, index) => {
             if (violation.coordinates) {
                 criticalPoints.push({
-                    timestamp: new Date(violation.timestamp),
+                    timestamp: violation.timestamp ? new Date(violation.timestamp) : new Date(),
                     stability: 0.6, // Valor fijo para violaciones
                     lat: violation.coordinates.lat,
                     lon: violation.coordinates.lng,
@@ -158,8 +194,8 @@ async function gatherReportDataFromCustomData(
         // Datos de KPIs/Estados
         const kpis = customData.kpis || [];
         // Calcular desde KPIs si están disponibles
-        summary.totalEvents = kpis.find((k: any) => k.title?.includes('incidencias'))?.value || 0;
-        summary.criticalEvents = kpis.find((k: any) => k.title?.includes('Graves'))?.value || 0;
+        summary.totalEvents = kpis.find(k => k.title?.includes('incidencias'))?.value || 0;
+        summary.criticalEvents = kpis.find(k => k.title?.includes('Graves'))?.value || 0;
     }
 
     return {
@@ -246,7 +282,7 @@ async function gatherReportData(
         }
     } else if (config.vehicleIds && config.vehicleIds.length > 0) {
         // Obtener datos agregados de múltiples vehículos
-        const where: any = {
+        const where: Prisma.SessionWhereInput = {
             organizationId,
             vehicleId: { in: config.vehicleIds }
         };

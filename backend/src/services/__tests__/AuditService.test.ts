@@ -1,12 +1,8 @@
 /**
- * ✅ PLASMA: Tests Unitarios para AuditService
+ * Tests Unitarios para AuditService (mocked Prisma)
  */
 
-import { logAudit, getAuditLogs, AuditDecisionTypes } from '../AuditService';
-import { setupTestDatabase, teardownTestDatabase, createTestOrganization, createTestSession, createTestUser, createTestVehicle } from '../../test/utils/testDatabase';
-import { getTestPrisma } from '../../test/utils/testDatabase';
-
-// Mock del logger
+// Mock del logger (must match createLogger pattern used in source)
 jest.mock('../../utils/logger', () => ({
     createLogger: jest.fn(() => ({
         debug: jest.fn(),
@@ -16,54 +12,70 @@ jest.mock('../../utils/logger', () => ({
     }))
 }));
 
+// Mock de prisma - use inline jest.fn() to avoid hoisting issues
+jest.mock('../../lib/prisma', () => ({
+    prisma: {
+        auditLog: {
+            create: jest.fn(),
+            findMany: jest.fn(),
+            findUnique: jest.fn()
+        }
+    }
+}));
+
+import { logAudit, getAuditLogs, AuditDecisionTypes } from '../AuditService';
+import { prisma } from '../../lib/prisma';
+
+// Typed references for convenience
+const mockCreate = prisma.auditLog.create as jest.Mock;
+const mockFindMany = prisma.auditLog.findMany as jest.Mock;
+
 describe('AuditService', () => {
-    let organizationId: string;
-    let sessionId: string;
-
-    beforeAll(async () => {
-        await setupTestDatabase();
-        const org = await createTestOrganization();
-        organizationId = org.id;
-        const user = await createTestUser(org.id);
-        const vehicle = await createTestVehicle(org.id);
-        const session = await createTestSession(org.id, user.id, vehicle.id);
-        sessionId = session.id;
-    });
-
-    afterAll(async () => {
-        await teardownTestDatabase();
+    beforeEach(() => {
+        jest.clearAllMocks();
     });
 
     describe('logAudit', () => {
-        it('debería registrar entrada de auditoría', async () => {
+        it('deberia registrar entrada de auditoria', async () => {
+            const fakeId = 'audit-123';
+            mockCreate.mockResolvedValue({
+                id: fakeId,
+                decision: AuditDecisionTypes.VALIDATE_SESSION,
+                who: 'TEST_USER'
+            });
+
             const auditId = await logAudit({
                 decision: AuditDecisionTypes.VALIDATE_SESSION,
                 who: 'TEST_USER',
                 what: {
-                    sessionId,
+                    sessionId: 'session-1',
                     passed: true
                 },
                 why: 'Test audit log',
                 confidence: 1.0,
-                organizationId,
-                sessionId
+                organizationId: 'org-1',
+                sessionId: 'session-1'
             });
 
-            expect(auditId).toBeDefined();
-            expect(auditId).not.toBe('');
-
-            // Verificar que se guardó
-            const prisma = getTestPrisma();
-            const saved = await prisma.auditLog.findUnique({
-                where: { id: auditId }
+            expect(auditId).toBe(fakeId);
+            expect(mockCreate).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    decision: AuditDecisionTypes.VALIDATE_SESSION,
+                    who: 'TEST_USER',
+                    confidence: 1.0,
+                    organizationId: 'org-1',
+                    sessionId: 'session-1'
+                })
             });
-
-            expect(saved).toBeDefined();
-            expect(saved?.decision).toBe(AuditDecisionTypes.VALIDATE_SESSION);
-            expect(saved?.who).toBe('TEST_USER');
         });
 
-        it('debería usar "SYSTEM" como who por defecto', async () => {
+        it('deberia usar "SYSTEM" como who por defecto', async () => {
+            mockCreate.mockResolvedValue({
+                id: 'audit-456',
+                decision: AuditDecisionTypes.DETECT_EVENT,
+                who: 'SYSTEM'
+            });
+
             const auditId = await logAudit({
                 decision: AuditDecisionTypes.DETECT_EVENT,
                 what: {
@@ -71,98 +83,125 @@ describe('AuditService', () => {
                 }
             });
 
-            const prisma = getTestPrisma();
-            const saved = await prisma.auditLog.findUnique({
-                where: { id: auditId }
+            expect(auditId).toBe('audit-456');
+            expect(mockCreate).toHaveBeenCalledWith({
+                data: expect.objectContaining({
+                    who: 'SYSTEM'
+                })
             });
-
-            expect(saved?.who).toBe('SYSTEM');
         });
 
-        it('debería manejar errores sin bloquear', async () => {
-            // Intentar crear con datos inválidos (debería fallar pero no bloquear)
-            const prisma = getTestPrisma();
-            const originalCreate = prisma.auditLog.create;
-            
-            // Mock para simular error
-            jest.spyOn(prisma.auditLog, 'create').mockRejectedValueOnce(new Error('DB Error'));
+        it('deberia manejar errores sin bloquear', async () => {
+            mockCreate.mockRejectedValueOnce(new Error('DB Error'));
 
-            // Debería retornar string vacío pero no lanzar error
             const auditId = await logAudit({
                 decision: AuditDecisionTypes.CALCULATE_KPI,
                 what: { test: true }
             });
 
+            // Should return empty string on error, not throw
             expect(auditId).toBe('');
-            
-            // Restaurar
-            jest.restoreAllMocks();
         });
     });
 
     describe('getAuditLogs', () => {
-        beforeEach(async () => {
-            // Crear algunos logs de prueba
-            await logAudit({
+        const mockLogs = [
+            {
+                id: 'log-1',
                 decision: AuditDecisionTypes.VALIDATE_SESSION,
-                what: { sessionId, passed: true },
-                organizationId,
-                sessionId
-            });
-
-            await logAudit({
+                who: 'SYSTEM',
+                what: { sessionId: 'session-1', passed: true },
+                organizationId: 'org-1',
+                sessionId: 'session-1',
+                when: new Date('2026-03-29T12:00:00Z')
+            },
+            {
+                id: 'log-2',
                 decision: AuditDecisionTypes.DETECT_EVENT,
+                who: 'SYSTEM',
                 what: { eventsDetected: 3 },
-                organizationId,
-                sessionId
-            });
-
-            await logAudit({
+                organizationId: 'org-1',
+                sessionId: 'session-1',
+                when: new Date('2026-03-29T11:00:00Z')
+            },
+            {
+                id: 'log-3',
                 decision: AuditDecisionTypes.APPLY_OFFSET,
+                who: 'SYSTEM',
                 what: { applied: true },
-                organizationId
-            });
-        });
+                organizationId: 'org-1',
+                sessionId: null,
+                when: new Date('2026-03-29T10:00:00Z')
+            }
+        ];
 
-        it('debería filtrar por decision', async () => {
+        it('deberia filtrar por decision', async () => {
+            const filtered = mockLogs.filter(l => l.decision === AuditDecisionTypes.VALIDATE_SESSION);
+            mockFindMany.mockResolvedValue(filtered);
+
             const logs = await getAuditLogs({
                 decision: AuditDecisionTypes.VALIDATE_SESSION
             });
 
             expect(logs.length).toBeGreaterThan(0);
-            expect(logs.every(log => log.decision === AuditDecisionTypes.VALIDATE_SESSION)).toBe(true);
+            expect(logs.every((log: { decision: string }) => log.decision === AuditDecisionTypes.VALIDATE_SESSION)).toBe(true);
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({ decision: AuditDecisionTypes.VALIDATE_SESSION })
+                })
+            );
         });
 
-        it('debería filtrar por organizationId', async () => {
+        it('deberia filtrar por organizationId', async () => {
+            mockFindMany.mockResolvedValue(mockLogs);
+
             const logs = await getAuditLogs({
-                organizationId
+                organizationId: 'org-1'
             });
 
             expect(logs.length).toBeGreaterThan(0);
-            expect(logs.every(log => log.organizationId === organizationId)).toBe(true);
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({ organizationId: 'org-1' })
+                })
+            );
         });
 
-        it('debería filtrar por sessionId', async () => {
+        it('deberia filtrar por sessionId', async () => {
+            const filtered = mockLogs.filter(l => l.sessionId === 'session-1');
+            mockFindMany.mockResolvedValue(filtered);
+
             const logs = await getAuditLogs({
-                sessionId
+                sessionId: 'session-1'
             });
 
             expect(logs.length).toBeGreaterThan(0);
-            expect(logs.every(log => log.sessionId === sessionId)).toBe(true);
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({ sessionId: 'session-1' })
+                })
+            );
         });
 
-        it('debería filtrar por who', async () => {
+        it('deberia filtrar por who', async () => {
+            mockFindMany.mockResolvedValue(mockLogs);
+
             const logs = await getAuditLogs({
                 who: 'SYSTEM'
             });
 
             expect(logs.length).toBeGreaterThan(0);
-            expect(logs.every(log => log.who === 'SYSTEM')).toBe(true);
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({ who: 'SYSTEM' })
+                })
+            );
         });
 
-        it('debería filtrar por rango de fechas', async () => {
-            const startDate = new Date(Date.now() - 24 * 60 * 60 * 1000); // Hace 24 horas
-            const endDate = new Date();
+        it('deberia filtrar por rango de fechas', async () => {
+            const startDate = new Date('2026-03-29T00:00:00Z');
+            const endDate = new Date('2026-03-29T23:59:59Z');
+            mockFindMany.mockResolvedValue(mockLogs);
 
             const logs = await getAuditLogs({
                 startDate,
@@ -170,28 +209,40 @@ describe('AuditService', () => {
             });
 
             expect(logs.length).toBeGreaterThan(0);
-            logs.forEach(log => {
-                expect(log.when >= startDate).toBe(true);
-                expect(log.when <= endDate).toBe(true);
-            });
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    where: expect.objectContaining({
+                        when: { gte: startDate, lte: endDate }
+                    })
+                })
+            );
         });
 
-        it('debería limitar resultados', async () => {
+        it('deberia limitar resultados', async () => {
+            mockFindMany.mockResolvedValue(mockLogs.slice(0, 2));
+
             const logs = await getAuditLogs({
                 limit: 2
             });
 
             expect(logs.length).toBeLessThanOrEqual(2);
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    take: 2
+                })
+            );
         });
 
-        it('debería ordenar por fecha descendente', async () => {
-            const logs = await getAuditLogs({});
+        it('deberia ordenar por fecha descendente', async () => {
+            mockFindMany.mockResolvedValue(mockLogs);
 
-            if (logs.length > 1) {
-                for (let i = 0; i < logs.length - 1; i++) {
-                    expect(logs[i].when >= logs[i + 1].when).toBe(true);
-                }
-            }
+            await getAuditLogs({});
+
+            expect(mockFindMany).toHaveBeenCalledWith(
+                expect.objectContaining({
+                    orderBy: { when: 'desc' }
+                })
+            );
         });
     });
 });

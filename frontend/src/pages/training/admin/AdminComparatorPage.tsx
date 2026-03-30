@@ -378,8 +378,13 @@ export const AdminComparatorPage: React.FC = () => {
 
             const [examA, examB] = await Promise.all([resA.json() as Promise<ExamResult>, resB.json() as Promise<ExamResult>]);
 
-            const sessionA = sessions.find((s) => s.id === sessionAId)!;
-            const sessionB = sessions.find((s) => s.id === sessionBId)!;
+            const sessionA = sessions.find((s) => s.id === sessionAId);
+            const sessionB = sessions.find((s) => s.id === sessionBId);
+
+            if (!sessionA || !sessionB) {
+                setCompareError('Una o ambas sesiones ya no existen');
+                return;
+            }
 
             setResultA({ session: sessionA, exam: examA });
             setResultB({ session: sessionB, exam: examB });

@@ -609,6 +609,7 @@ export class DataCorrelationService {
                 pitch: e.pitch,
                 yaw: e.yaw,
                 si: e.si,
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any -- sif is computed field not in base Prisma type
                 sif: (e as any).sif ?? null,
                 accmag: e.accmag,
                 lat,

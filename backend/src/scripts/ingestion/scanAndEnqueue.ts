@@ -33,7 +33,7 @@ async function main() {
         }
 
         process.exit(0);
-    } catch (error: any) {
+    } catch (error: unknown) {
         logger.error('❌ Error fatal en escaneo', error);
         process.exit(1);
     }

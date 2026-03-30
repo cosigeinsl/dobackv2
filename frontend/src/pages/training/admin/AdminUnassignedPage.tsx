@@ -108,11 +108,19 @@ export const AdminUnassignedPage: React.FC = () => {
     }, [token]);
 
     useEffect(() => {
-        fetchUnassigned();
+        let cancelled = false;
+        fetchUnassigned().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchUnassigned]);
 
     useEffect(() => {
-        fetchRoutesAndUsers();
+        let cancelled = false;
+        fetchRoutesAndUsers().then(() => {
+            if (cancelled) return;
+        });
+        return () => { cancelled = true; };
     }, [fetchRoutesAndUsers]);
 
     const handleOpenAssign = (session: UnassignedSession) => {

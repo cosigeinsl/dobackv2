@@ -63,8 +63,9 @@ async function getAuthToken(): Promise<string | null> {
         const data = await response.json();
         // El endpoint devuelve access_token en data.data.access_token
         return data.data?.access_token || data.access_token || data.token || data.data?.token || null;
-    } catch (error: any) {
-        logger.warn(`⚠️ Error obteniendo token de autenticación: ${error.message}`);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.warn(`⚠️ Error obteniendo token de autenticación: ${message}`);
         return null;
     }
 }

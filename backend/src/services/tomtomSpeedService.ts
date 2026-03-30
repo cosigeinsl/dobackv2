@@ -66,7 +66,12 @@ export class TomTomSpeedService {
                 return null;
             }
 
-            const data = await response.json() as any;
+            const data = await response.json() as {
+                results?: Array<{
+                    poi?: { categories?: string[] };
+                    address?: { freeformAddress?: string; municipality?: string };
+                }>;
+            };
 
             if (data.results && data.results.length > 0) {
                 const road = data.results[0];
@@ -116,8 +121,9 @@ export class TomTomSpeedService {
 
             return null;
 
-        } catch (error: any) {
-            logger.error('Error consultando TomTom', { error: error.message, lat, lon });
+        } catch (error: unknown) {
+            const message = error instanceof Error ? error.message : String(error);
+            logger.error('Error consultando TomTom', { error: message, lat, lon });
             return null;
         }
     }

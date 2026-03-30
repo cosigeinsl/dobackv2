@@ -340,8 +340,7 @@ function normalizarGeocercasShared(raw: Array<{
         return undefined;
     };
 
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- raw data from DB has looser type than normalizarGeocercas expects
-    const normalized = normalizarGeocercas(raw as any);
+    const normalized = normalizarGeocercas(raw as Parameters<typeof normalizarGeocercas>[0]);
     return normalized.map((n) => {
         const rawGeo = raw.find(r => r.id === n.id)?.geometry;
         const ringsFromRaw = toLatLonRings(rawGeo);
@@ -523,8 +522,7 @@ async function calcularClavesOperativas(
     const segments = await processGPSRotativoArrays(
         gpsPoints,
         rotativoPoints,
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- geofencesRaw shape differs from processGPSRotativoArrays internal type
-        geofencesRaw as any,
+        geofencesRaw as Parameters<typeof processGPSRotativoArrays>[2],
         'debug-session',
         resolvedOrgId
     );
@@ -1910,8 +1908,7 @@ router.post('/daily-analysis', upload.fields([
                     eventosGeocerca
                 };
 
-                // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                debugMetrics.ruta = rutaEnriquecida as any; // ruta extends base type with additional fields
+                debugMetrics.ruta = rutaEnriquecida;
             }
         } catch (error) {
             debugMetrics.errors.push(`Error construyendo ruta: ${error instanceof Error ? error.message : String(error)}`);
@@ -2502,6 +2499,7 @@ interface DebugMetrics {
             west: number;
         };
         eventosGeocerca?: Array<{ timestamp: string; lat: number; lon: number; [k: string]: unknown }>;
+        geocercas?: Array<{ id: string; name: string; polygon?: Array<[number, number]>; type?: string }>;
     };
 
     // ✅ NUEVO: Narrativas explicativas de cada salida

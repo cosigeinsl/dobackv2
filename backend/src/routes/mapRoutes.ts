@@ -81,12 +81,13 @@ router.get('/static-image', authenticate, requireOrg, async (req, res) => {
         res.setHeader('Content-Type', 'image/png');
         res.setHeader('Content-Length', imageBuffer.length.toString());
         res.send(imageBuffer);
-    } catch (error: any) {
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
         // #region agent log
-        debugLog({ location: 'mapRoutes.ts:static-image:catch', message: 'static-image catch', data: { error: error?.message || String(error) }, sessionId: 'debug-session', runId: 'map-debug', hypothesisId: 'C' });
+        debugLog({ location: 'mapRoutes.ts:static-image:catch', message: 'static-image catch', data: { error: message }, sessionId: 'debug-session', runId: 'map-debug', hypothesisId: 'C' });
         // #endregion
-        logger.error('Error generando mapa estático (static-image)', { error: error?.message || error });
-        res.status(500).json({ error: 'Error generando mapa estático', message: error?.message || String(error) });
+        logger.error('Error generando mapa estático (static-image)', { error: message });
+        res.status(500).json({ error: 'Error generando mapa estático', message: 'Error interno del servidor' });
     }
 });
 
@@ -146,14 +147,13 @@ router.post('/static-route', authenticate, requireOrg, async (req, res) => {
         res.setHeader('Content-Type', 'image/png');
         res.setHeader('Content-Length', imageBuffer.length.toString());
         res.send(imageBuffer);
-    } catch (error: any) {
-        logger.error('Error generando mapa estático', {
-            error: error?.message || error,
-            stack: error?.stack
-        });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack : undefined;
+        logger.error('Error generando mapa estático', { error: message, stack });
         res.status(500).json({
             error: 'Error generando mapa estático',
-            message: error?.message || String(error)
+            message: 'Error interno del servidor'
         });
     }
 });
@@ -202,14 +202,13 @@ router.post('/render-route', authenticate, requireOrg, async (req, res) => {
         res.setHeader('Content-Type', 'image/png');
         res.setHeader('Content-Length', imageBuffer.length.toString());
         res.send(imageBuffer);
-    } catch (error: any) {
-        logger.error('Error generando mapa con Puppeteer', {
-            error: error?.message || error,
-            stack: error?.stack
-        });
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        const stack = error instanceof Error ? error.stack : undefined;
+        logger.error('Error generando mapa con Puppeteer', { error: message, stack });
         res.status(500).json({
             error: 'Error generando mapa con Puppeteer',
-            message: error?.message || String(error)
+            message: 'Error interno del servidor'
         });
     }
 });

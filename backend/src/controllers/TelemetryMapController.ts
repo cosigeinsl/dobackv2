@@ -56,8 +56,8 @@ const toNumber = (value: Prisma.Decimal | number | null | undefined): number | n
 };
 
 const getOrganizationId = (req: Request): string | null => {
-    if ((req as any).organizationId) {
-        return String((req as any).organizationId);
+    if (req.organizationId) {
+        return String(req.organizationId);
     }
 
     const user = req.user as { organizationId?: string | null } | undefined;

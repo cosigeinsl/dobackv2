@@ -28,7 +28,7 @@ export class MigrationManager {
                 SELECT name FROM migrations
             `;
 
-            const executedNames = new Set(executedMigrations.map((m) => m.name));
+            const executedNames = new Set(executedMigrations.map((m: { name: string }) => m.name));
 
             // Ejecutar migraciones pendientes
             for (const [name, migration] of this.migrations) {

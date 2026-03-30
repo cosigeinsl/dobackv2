@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { OrganizationController } from '../controllers/OrganizationController';
 import { authenticate, authorize } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { OrganizationService } from '../services/OrganizationService';
 
 const router = Router();
@@ -9,8 +10,9 @@ const organizationService = new OrganizationService();
 // Pasar la instancia del servicio al controlador
 const controller = new OrganizationController(organizationService);
 
-// Rutas protegidas
+// Rutas protegidas — authenticate → requireOrg (mandatory chain)
 router.use(authenticate);
+router.use(requireOrg);
 
 // Rutas para administradores
 router.get('/', authorize(['ADMIN']), controller.getOrganizations);

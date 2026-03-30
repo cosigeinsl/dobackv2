@@ -367,7 +367,7 @@ export class WebfleetStyleReportService {
                 // Añadir geocodificación a cada evento
                 for (const event of realEvents) {
                     if (event.lat && event.lon) {
-                        event.address = await this.reverseGeocode(event.lat, event.lon);
+                        event.address = await this.reverseGeocode(event.lat as number, event.lon as number);
                     }
                 }
 

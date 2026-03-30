@@ -520,7 +520,7 @@ router.get('/events-summary', authenticate, requireOrg, async (req, res) => {
             where: { session_id: { in: sessionIds } },
             select: { id: true, session_id: true, timestamp: true, lat: true, lon: true, type: true, severity: true, speed: true, rotativoState: true, details: true },
             orderBy: { timestamp: 'asc' }
-        }).catch(() => []);
+        }).catch((): never[] => []);
 
         if (stabilityEvents.length === 0) {
             return res.json({ success: true, data: { clusters: [], totalEvents: 0, stats: { grave: 0, moderada: 0, leve: 0 } } });

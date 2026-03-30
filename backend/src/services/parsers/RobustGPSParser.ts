@@ -641,11 +641,11 @@ export function parseGPSRobust(buffer: Buffer, fechaSesion?: Date): GPSParsingRe
                 logger.debug(`✅ GPS real procesado: ${lat}, ${lon} a las ${horaRaspberry.substring(0, 8)}`);
             }
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             problemas.push({
                 tipo: 'ERROR_PARSEADO',
                 linea: i + 1,
-                descripcion: `Error al parsear: ${error.message}`
+                descripcion: `Error al parsear: ${error instanceof Error ? error.message : String(error)}`
             });
         }
     }

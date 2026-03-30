@@ -21,6 +21,34 @@ import { calculateAdvancedStatistics } from '../utils/report/advancedStatistics'
 import { generateExecutiveSummary, generateAIRecommendations, detectPatternInsights, type AIRecommendations, type PatternInsights } from '../utils/report/aiReportAnalysis';
 import { PDF_EVENT_LIMITS } from '../utils/pdfLimits'; // ✅ CORRECCIÓN P1: Importar límites unificados
 
+// Fix: Timeout constante para consultas Prisma (evita memory leak con sesiones grandes)
+const PRISMA_QUERY_TIMEOUT_MS = 30000; // 30 segundos
+
+/**
+ * Wrapper para ejecutar consultas Prisma con timeout.
+ * Si la consulta tarda más de PRISMA_QUERY_TIMEOUT_MS, retorna null en vez de colgar.
+ */
+async function withTimeout<T>(
+    promise: Promise<T>,
+    timeoutMs: number = PRISMA_QUERY_TIMEOUT_MS,
+    label: string = 'query'
+): Promise<T | null> {
+    const timeoutPromise = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error(`Query timeout: ${label} exceeded ${timeoutMs}ms`)), timeoutMs);
+    });
+
+    try {
+        return await Promise.race([promise, timeoutPromise]);
+    } catch (error) {
+        logger.error(`FormacionReportService query failed`, {
+            label,
+            timeoutMs,
+            error: (error as Error)?.message,
+        });
+        return null;
+    }
+}
+
 export interface FormacionReportConfig {
     type: 'visor' | 'comparison';
     sessionIds: string[];
@@ -333,46 +361,67 @@ export class FormacionReportService {
                 }
             }
 
-            const gpsPoints = await prisma.gpsMeasurement.findMany({
-                where: { sessionId },
-                select: {
-                    timestamp: true,
-                    speed: true,
-                    latitude: true,
-                    longitude: true
-                },
-                orderBy: { timestamp: 'asc' }
-            });
+            // Fix: usar withTimeout para evitar memory leak con sesiones grandes
+            const gpsPoints = await withTimeout(
+                prisma.gpsMeasurement.findMany({
+                    where: { sessionId },
+                    select: {
+                        timestamp: true,
+                        speed: true,
+                        latitude: true,
+                        longitude: true
+                    },
+                    orderBy: { timestamp: 'asc' },
+                    take: 50000, // Límite máximo de puntos GPS
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'gpsMeasurement.findMany'
+            ) ?? [];
 
-            const stabilityEvents = await prisma.stability_events.findMany({
-                where: { session_id: sessionId },
-                orderBy: { timestamp: 'asc' }
-            });
+            const stabilityEvents = await withTimeout(
+                prisma.stability_events.findMany({
+                    where: { session_id: sessionId },
+                    orderBy: { timestamp: 'asc' },
+                    take: 10000,
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'stability_events.findMany'
+            ) ?? [];
 
-            const speedViolations = await prisma.speedViolation.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' }
-            });
+            const speedViolations = await withTimeout(
+                prisma.speedViolation.findMany({
+                    where: { sessionId },
+                    orderBy: { timestamp: 'asc' },
+                    take: 10000,
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'speedViolation.findMany'
+            ) ?? [];
 
             // GeofenceEvent no tiene sessionId directamente, buscar por vehicleId y timestamp
-            const geofenceEvents = await prisma.geofenceEvent.findMany({
-                where: {
-                    vehicleId: session.vehicleId,
-                    timestamp: {
-                        gte: session.startTime,
-                        lte: session.endTime || new Date()
+            const geofenceEvents = await withTimeout(
+                prisma.geofenceEvent.findMany({
+                    where: {
+                        vehicleId: session.vehicleId,
+                        timestamp: {
+                            gte: session.startTime,
+                            lte: session.endTime || new Date()
+                        },
+                        organizationId: config.organizationId
                     },
-                    organizationId: config.organizationId
-                },
-                include: {
-                    Geofence: {
-                        select: {
-                            name: true
+                    include: {
+                        Geofence: {
+                            select: {
+                                name: true
+                            }
                         }
-                    }
-                },
-                orderBy: { timestamp: 'asc' }
-            });
+                    },
+                    orderBy: { timestamp: 'asc' },
+                    take: 5000,
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'geofenceEvent.findMany'
+            ) ?? [];
 
             // Calcular métricas básicas (usar oficiales si están disponibles)
             const totalDistanceKm = officialMetrics?.totalDistanceKm ?? this.calculateDistance(gpsPoints);
@@ -387,10 +436,15 @@ export class FormacionReportService {
                 : 0);
 
             // Calcular tiempo con rotativo (desde rotativoMeasurement)
-            const rotativoMeasurements = await prisma.rotativoMeasurement.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' }
-            });
+            const rotativoMeasurements = await withTimeout(
+                prisma.rotativoMeasurement.findMany({
+                    where: { sessionId },
+                    orderBy: { timestamp: 'asc' },
+                    take: 10000,
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'rotativoMeasurement.findMany'
+            ) ?? [];
 
             const rotativoTimeSeconds = this.calculateRotativoTime(
                 rotativoMeasurements,
@@ -403,10 +457,15 @@ export class FormacionReportService {
                 : 0;
 
             // Calcular segmentos operativos (desde OperationalStateSegments)
-            const segments = await prisma.operationalStateSegment.findMany({
-                where: { sessionId },
-                orderBy: { startTime: 'asc' }
-            });
+            const segments = await withTimeout(
+                prisma.operationalStateSegment.findMany({
+                    where: { sessionId },
+                    orderBy: { startTime: 'asc' },
+                    take: 1000,
+                }),
+                PRISMA_QUERY_TIMEOUT_MS,
+                'operationalStateSegment.findMany'
+            ) ?? [];
 
             const segmentMetrics = this.calculateSegmentMetrics(segments, totalDurationSeconds);
 
@@ -432,12 +491,10 @@ export class FormacionReportService {
                     timestamp: e.timestamp.toISOString(),
                     tipo: e.type,
                     severidad: e.severity,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
-                    si: (e.details as any)?.si || 0,
+                    si: ((e.details as Record<string, unknown>)?.['si'] as number | undefined) || 0,
                     lat: e.lat || 0,
                     lon: e.lon || 0,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma JsonValue details field, shape varies by event type
-                    turnDirection: (e.details as any)?.turnDirection
+                    turnDirection: (e.details as Record<string, unknown>)?.['turnDirection'] as string | undefined
                 })),
                 speedViolations: speedViolations.map(v => ({
                     timestamp: v.timestamp.toISOString(),
@@ -1048,7 +1105,11 @@ export class FormacionReportService {
         const sessionMetrics = data.metrics[0];
         const sessionInfo = data.sessions[0];
 
-        const wordData: WordReportData = {
+        type ExtendedWordReportData = WordReportData & {
+            narratives?: FormacionReportData['narratives'];
+            aiAnalysis?: FormacionReportData['aiAnalysis'];
+        };
+        const wordData: ExtendedWordReportData = {
             summary: {
                 totalSamples: data.stabilityData[0]?.measurements.length || 0,
                 minStability: data.stabilityData[0] && data.stabilityData[0].measurements.length > 0
@@ -1081,8 +1142,7 @@ export class FormacionReportService {
         // Añadir información de métricas al resumen si está disponible
         if (sessionMetrics) {
             // Extender el resumen con métricas operativas
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData.summary doesn't include operationalMetrics in its type
-            (wordData.summary as any).operationalMetrics = {
+            wordData.summary.operationalMetrics = {
                 totalDistanceKm: sessionMetrics.totalDistanceKm,
                 totalDurationSeconds: sessionMetrics.totalDurationSeconds,
                 avgSpeed: sessionMetrics.avgSpeed,
@@ -1224,14 +1284,12 @@ export class FormacionReportService {
 
         // Añadir narrativas si están disponibles
         if (data.narratives && data.narratives.length > 0) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include narratives field
-            (wordData as any).narratives = data.narratives;
+            wordData.narratives = data.narratives;
         }
 
         // ✅ NUEVO: Añadir análisis IA si está disponible
         if (data.aiAnalysis) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- WordReportData type doesn't include aiAnalysis field
-            (wordData as any).aiAnalysis = data.aiAnalysis;
+            wordData.aiAnalysis = data.aiAnalysis;
         }
 
         const { filePath, size } = await WordExportService.generateWordReport(wordConfig, wordData);

@@ -68,9 +68,9 @@ async function main() {
             isDefault: defaultLens.isDefault
         });
         
-    } catch (error: any) {
-        logger.error(`❌ Error inicializando lente por defecto: ${error.message}`, {
-            error: error.stack
+    } catch (error: unknown) {
+        logger.error(`❌ Error inicializando lente por defecto: ${error instanceof Error ? error.message : String(error)}`, {
+            error: error instanceof Error ? error.stack : undefined
         });
         process.exit(1);
     } finally {

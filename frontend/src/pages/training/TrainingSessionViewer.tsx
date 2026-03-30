@@ -5,6 +5,7 @@
  */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
+import { toast } from 'react-hot-toast';
 import Accordion from '@mui/material/Accordion';
 import AccordionDetails from '@mui/material/AccordionDetails';
 import AccordionSummary from '@mui/material/AccordionSummary';
@@ -171,8 +172,16 @@ export const TrainingSessionViewer: React.FC = () => {
                     a.download = data.fileName || 'informe.pdf';
                     a.click();
                     URL.revokeObjectURL(url);
+                } else {
+                    toast.error('Error al descargar el PDF');
                 }
+            } else if (!res.ok) {
+                toast.error(data?.error || 'Error al generar el PDF');
+            } else {
+                toast.error('El servidor no devolvió un archivo válido');
             }
+        } catch {
+            toast.error('Error al exportar PDF');
         } finally {
             setExportLoading(false);
         }

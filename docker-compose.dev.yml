@@ -1,14 +1,36 @@
 # DobackSoft - DEV
-# Solo Redis y Valhalla (map-matching). BBDD en local.
+# DB (PostgreSQL+PostGIS+pgvector), Redis, y opcionalmente Valhalla.
 # Backend y frontend en el host: iniciar.ps1 (Windows) o ./iniciar.sh (Mac/Linux)
 #
-# Uso (PowerShell, desde raíz):
-#   docker compose -f docker-compose.dev.yml up -d              # solo Redis
-#   docker compose -f docker-compose.dev.yml --profile valhalla up -d   # Redis + Valhalla
+# Uso:
+#   docker compose -f docker-compose.dev.yml up -d                       # DB + Redis
+#   docker compose -f docker-compose.dev.yml --profile valhalla up -d    # DB + Redis + Valhalla
 
 name: dobacksoft-dev
 
 services:
+  db:
+    build:
+      context: ./config/docker/postgres
+      dockerfile: Dockerfile
+    container_name: dobacksoft-db-dev
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: dobacksoft
+    ports:
+      - "5434:5432"
+    volumes:
+      - dobacksoft_pgdata_dev:/var/lib/postgresql/data
+      - ./config/docker/postgres/init-pgvector.sql:/docker-entrypoint-initdb.d/10-pgvector.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d dobacksoft"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 20s
+    restart: unless-stopped
+
   redis:
     image: redis:7-alpine
     container_name: dobacksoft-redis-dev
@@ -43,5 +65,6 @@ services:
     restart: unless-stopped
 
 volumes:
+  dobacksoft_pgdata_dev:
   dobacksoft_redis_dev:
   valhalla_data_dev:

@@ -23,20 +23,20 @@ describe('StabilityUploadController', () => {
     let controller: StabilityUploadController;
     let mockStabilityService: jest.Mocked<StabilityAnalysisService>;
     let mockVehicleService: jest.Mocked<VehicleValidationService>;
-    let mockMeasurementRepository: any;
-    let mockSessionRepository: any;
+    let mockMeasurementRepository: { createMeasurements: jest.Mock };
+    let mockSessionRepository: { createSession: jest.Mock };
 
     beforeEach(() => {
         mockStabilityService = {
             analyzeData: jest.fn(),
             createOrUpdateSession: jest.fn(),
             parseStabilityFile: jest.fn()
-        } as any;
+        } as unknown as jest.Mocked<StabilityAnalysisService>;
 
         mockVehicleService = {
             validateVehicle: jest.fn(),
             validateVehicleForSession: jest.fn()
-        } as any;
+        } as unknown as jest.Mocked<VehicleValidationService>;
 
         mockMeasurementRepository = {
             createMeasurements: jest.fn()

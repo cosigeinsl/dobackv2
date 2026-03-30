@@ -104,8 +104,9 @@ async function main() {
         // 5. Generar reporte
         await generateReport(analyses, vehicleIdentifier, from, to);
 
-    } catch (error: any) {
-        logger.error(`❌ Error: ${error.message}`);
+    } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error(`❌ Error: ${message}`);
         throw error;
     } finally {
         await prisma.$disconnect();
@@ -120,7 +121,7 @@ async function getKPIsFromEndpoint(
     vehicleId: string,
     from: Date,
     to: Date
-): Promise<any> {
+): Promise<Record<string, unknown>> {
     // Simular llamada al endpoint (en producción usar fetch)
     // Por ahora, calcular desde BD con la misma lógica del endpoint
     return {
@@ -139,8 +140,8 @@ async function getKPIsFromEndpoint(
 async function analyzeDistance(
     sessionIds: string[],
     organizationId: string,
-    endpointKPIs: any,
-    sessions: any[],
+    endpointKPIs: Record<string, unknown>,
+    sessions: Array<{ matcheddistance: number | null }>,
     from: Date,
     to: Date
 ): Promise<KPIAnalysis> {
@@ -354,12 +355,15 @@ async function analyzeDrivingHours(
     sessionIds: string[],
     from: Date,
     to: Date,
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis> {
     logger.info('\n⏱️ ANALIZANDO HORAS DE CONDUCCIÓN...');
 
     // 1. Calcular desde segmentos (método raw)
-    const whereClause: any = {
+    const whereClause: {
+        sessionId: { in: string[] };
+        AND?: Array<{ startTime?: { lt: Date }; endTime?: { gt: Date } }>;
+    } = {
         sessionId: { in: sessionIds }
     };
 
@@ -501,7 +505,7 @@ async function analyzeDrivingHours(
 async function analyzeAverageSpeed(
     distanceAnalysis: KPIAnalysis,
     hoursAnalysis: KPIAnalysis,
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis> {
     logger.info('\n🚗 ANALIZANDO VELOCIDAD PROMEDIO...');
 
@@ -586,7 +590,7 @@ async function analyzeAverageSpeed(
 async function analyzeRotativo(
     sessionIds: string[],
     hoursAnalysis: KPIAnalysis,
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis> {
     logger.info('\n🔄 ANALIZANDO ROTATIVO...');
 
@@ -724,11 +728,15 @@ async function analyzeEmergencyDepartures(
     sessionIds: string[],
     from: Date,
     to: Date,
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis> {
     logger.info('\n🚨 ANALIZANDO SALIDAS DE EMERGENCIA...');
 
-    const whereClause: any = {
+    const whereClause: {
+        sessionId: { in: string[] };
+        clave: number;
+        AND?: Array<{ startTime?: { lt: Date }; endTime?: { gt: Date } }>;
+    } = {
         sessionId: { in: sessionIds },
         clave: 2
     };
@@ -808,7 +816,7 @@ async function analyzeEmergencyDepartures(
  */
 async function analyzeStabilityEvents(
     sessionIds: string[],
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis> {
     logger.info('\n⚡ ANALIZANDO EVENTOS DE ESTABILIDAD...');
 
@@ -889,11 +897,14 @@ async function analyzeOperationalKeys(
     sessionIds: string[],
     from: Date,
     to: Date,
-    endpointKPIs: any
+    endpointKPIs: Record<string, unknown>
 ): Promise<KPIAnalysis[]> {
     logger.info('\n🔑 ANALIZANDO CLAVES OPERATIVAS...');
 
-    const whereClause: any = {
+    const whereClause: {
+        sessionId: { in: string[] };
+        AND?: Array<{ startTime?: { lt: Date }; endTime?: { gt: Date } }>;
+    } = {
         sessionId: { in: sessionIds }
     };
 

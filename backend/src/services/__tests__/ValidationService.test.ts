@@ -4,7 +4,7 @@ import { ValidationService } from '../ValidationService';
 
 describe('ValidationService', () => {
     let service: ValidationService;
-    let mockLogger: any;
+    let mockLogger: ReturnType<typeof createMockLogger>;
 
     beforeEach(() => {
         mockLogger = createMockLogger();

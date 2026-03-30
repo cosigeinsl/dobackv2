@@ -7,11 +7,12 @@ import { logger } from '../utils/logger';
 // Listar reportes
 export const listReportsHandler = async (req: Request, res: Response) => {
     try {
-        const { page = 1, limit = 20 } = req.query as any;
+        const page = Math.max(1, Number(req.query.page) || 1);
+        const limit = Math.min(100, Math.max(1, Number(req.query.limit) || 20));
         const result = await ReportService.listReports(
             req.user!.organizationId,
-            Number(page),
-            Number(limit)
+            page,
+            limit
         );
         res.json(result);
     } catch (error) {

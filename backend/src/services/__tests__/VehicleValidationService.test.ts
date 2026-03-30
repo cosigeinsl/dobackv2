@@ -123,29 +123,24 @@ describe('VehicleValidationService', () => {
             expect(result.reason).toBeDefined();
         });
 
-        it('should not allow session for vehicle with pending maintenance', async () => {
-            // Arrange
+        it('should allow session for vehicle with pending maintenance (maintenance not checked)', async () => {
+            // Arrange — the service no longer checks maintenance requests,
+            // only active sessions block new sessions
             const vehicleId = 'test-123';
             const organizationId = 'org-1';
             const expectedVehicle = {
                 id: 'vehicle-1'
             };
-            const maintenanceRequest = {
-                id: 'maintenance-1',
-                vehicleId: 'vehicle-1',
-                status: 'pending'
-            };
 
             (prisma.vehicle.findFirst as jest.Mock).mockResolvedValue(expectedVehicle);
             (prisma.session.findFirst as jest.Mock).mockResolvedValue(null);
-            (prisma.maintenanceRequest.findFirst as jest.Mock).mockResolvedValue(maintenanceRequest);
 
             // Act
             const result = await service.validateVehicleForSession(vehicleId, organizationId);
 
             // Assert
-            expect(result.canStartSession).toBe(false);
-            expect(result.reason).toBeDefined();
+            expect(result.canStartSession).toBe(true);
+            expect(result.vehicle).toEqual(expectedVehicle);
         });
 
         it('should throw error for vehicle not found', async () => {

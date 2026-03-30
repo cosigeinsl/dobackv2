@@ -1,6 +1,6 @@
 import crypto from 'crypto';
 import { Request, Response } from 'express';
-import { ZodError } from 'zod';
+import { z, ZodError } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { logger } from '../../utils/logger';
 import { signTrainingToken, signTrainingRefreshToken, verifyTrainingRefreshToken } from '../../middleware/trainingAuth';
@@ -225,10 +225,20 @@ export async function devLogin(req: Request, res: Response) {
     }
 }
 
+const refreshTokenSchema = z.object({
+    body: z.object({
+        refreshToken: z.string().min(1, 'refreshToken requerido'),
+    }),
+});
+
 export async function refreshToken(req: Request, res: Response) {
-    const { refreshToken: incomingRefreshToken } = req.body as { refreshToken?: string };
-    if (!incomingRefreshToken) {
-        return res.status(400).json({ error: 'refreshToken requerido' });
+    let incomingRefreshToken: string;
+    try {
+        const parsed = refreshTokenSchema.parse({ body: req.body });
+        incomingRefreshToken = parsed.body.refreshToken;
+    } catch (e) {
+        if (e instanceof ZodError) return res.status(400).json({ error: e.errors.map((err) => err.message).join('; ') });
+        throw e;
     }
 
     try {

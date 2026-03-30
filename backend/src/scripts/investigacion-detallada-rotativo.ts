@@ -126,7 +126,8 @@ async function investigarRotativo() {
     logger.info(`   Muestras estimadas (15s c/u): ${Math.round(tiempoConduccionSegundos / 15)}\n`);
 
     // Obtener rotativo durante conducción
-    const rotativoDuranteConduccion: any[] = [];
+    type RotativoItem = (typeof rotativoData)[number];
+    const rotativoDuranteConduccion: RotativoItem[] = [];
     for (const segmento of segmentosOperacionales) {
         const rotativoEnSegmento = rotativoData.filter(r => {
             const rTime = r.timestamp.getTime();
