@@ -418,7 +418,7 @@ Para una auditoría con control total y modo extremo usando la skill `audit-doba
 
 **Prompt para OpenCode/Claude:**
 ```
-Ejecuta una auditoría forense completa de DobackSoft V3 usando la skill audit-dobacksoft en modo extremo con control total. Sigue estas fases:
+Ejecuta una auditoría forense completa de DobackSoft https://github.com/hermoso92/dobackv2/ , usando la skill audit-dobacksoft en modo extremo con control total. Sigue estas fases:
 
 1. Fase 0: Exploración autodiscover (detectar stack, estructura, módulos)
 2. Fase A: Reconstrucción (agentes 1-3) 
