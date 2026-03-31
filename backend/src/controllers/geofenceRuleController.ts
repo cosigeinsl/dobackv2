@@ -52,19 +52,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // const rule = await prisma.geofenceRule.create({
-            //   data: {
-            //     name,
-            //     description,
-            //     organizationId,
-            //     zoneId,
-            //     parkId,
-            //     conditions,
-            //     actions,
-            //     priority,
-            //     isActive: true
-            //   }
             // });
 
             // Crear regla temporal para demostración
@@ -111,11 +98,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // const rules = await prisma.geofenceRule.findMany({
-            //   where: { organizationId },
-            //   orderBy: { priority: 'desc' }
-            // });
 
             // Por ahora, retornar array vacío
             const rules: GeofenceRule[] = [];
@@ -147,12 +129,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // const rule = await prisma.geofenceRule.findFirst({
-            //   where: { 
-            //     id: ruleId,
-            //     organizationId 
-            //   }
             // });
 
             // Por ahora, retornar error 404
@@ -192,12 +168,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // const rule = await prisma.geofenceRule.update({
-            //   where: { 
-            //     id: ruleId,
-            //     organizationId 
-            //   },
             //   data: {
             //     name,
             //     description,
@@ -240,12 +210,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // await prisma.geofenceRule.delete({
-            //   where: { 
-            //     id: ruleId,
-            //     organizationId 
-            //   }
             // });
 
             res.json({
@@ -282,12 +246,6 @@ export class GeofenceRuleController {
                 return;
             }
 
-            // TODO: Implementar cuando se cree la tabla de reglas
-            // const rule = await prisma.geofenceRule.update({
-            //   where: { 
-            //     id: ruleId,
-            //     organizationId 
-            //   },
             //   data: {
             //     isActive,
             //     updatedAt: new Date()

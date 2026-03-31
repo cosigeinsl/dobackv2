@@ -155,10 +155,7 @@ export class AIController {
             const orgId = req.orgId!;
             const userId = req.user?.id!;
 
-            // TODO: Implementar generación real de explicación con IA
-            // const explanation = await aiService.generateExplanation({
-            //     module, context, data, filters, analysisType, depth, includeSuggestions, language
-            // });
+            // NOTA: Falta implementar generación real con IA (usar aiService.generateExplanation)
 
             // Mock explanation para desarrollo
             const newExplanation = {
@@ -744,8 +741,7 @@ export class AIController {
             const { parameters } = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Implementar aplicación real de sugerencia
-            // const result = await aiService.applySuggestion(id, parameters);
+            // NOTA: Falta implementar aplicación real de sugerencia (usar aiService.applySuggestion)
 
             const mockResult = {
                 id: uuidv4(),
@@ -905,8 +901,7 @@ export class AIController {
             const settings = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Validar y guardar configuración
-            // await aiService.updateSettings(orgId, settings);
+            // NOTA: Falta implementar validación y guardado de configuración (usar aiService.updateSettings)
 
             res.json({
                 success: true,
