@@ -32,6 +32,7 @@ COPY backend/ ./
 #    (IMPORTANTE: schema está en /app/prisma/schema.prisma)
 #    DATABASE_URL dummy: prisma generate no conecta, solo necesita la env definida
 ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
+ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 RUN node node_modules/prisma/build/index.js generate --schema=../prisma/schema.prisma
 
 # 6) Build TS (allow errors to emit partial build)
