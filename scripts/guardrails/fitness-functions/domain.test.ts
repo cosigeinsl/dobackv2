@@ -48,7 +48,7 @@ describe('🔄 Domain & Business Rules Guardrails', () => {
           `\n  ❌ ${v.file}: "${v.role}"`
         ).join('\n');
         
-        fail(`🟠 HIGH: Unofficial roles detected:\n${report}\n\nOfficial roles: ${OFFICIAL_ROLES.join(', ')}`);
+        throw new Error(`🟠 HIGH: Unofficial roles detected:\n${report}\n\nOfficial roles: ${OFFICIAL_ROLES.join(', ')}`);
       }
     });
     
@@ -76,7 +76,7 @@ describe('🔄 Domain & Business Rules Guardrails', () => {
         );
         
         if (unofficialRoles.length > 0) {
-          fail(`🟠 HIGH: Unofficial roles in Prisma schema: ${unofficialRoles.join(', ')}\n\nRemove and migrate to ADMIN/MANAGER only.`);
+          throw new Error(`🟠 HIGH: Unofficial roles in Prisma schema: ${unofficialRoles.join(', ')}\n\nRemove and migrate to ADMIN/MANAGER only.`);
         }
       }
     });
