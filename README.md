@@ -76,22 +76,21 @@ Existen **dos archivos de referencia** en la raíz:
 
 Copiá `env.example` a `.env` para desarrollo local. Para producción, usá `.env.example` como base y completá todos los valores reales.
 
+> **Nota:** `prisma.config.ts` anula la carga automatica de `.env` por Prisma. Para comandos Prisma directos, exportar `DATABASE_URL` manualmente: `export DATABASE_URL="postgresql://postgres:postgres@localhost:5434/dobacksoft?schema=public"`
+
 ### Variables obligatorias
 
 ```env
-# Base de datos
-DATABASE_URL=postgresql://postgres:password@localhost:5432/dobacksoft
-
-# Seguridad (generar strings aleatorios en producción)
-JWT_SECRET=tu-jwt-secret-seguro
-JWT_REFRESH_SECRET=tu-jwt-refresh-secret-seguro
-
-# Frontend
-FRONTEND_URL=http://localhost:5174
+NODE_ENV=development
+PORT=9998
+DATABASE_URL=postgresql://postgres:postgres@localhost:5434/dobacksoft?schema=public
+JWT_SECRET=<generar-con-openssl-rand-base64-48>
+JWT_REFRESH_SECRET=<generar-con-openssl-rand-base64-48>
+JWT_EXPIRES_IN=1h
+JWT_REFRESH_EXPIRES_IN=7d
 CORS_ORIGIN=http://localhost:5174
-
-# Redis
 REDIS_URL=redis://localhost:6379
+LOG_LEVEL=info
 ```
 
 ### Variables opcionales relevantes
@@ -173,6 +172,21 @@ docker compose ps
 ### Dev con DB y Redis en Docker (Windows)
 
 Ver `docs/INFRAESTRUCTURA/INSTALACION-LOCAL-DOCKER.md` para instrucciones detalladas.
+
+---
+
+## Credenciales de desarrollo (seed)
+
+| Email | Password | Rol | Organizacion |
+|-------|----------|-----|-------------|
+| `admin@cmadrid.com` | `admin123` | ADMIN | CMadrid |
+| `manager@cmadrid.com` | `admin123` | MANAGER | CMadrid |
+| `admin@demo.com` | `admin123` | ADMIN | Demo |
+| `manager@demo.com` | `admin123` | MANAGER | Demo |
+| `admin@formacion.com` | `admin123` | ADMIN | Formacion |
+| `manager@formacion.com` | `admin123` | MANAGER | Formacion |
+
+> **ADMIN** tiene acceso completo a todas las paginas (bypasea ViewMode). **MANAGER** ve un subconjunto de rutas segun el `viewMode` de su organizacion (STANDARD, OPERATIVO, EVALUACION, ANALISTA, OPERACIONES, GEOFENCES, GESTION o COMPLETO). Si un MANAGER solo ve el dashboard basico, verificar el `viewMode` de su org en la BD.
 
 ---
 
@@ -261,18 +275,30 @@ npm run test:verbose
 
 Tests existentes: unitarios (servicios, controladores, middleware), integración (auth, vehículos, multitenancy, training, pipeline).
 
-### Frontend / E2E
+### Frontend (Vitest)
 
 ```bash
 cd frontend
 
-# Instalar browsers
+# Tests unitarios
+npm run test:unit          # Correr todos los tests
+npm run test:unit:watch    # Watch mode
+```
+
+### E2E (Playwright)
+
+Requiere frontend y backend corriendo:
+
+```bash
+cd frontend
+
+# Instalar browsers (primera vez)
 npx playwright install chromium
 
-# Tests E2E críticos
+# Tests E2E criticos
 npm run test:e2e:critical
 
-# Navegación
+# Navegacion
 npm run test:navigation
 ```
 
@@ -342,6 +368,74 @@ npm run test:navigation
 - **`.env.docker.example` mencionado en README pero no existe**: el README dice "copiar `.env.docker.example` a `.env`" pero ese archivo no está en el repo. Usar `env.example` o `.env.example`.
 
 - **`backend/src/index.ts`** referencia `frontend/frontend/docker-compose.redis.yml` en un mensaje de advertencia de logs, lo que es una ruta interna rara y posiblemente desactualizada.
+
+---
+
+## Auditoría del Proyecto
+
+### Auditoría Rápida (Quick Audit)
+
+Para una auditoría exprés del proyecto en 5 minutos:
+
+```bash
+# Clonar el repo si no lo tenés
+git clone git@github.com:hermoso92/dobackv2.git && cd dobackv2
+
+# Ejecutar auditoría rápida
+bash /Users/antoniohermoso/.claude/skills/audit-dobacksoft/scripts/audit.sh quick . report.md
+```
+
+### Auditoría Completa (Full Audit)
+
+Para una auditoría forense completa con todos los agentes (30+ minutos):
+
+```bash
+# Ejecutar auditoría completa
+bash /Users/antoniohermoso/.claude/skills/audit-dobacksoft/scripts/audit.sh full . report.md
+```
+
+### Auditoría de Seguridad
+
+Para enfocarse solo en vulnerabilidades y seguridad:
+
+```bash
+# Ejecutar auditoría de seguridad
+bash /Users/antoniohermoso/.claude/skills/audit-dobacksoft/scripts/audit.sh security . report.md
+```
+
+### Dashboard HTML
+
+Para generar un dashboard interactivo en HTML:
+
+```bash
+# Generar dashboard HTML
+bash /Users/antoniohermoso/.claude/skills/audit-dobacksoft/scripts/audit-html.sh . dashboard.html
+```
+
+### Modo Extremo con IA (Recomendado)
+
+Para una auditoría con control total y modo extremo usando la skill `audit-dobacksoft` de forma automática:
+
+**Prompt para OpenCode/Claude:**
+```
+Ejecuta una auditoría forense completa de DobackSoft V3 usando la skill audit-dobacksoft en modo extremo con control total. Sigue estas fases:
+
+1. Fase 0: Exploración autodiscover (detectar stack, estructura, módulos)
+2. Fase A: Reconstrucción (agentes 1-3) 
+3. Fase B: Auditoría técnica profunda (agentes 4-9, 13-15) con parallel blind review
+4. Fase C: Análisis causal (agentes 10-12)
+5. Fase D: Documento maestro (18+ secciones)
+
+Incluye:
+- Validación cruzada entre agentes
+- Fix Agent para vulnerabilidades críticas
+- Re-judge (máximo 2 iteraciones)
+- Score de calidad automático
+- Matriz de riesgos cuantificada
+- Plan de remediación priorizado
+
+Genera el documento maestro en `docs/CALIDAD/AUDITORIA-FORENSE-COMPLETA.md`.
+```
 
 ---
 
