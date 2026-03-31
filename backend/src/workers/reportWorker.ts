@@ -93,9 +93,14 @@ const worker = new Worker(
                 throw new Error(`Reporte con ID ${jobId} no encontrado en la base de datos`);
             }
 
-            // Verificar que el reporte está en estado válido para procesar
-            if (report.status !== 'PENDING') {
-                logger.warn('Reporte no está en estado PENDING, omitiendo procesamiento', {
+            // Atomic status claim: only proceed if we can transition PENDING → PROCESSING
+            const claimed = await prisma.report.updateMany({
+                where: { id: jobId, status: 'PENDING' },
+                data: { status: 'PROCESSING', updatedAt: new Date() }
+            });
+
+            if (claimed.count === 0) {
+                logger.warn('Reporte no está en estado PENDING o ya fue reclamado, omitiendo', {
                     jobId,
                     currentStatus: report.status
                 });

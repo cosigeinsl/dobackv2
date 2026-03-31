@@ -261,6 +261,10 @@ export const generateAuthTokens = (user: TokenPayload) => {
     };
 };
 
+/**
+ * @deprecated Use requireOrg middleware instead. checkOrganization depends on
+ * req.orgId being set by requireOrg first, making it redundant.
+ */
 export const checkOrganization = async (req: Request, res: Response, next: NextFunction) => {
     try {
         if (!req.user) {
@@ -273,7 +277,10 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
             return next();
         }
 
-        if (req.orgId !== organizacionId) {
+        // Use user's organizationId from JWT token directly instead of req.orgId
+        // which may not be set if requireOrg hasn't run yet
+        const userOrgId = req.orgId ?? req.user.organizationId;
+        if (userOrgId !== organizacionId) {
             return res.status(403).json({ error: 'Forbidden' });
         }
 

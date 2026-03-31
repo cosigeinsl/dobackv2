@@ -78,17 +78,18 @@ describe('🔒 Security & Isolation Guardrails', () => {
       for (const file of routeFiles) {
         const content = fs.readFileSync(file, 'utf-8');
         
-        // Detectar rutas sin authMiddleware
-        if (content.includes('router.get') || 
+        // Detectar rutas sin authenticate middleware
+        if (content.includes('router.get') ||
             content.includes('router.post') ||
             content.includes('router.put') ||
             content.includes('router.delete')) {
-          
-          // Excepciones: rutas públicas
-          const isPublicRoute = file.includes('auth.ts') || 
-                                file.includes('health.ts');
-          
-          if (!isPublicRoute && !content.includes('authMiddleware')) {
+
+          // Excepciones: rutas públicas y training (auth separada)
+          const isPublicRoute = file.includes('auth.ts') ||
+                                file.includes('health.ts') ||
+                                file.includes('training.ts');
+
+          if (!isPublicRoute && !content.includes('authenticate') && !content.includes('trainingAuth')) {
             violations.push(file);
           }
         }

@@ -615,26 +615,23 @@ export class AuthService {
 
     async updateUser(userId: string, userData: Partial<UserData>): Promise<UserData> {
         try {
-            const allowedFields = ['firstName', 'lastName', 'preferences'];
-            const updates: string[] = [];
-            const values: (string | object)[] = [];
+            const allowedFields = ['firstName', 'lastName', 'preferences'] as const;
+            const data: Record<string, unknown> = {};
 
             for (const [key, value] of Object.entries(userData)) {
-                if (allowedFields.includes(key)) {
-                    updates.push(`${this.toSnakeCase(key)} = ?`);
-                    values.push(typeof value === 'object' ? JSON.stringify(value) : value);
+                if ((allowedFields as readonly string[]).includes(key)) {
+                    data[key] = value;
                 }
             }
 
-            if (updates.length === 0) {
+            if (Object.keys(data).length === 0) {
                 throw ApiError.badRequest('No valid fields to update');
             }
 
-            values.push(userId);
-
-            await prisma.$executeRaw`
-                UPDATE users SET ${updates.join(', ')} WHERE id = ${values[values.length - 1]}::uuid
-            `;
+            await prisma.user.update({
+                where: { id: userId },
+                data: { ...data, updatedAt: new Date() }
+            });
 
             return await this.getCurrentUser(userId);
         } catch (error) {

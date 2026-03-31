@@ -53,23 +53,34 @@ const worker = new Worker(
             attempt: job.attemptsMade + 1
         });
 
-        switch (data.type) {
-            case 'index-source': {
-                const result = await indexSourceTable(data.organizationId, data.sourceTable);
-                return { success: true, ...result };
-            }
-
-            case 'index-record': {
-                await indexSingleRecord(data.organizationId, data.sourceTable, data.sourceId);
-                return { success: true };
-            }
-
-            case 'reindex-org': {
-                for (const sourceTable of ALL_SOURCE_TABLES) {
-                    await enqueueIndexSource(data.organizationId, sourceTable);
+        try {
+            switch (data.type) {
+                case 'index-source': {
+                    const result = await indexSourceTable(data.organizationId, data.sourceTable);
+                    return { success: true, ...result };
                 }
-                return { success: true, tablesEnqueued: ALL_SOURCE_TABLES.length };
+
+                case 'index-record': {
+                    await indexSingleRecord(data.organizationId, data.sourceTable, data.sourceId);
+                    return { success: true };
+                }
+
+                case 'reindex-org': {
+                    for (const sourceTable of ALL_SOURCE_TABLES) {
+                        await enqueueIndexSource(data.organizationId, sourceTable);
+                    }
+                    return { success: true, tablesEnqueued: ALL_SOURCE_TABLES.length };
+                }
             }
+        } catch (error) {
+            logger.error('[FleetMindWorker] Job processing failed', {
+                jobId: job.id,
+                jobType: data.type,
+                organizationId: data.organizationId,
+                error: error instanceof Error ? error.message : String(error),
+                stack: error instanceof Error ? error.stack : undefined
+            });
+            throw error;
         }
     },
     {

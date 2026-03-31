@@ -18,6 +18,22 @@ import { enqueueReindexOrg } from '../services/fleetmind/FleetMindQueueService';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
+// Overlap protection: track running jobs to prevent concurrent execution
+const runningJobs = new Set<string>();
+
+async function withMutex(jobName: string, fn: () => Promise<void>): Promise<void> {
+    if (runningJobs.has(jobName)) {
+        logger.warn(`Skipping ${jobName} — previous execution still running`);
+        return;
+    }
+    runningJobs.add(jobName);
+    try {
+        await fn();
+    } finally {
+        runningJobs.delete(jobName);
+    }
+}
+
 /**
  * Inicializar todos los cron jobs del sistema
  */
@@ -63,6 +79,7 @@ export function initializeCronJobs(): void {
     cron.schedule(
         '0 */6 * * *',  // Cada 6 horas (00:00, 06:00, 12:00, 18:00)
         async () => {
+            await withMutex('ingestion-scan', async () => {
             logger.info('⏰ Ejecutando escaneo periódico de ingesta automática');
             try {
                 // 1. Escanear y crear jobs PENDING para archivos nuevos
@@ -89,6 +106,7 @@ export function initializeCronJobs(): void {
             } catch (error) {
                 logger.error('❌ Error en escaneo periódico de ingesta', error);
             }
+            });
         },
         {
             timezone: 'Europe/Madrid'
@@ -158,28 +176,34 @@ export function initializeCronJobs(): void {
     cron.schedule(
         '0 * * * *',  // Minuto 0, cada hora
         async () => {
-            logger.info('📊 Ejecutando agregación horaria de métricas');
-            try {
-                await metricAggregationService.aggregateHourly();
-                logger.info('✅ Agregación horaria completada');
-            } catch (error) {
-                logger.error('❌ Error en agregación horaria', error);
-            }
-        }
+            await withMutex('metric-hourly', async () => {
+                logger.info('📊 Ejecutando agregación horaria de métricas');
+                try {
+                    await metricAggregationService.aggregateHourly();
+                    logger.info('✅ Agregación horaria completada');
+                } catch (error) {
+                    logger.error('❌ Error en agregación horaria', error);
+                }
+            });
+        },
+        { timezone: 'Europe/Madrid' }
     );
 
     // Agregar métricas por día (cada día a las 01:00)
     cron.schedule(
         '0 1 * * *',  // Minuto 0, Hora 1, Todos los días
         async () => {
-            logger.info('📊 Ejecutando agregación diaria de métricas');
-            try {
-                await metricAggregationService.aggregateDaily();
-                logger.info('✅ Agregación diaria completada');
-            } catch (error) {
-                logger.error('❌ Error en agregación diaria', error);
-            }
-        }
+            await withMutex('metric-daily', async () => {
+                logger.info('📊 Ejecutando agregación diaria de métricas');
+                try {
+                    await metricAggregationService.aggregateDaily();
+                    logger.info('✅ Agregación diaria completada');
+                } catch (error) {
+                    logger.error('❌ Error en agregación diaria', error);
+                }
+            });
+        },
+        { timezone: 'Europe/Madrid' }
     );
 
     // Limpiar métricas antiguas (cada domingo a las 02:00)

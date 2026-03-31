@@ -8,6 +8,7 @@ import { redisPubSub } from './services/RedisPubSubService';
 import { logger } from './utils/logger';
 import { AlertWebSocket } from './websocket/alertWebSocket';
 import { CommandCenterWebSocket } from './websocket/commandCenterWebSocket';
+import { PuppeteerMapService } from './services/puppeteerMapService';
 
 // ✅ Inicializar worker de reportes BullMQ; si Redis conecta antes, se aplica noeviction y se evita el aviso de BullMQ
 try {
@@ -112,6 +113,7 @@ async function gracefulShutdown(signal: string) {
     // 3. Close HTTP server (stops new requests)
     server.close(async () => {
         try {
+            await PuppeteerMapService.closeBrowser();
             await redisPubSub.shutdown();
             await redisService.disconnect();
             logger.info('Cierre graceful completado');
