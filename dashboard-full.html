@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DobackSoft Audit Dashboard</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>
+        :root { --bg: #0f172a; --card: #1e293b; --text: #e2e8f0; --accent: #3b82f6; }
+        body { font-family: system-ui, sans-serif; background: var(--bg); color: var(--text); padding: 2rem; margin: 0; }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { margin-bottom: 0.5rem; }
+        .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 1.5rem; margin-top: 2rem; }
+        .card { background: var(--card); padding: 1.5rem; border-radius: 12px; text-align: center; }
+        .score { font-size: 3rem; font-weight: bold; margin: 1rem 0; }
+        .good { color: #22c55e; }
+        .medium { color: #eab308; }
+        .bad { color: #ef4444; }
+        .badge { display: inline-block; padding: 0.5rem 1rem; border-radius: 8px; margin: 0.25rem; }
+        .badge.crit { background: rgba(239,68,68,0.2); color: #ef4444; }
+        .badge.high { background: rgba(234,179,8,0.2); color: #eab308; }
+        .badge.med { background: rgba(59,130,246,0.2); color: #3b82f6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎯 DobackSoft Audit Dashboard</h1>
+        <p>Generated: martes, 31 de marzo de 2026, 06:55:02 CEST</p>
+        
+        <div class="grid">
+            <div class="card">
+                <h3>Overall Score</h3>
+                <div class="score bad">0/10</div>
+            </div>
+            <div class="card">
+                <h3>Code Quality</h3>
+                <div class="score bad">6/10/10</div>
+            </div>
+            <div class="card">
+                <h3>Security</h3>
+                <div class="score bad">6/10/10</div>
+            </div>
+            <div class="card">
+                <h3>Maintainability</h3>
+                <div class="score bad">5/10/10</div>
+            </div>
+        </div>
+        
+        <div class="grid" style="margin-top: 2rem;">
+            <div class="card">
+                <h3>Findings</h3>
+                <div>
+                    <span class="badge crit">🔴 0
+0 Critical</span>
+                    <span class="badge high">🟠 0
+0 High</span>
+                    <span class="badge med">🟡 3 Medium</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>
