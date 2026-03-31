@@ -1,6 +1,7 @@
 
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 interface CreateVehicleBody {
@@ -96,7 +97,7 @@ export async function createVehicle(req: Request<never, never, CreateVehicleBody
                 licensePlate,
                 brand,
                 identifier,
-                type,
+                type: type as Prisma.VehicleType,
                 parkId,
                 organizationId: organizationId!,
             },

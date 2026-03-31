@@ -1,6 +1,7 @@
 
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 
 interface CreateParkBody {
     name: string;
@@ -46,7 +47,7 @@ export async function createPark(req: Request<never, never, CreateParkBody>, res
             data: {
                 name,
                 identifier,
-                geometry,
+                geometry: geometry as Prisma.JsonObject,
                 organizationId: req.orgId!,
             },
         });
