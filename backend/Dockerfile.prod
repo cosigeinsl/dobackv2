@@ -37,6 +37,7 @@ WORKDIR /app
 RUN node backend/node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma
 
 # 6) Install typescript and build TS
+WORKDIR /app/backend
 RUN npm install --no-save typescript ts-node && ./node_modules/.bin/tsc || true
 
 
