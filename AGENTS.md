@@ -12,7 +12,7 @@ Formato abierto [agents.md](https://agents.md/). README para agentes de código:
 
 | Regla | Estado | Notas |
 |-------|--------|--------|
-| Inicio único: `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar a mano | **OK** | Misma lógica; puertos 9998/5174. Detalle: [INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
+| Inicio único: `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar a mano | **OK** | Misma lógica; puertos 9998/5174 |
 | URLs/API desde `frontend/src/config/api.ts` (nunca hardcodear) | **OK** | API_BASE_URL, endpoints, timeouts centralizados |
 | Logging con `logger` (nunca `console.log` en código de producto) | **OK** | Código limpio (~3 archivos); scripts excluye |
 | TypeScript estricto (no `any` sin justificación) | **OK** | Código limpio (~1 archivo en src/) |
@@ -20,10 +20,9 @@ Formato abierto [agents.md](https://agents.md/). README para agentes de código:
 | Puertos fijos: backend 9998, frontend 5174 | **OK** | No cambiar |
 | Menú oficial V3 (módulos fijos; no añadir módulos fuera) | **OK** | Panel, Estabilidad, Telemetría, IA, Geofences, Operaciones, Reportes, Admin, Base Conocimiento, Mi Cuenta |
 | Roles ADMIN / MANAGER; filtro por organización | **OK** | MANAGER solo su org; ADMIN acceso total |
-| Auth: usar `authenticate` + `requireOrg` (no `requireAuth` legacy) | **OK** | Mayoría de rutas usan `authenticate`+`requireOrg`. Actualizado 2026-03-11: automaticUpload, sessionsUpload, geocoding, alertEscalation. Ver [PROYECTO-REVISION-100.md](docs/00-GENERAL/PROYECTO-REVISION-100.md). |
-| Handlers usan solo `req.orgId`; prohibido `req.query.organizationId` en handlers | **OK** | Endpoint mock executive-dashboard eliminado 2026-03-11. Resto usa `req.orgId`. |
+| Auth: usar `authenticate` + `requireOrg` (no `requireAuth` legacy) | **OK** | Rutas usan `authenticate`+`requireOrg` |
+| Handlers usan solo `req.orgId`; prohibido `req.query.organizationId` en handlers | **OK** | Todo usa `req.orgId` |
 | Flujo Subida → Procesamiento → Visualización → Comparación → Exportación PDF | **OK** | — |
-| Documentar solo al cierre de fase (no documentar hasta cierre) | **OK** | Convención de proyecto |
 
 Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
 
@@ -31,13 +30,11 @@ Si algo no consta en repo o en esta tabla: **DESCONOCIDO**.
 
 ## Documentación: fuentes de verdad
 
-| Necesidad | Archivo / carpeta |
-|-----------|-------------------|
+| Necesidad | Archivo |
+|-----------|---------|
 | Reglas de agentes, DoD, multi-tenant | Este **AGENTS.md** (raíz) |
-| **Stack frontend** (estado: Zustand + React Query + Context) | [docs/FRONTEND/ARCHITECTURE.md](docs/FRONTEND/ARCHITECTURE.md) |
-| Cómo levantar el sistema | [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
-| **Auditorías e informes de calidad (preferido para docs nuevos)** | `docs/CALIDAD/` |
-| Informes históricos / auditorías por dominio (p. ej. BBDD 2026-02) | `docs/04-auditorias/` |
+| Stack, inicio, módulos | [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md) |
+| README principal | [README.md](README.md) |
 
 ---
 
@@ -115,7 +112,7 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 - **ANALYZE tablas con stats antiguas:** `npm run maintenance:analyze-stale` (tras subida masiva o cuando la auditoría lo indique)
 - **Comandos individuales** (desde `backend`): `audit:bbdd-completa`, `audit:schema-consistency`, `audit:case-studies-org`
 - **Tras subida masiva:** `npm run validate:post-upload`
-- **Informe (BBDD, legado en 04-auditorias):** `docs/04-auditorias/AUDITORIA-BBDD-PRE-PRODUCCION-2026-02-10.md` — informes generales de calidad/código: `docs/CALIDAD/`
+- **Auditoría BBDD:** ver documentación en [docs/DOBACKSOFT-V3-DOCUMENTACION.md](docs/DOBACKSOFT-V3-DOCUMENTACION.md)
 
 ---
 
@@ -227,5 +224,6 @@ Antes de dar por cerrado un cambio/PR:
 - **Pipeline (ingesta, procesamiento, jobs):** leer `docs/agents/pipelineagents.md` y `docs/agents/dbagents.md`.
 - **API Express, rutas, DTOs, errores:** leer `docs/agents/apiagents.md` y `backend/AGENTS.md`.
 - **Base de datos, Prisma, migraciones:** leer `docs/agents/dbagents.md` y `backend/AGENTS.md`.
+- **Análisis de datos crudos (GPS, Estabilidad, Rotativo, CAN):** usar skill `vehicle-raw-data-analysis` en `.agents/skills/`.
 
 **Prioridad:** el archivo AGENTS.md **más cercano** al archivo que se está editando gana sobre los demás; las instrucciones del usuario en el chat prevalecen sobre todo.
