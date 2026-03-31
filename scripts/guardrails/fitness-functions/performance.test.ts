@@ -47,7 +47,7 @@ describe('⚡ Performance & Size Guardrails', () => {
           `\n  ⚠️ ${v.file} (${v.lines} lines)`
         ).join('\n');
         
-        fail(`🟡 MEDIUM: ${violations.length} components exceed ${MAX_COMPONENT_LINES} lines:\n${report}\n\nRecommendation: Split into smaller components`);
+        throw new Error(`🟡 MEDIUM: ${violations.length} components exceed ${MAX_COMPONENT_LINES} lines:\n${report}\n\nRecommendation: Split into smaller components`);
       }
     });
     

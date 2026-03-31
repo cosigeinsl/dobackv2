@@ -67,7 +67,7 @@ describe('🔒 Security & Isolation Guardrails', () => {
           `\n  ❌ ${v.file}:${v.line}\n     ${v.query}`
         ).join('\n');
         
-        fail(`🔴 CRITICAL: Found ${violations.length} queries without organizationId filter:\n${report}\n\nFix: Add organizationId to where clause or add // GUARDRAILS:SAFE comment`);
+        throw new Error(`🔴 CRITICAL: Found ${violations.length} queries without organizationId filter:\n${report}\n\nFix: Add organizationId to where clause or add // GUARDRAILS:SAFE comment`);
       }
     });
     
@@ -95,7 +95,7 @@ describe('🔒 Security & Isolation Guardrails', () => {
       }
       
       if (violations.length > 0) {
-        fail(`🔴 CRITICAL: Routes without auth middleware:\n  ${violations.join('\n  ')}`);
+        throw new Error(`🔴 CRITICAL: Routes without auth middleware:\n  ${violations.join('\n  ')}`);
       }
     });
   });
@@ -134,7 +134,7 @@ describe('🔒 Security & Isolation Guardrails', () => {
       }
       
       if (violations.length > 0) {
-        fail(`🔴 CRITICAL: Potential hardcoded secrets detected:\n  ${violations.map(v => `${v.file}:${v.line}`).join('\n  ')}\n\nUse environment variables instead.`);
+        throw new Error(`🔴 CRITICAL: Potential hardcoded secrets detected:\n  ${violations.map(v => `${v.file}:${v.line}`).join('\n  ')}\n\nUse environment variables instead.`);
       }
     });
   });
@@ -177,7 +177,7 @@ describe('🔒 Security & Isolation Guardrails', () => {
       }
       
       if (violations.length > 0) {
-        fail(`🟠 HIGH: JWT cookies without httpOnly flag:\n  ${violations.join('\n  ')}`);
+        throw new Error(`🟠 HIGH: JWT cookies without httpOnly flag:\n  ${violations.join('\n  ')}`);
       }
     });
   });
@@ -198,7 +198,7 @@ describe('🔒 Security & Isolation Guardrails', () => {
         const hasEnvCheck = content.includes('process.env.NODE_ENV');
         
         if (hasWildcard && !hasEnvCheck) {
-          fail(`🟡 MEDIUM: CORS allows wildcard origin without env check in ${corsFile}`);
+          throw new Error(`🟡 MEDIUM: CORS allows wildcard origin without env check in ${corsFile}`);
         }
       }
     });

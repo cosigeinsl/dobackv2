@@ -53,7 +53,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
         
         const more = violations.length > 10 ? `\n  ... and ${violations.length - 10} more` : '';
         
-        fail(`🔴 CRITICAL: Found ${violations.length} console.* calls in backend:\n${report}${more}\n\nFix: Use logger from utils/logger.ts instead`);
+        throw new Error(`🔴 CRITICAL: Found ${violations.length} console.* calls in backend:\n${report}${more}\n\nFix: Use logger from utils/logger.ts instead`);
       }
     });
     
@@ -87,7 +87,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
           `\n  ❌ ${v.file}:${v.line}`
         ).join('\n');
         
-        fail(`🔴 CRITICAL: Found ${violations.length} console.* in frontend:\n${report}\n\nFix: Use logger from utils/logger.ts`);
+        throw new Error(`🔴 CRITICAL: Found ${violations.length} console.* in frontend:\n${report}\n\nFix: Use logger from utils/logger.ts`);
       }
     });
   });
@@ -133,7 +133,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
           `\n  ❌ ${v.file}:${v.line}\n     URL: ${v.url}`
         ).join('\n');
         
-        fail(`🟠 HIGH: Found ${violations.length} hardcoded URLs:\n${report}\n\nFix: Use API_CONFIG from config/api.ts`);
+        throw new Error(`🟠 HIGH: Found ${violations.length} hardcoded URLs:\n${report}\n\nFix: Use API_CONFIG from config/api.ts`);
       }
     });
     
@@ -141,14 +141,14 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
       const apiConfigFile = 'frontend/src/config/api.ts';
       
       if (!fs.existsSync(apiConfigFile)) {
-        fail(`🔴 CRITICAL: Missing ${apiConfigFile}`);
+        throw new Error(`🔴 CRITICAL: Missing ${apiConfigFile}`);
       }
       
       const content = fs.readFileSync(apiConfigFile, 'utf-8');
       
       // Debe usar process.env para la URL base
       if (!content.includes('process.env.REACT_APP_API_BASE_URL')) {
-        fail(`🟠 HIGH: ${apiConfigFile} must use process.env.REACT_APP_API_BASE_URL`);
+        throw new Error(`🟠 HIGH: ${apiConfigFile} must use process.env.REACT_APP_API_BASE_URL`);
       }
     });
   });
@@ -174,7 +174,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
       }
       
       if (violations.length > 0) {
-        fail(`🟠 HIGH: Backend port violations:\n  ${violations.join('\n  ')}`);
+        throw new Error(`🟠 HIGH: Backend port violations:\n  ${violations.join('\n  ')}`);
       }
     });
     
@@ -186,7 +186,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
         
         // Verificar que el puerto sea 5174
         if (content.includes('port:') && !content.includes('port: 5174')) {
-          fail(`🟠 HIGH: Frontend must use port 5174 in ${viteConfig}`);
+          throw new Error(`🟠 HIGH: Frontend must use port 5174 in ${viteConfig}`);
         }
       }
     });
@@ -235,7 +235,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
       }
       
       if (violations.length > 0) {
-        fail(`🟡 MEDIUM: Unofficial modules detected:\n  ${violations.join('\n  ')}\n\nOfficial modules: ${OFFICIAL_MODULES.join(', ')}`);
+        throw new Error(`🟡 MEDIUM: Unofficial modules detected:\n  ${violations.join('\n  ')}\n\nOfficial modules: ${OFFICIAL_MODULES.join(', ')}`);
       }
     });
   });
@@ -250,7 +250,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
       const violations = mdFiles.filter(f => f !== 'README.md');
       
       if (violations.length > 0) {
-        fail(`🟡 MEDIUM: Markdown files in root (move to docs/):\n  ${violations.join('\n  ')}`);
+        throw new Error(`🟡 MEDIUM: Markdown files in root (move to docs/):\n  ${violations.join('\n  ')}`);
       }
     });
     
@@ -262,7 +262,7 @@ describe('🏗️ Architecture & Modularity Guardrails', () => {
       );
       
       if (scriptViolations.length > 0) {
-        fail(`🟡 MEDIUM: Scripts in root (move to scripts/):\n  ${scriptViolations.join('\n  ')}`);
+        throw new Error(`🟡 MEDIUM: Scripts in root (move to scripts/):\n  ${scriptViolations.join('\n  ')}`);
       }
     });
   });
