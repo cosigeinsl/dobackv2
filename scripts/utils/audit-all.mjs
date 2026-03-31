@@ -19,7 +19,7 @@ function cleanEnv() {
 function npmAudit(subdir) {
   const cwd = path.join(root, subdir);
   const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-  const r = spawnSync(npmCmd, ['audit', '--audit-level=moderate'], {
+  const r = spawnSync(npmCmd, ['audit', '--audit-level=high'], {
     cwd,
     env: cleanEnv(),
     stdio: 'inherit',
