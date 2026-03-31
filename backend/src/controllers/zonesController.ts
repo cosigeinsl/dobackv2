@@ -1,6 +1,7 @@
 
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
+import { Prisma } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 interface CreateZoneBody {
@@ -77,7 +78,7 @@ export async function createZone(req: Request<never, never, CreateZoneBody>, res
             data: {
                 name,
                 type,
-                geometry,
+                geometry: geometry as Prisma.JsonObject,
                 parkId,
                 organizationId: req.orgId!,
             },

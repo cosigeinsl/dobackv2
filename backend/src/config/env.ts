@@ -306,7 +306,8 @@ const appConfig = {
     name: env.APP_NAME,
     version: env.APP_VERSION,
     url: env.APP_URL,
-    env: env.NODE_ENV
+    env: env.NODE_ENV,
+    debugApi: env.ENABLE_DEBUG_API
 };
 
 // Configuración de la base de datos
