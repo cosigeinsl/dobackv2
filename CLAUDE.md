@@ -71,6 +71,7 @@ Plataforma multi-tenant de análisis de estabilidad y telemetría vehicular (CAN
 - `.agents/skills/supabase-postgres-best-practices/SKILL.md` — queries y schema Prisma/PostgreSQL
 - `.agents/skills/vercel-react-best-practices/SKILL.md` — patrones React en frontend
 - `.agents/skills/systematic-debugging/SKILL.md` — debugging de bugs complejos
+- `.claude/skills/audit-dobacksoft/SKILL.md` — auditoría forense del proyecto (16 agentes, quick audit)
 - `.cursor/rules/gentleman-dobacksoft.mdc` — tono Gentleman + jerarquía DobackSoft (**siempre** en Cursor)
 - `.cursor/skills/gentleman-dobacksoft/SKILL.md` — detalle Gentleman.Dots / instalación
 
