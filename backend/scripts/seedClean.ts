@@ -20,7 +20,7 @@ async function main() {
         }
     });
 
-    const passwordHash = await hash('admin123', 10);
+    const passwordHash = await hash(process.env.SEED_PASSWORD ?? 'admin123', 10);
 
     const adminUser = await prisma.user.create({
         data: {

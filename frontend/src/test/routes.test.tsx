@@ -1,39 +1,38 @@
-import { beforeEach, describe, expect, it } from '@jest/globals';
 import { UserRole } from '../types/auth';
 
 // Mock de AuthContext
 const mockAuthContext = {
-    user: null,
+    user: null as Record<string, unknown> | null,
     isAuthenticated: false,
-    login: jest.fn(),
-    logout: jest.fn(),
-    isAdmin: jest.fn(),
-    hasRole: jest.fn(),
+    login: vi.fn(),
+    logout: vi.fn(),
+    isAdmin: vi.fn(),
+    hasRole: vi.fn(),
 };
 
-jest.mock('../contexts/AuthContext', () => ({
+vi.mock('../contexts/AuthContext', () => ({
     useAuth: () => mockAuthContext,
 }));
 
 // Mock de usePermissions
 const mockPermissions = {
-    hasPermission: jest.fn(),
-    hasAnyPermission: jest.fn(),
-    hasAllPermissions: jest.fn(),
-    hasRole: jest.fn(),
-    isAdmin: jest.fn(),
-    isManager: jest.fn(),
-    canAccessAllOrganizations: jest.fn(),
-    canManageOwnOrganization: jest.fn(),
+    hasPermission: vi.fn(),
+    hasAnyPermission: vi.fn(),
+    hasAllPermissions: vi.fn(),
+    hasRole: vi.fn(),
+    isAdmin: vi.fn(),
+    isManager: vi.fn(),
+    canAccessAllOrganizations: vi.fn(),
+    canManageOwnOrganization: vi.fn(),
 };
 
-jest.mock('../hooks/usePermissions', () => ({
+vi.mock('../hooks/usePermissions', () => ({
     usePermissions: () => mockPermissions,
 }));
 
 describe('Routes Tests', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
     describe('Public Routes', () => {

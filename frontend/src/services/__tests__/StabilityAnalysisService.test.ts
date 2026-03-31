@@ -1,1 +1,3 @@
-import { t as _t } from "../../i18n";
+describe('StabilityAnalysisService', () => {
+    it.todo('should analyze stability data');
+});

@@ -113,7 +113,7 @@ describe('KPICard', () => {
     });
 
     test('debe ser clickeable cuando se proporciona onClick', () => {
-        const handleClick = jest.fn();
+        const handleClick = vi.fn();
         const { container } = render(
             <KPICard
                 title="Test"

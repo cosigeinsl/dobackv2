@@ -15,7 +15,7 @@ import { logger } from '../utils/logger';
 const prisma = new PrismaClient();
 
 const ADMIN_DEMO_EMAIL = 'admin@demo.com';
-const ADMIN_DEMO_PASSWORD = 'admin123';
+const ADMIN_DEMO_PASSWORD = process.env.DEV_ADMIN_PASSWORD ?? 'admin123';
 const BCRYPT_ROUNDS = 10; // mismo que backend config.security.bcryptRounds
 const DEMO_ORG_NAME = 'Demo';
 

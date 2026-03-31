@@ -16,7 +16,7 @@ Write-Host "Vehículo: $Vehicle" -ForegroundColor Yellow
 Write-Host "Fecha: $Date`n" -ForegroundColor Yellow
 
 # Configuración de BD
-$env:PGPASSWORD = "cosigein"
+if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
 $dbName = "dobacksoft"
 $dbUser = "postgres"
 
@@ -149,7 +149,7 @@ Write-Host "Vehículo: $Vehicle" -ForegroundColor Yellow
 Write-Host "Fecha: $Date`n" -ForegroundColor Yellow
 
 # Configuración de BD
-$env:PGPASSWORD = "cosigein"
+if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
 $dbName = "dobacksoft"
 $dbUser = "postgres"
 
@@ -282,7 +282,7 @@ Write-Host "Vehículo: $Vehicle" -ForegroundColor Yellow
 Write-Host "Fecha: $Date`n" -ForegroundColor Yellow
 
 # Configuración de BD
-$env:PGPASSWORD = "cosigein"
+if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
 $dbName = "dobacksoft"
 $dbUser = "postgres"
 

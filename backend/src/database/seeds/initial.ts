@@ -21,7 +21,7 @@ export async function seedInitialData(prisma: PrismaClient) {
             data: {
                 email: 'admin@cosigein.com',
                 name: 'Administrador',
-                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
+                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu',
                 role: 'ADMIN',
                 Organization: { connect: { id: defaultOrg.id } },
                 updatedAt: new Date()
@@ -108,7 +108,7 @@ export async function seedInitialData(prisma: PrismaClient) {
             data: {
                 email: 'admin@demo.com',
                 name: 'Admin Demo',
-                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
+                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu',
                 role: 'ADMIN',
                 Organization: { connect: { id: demoOrg.id } },
                 updatedAt: new Date()
@@ -121,7 +121,7 @@ export async function seedInitialData(prisma: PrismaClient) {
             data: {
                 email: 'manager@demo.com',
                 name: 'Manager Demo',
-                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
+                password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu',
                 role: 'MANAGER',
                 Organization: { connect: { id: demoOrg.id } },
                 updatedAt: new Date()

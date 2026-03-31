@@ -113,7 +113,7 @@ const envSchema = z.object({
     CACHE_TTL: z.string().transform(Number).default('3600'),
 
     // Session
-    SESSION_SECRET: z.string().default('your-secret-key'),
+    SESSION_SECRET: z.string().default('dev-only-session-secret-change-in-production'),
     SESSION_TTL: z.string().transform(Number).default('86400'),
 
     // API Documentation
@@ -272,7 +272,7 @@ if (
     process.exit(1);
 }
 
-const WEAK_JWT_SECRETS = new Set(['your-secret-key', 'secret', 'changeme', 'jwt-secret', 'test']);
+const WEAK_JWT_SECRETS = new Set(['your-secret-key', 'secret', 'changeme', 'jwt-secret', 'test', 'dev-only-session-secret-change-in-production']);
 if (env.NODE_ENV === 'production' && WEAK_JWT_SECRETS.has(env.JWT_SECRET.trim().toLowerCase())) {
     logger.error(
         'Producción: JWT_SECRET no puede ser un valor por defecto débil. Definir un secreto aleatorio fuerte.'

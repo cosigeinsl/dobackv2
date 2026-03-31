@@ -33,7 +33,7 @@ async function main() {
     });
 
     const org = orgCMadrid;
-    const password = await bcrypt.hash('admin123', 10);
+    const password = await bcrypt.hash(process.env.SEED_PASSWORD ?? 'admin123', 10);
 
     // Usuarios de CMadrid
     await prisma.user.upsert({

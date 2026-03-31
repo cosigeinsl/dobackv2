@@ -46,7 +46,7 @@ Write-Host ""
 
 # 3. Ejecutar pg_dump
 Write-Info "Ejecutando pg_dump..."
-$env:PGPASSWORD = "cosigein"
+$env:PGPASSWORD = $env:PGPASSWORD ?? $(Read-Host "Password de PostgreSQL")
 
 try {
     $dumpArgs = @(

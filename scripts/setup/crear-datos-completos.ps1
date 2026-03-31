@@ -6,7 +6,7 @@ Write-Host "  📊 DATOS COMPLETOS DOBACKSOFT" -ForegroundColor Green
 Write-Host "=========================================" -ForegroundColor Green
 
 # Configuración de base de datos
-$env:PGPASSWORD = "cosigein"
+$env:PGPASSWORD = $env:PGPASSWORD ?? $(Read-Host "Password de PostgreSQL")
 
 Write-Host "`n🏢 CREANDO ORGANIZACIÓN..." -ForegroundColor Cyan
 

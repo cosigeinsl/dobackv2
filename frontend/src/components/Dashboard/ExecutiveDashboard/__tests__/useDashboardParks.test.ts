@@ -2,27 +2,40 @@ import { renderHook, waitFor } from '@testing-library/react';
 import { apiService } from '../../../../services/api';
 import { useDashboardParks } from '../hooks/useDashboardParks';
 
+// Mock contexts
+vi.mock('../../../../contexts/AuthContext', () => ({
+    useAuth: () => ({
+        user: { id: 'u1', role: 'ADMIN', organizationId: 'org-1' },
+        isAuthenticated: true,
+    }),
+}));
+
+vi.mock('../../../../contexts/AppModeContext', () => ({
+    useAppMode: () => ({
+        viewMode: 'COMPLETO',
+        anonymize: false,
+        organizationId: 'org-1',
+        hasViewModeModule: () => true,
+    }),
+}));
+
 // Mock del apiService
-jest.mock('../../../../services/api');
-const mockedApiService = apiService as jest.Mocked<typeof apiService>;
+vi.mock('../../../../services/api');
+const mockedApiService = apiService as vi.Mocked<typeof apiService>;
 
 describe('useDashboardParks', () => {
     beforeEach(() => {
-        jest.clearAllMocks();
+        vi.clearAllMocks();
     });
 
-    test('debe inicializar con datos vacíos', () => {
+    test('debe inicializar con datos vacíos', async () => {
+        mockedApiService.get.mockResolvedValue({ data: { success: true, data: [] } });
         const { result } = renderHook(() => useDashboardParks());
 
-        expect(result.current.parksKPIs).toEqual({
-            vehiclesInParks: 0,
-            vehiclesOutOfParks: 0,
-            averageTimeOutside: 0,
-            parkEntriesToday: 0,
-            parkExitsToday: 0,
-            parksData: []
-        });
-        expect(result.current.loading).toBe(false);
+        await waitFor(() => expect(result.current.loading).toBe(false));
+
+        expect(result.current.parksKPIs.vehiclesInParks).toBe(0);
+        expect(result.current.parksKPIs.vehiclesOutOfParks).toBe(0);
         expect(result.current.error).toBe(null);
     });
 

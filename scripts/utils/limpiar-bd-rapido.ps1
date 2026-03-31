@@ -2,7 +2,7 @@
 
 Write-Host "[LIMPIANDO BD...]" -ForegroundColor Yellow
 
-$env:PGPASSWORD = "cosigein"
+if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
 
 # Limpiar en orden correcto
 $null = & psql -U postgres -d dobacksoft -c 'DELETE FROM "StabilityEvent";' 2>&1

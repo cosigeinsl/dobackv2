@@ -44,14 +44,14 @@ try {
     Write-Host "🗑️  Ejecutando limpieza..." -ForegroundColor Yellow
     
     # Configuración de la base de datos
-    $env:PGPASSWORD = "cosigein"
+    if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
     $resultado = psql -U postgres -d dobacksoft -f $tempFile 2>&1
     
     Write-Host "`n✅ Limpieza ejecutada" -ForegroundColor Green
     Write-Host "$resultado" -ForegroundColor Gray
     
     Write-Host "`n📊 Verificación final:" -ForegroundColor Yellow
-    $env:PGPASSWORD = "cosigein"
+    if (-not $env:PGPASSWORD) { $env:PGPASSWORD = Read-Host "Password de PostgreSQL" }
     $verificacion = psql -U postgres -d dobacksoft -c "SELECT COUNT(*) as sesiones FROM \"Session\";" -t 2>&1
     
     if ($verificacion -match "0") {

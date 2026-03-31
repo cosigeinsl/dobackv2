@@ -204,7 +204,7 @@ export class OpenAIResponsesService {
             try {
                 const openai = await import('openai');
                 this.client = new (openai as { default: new (opts: { apiKey: string }) => OpenAIClient }).default({
-                    apiKey: process.env.OPENAI_API_KEY || 'sk-simulated-key'
+                    apiKey: process.env.OPENAI_API_KEY ?? ''
                 });
                 return this.client;
             } catch (err) {

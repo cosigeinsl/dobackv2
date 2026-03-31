@@ -328,7 +328,7 @@ class AutoImporter {
                 create: {
                     email: `user${header.sessionNumber}@example.com`,
                     name: `User ${header.sessionNumber}`,
-                    password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu', // 'admin123'
+                    password: '$2b$10$K7L1OJ45/4Y2nIvhRVpCe.FSmhDdWoXehVzJptJ/op0lSsvqNu9Uu',
                     role: 'USER',
                     organizationId: organization.id
                 }

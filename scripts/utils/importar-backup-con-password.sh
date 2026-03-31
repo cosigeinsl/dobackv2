@@ -27,7 +27,7 @@ echo ""
 
 # 2. Configurar DATABASE_URL con contraseña
 echo "2. Configurando DATABASE_URL..."
-DB_PASSWORD="cosigein"
+DB_PASSWORD="${PGPASSWORD:-$(read -sp 'Password de PostgreSQL: ' pw && echo "$pw")}"
 DB_NAME="dobacksoft"
 DB_USER="postgres"
 DB_HOST="localhost"

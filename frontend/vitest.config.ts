@@ -9,6 +9,13 @@ export default defineConfig({
         setupFiles: ['./src/test/setup.ts'],
         globals: true,
         css: true,
+        exclude: [
+            'node_modules/**',
+            'tests/**',
+            'playwright/**',
+            '**/*.spec.ts',
+            '**/*.spec.tsx',
+        ],
         coverage: {
             provider: 'v8',
             reporter: ['text', 'lcov', 'html'],

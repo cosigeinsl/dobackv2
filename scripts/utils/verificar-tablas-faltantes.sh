@@ -16,7 +16,7 @@ if [ -f "/root/dobacksoft/.env" ]; then
 else
     DB_NAME="dobacksoft"
     DB_USER="postgres"
-    DB_PASSWORD="cosigein"
+    DB_PASSWORD="${PGPASSWORD:?Error: set PGPASSWORD or DATABASE_URL}"
     DB_HOST="localhost"
     DB_PORT="5432"
 fi

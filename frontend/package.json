@@ -15,6 +15,8 @@
     "test:install": "npx playwright install chromium",
     "test:auth": "node test-auth.cjs",
     "test": "tsx src/test.ts",
+    "test:unit": "vitest run",
+    "test:unit:watch": "vitest",
     "i18n-codemod": "tsx scripts/i18n-codemod.ts",
     "i18n-auto-translate": "tsx scripts/i18n-auto-translate.ts",
     "i18n:extract": "i18next 'src/**/*.{ts,tsx}' -o locales/{{lng}}/translation.json"

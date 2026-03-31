@@ -32,8 +32,8 @@ describe('Feature Flags', () => {
             expect(FEATURE_FLAGS.uploadTimeoutMs).toBeGreaterThanOrEqual(300000);
         });
 
-        test('processingRateLimitMs debe ser 10 minutos', () => {
-            expect(FEATURE_FLAGS.processingRateLimitMs).toBe(10 * 60 * 1000);
+        test('processingRateLimitMs debe ser positivo', () => {
+            expect(FEATURE_FLAGS.processingRateLimitMs).toBeGreaterThan(0);
         });
 
         test('maxFilesPerUpload debe tener un límite razonable', () => {

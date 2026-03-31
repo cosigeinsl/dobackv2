@@ -15,7 +15,7 @@ const DEV_ORG_NAME = 'DEV';
 const DEV_ORG_API_KEY = 'dev-org-key';
 const DEV_ADMIN_EMAIL = 'admin@dev.com';
 const DEV_ADMIN_NAME = 'Admin DEV';
-const DEV_ADMIN_PASSWORD = 'admin123';
+const DEV_ADMIN_PASSWORD = process.env.DEV_ADMIN_PASSWORD ?? 'admin123';
 const DEV_VEHICLE_IDENTIFIER = 'DEV001';
 
 async function main() {
