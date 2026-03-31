@@ -107,13 +107,13 @@ agent4_quality() {
     echo "## Calidad de Código" >> "$OUTPUT_FILE"
     echo "" >> "$OUTPUT_FILE"
     
-    # Contar TODO/FIXME (solo en backend/src para velocidad)
+    # Contar TODO/FIXME (solo en backend/src, con timeout)
     SRC_PATH="$PROJECT_PATH/backend/src"
     if [ -d "$SRC_PATH" ]; then
-        TODO_COUNT=$(grep -r "TODO" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l)
-        FIXME_COUNT=$(grep -r "FIXME" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l)
-        ANY_COUNT=$(grep -r ": any" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l)
-        CONSOLE_COUNT=$(grep -r "console\." "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l)
+        TODO_COUNT=$(timeout 5 grep -r "TODO" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l || echo "0")
+        FIXME_COUNT=$(timeout 5 grep -r "FIXME" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l || echo "0")
+        ANY_COUNT=$(timeout 5 grep -r ": any" "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l || echo "0")
+        CONSOLE_COUNT=$(timeout 5 grep -r "console\." "$SRC_PATH" --include="*.ts" 2>/dev/null | wc -l || echo "0")
     else
         TODO_COUNT=0
         FIXME_COUNT=0
