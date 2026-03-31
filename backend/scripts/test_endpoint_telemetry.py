@@ -9,7 +9,7 @@ def test_telemetry_endpoint():
         'host': 'localhost',
         'database': 'dobacksoft',
         'user': 'postgres',
-        'password': 'cosigein',
+        'password': os.getenv('DB_PASSWORD', ''),
         'port': 5432
     }
     

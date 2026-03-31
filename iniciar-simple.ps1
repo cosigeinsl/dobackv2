@@ -11,7 +11,7 @@ Write-Host "OK`n" -ForegroundColor Green
 
 # 2. Iniciar Backend
 Write-Host "[2/4] Iniciando Backend..." -ForegroundColor Yellow
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'C:\Users\Cosigein SL\Desktop\DobackSoft\backend'; `$env:PORT='9998'; `$env:DATABASE_URL='postgresql://postgres:cosigein@localhost:5432/dobacksoft'; npx ts-node-dev --respawn --transpile-only src/index.ts"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd 'C:\Users\Cosigein SL\Desktop\DobackSoft\backend'; `$env:PORT='9998'; `$env:DATABASE_URL='postgresql://postgres:@localhost:5432/dobacksoft'; npx ts-node-dev --respawn --transpile-only src/index.ts"
 Write-Host "Ventana de backend abierta`n" -ForegroundColor Green
 
 # 3. Esperar e iniciar Frontend

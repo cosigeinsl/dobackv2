@@ -4,7 +4,7 @@ database:
   port: 5432
   database: DobackSoft
   user: postgres
-  password: cosigein
+  password: ${DB_PASSWORD}
 
 # Logging Configuration
 logging:
@@ -26,4 +26,4 @@ automation:
 
 app:
   debug: true
-  secret_key: DobackSoft_secret_key_2024 
+  secret_key: ${APP_SECRET_KEY}

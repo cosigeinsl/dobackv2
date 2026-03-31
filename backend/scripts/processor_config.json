@@ -3,5 +3,5 @@
   "port": 5432,
   "database": "dobacksoft",
   "user": "postgres",
-  "password": "cosigein"
+  "password": ""
 }

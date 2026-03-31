@@ -96,7 +96,7 @@ if (-not (Test-Path $testEnvFile)) {
     Write-Host "   [WARNING] .env.test no encontrado, creando..." -ForegroundColor Yellow
     $testEnvContent = @"
 NODE_ENV=test
-DATABASE_URL="postgresql://postgres:cosigein@localhost:5432/dobacksoft_test"
+DATABASE_URL="postgresql://postgres:@localhost:5432/dobacksoft_test"
 JWT_SECRET="test-jwt-secret-key-for-testing-only"
 JWT_REFRESH_SECRET="test-refresh-secret-key-for-testing-only"
 REDIS_URL="redis://localhost:6379/1"

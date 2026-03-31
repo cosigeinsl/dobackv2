@@ -532,12 +532,28 @@ const regenerateHandler: RequestHandler = async (
             return;
         }
 
-        logger.info('Iniciando regeneración completa de eventos (uploadOps)');
+        const organizationId = req.orgId;
+        if (!organizationId) {
+            sendUploadLegacyError(
+                res,
+                400,
+                UPLOAD_LEGACY_ERROR_CODES.INVALID_BODY,
+                'organizationId requerido'
+            );
+            return;
+        }
 
-        const deleteResult = await prisma.$executeRaw`DELETE FROM stability_events`;
-        logger.info(`Eventos eliminados: ${deleteResult}`);
+        logger.info('Iniciando regeneración de eventos para organización (uploadOps)', { organizationId });
+
+        const deleteResult = await prisma.$executeRaw`
+            DELETE FROM stability_events
+            WHERE session_id IN (
+                SELECT id FROM "Session" WHERE "organizationId" = ${organizationId}
+            )`;
+        logger.info(`Eventos eliminados: ${deleteResult}`, { organizationId });
 
         const sessions = await prisma.session.findMany({
+            where: { organizationId },
             select: { id: true },
             orderBy: { startTime: 'desc' },
         });

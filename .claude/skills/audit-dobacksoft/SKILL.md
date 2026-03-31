@@ -27,7 +27,122 @@ Esta skill genera una auditoría que demuestra:
 
 ---
 
-## 🚀 Modos de Ejecución
+## Flujo de Empleado (Self-Service)
+
+Cualquier empleado de Cosigein SL con acceso al repo puede ejecutar esta auditoría.
+El flujo es OBLIGATORIO y se ejecuta en este orden:
+
+### Paso 1: Presentación del Empleado
+
+Al iniciar la auditoría, el agente DEBE hacer estas preguntas antes de continuar:
+
+1. **Nombre completo** — para la rama y la presentación
+2. **Rol en Cosigein SL** — developer, QA, devops, PM, etc.
+3. **Experiencia** — años de experiencia, tecnologías que domina
+4. **Objetivo de la auditoría** — qué espera encontrar o aprender
+5. **Modo de auditoría** — Quick, Full, Security, o Control Total Extremo
+
+**STOP: No continuar hasta tener respuestas a las 5 preguntas.**
+
+### Paso 2: Crear Rama de Trabajo
+
+```bash
+git checkout -b audit/<nombre-empleado>-<YYYY-MM-DD>
+# Ejemplo: audit/antonio-hermoso-2026-03-31
+```
+
+### Paso 3: Ejecutar Auditoría
+
+Según el modo elegido, ejecutar las fases correspondientes (ver Modos de Ejecución abajo).
+
+### Paso 4: Resolver Findings
+
+El empleado revisa los hallazgos y resuelve lo que pueda. Cada fix se commitea en la rama.
+El agente AYUDA al empleado a resolver, NO resuelve solo.
+
+### Paso 5: Generar Presentación Todo-en-Uno
+
+Al finalizar, generar `presentation/<nombre-empleado>-audit-<YYYY-MM-DD>.md` con:
+
+```markdown
+# Auditoría DobackSoft V3 — [Nombre Empleado]
+## Fecha: [YYYY-MM-DD]
+
+---
+
+## Sobre Mí
+- **Nombre**: [nombre]
+- **Rol**: [rol en Cosigein SL]
+- **Experiencia**: [resumen]
+- **Objetivo de esta auditoría**: [objetivo]
+
+---
+
+## Resumen Ejecutivo
+[1 párrafo con el estado general del sistema]
+
+### Métricas Clave
+| Métrica | Valor |
+|---------|-------|
+| Archivos totales | X |
+| Líneas de código | X |
+| % TypeScript | X% |
+| Modelos Prisma | X |
+| Controllers | X |
+| Services | X |
+| Tests | X |
+| Score Seguridad | X/10 |
+| Score Calidad | X/10 |
+
+---
+
+## Hallazgos Principales
+### CRITICAL
+[tabla con findings CRITICAL]
+
+### HIGH
+[tabla con findings HIGH]
+
+### MEDIUM / LOW
+[resumen agrupado]
+
+---
+
+## Qué Resolví
+[Lista de findings que el empleado resolvió, con:]
+- Finding ID y descripción
+- Archivo(s) modificado(s)
+- Commit hash
+- Explicación de la solución
+
+---
+
+## Qué Aprendí
+[Reflexión personal sobre lo descubierto — esto es CLAVE para la evaluación]
+
+---
+
+## Plan de Remediación Propuesto
+[Priorización de lo que queda pendiente, con estimaciones]
+
+---
+
+## Apéndice: Evidencias
+[Fragmentos de código, capturas, logs que respaldan los hallazgos]
+```
+
+### Paso 6: Commit y PR
+
+```bash
+git add presentation/<nombre>-audit-<fecha>.md
+git add docs/CALIDAD/<documento-maestro>.md
+git commit -m "audit: [nombre] — auditoría [modo] DobackSoft V3"
+# El empleado decide si abre PR o no
+```
+
+---
+
+## Modos de Ejecución
 
 ### Modo 1: Quick Audit (5 segundos)
 Para auditorías rápidas, revisiones de PR, due diligence.
@@ -59,6 +174,12 @@ Solo aspectos de seguridad.
 
 **Agentes**: 8 (Security) + 5 (Data)
 **Output**: 10-15 páginas
+
+### Modo 4: Control Total Extremo
+Auditoría COMPLETA con máximo rigor. Todos los agentes + Judgment Day doble ciego + cross-validations + fix agent.
+
+**Agentes**: Todos (0-15) con protocolo Judgment Day completo
+**Output**: 60+ páginas + presentación + plan de remediación por sprints
 
 ---
 

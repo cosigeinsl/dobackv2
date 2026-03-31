@@ -8,7 +8,7 @@
 import { PrismaClient } from '@prisma/client';
 import { Pool } from 'pg';
 
-const dbUrl = process.env.DATABASE_URL || process.env.TEST_DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft';
+const dbUrl = process.env.DATABASE_URL || process.env.TEST_DATABASE_URL || 'postgresql://postgres:@localhost:5432/dobacksoft';
 
 async function main() {
     console.log('Diagnóstico columna existe en TrainingUser\n');

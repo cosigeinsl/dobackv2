@@ -20,7 +20,7 @@ function Write-Warning { Write-Host $args -ForegroundColor Yellow }
 function Write-Error-Custom { Write-Host $args -ForegroundColor Red }
 
 # Configuracion
-$DB_URL = "postgresql://postgres:cosigein@localhost:5432/dobacksoft"
+$DB_URL = "postgresql://postgres:@localhost:5432/dobacksoft"
 $MIGRATIONS_DIR = "database/migrations"
 $BACKUP_SCRIPT = "scripts/setup/backup-database.ps1"
 

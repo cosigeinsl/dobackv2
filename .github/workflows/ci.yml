@@ -62,11 +62,9 @@ jobs:
       run: npx prisma generate --schema=../prisma/schema.prisma
       
     # Backend no define script `lint`; la verificación estática es tsc (build).
-    # NOTA: Build es advisory - hay errores TypeScript pre-existentes en servicios/scripts
     - name: 🏗️ Build Backend (tsc)
       working-directory: ./backend
-      run: npm run build || true
-      continue-on-error: true
+      run: npm run build
 
   # ✅ Job 2: Verificar Frontend
   frontend-check:
@@ -135,9 +133,8 @@ jobs:
       working-directory: ./frontend
       run: npm ci
         
-    - name: 🧪 Tests Backend (informativo; sin Postgres — muchos jest pueden fallar aquí)
+    - name: 🧪 Tests Backend
       id: tests_backend
-      continue-on-error: true
       working-directory: ./backend
       run: npm test
       
@@ -198,8 +195,8 @@ jobs:
       working-directory: ./backend
       run: |
         echo "NODE_ENV=test" >> $GITHUB_ENV
-        echo "DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
-        echo "TEST_DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
+        echo "DATABASE_URL=postgresql://postgres:@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
+        echo "TEST_DATABASE_URL=postgresql://postgres:@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
         echo "JWT_SECRET=test-secret-key" >> $GITHUB_ENV
       
     - name: 🗄️ Ejecutar migraciones de prueba
@@ -208,42 +205,42 @@ jobs:
         npx prisma migrate deploy --schema=../prisma/schema.prisma
         npx prisma generate --schema=../prisma/schema.prisma
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
       
     - name: 🔧 Inicializar lente por defecto
       working-directory: ./backend
       run: npx ts-node src/scripts/initialize-default-lens.ts
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
       
     - name: 🧪 Ejecutar tests unitarios PLASMA
       working-directory: ./backend
       run: npm test -- --testPathPattern="(LensService|AuditService|ConfidenceCalculation|EvidencePersistence)" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
       
     - name: 🧪 Ejecutar tests de integración PLASMA
       working-directory: ./backend
       run: npm test -- --testPathPattern="integration.*plasma" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
 
     - name: 🧪 Ejecutar tests de integración Training
       working-directory: ./backend
       run: npm run test:training
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
       
     - name: 📊 Coverage PLASMA (informativo si coverage no está configurado)
       continue-on-error: true
       working-directory: ./backend
       run: npm test -- --coverage --testPathPattern="plasma" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
 
   # ✅ Job 3.6: Training env check (producción no debe tener dev login ni PIN 123)
   training-env-check:

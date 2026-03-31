@@ -14,7 +14,7 @@ import * as bcrypt from 'bcrypt';
 const logger = createLogger('SetupTestDatabase');
 
 // Usar BD de pruebas
-const testDatabaseUrl = process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft_test';
+const testDatabaseUrl = process.env.DATABASE_URL || 'postgresql://postgres:@localhost:5432/dobacksoft_test';
 const prisma = new PrismaClient({
     datasources: {
         db: {

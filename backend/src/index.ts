@@ -76,9 +76,27 @@ process.on('uncaughtException', (error) => {
     process.exit(1);
 });
 
+// Unhandled rejections: log but don't crash unless they spike (>5 in 60s)
+const rejectionTimestamps: number[] = [];
+const REJECTION_THRESHOLD = 5;
+const REJECTION_WINDOW_MS = 60_000;
+
 process.on('unhandledRejection', (error) => {
     logger.error('Promesa rechazada no manejada:', error);
-    process.exit(1);
+
+    const now = Date.now();
+    rejectionTimestamps.push(now);
+    // Purge entries older than the window
+    while (rejectionTimestamps.length > 0 && rejectionTimestamps[0] < now - REJECTION_WINDOW_MS) {
+        rejectionTimestamps.shift();
+    }
+
+    if (rejectionTimestamps.length >= REJECTION_THRESHOLD) {
+        logger.error(
+            `${REJECTION_THRESHOLD}+ unhandled rejections en ${REJECTION_WINDOW_MS / 1000}s — terminando proceso`
+        );
+        process.exit(1);
+    }
 });
 
 // Shutdown graceful (SIGTERM/SIGINT): cerrar servidor HTTP y Redis antes de salir

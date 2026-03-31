@@ -1,7 +1,8 @@
 """
 Configuración local de DobackSoft V2.
-Este archivo almacena todas las configuraciones del sistema para evitar verificaciones repetitivas.
+IMPORTANTE: Las credenciales deben venir de variables de entorno.
 """
+import os
 
 # Configuración de Python
 PYTHON_VERSION = "3.9.13"
@@ -10,11 +11,11 @@ PYTHON_PATH = r"C:\Users\Cosigein SL\AppData\Local\Programs\Python\Python39"
 # Configuración de PostgreSQL
 POSTGRES_VERSION = "17.4"
 POSTGRES_CONFIG = {
-    "host": "localhost",
-    "port": 5432,
-    "user": "postgres",
-    "password": "cosigein",
-    "database": "DobackSoft"
+    "host": os.getenv("DB_HOST", "localhost"),
+    "port": int(os.getenv("DB_PORT", "5432")),
+    "user": os.getenv("DB_USER", "postgres"),
+    "password": os.getenv("DB_PASSWORD", ""),
+    "database": os.getenv("DB_NAME", "DobackSoft")
 }
 
 # Configuración de la aplicación
@@ -22,7 +23,7 @@ APP_CONFIG = {
     "debug": True,
     "host": "localhost",
     "port": 5000,
-    "secret_key": "DobackSoft-secret-key-2024"
+    "secret_key": os.getenv("SECRET_KEY", "change-me-in-production")
 }
 
 # Configuración de rutas
@@ -33,10 +34,11 @@ PATHS = {
 }
 
 # Configuración de usuarios por defecto
+# NOTA: Cambiar credenciales en producción via panel de admin
 DEFAULT_USERS = {
     "admin": {
         "username": "admin",
-        "password": "admin123",
+        "password": os.getenv("DEFAULT_ADMIN_PASSWORD", "change-me"),
         "email": "admin@DobackSoft.com",
         "role": "admin"
     }
@@ -60,4 +62,4 @@ VERIFICATION_CONFIG = {
     "check_interval": 3600,  # 1 hora
     "max_retries": 3,
     "timeout": 30
-} 
+}

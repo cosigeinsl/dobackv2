@@ -6,7 +6,7 @@ const { Client } = require('pg');
 const { logger } = require('../utils/logger');
 
 const client = new Client({
-    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft'
+    connectionString: process.env.DATABASE_URL || 'postgresql://postgres:@localhost:5432/dobacksoft'
 });
 
 async function main() {

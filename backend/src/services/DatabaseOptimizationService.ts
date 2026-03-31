@@ -17,6 +17,21 @@ interface QueryStats {
     optimized: boolean;
 }
 
+/** Strict allowlist for tables that can be used in DDL statements (VACUUM, ANALYZE). */
+const ALLOWED_MAINTENANCE_TABLES = [
+    'stability_events',
+    'measurements',
+    'sessions',
+    'vehicles',
+    'processing_events',
+    'geofences',
+    'geofence_events',
+] as const;
+
+function isAllowedTable(table: string): boolean {
+    return (ALLOWED_MAINTENANCE_TABLES as readonly string[]).includes(table);
+}
+
 export class DatabaseOptimizationService {
     private queryStats: QueryStats[] = [];
     private options: Required<QueryOptimizationOptions>;
@@ -317,8 +332,12 @@ export class DatabaseOptimizationService {
             ];
 
             for (const table of tables) {
+                if (!isAllowedTable(table)) {
+                    logger.warn(`Tabla no permitida para mantenimiento, omitiendo: ${table}`);
+                    continue;
+                }
                 try {
-                    await prisma.$executeRawUnsafe(`VACUUM ANALYZE ${table}`);
+                    await prisma.$executeRawUnsafe(`VACUUM ANALYZE "${table}"`);
                     logger.debug(`Mantenimiento completado para tabla: ${table}`);
                 } catch (error) {
                     logger.warn(`Error en mantenimiento de tabla ${table}`, { error });

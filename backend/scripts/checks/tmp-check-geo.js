@@ -22,7 +22,7 @@ function loadDatabaseUrl() {
       return match[1];
     }
   }
-  return process.env.DATABASE_URL || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft';
+  return process.env.DATABASE_URL || 'postgresql://postgres:@localhost:5432/dobacksoft';
 }
 
 const prisma = new PrismaClient({

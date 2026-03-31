@@ -46,7 +46,7 @@ Write-Host "[2] Re-ejecutando migraciones..." -ForegroundColor Yellow
 Push-Location $projectRoot
 try {
     # Resetear migraciones (solo en BD de pruebas)
-    $testDbUrl = "postgresql://postgres:cosigein@localhost:5432/dobacksoft_test"
+    $testDbUrl = "postgresql://postgres:@localhost:5432/dobacksoft_test"
     $env:DATABASE_URL = $testDbUrl
     
     npx prisma migrate reset --force --schema=prisma/schema.prisma

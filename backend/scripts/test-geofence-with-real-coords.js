@@ -8,7 +8,7 @@ async function testGeofenceWithRealCoords() {
     const prisma = new PrismaClient({
         datasources: {
             db: {
-                url: "postgresql://postgres:cosigein@localhost:5432/dobacksoft"
+                url: "postgresql://postgres:@localhost:5432/dobacksoft"
             }
         }
     });

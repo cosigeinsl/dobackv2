@@ -128,7 +128,7 @@ class DobackProcessor:
             'port': os.getenv('DB_PORT', '5432'),
             'database': os.getenv('DB_NAME', 'dobacksoft'),  # Usar la base de datos correcta
             'user': os.getenv('DB_USER', 'postgres'),
-            'password': os.getenv('DB_PASSWORD', 'cosigein'),  # Usar variable de entorno
+            'password': os.getenv('DB_PASSWORD', '')'),  # Usar variable de entorno
         }
         
         # Cache de archivos para mejorar rendimiento

@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { DailyProcessingController } from '../controllers/DailyProcessingController';
 import { authenticate, authorize } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = Router();
@@ -12,8 +13,9 @@ router.use((req, res, next) => {
     next();
 });
 
-// Aplicar middleware de autenticación a todas las rutas
+// Aplicar middleware de autenticación y multi-tenant a todas las rutas
 router.use(authenticate);
+router.use(requireOrg);
 
 /**
  * @route GET /api/daily-processing/status

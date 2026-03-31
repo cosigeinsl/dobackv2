@@ -16,7 +16,7 @@ const path = require('path');
 
 const testDbUrl = process.env.TEST_DATABASE_URL
     || process.env.DATABASE_URL
-    || 'postgresql://postgres:cosigein@localhost:5432/dobacksoft?schema=public';
+    || 'postgresql://postgres:@localhost:5432/dobacksoft?schema=public';
 
 process.env.DATABASE_URL = testDbUrl;
 

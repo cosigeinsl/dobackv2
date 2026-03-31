@@ -1,10 +1,18 @@
-import { Server } from 'http';
+import { Server, IncomingMessage } from 'http';
+import { URL } from 'url';
 import WebSocket from 'ws';
+import jwt from 'jsonwebtoken';
+import { config } from '../config/env';
 import { logger } from '../utils/logger';
+
+interface AuthenticatedWebSocket extends WebSocket {
+    organizationId?: string;
+    userId?: string;
+}
 
 export class WebSocketService {
     private wss: WebSocket.Server;
-    private clients: Set<WebSocket> = new Set();
+    private clients: Set<AuthenticatedWebSocket> = new Set();
     private pingInterval: NodeJS.Timeout | null = null;
     private readonly PING_INTERVAL = 30000; // 30 segundos
 
@@ -34,10 +42,66 @@ export class WebSocketService {
         }
     }
 
+    private authenticateRequest(req: IncomingMessage): { userId: string; organizationId: string } | null {
+        let token: string | null = null;
+
+        // 1. Try query param: ?token=xxx
+        try {
+            const url = new URL(req.url ?? '', `http://${req.headers.host ?? 'localhost'}`);
+            token = url.searchParams.get('token');
+        } catch {
+            // Malformed URL — ignore
+        }
+
+        // 2. Fallback to Authorization header
+        if (!token) {
+            const authHeader = req.headers.authorization;
+            if (authHeader?.startsWith('Bearer ')) {
+                token = authHeader.slice(7);
+            }
+        }
+
+        if (!token) return null;
+
+        try {
+            const decoded = jwt.verify(token, config.jwt.secret) as {
+                id?: string;
+                userId?: string;
+                organizationId?: string;
+                orgId?: string;
+            };
+            const userId = decoded.id ?? decoded.userId;
+            const orgId = decoded.organizationId ?? decoded.orgId;
+
+            if (!userId || !orgId) return null;
+
+            return { userId, organizationId: orgId };
+        } catch {
+            return null;
+        }
+    }
+
     private setupWebSocket() {
-        this.wss.on('connection', (ws: WebSocket, req) => {
+        this.wss.on('connection', (ws: AuthenticatedWebSocket, req: IncomingMessage) => {
             const clientIp = req.socket.remoteAddress;
-            logger.info('Nueva conexión WebSocket establecida', { clientIp });
+
+            // Authenticate the connection
+            const auth = this.authenticateRequest(req);
+            if (!auth) {
+                this.sendToClient(ws, { type: 'error', message: 'Autenticación requerida' });
+                ws.close(4001, 'Unauthorized');
+                return;
+            }
+
+            // Store tenant info on the socket
+            ws.organizationId = auth.organizationId;
+            ws.userId = auth.userId;
+
+            logger.info('Nueva conexión WebSocket establecida', {
+                clientIp,
+                userId: auth.userId,
+                orgId: auth.organizationId,
+            });
             this.clients.add(ws);
 
             // Enviar mensaje de bienvenida
@@ -80,7 +144,7 @@ export class WebSocketService {
         }, this.PING_INTERVAL);
     }
 
-    private handleMessage(ws: WebSocket, message: WebSocket.Data) {
+    private handleMessage(ws: AuthenticatedWebSocket, message: WebSocket.Data) {
         try {
             const data = JSON.parse(message.toString());
             logger.debug('Mensaje WebSocket recibido:', data);
@@ -91,8 +155,10 @@ export class WebSocketService {
                     this.sendToClient(ws, { type: 'pong', timestamp: Date.now() });
                     break;
                 default:
-                    // Broadcast el mensaje a todos los clientes
-                    this.broadcast(data);
+                    // Broadcast scoped to the sender's organization
+                    if (ws.organizationId) {
+                        this.broadcastToOrganization(ws.organizationId, data);
+                    }
             }
         } catch (error: unknown) {
             logger.error('Error procesando mensaje WebSocket:', error);
@@ -112,6 +178,20 @@ export class WebSocketService {
                     client.send(message);
                 } catch (error) {
                     logger.error('Error enviando mensaje broadcast:', error);
+                    this.clients.delete(client);
+                }
+            }
+        });
+    }
+
+    public broadcastToOrganization(organizationId: string, data: unknown) {
+        const message = JSON.stringify(data);
+        this.clients.forEach((client) => {
+            if (client.organizationId === organizationId && client.readyState === WebSocket.OPEN) {
+                try {
+                    client.send(message);
+                } catch (error) {
+                    logger.error('Error enviando mensaje broadcast a org:', error);
                     this.clients.delete(client);
                 }
             }

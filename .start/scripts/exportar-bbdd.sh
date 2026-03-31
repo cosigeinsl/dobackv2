@@ -57,7 +57,7 @@ elif [ "$TIPO" = "remota" ] || [ "$TIPO" = "prod" ]; then
     fi
     
     # Extraer credenciales de DATABASE_URL
-    DB_URL="${DATABASE_URL:-postgresql://postgres:cosigein@100.85.131.14:5432/dobacksoft_prod_1}"
+    DB_URL="${DATABASE_URL:-postgresql://postgres:@100.85.131.14:5432/dobacksoft_prod_1}"
     DB_HOST=$(echo "$DB_URL" | sed -E 's|.*@([^:]+):([0-9]+)/.*|\1|')
     DB_PORT=$(echo "$DB_URL" | sed -E 's|.*@([^:]+):([0-9]+)/.*|\2|')
     DB_USER=$(echo "$DB_URL" | sed -E 's|.*://([^:]+):.*|\1|')

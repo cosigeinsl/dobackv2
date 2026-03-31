@@ -67,7 +67,7 @@ class PostgresProcessor:
             'port': os.getenv('DB_PORT', '5432'),
             'database': os.getenv('DB_NAME', 'dobacksoft'),
             'user': os.getenv('DB_USER', 'postgres'),
-            'password': os.getenv('DB_PASSWORD', 'cosigein')
+            'password': os.getenv('DB_PASSWORD', os.getenv('DB_PASSWORD', ''))
         }
         
         # Directorio para archivos procesados

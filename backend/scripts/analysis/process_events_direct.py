@@ -19,7 +19,7 @@ DB_CONFIG = {
     'host': 'localhost',
     'database': 'dobacksoft',
     'user': 'postgres',
-    'password': 'cosigein'
+    'password': os.getenv('DB_PASSWORD', '')
 }
 
 def get_sessions(conn):

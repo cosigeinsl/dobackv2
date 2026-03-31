@@ -6,14 +6,12 @@ import { requireOrg } from '../middleware/requireOrg';
 const router = Router();
 const vehicleController = new VehicleController();
 
-// Rutas públicas
-router.get('/status/:id', vehicleController.getVehicleStatus);
-
 // Rutas protegidas
 router.use(authenticate);
 router.use(requireOrg);
 
 // Rutas de vehículos
+router.get('/status/:id', vehicleController.getVehicleStatus);
 router.get('/', vehicleController.getVehicles);
 router.get('/:id', vehicleController.getVehicleById);
 router.post('/', vehicleController.createVehicle);
