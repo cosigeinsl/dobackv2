@@ -34,8 +34,8 @@ COPY backend/ ./
 ENV DATABASE_URL="postgresql://dummy:dummy@localhost:5432/dummy"
 RUN ./node_modules/.bin/prisma generate --schema=../prisma/schema.prisma
 
-# 6) Build TS
-RUN npm run build || true
+# 6) Build TS (allow errors to emit partial build)
+RUN npx tsc || true
 
 
 # =========================
