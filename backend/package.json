@@ -99,7 +99,7 @@
   "author": "DobackSoft Team",
   "license": "PROPRIETARY",
   "dependencies": {
-    "@prisma/client": "6.19.2",
+    "@prisma/client": "7.6.0",
     "@turf/boolean-point-in-polygon": "^7.2.0",
     "@turf/distance": "^7.2.0",
     "@turf/helpers": "^7.2.0",
