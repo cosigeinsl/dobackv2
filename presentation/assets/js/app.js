@@ -1,4 +1,15 @@
-// Deck Navigation System
+// Deck Navigation System — Gentleman Kanagawa Theme
+
+const toneColors = {
+  blue: '#7fb4ca',
+  green: '#b7cc85',
+  yellow: '#dfbd76',
+  red: '#cb7c94',
+  purple: '#a3b5d6',
+  magenta: '#ff8dd7',
+  orange: '#deba87',
+  cyan: '#7aa89f'
+};
 
 const slides = [
   // Module 0: Intro
@@ -8,20 +19,18 @@ const slides = [
     kicker: "01 · QUIÉN SOY",
     title: "Antonio Hermoso",
     content: `
-      <div class="tag-group" style="--i: 0">
-        <span class="tag-label">Rol</span>
-        <span class="chip">Full-Stack Dev</span>
-        <span class="chip">15+ años</span>
-      </div>
+      <p style="--i: 0" class="slide-subtitle">Desarrollador full-stack · Arquitecto de software · Fundador de DobackSoft</p>
       <div class="tag-group" style="--i: 1">
-        <span class="tag-label">Reconocimiento</span>
+        <span class="tag-label">Experiencia</span>
+        <span class="chip">15+ años</span>
         <span class="chip">GDE</span>
         <span class="chip">Microsoft MVP</span>
       </div>
       <div class="tag-group" style="--i: 2">
-        <span class="tag-label">Empresa</span>
+        <span class="tag-label">Producto</span>
         <span class="chip">DobackSoft</span>
-        <span class="chip">B2B Telemetría</span>
+        <span class="chip">B2B SaaS</span>
+        <span class="chip">Telemetría vehicular</span>
         <span class="chip">Flotas de emergencia</span>
       </div>
     `,
@@ -72,20 +81,24 @@ const slides = [
     title: "Mi Stack de AI",
     content: `
       <div class="tag-group" style="--i: 0">
-        <span class="tag-label">IDE</span>
+        <span class="tag-label">IDE & Agentes</span>
         <span class="chip">OpenCode</span>
+        <span class="chip">Claude Code</span>
       </div>
       <div class="tag-group" style="--i: 1">
-        <span class="tag-label">Auditoría</span>
+        <span class="tag-label">Auditoría & Código</span>
         <span class="chip">Claude (Anthropic)</span>
+        <span class="chip">Opus</span>
       </div>
       <div class="tag-group" style="--i: 2">
         <span class="tag-label">Prototipado</span>
         <span class="chip">ChatGPT</span>
+        <span class="chip">GPT-4o</span>
       </div>
       <div class="tag-group" style="--i: 3">
-        <span class="tag-label">Contexto</span>
+        <span class="tag-label">Contexto amplio</span>
         <span class="chip">Gemini</span>
+        <span class="chip">1M tokens</span>
       </div>
     `,
     svg: null
@@ -93,24 +106,27 @@ const slides = [
   {
     module: 1,
     tone: "green",
-    kicker: "04 · ECOSISTEMA",
-    title: "Herramientas IA",
+    kicker: "04 · HERRAMIENTAS",
+    title: "Integraciones IA",
     content: `
       <div class="tag-group" style="--i: 0">
-        <span class="tag-label">Flota</span>
+        <span class="tag-label">Telemetría</span>
         <span class="chip">Webfleet</span>
+        <span class="chip">TomTom SDK</span>
       </div>
       <div class="tag-group" style="--i: 1">
-        <span class="tag-label">Assets</span>
+        <span class="tag-label">Generación de assets</span>
         <span class="chip">Firefly</span>
       </div>
       <div class="tag-group" style="--i: 2">
-        <span class="tag-label">Agentes</span>
+        <span class="tag-label">Framework de agentes</span>
         <span class="chip">Gentle-AI</span>
       </div>
       <div class="tag-group" style="--i: 3">
-        <span class="tag-label">Knowledge</span>
+        <span class="tag-label">Knowledge base</span>
         <span class="chip">cosigein-core</span>
+        <span class="chip">pgvector</span>
+        <span class="chip">RAG</span>
       </div>
     `,
     svg: null
@@ -161,7 +177,7 @@ const slides = [
         <span class="tag-label">Infra</span>
         <span class="chip">Docker</span>
         <span class="chip">Valhalla</span>
-        <span class="chip">OSRM</span>
+        <span class="chip">PostGIS</span>
       </div>
       <div class="tag-group" style="--i: 3">
         <span class="tag-label">APIs</span>
@@ -180,8 +196,8 @@ const slides = [
     title: "Forensic AI Audit",
     content: `
       <p style="--i: 0">Sistema de auditoría forense adversarial con 13 agentes especializados.</p>
-      <p style="--i: 1">Cada dimensión: 2 jueces ciegos en paralelo.</p>
-      <p style="--i: 2">Protocolo: Re-judge hasta confirmar o escalar.</p>
+      <p style="--i: 1">Cada dimensión evaluada por 2 jueces ciegos en paralelo.</p>
+      <p style="--i: 2">Protocolo: re-judge iterativo hasta consenso o escalación.</p>
     `,
     svg: null
   },
@@ -218,10 +234,10 @@ const slides = [
     title: "El Codebase",
     content: `
       <div class="stat-grid">
-        <div class="stat" data-target="898" style="--i: 0"><span class="stat-num">0</span><span class="stat-label">Backend files (.ts)</span></div>
-        <div class="stat" data-target="768" style="--i: 1"><span class="stat-num">0</span><span class="stat-label">Frontend files (.tsx)</span></div>
-        <div class="stat" data-target="1666" style="--i: 2"><span class="stat-num">0</span><span class="stat-label">Total archivos</span></div>
-        <div class="stat" data-target="170" style="--i: 3"><span class="stat-num">0</span><span class="stat-label">tipos any</span></div>
+        <div class="stat" data-target="898"><span class="stat-num">0</span><span class="stat-label">Backend (.ts)</span></div>
+        <div class="stat" data-target="768"><span class="stat-num">0</span><span class="stat-label">Frontend (.tsx)</span></div>
+        <div class="stat" data-target="1666"><span class="stat-num">0</span><span class="stat-label">Total archivos</span></div>
+        <div class="stat" data-target="170"><span class="stat-num">0</span><span class="stat-label">tipos any</span></div>
       </div>
     `,
     svg: null
@@ -232,10 +248,22 @@ const slides = [
     kicker: "10 · MULTI-TENANT",
     title: "Modelo de Seguridad",
     content: `
-      <p style="--i: 0">Handlers usan SOLO req.orgId (no query/body)</p>
-      <p style="--i: 1">Middleware requireOrg es el único que lee organizationId</p>
-      <p style="--i: 2">Auth chain: authenticate + requireOrg</p>
-      <p style="--i: 3">ADMIN puede hacer override, MANAGER solo ve su org</p>
+      <div class="finding critical" style="--i: 0">
+        <span class="severity-dot" style="background:var(--purple);box-shadow:none;animation:none"></span>
+        <span class="finding-text">Handlers usan SOLO <strong>req.orgId</strong> (no query/body)</span>
+      </div>
+      <div class="finding critical" style="--i: 1; border-color: var(--purple)">
+        <span class="severity-dot" style="background:var(--purple);box-shadow:none;animation:none"></span>
+        <span class="finding-text">Middleware <strong>requireOrg</strong> es el único que lee organizationId</span>
+      </div>
+      <div class="finding critical" style="--i: 2; border-color: var(--purple)">
+        <span class="severity-dot" style="background:var(--purple);box-shadow:none;animation:none"></span>
+        <span class="finding-text">Auth chain: <strong>authenticate → requireOrg</strong></span>
+      </div>
+      <div class="finding warning" style="--i: 3; border-color: var(--green)">
+        <span class="severity-dot" style="background:var(--green);box-shadow:none;animation:none"></span>
+        <span class="finding-text">ADMIN override · MANAGER solo ve su org</span>
+      </div>
     `,
     svg: null
   },
@@ -265,7 +293,7 @@ const slides = [
         <a class="contact-item" href="mailto:antonio@dobacksoft.com" style="--i: 0"><span class="contact-icon">@</span>antonio@dobacksoft.com</a>
         <a class="contact-item" href="https://github.com/hermoso92" style="--i: 1"><span class="contact-icon">&lt;/&gt;</span>github.com/hermoso92</a>
       </div>
-      <p class="deck-credit" style="--i: 2">Este deck fue generado con AI + stream-deck skill</p>
+      <p class="deck-credit" style="--i: 2">Deck generado con AI · Gentleman Kanagawa Theme</p>
     `,
     svg: null
   }
@@ -290,87 +318,91 @@ const modeMap = {
   5: "TERMINAL"
 };
 
-const toneColors = {
-  blue: '#7fb4ca',
-  green: '#b7cc85',
-  yellow: '#dfbd76',
-  red: '#cb7c94',
-  purple: '#a3b5d6',
-  magenta: '#ff8dd7',
-  orange: '#deba87',
-  cyan: '#7aa89f'
-};
-
 let current = 0;
 let focusMode = false;
+let countersAnimated = false;
 
 // ─── SVG Generators ───────────────────────────────────────────────
 
 const svgGenerators = {
   // Slide 0 — Terminal card
   0: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     return `
-    <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="'Space Mono', monospace">
+    <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="monospace">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      <rect x="30" y="30" width="340" height="220" rx="10" fill="#232a36" stroke="${c}" stroke-width="1.5"/>
-      <circle cx="56" cy="52" r="6" fill="#cb7c94"/>
-      <circle cx="76" cy="52" r="6" fill="#dfbd76"/>
-      <circle cx="96" cy="52" r="6" fill="#b7cc85"/>
-      <line x1="30" y1="68" x2="370" y2="68" stroke="${c}" stroke-opacity="0.2"/>
-      <text x="50" y="100" font-size="13" fill="#8394A3">$ antonio@doback:~</text>
-      <text x="50" y="125" font-size="13" fill="${c}">&gt; GDE · MVP · 15+ años</text>
-      <text x="50" y="150" font-size="13" fill="#8394A3">$ stack --list</text>
-      <text x="50" y="175" font-size="13" fill="${c}">&gt; React · Node · PostgreSQL</text>
-      <text x="50" y="200" font-size="13" fill="#8394A3">$ dobacksoft --version</text>
-      <text x="50" y="225" font-size="13" fill="${c}">&gt; v3.0.0 (multi-tenant)</text>
-      <rect x="250" y="218" width="8" height="14" fill="${c}" opacity="0.8">
-        <animate attributeName="opacity" values="0.8;0;0.8" dur="1.2s" repeatCount="indefinite"/>
+      <rect x="30" y="24" width="340" height="232" rx="10" fill="#0d1117" stroke="${c}" stroke-width="1" stroke-opacity="0.4"/>
+      <circle cx="54" cy="44" r="5" fill="#cb7c94"/>
+      <circle cx="72" cy="44" r="5" fill="#dfbd76"/>
+      <circle cx="90" cy="44" r="5" fill="#b7cc85"/>
+      <text x="200" y="44" text-anchor="middle" font-size="10" fill="#8394A3" opacity="0.5">antonio@doback — zsh</text>
+      <line x1="30" y1="58" x2="370" y2="58" stroke="${c}" stroke-opacity="0.1"/>
+      <text x="46" y="82" font-size="12" fill="#8394A3">~</text>
+      <text x="60" y="82" font-size="12" fill="${c}">❯</text>
+      <text x="74" y="82" font-size="12" fill="#f3f6f9">whoami</text>
+      <text x="46" y="102" font-size="12" fill="${c}">Antonio Hermoso — GDE · MVP</text>
+      <text x="46" y="126" font-size="12" fill="#8394A3">~</text>
+      <text x="60" y="126" font-size="12" fill="${c}">❯</text>
+      <text x="74" y="126" font-size="12" fill="#f3f6f9">stack --list</text>
+      <text x="46" y="146" font-size="12" fill="${c}">React · Node · PostgreSQL · TypeScript</text>
+      <text x="46" y="170" font-size="12" fill="#8394A3">~</text>
+      <text x="60" y="170" font-size="12" fill="${c}">❯</text>
+      <text x="74" y="170" font-size="12" fill="#f3f6f9">dobacksoft --version</text>
+      <text x="46" y="190" font-size="12" fill="${c}">v3.0.0 (multi-tenant SaaS)</text>
+      <text x="46" y="214" font-size="12" fill="#8394A3">~</text>
+      <text x="60" y="214" font-size="12" fill="${c}">❯</text>
+      <rect x="74" y="204" width="7" height="13" fill="${c}" opacity="0.8">
+        <animate attributeName="opacity" values="0.8;0;0.8" dur="1s" repeatCount="indefinite"/>
       </rect>
     </svg>`;
   },
 
   // Slide 1 — Radar chart
   1: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
-    const cx = 200, cy = 130, R = 95;
+    const c = toneColors[tone];
+    const cx = 200, cy = 135, R = 90;
     const labels = ['Frontend', 'Backend', 'Arch', 'Testing', 'DevOps', 'AI'];
-    const levels = [0.85, 0.75, 0.90, 0.70, 0.65, 0.80];
-    const hexPt = (i, r) => {
+    const levels = [0.88, 0.78, 0.92, 0.72, 0.68, 0.82];
+    const pt = (i, r) => {
       const a = (Math.PI / 3) * i - Math.PI / 2;
       return [cx + r * Math.cos(a), cy + r * Math.sin(a)];
     };
-    const hexPath = (r) => labels.map((_, i) => hexPt(i, r)).map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ' Z';
-    const dataPath = levels.map((l, i) => hexPt(i, R * l)).map((p, i) => `${i === 0 ? 'M' : 'L'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ' Z';
-    const axes = labels.map((_, i) => { const [x, y] = hexPt(i, R); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}" stroke-opacity="0.15"/>`; }).join('');
-    const lbls = labels.map((l, i) => { const [x, y] = hexPt(i, R + 18); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="11" fill="#8394A3">${l}</text>`; }).join('');
+    const hex = (r) => labels.map((_, i) => pt(i, r)).map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ' Z';
+    const data = levels.map((l, i) => pt(i, R * l)).map((p, i) => `${i ? 'L' : 'M'}${p[0].toFixed(1)},${p[1].toFixed(1)}`).join(' ') + ' Z';
+    const axes = labels.map((_, i) => { const [x, y] = pt(i, R); return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="${c}" stroke-opacity="0.12"/>`; }).join('');
+    const dots = levels.map((l, i) => { const [x, y] = pt(i, R * l); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${c}"/>`; }).join('');
+    const lbls = labels.map((l, i) => { const [x, y] = pt(i, R + 18); return `<text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="10" fill="#A1AABB" font-weight="500">${l}</text>`; }).join('');
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <defs>
-        <filter id="radar-glow-1"><feGaussianBlur stdDeviation="4" result="b"/><feFlood flood-color="${c}" flood-opacity="0.3"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <linearGradient id="rg1" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="${c}" stop-opacity="0.2"/>
+          <stop offset="100%" stop-color="${c}" stop-opacity="0.05"/>
+        </linearGradient>
       </defs>
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      <path d="${hexPath(R)}" fill="none" stroke="${c}" stroke-opacity="0.12"/>
-      <path d="${hexPath(R * 0.5)}" fill="none" stroke="${c}" stroke-opacity="0.08"/>
+      <path d="${hex(R)}" fill="none" stroke="${c}" stroke-opacity="0.1"/>
+      <path d="${hex(R * 0.66)}" fill="none" stroke="${c}" stroke-opacity="0.07"/>
+      <path d="${hex(R * 0.33)}" fill="none" stroke="${c}" stroke-opacity="0.04"/>
       ${axes}
-      <path d="${dataPath}" fill="${c}" fill-opacity="0.15" stroke="${c}" stroke-width="2" filter="url(#radar-glow-1)"/>
-      ${levels.map((l, i) => { const [x, y] = hexPt(i, R * l); return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="3.5" fill="${c}"/>`; }).join('')}
+      <path d="${data}" fill="url(#rg1)" stroke="${c}" stroke-width="2"/>
+      ${dots}
       ${lbls}
     </svg>`;
   },
 
   // Slide 2 — Orbital diagram
   2: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
-    const sats = [
-      { name: 'OpenCode', rx: 120, ry: 50, angle: 0, r: 18 },
-      { name: 'Claude', rx: 160, ry: 70, angle: 90, r: 20 },
-      { name: 'ChatGPT', rx: 120, ry: 50, angle: 180, r: 16 },
-      { name: 'Gemini', rx: 160, ry: 70, angle: 270, r: 15 }
-    ];
+    const c = toneColors[tone];
     const cx = 200, cy = 140;
-    const orbits = [80, 120, 160].map((r, i) =>
-      `<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.45}" fill="none" stroke="${c}" stroke-opacity="${0.12 + i * 0.04}" stroke-dasharray="4 4"/>`
+    const sats = [
+      { name: 'OpenCode', rx: 130, ry: 55, angle: 30, r: 20 },
+      { name: 'Claude', rx: 155, ry: 65, angle: 120, r: 22 },
+      { name: 'ChatGPT', rx: 130, ry: 55, angle: 210, r: 18 },
+      { name: 'Gemini', rx: 155, ry: 65, angle: 310, r: 17 }
+    ];
+    const orbits = [75, 115, 155].map((r, i) =>
+      `<ellipse cx="${cx}" cy="${cy}" rx="${r}" ry="${r * 0.43}" fill="none" stroke="${c}" stroke-opacity="${0.08 + i * 0.04}" stroke-dasharray="3 5"/>`
     ).join('');
     const satEls = sats.map(s => {
       const a = s.angle * Math.PI / 180;
@@ -378,21 +410,21 @@ const svgGenerators = {
       const y = cy + s.ry * Math.sin(a);
       return `
         <circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${s.r}" fill="#232a36" stroke="${c}" stroke-width="1.5"/>
-        <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="9" fill="${c}">${s.name}</text>`;
+        <text x="${x.toFixed(1)}" y="${(y + 4).toFixed(1)}" text-anchor="middle" font-size="${s.r > 18 ? 9 : 8}" fill="${c}" font-weight="500">${s.name}</text>`;
     }).join('');
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
       ${orbits}
-      <circle cx="${cx}" cy="${cy}" r="28" fill="#232a36" stroke="${c}" stroke-width="2"/>
-      <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="14" font-weight="bold" fill="${c}">AI</text>
+      <circle cx="${cx}" cy="${cy}" r="30" fill="#232a36" stroke="${c}" stroke-width="2"/>
+      <text x="${cx}" y="${cy + 1}" text-anchor="middle" font-size="10" font-weight="bold" fill="${c}" dominant-baseline="middle">AI</text>
       <g class="orbit-rotate">${satEls}</g>
     </svg>`;
   },
 
   // Slide 3 — Connected grid
   3: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     const cards = [
       { abbr: 'WF', label: 'Webfleet', x: 60, y: 50 },
       { abbr: 'FF', label: 'Firefly', x: 230, y: 50 },
@@ -409,197 +441,224 @@ const svgGenerators = {
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      ${lines.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${c}" stroke-opacity="0.2" stroke-dasharray="4 3"/>`).join('')}
+      ${lines.map(l => `<line x1="${l[0]}" y1="${l[1]}" x2="${l[2]}" y2="${l[3]}" stroke="${c}" stroke-opacity="0.15" stroke-dasharray="4 4"/>`).join('')}
       ${cards.map(cd => `
-        <rect x="${cd.x}" y="${cd.y}" width="${w}" height="${h}" rx="10" fill="#232a36" stroke="${c}" stroke-width="1.5"/>
-        <text x="${cd.x + w / 2}" y="${cd.y + 35}" text-anchor="middle" font-size="22" font-weight="bold" fill="${c}">${cd.abbr}</text>
-        <text x="${cd.x + w / 2}" y="${cd.y + 58}" text-anchor="middle" font-size="11" fill="#8394A3">${cd.label}</text>
+        <rect x="${cd.x}" y="${cd.y}" width="${w}" height="${h}" rx="10" fill="#232a36" stroke="${c}" stroke-width="1.5" stroke-opacity="0.5"/>
+        <text x="${cd.x + w / 2}" y="${cd.y + 34}" text-anchor="middle" font-size="22" font-weight="bold" fill="${c}">${cd.abbr}</text>
+        <text x="${cd.x + w / 2}" y="${cd.y + 56}" text-anchor="middle" font-size="11" fill="#8394A3">${cd.label}</text>
       `).join('')}
     </svg>`;
   },
 
   // Slide 4 — Architecture layers
   4: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     const layers = [
-      { label: 'React + TypeScript', y: 60 },
-      { label: 'Node.js + Express + Prisma', y: 130 },
-      { label: 'PostgreSQL + Redis', y: 200 }
+      { label: 'React + TypeScript', y: 55, icon: '◻' },
+      { label: 'Node.js + Express + Prisma', y: 125, icon: '⬡' },
+      { label: 'PostgreSQL + Redis + PostGIS', y: 195, icon: '⬢' }
     ];
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <defs>
-        <marker id="arrow-4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
+        <marker id="arr4" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
           <path d="M0,0 L8,3 L0,6" fill="${c}" fill-opacity="0.5"/>
         </marker>
       </defs>
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      <path d="M200 20 L215 10 L230 20 L230 35 Q220 42 200 42 Q180 42 170 35 L170 20 Z" fill="${c}" fill-opacity="0.15" stroke="${c}" stroke-width="1"/>
+      <!-- Vehicle icon -->
+      <text x="200" y="32" text-anchor="middle" font-size="18" fill="${c}" opacity="0.4">🚒</text>
       ${layers.map(l => `
-        <rect x="70" y="${l.y}" width="260" height="45" rx="8" fill="#232a36" stroke="${c}" stroke-width="1.5"/>
-        <text x="200" y="${l.y + 28}" text-anchor="middle" font-size="13" fill="${c}">${l.label}</text>
+        <rect x="65" y="${l.y}" width="270" height="48" rx="8" fill="#232a36" stroke="${c}" stroke-width="1" stroke-opacity="0.4"/>
+        <text x="200" y="${l.y + 30}" text-anchor="middle" font-size="12" fill="${c}" font-weight="500">${l.label}</text>
       `).join('')}
-      <line x1="200" y1="105" x2="200" y2="130" stroke="${c}" stroke-opacity="0.4" marker-end="url(#arrow-4)"/>
-      <line x1="200" y1="175" x2="200" y2="200" stroke="${c}" stroke-opacity="0.4" marker-end="url(#arrow-4)"/>
+      <line x1="200" y1="103" x2="200" y2="125" stroke="${c}" stroke-opacity="0.3" marker-end="url(#arr4)"/>
+      <line x1="200" y1="173" x2="200" y2="195" stroke="${c}" stroke-opacity="0.3" marker-end="url(#arr4)"/>
+      <text x="200" y="268" text-anchor="middle" font-size="9" fill="#8394A3" opacity="0.5">multi-tenant · req.orgId</text>
     </svg>`;
   },
 
   // Slide 5 — Tech mosaic
   5: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     const techs = [
-      { abbr: 'TS', op: 1 }, { abbr: 'PG', op: 0.85 }, { abbr: 'RD', op: 0.7 },
-      { abbr: 'DK', op: 0.9 }, { abbr: 'RQ', op: 0.75 }, { abbr: 'ZS', op: 0.8 }
+      { abbr: 'TS', name: 'TypeScript', op: 1 },
+      { abbr: 'PG', name: 'PostgreSQL', op: 0.85 },
+      { abbr: 'RD', name: 'Redis', op: 0.7 },
+      { abbr: 'DK', name: 'Docker', op: 0.9 },
+      { abbr: 'RQ', name: 'React Query', op: 0.75 },
+      { abbr: 'ZS', name: 'Zustand', op: 0.8 }
     ];
-    const cols = 3, size = 80, gap = 16, ox = 68, oy = 50;
+    const cols = 3, size = 78, gap = 14, ox = 72, oy = 42;
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
       ${techs.map((t, i) => {
         const col = i % cols, row = Math.floor(i / cols);
-        const x = ox + col * (size + gap), y = oy + row * (size + gap);
+        const x = ox + col * (size + gap), y = oy + row * (size + gap + 10);
         return `
-          <rect x="${x}" y="${y}" width="${size}" height="${size}" rx="10" fill="${c}" fill-opacity="${t.op * 0.12}" stroke="${c}" stroke-opacity="${t.op * 0.4}" stroke-width="1.5"/>
-          <text x="${x + size / 2}" y="${y + size / 2 + 6}" text-anchor="middle" font-size="20" font-weight="bold" fill="${c}" fill-opacity="${t.op}">${t.abbr}</text>`;
+          <rect x="${x}" y="${y}" width="${size}" height="${size}" rx="12" fill="${c}" fill-opacity="${t.op * 0.08}" stroke="${c}" stroke-opacity="${t.op * 0.3}" stroke-width="1"/>
+          <text x="${x + size / 2}" y="${y + size / 2 - 2}" text-anchor="middle" font-size="20" font-weight="bold" fill="${c}" fill-opacity="${t.op}">${t.abbr}</text>
+          <text x="${x + size / 2}" y="${y + size / 2 + 16}" text-anchor="middle" font-size="8" fill="#8394A3" fill-opacity="0.6">${t.name}</text>`;
       }).join('')}
     </svg>`;
   },
 
   // Slide 6 — Agent network
   6: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
-    const cx = 200, cy = 140, R = 90;
-    const nodes = Array.from({ length: 8 }, (_, i) => {
+    const c = toneColors[tone];
+    const cx = 200, cy = 140, R = 95;
+    const dims = ['Security', 'Arch', 'Types', 'Docker', 'API', 'DB', 'Test', 'Multi-T'];
+    const nodes = dims.map((name, i) => {
       const a = (Math.PI * 2 / 8) * i - Math.PI / 2;
-      return { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), judge: i === 1 || i === 5 };
+      return { x: cx + R * Math.cos(a), y: cy + R * Math.sin(a), judge: i === 0 || i === 4, name };
     });
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <defs>
-        <filter id="pulse-glow-6"><feGaussianBlur stdDeviation="6" result="b"/><feFlood flood-color="${c}" flood-opacity="0.4"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="pg6"><feGaussianBlur stdDeviation="4" result="b"/><feFlood flood-color="#dfbd76" flood-opacity="0.35"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      ${nodes.map(n => `<line x1="${cx}" y1="${cy}" x2="${n.x.toFixed(1)}" y2="${n.y.toFixed(1)}" stroke="${c}" stroke-opacity="0.15"/>`).join('')}
-      <circle cx="${cx}" cy="${cy}" r="30" fill="#232a36" stroke="${c}" stroke-width="2"/>
-      <text x="${cx}" y="${cy + 5}" text-anchor="middle" font-size="12" font-weight="bold" fill="${c}">AUDIT</text>
-      ${nodes.map(n => `
-        <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${n.judge ? 14 : 10}" fill="#232a36" stroke="${n.judge ? '#dfbd76' : c}" stroke-width="${n.judge ? 2 : 1.5}" ${n.judge ? 'filter="url(#pulse-glow-6)"' : ''}/>
-        ${n.judge ? `<text x="${n.x.toFixed(1)}" y="${(n.y + 4).toFixed(1)}" text-anchor="middle" font-size="8" fill="#dfbd76">J</text>` : ''}
-      `).join('')}
+      ${nodes.map(n => `<line x1="${cx}" y1="${cy}" x2="${n.x.toFixed(1)}" y2="${n.y.toFixed(1)}" stroke="${c}" stroke-opacity="0.1"/>`).join('')}
+      <circle cx="${cx}" cy="${cy}" r="28" fill="#232a36" stroke="${c}" stroke-width="2"/>
+      <text x="${cx}" y="${cy + 1}" text-anchor="middle" font-size="11" font-weight="bold" fill="${c}" dominant-baseline="middle">AUDIT</text>
+      ${nodes.map(n => {
+        const r = n.judge ? 16 : 12;
+        const col = n.judge ? '#dfbd76' : c;
+        return `
+        <circle cx="${n.x.toFixed(1)}" cy="${n.y.toFixed(1)}" r="${r}" fill="#232a36" stroke="${col}" stroke-width="${n.judge ? 2 : 1}" ${n.judge ? 'filter="url(#pg6)"' : ''}/>
+        <text x="${n.x.toFixed(1)}" y="${n.y.toFixed(1)}" text-anchor="middle" font-size="${n.judge ? 7 : 6}" fill="${col}" dominant-baseline="middle" font-weight="500">${n.judge ? 'J' : ''}</text>
+        <text x="${n.x.toFixed(1)}" y="${(n.y + r + 12).toFixed(1)}" text-anchor="middle" font-size="8" fill="#8394A3">${n.name}</text>`;
+      }).join('')}
     </svg>`;
   },
 
   // Slide 7 — Severity bars
   7: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
     const bars = [
-      { label: 'CMD incorrecto', w: 90, color: '#cb7c94' },
-      { label: 'EXPOSE 3000', w: 85, color: '#cb7c94' },
-      { label: 'Sin auth', w: 75, color: '#cb7c94' },
-      { label: 'req.user?.orgId', w: 40, color: '#dfbd76' }
+      { label: 'Dockerfile CMD', w: 88, color: '#cb7c94', sev: 'CRITICAL' },
+      { label: 'EXPOSE port', w: 82, color: '#cb7c94', sev: 'CRITICAL' },
+      { label: 'uploadOps auth', w: 72, color: '#cb7c94', sev: 'CRITICAL' },
+      { label: 'req.user?.orgId', w: 38, color: '#dfbd76', sev: 'WARNING' }
     ];
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
+      <text x="30" y="28" font-size="9" fill="#8394A3" text-transform="uppercase" letter-spacing="1">SEVERITY INDEX</text>
       ${bars.map((b, i) => {
-        const y = 45 + i * 55;
+        const y = 46 + i * 56;
+        const bw = b.w * 2.8;
         return `
-          <rect x="30" y="${y}" width="${b.w * 2.5}" height="28" rx="6" fill="${b.color}" fill-opacity="0.2" stroke="${b.color}" stroke-width="1"/>
-          <rect x="30" y="${y}" width="${b.w * 2.5}" height="28" rx="6" fill="${b.color}" fill-opacity="0.12"/>
-          <text x="${b.w * 2.5 + 44}" y="${y + 19}" font-size="11" fill="#8394A3">${b.label}</text>
-          <text x="40" y="${y + 19}" font-size="10" font-weight="bold" fill="${b.color}">${i < 3 ? 'CRITICAL' : 'WARNING'}</text>`;
+          <rect x="30" y="${y}" width="${bw}" height="30" rx="6" fill="${b.color}" fill-opacity="0.12" stroke="${b.color}" stroke-width="1" stroke-opacity="0.3"/>
+          <text x="${bw + 42}" y="${y + 14}" font-size="11" fill="#A1AABB" font-weight="500">${b.label}</text>
+          <text x="${bw + 42}" y="${y + 28}" font-size="9" fill="${b.color}" font-weight="600">${b.sev}</text>
+          <text x="40" y="${y + 20}" font-size="10" font-weight="bold" fill="${b.color}">${b.w}%</text>`;
       }).join('')}
     </svg>`;
   },
 
   // Slide 8 — Treemap
   8: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
+    const g = '#b7cc85';
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      <rect x="20" y="30" width="196" height="220" rx="8" fill="${c}" fill-opacity="0.1" stroke="${c}" stroke-width="1.5"/>
-      <line x1="20" y1="140" x2="216" y2="140" stroke="${c}" stroke-opacity="0.08"/>
-      <line x1="118" y1="30" x2="118" y2="250" stroke="${c}" stroke-opacity="0.08"/>
-      <text x="118" y="135" text-anchor="middle" font-size="28" font-weight="bold" fill="${c}">898</text>
-      <text x="118" y="158" text-anchor="middle" font-size="12" fill="#8394A3">Backend</text>
-      <rect x="224" y="30" width="156" height="220" rx="8" fill="#b7cc85" fill-opacity="0.1" stroke="#b7cc85" stroke-width="1.5"/>
-      <line x1="224" y1="140" x2="380" y2="140" stroke="#b7cc85" stroke-opacity="0.08"/>
-      <line x1="302" y1="30" x2="302" y2="250" stroke="#b7cc85" stroke-opacity="0.08"/>
-      <text x="302" y="135" text-anchor="middle" font-size="28" font-weight="bold" fill="#b7cc85">768</text>
-      <text x="302" y="158" text-anchor="middle" font-size="12" fill="#8394A3">Frontend</text>
+      <!-- Backend block -->
+      <rect x="20" y="28" width="200" height="224" rx="8" fill="${c}" fill-opacity="0.06" stroke="${c}" stroke-width="1" stroke-opacity="0.3"/>
+      <line x1="120" y1="28" x2="120" y2="252" stroke="${c}" stroke-opacity="0.05"/>
+      <line x1="20" y1="140" x2="220" y2="140" stroke="${c}" stroke-opacity="0.05"/>
+      <text x="120" y="128" text-anchor="middle" font-size="32" font-weight="bold" fill="${c}">898</text>
+      <text x="120" y="155" text-anchor="middle" font-size="11" fill="#8394A3">Backend .ts</text>
+      <text x="120" y="172" text-anchor="middle" font-size="9" fill="${c}" opacity="0.4">54%</text>
+      <!-- Frontend block -->
+      <rect x="228" y="28" width="152" height="224" rx="8" fill="${g}" fill-opacity="0.06" stroke="${g}" stroke-width="1" stroke-opacity="0.3"/>
+      <line x1="304" y1="28" x2="304" y2="252" stroke="${g}" stroke-opacity="0.05"/>
+      <line x1="228" y1="140" x2="380" y2="140" stroke="${g}" stroke-opacity="0.05"/>
+      <text x="304" y="128" text-anchor="middle" font-size="32" font-weight="bold" fill="${g}">768</text>
+      <text x="304" y="155" text-anchor="middle" font-size="11" fill="#8394A3">Frontend .tsx</text>
+      <text x="304" y="172" text-anchor="middle" font-size="9" fill="${g}" opacity="0.4">46%</text>
     </svg>`;
   },
 
   // Slide 9 — Auth flow
   9: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     const boxes = [
-      { label: 'Request', x: 20 },
-      { label: 'authenticate', x: 115 },
-      { label: 'requireOrg', x: 225 },
-      { label: 'Handler', x: 320 }
+      { label: 'Request', x: 15, w: 72 },
+      { label: 'authenticate', x: 105, w: 82 },
+      { label: 'requireOrg', x: 210, w: 78 },
+      { label: 'Handler', x: 312, w: 68 }
     ];
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <defs>
-        <marker id="fa-9" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto">
-          <path d="M0,0 L8,3 L0,6" fill="${c}" fill-opacity="0.5"/>
+        <marker id="fa9" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto">
+          <path d="M0,0 L7,2.5 L0,5" fill="${c}" fill-opacity="0.5"/>
         </marker>
       </defs>
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
+      <text x="200" y="55" text-anchor="middle" font-size="9" fill="#8394A3" letter-spacing="1">AUTH CHAIN</text>
       ${boxes.map(b => `
-        <rect x="${b.x}" y="100" width="80" height="40" rx="8" fill="#232a36" stroke="${c}" stroke-width="1.5"/>
-        <text x="${b.x + 40}" y="124" text-anchor="middle" font-size="10" fill="${c}">${b.label}</text>
+        <rect x="${b.x}" y="80" width="${b.w}" height="38" rx="8" fill="#232a36" stroke="${c}" stroke-width="1" stroke-opacity="0.5"/>
+        <text x="${b.x + b.w / 2}" y="103" text-anchor="middle" font-size="10" fill="${c}" font-weight="500">${b.label}</text>
       `).join('')}
-      <line x1="100" y1="120" x2="115" y2="120" stroke="${c}" stroke-opacity="0.4" marker-end="url(#fa-9)"/>
-      <line x1="195" y1="120" x2="225" y2="120" stroke="${c}" stroke-opacity="0.4" marker-end="url(#fa-9)"/>
-      <line x1="305" y1="120" x2="320" y2="120" stroke="${c}" stroke-opacity="0.4" marker-end="url(#fa-9)"/>
-      <line x1="155" y1="140" x2="155" y2="190" stroke="${c}" stroke-opacity="0.25" stroke-dasharray="4 3"/>
-      <rect x="110" y="190" width="90" height="35" rx="8" fill="#232a36" stroke="${c}" stroke-opacity="0.4" stroke-width="1" stroke-dasharray="4 3"/>
-      <text x="155" y="212" text-anchor="middle" font-size="10" fill="#8394A3">ADMIN override</text>
+      <line x1="87" y1="99" x2="105" y2="99" stroke="${c}" stroke-opacity="0.35" marker-end="url(#fa9)"/>
+      <line x1="187" y1="99" x2="210" y2="99" stroke="${c}" stroke-opacity="0.35" marker-end="url(#fa9)"/>
+      <line x1="288" y1="99" x2="312" y2="99" stroke="${c}" stroke-opacity="0.35" marker-end="url(#fa9)"/>
+      <!-- ADMIN override -->
+      <line x1="146" y1="118" x2="146" y2="168" stroke="${c}" stroke-opacity="0.2" stroke-dasharray="3 3"/>
+      <rect x="100" y="168" width="92" height="32" rx="8" fill="#232a36" stroke="${c}" stroke-opacity="0.3" stroke-width="1" stroke-dasharray="3 3"/>
+      <text x="146" y="188" text-anchor="middle" font-size="9" fill="#8394A3">ADMIN override</text>
+      <!-- Labels -->
+      <text x="200" y="240" text-anchor="middle" font-size="9" fill="#8394A3" opacity="0.5">MANAGER → solo su org · ADMIN → override vía middleware</text>
     </svg>`;
   },
 
   // Slide 10 — Checklist timeline
   10: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
-    const steps = ['Fix Dockerfile', 'Auth uploadOps', 'Migrar req.orgId', 'Reducir any'];
+    const c = toneColors[tone];
+    const steps = [
+      { text: 'Fix Dockerfile', sub: 'CMD + EXPOSE' },
+      { text: 'Auth uploadOps', sub: 'Rutas admin' },
+      { text: 'Migrar req.orgId', sub: 'Controllers' },
+      { text: 'Reducir any', sub: 'Progresivo' }
+    ];
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
-      <line x1="60" y1="40" x2="60" y2="250" stroke="${c}" stroke-opacity="0.2" stroke-width="2"/>
+      <line x1="60" y1="35" x2="60" y2="255" stroke="${c}" stroke-opacity="0.15" stroke-width="2"/>
       ${steps.map((s, i) => {
-        const y = 60 + i * 50;
+        const y = 55 + i * 52;
         return `
           <circle cx="60" cy="${y}" r="14" fill="#232a36" stroke="${c}" stroke-width="2"/>
-          <text x="60" y="${y + 5}" text-anchor="middle" font-size="12" font-weight="bold" fill="${c}">${i + 1}</text>
-          <text x="90" y="${y + 5}" font-size="13" fill="#8394A3">${s}</text>`;
+          <text x="60" y="${y + 1}" text-anchor="middle" font-size="11" font-weight="bold" fill="${c}" dominant-baseline="middle">${i + 1}</text>
+          <text x="88" y="${y - 2}" font-size="13" fill="#A1AABB" font-weight="500">${s.text}</text>
+          <text x="88" y="${y + 14}" font-size="10" fill="#8394A3">${s.sub}</text>`;
       }).join('')}
     </svg>`;
   },
 
   // Slide 11 — Diamond pattern
   11: (tone) => {
-    const c = toneColors[tone] || toneColors.blue;
+    const c = toneColors[tone];
     const dots = [];
-    for (let row = 0; row < 6; row++) {
-      for (let col = 0; col < 6; col++) {
-        dots.push(`<circle cx="${120 + col * 32}" cy="${50 + row * 36}" r="2" fill="${c}" fill-opacity="0.15"/>`);
+    for (let row = 0; row < 7; row++) {
+      for (let col = 0; col < 8; col++) {
+        const dist = Math.abs(3.5 - col) + Math.abs(3 - row);
+        const op = Math.max(0.04, 0.2 - dist * 0.025);
+        dots.push(`<circle cx="${100 + col * 28}" cy="${40 + row * 32}" r="${dist < 2 ? 3 : 2}" fill="${c}" fill-opacity="${op.toFixed(2)}"/>`);
       }
     }
     return `
     <svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" font-family="Space Grotesk, sans-serif">
       <defs>
-        <filter id="dia-glow-11"><feGaussianBlur stdDeviation="6" result="b"/><feFlood flood-color="${c}" flood-opacity="0.25"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        <filter id="dg11"><feGaussianBlur stdDeviation="8" result="b"/><feFlood flood-color="${c}" flood-opacity="0.2"/><feComposite in2="b" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <rect width="400" height="280" fill="#1c212c" rx="12"/>
       ${dots.join('')}
-      <text x="200" y="155" text-anchor="middle" font-size="48" fill="${c}" filter="url(#dia-glow-11)">&#9670;</text>
-      <text x="140" y="100" text-anchor="middle" font-size="18" fill="${c}" fill-opacity="0.3">@</text>
-      <text x="260" y="100" text-anchor="middle" font-size="18" fill="${c}" fill-opacity="0.3">&lt;/&gt;</text>
-      <text x="140" y="210" text-anchor="middle" font-size="18" fill="${c}" fill-opacity="0.3">&#9993;</text>
-      <text x="260" y="210" text-anchor="middle" font-size="18" fill="${c}" fill-opacity="0.3">&#9733;</text>
+      <text x="200" y="156" text-anchor="middle" font-size="52" fill="${c}" filter="url(#dg11)">&#9670;</text>
+      <text x="200" y="245" text-anchor="middle" font-size="10" fill="#8394A3">antonio@dobacksoft.com · github.com/hermoso92</text>
     </svg>`;
   }
 };
@@ -617,7 +676,7 @@ function renderSlides() {
     article.dataset.tone = slide.tone;
 
     const svgFn = svgGenerators[index];
-    const svg = slide.svg || (svgFn ? svgFn(slide.tone, slide.title) : '');
+    const svg = slide.svg || (svgFn ? svgFn(slide.tone) : '');
 
     article.innerHTML = `
       <div class="slide-content">
@@ -652,7 +711,6 @@ function renderRail() {
     dotsDiv.className = 'rail-dots';
     dotsDiv.id = `dots-${modIndex}`;
 
-    // Add dots for slides in this module
     slides.forEach((slide, slideIndex) => {
       if (slide.module === modIndex) {
         const dot = document.createElement('button');
@@ -674,11 +732,14 @@ function renderRail() {
 // ─── Counter animation ───────────────────────────────────────────
 
 function animateCounters() {
-  document.querySelectorAll('.slide[data-index="8"] .stat').forEach(stat => {
+  if (countersAnimated) return;
+  countersAnimated = true;
+
+  document.querySelectorAll('.stat-grid .stat').forEach(stat => {
     const target = parseInt(stat.dataset.target);
     const numEl = stat.querySelector('.stat-num');
     if (!numEl) return;
-    const duration = 1200;
+    const duration = 1400;
     const start = performance.now();
     function tick(now) {
       const elapsed = now - start;
@@ -696,59 +757,55 @@ function animateCounters() {
 function goTo(index) {
   if (index < 0 || index >= slides.length) return;
 
-  // Track direction
   const old = current;
-  const isFirst = old === index;
-  const direction = isFirst ? 'forward' : (index > old ? 'forward' : 'back');
+  const direction = index >= old ? 'forward' : 'back';
   current = index;
 
   // Update slides
   document.querySelectorAll('.slide').forEach((s, i) => {
     const isActive = i === current;
     s.classList.toggle('active', isActive);
-    if (isActive) {
-      s.dataset.direction = direction;
-    }
+    if (isActive) s.dataset.direction = direction;
   });
 
-  // Update progress with tone color
+  // Progress bar
   const progressBar = document.getElementById('progress-bar');
-  const progress = ((current + 1) / slides.length) * 100;
-  progressBar.style.width = `${progress}%`;
+  progressBar.style.width = `${((current + 1) / slides.length) * 100}%`;
   progressBar.style.background = toneColors[slides[current].tone];
 
-  // Update counter
+  // Counter
   document.getElementById('counter').textContent =
     `${String(current + 1).padStart(2, '0')} / ${slides.length}`;
 
-  // Update mode badge with tone tint
+  // Badge
   const modIndex = slides[current].module;
   const badge = document.getElementById('mode-badge');
   badge.textContent = modeMap[modIndex];
   badge.style.borderColor = toneColors[slides[current].tone] + '40';
   badge.style.color = toneColors[slides[current].tone];
 
-  // Update rail active states and tone
+  // Rail
   document.getElementById('rail').style.setProperty('--rail-tone', `var(--${slides[current].tone})`);
-
   document.querySelectorAll('.rail-title').forEach((btn, i) => {
     btn.classList.toggle('active', i === modIndex);
   });
-
   document.querySelectorAll('.rail-dot').forEach((dot) => {
-    const slideIndex = parseInt(dot.dataset.slide);
-    dot.classList.toggle('active', slideIndex === current);
+    dot.classList.toggle('active', parseInt(dot.dataset.slide) === current);
   });
 
-  // Trigger counter animation on stats slide
-  if (current === 8) {
-    animateCounters();
+  // Stats animation
+  if (current === 8) animateCounters();
+
+  // Reset counter animation when leaving stats slide
+  if (old === 8 && current !== 8) {
+    countersAnimated = false;
+    document.querySelectorAll('.stat-grid .stat-num').forEach(el => { el.textContent = '0'; });
   }
 
-  // Update ambient background tone
+  // Ambient
   if (window.setAmbientTone) window.setAmbientTone(slides[current].tone);
 
-  // Save to localStorage
+  // Persist
   try { localStorage.setItem("deck-slide", current); } catch (_) {}
 }
 
@@ -757,57 +814,39 @@ function goTo(index) {
 function next() { goTo(current + 1); }
 function prev() { goTo(current - 1); }
 
-// Toggle focus mode
 function toggleFocus() {
   focusMode = !focusMode;
   document.body.classList.toggle('focus-mode', focusMode);
 }
 
-// Keyboard navigation
+// Keyboard
 document.addEventListener('keydown', (e) => {
+  if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   switch(e.key) {
-    case 'ArrowRight':
-    case ' ':
-    case 'PageDown':
-      e.preventDefault();
-      next();
-      break;
-    case 'ArrowLeft':
-    case 'PageUp':
-      e.preventDefault();
-      prev();
-      break;
-    case 'Home':
-      e.preventDefault();
-      goTo(0);
-      break;
-    case 'End':
-      e.preventDefault();
-      goTo(slides.length - 1);
-      break;
-    case 'f':
-    case 'F':
-      e.preventDefault();
-      toggleFocus();
-      break;
+    case 'ArrowRight': case ' ': case 'PageDown': case 'j': case 'l':
+      e.preventDefault(); next(); break;
+    case 'ArrowLeft': case 'PageUp': case 'k': case 'h':
+      e.preventDefault(); prev(); break;
+    case 'Home': case 'g':
+      e.preventDefault(); goTo(0); break;
+    case 'End': case 'G':
+      e.preventDefault(); goTo(slides.length - 1); break;
+    case 'f': case 'F':
+      e.preventDefault(); toggleFocus(); break;
   }
 });
 
-// Button events
+// Buttons
 document.getElementById('prev-btn').addEventListener('click', prev);
 document.getElementById('next-btn').addEventListener('click', next);
 document.getElementById('focus-btn').addEventListener('click', toggleFocus);
 
 // Touch swipe
 let touchStartX = 0;
-document.addEventListener('touchstart', (e) => {
-  touchStartX = e.touches[0].clientX;
-});
+document.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, { passive: true });
 document.addEventListener('touchend', (e) => {
   const diff = touchStartX - e.changedTouches[0].clientX;
-  if (Math.abs(diff) > 50) {
-    diff > 0 ? next() : prev();
-  }
+  if (Math.abs(diff) > 50) diff > 0 ? next() : prev();
 });
 
 // ─── Initialize ──────────────────────────────────────────────────
@@ -815,19 +854,18 @@ document.addEventListener('touchend', (e) => {
 renderSlides();
 renderRail();
 
-// Restore saved position
 const saved = Number(localStorage.getItem("deck-slide")) || 0;
 goTo(Math.min(saved, slides.length - 1));
 
-// ─── Ambient gradient background ─────────────────────────────────
+// ─── Ambient gradient background (throttled) ─────────────────────
 
 (function initAmbient() {
   const canvas = document.getElementById('ambient-bg');
   if (!canvas || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
   const ctx = canvas.getContext('2d');
-  let currentColor = { r: 127, g: 180, b: 202 }; // blue default
-  let targetColor = { ...currentColor };
+  let cur = { r: 127, g: 180, b: 202 };
+  let target = { ...cur };
 
   const toneRGB = {
     blue: { r: 127, g: 180, b: 202 },
@@ -847,22 +885,26 @@ goTo(Math.min(saved, slides.length - 1));
   resize();
   window.addEventListener('resize', resize);
 
-  // Expose setTone for goTo
   window.setAmbientTone = function(tone) {
-    targetColor = toneRGB[tone] || toneRGB.blue;
+    target = toneRGB[tone] || toneRGB.blue;
   };
 
   function lerp(a, b, t) { return a + (b - a) * t; }
 
-  function draw() {
-    currentColor.r = lerp(currentColor.r, targetColor.r, 0.03);
-    currentColor.g = lerp(currentColor.g, targetColor.g, 0.03);
-    currentColor.b = lerp(currentColor.b, targetColor.b, 0.03);
+  let lastFrame = 0;
+  function draw(now) {
+    requestAnimationFrame(draw);
+    // Throttle to ~20fps
+    if (now - lastFrame < 50) return;
+    lastFrame = now;
 
-    const { r, g, b } = currentColor;
+    cur.r = lerp(cur.r, target.r, 0.04);
+    cur.g = lerp(cur.g, target.g, 0.04);
+    cur.b = lerp(cur.b, target.b, 0.04);
+
+    const { r, g, b } = cur;
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    // Bottom-right gradient
     const g1 = ctx.createRadialGradient(
       canvas.width * 0.8, canvas.height * 0.7, 0,
       canvas.width * 0.8, canvas.height * 0.7, canvas.width * 0.5
@@ -872,7 +914,6 @@ goTo(Math.min(saved, slides.length - 1));
     ctx.fillStyle = g1;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Top-left gradient
     const g2 = ctx.createRadialGradient(
       canvas.width * 0.15, canvas.height * 0.2, 0,
       canvas.width * 0.15, canvas.height * 0.2, canvas.width * 0.4
@@ -881,8 +922,6 @@ goTo(Math.min(saved, slides.length - 1));
     g2.addColorStop(1, 'transparent');
     ctx.fillStyle = g2;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    requestAnimationFrame(draw);
   }
-  draw();
+  requestAnimationFrame(draw);
 })();
