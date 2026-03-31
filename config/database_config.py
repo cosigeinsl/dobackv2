@@ -6,7 +6,7 @@ Configuración centralizada para la base de datos PostgreSQL.
 DB_CONFIG = {
     'dbname': 'DobackSoft_v2_new',
     'user': 'postgres',
-    ***REMOVED***,  # Contraseña del usuario postgres
+    'password': 'cosigein',  # Contraseña del usuario postgres
     'host': 'localhost',
     'port': '5432'
 }

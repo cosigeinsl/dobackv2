@@ -37,7 +37,7 @@ DB_CONFIG = {
     'host': 'localhost',
     'database': 'dobacksoft',
     'user': 'postgres',
-    ***REMOVED***,
+    'password': 'cosigein',
     'port': 5432
 }
 DATA_DIR = os.path.join(os.path.dirname(__file__), 'data', 'datosDoback', 'CMadrid')

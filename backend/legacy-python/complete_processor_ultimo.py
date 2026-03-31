@@ -45,7 +45,7 @@ DB_CONFIG = {
     'host': 'localhost',
     'database': 'dobacksoft',
     'user': 'postgres',
-    ***REMOVED***,
+    'password': 'cosigein',
     'port': 5432
 }
 

@@ -27,7 +27,7 @@ class TelemetryAnalyzer:
             'host': 'localhost',
             'database': 'DobackSoft_v2_new',
             'user': 'postgres',
-            ***REMOVED***
+            'password': 'cosigein'
         }
         
         # Coordenadas de Madrid (área válida)

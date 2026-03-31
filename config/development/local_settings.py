@@ -13,7 +13,7 @@ POSTGRES_CONFIG = {
     "host": "localhost",
     "port": 5432,
     "user": "postgres",
-    ***REMOVED***,
+    "password": "cosigein",
     "database": "DobackSoft"
 }
 
@@ -22,7 +22,7 @@ APP_CONFIG = {
     "debug": True,
     "host": "localhost",
     "port": 5000,
-    "secret_key": "***REMOVED***"
+    "secret_key": "DobackSoft-secret-key-2024"
 }
 
 # Configuración de rutas
