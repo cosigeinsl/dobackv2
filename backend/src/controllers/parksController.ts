@@ -2,7 +2,11 @@
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 
-
+interface CreateParkBody {
+    name: string;
+    identifier: string;
+    geometry: unknown;
+}
 
 export async function getParks(req: Request, res: Response) {
     try {
@@ -35,7 +39,7 @@ export async function getPark(req: Request, res: Response) {
     }
 }
 
-export async function createPark(req: Request, res: Response) {
+export async function createPark(req: Request<never, never, CreateParkBody>, res: Response) {
     try {
         const { name, identifier, geometry } = req.body;
         const park = await prisma.park.create({
