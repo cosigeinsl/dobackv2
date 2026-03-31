@@ -3,7 +3,15 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
-
+interface CreateVehicleBody {
+    name: string;
+    model: string;
+    licensePlate: string;
+    brand: string;
+    identifier: string;
+    type: string;
+    parkId?: string;
+}
 
 export async function getVehicles(req: Request, res: Response) {
     try {
@@ -77,7 +85,7 @@ export async function getVehicle(req: Request, res: Response) {
     }
 }
 
-export async function createVehicle(req: Request, res: Response) {
+export async function createVehicle(req: Request<never, never, CreateVehicleBody>, res: Response) {
     try {
         const organizationId = req.orgId;
         const { name, model, licensePlate, brand, identifier, type, parkId } = req.body;
