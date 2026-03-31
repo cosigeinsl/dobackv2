@@ -312,9 +312,9 @@ export class AlertWebSocket {
         };
     }
 
-    // Enviar alerta de emergencia
-    static sendEmergencyAlert(alert: Record<string, unknown>): void {
-        this.broadcast({
+    // Enviar alerta de emergencia (scoped por organización)
+    static sendEmergencyAlert(organizationId: string, alert: Record<string, unknown>): void {
+        this.broadcastToOrganization(organizationId, {
             type: 'EMERGENCY_ALERT',
             data: alert,
             timestamp: new Date().toISOString(),
@@ -322,9 +322,9 @@ export class AlertWebSocket {
         });
     }
 
-    // Enviar alerta de vehículo
-    static sendVehicleAlert(alert: Record<string, unknown>): void {
-        this.broadcast({
+    // Enviar alerta de vehículo (scoped por organización)
+    static sendVehicleAlert(organizationId: string, alert: Record<string, unknown>): void {
+        this.broadcastToOrganization(organizationId, {
             type: 'VEHICLE_ALERT',
             data: alert,
             timestamp: new Date().toISOString(),
@@ -332,9 +332,9 @@ export class AlertWebSocket {
         });
     }
 
-    // Enviar alerta de geocerca
-    static sendGeofenceAlert(alert: Record<string, unknown>): void {
-        this.broadcast({
+    // Enviar alerta de geocerca (scoped por organización)
+    static sendGeofenceAlert(organizationId: string, alert: Record<string, unknown>): void {
+        this.broadcastToOrganization(organizationId, {
             type: 'GEOFENCE_ALERT',
             data: alert,
             timestamp: new Date().toISOString(),
@@ -342,9 +342,9 @@ export class AlertWebSocket {
         });
     }
 
-    // Enviar notificación del sistema
-    static sendSystemNotification(notification: Record<string, unknown>): void {
-        this.broadcast({
+    // Enviar notificación del sistema (scoped por organización)
+    static sendSystemNotification(organizationId: string, notification: Record<string, unknown>): void {
+        this.broadcastToOrganization(organizationId, {
             type: 'SYSTEM_NOTIFICATION',
             data: notification,
             timestamp: new Date().toISOString(),

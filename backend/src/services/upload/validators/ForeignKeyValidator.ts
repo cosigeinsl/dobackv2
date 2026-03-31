@@ -56,9 +56,9 @@ export class ForeignKeyValidator {
     }
 
     /**
-     * Valida que un vehículo existe en la BD
+     * Valida que un vehículo existe en la BD Y pertenece a la organización indicada
      */
-    static async validateVehicle(vehicleId: string): Promise<boolean> {
+    static async validateVehicle(vehicleId: string, organizationId?: string): Promise<boolean> {
         try {
             const vehicle = await prisma.vehicle.findUnique({
                 where: { id: vehicleId }
@@ -66,6 +66,11 @@ export class ForeignKeyValidator {
 
             if (!vehicle) {
                 logger.error(`Vehículo no encontrado: ${vehicleId}`);
+                return false;
+            }
+
+            if (organizationId && vehicle.organizationId !== organizationId) {
+                logger.error(`Vehículo ${vehicleId} pertenece a org ${vehicle.organizationId}, no a ${organizationId}`);
                 return false;
             }
 
@@ -102,11 +107,11 @@ export class ForeignKeyValidator {
             errors.push(`Organización inválida: ${organizationId}`);
         }
 
-        // Validar vehículo (opcional)
+        // Validar vehículo (opcional) — incluye check de pertenencia a org
         if (vehicleId) {
-            const vehicleValid = await this.validateVehicle(vehicleId);
+            const vehicleValid = await this.validateVehicle(vehicleId, organizationId);
             if (!vehicleValid) {
-                errors.push(`Vehículo inválido: ${vehicleId}`);
+                errors.push(`Vehículo inválido o no pertenece a la organización: ${vehicleId}`);
             }
         }
 

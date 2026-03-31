@@ -71,16 +71,15 @@ const {
 });
 
 export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) => {
-    if (!config.security?.csrf) {
+    if (config.security?.csrf === false) {
+        logger.warn('CSRF protection is DISABLED by configuration (ENABLE_CSRF=false). This is a security risk in production.');
         return next();
     }
     return doubleCsrfProtection(req, res, next);
 };
 
 export const csrfTokenRoute = (req: Request, res: Response) => {
-    if (!config.security?.csrf) {
-        return res.json({ csrfToken: null, enabled: false });
-    }
+    if (config.security?.csrf === false) {
     try {
         const token = generateCsrfToken(req, res);
         res.json({ csrfToken: token, enabled: true });

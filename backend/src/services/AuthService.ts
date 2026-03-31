@@ -20,6 +20,7 @@ import { UserService } from './UserService';
 
 export class AuthService {
     private readonly JWT_SECRET: string;
+    private readonly JWT_REFRESH_SECRET: string;
     private readonly JWT_EXPIRES_IN: string;
     private readonly JWT_REFRESH_EXPIRES_IN: string;
     private readonly BCRYPT_ROUNDS: number;
@@ -30,6 +31,7 @@ export class AuthService {
         // ? Asignar prisma en el constructor para evitar ReferenceError por orden de carga
         this.notificationService = notificationService;
         this.JWT_SECRET = config.jwt.secret;
+        this.JWT_REFRESH_SECRET = config.jwt.refreshSecret;
         this.JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '24h';
         this.JWT_REFRESH_EXPIRES_IN = process.env.JWT_REFRESH_EXPIRES_IN || '7d';
         this.BCRYPT_ROUNDS = config.security.bcryptRounds;
@@ -112,7 +114,7 @@ export class AuthService {
 
     public async refreshToken(refreshToken: string): Promise<AuthResponse> {
         try {
-            const decoded = jwt.verify(refreshToken, this.JWT_SECRET) as TokenPayload;
+            const decoded = jwt.verify(refreshToken, this.JWT_REFRESH_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
             const user = await prisma.user.findUnique({
                 where: { id: decoded.id }
             });
@@ -152,11 +154,13 @@ export class AuthService {
         };
 
         const accessToken = jwt.sign(payload, this.JWT_SECRET, {
-            expiresIn: this.JWT_EXPIRES_IN
+            expiresIn: this.JWT_EXPIRES_IN,
+            algorithm: 'HS256'
         } as SignOptions);
 
-        const refreshToken = jwt.sign(payload, this.JWT_SECRET, {
-            expiresIn: this.JWT_REFRESH_EXPIRES_IN
+        const refreshToken = jwt.sign({ ...payload, type: 'refresh' }, this.JWT_REFRESH_SECRET, {
+            expiresIn: this.JWT_REFRESH_EXPIRES_IN,
+            algorithm: 'HS256'
         } as SignOptions);
 
         return { accessToken, refreshToken };
@@ -164,7 +168,7 @@ export class AuthService {
 
     public async verifyToken(token: string): Promise<boolean> {
         try {
-            const decoded = jwt.verify(token, this.JWT_SECRET) as TokenPayload;
+            const decoded = jwt.verify(token, this.JWT_SECRET, { algorithms: ['HS256'] }) as TokenPayload;
             const user = await prisma.user.findUnique({
                 where: { id: decoded.id }
             });

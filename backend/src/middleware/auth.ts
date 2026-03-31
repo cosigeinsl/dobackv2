@@ -45,14 +45,14 @@ const defaultConfig: AuthConfig = {
 
 // Generar token JWT
 const generateToken = (payload: TokenPayload, expiresIn: string = defaultConfig.expiresIn): string => {
-    const options: SignOptions = { expiresIn: expiresIn as SignOptions['expiresIn'] };
+    const options: SignOptions = { expiresIn: expiresIn as SignOptions['expiresIn'], algorithm: 'HS256' };
     return jwt.sign(payload, defaultConfig.secret, options);
 };
 
 // Verificar token JWT
 const verifyToken = (token: string): TokenPayload => {
     try {
-        return jwt.verify(token, defaultConfig.secret) as TokenPayload;
+        return jwt.verify(token, defaultConfig.secret, { algorithms: ['HS256'] }) as TokenPayload;
     } catch (error) {
         throw new ApiError(401, 'Token inválido');
     }
