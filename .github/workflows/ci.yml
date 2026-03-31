@@ -251,7 +251,7 @@ jobs:
         node-version: '20'
         
     - name: 🔍 Verificar env.example no tiene valores inseguros
-      run: npx ts-node scripts/check-training-env.ts
+      run: npx tsx scripts/check-training-env.ts
 
   # ✅ Job 4: Verificar base de datos
   database-check:
