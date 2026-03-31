@@ -37,7 +37,7 @@ WORKDIR /app
 RUN node backend/node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma
 
 # 6) Build TS (allow errors to emit partial build)
-RUN npx tsc || true
+RUN node_modules/.bin/tsc || true
 
 
 # =========================
