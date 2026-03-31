@@ -853,6 +853,8 @@ model OrganizationConfig {
   automatedReportsFrequency  String?
   automatedReportsLastSent   DateTime?
   automatedReportsRecipients String[]       @default([])
+  fleetmindEnabled           Boolean        @default(true)
+  fleetmindWeights           Json?
   Organization               Organization   @relation(fields: [organizationId], references: [id])
 }
 

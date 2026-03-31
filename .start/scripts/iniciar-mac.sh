@@ -177,7 +177,7 @@ echo ""
 # -----------------------------------------------------------------------------
 # Paso 6: Crear rama personal
 # -----------------------------------------------------------------------------
-echo -e "${AMARILLO>[6/7] Creando tu rama personal...${NC}"
+echo -e "${AMARILLO}[6/7] Creando tu rama personal...${NC}"
 
 cd "$PROJECT_ROOT"
 

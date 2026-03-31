@@ -3,7 +3,12 @@ import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
-
+interface CreateZoneBody {
+    name: string;
+    type: string;
+    geometry: unknown;
+    parkId?: string;
+}
 
 export async function getZones(req: Request, res: Response) {
     try {
@@ -65,7 +70,7 @@ export async function getZone(req: Request, res: Response) {
     }
 }
 
-export async function createZone(req: Request, res: Response) {
+export async function createZone(req: Request<never, never, CreateZoneBody>, res: Response) {
     try {
         const { name, type, geometry, parkId } = req.body;
         const zone = await prisma.zone.create({
