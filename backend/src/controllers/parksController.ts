@@ -47,7 +47,7 @@ export async function createPark(req: Request<never, never, CreateParkBody>, res
             data: {
                 name,
                 identifier,
-                geometry: geometry as Prisma.JsonObject,
+                geometry,
                 organizationId: req.orgId!,
             },
         });

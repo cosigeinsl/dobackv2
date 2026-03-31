@@ -82,17 +82,10 @@ export async function indexSingleRecord(organizationId: string, sourceTable: Sou
 
 async function fetchPage(sourceTable: SourceTable, organizationId: string, cursor?: string): Promise<Record<string, unknown>[]> {
     const table = TABLE_MAP[sourceTable];
-
-    if (cursor) {
-        const rows = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(
-            `SELECT * FROM "${table}" WHERE "organizationId" = $1 AND "id" > $2 ORDER BY "id" ASC LIMIT ${PAGE_SIZE}`,
-            organizationId, cursor
-        );
-        return rows;
-    }
+    const cursorClause = cursor ? `AND "id" > '${cursor}'` : '';
 
     const rows = await prisma.$queryRawUnsafe<Record<string, unknown>[]>(
-        `SELECT * FROM "${table}" WHERE "organizationId" = $1 ORDER BY "id" ASC LIMIT ${PAGE_SIZE}`,
+        `SELECT * FROM "${table}" WHERE "organizationId" = $1 ${cursorClause} ORDER BY "id" ASC LIMIT ${PAGE_SIZE}`,
         organizationId
     );
     return rows;

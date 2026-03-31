@@ -78,7 +78,7 @@ export async function createZone(req: Request<never, never, CreateZoneBody>, res
             data: {
                 name,
                 type,
-                geometry: geometry as Prisma.JsonObject,
+                geometry,
                 parkId,
                 organizationId: req.orgId!,
             },

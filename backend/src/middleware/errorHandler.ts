@@ -18,14 +18,7 @@ export const errorHandler = (err: Error, req: Request, res: Response, _next: Nex
         ? 'Error interno del servidor'
         : err.message;
     const requestId = req.requestId ?? (req.headers['x-request-id'] as string) ?? undefined;
-    const context: { requestId?: string; path?: string; method?: string; details?: ErrorDetail[] } = { 
-        requestId, 
-        path: req.path, 
-        method: req.method 
-    };
-    if (httpErr.details) {
-        context.details = Array.isArray(httpErr.details) ? httpErr.details as ErrorDetail[] : [httpErr.details as ErrorDetail];
-    }
+    const context = { requestId, path: req.path, method: req.method, details: httpErr.details };
     if (statusCode >= 500) {
         logger.error('Error no manejado', { error: err.message, stack: err.stack, path: req.path, method: req.method, requestId });
     } else {

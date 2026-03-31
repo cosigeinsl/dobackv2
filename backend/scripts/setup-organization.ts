@@ -39,7 +39,7 @@ async function setupOrganization() {
 
         if (!adminUser) {
             // Crear usuario admin
-            const hashedPassword = await bcrypt.hash(process.env.SEED_PASSWORD ?? 'admin123', 10);
+            const hashedPassword = await bcrypt.hash('admin123', 10);
             adminUser = await prisma.user.create({
                 data: {
                     email: 'admin@cmadrid.com',

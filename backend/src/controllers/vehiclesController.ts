@@ -97,7 +97,7 @@ export async function createVehicle(req: Request<never, never, CreateVehicleBody
                 licensePlate,
                 brand,
                 identifier,
-                type: type as Prisma.VehicleType,
+                type,
                 parkId,
                 organizationId: organizationId!,
             },
