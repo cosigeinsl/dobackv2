@@ -23,7 +23,7 @@ COPY prisma/ ./prisma/
 
 # 3) Instalamos deps del backend (retry ante ECONNRESET en CI)
 WORKDIR /app/backend
-RUN for i in 1 2 3; do npm ci && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
+RUN for i in 1 2 3; do npm ci --legacy-peer-deps && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
 
 # 4) Copiamos el código del backend
 COPY backend/ ./
@@ -73,7 +73,7 @@ WORKDIR /app
 # instalamos solo prod deps del backend (retry ante ECONNRESET en CI)
 COPY backend/package*.json ./backend/
 WORKDIR /app/backend
-RUN for i in 1 2 3; do npm ci --omit=dev && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
+RUN for i in 1 2 3; do npm ci --omit=dev --legacy-peer-deps && npm cache clean --force && exit 0; echo "Retry $i/3..."; sleep 15; done; exit 1
 
 # copiamos dist + prisma client generado + scripts (import OSM road_speed_limits)
 COPY --from=builder /app/backend/dist ./dist
