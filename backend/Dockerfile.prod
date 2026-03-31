@@ -36,8 +36,8 @@ ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 WORKDIR /app
 RUN node backend/node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma
 
-# 6) Build TS (allow errors to emit partial build)
-RUN ./node_modules/.bin/tsc || ./node_modules/typescript/bin/tsc || true
+# 6) Install typescript and build TS
+RUN npm install --no-save typescript ts-node && ./node_modules/.bin/tsc || true
 
 
 # =========================
