@@ -17,9 +17,8 @@ import { createLogger } from '../../utils/logger';
 const logger = createLogger('UploadToEventsTest');
 const prisma = new PrismaClient();
 
-// TODO: This test requires the full stack running (Redis, Express, file upload pipeline).
-// It tests the upload-to-events flow end-to-end and needs proper test infrastructure
-// with Redis mocking or a running Redis instance.
+// NOTA: Este test requiere stack completo (Redis, Express, file upload pipeline).
+// Está saltado (describe.skip) hasta configurar infraestructura de test.
 describe.skip('Upload to Events Flow', () => {
     let authToken: string;
     let organizationId: string;

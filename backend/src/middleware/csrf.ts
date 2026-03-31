@@ -19,9 +19,13 @@ const CSRF_COOKIE_NAME = '__csrf';
 const CSRF_HEADER_NAME = 'x-csrf-token';
 
 const getSecret = () => {
-    const secret = process.env.CSRF_SECRET || process.env.JWT_SECRET || 'csrf-secret-fallback';
-    if (secret === 'csrf-secret-fallback') {
-        logger.warn('CSRF: Usando secret por defecto. Definir CSRF_SECRET o JWT_SECRET en producción.');
+    const secret = process.env.CSRF_SECRET || process.env.JWT_SECRET;
+    if (!secret) {
+        if (process.env.NODE_ENV === 'production') {
+            throw new Error('CSRF_SECRET o JWT_SECRET debe estar definido en producción');
+        }
+        logger.warn('CSRF: Usando secret temporal para desarrollo. Definir CSRF_SECRET o JWT_SECRET en producción.');
+        return 'csrf-secret-temp-dev-only-' + Date.now(); // Temporal para dev, cambia cada reinicio
     }
     return secret;
 };

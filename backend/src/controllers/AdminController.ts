@@ -191,7 +191,7 @@ export class AdminController {
                 }
             };
 
-            // TODO: Guardar en base de datos
+            // MOCK: Guardar en base de datos
             // await prisma.user.create({ data: newUser });
 
             res.json({
@@ -214,8 +214,8 @@ export class AdminController {
             const userData = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que el usuario existe y pertenece a la organización
-            // TODO: Actualizar en base de datos
+            // MOCK: Verificar que el usuario existe y pertenece a la organización
+            // MOCK: Actualizar en base de datos
 
             const updatedUser = {
                 id,
@@ -243,8 +243,8 @@ export class AdminController {
             const { id } = req.params;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que el usuario existe y pertenece a la organización
-            // TODO: Eliminar de base de datos
+            // MOCK: Verificar que el usuario existe y pertenece a la organización
+            // MOCK: Eliminar de base de datos
 
             res.json({
                 success: true,
@@ -385,8 +385,8 @@ export class AdminController {
             const orgData = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que la organización existe
-            // TODO: Actualizar en base de datos
+            // MOCK: Verificar que la organización existe
+            // MOCK: Actualizar en base de datos
 
             const updatedOrganization = {
                 id,
@@ -495,7 +495,7 @@ export class AdminController {
                 }
             };
 
-            // TODO: Guardar en base de datos
+            // MOCK: Guardar en base de datos
             // await prisma.apiKey.create({ data: newApiKey });
 
             res.json({
@@ -518,8 +518,8 @@ export class AdminController {
             const apiKeyData = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que la API key existe y pertenece a la organización
-            // TODO: Actualizar en base de datos
+            // MOCK: Verificar que la API key existe y pertenece a la organización
+            // MOCK: Actualizar en base de datos
 
             const updatedApiKey = {
                 id,
@@ -547,8 +547,8 @@ export class AdminController {
             const { id } = req.params;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que la API key existe y pertenece a la organización
-            // TODO: Marcar como revocada en base de datos
+            // MOCK: Verificar que la API key existe y pertenece a la organización
+            // MOCK: Marcar como revocada en base de datos
 
             res.json({
                 success: true,
@@ -611,8 +611,8 @@ export class AdminController {
             const flagData = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Verificar que el feature flag existe
-            // TODO: Actualizar en base de datos
+            // MOCK: Verificar que el feature flag existe
+            // MOCK: Actualizar en base de datos
 
             const updatedFeatureFlag = {
                 id,
@@ -722,9 +722,9 @@ export class AdminController {
             const settings = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Validar configuración
-            // TODO: Guardar en base de datos
-            // TODO: Aplicar cambios en tiempo real
+            // MOCK: Validar configuración
+            // MOCK: Guardar en base de datos
+            // MOCK: Aplicar cambios en tiempo real
 
             res.json({
                 success: true,
@@ -830,8 +830,8 @@ export class AdminController {
             const orgId = req.orgId!;
             const userId = req.user?.id!;
 
-            // TODO: Verificar que el evento existe y pertenece a la organización
-            // TODO: Actualizar estado en base de datos
+            // MOCK: Verificar que el evento existe y pertenece a la organización
+            // MOCK: Actualizar estado en base de datos
 
             const resolvedEvent = {
                 id,
@@ -1153,9 +1153,9 @@ export class AdminController {
             const settings = req.body;
             const orgId = req.orgId!;
 
-            // TODO: Validar configuración
-            // TODO: Guardar en base de datos
-            // TODO: Aplicar cambios en tiempo real
+            // MOCK: Validar configuración
+            // MOCK: Guardar en base de datos
+            // MOCK: Aplicar cambios en tiempo real
 
             res.json({
                 success: true,

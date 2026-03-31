@@ -2,9 +2,8 @@ import bcrypt from 'bcrypt';
 import request from 'supertest';
 import { app, prisma, server, webSocketService } from '../../app';
 
-// TODO: The /api/vehicles route is imported in routes/index.ts but never mounted
-// (vehiclesRoutes is imported but no router.use() call for it).
-// This test suite cannot pass until the route is re-mounted.
+// NOTA: La ruta /api/vehicles está importada en routes/index.ts pero no montada.
+// Este test está saltado hasta montar la ruta.
 describe.skip('Vehicles Integration Tests', () => {
     let testOrganization: { id: string };
     let testUser: { id: string };

@@ -769,8 +769,7 @@ async function validateKPISummary(
         }
     });
 
-    // TODO: Llamar al endpoint /api/kpis/summary y comparar
-    // Por ahora, marcamos como validado si los cálculos son razonables
+    // NOTA: Falta llamar al endpoint /api/kpis/summary para comparar
 
     return {
         vehicleId: vehicleIdentifier,
