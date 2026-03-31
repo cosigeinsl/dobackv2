@@ -54,6 +54,7 @@ export interface ChatResponse {
     confidence: ConfidenceLevel;
     citations: SourceCitation[];
     tokensUsed: number;
+    estimatedCost: number; // USD approximation based on GPT-5 pricing
 }
 
 // ── Alert Brain ───────────────────────────────────────────────

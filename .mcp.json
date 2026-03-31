@@ -1,8 +1,8 @@
 {
   "mcpServers": {
     "docker": {
-      "command": "docker",
-      "args": ["mcp", "gateway", "run"]
+      "command": "npx",
+      "args": ["-y", "@0xshariq/docker-mcp-server@latest"]
     }
   }
 }

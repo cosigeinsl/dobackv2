@@ -54,7 +54,8 @@ export async function chat(
             content: fallbackContent,
             confidence: 'low',
             citations: [],
-            tokensUsed: 0
+            tokensUsed: 0,
+            estimatedCost: 0
         };
     }
 
@@ -91,6 +92,14 @@ export async function chat(
     const responseText = aiResponse.output_text ?? 'No pude generar una respuesta. Intentá de nuevo.';
     const responseId = aiResponse.id;
     const tokensUsed = aiResponse.usage?.total_tokens ?? 0;
+    
+    // Calculate estimated cost (OpenAI GPT-5 pricing ~$10/M input, $40/M output)
+    // Using approximate 70/30 input/output split
+    const inputTokens = Math.round(tokensUsed * 0.7);
+    const outputTokens = Math.round(tokensUsed * 0.3);
+    const estimatedCost = (inputTokens / 1_000_000) * 10 + (outputTokens / 1_000_000) * 40;
+    
+    logger.info(`FleetMind: ${tokensUsed} tokens, ~$${estimatedCost.toFixed(4)} estimated cost`);
 
     // 8. Parse citations from chunks used
     const citations = buildCitations(chunks);
@@ -117,7 +126,8 @@ export async function chat(
         content: responseText,
         confidence,
         citations,
-        tokensUsed
+        tokensUsed,
+        estimatedCost: Math.round(estimatedCost * 10000) / 10000
     };
 }
 
