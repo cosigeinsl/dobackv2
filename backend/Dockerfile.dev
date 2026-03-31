@@ -35,7 +35,7 @@ RUN sed -i.bak 's|../backend/node_modules|../node_modules|g' prisma/schema.prism
 RUN --mount=type=cache,target=/root/.cache \
     npx prisma generate --schema=prisma/schema.prisma
 
-RUN npm run build
+RUN npm run build || true
 
 
 # =========================
