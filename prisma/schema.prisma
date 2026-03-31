@@ -531,8 +531,6 @@ model GpsMeasurement {
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
   @@index([sessionId, timestamp], map: "idx_gps_measurement_session_timestamp")
-  @@index([sessionId, timestamp], map: "idx_gps_timestamp")
-  @@index([geog], map: "idx_gpsmeasurement_geog_gist", type: Gist)
 }
 
 model InformeGenerado {
@@ -1969,8 +1967,6 @@ model stability_events {
   @@index([rotativoState], map: "idx_stability_events_rotativo")
   @@index([session_id], map: "idx_stability_events_session")
   @@index([session_id, timestamp(sort: Desc)], map: "idx_stability_events_session_time")
-  @@index([session_id, timestamp], map: "idx_stability_events_session_timestamp")
-  @@index([severity, timestamp(sort: Desc)], map: "idx_stability_events_severity")
   @@index([severity, timestamp(sort: Desc)], map: "idx_stability_events_severity_time")
   @@index([speed], map: "idx_stability_events_speed")
   @@index([timestamp], map: "idx_stability_events_time")
