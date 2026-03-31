@@ -161,7 +161,7 @@ jobs:
     
     services:
       postgres:
-        image: postgis/postgis:17-3.4
+        image: pgvector/pgvector:0.8.0-17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: cosigein
@@ -186,6 +186,12 @@ jobs:
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
       run: npm ci
+       
+    - name: 🗄️ Habilitar extensiones PostGIS y vector
+      run: |
+        sudo apt-get update && sudo apt-get install -y postgresql-17-postgis-3
+        PGPASSWORD=cosigein psql -h localhost -U postgres -d dobacksoft_test -c "CREATE EXTENSION IF NOT EXISTS postgis;"
+        PGPASSWORD=cosigein psql -h localhost -U postgres -d dobacksoft_test -c "CREATE EXTENSION IF NOT EXISTS vector;"
       
     - name: 🔧 Configurar variables de entorno PLASMA
       working-directory: ./backend
