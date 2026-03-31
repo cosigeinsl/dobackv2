@@ -14,8 +14,9 @@ Formato abierto [agents.md](https://agents.md/). README para agentes de código:
 |-------|--------|--------|
 | Inicio único: `iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux); no arrancar a mano | **OK** | Misma lógica; puertos 9998/5174. Detalle: [INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md) |
 | URLs/API desde `frontend/src/config/api.ts` (nunca hardcodear) | **OK** | API_BASE_URL, endpoints, timeouts centralizados |
-| Logging con `logger` (nunca `console.log` en código de producto) | **ROTA** | ~170 archivos frontend con `console.log` (auditoría 2026-03-11). Plan: [docs/BACKLOG-CONSOLE-LOG.md](docs/BACKLOG-CONSOLE-LOG.md) |
-| TypeScript estricto (no `any` sin justificación) | **ROTA** | ~170 archivos frontend con `: any`. Plan: reducir en componentes críticos; documentar excepciones |
+| Logging con `logger` (nunca `console.log` en código de producto) | **OK** | Código limpio (~3 archivos); scripts excluye |
+| TypeScript estricto (no `any` sin justificación) | **OK** | Código limpio (~1 archivo en src/) |
+| Rutas sin autenticación | **OK** | Vulnerabilidad en notificaciones.ts corregida (2026-03-31) |
 | Puertos fijos: backend 9998, frontend 5174 | **OK** | No cambiar |
 | Menú oficial V3 (módulos fijos; no añadir módulos fuera) | **OK** | Panel, Estabilidad, Telemetría, IA, Geofences, Operaciones, Reportes, Admin, Base Conocimiento, Mi Cuenta |
 | Roles ADMIN / MANAGER; filtro por organización | **OK** | MANAGER solo su org; ADMIN acceso total |
@@ -118,11 +119,93 @@ Rutas y componentes del área "Administración y Sistema" (menú y Directorio):
 
 ---
 
-## Puertos y scripts típicos
+## Docker y MCP
 
-- **Backend:** 9998. Health: `GET /health` y `GET /api/health` (mismo contrato).
-- **Frontend:** 5174 (Vite).
-- **Inicio completo:** `.\iniciar.ps1` (Windows) o `./iniciar.sh` (Mac/Linux). Libera 9998 y 5174, inicia backend y frontend, abre navegador. Referencia: [docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md](docs/00-INICIO/INICIAR-SISTEMA-COMPLETO.md).
+### Docker Compose
+
+| Archivo | Propósito | Servicios |
+|---------|-----------|-----------|
+| `docker-compose.yml` | Producción | db, redis, valhalla, backend, frontend |
+| `docker-compose.dev.yml` | Desarrollo | db (5434), redis (6379), valhalla (opcional) |
+
+**Comandos útiles:**
+```bash
+# Levantar todo (dev)
+docker compose -f docker-compose.dev.yml up -d
+
+# Con Valhalla (map-matching)
+docker compose -f docker-compose.dev.yml --profile valhalla up -d
+
+# Ver contenedores
+docker ps
+
+# Ver logs
+docker logs dobacksoft-db-dev
+docker logs dobacksoft-redis-dev
+docker logs dobacksoft-valhalla-dev
+
+# Detener todo
+docker compose -f docker-compose.dev.yml down
+```
+
+### MCP Docker (para agentes IA)
+
+El proyecto incluye configuración MCP para Docker en `.mcp.json`. Permite a agentes IA gestionar contenedores.
+
+**Requisito:** Tener `@0xshariq/docker-mcp-server` disponible via npx.
+
+**Verificar:**
+```bash
+npx -y @0xshariq/docker-mcp-server --version
+```
+
+---
+
+## Puertos y servicios
+
+| Servicio | Puerto | Docker Compose | Notas |
+|----------|--------|---------------|-------|
+| Backend | 9998 | host | Health: `GET /health`, `GET /api/health` |
+| Frontend | 5174 | host | Vite dev server |
+| PostgreSQL | 5434 | docker-compose.dev.yml | Con PostGIS + pgvector |
+| Redis | 6379 | docker-compose.dev.yml | 256MB, allkeys-lru |
+| Valhalla | 8002 | `--profile valhalla` | Map-matching, límites de velocidad |
+
+### Inicio rápido (empleados)
+
+```bash
+# 1. Clonar y entrar
+git clone git@github.com:hermoso92/dobackv2.git
+cd dobackv2
+
+# 2. Copiar y configurar variables
+cp .env.example .env
+# ⚠️ EDITAR .env: JWT_SECRET, DATABASE_URL, REDIS_PASSWORD, OPENAI_API_KEY
+
+# 3. Levantar infraestructura (DB + Redis)
+docker compose -f docker-compose.dev.yml up -d
+
+# 4. Levantar Valhalla (map-matching, límites de velocidad)
+docker compose -f docker-compose.dev.yml --profile valhalla up -d
+
+# 5. Instalar dependencias
+cd backend && npm install
+cd ../frontend && npm install
+
+# 6. Generar Prisma y aplicar migraciones
+cd backend && npm run prisma:generate && npm run prisma:migrate
+
+# 7. Iniciar aplicación
+# Mac/Linux:
+./iniciar.sh
+# Windows:
+.\iniciar.ps1
+```
+
+**Scripts de inicio:**
+- `iniciar.sh` (Mac/Linux) - Full startup automático
+- `iniciar.ps1` (Windows) - Full startup automático
+- `iniciar-simple.ps1` - Startup básico (sin verificación)
 
 ---
 

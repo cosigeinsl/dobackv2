@@ -1,8 +1,14 @@
 import { Router } from 'express';
+import { authenticate } from '../middleware/auth';
+import { requireOrg } from '../middleware/requireOrg';
 import { NotificacionController } from '../controllers/NotificacionController';
 
 const router = Router();
 const controller = new NotificacionController();
+
+// Todas las rutas requieren autenticación y organización
+router.use(authenticate);
+router.use(requireOrg);
 
 router.post('/', controller.crearNotificacion.bind(controller));
 router.put('/:id', controller.actualizarNotificacion.bind(controller));
