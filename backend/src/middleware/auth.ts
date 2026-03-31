@@ -4,6 +4,7 @@ import { NextFunction, Request, Response } from 'express';
 import jwt, { JwtPayload, SignOptions } from 'jsonwebtoken';
 import { config } from '../config/env';
 import { prisma, withPrismaReconnect } from '../lib/prisma'; // ✅ SINGLETON DE PRISMA + WRAPPER
+import { TokenBlocklistService } from '../services/TokenBlocklistService';
 import { TokenPayload, UserRole } from '../types/auth';
 import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
@@ -86,6 +87,14 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
 
         // Verificar el token JWT
         const decoded = verifyToken(token) as TokenPayload;
+
+        // Check if user's tokens have been globally revoked (logout)
+        if (decoded.id && decoded.iat) {
+            const isBlocked = await TokenBlocklistService.isUserBlocked(decoded.id, decoded.iat);
+            if (isBlocked) {
+                return res.status(401).json({ error: 'Token revocado' });
+            }
+        }
 
         // Buscar el usuario en la base de datos para validar que existe y está activo
         // ✅ WRAPPED con withPrismaReconnect para manejar desconexiones

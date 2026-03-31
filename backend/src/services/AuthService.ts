@@ -16,6 +16,7 @@ import { ApiError } from '../utils/ApiError';
 import { logger } from '../utils/logger';
 import { logAudit } from './AuditService';
 import { NotificationService } from './NotificationService';
+import { TokenBlocklistService } from './TokenBlocklistService';
 import { UserService } from './UserService';
 
 export class AuthService {
@@ -182,11 +183,14 @@ export class AuthService {
 
     public async logout(userId: string): Promise<void> {
         try {
+            // Block all tokens for this user (any token issued before now is invalid)
+            await TokenBlocklistService.blockAllForUser(userId, 7 * 24 * 3600);
+
             await logAudit({
                 decision: 'USER_LOGOUT',
                 who: userId,
-                what: { userId },
-                why: 'Logout exitoso'
+                what: { userId, tokenRevoked: true },
+                why: 'Logout exitoso — tokens revocados'
             });
         } catch (error) {
             logger.error('Error en logout', { error });
