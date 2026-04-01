@@ -1,9 +1,22 @@
 /**
- * FASE 5: Compound Event Detector
- * 
+ * @deprecated ⚠️ EXPERIMENTAL - NO USAR EN NUEVO CÓDIGO
+ *
+ * Este detector compuesto no está importado en ningún lugar del código de
+ * producción. Solo es referenciado en su propio test.
+ * Excluido de compilación en tsconfig.json.
+ *
+ * Para detección de eventos en producción, usar SIEMPRE:
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * ```
+ *
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ *
+ * FASE 5: Compound Event Detector (experimental)
+ *
  * Orquestador de múltiples detectores de eventos de estabilidad.
  * Consolida eventos de diferentes fuentes, prioriza y deduplica.
- * 
+ *
  * ARQUITECTURA:
  * - Integra EventDetectorWithGPS (detector principal)
  * - Integra SlopeDetector (pendientes)
@@ -11,7 +24,7 @@
  * - Integra ContextualEngine (análisis contextual)
  * - Priorización automática por severidad + tipo
  * - Deduplicación espaciotemporal
- * 
+ *
  * @author DobackSoft
  * @version 1.0
  */

@@ -1,7 +1,19 @@
 /**
- * Servicio de detección mejorada de eventos
+ * @deprecated ⚠️ LEGACY - NO USAR EN NUEVO CÓDIGO
+ *
+ * Este servicio no está importado en ningún lugar del código de producción.
+ * Excluido de compilación en tsconfig.json.
+ *
+ * Para detección de eventos en producción, usar SIEMPRE:
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * ```
+ *
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ *
+ * Servicio de detección mejorada de eventos (legacy)
  * Adaptado de doback_detection.py para TypeScript
- * 
+ *
  * Funcionalidades:
  * - Encontrar mínimos locales con prominencia
  * - Clasificar eventos por riesgo

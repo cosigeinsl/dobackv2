@@ -427,6 +427,41 @@ class RedisService {
         }
     }
 
+    /**
+     * Try to acquire a distributed lock (SET key value EX ttl NX).
+     * Returns true if the lock was acquired, false if already held.
+     */
+    async acquireLock(key: string, ttlSeconds: number): Promise<boolean> {
+        if (!this.isConnected()) {
+            return false;
+        }
+
+        try {
+            const result = await this.client!.sendCommand([
+                'SET', key, Date.now().toString(), 'EX', String(ttlSeconds), 'NX'
+            ]);
+            return result === 'OK';
+        } catch (error: unknown) {
+            logger.error('Error acquiring Redis lock', { key, error: error instanceof Error ? error.message : String(error) });
+            return false;
+        }
+    }
+
+    /**
+     * Release a distributed lock acquired with acquireLock.
+     */
+    async releaseLock(key: string): Promise<void> {
+        if (!this.isConnected()) {
+            return;
+        }
+
+        try {
+            await this.client!.del(key);
+        } catch (error: unknown) {
+            logger.error('Error releasing Redis lock', { key, error: error instanceof Error ? error.message : String(error) });
+        }
+    }
+
     private extractUsedMemory(info: string | null): string | null {
         if (!info) return null;
 

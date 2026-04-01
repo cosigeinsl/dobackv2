@@ -1,6 +1,19 @@
 /**
- * Detector Avanzado de Eventos de Estabilidad
- * 
+ * @deprecated ⚠️ EXPERIMENTAL - NO USAR EN NUEVO CÓDIGO
+ *
+ * Detector experimental nunca integrado en producción.
+ * Solo es importado por EventDetectorFactory (también deprecated).
+ * Excluido de compilación en tsconfig.json.
+ *
+ * Para detección de eventos en producción, usar SIEMPRE:
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * ```
+ *
+ * DETECTOR CANÓNICO: EventDetectorWithGPS
+ *
+ * Detector Avanzado de Eventos de Estabilidad (experimental)
+ *
  * Mejoras vs IncliSafe V1:
  * - Eventos adaptativos según contexto (velocidad, ubicación)
  * - Confianza calculada (0-1) para cada evento

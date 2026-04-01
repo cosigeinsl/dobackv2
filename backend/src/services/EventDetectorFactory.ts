@@ -1,11 +1,22 @@
 /**
- * FASE -1: Event Detector Factory
- * 
+ * @deprecated ⚠️ EXPERIMENTAL - NO USAR EN NUEVO CÓDIGO
+ *
+ * Esta factory nunca fue usada en producción. No hay rutas ni servicios activos
+ * que la instancien. AutoSessionProcessor usa EventDetectorWithGPS directamente.
+ * Excluido de compilación en tsconfig.json.
+ *
+ * NOTA: EventDetectorWithGPS importa `DetectionResult` como type-only desde aquí.
+ * Si se elimina este archivo en el futuro, mover DetectionResult a EventDetectorWithGPS.
+ *
+ * Para detección de eventos en producción, usar SIEMPRE:
+ * ```typescript
+ * import { EventDetectorWithGPS } from './EventDetectorWithGPS';
+ * ```
+ *
  * DETECTOR CANÓNICO: EventDetectorWithGPS
- * - Fuente única de verdad para generación de eventos
- * - Correlaciona estabilidad + GPS + CAN
- * - Usado en producción
- * 
+ *
+ * FASE -1: Event Detector Factory (experimental)
+ *
  * DECISIÓN TÉCNICA: Constraint único previene duplicados
  * - @@unique([session_id, timestamp, type])
  * - Upsert con update:{} (inmutable)

@@ -17,20 +17,30 @@ import { isFleetMindEnabled } from '../config/env';
 import { enqueueReindexOrg } from '../services/fleetmind/FleetMindQueueService';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { redisService } from '../services/redisService';
 
-// Overlap protection: track running jobs to prevent concurrent execution
-const runningJobs = new Set<string>();
+// Overlap protection: distributed Redis lock — survives process restarts and works across multiple instances.
+// TTL of 10 minutes auto-releases the lock if the process crashes mid-job.
+const LOCK_TTL_SECONDS = 600;
 
 async function withMutex(jobName: string, fn: () => Promise<void>): Promise<void> {
-    if (runningJobs.has(jobName)) {
-        logger.warn(`Skipping ${jobName} — previous execution still running`);
+    const lockKey = `cron:lock:${jobName}`;
+
+    if (!redisService.isConnected()) {
+        logger.warn(`Skipping cron ${jobName}: Redis not available`);
         return;
     }
-    runningJobs.add(jobName);
+
+    const acquired = await redisService.acquireLock(lockKey, LOCK_TTL_SECONDS);
+    if (!acquired) {
+        logger.debug(`Cron ${jobName} already running (Redis lock held)`);
+        return;
+    }
+
     try {
         await fn();
     } finally {
-        runningJobs.delete(jobName);
+        await redisService.releaseLock(lockKey);
     }
 }
 
@@ -142,21 +152,20 @@ export function initializeCronJobs(): void {
         async () => {
             logger.info('🧹 Ejecutando limpieza de datos antiguos');
             try {
-                // Eliminar alertas resueltas de hace más de 6 meses
-                const sixMonthsAgo = new Date();
-                sixMonthsAgo.setMonth(sixMonthsAgo.getMonth() - 6);
+                // Eliminar MissingFileAlert resueltas con más de 90 días de antigüedad
+                const ninetyDaysAgo = new Date();
+                ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
 
-                // TODO: Implementar limpieza
-                // await prisma.missingFileAlert.deleteMany({
-                //     where: {
-                //         status: 'RESOLVED',
-                //         resolvedAt: {
-                //             lt: sixMonthsAgo
-                //         }
-                //     }
-                // });
+                const deleted = await prisma.missingFileAlert.deleteMany({
+                    where: {
+                        status: 'RESOLVED',
+                        resolvedAt: {
+                            lt: ninetyDaysAgo
+                        }
+                    }
+                });
 
-                logger.info('✅ Limpieza completada');
+                logger.info(`✅ Limpieza completada: ${deleted.count} alertas antiguas eliminadas`);
             } catch (error) {
                 logger.error('❌ Error en limpieza de datos', error);
             }
