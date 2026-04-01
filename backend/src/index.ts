@@ -1,6 +1,6 @@
 import { createServer } from 'http';
 import { app } from './config/server';
-import { initializeCronJobs } from './cron';
+import { initializeCronJobs, stopAllCronJobs } from './cron';
 import { redisService } from './services/redisService';
 import { WebSocketService } from './services/WebSocketService';
 import { commandCenterService } from './services/CommandCenterService';
@@ -11,12 +11,18 @@ import { CommandCenterWebSocket } from './websocket/commandCenterWebSocket';
 import { PuppeteerMapService } from './services/puppeteerMapService';
 
 // ✅ Inicializar worker de reportes BullMQ; si Redis conecta antes, se aplica noeviction y se evita el aviso de BullMQ
+// Las referencias se guardan en módulo-scope para poder cerrarlos en gracefulShutdown
+let reportWorkerRef: { close(): Promise<void> } | null = null;
+let fleetmindWorkerRef: { close(): Promise<void> } | null = null;
+
 try {
     redisService
         .connect()
         .then(() => import('./workers/reportWorker'))
         .catch(() => import('./workers/reportWorker'))
-        .then(() => import('./workers/fleetmindIndexingWorker').catch(() => logger.debug('FleetMind worker: skipped (Redis or config unavailable)')))
+        .then((mod) => { reportWorkerRef = mod.reportWorker; return mod; })
+        .then(() => import('./workers/fleetmindIndexingWorker').catch(() => { logger.debug('FleetMind worker: skipped (Redis or config unavailable)'); return null; }))
+        .then((mod) => { if (mod) fleetmindWorkerRef = mod.fleetmindIndexingWorker; })
         .then(() => logger.debug('✅ Workers iniciados (report + fleetmind)'))
         .catch((error) => {
             logger.debug('⚠️ No se pudo iniciar report worker (Redis puede no estar disponible)', {
@@ -105,13 +111,24 @@ process.on('unhandledRejection', (error) => {
 async function gracefulShutdown(signal: string) {
     logger.info(`Recibida señal ${signal}; cerrando servidor y conexiones...`);
 
-    // 1. Stop accepting new WS connections
+    // 1. Stop accepting new WS connections (todos los servidores WS)
     CommandCenterWebSocket.shutdown();
+    AlertWebSocket.close(); // Cierra /ws/alerts y desconecta clientes de alertas
+    wsService.close();      // Cierra /ws (base) y limpia el ping interval
 
-    // 2. Stop command center pipeline
+    // 2. Stop cron jobs so no new work is scheduled
+    stopAllCronJobs();
+
+    // 3. Close BullMQ workers so in-flight jobs finish and queues drain
+    await Promise.all([
+        reportWorkerRef?.close() ?? Promise.resolve(),
+        fleetmindWorkerRef?.close() ?? Promise.resolve(),
+    ]);
+
+    // 4. Stop command center pipeline
     await commandCenterService.stop();
 
-    // 3. Close HTTP server (stops new requests)
+    // 5. Close HTTP server (stops new requests)
     server.close(async () => {
         try {
             await PuppeteerMapService.closeBrowser();
