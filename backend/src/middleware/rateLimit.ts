@@ -24,9 +24,12 @@ const authLimiterMiddleware = rateLimit({
     legacyHeaders: false
 });
 
+// Dev: permissive limit (200/15min) instead of full bypass — prevents brute-force even on dev servers
+const authLimiterDev = rateLimit({ windowMs: 15 * 60 * 1000, max: 200, standardHeaders: true, legacyHeaders: false });
+
 export const authLimiter: express.RequestHandler = (req, res, next) => {
     if (process.env.NODE_ENV === 'development') {
-        return next();
+        return authLimiterDev(req, res, next);
     }
     return authLimiterMiddleware(req, res, next);
 };
@@ -134,8 +137,10 @@ const uploadLimiterMiddleware = rateLimit({
     legacyHeaders: false,
 });
 
+const trainingUploadLimiterDev = rateLimit({ windowMs: 60 * 1000, max: 100, standardHeaders: true, legacyHeaders: false });
+
 export const trainingUploadLimiter: express.RequestHandler = (req, res, next) => {
-    if (process.env.NODE_ENV === 'development') return next();
+    if (process.env.NODE_ENV === 'development') return trainingUploadLimiterDev(req, res, next);
     return uploadLimiterMiddleware(req, res, next);
 };
 
