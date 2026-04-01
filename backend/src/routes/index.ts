@@ -6,7 +6,6 @@
  */
 
 import { Router } from 'express';
-import { config } from '../config/env';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { requireRole } from '../middleware/authorization';
@@ -69,29 +68,16 @@ import pushNotificationsRoutes from './pushNotifications';
 import conductorExercisesRoutes from './conductorExercises';
 import conductoresRoutes from './conductores';
 import telemetryV2Routes from './telemetry-v2';
-import massUploadRoutes from './massUpload';
-import uploadUnifiedRoutes from './upload-unified';
-import uploadsRoutes from './uploads';
+// NOTE: massUpload, upload-unified, uploads, admin, ai, analytics, automaticUpload,
+// ingestion, observability, organizationProcessor, organizations, reports, sessionsUpload,
+// trends are imported and mounted by mountReportingUploadAdminStack — do NOT import here.
 import { userRoutes } from './users';
-import adminRoutes from './admin';
-import aiRoutes from './ai';
-import analyticsRoutes from './analytics';
-import automaticUploadRoutes from './automaticUpload';
-import ingestionRoutes from './ingestion';
 import kpiCalculationRoutes from './kpiCalculation';
-import kpiRoutes from './kpiRoutes';
-import kpisOperationalRoutes from './kpis';
 import kpisTempRoutes from './kpis-temp';
 import maintenanceRoutes from './maintenance';
-import observabilityRoutes from './observability';
-import organizationProcessorRoutes from './organizationProcessor';
-import { organizationRoutes } from './organizations';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
 import processingTrackingRoutes from './processingTracking';
-import reportsRoutes from './reports';
-import sessionsUploadRoutes from './sessionsUpload';
-import trendsRoutes from './trends';
 
 // ============================================================================
 // DEBUG ROUTES (opcional)
@@ -154,23 +140,9 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
     }
 });
 
-// POST /api/ingestion/delete-vehicle-all-data está en ingestion.ts (authenticate + requireOrg)
-router.use('/ingestion', ingestionRoutes); // Ruta de ingesta automática
-router.use('/automatic-upload', automaticUploadRoutes); // Ruta de subida automática
-router.use('/upload-unified', uploadUnifiedRoutes); // NUEVO: Sistema unificado de subida
-router.use('/mass-upload', massUploadRoutes); // MassUpload / UploadData / SubidaManual (UnifiedFileProcessorV2)
-router.use('/ai', unifiedCacheMiddleware, aiRoutes);
-router.use('/analytics', analyticsRoutes);
-router.use('/trends', trendsRoutes);
-router.use('/admin', adminRoutes);
-// Ruta de debug (solo si el módulo está disponible Y habilitado por config)
-if (debugRoutes && config.app.debugApi) {
-    router.use('/debug', debugRoutes); // DEBUG: Análisis de ingestión diaria
-}
-router.use('/observability', observabilityRoutes);
-router.use('/sesion', sessionsUploadRoutes);
-router.use('/organization-processor', organizationProcessorRoutes);
-router.use('/organizations', organizationRoutes);
+// NOTE: /ingestion, /automatic-upload, /upload-unified, /mass-upload, /ai, /analytics,
+// /trends, /admin, /debug, /observability, /sesion, /organization-processor, /organizations
+// are mounted by mountReportingUploadAdminStack (below) — do NOT add them here again.
 
 // ============================================================================
 // RUTAS DE STABILITY Y FILTROS
@@ -317,8 +289,7 @@ router.use('/kpis-temp', kpisTempRoutes); // KPIs temporales (para resolver prob
 // CRUD mantenimiento: tasks y schedules (filtro por org)
 router.use('/maintenance', maintenanceRoutes);
 
-// Rutas de reportes
-router.use('/reports', reportsRoutes);
+// NOTE: /reports is mounted by mountReportingUploadAdminStack — do NOT add here again.
 
 // Rutas de tracking de procesamiento (con caché unificado) — sub-path to avoid collision with /processing module
 router.use('/processing-tracking', unifiedCacheMiddleware, processingTrackingRoutes);
