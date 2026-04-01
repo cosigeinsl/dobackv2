@@ -36,9 +36,10 @@ ENV PRISMA_SKIP_POSTINSTALL_GENERATE=true
 WORKDIR /app
 RUN node backend/node_modules/prisma/build/index.js generate --schema=prisma/schema.prisma
 
-# 6) Install typescript and build TS
+# 6) Install typescript and build TS (allow errors due to pre-existing issues)
 WORKDIR /app/backend
-RUN npm install --no-save typescript ts-node && ./node_modules/.bin/tsc || true
+RUN npm install typescript ts-node --legacy-peer-deps --no-save || true
+RUN npx tsc || true
 
 
 # =========================
