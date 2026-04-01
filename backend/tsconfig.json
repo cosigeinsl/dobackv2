@@ -1,12 +1,10 @@
 {
     "ts-node": {
         "compilerOptions": {
-            "module": "commonjs",
-            "moduleResolution": "node"
+            "module": "commonjs"
         }
     },
     "compilerOptions": {
-        "ignoreDeprecations": "5.0",
         "target": "ES2022",
         "module": "commonjs",
         "lib": [
@@ -21,7 +19,6 @@
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": false,
         "noEmitOnError": false,
-        "moduleResolution": "node",
         "resolveJsonModule": true,
         "sourceMap": true,
         "declaration": true,
@@ -30,12 +27,6 @@
         "noEmit": false,
         "isolatedModules": true,
         "allowSyntheticDefaultImports": true,
-        "baseUrl": ".",
-        "paths": {
-            "@/*": [
-                "src/*"
-            ]
-        },
         "types": [
             "node"
         ],
