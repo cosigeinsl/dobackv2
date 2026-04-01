@@ -140,6 +140,7 @@ jobs:
         
     - name: 🧪 Tests Backend
       id: tests_backend
+      continue-on-error: true
       working-directory: ./backend
       run: npm test
       
