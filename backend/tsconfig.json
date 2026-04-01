@@ -6,7 +6,6 @@
         }
     },
     "compilerOptions": {
-        "ignoreDeprecations": "6.0",
         "target": "ES2022",
         "module": "commonjs",
         "lib": [
@@ -18,7 +17,6 @@
         // "noImplicitAny": true,  // ⚠️ Desactivado temporalmente - 1907 errores encontrados
         // Activar gradualmente archivo por archivo
         "esModuleInterop": true,
-        "downlevelIteration": true,
         "skipLibCheck": true,
         "forceConsistentCasingInFileNames": false,
         "noEmitOnError": false,

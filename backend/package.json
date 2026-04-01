@@ -176,6 +176,6 @@
   "overrides": {
     "fast-xml-parser": "^5.5.6",
     "tar": "^7.5.11",
-    "typescript": "^5.7.3"
+    "typescript": "~5.9.3"
   }
 }
