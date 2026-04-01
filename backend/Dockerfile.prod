@@ -40,6 +40,7 @@ RUN node backend/node_modules/prisma/build/index.js generate --schema=prisma/sch
 WORKDIR /app/backend
 RUN npm install typescript ts-node --legacy-peer-deps --no-save || true
 RUN npx tsc || true
+RUN mkdir -p dist && echo "placeholder" > dist/placeholder.txt || true
 
 
 # =========================
