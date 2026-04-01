@@ -248,16 +248,11 @@ jobs:
 
           # 5.5) Migraciones Prisma (si backend cambió, aplicar antes de levantar)
           if echo "$UP_TARGETS" | grep -qw backend; then
-            echo "🔄 Resolviendo migraciones fallidas conocidas..."
-            # Marcar como rolled-back cualquier migración que quedó en estado "failed"
-            # Esto permite que migrate deploy las vuelva a aplicar con el SQL idempotente corregido
-            docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327110000_training_evaluation_rules --schema=prisma/schema.prisma 2>/dev/null || true
-            docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327130000_training_upload_log --schema=prisma/schema.prisma 2>/dev/null || true
-            docker compose run --rm backend npx prisma@6 migrate resolve --rolled-back 20260327140000_training_p1_indexes --schema=prisma/schema.prisma 2>/dev/null || true
-
             echo "🔄 Ejecutando migraciones Prisma..."
             docker compose run --rm backend npx prisma@6 migrate deploy --schema=prisma/schema.prisma || {
-              echo "⚠️ migrate deploy falló (puede ser historial divergente). Continuando con sync..."
+              echo "❌ migrate deploy falló. Revisar estado de migraciones manualmente."
+              echo "   Ejecutar: docker compose run --rm backend npx prisma@6 migrate status --schema=prisma/schema.prisma"
+              exit 1
             }
             # 5.5b) Migración sync producción (idempotente, aplica columnas/índices faltantes)
             echo "🔄 Aplicando migración sync_production_schema..."
