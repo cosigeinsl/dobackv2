@@ -373,7 +373,7 @@ router.post('/scan', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -451,7 +451,7 @@ router.post('/process', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -540,7 +540,7 @@ router.post('/force-rescan', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -668,7 +668,7 @@ router.post('/fix-pending', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -713,7 +713,7 @@ async function handleFullRegenerationStart(
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             res.status(403).json({
@@ -821,7 +821,7 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -904,7 +904,7 @@ router.post('/backup-db', async (req: Request, res: Response) => {
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -961,7 +961,7 @@ router.post('/delete-vehicle-all-data', async (req: Request, res: Response) => {
 
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -1032,7 +1032,7 @@ router.post('/filewatcher/start', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
@@ -1068,7 +1068,7 @@ router.post('/filewatcher/stop', async (req: Request, res: Response) => {
         // Verificar que sea ADMIN o MANAGER con email permitido
         const isAdmin = user.role === 'ADMIN';
         const isManager = user.role === 'MANAGER';
-        const isAllowedEmail = user.email === 'ahermoso@rugexport.de';
+        const isAllowedEmail = (process.env.SUPER_USER_EMAILS || '').split(',').map(e => e.trim()).includes(user.email);
 
         if (!isAdmin && !(isManager && isAllowedEmail)) {
             return res.status(403).json({
