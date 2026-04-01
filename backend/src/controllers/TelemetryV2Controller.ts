@@ -47,7 +47,8 @@ export class TelemetryV2Controller {
         const from = params.from;
         const to = params.to;
         const vehicleId = params.vehicleId;
-        const vehicleIds = params.vehicleIds ?? [];
+        const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        const vehicleIds = (params.vehicleIds ?? []).filter(id => UUID_RE.test(id));
         const page = Math.max(1, params.page ?? 1);
         const limit = Math.min(100, Math.max(1, params.limit ?? 20));
 

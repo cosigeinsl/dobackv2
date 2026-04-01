@@ -130,8 +130,7 @@ jobs:
 
     - name: 🗄️ Generar Prisma Client (tests backend)
       working-directory: ./backend
-      run: npx prisma generate --schema=../prisma/schema.prisma || echo "Prisma generate may fail"
-      continue-on-error: true
+      run: npx prisma generate --schema=../prisma/schema.prisma
 
     - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
@@ -163,7 +162,7 @@ jobs:
     
     services:
       postgres:
-        image: pgvector/pgvector:0.8.0-17
+        image: pgvector/pgvector:pg17
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: cosigein
