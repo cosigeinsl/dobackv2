@@ -171,16 +171,18 @@ export class AutoSessionProcessor extends EventEmitter {
 
         this.isProcessing = true;
 
-        for (const group of completeGroups) {
-            try {
-                await this.processSessionGroup(group);
-            } catch (error) {
-                logger.error(`❌ Error procesando grupo ${group.vehicleId}_${group.date}:`, error);
-                this.emit('sessionError', group, error);
+        try {
+            for (const group of completeGroups) {
+                try {
+                    await this.processSessionGroup(group);
+                } catch (error) {
+                    logger.error(`❌ Error procesando grupo ${group.vehicleId}_${group.date}:`, error);
+                    this.emit('sessionError', group, error);
+                }
             }
+        } finally {
+            this.isProcessing = false;
         }
-
-        this.isProcessing = false;
     }
 
     /**
@@ -487,31 +489,44 @@ export class AutoSessionProcessor extends EventEmitter {
         const startTime = new Date(minTimestamp);
         const endTime = new Date(maxTimestamp);
 
-        // Obtener el último número de sesión
-        const lastSession = await prisma.session.findFirst({
-            where: { vehicleId },
-            orderBy: { sessionNumber: 'desc' }
-        });
+        // Obtener el último número de sesión con retry para race conditions (P2002)
+        const MAX_RETRIES = 3;
+        for (let attempt = 0; attempt < MAX_RETRIES; attempt++) {
+            try {
+                const lastSession = await prisma.session.findFirst({
+                    where: { vehicleId },
+                    orderBy: { sessionNumber: 'desc' }
+                });
 
-        const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
+                const sessionNumber = lastSession ? lastSession.sessionNumber + 1 : 1;
 
-        // Crear sesión
-        const session = await prisma.session.create({
-            data: {
-                vehicleId,
-                userId: 'system', // Usuario del sistema
-                organizationId,
-                startTime,
-                endTime,
-                sessionNumber,
-                sequence: 1,
-                updatedAt: new Date(),
-                source: 'automatic'
+                // Crear sesión
+                const session = await prisma.session.create({
+                    data: {
+                        vehicleId,
+                        userId: 'system', // Usuario del sistema
+                        organizationId,
+                        startTime,
+                        endTime,
+                        sessionNumber,
+                        sequence: 1,
+                        updatedAt: new Date(),
+                        source: 'automatic'
+                    }
+                });
+
+                logger.debug(`✅ Sesión creada: ${session.id} (número: ${sessionNumber})`);
+                return session;
+            } catch (error: unknown) {
+                if (error instanceof Error && 'code' in error && (error as { code: string }).code === 'P2002' && attempt < MAX_RETRIES - 1) {
+                    logger.warn(`Session number conflict for vehicle ${vehicleId}, retrying (attempt ${attempt + 1})`);
+                    continue;
+                }
+                throw error;
             }
-        });
-
-        logger.debug(`✅ Sesión creada: ${session.id} (número: ${sessionNumber})`);
-        return session;
+        }
+        // TypeScript requiere un return explícito aunque el loop siempre retorna o lanza
+        throw new Error(`No se pudo crear la sesión para vehículo ${vehicleId} después de ${MAX_RETRIES} intentos`);
     }
 
     /**
@@ -616,7 +631,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     fuelSystemStatus: point.fuelSystemStatus,
                     createdAt: new Date(),
                     updatedAt: new Date()
-                }));
+                })).filter((p) => p.timestamp !== null);
 
                 await prisma.canMeasurement.createMany({
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
@@ -639,7 +654,7 @@ export class AutoSessionProcessor extends EventEmitter {
                     state: (point.state as { toString(): string }).toString(),
                     createdAt: new Date(),
                     updatedAt: new Date()
-                }));
+                })).filter((p) => p.timestamp !== null);
 
                 await prisma.rotativoMeasurement.createMany({
                     // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma Without<> discriminated union, batch built from parsed Record<string,unknown>
@@ -716,15 +731,15 @@ export class AutoSessionProcessor extends EventEmitter {
     private getTimestamp(timestamp: string | Date): number {
         if (timestamp instanceof Date) {
             return timestamp.getTime();
-        } else {
-            return this.parseTimestamp(timestamp).getTime();
         }
+        const parsed = this.parseTimestamp(timestamp);
+        return parsed ? parsed.getTime() : 0;
     }
 
     /**
      * Parsea timestamps en múltiples formatos
      */
-    private parseTimestamp(timestampStr: string): Date {
+    private parseTimestamp(timestampStr: string): Date | null {
         try {
             const date = new Date(timestampStr);
             if (!isNaN(date.getTime())) {
@@ -748,10 +763,11 @@ export class AutoSessionProcessor extends EventEmitter {
                 return new Date(parseInt(year), parseInt(month) - 1, parseInt(day), hour24, parseInt(minute), parseInt(second));
             }
 
-            return new Date();
+            logger.warn(`⚠️ Timestamp no reconocido, descartando measurement: "${timestampStr}"`);
+            return null;
         } catch (error) {
-            logger.warn(`⚠️ Error parseando timestamp: "${timestampStr}"`);
-            return new Date();
+            logger.warn(`⚠️ Error parseando timestamp, descartando measurement: "${timestampStr}"`);
+            return null;
         }
     }
 

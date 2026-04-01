@@ -1,6 +1,8 @@
 /**
- * 📊 RUTAS DE REPORTES DE EMERGENCIAS - BOMBEROS MADRID
- * Endpoints para generar y consultar reportes específicos de emergencias
+ * ⚠️ DESHABILITADO — Datos generados con Math.random(), NO conectados a datos reales.
+ * Detectado en auditoría forense v7.0 (2026-04-01). Todos los endpoints retornan 501
+ * hasta que se reimplementen con datos de sesiones/eventos reales.
+ * Ver: docs/CALIDAD/AUDITORIA-FORENSE-COMPLETA.md (S2, finding "emergency reports")
  */
 
 import { Request, Response, Router } from 'express';

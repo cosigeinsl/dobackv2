@@ -257,11 +257,12 @@ export function resolveStabilitySeverityForEvent(event: {
     details?: unknown;
     type?: string | null;
     raw_si?: number | null;
-}): 'grave' | 'moderada' | 'leve' {
+}): 'grave' | 'peligrosa' | 'moderada' | 'leve' {
     const severityRaw = (event.severity || '').trim().toUpperCase();
     const graveMatch = severityRaw === 'GRAVE' || severityRaw === 'CRITICAL' || severityRaw === 'HIGH' ||
         severityRaw === 'CRITICA' || severityRaw === 'CRÍTICA' || /^CRITIC/.test(severityRaw);
     if (graveMatch) return 'grave';
+    if (severityRaw === 'PELIGROSA' || severityRaw === 'PELIGROSO' || severityRaw === 'DANGEROUS') return 'peligrosa';
     if (severityRaw === 'MODERADA' || severityRaw === 'MODERATE' || severityRaw === 'MEDIUM') return 'moderada';
     const d = event.details as { si?: number; valores?: { si?: number } } | null | undefined;
     const si = event.raw_si ?? d?.valores?.si ?? d?.si;

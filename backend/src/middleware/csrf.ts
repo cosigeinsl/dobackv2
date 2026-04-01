@@ -80,6 +80,8 @@ export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) 
 
 export const csrfTokenRoute = (req: Request, res: Response) => {
     if (config.security?.csrf === false) {
+        return res.json({ csrfToken: 'disabled', enabled: false });
+    }
     try {
         const token = generateCsrfToken(req, res);
         res.json({ csrfToken: token, enabled: true });

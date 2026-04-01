@@ -28,6 +28,9 @@ export class OrganizationController {
     public getOrganizationById = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            if (req.orgId && id !== req.orgId) {
+                return res.status(403).json({ success: false, error: 'No tienes permisos para acceder a esta organización' });
+            }
             const organization = await this.organizationService.getOrganizationById(id);
 
             res.json({
@@ -60,6 +63,9 @@ export class OrganizationController {
     public updateOrganization = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            if (req.orgId && id !== req.orgId) {
+                return res.status(403).json({ success: false, error: 'No tienes permisos para modificar esta organización' });
+            }
             const body = req.body;
             const validViewModes = ['STANDARD', 'OPERATIVO', 'EVALUACION', 'ANALISTA', 'OPERACIONES', 'GEOFENCES', 'GESTION', 'COMPLETO'];
             const organizationData: Record<string, unknown> = { ...body };
@@ -91,6 +97,9 @@ export class OrganizationController {
     public deleteOrganization = async (req: Request, res: Response) => {
         try {
             const { id } = req.params;
+            if (req.orgId && id !== req.orgId) {
+                return res.status(403).json({ success: false, error: 'No tienes permisos para eliminar esta organización' });
+            }
             await this.organizationService.deleteOrganization(id);
 
             res.json({
