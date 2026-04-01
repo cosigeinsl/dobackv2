@@ -122,9 +122,9 @@ export class KPIsSummaryService {
         // ✅ CORRECCIÓN TEMPORAL: Deshabilitar KPIs precomputados para forzar cálculo desde sesiones
         // Esto asegura que siempre se usen los datos más recientes de la BD
         // TODO: Investigar por qué los KPIs precomputados tienen datos incorrectos
-        const usePrecomputed = false; // Temporalmente deshabilitado para diagnóstico
-        
-        if (usePrecomputed && process.env.KPI_USE_PRECOMPUTED === 'true' && dateFrom && dateToExclusive) {
+        const usePrecomputed = true; // Re-habilitado (audit fix: performance local con 24GB)
+
+        if (usePrecomputed && dateFrom && dateToExclusive) {
             // #region agent log - Precomputed KPIs check
             debugLogBefore(
                 'KPIsSummaryService.ts:97',

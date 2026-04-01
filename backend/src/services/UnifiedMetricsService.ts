@@ -450,20 +450,27 @@ class UnifiedMetricsService {
         let movingSeconds = 0;
         let maxSpeed = 0;
 
-        // Procesar GPS por sesión
+        // BATCH: fetch GPS for ALL sessions in ONE query (fixes N+1 — audit A4-5)
+        const allGpsPointsUM = await withPrismaReconnect(() => this.prisma.gpsMeasurement.findMany({
+            where: { sessionId: { in: sessionIds } },
+            orderBy: { timestamp: 'asc' },
+            select: {
+                latitude: true,
+                longitude: true,
+                timestamp: true,
+                speed: true,
+                satellites: true,
+                sessionId: true
+            },
+        }));
+        const gpsBySessionUM = new Map<string, typeof allGpsPointsUM>();
+        for (const pt of allGpsPointsUM) {
+            if (!gpsBySessionUM.has(pt.sessionId)) gpsBySessionUM.set(pt.sessionId, []);
+            gpsBySessionUM.get(pt.sessionId)!.push(pt);
+        }
+
         for (const sessionId of sessionIds) {
-            const gpsPoints = await withPrismaReconnect(() => this.prisma.gpsMeasurement.findMany({
-                where: { sessionId },
-                orderBy: { timestamp: 'asc' },
-                select: {
-                    latitude: true,
-                    longitude: true,
-                    timestamp: true,
-                    speed: true,
-                    satellites: true
-                },
-                take: 10000
-            }));
+            const gpsPoints = (gpsBySessionUM.get(sessionId) || []).slice(0, 10000);
 
             let previousPoint: typeof gpsPoints[0] | null = null;
 

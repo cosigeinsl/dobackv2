@@ -262,23 +262,33 @@ export async function calculateDailySummariesForKPIs(params: {
         return [];
     }
 
+    // BATCH: fetch GPS for ALL sessions in ONE query (fixes N+1 — audit A4-5)
+    const allSessionIds = sessions.map(s => s.id);
+    const allGpsPoints = await withPrismaReconnect(() => prisma.gpsMeasurement.findMany({
+        where: { sessionId: { in: allSessionIds } },
+        orderBy: { timestamp: 'asc' },
+        select: {
+            latitude: true,
+            longitude: true,
+            timestamp: true,
+            speed: true,
+            satellites: true,
+            sessionId: true
+        },
+    }));
+
+    // Group by sessionId in memory
+    const gpsBySession = new Map<string, typeof allGpsPoints>();
+    for (const pt of allGpsPoints) {
+        if (!gpsBySession.has(pt.sessionId)) gpsBySession.set(pt.sessionId, []);
+        gpsBySession.get(pt.sessionId)!.push(pt);
+    }
+
     const sessionsWithMetrics = await Promise.all(sessions.map(async (session) => {
         let sessionDistanceKm = 0;
         let drivingSeconds = 0;
 
-        const gpsPoints = await withPrismaReconnect(() => prisma.gpsMeasurement.findMany({
-            where: { sessionId: session.id },
-            orderBy: { timestamp: 'asc' },
-            select: {
-                latitude: true,
-                longitude: true,
-                timestamp: true,
-                speed: true,
-                satellites: true,
-                sessionId: true
-            },
-            take: 10000
-        }));
+        const gpsPoints = (gpsBySession.get(session.id) || []).slice(0, 10000);
 
         if (gpsPoints.length > 1) {
             const distanceResult = calculateDistanceFromGPS(gpsPoints, {
@@ -300,8 +310,9 @@ export async function calculateDailySummariesForKPIs(params: {
                     continue;
                 }
 
-                const coordsValid = point.latitude >= 40.15 && point.latitude <= 40.80 &&
-                    point.longitude >= -4.10 && point.longitude <= -3.30 &&
+                // Coordenadas válidas: España (antes: hardcoded Madrid — audit A4-13)
+                const coordsValid = point.latitude >= 36.0 && point.latitude <= 44.0 &&
+                    point.longitude >= -10.0 && point.longitude <= 5.0 &&
                     point.latitude !== 0 && point.longitude !== 0;
                 const satellitesCount = typeof point.satellites === 'number' ? point.satellites : null;
                 const satellitesValid = satellitesCount === null || satellitesCount >= 4;

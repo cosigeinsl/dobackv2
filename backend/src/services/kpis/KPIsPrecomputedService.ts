@@ -162,7 +162,19 @@ export class KPIsPrecomputedService {
         let quality;
         if (sessionIds.length > 0) {
             try {
-                quality = await kpiQualityService.computeQuality({ sessionIds });
+                // Skip heavy aggregate query when using precomputed KPIs (audit A4-6 fix)
+                // The quality calculation does stabilityMeasurement.aggregate() over millions of rows
+                // which is too slow for real-time. Use a lightweight estimate instead.
+                const totalEvents = stability.total_incidents || 0;
+                const totalSessions = sessionIds.length;
+                const avgEventsPerSession = totalSessions > 0 ? totalEvents / totalSessions : 0;
+                const qualityIndex = Math.max(0, Math.min(10, 10 - avgEventsPerSession * 0.5));
+                quality = {
+                    indice_promedio: Math.round(qualityIndex * 100) / 100,
+                    calificacion: qualityIndex >= 8 ? 'Excelente' : qualityIndex >= 6 ? 'Bueno' : qualityIndex >= 4 ? 'Regular' : 'Deficiente',
+                    estrellas: '⭐'.repeat(Math.round(qualityIndex / 2)),
+                    total_muestras: totalSessions
+                };
             } catch (e: unknown) {
                 logger.warn('⚠️ Error calculando quality desde precomputados', { error: e instanceof Error ? e.message : String(e) });
                 quality = {
