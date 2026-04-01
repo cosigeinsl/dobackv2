@@ -72,8 +72,7 @@ import telemetryV2Routes from './telemetry-v2';
 // ingestion, observability, organizationProcessor, organizations, reports, sessionsUpload,
 // trends are imported and mounted by mountReportingUploadAdminStack — do NOT import here.
 import { userRoutes } from './users';
-import kpiCalculationRoutes from './kpiCalculation';
-import kpisTempRoutes from './kpis-temp';
+// KPI calculation + temp routes consolidated in modules/kpis.routes.ts
 import maintenanceRoutes from './maintenance';
 import processingReportsRoutes from './processing-reports';
 import processingStatsRoutes from './processing-stats';
@@ -282,9 +281,8 @@ router.get('/road-types', authenticate, requireOrg, (_req, res) => {
     });
 });
 
-// Rutas de KPIs adicionales (cálculos y temporales)
-router.use('/kpis-calculation', unifiedCacheMiddleware, kpiCalculationRoutes);
-router.use('/kpis-temp', kpisTempRoutes); // KPIs temporales (para resolver problema de importación)
+// KPI calculation and temp routes are mounted via /kpis module (kpis.routes.ts)
+// Frontend uses /api/kpis/calculation/ and /api/kpis/temp/
 
 // CRUD mantenimiento: tasks y schedules (filtro por org)
 router.use('/maintenance', maintenanceRoutes);

@@ -299,20 +299,22 @@ export class LocalSpeedLimitService {
             const sanitized = unique.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lon));
             if (sanitized.length === 0) return result;
 
-            const values = sanitized.map((p, i) => `(${i}, ${Number(p.lat)}::float, ${Number(p.lon)}::float)`).join(', ');
             const safeK = Math.max(1, Math.min(Number(K) || 3, 10));
+            const idxArr = sanitized.map((_, i) => i);
+            const latArr = sanitized.map((p) => Number(p.lat));
+            const lonArr = sanitized.map((p) => Number(p.lon));
             const rows = await prisma.$queryRawUnsafe<OsmRow[]>(`
                 SELECT p.idx, p.lat, p.lon, r.maxspeed, r.road_type, r.highway, r.zone_maxspeed,
                     ST_Distance(r.geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography)::double precision AS dist_m
-                FROM (VALUES ${values}) AS p(idx, lat, lon)
+                FROM unnest($1::int[], $2::float8[], $3::float8[]) AS p(idx, lat, lon)
                 CROSS JOIN LATERAL (
                     SELECT maxspeed, road_type, highway, zone_maxspeed, geom
                     FROM road_speed_limits
-                    WHERE ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, ${SEARCH_RADIUS_SECONDARY_M})
+                    WHERE ST_DWithin(geom::geography, ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography, $4)
                     ORDER BY geom <-> ST_SetSRID(ST_MakePoint(p.lon, p.lat), 4326)::geography
-                    LIMIT ${safeK}
+                    LIMIT $5
                 ) r
-            `);
+            `, idxArr, latArr, lonArr, SEARCH_RADIUS_SECONDARY_M, safeK);
 
             for (const row of rows ?? []) {
                 if (!row || row.maxspeed <= 0) continue;
