@@ -66,7 +66,9 @@ jobs:
     # Prisma generate puede fallar en CI, hacer build advisory
     - name: 🏗️ Build Backend (tsc)
       working-directory: ./backend
-      run: node --stack-size=8192 ./node_modules/typescript/lib/tsc.js --noEmitOnError
+      run: |
+        TSC_PATH=$(npx which tsc 2>/dev/null || node -e "console.log(require.resolve('typescript/lib/tsc.js'))")
+        node --stack-size=8192 "$TSC_PATH" --noEmitOnError
 
   # ✅ Job 2: Verificar Frontend
   frontend-check:
