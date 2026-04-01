@@ -162,7 +162,7 @@ jobs:
     
     services:
       postgres:
-        image: pgvector/pgvector:pg17
+        image: postgis/postgis:17-3.5
         env:
           POSTGRES_USER: postgres
           POSTGRES_PASSWORD: cosigein
@@ -198,8 +198,8 @@ jobs:
       working-directory: ./backend
       run: |
         echo "NODE_ENV=test" >> $GITHUB_ENV
-        echo "DATABASE_URL=postgresql://postgres:@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
-        echo "TEST_DATABASE_URL=postgresql://postgres:@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
+        echo "DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
+        echo "TEST_DATABASE_URL=postgresql://postgres:cosigein@localhost:5432/dobacksoft_test" >> $GITHUB_ENV
         echo "JWT_SECRET=test-secret-key" >> $GITHUB_ENV
       
     - name: 🗄️ Ejecutar migraciones de prueba

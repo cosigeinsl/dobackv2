@@ -15,8 +15,9 @@ try {
     redisService
         .connect()
         .then(() => import('./workers/reportWorker'))
-        .catch(() => import('./workers/reportWorker')) // Si Redis no está, cargar worker igual (intentará conectar)
-        .then(() => logger.debug('✅ Report worker iniciado y listo para procesar trabajos'))
+        .catch(() => import('./workers/reportWorker'))
+        .then(() => import('./workers/fleetmindIndexingWorker').catch(() => logger.debug('FleetMind worker: skipped (Redis or config unavailable)')))
+        .then(() => logger.debug('✅ Workers iniciados (report + fleetmind)'))
         .catch((error) => {
             logger.debug('⚠️ No se pudo iniciar report worker (Redis puede no estar disponible)', {
                 error: error?.message ?? String(error)
