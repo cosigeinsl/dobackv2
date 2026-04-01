@@ -67,6 +67,8 @@ jobs:
     - name: 🏗️ Build Backend (tsc)
       working-directory: ./backend
       run: npm run build
+      env:
+        NODE_OPTIONS: '--stack-size=8192'
 
   # ✅ Job 2: Verificar Frontend
   frontend-check:
