@@ -23,8 +23,8 @@ jobs:
       
       - name: 📚 Install dependencies
         run: |
-          npm install -g ts-node typescript
-          npm install glob
+          npm install -g ts-node typescript@latest --legacy-peer-deps
+          npm install glob --legacy-peer-deps
       
       - name: 🔍 Run Guardrails Scanners
         id: scan
@@ -120,8 +120,8 @@ jobs:
       
       - name: 📚 Install dependencies
         run: |
-          npm install -g ts-node typescript jest @types/jest
-          npm install glob
+          npm install -g ts-node typescript@latest jest @types/jest --legacy-peer-deps
+          npm install glob --legacy-peer-deps
       
       - name: 🧪 Run Fitness Function Tests
         run: |
