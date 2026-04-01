@@ -24,12 +24,12 @@ jobs:
       uses: actions/setup-node@v4
       with:
         node-version: '20'
-    - name: npm ci backend
+    - name: npm ci backend (with legacy-peer-deps)
       working-directory: ./backend
-      run: npm ci
-    - name: npm ci frontend
+      run: npm ci --legacy-peer-deps
+    - name: npm ci frontend (with legacy-peer-deps)
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
     - name: npm audit backend + frontend (audit-all.mjs)
       run: node scripts/utils/audit-all.mjs
 
@@ -55,7 +55,7 @@ jobs:
         
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
       
     - name: 🗄️ Generar Prisma Client (requerido antes de build)
       working-directory: ./backend
@@ -88,7 +88,7 @@ jobs:
         
     - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
       
     - name: 🏗️ Build Frontend
       working-directory: ./frontend
@@ -123,7 +123,7 @@ jobs:
         
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
 
     - name: 🗄️ Generar Prisma Client (tests backend)
       working-directory: ./backend
@@ -131,7 +131,7 @@ jobs:
 
     - name: 📦 Instalar dependencias Frontend
       working-directory: ./frontend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
         
     - name: 🧪 Tests Backend
       id: tests_backend
@@ -183,7 +183,7 @@ jobs:
         
     - name: 📦 Instalar dependencias Backend
       working-directory: ./backend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
        
     - name: 🗄️ Habilitar extensiones PostGIS y vector
       run: |
@@ -275,7 +275,7 @@ jobs:
         
     - name: 📦 Instalar Prisma
       working-directory: ./backend
-      run: npm ci
+      run: npm ci --legacy-peer-deps
       
     - name: 🔍 Validar Prisma Schema
       working-directory: ./backend
