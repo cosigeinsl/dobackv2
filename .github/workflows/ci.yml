@@ -59,8 +59,7 @@ jobs:
       
     - name: 🗄️ Generar Prisma Client (requerido antes de build)
       working-directory: ./backend
-      run: npx prisma generate --schema=../prisma/schema.prisma || echo "Prisma generate may fail in CI due to npm issues, continuing..."
-      continue-on-error: true
+      run: npx prisma generate --schema=../prisma/schema.prisma
       
     # Backend no define script `lint`; la verificación estática es tsc (build).
     # Prisma generate puede fallar en CI, hacer build advisory
