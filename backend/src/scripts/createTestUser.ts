@@ -2,7 +2,10 @@ import bcrypt from 'bcrypt';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
-
+if (!process.env.SEED_PASSWORD) {
+    console.error('ERROR: SEED_PASSWORD env var required');
+    process.exit(1);
+}
 
 async function createTestUser() {
     try {
@@ -16,7 +19,7 @@ async function createTestUser() {
         });
 
         // Crear el usuario de prueba
-        const hashedPassword = await bcrypt.hash('admin123', 10);
+        const hashedPassword = await bcrypt.hash(process.env.SEED_PASSWORD as string, 10);
         const user = await prisma.user.create({
             data: {
                 email: 'admin@DobackSoft.com',

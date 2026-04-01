@@ -4,7 +4,8 @@
  *   npx ts-node src/scripts/create-demo-organization.ts
  *   o: npx tsx src/scripts/create-demo-organization.ts
  *
- * Después de ejecutar, iniciar sesión con demo@demo.com / demo123 para obtener
+ * Requiere: SEED_PASSWORD=<contraseña-segura> npx tsx src/scripts/create-demo-organization.ts
+ * Después de ejecutar, iniciar sesión con demo@demo.com y la contraseña configurada para obtener
  * un JWT con organizationId de la org "demo" y ver solo datos de esa organización.
  */
 
@@ -12,12 +13,17 @@ import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { logger } from '../utils/logger';
 
+if (!process.env.SEED_PASSWORD) {
+    console.error('ERROR: SEED_PASSWORD env var required');
+    process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 const DEMO_ORG_NAME = 'demo';
 const DEMO_USER_EMAIL = 'demo@demo.com';
 const DEMO_USER_NAME = 'Usuario Demo';
-const DEMO_USER_PASSWORD = 'demo123';
+const DEMO_USER_PASSWORD = process.env.SEED_PASSWORD;
 const DEMO_USER_ROLE = 'MANAGER' as const;
 
 /** Crea un parque con geometry_postgis para que el trigger de la BD rellene geometry (evita NULL). */
@@ -99,7 +105,7 @@ async function main() {
         });
         if (existingUser) {
             // eslint-disable-next-line no-console -- script CLI
-            logger.info('Usuario demo ya existe. Credenciales: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+            logger.info('Usuario demo ya existe. Credenciales: email =', DEMO_USER_EMAIL, ', contraseña = [SEED_PASSWORD]');
         }
         return;
     }
@@ -181,7 +187,7 @@ async function main() {
     // eslint-disable-next-line no-console -- script CLI
     logger.info('\n--- Organización "demo" lista ---');
     // eslint-disable-next-line no-console -- script CLI
-    logger.info('Iniciar sesión con: email =', DEMO_USER_EMAIL, ', contraseña =', DEMO_USER_PASSWORD);
+    logger.info('Iniciar sesión con: email =', DEMO_USER_EMAIL, ', contraseña = [SEED_PASSWORD]');
     // eslint-disable-next-line no-console -- script CLI
     logger.info('Tras el login solo verás vehículos y datos de la organización demo.');
 }

@@ -1,21 +1,26 @@
 /**
- * Crea el usuario "comercial" con contraseña "comercial" y rol MANAGER.
+ * Crea el usuario "comercial" con la contraseña definida en SEED_PASSWORD y rol MANAGER.
  * Si ya existe un usuario con ese email, no hace nada.
  *
  * Ejecutar desde la raíz del backend:
- * npx ts-node src/scripts/createUserComercial.ts
- * o: npx tsx src/scripts/createUserComercial.ts
+ * SEED_PASSWORD=<contraseña-segura> npx ts-node src/scripts/createUserComercial.ts
+ * o: SEED_PASSWORD=<contraseña-segura> npx tsx src/scripts/createUserComercial.ts
  */
 
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { logger } from '../utils/logger';
 
+if (!process.env.SEED_PASSWORD) {
+    console.error('ERROR: SEED_PASSWORD env var required');
+    process.exit(1);
+}
+
 const prisma = new PrismaClient();
 
 const COMERCIAL_EMAIL = 'comercial@dobacksoft.com';
 const COMERCIAL_NAME = 'comercial';
-const COMERCIAL_PASSWORD = 'comercial';
+const COMERCIAL_PASSWORD = process.env.SEED_PASSWORD;
 const COMERCIAL_ROLE = 'MANAGER' as const;
 
 async function main() {
@@ -68,7 +73,7 @@ async function main() {
         role: user.role,
         organizationId: user.organizationId
     });
-    logger.info('Credenciales: email = comercial@dobacksoft.com, contraseña = comercial');
+    logger.info('Credenciales: email = comercial@dobacksoft.com, contraseña = [SEED_PASSWORD]');
 }
 
 main()

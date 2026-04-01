@@ -1,14 +1,21 @@
 /**
  * Crea o actualiza los usuarios MANAGER: cmadrid@dobacksoft.com y cosigein@dobacksoft.com
- * con contraseña "password123". Asigna la organización CMadrid.
+ * con la contraseña definida en SEED_PASSWORD. Asigna la organización CMadrid.
  *
  * Ejecutar desde backend: npx ts-node src/scripts/create-manager-users.ts
  * o: npx tsx src/scripts/create-manager-users.ts
+ *
+ * Requiere: SEED_PASSWORD=<contraseña-segura> npx tsx src/scripts/create-manager-users.ts
  */
 
 import { PrismaClient } from '@prisma/client';
 import * as bcrypt from 'bcrypt';
 import { logger } from '../utils/logger';
+
+if (!process.env.SEED_PASSWORD) {
+    console.error('ERROR: SEED_PASSWORD env var required');
+    process.exit(1);
+}
 
 const prisma = new PrismaClient();
 
@@ -16,7 +23,7 @@ const MANAGER_USERS = [
     { email: 'cmadrid@dobacksoft.com', name: 'C. Madrid' },
     { email: 'cosigein@dobacksoft.com', name: 'Cosigein' }
 ] as const;
-const PASSWORD = 'password123';
+const PASSWORD = process.env.SEED_PASSWORD;
 const ROLE = 'MANAGER' as const;
 const ORG_NAME_CMADRID = 'CMadrid';
 
@@ -75,7 +82,7 @@ async function main() {
 
     logger.info('\nCredenciales:');
     for (const { email } of MANAGER_USERS) {
-        logger.info('  ', email, '→ password123');
+        logger.info('  ', email, '→ [SEED_PASSWORD]');
     }
 }
 
