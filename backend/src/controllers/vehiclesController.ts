@@ -120,8 +120,8 @@ export async function updateVehicle(req: Request, res: Response) {
         if (vehicle.count === 0) {
             return res.status(404).json({ success: false, error: 'Vehículo no encontrado' });
         }
-        const updated = await prisma.vehicle.findUnique({
-            where: { id: req.params.id },
+        const updated = await prisma.vehicle.findFirst({
+            where: { id: req.params.id, organizationId },
         });
         res.json({ success: true, data: updated });
     } catch (err) {

@@ -280,23 +280,15 @@ export const createLogger = (context: string) => {
             }
         },
         info: (message: string, ...args: unknown[]) => {
-            // Solo loguear info si no es una petición OPTIONS o GET a rutas comunes
-            const arg0 = args[0] as Record<string, unknown> | undefined;
-            const isCommonRequest = arg0?.method === 'OPTIONS' ||
-                (arg0?.method === 'GET' &&
-                    ['/api/auth/verify', '/api/dashboard/stats', '/api/vehicles'].includes(arg0?.url as string));
-            if (!isCommonRequest) {
-                const utf8Message = typeof message === 'string' ? message : String(message);
-                logger.info(`[${context}] ${utf8Message}`, ...args);
-                
-                // ✅ DEBUG MODE: Integrar con debug logger si está habilitado (solo para requests no comunes)
-                if (isDebugModeEnabled()) {
-                    debugLog({
-                        location: `${context}:info`,
-                        message: utf8Message,
-                        data: args[0] || {}
-                    });
-                }
+            const utf8Message = typeof message === 'string' ? message : String(message);
+            logger.info(`[${context}] ${utf8Message}`, ...args);
+
+            if (isDebugModeEnabled()) {
+                debugLog({
+                    location: `${context}:info`,
+                    message: utf8Message,
+                    data: args[0] || {}
+                });
             }
         },
         debug: (message: string, ...args: unknown[]) => {

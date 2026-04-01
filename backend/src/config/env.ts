@@ -113,7 +113,7 @@ const envSchema = z.object({
     CACHE_TTL: z.string().transform(Number).default('3600'),
 
     // Session
-    SESSION_SECRET: z.string().default('dev-only-session-secret-change-in-production'),
+    SESSION_SECRET: z.string().min(16),
     SESSION_TTL: z.string().transform(Number).default('86400'),
 
     // API Documentation

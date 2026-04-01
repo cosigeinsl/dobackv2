@@ -1,11 +1,10 @@
-import { PrismaClient } from '@prisma/client';
 import { Router } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
+import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Mismo patrón que dashboard/panel: auth + org
 router.use(authenticate);
@@ -15,19 +14,20 @@ router.use(requireOrg);
  * Handler compartido: datos de diagnóstico del dashboard.
  * Usado por GET /api/diagnostics y GET /api/diagnostics/dashboard.
  */
-async function getDiagnosticsDashboard(_req: import('express').Request, res: import('express').Response) {
+async function getDiagnosticsDashboard(req: import('express').Request, res: import('express').Response) {
     try {
-        logger.info('Obteniendo datos de diagnóstico del dashboard');
+        const organizationId = req.orgId!;
+        logger.info('Obteniendo datos de diagnóstico del dashboard', { organizationId });
 
-        // 1. Geocercas
-        const totalGeofences = await prisma.geofence.count();
+        // 1. Geocercas (filtrado por org)
+        const totalGeofences = await prisma.geofence.count({ where: { organizationId } });
         const activeGeofences = await prisma.geofence.count({
-            where: { enabled: true }
+            where: { organizationId, enabled: true }
         });
 
         const geofencesByType = await prisma.geofence.groupBy({
             by: ['tag'],
-            where: { enabled: true },
+            where: { organizationId, enabled: true },
             _count: true
         });
 
@@ -35,10 +35,13 @@ async function getDiagnosticsDashboard(_req: import('express').Request, res: imp
         const talleres = geofencesByType.find(g => g.tag?.toLowerCase().includes('taller'))?._count || 0;
         const otros = activeGeofences - parques - talleres;
 
-        // 2. Eventos sin GPS
-        const totalEvents = await prisma.stability_events.count();
+        // 2. Eventos sin GPS (filtrado por org via session)
+        const totalEvents = await prisma.stability_events.count({
+            where: { session: { organizationId } }
+        });
         const eventsWithGPS = await prisma.stability_events.count({
             where: {
+                session: { organizationId },
                 AND: [
                     { lat: { not: 0 } },
                     { lon: { not: 0 } }
@@ -48,8 +51,8 @@ async function getDiagnosticsDashboard(_req: import('express').Request, res: imp
         const eventsWithoutGPS = totalEvents - eventsWithGPS;
         const percentageWithGPS = totalEvents > 0 ? (eventsWithGPS / totalEvents) * 100 : 0;
 
-        // 3. Sesiones sin rotativo
-        const totalSessions = await prisma.session.count();
+        // 3. Sesiones sin rotativo (filtrado por org)
+        const totalSessions = await prisma.session.count({ where: { organizationId } });
         // Contar sesiones únicas que tienen mediciones de rotativo
         const rotativoMeasurementsCount = await prisma.rotativoMeasurement.groupBy({
             by: ['sessionId'],
