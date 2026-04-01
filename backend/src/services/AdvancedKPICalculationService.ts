@@ -99,7 +99,7 @@ export class AdvancedKPICalculationService {
 
             // 1. Verificar si ya existe un KPI calculado para esta fecha
             const existingKPI = await this.prisma.advancedVehicleKPI.findFirst({
-                where: { vehicleId, date }
+                where: { vehicleId, date, organizationId }
             });
 
             if (existingKPI && existingKPI.isValid) {
@@ -166,7 +166,7 @@ export class AdvancedKPICalculationService {
     async getStoredKPIs(vehicleId: string, date: Date): Promise<AdvancedKPIData | null> {
         try {
             const kpi = await this.prisma.advancedVehicleKPI.findFirst({
-                where: { vehicleId, date }
+                where: { vehicleId, date, organizationId: this.organizationId }
             });
 
             if (!kpi) {
@@ -214,6 +214,7 @@ export class AdvancedKPICalculationService {
         return await this.prisma.session.findMany({
             where: {
                 vehicleId,
+                organizationId: this.organizationId,
                 startTime: { gte: startOfDay, lte: endOfDay }
             },
             select: { id: true, startTime: true, endTime: true }
@@ -701,6 +702,12 @@ export class AdvancedKPICalculationService {
                     else if (zone === 'taller') kpi.eventosCriticosEnTaller++;
                     else kpi.eventosCriticosFueraParque++;
                     break;
+                case 'peligrosa':
+                    kpi.eventosPeligrosos++;
+                    if (zone === 'parque') kpi.eventosPeligrososEnParque++;
+                    else if (zone === 'taller') kpi.eventosPeligrososEnTaller++;
+                    else kpi.eventosPeligrososFueraParque++;
+                    break;
                 case 'moderada':
                     kpi.eventosModerados++;
                     break;
@@ -738,7 +745,7 @@ export class AdvancedKPICalculationService {
      */
     private async storeKPIData(vehicleId: string, date: Date, organizationId: string, kpiData: AdvancedKPIData) {
         const existingKPI = await this.prisma.advancedVehicleKPI.findFirst({
-            where: { vehicleId, date }
+            where: { vehicleId, date, organizationId }
         });
 
         const data = {

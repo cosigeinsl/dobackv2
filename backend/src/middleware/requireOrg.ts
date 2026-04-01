@@ -100,6 +100,13 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
                     userOrgId,
                     requestedOrgId: finalOrgId
                 });
+                logger.warn('ADMIN cross-org access', {
+                    adminUserId: user.id,
+                    adminEmail: user.email,
+                    sourceOrgId: userOrgId,
+                    targetOrgId: requestedOrgId,
+                    endpoint: req.method + ' ' + req.originalUrl
+                });
             } else {
                 // MANAGER/USER NO puede acceder a otra org
                 logger.warn('🚨 Intento de acceso cross-org bloqueado', {

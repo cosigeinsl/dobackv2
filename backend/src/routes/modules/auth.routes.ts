@@ -90,16 +90,15 @@ router.post('/register', authLimiter, async (req, res) => {
             return sendValidationError(res, 'El email ya está registrado');
         }
 
-        let organization = await prisma.organization.findFirst();
-        if (!organization) {
-            organization = await prisma.organization.create({
-                data: {
-                    name: 'Bomberos Madrid',
-                    apiKey: `org-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
-                    updatedAt: new Date()
-                }
-            });
-        }
+        // SECURITY: Public registration ALWAYS creates a new organization.
+        // Never assign to existing org — that would be a tenant boundary violation.
+        const organization = await prisma.organization.create({
+            data: {
+                name: `Org-${Date.now()}`,
+                apiKey: `org-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+                updatedAt: new Date()
+            }
+        });
 
         // Whitelist de roles permitidos en registro público — ADMIN nunca desde body
         const ALLOWED_REGISTER_ROLES = ['MANAGER', 'VIEWER'] as const;

@@ -76,7 +76,7 @@ async function testFile(
         }
 
         return {
-            formato: result.metadata.fileFormat,
+            formato: (result.metadata.fileFormat === 'new' ? 'nuevo' : 'antiguo') as 'antiguo' | 'nuevo',
             tipo,
             vehiculo,
             fecha: result.metadata.date,

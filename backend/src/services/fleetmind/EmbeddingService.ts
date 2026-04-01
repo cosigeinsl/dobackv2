@@ -17,8 +17,9 @@ async function getClient() {
         throw new Error('OPENAI_API_KEY is not configured');
     }
 
-    const { default: OpenAI } = await import('openai');
-    openaiClient = new OpenAI({ apiKey });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Dynamic import typing
+    const OpenAI = (await import('openai')).default as any;
+    openaiClient = new OpenAI({ apiKey }) as NonNullable<typeof openaiClient>;
     return openaiClient;
 }
 

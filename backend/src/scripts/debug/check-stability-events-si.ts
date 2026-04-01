@@ -161,7 +161,7 @@ async function checkStabilityEventsSI() {
                     rawSi: e.rawSi,
                     normalizedSi: e.normalizedSi,
                     si_direct: e.details?.si,
-                    si_valores: e.details?.valores?.si
+                    si_valores: (e.details?.valores as { si: number } | undefined)?.si
                 }))
             });
         } else {

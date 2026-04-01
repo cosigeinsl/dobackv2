@@ -5,7 +5,7 @@
  * Permite auditar quién/quién decidió qué, cuándo y por qué.
  */
 
-import { AuditLog } from '@prisma/client';
+import { AuditLog, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 
@@ -37,7 +37,7 @@ export async function logAudit(params: AuditLogParams): Promise<string> {
             data: {
                 decision: params.decision,
                 who: params.who || 'SYSTEM',
-                what: params.what,
+                what: params.what as Prisma.InputJsonValue,
                 why: params.why,
                 confidence: params.confidence,
                 organizationId,

@@ -45,7 +45,7 @@ async function diagnostico(organizationId?: string) {
                     logger.error(`   ❌ ${tabla}: NO EXISTE`);
                 } else {
                     advertencias.push(`${tabla}: ${err?.message}`);
-                    logger.warn(`   ⚠️ ${tabla}: ${e?.message}`);
+                    logger.warn(`   ⚠️ ${tabla}: ${(e as Error)?.message}`);
                 }
             }
         }

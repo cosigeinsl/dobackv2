@@ -55,7 +55,7 @@ export class EventService {
                 where.Session = {
                     ...where.Session,
                     vehicleId: filters.vehicleId
-                };
+                } as typeof where.Session;
             }
 
             // Filtrar por parque usando la relación con Session
@@ -63,7 +63,7 @@ export class EventService {
                 where.Session = {
                     ...where.Session,
                     parkId: filters.parkId
-                };
+                } as typeof where.Session;
             }
 
             logger.info('🔍 Where clause:', JSON.stringify(where, null, 2));

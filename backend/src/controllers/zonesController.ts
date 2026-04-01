@@ -75,13 +75,14 @@ export async function createZone(req: Request<never, never, CreateZoneBody>, res
     try {
         const { name, type, geometry, parkId } = req.body;
         const zone = await prisma.zone.create({
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
             data: {
                 name,
                 type,
-                geometry,
+                geometry: geometry as Prisma.InputJsonValue,
                 parkId,
                 organizationId: req.orgId!,
-            },
+            } as any,
         });
         res.status(201).json(zone);
     } catch (err) {

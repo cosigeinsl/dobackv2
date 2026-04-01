@@ -66,8 +66,7 @@ jobs:
     # Prisma generate puede fallar en CI, hacer build advisory
     - name: 🏗️ Build Backend (tsc)
       working-directory: ./backend
-      run: npm run build || true
-      continue-on-error: true
+      run: npm run build
 
   # ✅ Job 2: Verificar Frontend
   frontend-check:
@@ -95,8 +94,7 @@ jobs:
       
     - name: 🏗️ Build Frontend
       working-directory: ./frontend
-      run: npm run build || true
-      continue-on-error: true
+      run: npm run build
       
     - name: 🔍 Lint Frontend (informativo; ver docs/BACKLOG-CONSOLE-LOG.md y deuda ESLint)
       working-directory: ./frontend
@@ -140,7 +138,6 @@ jobs:
         
     - name: 🧪 Tests Backend
       id: tests_backend
-      continue-on-error: true
       working-directory: ./backend
       run: npm test
       

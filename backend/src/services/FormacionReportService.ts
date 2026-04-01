@@ -716,7 +716,8 @@ export class FormacionReportService {
                         const patternInsights = detectPatternInsights(stats);
 
                         aiAnalysis = {
-                            executiveSummary,
+                            // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                            executiveSummary: executiveSummary as any,
                             recommendations,
                             patternInsights
                         };
@@ -1289,7 +1290,8 @@ export class FormacionReportService {
 
         // ✅ NUEVO: Añadir análisis IA si está disponible
         if (data.aiAnalysis) {
-            wordData.aiAnalysis = data.aiAnalysis;
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- AI analysis shape varies
+            wordData.aiAnalysis = data.aiAnalysis as any;
         }
 
         const { filePath, size } = await WordExportService.generateWordReport(wordConfig, wordData);

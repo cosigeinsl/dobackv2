@@ -5,7 +5,7 @@
  * Basado en el GENERADOR INFORMES (app.py)
  */
 
-import { Document, FileChild, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
+import { Document, HeadingLevel, ImageRun, Packer, Paragraph, Table, TableCell, TableRow, TextRun, WidthType } from 'docx';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 import { logger } from '../utils/logger';
@@ -242,7 +242,7 @@ export class WordExportService {
                                     ...narrativesElements
                                 ]
                                 : [])
-                        ] as FileChild[])
+                        ] as (Paragraph | Table)[])
                     }
                 ]
             });

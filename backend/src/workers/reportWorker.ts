@@ -96,7 +96,7 @@ const worker = new Worker(
             // Atomic status claim: only proceed if we can transition PENDING → PROCESSING
             const claimed = await prisma.report.updateMany({
                 where: { id: jobId, status: 'PENDING' },
-                data: { status: 'PROCESSING', updatedAt: new Date() }
+                data: { status: 'PROCESSING' as 'PENDING', updatedAt: new Date() }
             });
 
             if (claimed.count === 0) {

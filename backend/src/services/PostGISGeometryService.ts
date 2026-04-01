@@ -287,7 +287,7 @@ export class PostGISGeometryService {
 
             for (const park of parks) {
                 try {
-                    const postgisGeom = await this.convertJsonToPostGIS(park.geometry);
+                    const postgisGeom = await this.convertJsonToPostGIS(park.geometry as { type?: string; coordinates?: unknown; center?: { lat: number; lon: number; }; radius?: number; });
                     if (postgisGeom) {
                         await this.prisma.park.update({
                             where: { id: park.id },
@@ -309,7 +309,7 @@ export class PostGISGeometryService {
 
             for (const zone of zones) {
                 try {
-                    const postgisGeom = await this.convertJsonToPostGIS(zone.geometry);
+                    const postgisGeom = await this.convertJsonToPostGIS(zone.geometry as { type?: string; coordinates?: unknown; center?: { lat: number; lon: number; }; radius?: number; });
                     if (postgisGeom) {
                         await this.prisma.zone.update({
                             where: { id: zone.id },
