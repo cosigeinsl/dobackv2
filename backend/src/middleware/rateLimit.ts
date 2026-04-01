@@ -34,7 +34,7 @@ export const authLimiter: express.RequestHandler = (req, res, next) => {
 // Límite para API
 export const apiLimiter = rateLimit({
     windowMs: 15 * 60 * 1000, // 15 minutos
-    max: 100, // límite de 100 peticiones por ventana
+    max: process.env.NODE_ENV === 'development' ? 2000 : 100, // 2000 en dev, 100 en prod
     message: {
         error: 'Too many requests, please try again later.'
     },

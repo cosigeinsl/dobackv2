@@ -127,6 +127,11 @@ router.use('/events', eventsRoutes);
 router.use('/eventos', gestorDeEventosRouter);
 
 // ============================================================================
+// RUTAS DE VEHÍCULOS
+// ============================================================================
+router.use('/vehicles', vehiclesRoutes);
+
+// ============================================================================
 // RUTAS DE SESIONES Y TELEMETRÍA
 // ============================================================================
 router.use('/sessions', sessionsRoutes);

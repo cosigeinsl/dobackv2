@@ -46,7 +46,7 @@ export const authLimiter = rateLimit({
 // Rate limiting para API general
 export const apiLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
-  max: 100, // 100 requests
+  max: process.env.NODE_ENV === 'development' ? 2000 : 100, // 2000 en dev, 100 en prod
   message: { error: 'Demasiadas peticiones, intenta de nuevo en 15 minutos' },
   standardHeaders: true,
   legacyHeaders: false,

@@ -357,21 +357,50 @@ echo -e "${GRAY}   Puerto: $BACKEND_PORT${NC}"
 echo -e "${GRAY}   Directorio: $BACKEND_DIR${NC}"
 echo -e "${GRAY}   Modo: sin watch (no reinicia al guardar archivos)${NC}"
 
+## Detectar BD local: si hay dobacksoft en el container Docker, usar esa en vez de la remota
+LOCAL_DB_URL=""
+if docker exec cosigein-core-db-1 psql -U cosigein -d dobacksoft -c "SELECT 1" >/dev/null 2>&1; then
+  LOCAL_DB_URL="postgresql://cosigein:cosigein@localhost:5433/dobacksoft"
+  echo -e "${GREEN}   [OK] BD local detectada (cosigein-core-db-1:5433/dobacksoft)${NC}"
+elif docker exec dobacksoft-db-dev psql -U postgres -d dobacksoft -c "SELECT 1" >/dev/null 2>&1; then
+  LOCAL_DB_URL="postgresql://postgres:postgres@localhost:5433/dobacksoft"
+  echo -e "${GREEN}   [OK] BD local detectada (dobacksoft-db-dev:5433/dobacksoft)${NC}"
+else
+  echo -e "${GRAY}   [INFO] Sin BD local — usando DATABASE_URL del .env (remota)${NC}"
+fi
+
 BACKEND_SCRIPT=$(mktemp /tmp/dobacksoft_backend_XXXXXX.sh)
 cat > "$BACKEND_SCRIPT" <<BACKEND_EOF
 #!/usr/bin/env bash
 cd "$BACKEND_DIR"
+
+# Cargar .env del proyecto
+if [ -f "$PROJECT_ROOT/.env" ]; then
+  set -a
+  source "$PROJECT_ROOT/.env"
+  set +a
+fi
+
+# Sobrescribir DATABASE_URL si hay BD local
+if [ -n "$LOCAL_DB_URL" ]; then
+  export DATABASE_URL="$LOCAL_DB_URL"
+  echo "[BD] Usando BD LOCAL: \$DATABASE_URL"
+else
+  echo "[BD] Usando BD REMOTA del .env: \$DATABASE_URL"
+fi
+
 echo "========================================"
 echo "  DOBACKSOFT BACKEND - LOGS"
 echo "========================================"
 echo ""
 echo "Puerto: http://localhost:$BACKEND_PORT"
+echo "Base de datos: \$DATABASE_URL"
 echo "Log guardado en: $BACKEND_LOG_FILE"
 echo "Modo: sin watch (ingesta larga estable)"
 echo ""
 echo "Presiona Ctrl+C para detener"
 echo ""
-npm run dev 2>&1 | tee "$BACKEND_LOG_FILE"
+npx ts-node --transpile-only src/index.ts 2>&1 | tee "$BACKEND_LOG_FILE"
 BACKEND_EOF
 chmod +x "$BACKEND_SCRIPT"
 
