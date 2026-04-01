@@ -17,7 +17,7 @@
  * - Notificaciones contextualizadas con recomendaciones accionables
  */
 
-import { AlertSeverity, AlertStatus } from '@prisma/client';
+import { AlertSeverity, AlertStatus, Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { redisPubSub } from './RedisPubSubService';
@@ -688,7 +688,7 @@ export class AlertService {
                         fleetmindScore: scoreResult.score,
                         fleetmindScoredAt: scoreResult.scoredAt,
                         fleetmindDimensions: scoreResult.dimensions
-                    },
+                    } as unknown as Prisma.InputJsonValue,
                     updatedAt: new Date()
                 }
             });

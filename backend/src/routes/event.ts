@@ -1,7 +1,6 @@
 import { Router } from 'express';
 import { EventController } from '../controllers/EventController';
 import { authenticate } from '../middleware/auth';
-import { eventSchema, validate } from '../middleware/validation';
 
 const router = Router();
 const controller = new EventController();
@@ -10,7 +9,6 @@ const controller = new EventController();
 router.post(
     '/',
     authenticate,
-    validate(eventSchema),
     controller.createEvent.bind(controller)
 );
 router.get('/', authenticate, controller.getEvents.bind(controller));

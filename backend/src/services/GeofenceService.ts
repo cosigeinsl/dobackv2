@@ -189,7 +189,7 @@ export class GeofenceService {
                     return this.isPointInsideRectangle(
                         latitude,
                         longitude,
-                        geofence.geometry as Record<string, number>
+                        geofence.geometry as { minLat: number; maxLat: number; minLng: number; maxLng: number }
                     );
 
                 default:

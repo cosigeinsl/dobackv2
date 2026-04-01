@@ -70,7 +70,7 @@ export async function chat(
 
     let aiResponse;
     try {
-        aiResponse = await (aiService as { createResponse(params: Record<string, unknown>): Promise<{ output_text?: string; id?: string; usage?: { total_tokens?: number } }> }).createResponse({
+        aiResponse = await (aiService as unknown as { createResponse(params: Record<string, unknown>): Promise<{ output_text?: string; id?: string; usage?: { total_tokens?: number } }> }).createResponse({
             input: conversationInput,
             instructions: systemPrompt,
             model: 'gpt-5',

@@ -44,12 +44,13 @@ export async function createPark(req: Request<never, never, CreateParkBody>, res
     try {
         const { name, identifier, geometry } = req.body;
         const park = await prisma.park.create({
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
             data: {
                 name,
                 identifier,
-                geometry,
+                geometry: geometry as Prisma.InputJsonValue,
                 organizationId: req.orgId!,
-            },
+            } as any,
         });
         res.status(201).json(park);
     } catch (err) {

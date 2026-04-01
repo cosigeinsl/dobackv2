@@ -1510,7 +1510,7 @@ export class PDFExportService {
             const category = (event.severity || '').toString().toLowerCase() === 'grave' ? '🔴 Grave' :
                 (event.severity || '').toString().toLowerCase() === 'moderada' ? '🟡 Moderado' : '🟢 Leve';
             const eventType = event.type || 'Evento de estabilidad';
-            const probableCause = details.descriptiveClassification || 'Maniobra o irregularidad del firme';
+            const probableCause = (details.descriptiveClassification as string) || 'Maniobra o irregularidad del firme';
 
             const comment = generateEventComment(
                 category,

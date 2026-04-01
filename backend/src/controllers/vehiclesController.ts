@@ -1,7 +1,7 @@
 
 import { Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
-import { Prisma } from '@prisma/client';
+import { Prisma, VehicleType } from '@prisma/client';
 import { logger } from '../utils/logger';
 
 interface CreateVehicleBody {
@@ -91,16 +91,17 @@ export async function createVehicle(req: Request<never, never, CreateVehicleBody
         const organizationId = req.orgId;
         const { name, model, licensePlate, brand, identifier, type, parkId } = req.body;
         const vehicle = await prisma.vehicle.create({
+            // eslint-disable-next-line @typescript-eslint/no-explicit-any -- Prisma v7 Without<> discriminated union
             data: {
                 name,
                 model,
                 licensePlate,
                 brand,
                 identifier,
-                type,
+                type: type as VehicleType,
                 parkId,
                 organizationId: organizationId!,
-            },
+            } as any,
         });
         res.status(201).json({ success: true, data: vehicle });
     } catch (err) {

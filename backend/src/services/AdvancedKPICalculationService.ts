@@ -703,7 +703,6 @@ export class AdvancedKPICalculationService {
                     else kpi.eventosCriticosFueraParque++;
                     break;
                 case 'peligrosa':
-                case 'peligroso':
                     kpi.eventosPeligrosos++;
                     if (zone === 'parque') kpi.eventosPeligrososEnParque++;
                     else if (zone === 'taller') kpi.eventosPeligrososEnTaller++;

@@ -254,13 +254,13 @@ export class IngestionController {
                 }
             });
 
-            const vehicleIds = vehicles.map(v => v.id);
+            const resolvedVehicleIds = vehicles.map(v => v.id);
 
             // BATCH QUERIES: fetch ALL data upfront instead of per-vehicle-per-day (fixes N+1)
             const [allUploadedFiles, allIngestionJobs, allSessions, allAlerts] = await Promise.all([
                 prisma.archivoSubido.findMany({
                     where: {
-                        vehiculoId: { in: vehicleIds },
+                        vehiculoId: { in: resolvedVehicleIds },
                         tipo: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] }
                     },
                     select: { vehiculoId: true, tipo: true, nombre: true, fechaSubida: true }
@@ -268,7 +268,7 @@ export class IngestionController {
                 prisma.ingestionJob.findMany({
                     where: {
                         organizationId,
-                        vehicleId: { in: vehicleIds },
+                        vehicleId: { in: resolvedVehicleIds },
                         fileType: { in: ['ROTATIVO', 'GPS', 'ESTABILIDAD'] },
                         status: { in: ['PENDING', 'PROCESSING', 'COMPLETED'] }
                     },
@@ -276,14 +276,14 @@ export class IngestionController {
                 }),
                 prisma.session.findMany({
                     where: {
-                        vehicleId: { in: vehicleIds },
+                        vehicleId: { in: resolvedVehicleIds },
                         createdAt: { gte: startDate, lte: endDate }
                     },
                     select: { id: true, vehicleId: true, createdAt: true }
                 }),
                 prisma.missingFileAlert.findMany({
                     where: {
-                        vehicleId: { in: vehicleIds },
+                        vehicleId: { in: resolvedVehicleIds },
                         date: { gte: startDate, lte: endDate },
                         status: 'PENDING'
                     },

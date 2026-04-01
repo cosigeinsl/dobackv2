@@ -220,8 +220,8 @@ async function analizarBaseDatos() {
     logger.info(`🔑 Segmentos operacionales:`);
     segmentos.forEach((seg: Record<string, unknown>) => {
         const clave = seg.clave;
-        const ocurrencias = parseInt(seg.ocurrencias);
-        const segundos = parseFloat(seg.total_segundos);
+        const ocurrencias = parseInt(seg.ocurrencias as string);
+        const segundos = parseFloat(seg.total_segundos as string);
         logger.info(`   Clave ${clave}: ${ocurrencias} ocurrencias, ${formatearTiempo(segundos)}`);
     });
     logger.info('');
@@ -352,7 +352,7 @@ async function verificarCalculos(sessionIds: string[]) {
     logger.info('\n   Ocurrencias:');
     segmentos.forEach((seg: Record<string, unknown>) => {
         const clave = seg.clave;
-        const ocurrencias = parseInt(seg.ocurrencias);
+        const ocurrencias = parseInt(seg.ocurrencias as string);
         const reporteOcurrencias = REPORTE_VALORES.claves[`clave${clave}` as keyof typeof REPORTE_VALORES.claves]?.ocurrencias || 0;
         const ok = Math.abs(ocurrencias - reporteOcurrencias) <= 5; // 5 ocurrencias de tolerancia
         logger.info(`     ${ok ? '✅' : '❌'} Clave ${clave}: ${ocurrencias} (reporte: ${reporteOcurrencias})`);

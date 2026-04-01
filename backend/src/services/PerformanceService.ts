@@ -167,7 +167,7 @@ export class PerformanceService {
                         some: { vehicleId }
                     };
                 }
-                if (type) where.type = type;
+                if (type) where.type = type as EventType;
                 if (severity) where.data = { path: ['severity'], equals: severity };
                 if (dateFrom || dateTo) {
                     where.timestamp = {};
