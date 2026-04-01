@@ -30,10 +30,10 @@ export class PostGISGeometryService {
                 const result = await this.prisma.$queryRaw<Array<{ geom: string }>>`
           SELECT ST_AsText(
             ST_Buffer(
-              ST_Point(${center.lon}, ${center.lat})::GEOMETRY,
-              ${radius / 111000.0},
+              ST_SetSRID(ST_MakePoint(${center.lon}, ${center.lat}), 4326)::geography,
+              ${radius},
               32
-            )
+            )::geometry
           ) as geom
         `;
 
@@ -222,9 +222,9 @@ export class PostGISGeometryService {
         try {
             const result = await this.prisma.$queryRaw<Array<{ distance: number }>>`
         SELECT ST_Distance(
-          ST_Point(${lon1}, ${lat1})::GEOMETRY,
-          ST_Point(${lon2}, ${lat2})::GEOMETRY
-        ) * 111000 as distance
+          ST_SetSRID(ST_MakePoint(${lon1}, ${lat1}), 4326)::geography,
+          ST_SetSRID(ST_MakePoint(${lon2}, ${lat2}), 4326)::geography
+        ) as distance
       `;
 
             return result[0]?.distance || 0;
@@ -245,19 +245,19 @@ export class PostGISGeometryService {
     ): Promise<Array<{ id: string; name: string; type: string; distance: number }>> {
         try {
             const result = await this.prisma.$queryRaw<Array<{ id: string; name: string; type: string; distance: number }>>`
-        SELECT 
+        SELECT
           z.id,
           z.name,
           z.type,
           ST_Distance(
-            z.geometry_postgis,
-            ST_Point(${centerLon}, ${centerLat})::GEOMETRY
-          ) * 111000 as distance
+            z.geometry_postgis::geography,
+            ST_SetSRID(ST_MakePoint(${centerLon}, ${centerLat}), 4326)::geography
+          ) as distance
         FROM "Zone" z
         WHERE ST_DWithin(
-          z.geometry_postgis,
-          ST_Point(${centerLon}, ${centerLat})::GEOMETRY,
-          ${radiusMeters / 111000.0}
+          z.geometry_postgis::geography,
+          ST_SetSRID(ST_MakePoint(${centerLon}, ${centerLat}), 4326)::geography,
+          ${radiusMeters}
         )
         AND z."organizationId" = ${organizationId}
         AND z.geometry_postgis IS NOT NULL
