@@ -113,9 +113,6 @@ export class ParkKPIController {
             const endDate = dateTo ? new Date(dateTo as string) : new Date();
 
             // Obtener todos los parques de la organización
-            const { PrismaClient } = require('@prisma/client');
-            
-
             const parks = await prisma.park.findMany({
                 where: { organizationId: organizationId as string },
                 select: { id: true, name: true }

@@ -753,7 +753,7 @@ export class SessionsUploadController {
 
             // Llamar a la generación de KPIs tras la subida de sesión
             try {
-                const { calculateVehicleKPI } = require('../services/calculateVehicleKPI');
+                const { calculateVehicleKPI } = await import('../services/calculateVehicleKPI');
                 await calculateVehicleKPI(vehicle.id, startTime, req.orgId);
                 logger.info('✅ KPIs de vehículo recalculados correctamente tras la subida de sesión');
             } catch (kpiError) {

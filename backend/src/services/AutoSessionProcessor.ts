@@ -251,6 +251,20 @@ export class AutoSessionProcessor extends EventEmitter {
 
             const processedData = await this.processFiles(group);
 
+            // Minimum data validation — don't create sessions without GPS
+            const MIN_GPS_POINTS = 10;
+            if (processedData.gpsData.length < MIN_GPS_POINTS) {
+                logger.warn(`⚠️ Skipping session for ${group.vehicleId}_${group.date}: only ${processedData.gpsData.length} GPS points (minimum: ${MIN_GPS_POINTS})`);
+                this.emit('sessionSkipped', group, `Insufficient GPS data: ${processedData.gpsData.length} points`);
+                return {
+                    success: false,
+                    error: `Insufficient GPS data: ${processedData.gpsData.length} points (minimum: ${MIN_GPS_POINTS})`,
+                    filesProcessed: 0,
+                    dataInserted: { gps: 0, stability: 0, can: 0, rotativo: 0 },
+                    kpisCalculated: false
+                };
+            }
+
             // Crear sesión
             const session = await this.createSession(vehicle.id, group.organizationId, processedData);
 

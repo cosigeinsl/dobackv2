@@ -97,8 +97,8 @@ const router = Router();
 // RUTAS DE AUTENTICACIÓN Y USUARIOS
 // ============================================================================
 router.use('/auth', authRoutes);
-router.use('/users', userRoutes);
-router.use('/settings', settingsRoutes);
+router.use('/users', authenticate, requireOrg, userRoutes);
+router.use('/settings', authenticate, requireOrg, settingsRoutes);
 
 // ============================================================================
 // RUTAS DE FORMACIÓN Y TRAINING
@@ -108,20 +108,20 @@ router.use('/training', trainingRoutes);
 // ============================================================================
 // RUTAS DE EVENTOS
 // ============================================================================
-router.use('/events', eventsRoutes);
-router.use('/eventos', gestorDeEventosRouter);
+router.use('/events', authenticate, requireOrg, eventsRoutes);
+router.use('/eventos', authenticate, requireOrg, gestorDeEventosRouter);
 
 // ============================================================================
 // RUTAS DE VEHÍCULOS
 // ============================================================================
-router.use('/vehicles', vehiclesRoutes);
+router.use('/vehicles', authenticate, requireOrg, vehiclesRoutes);
 
 // ============================================================================
 // RUTAS DE SESIONES Y TELEMETRÍA
 // ============================================================================
-router.use('/sessions', sessionsRoutes);
-router.use('/telemetry', telemetryRoutes);
-router.use('/telemetry-v2', telemetryV2Routes);
+router.use('/sessions', authenticate, requireOrg, sessionsRoutes);
+router.use('/telemetry', authenticate, requireOrg, telemetryRoutes);
+router.use('/telemetry-v2', authenticate, requireOrg, telemetryV2Routes);
 
 // Alias para /session-route (frontend legacy)
 router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
@@ -146,117 +146,117 @@ router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
 // ============================================================================
 // RUTAS DE STABILITY Y FILTROS
 // ============================================================================
-router.use('/stability', stabilityRoutes);
-router.use('/stability-filters', stabilityFiltersRoutes);
+router.use('/stability', authenticate, requireOrg, stabilityRoutes);
+router.use('/stability-filters', authenticate, requireOrg, stabilityFiltersRoutes);
 
 // ============================================================================
 // RUTAS DE ANÁLISIS
 // ============================================================================
-router.use('/speed', speedAnalysisRoutes);
-router.use('/hotspots', hotspotsRoutes);
-router.use('/diagnostics', diagnosticsRoutes);
-router.use('/park-kpi', parkKPIRoutes);
-router.use('/kpis', kpisRoutes);
+router.use('/speed', authenticate, requireOrg, speedAnalysisRoutes);
+router.use('/hotspots', authenticate, requireOrg, hotspotsRoutes);
+router.use('/diagnostics', authenticate, requireOrg, diagnosticsRoutes);
+router.use('/park-kpi', authenticate, requireOrg, parkKPIRoutes);
+router.use('/kpis', authenticate, requireOrg, kpisRoutes);
 
 // ============================================================================
 // RUTAS DE DASHBOARD Y REPORTING
 // ============================================================================
-router.use('/dashboard', dashboardRoutes);
-router.use('/executive-dashboard', executiveDashboardRoutes);
-router.use('/automated-reports', automatedReportsRoutes);
-router.use('/scheduled-reports', scheduledReportsRoutes);
-router.use('/processing', processingRoutes);
+router.use('/dashboard', authenticate, requireOrg, dashboardRoutes);
+router.use('/executive-dashboard', authenticate, requireOrg, executiveDashboardRoutes);
+router.use('/automated-reports', authenticate, requireOrg, automatedReportsRoutes);
+router.use('/scheduled-reports', authenticate, requireOrg, scheduledReportsRoutes);
+router.use('/processing', authenticate, requireOrg, processingRoutes);
 
 // ============================================================================
 // RUTAS DE DISPOSITIVOS
 // ============================================================================
-router.use('/devices', devicesRoutes);
+router.use('/devices', authenticate, requireOrg, devicesRoutes);
 
 // ============================================================================
 // RUTAS DE MANTENIMIENTO
 // ============================================================================
-router.use('/mantenimientos', mantenimientosRouter);
+router.use('/mantenimientos', authenticate, requireOrg, mantenimientosRouter);
 
 // ============================================================================
 // RUTAS DE OPERACIONES
 // ============================================================================
-router.use('/operations', operationsRoutes);
+router.use('/operations', authenticate, requireOrg, operationsRoutes);
 
 // ============================================================================
 // RUTAS DE GEOCODIFICACIÓN Y GEOFENCES
 // ============================================================================
-router.use('/geocoding', geocodingRoutes);
+router.use('/geocoding', authenticate, requireOrg, geocodingRoutes);
 
 // Geofence routes initialized below with NODE_ENV guard
 
 // ============================================================================
 // RUTAS DE CACHÉ
 // ============================================================================
-router.use('/cache', cacheRoutes);
+router.use('/cache', authenticate, requireOrg, cacheRoutes);
 
 // ============================================================================
 // RUTAS DE CLAVES OPERACIONALES
 // ============================================================================
-router.use('/operational-keys', operationalKeysRoutes);
+router.use('/operational-keys', authenticate, requireOrg, operationalKeysRoutes);
 
 // ============================================================================
 // RUTAS DE NOTIFICACIONES
 // ============================================================================
-router.use('/push-notifications', pushNotificationsRoutes);
+router.use('/push-notifications', authenticate, requireOrg, pushNotificationsRoutes);
 router.use('/notifications', authenticate, requireOrg, notificacionesRoutes);
 
 // ============================================================================
 // RUTAS DE ALERTAS
 // ============================================================================
-router.use('/alert-escalation', alertEscalationRoutes);
-router.use('/alerts', alertsRoutes);
-router.use('/alert-rules', alertRulesRoutes);
+router.use('/alert-escalation', authenticate, requireOrg, alertEscalationRoutes);
+router.use('/alerts', authenticate, requireOrg, alertsRoutes);
+router.use('/alert-rules', authenticate, requireOrg, alertRulesRoutes);
 
 // ============================================================================
 // RUTAS DE FLEETMIND (RAG COPILOT)
 // ============================================================================
-router.use('/fleetmind', fleetmindRoutes);
+router.use('/fleetmind', authenticate, requireOrg, fleetmindRoutes);
 
 // ============================================================================
 // RUTAS DE EXPORTACIÓN
 // ============================================================================
-router.use('/pdf-export', pdfExportRoutes);
-router.use('/word-export', wordExportRoutes);
-router.use('/formacion/reports', formacionReportsRoutes);
-router.use('/export', csvExportRoutes);
+router.use('/pdf-export', authenticate, requireOrg, pdfExportRoutes);
+router.use('/word-export', authenticate, requireOrg, wordExportRoutes);
+router.use('/formacion/reports', authenticate, requireOrg, formacionReportsRoutes);
+router.use('/export', authenticate, requireOrg, csvExportRoutes);
 
 // ============================================================================
 // RUTAS DE MAPAS
 // ============================================================================
-router.use('/map', mapRoutes);
+router.use('/map', authenticate, requireOrg, mapRoutes);
 
 // ============================================================================
 // RUTAS DE GENERACIÓN
 // ============================================================================
-router.use('/generate-events', generateEventsRoutes);
+router.use('/generate-events', authenticate, requireOrg, generateEventsRoutes);
 
 // ============================================================================
 // RUTAS DE PARQUES Y ESTACIONES
 // ============================================================================
-router.use('/fire-stations', fireStationsRoutes);
+router.use('/fire-stations', authenticate, requireOrg, fireStationsRoutes);
 
 // ============================================================================
 // RUTAS DE EVENTOS DE ESTABILIDAD
 // ============================================================================
-router.use('/stability-events', stabilityEventsRoutes);
+router.use('/stability-events', authenticate, requireOrg, stabilityEventsRoutes);
 
 // ============================================================================
 // RUTAS DE FORMACIÓN
 // ============================================================================
-router.use('/case-studies', caseStudiesRoutes);
-router.use('/conductor-exercises', conductorExercisesRoutes);
-router.use('/evaluations', evaluationsRoutes);
-router.use('/conductores', conductoresRoutes);
+router.use('/case-studies', authenticate, requireOrg, caseStudiesRoutes);
+router.use('/conductor-exercises', authenticate, requireOrg, conductorExercisesRoutes);
+router.use('/evaluations', authenticate, requireOrg, evaluationsRoutes);
+router.use('/conductores', authenticate, requireOrg, conductoresRoutes);
 
 // ============================================================================
 // RUTAS DE SISTEMA
 // ============================================================================
-router.use('/system', systemRoutes);
+router.use('/system', authenticate, requireOrg, systemRoutes);
 
 // ============================================================================
 // REPORTING UPLOAD ADMIN STACK
@@ -285,18 +285,18 @@ router.get('/road-types', authenticate, requireOrg, (_req, res) => {
 // Frontend uses /api/kpis/calculation/ and /api/kpis/temp/
 
 // CRUD mantenimiento: tasks y schedules (filtro por org)
-router.use('/maintenance', maintenanceRoutes);
+router.use('/maintenance', authenticate, requireOrg, maintenanceRoutes);
 
 // NOTE: /reports is mounted by mountReportingUploadAdminStack — do NOT add here again.
 
 // Rutas de tracking de procesamiento (con caché unificado) — sub-path to avoid collision with /processing module
-router.use('/processing-tracking', unifiedCacheMiddleware, processingTrackingRoutes);
+router.use('/processing-tracking', authenticate, requireOrg, unifiedCacheMiddleware, processingTrackingRoutes);
 
 // Rutas de reportes de procesamiento
-router.use('/processing-reports', processingReportsRoutes);
+router.use('/processing-reports', authenticate, requireOrg, processingReportsRoutes);
 
 // Rutas de estadísticas y métricas de procesamiento
-router.use('/processing-stats', processingStatsRoutes);
+router.use('/processing-stats', authenticate, requireOrg, processingStatsRoutes);
 
 // Rutas de geocercas y reglas (con caché)
 // ⚠️ IMPORT DINÁMICO: Usar import dinámico para evitar dependencia circular
@@ -309,8 +309,8 @@ if (process.env.NODE_ENV !== 'test') {
             const { getGeofenceServices } = await import('../config/geofenceServices');
             const geofenceServices = getGeofenceServices();
             if (geofenceServices && geofenceServices.geofenceRulesRouter && geofenceServices.realTimeGeofenceRouter) {
-                router.use('/geofence-rules', unifiedCacheMiddleware, geofenceServices.geofenceRulesRouter);
-                router.use('/real-time-geofence', unifiedCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
+                router.use('/geofence-rules', authenticate, requireOrg, unifiedCacheMiddleware, geofenceServices.geofenceRulesRouter);
+                router.use('/real-time-geofence', authenticate, requireOrg, unifiedCacheMiddleware, geofenceServices.realTimeGeofenceRouter);
                 logger.info('✅ Rutas de geocercas activadas');
             } else {
                 logger.warn('⚠️ Servicios de geocercas no completamente inicializados - rutas deshabilitadas');
@@ -377,6 +377,6 @@ router.post('/clean-all-sessions', authenticate, requireOrg, requireRole([UserRo
 // ============================================================================
 // COMMAND CENTER (LIVE OPS)
 // ============================================================================
-router.use('/command-center', commandCenterRoutes);
+router.use('/command-center', authenticate, requireOrg, commandCenterRoutes);
 
 export default router;

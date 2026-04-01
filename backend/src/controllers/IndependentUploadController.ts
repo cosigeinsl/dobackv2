@@ -60,7 +60,7 @@ export class IndependentUploadController {
 
             // Verificar que la ruta existe
             try {
-                await require('fs/promises').access(finalBasePath);
+                await (await import('fs/promises')).access(finalBasePath);
             } catch (error) {
                 logger.error(`Ruta de datos no encontrada: ${finalBasePath}`);
                 res.status(404).json({ error: 'Ruta de datos no encontrada' });
@@ -156,7 +156,7 @@ export class IndependentUploadController {
 
                     // Verificar que la ruta del vehículo existe
                     try {
-                        await require('fs/promises').access(vehiclePath);
+                        await (await import('fs/promises')).access(vehiclePath);
                     } catch (error) {
                         logger.warn(`Ruta de datos no encontrada para vehículo ${vehicle.id}: ${vehiclePath}`);
                         errors.push({

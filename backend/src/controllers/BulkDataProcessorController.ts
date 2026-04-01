@@ -368,11 +368,11 @@ export class BulkDataProcessorController {
             }
 
             // Leer el archivo de estabilidad para obtener timestamps
-            const fs = require('fs');
+            const fs = await import('fs');
             const stabilityBuffer = fs.readFileSync(sessionFiles.stabilityFile);
 
             // Parsear solo para obtener timestamps
-            const { parseStabilityFile } = require('../utils/sessionParsers');
+            const { parseStabilityFile } = await import('../utils/sessionParsers');
             const descartes: Record<string, unknown[]> = { ESTABILIDAD: [] };
             const stabilityData = parseStabilityFile(stabilityBuffer, descartes);
 
