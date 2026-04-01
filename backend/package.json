@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "ts-node --transpile-only src/index.ts",
     "dev:watch": "ts-node-dev --respawn --transpile-only src/index.ts",
-    "build": "NODE_OPTIONS='--stack-size=8192' tsc --noEmitOnError",
+    "build": "node --stack-size=8192 ./node_modules/.bin/tsc --noEmitOnError",
     "start": "node dist/src/index.js",
     "audit:check": "npm audit --audit-level=moderate",
     "test": "jest --coverage --detectOpenHandles",
