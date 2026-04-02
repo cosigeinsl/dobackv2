@@ -122,6 +122,7 @@ interface GrupoArchivos {
         estabilidad?: Buffer;
         gps?: Buffer;
         rotativo?: Buffer;
+        can?: Buffer;
     };
 }
 
@@ -2219,7 +2220,7 @@ export class UnifiedFileProcessorV2 {
         for (const archivo of archivos) {
             // Extraer vehículo y fecha del nombre
             // Formato: TIPO_VEHICULO_YYYYMMDD.txt
-            const match = archivo.nombre.match(/^(ESTABILIDAD|GPS|ROTATIVO)_([A-Z0-9]+)_(\d{8})\.txt$/i);
+            const match = archivo.nombre.match(/^(ESTABILIDAD|GPS|ROTATIVO|CAN)_([A-Z0-9]+)_(\d{8})\.txt$/i);
 
             if (!match) {
                 logger.warn(`Nombre de archivo no reconocido: ${archivo.nombre}`);
@@ -2258,6 +2259,9 @@ export class UnifiedFileProcessorV2 {
                     break;
                 case 'ROTATIVO':
                     grupo.archivos.rotativo = archivo.buffer;
+                    break;
+                case 'CAN':
+                    grupo.archivos.can = archivo.buffer;
                     break;
             }
         }
