@@ -15,6 +15,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 import { Request, Response, Router } from 'express';
 import { IngestionController } from '../controllers/IngestionController';
+import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
@@ -510,6 +511,21 @@ router.post('/process', async (req: Request, res: Response) => {
 
         const result = await ingestionService.processPendingJobs(limit, concurrency);
 
+        auditBusinessEvent({
+            actionType: BusinessAction.INGESTION_REPROCESSED,
+            resourceType: ResourceType.INGESTION_JOB,
+            resourceId: 'batch',
+            summary: `Ingesta manual: ${result.jobsCompleted} completados, ${result.jobsFailed} fallidos, ${result.sessionIds?.length ?? 0} sesiones creadas`,
+            metadata: {
+                jobsProcessed: result.jobsProcessed,
+                jobsCompleted: result.jobsCompleted,
+                jobsFailed: result.jobsFailed,
+                sessionsCreated: result.sessionIds?.length ?? 0,
+                sessionIds: result.sessionIds?.slice(0, 10),
+                triggeredBy: 'manual',
+            },
+        });
+
         const pendingJobsRemaining = await prisma.ingestionJob.count({
             where: { status: 'PENDING' }
         });
@@ -854,8 +870,11 @@ router.post('/regenerate-events', async (req: Request, res: Response) => {
                 let totalGuardados = 0;
                 let sesionesProcesadas = 0;
                 let errores = 0;
+                const { createSnapshotBeforeRegeneration } = await import('../services/EventSnapshotService');
                 for (const s of sessions) {
                     try {
+                        // Audit trail: snapshot events before regeneration
+                        await createSnapshotBeforeRegeneration(s.id, 'MANUAL_REPROCESS', user.email).catch(() => {});
                         await prisma.stability_events.deleteMany({ where: { session_id: s.id } });
                         const detector = new EventDetectorWithGPS();
                         const r = await detector.detectarYGuardarEventos(s.id);
