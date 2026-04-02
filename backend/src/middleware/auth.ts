@@ -238,23 +238,16 @@ export const apiKeyMiddleware = async (req: Request, res: Response, next: NextFu
     }
 };
 
-// Middleware de autenticación OAuth
-export const oauthMiddleware = (provider: string) => {
-    return async (req: Request, res: Response, next: NextFunction) => {
-        try {
-            const token = req.headers.authorization?.split(' ')[1];
-
-            if (!token) {
-                throw new AppError('Token OAuth requerido', 401);
-            }
-
-            // Aquí iría la validación con el proveedor OAuth
-            // Por ahora solo verificamos que exista el token
-
-            next();
-        } catch (error) {
-            next(error);
-        }
+/**
+ * @deprecated REMOVED — T3-04 audit finding: this middleware accepted ANY bearer
+ * token without actual OAuth validation. Use Passport strategies for OAuth.
+ * Keeping the export signature to avoid import errors but it now rejects all requests.
+ */
+export const oauthMiddleware = (_provider: string) => {
+    return async (_req: Request, res: Response, _next: NextFunction) => {
+        res.status(501).json({
+            error: 'OAuth middleware not implemented. Use Passport OAuth strategies instead.',
+        });
     };
 };
 

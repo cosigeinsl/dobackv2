@@ -1,0 +1,190 @@
+# Audit Template System
+# Configura el output según tus necesidades
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Template: Executive (1 página)
+# ═══════════════════════════════════════════════════════════════════════════
+
+template_executive:
+  name: "Executive Summary"
+  description: "1-page summary for leadership"
+  sections:
+    - summary          # 1 paragraph
+    - criticals        # Top 5 only
+    - recommendations  # Top 3
+    - score_overview   # Quick metrics
+  
+  max_pages: 1
+  detail_level: low
+  tone: business
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Template: Technical (50+ páginas)
+# ═══════════════════════════════════════════════════════════════════════════
+
+template_technical:
+  name: "Technical Deep Dive"
+  description: "Full technical audit for engineers"
+  sections:
+    - methodology
+    - architecture
+    - code_quality
+    - security
+    - performance
+    - data
+    - testing
+    - findings_all     # Every finding
+    - recommendations
+    - action_plan
+    - appendices
+  
+  max_pages: 60
+  detail_level: high
+  tone: technical
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Template: Compliance (para auditoría legal)
+# ═══════════════════════════════════════════════════════════════════════════
+
+template_compliance:
+  name: "Compliance Report"
+  description: "For legal and compliance review"
+  sections:
+    - executive
+    - security_findings
+    - data_privacy
+    - access_control
+    - audit_trail
+    - recommendations
+    - compliance_matrix
+  
+  max_pages: 30
+  detail_level: medium
+  tone: formal
+  include:
+    - evidence_urls
+    - timestamps
+    - auditor_credentials
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Template: Security (solo seguridad)
+# ═══════════════════════════════════════════════════════════════════════════
+
+template_security:
+  name: "Security Audit"
+  description: "Focused security assessment"
+  sections:
+    - scope
+    - methodology
+    - vulnerabilities
+    - risk_matrix
+    - remediation
+    - compliance
+  
+  max_pages: 20
+  detail_level: high
+  tone: security
+  focus: security
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Configuración de Formato
+# ═══════════════════════════════════════════════════════════════════════════
+
+format:
+  # Output type
+  output: markdown  # markdown, html, pdf, json, confluence
+  
+  # Include options
+  include:
+    table_of_contents: true
+    page_breaks: true
+    code_examples: true
+    screenshots: false
+    charts: true
+    timestamps: true
+    
+  # Code highlighting
+  code_theme: github-dark
+  code_languages:
+    - typescript
+    - python
+    - yaml
+    - sql
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Personalización de Estilo
+# ═══════════════════════════════════════════════════════════════════════════
+
+style:
+  # Colores (Markdown compatible)
+  colors:
+    critical: "🔴"
+    high: "🟠"
+    medium: "🟡"
+    low: "🟢"
+    
+  # Prefix para secciones
+  prefixes:
+    critical: "CRITICAL"
+    high: "HIGH"
+    medium: "MEDIUM"
+    low: "LOW"
+    
+  # Incluir badges
+  badges:
+    - severity
+    - status
+    - effort
+    - priority
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Filtros
+# ═══════════════════════════════════════════════════════════════════════════
+
+filters:
+  # Excluir tipos de hallazgos
+  exclude:
+    - low           # Exclude LOW severity
+    - suggestions   # Exclude suggestions
+    
+  # Incluir solo módulos específicos
+  modules:
+    - backend
+    - frontend
+    - database
+    # - legacy
+    
+  # Excluir rutas específicas  
+  exclude_paths:
+    - "*/node_modules/*"
+    - "*/dist/*"
+    - "*/.git/*"
+
+# ═══════════════════════════════════════════════════════════════════════════
+# Uso del Template
+# ═══════════════════════════════════════════════════════════════════════════
+
+# CLI
+# audit.sh --template executive report.md
+# audit.sh --template technical-full report.md
+# audit.sh --template compliance report.md
+
+# Config file
+# .audit.yaml
+# template: executive
+# output: html
+
+# Example: .audit.yaml
+"""
+template: technical
+output: html
+include:
+  charts: true
+  code_examples: true
+filters:
+  exclude:
+    - low
+modules:
+  - backend
+  - frontend
+"""

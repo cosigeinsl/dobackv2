@@ -622,8 +622,13 @@ export class ReportsController {
                     return acc;
                 }, {} as Record<string, number>),
                 byModule: byModule.reduce((acc, item) => {
-                    const params = JSON.parse(item.params as string);
-                    const module = params.module || 'unknown';
+                    let params: Record<string, unknown>;
+                    if (typeof item.params === 'string') {
+                        try { params = JSON.parse(item.params); } catch { params = {}; }
+                    } else {
+                        params = (item.params as Record<string, unknown>) ?? {};
+                    }
+                    const module = (params.module as string) || 'unknown';
                     acc[module] = (acc[module] || 0) + item._count.params;
                     return acc;
                 }, {} as Record<string, number>),

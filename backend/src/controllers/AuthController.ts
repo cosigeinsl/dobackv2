@@ -81,45 +81,18 @@ export class AuthController {
         }
     };
 
-    public register = async (req: Request, res: Response) => {
-        try {
-            const { email, password, name, role, organizationId } = req.body;
-
-            if (!email || !password || !name || !role || !organizationId) {
-                throw new ApiError(400, 'Todos los campos son requeridos');
-            }
-
-            const response = await this.authService.register({
-                email,
-                password,
-                name,
-                role,
-                organizationId
-            });
-
-            res.status(201).json(response);
-        } catch (error) {
-            logger.error('Error en registro', {
-                error,
-                errorName: error instanceof Error ? error.name : 'Unknown',
-                errorMessage: error instanceof Error ? error.message : 'Unknown error',
-                errorStack: error instanceof Error ? error.stack : undefined
-            });
-
-            if (error instanceof ApiError) {
-                res.status(error.statusCode).json({
-                    success: false,
-                    message: error.message,
-                    data: null
-                });
-            } else {
-                res.status(500).json({
-                    success: false,
-                    message: 'Error interno del servidor',
-                    data: null
-                });
-            }
-        }
+    /**
+     * @deprecated REMOVED — T3-01 audit finding: this method accepted organizationId
+     * from req.body, allowing any unauthenticated caller to register into an arbitrary
+     * organization. Use POST /auth/register (inline handler in auth.routes.ts) instead,
+     * which creates a new org per registration.
+     */
+    public register = async (_req: Request, res: Response) => {
+        res.status(410).json({
+            success: false,
+            message: 'This registration endpoint has been removed for security reasons. Use POST /auth/register instead.',
+            data: null
+        });
     };
 
     public forgotPassword = async (req: Request, res: Response) => {

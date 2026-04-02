@@ -1,0 +1,18 @@
+version: '3.8'
+
+services:
+  audit:
+    build:
+      context: .
+      dockerfile: Dockerfile.audit
+    volumes:
+      # Montar el código fuente del proyecto en el contenedor
+      - .:/project:ro
+      # Montar el directorio de resultados
+      - ./audit-reports:/results
+    working_dir: /audit
+    command: ["./audit.sh", "quick", "/project", "/results/audit-report.md"]
+    # Para auditoría completa, cambiar el command a:
+    # command: ["./audit.sh", "full", "/project", "/results/audit-report-full.md"]
+    # Para auditoría de seguridad:
+    # command: ["./audit.sh", "security", "/project", "/results/audit-security.md"]

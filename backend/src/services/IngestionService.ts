@@ -1237,12 +1237,23 @@ export class IngestionService {
                             try {
                                 const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
                                 await processSessionsWithAdvancedViolations(trainingSessionIds);
-                            } catch (_) {}
+                            } catch (err) {
+                                logger.error('SpeedViolation calculation failed for training sessions — violations will be missing', {
+                                    trainingSessionIds,
+                                    error: err instanceof Error ? err.message : String(err),
+                                });
+                            }
                             try {
                                 const { AdvancedKPICalculationService } = await import('./AdvancedKPICalculationService');
                                 const kpiService = new AdvancedKPICalculationService(prisma);
                                 await kpiService.calculateAndStoreDailyKPIs(existingTrainingSession!.vehicleId, new Date(`${dateFormatted}T00:00:00.000Z`), firstJob.organizationId);
-                            } catch (_) {}
+                            } catch (err) {
+                                logger.error('KPI calculation failed for training session — KPIs will be missing', {
+                                    vehicleId: existingTrainingSession!.vehicleId,
+                                    date: dateFormatted,
+                                    error: err instanceof Error ? err.message : String(err),
+                                });
+                            }
 
                             if (existingTrainingSession!.trainingStatus === 'FINISHED') {
                                 await prisma.$transaction(async (tx) => {
@@ -1518,12 +1529,23 @@ export class IngestionService {
                             try {
                                 const { processSessionsWithAdvancedViolations } = await import('./SpeedViolationPostProcessor');
                                 await processSessionsWithAdvancedViolations([unassignedSession.id]);
-                            } catch (_) {}
+                            } catch (err) {
+                                logger.error('SpeedViolation calculation failed for unassigned session — violations will be missing', {
+                                    sessionId: unassignedSession.id,
+                                    error: err instanceof Error ? err.message : String(err),
+                                });
+                            }
                             try {
                                 const { AdvancedKPICalculationService } = await import('./AdvancedKPICalculationService');
                                 const kpiService = new AdvancedKPICalculationService(prisma);
                                 await kpiService.calculateAndStoreDailyKPIs(vehicle.id, new Date(`${dateFormatted}T00:00:00.000Z`), firstJob.organizationId);
-                            } catch (_) {}
+                            } catch (err) {
+                                logger.error('KPI calculation failed for unassigned session — KPIs will be missing', {
+                                    vehicleId: vehicle.id,
+                                    date: dateFormatted,
+                                    error: err instanceof Error ? err.message : String(err),
+                                });
+                            }
 
                             await prisma.ingestionJob.updateMany({
                                 where: { id: { in: jobsToProcess.map((j) => j.id) } },

@@ -144,8 +144,21 @@ export class AlertWebSocket {
         }
     }
 
-    // Enviar mensaje a todos los clientes conectados
+    /**
+     * @deprecated Use broadcastToOrganization() instead — unscoped broadcast
+     * is a multi-tenant isolation risk. This method now logs a warning and
+     * is restricted to non-production environments.
+     */
     static broadcast(message: Record<string, unknown>): void {
+        logger.warn('AlertWebSocket.broadcast() called without org scope — use broadcastToOrganization()', {
+            messageType: message.type,
+        });
+
+        if (process.env.NODE_ENV === 'production') {
+            logger.error('BLOCKED: unscoped broadcast in production — refusing to send');
+            return;
+        }
+
         let sentCount = 0;
         const messageStr = JSON.stringify(message);
 
@@ -163,7 +176,7 @@ export class AlertWebSocket {
             }
         });
 
-        logger.info('Mensaje broadcast enviado', {
+        logger.info('Mensaje broadcast enviado (dev only)', {
             sentCount,
             totalClients: this.clients.size,
             messageType: message.type,
@@ -217,7 +230,7 @@ export class AlertWebSocket {
         if (!token) return null;
 
         try {
-            const decoded = jwt.verify(token, config.jwt.secret) as {
+            const decoded = jwt.verify(token, config.jwt.secret, { algorithms: ['HS256'] }) as {
                 id?: string;
                 userId?: string;
                 organizationId?: string;

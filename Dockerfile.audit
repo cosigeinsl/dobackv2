@@ -1,0 +1,28 @@
+FROM ubuntu:22.04
+
+# Instalar dependencias necesarias para la auditoría
+RUN apt-get update && apt-get install -y \
+    git \
+    grep \
+    sed \
+    awk \
+    findutils \
+    coreutils \
+    bash \
+    curl \
+    && rm -rf /var/lib/apt/lists/*
+
+# Crear directorio de trabajo
+WORKDIR /audit
+
+# Copiar scripts de auditoría
+COPY scripts/audit-dobacksoft/ ./audit-dobacksoft/
+
+# Copiar wrapper
+COPY audit.sh ./
+
+# Hacer ejecutables los scripts
+RUN chmod +x ./audit-dobacksoft/scripts/*.sh ./audit.sh
+
+# Comando por defecto: mostrar ayuda
+CMD ["./audit.sh", "--help"]

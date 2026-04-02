@@ -238,7 +238,7 @@ export class CommandCenterWebSocket {
         if (!token) return null;
 
         try {
-            const decoded = jwt.verify(token, config.jwt.secret) as {
+            const decoded = jwt.verify(token, config.jwt.secret, { algorithms: ['HS256'] }) as {
                 id?: string;
                 userId?: string;
                 organizationId?: string;
