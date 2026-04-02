@@ -10,6 +10,7 @@ import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
 import { authorize } from '../../middleware/auth';
+import { auditMiddleware } from '../../middleware/audit';
 
 const router = Router();
 
@@ -17,6 +18,7 @@ const router = Router();
 router.use(authenticate);
 router.use(requireOrg);
 router.use(authorize(['ADMIN']));
+router.use(auditMiddleware('admin'));
 
 // Importar y consolidar rutas de administración
 import adminRoutes from '../admin';

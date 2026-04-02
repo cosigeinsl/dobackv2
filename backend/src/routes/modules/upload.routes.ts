@@ -15,12 +15,14 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
+import { auditMiddleware } from '../../middleware/audit';
 
 const router = Router();
 
 // Aplicar middleware global
 router.use(authenticate);
 router.use(requireOrg);
+router.use(auditMiddleware('upload'));
 
 // Importar y consolidar rutas de subida
 import uploadUnifiedRoutes from '../upload-unified';

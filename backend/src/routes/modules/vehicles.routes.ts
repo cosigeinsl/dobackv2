@@ -10,12 +10,14 @@
 import { Router } from 'express';
 import { authenticate } from '../../middleware/auth';
 import { requireOrg } from '../../middleware/requireOrg';
+import { auditMiddleware } from '../../middleware/audit';
 
 const router = Router();
 
 // Aplicar middleware global
 router.use(authenticate);
 router.use(requireOrg);
+router.use(auditMiddleware('vehicles'));
 
 // Importar y consolidar rutas de vehículos
 import vehicleRoutes from '../vehicles';

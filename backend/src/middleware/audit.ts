@@ -1,69 +1,84 @@
+/**
+ * HTTP Audit Middleware — registra requests HTTP en AuditLog con correlación.
+ *
+ * Escribe entries con type: 'http' y el requestId del AuditContext,
+ * permitiendo correlacionar con entries type: 'technical' del Prisma middleware.
+ *
+ * Solo logea mutaciones (POST, PUT, PATCH, DELETE) por defecto.
+ * GET no se logea para evitar ruido.
+ */
+
 import { NextFunction, Request, Response } from 'express';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
+import { getAuditContext } from '../harness/audit/AuditContext';
 
-interface AuditLogData {
-    userId?: string;
-    action: string;
-    resource: string;
-    resourceId?: string;
-    details?: object;
-    ip?: string;
-    userAgent?: string;
-}
+/** Métodos HTTP que representan mutaciones. GETs no se auditan. */
+const AUDITED_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
-// Crear registro de auditoría (mapeado al modelo Prisma AuditLog: decision, who, when, what)
-const createAuditLog = async (data: AuditLogData) => {
-    try {
-        await prisma.auditLog.create({
-            data: {
-                decision: data.action,
-                who: data.userId ?? null,
-                when: new Date(),
-                what: {
-                    resource: data.resource,
-                    resourceId: data.resourceId,
-                    details: data.details ?? {},
-                    ip: data.ip,
-                    userAgent: data.userAgent
-                } as object
-            }
-        });
-    } catch (error) {
-        logger.error('Error creando registro de auditoría', { error, data });
-    }
-};
-
-// Middleware de auditoría
+/**
+ * Middleware de auditoría HTTP.
+ * Logea requests de mutación con requestId para correlación con audit trail Prisma.
+ */
 export const auditMiddleware = (resourceType: string) => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const user = req.user;
+        if (!AUDITED_METHODS.has(req.method)) {
+            return next();
+        }
+
         const originalEnd = res.end.bind(res);
 
         res.end = function (this: Response, ...args: unknown[]) {
-            const runAudit = () => {
-                try {
-                    const auditData: AuditLogData = {
-                        userId: user?.id,
-                        action: req.method,
-                        resource: resourceType,
-                        resourceId: req.params.id != null ? String(req.params.id) : undefined,
-                        details: {
-                            query: req.query,
-                            body: req.method !== 'GET' ? req.body : undefined,
-                            status: res.statusCode
-                        },
-                        ip: req.ip,
-                        userAgent: req.get('user-agent')
-                    };
-                    createAuditLog(auditData).catch((err) =>
-                        logger.error('Error en middleware de auditoría', { error: err })
-                    );
-                } catch (error) {
-                    logger.error('Error en middleware de auditoría', { error });
+            // Fire-and-forget: nunca bloquea la respuesta
+            try {
+                const ctx = getAuditContext();
+
+                const what: Record<string, unknown> = {
+                    type: 'http',
+                    requestId: ctx?.requestId ?? req.requestId ?? null,
+                    method: req.method,
+                    path: req.originalUrl || req.path,
+                    resourceType,
+                    statusCode: res.statusCode,
+                    ip: req.ip,
+                    userAgent: req.get('user-agent'),
+                };
+
+                // Body solo para mutaciones, truncado si es muy grande
+                if (req.body && typeof req.body === 'object') {
+                    const bodyKeys = Object.keys(req.body);
+                    if (bodyKeys.length <= 20) {
+                        what.bodyKeys = bodyKeys;
+                    } else {
+                        what.bodyKeys = bodyKeys.slice(0, 20);
+                        what.bodyKeysTruncated = true;
+                    }
                 }
-            };
-            runAudit();
+
+                // Params de ruta (ej: :id)
+                if (req.params && Object.keys(req.params).length > 0) {
+                    what.params = req.params;
+                }
+
+                prisma.auditLog
+                    .create({
+                        data: {
+                            decision: `HTTP:${req.method}`,
+                            who: ctx?.actor?.id ?? req.user?.id ?? null,
+                            what: what as Prisma.InputJsonValue,
+                            organizationId: ctx?.organizationId ?? req.orgId ?? undefined,
+                        },
+                    })
+                    .catch((err: unknown) => {
+                        logger.debug('HTTP audit log failed', {
+                            error: err instanceof Error ? err.message : String(err),
+                        });
+                    });
+            } catch {
+                // Silencioso
+            }
+
             return originalEnd(...args);
         };
 
@@ -71,55 +86,71 @@ export const auditMiddleware = (resourceType: string) => {
     };
 };
 
-// Middleware para auditar cambios sensibles
+/**
+ * Middleware para auditar cambios sensibles (admin, delete, config).
+ * Registra body completo ANTES de la operación.
+ */
 export const auditSensitiveChanges = () => {
     return (req: Request, res: Response, next: NextFunction) => {
-        const user = req.user;
-        const originalBody = { ...req.body };
-        const details: { before?: unknown; after?: unknown } = {
-            before: originalBody,
-            after: undefined
-        };
-        const auditData: AuditLogData = {
-            userId: user?.id as string | undefined,
-            action: 'SENSITIVE_CHANGE',
-            resource: req.path,
-            details,
+        const ctx = getAuditContext();
+
+        const what: Record<string, unknown> = {
+            type: 'http-sensitive',
+            requestId: ctx?.requestId ?? req.requestId ?? null,
+            method: req.method,
+            path: req.originalUrl || req.path,
             ip: req.ip,
-            userAgent: req.get('user-agent')
+            userAgent: req.get('user-agent'),
+            bodySnapshot: req.body,
         };
 
-        const originalSend = res.send.bind(res);
-        res.send = function (this: Response, body: unknown) {
-            details.after = body;
-            createAuditLog({ ...auditData, details }).catch((err) =>
-                logger.error('Error auditando cambio sensible', { error: err })
-            );
-            return originalSend.call(this, body);
-        };
+        prisma.auditLog
+            .create({
+                data: {
+                    decision: 'SENSITIVE_CHANGE',
+                    who: ctx?.actor?.id ?? req.user?.id ?? null,
+                    what: what as Prisma.InputJsonValue,
+                    organizationId: ctx?.organizationId ?? req.orgId ?? undefined,
+                },
+            })
+            .catch((err: unknown) => {
+                logger.debug('Sensitive audit log failed', {
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            });
 
         next();
     };
 };
 
-// Middleware para auditar accesos
+/**
+ * Middleware para auditar accesos a recursos sensibles.
+ */
 export const auditAccess = () => {
-    return async (req: Request, res: Response, next: NextFunction) => {
-        const user = req.user;
+    return (req: Request, res: Response, next: NextFunction) => {
+        const ctx = getAuditContext();
 
-        const auditData: AuditLogData = {
-            userId: user?.id as string | undefined,
-            action: 'ACCESS',
-            resource: req.path,
-            details: {
-                method: req.method,
-                query: req.query
-            },
-            ip: req.ip,
-            userAgent: req.get('user-agent')
-        };
+        prisma.auditLog
+            .create({
+                data: {
+                    decision: 'ACCESS',
+                    who: ctx?.actor?.id ?? req.user?.id ?? null,
+                    what: {
+                        type: 'access',
+                        requestId: ctx?.requestId ?? req.requestId ?? null,
+                        method: req.method,
+                        path: req.originalUrl || req.path,
+                        query: req.query,
+                    } as Prisma.InputJsonValue,
+                    organizationId: ctx?.organizationId ?? req.orgId ?? undefined,
+                },
+            })
+            .catch((err: unknown) => {
+                logger.debug('Access audit log failed', {
+                    error: err instanceof Error ? err.message : String(err),
+                });
+            });
 
-        await createAuditLog(auditData);
         next();
     };
 };

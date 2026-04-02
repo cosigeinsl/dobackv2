@@ -9,6 +9,7 @@
 
 import { Worker, Job } from 'bullmq';
 import { Redis } from 'ioredis';
+import { runWithSystemContext } from '../harness/audit/AuditContext';
 import { logger } from '../utils/logger';
 import { ReportsController } from '../controllers/ReportsController';
 import { prisma } from '../lib/prisma';
@@ -59,8 +60,9 @@ connection.connect().catch((error) => {
 const worker = new Worker(
     'reports',
     async (job: Job) => {
+        return runWithSystemContext({ type: 'worker', id: `report:${job.id}` }, async () => {
         const { jobId, schedule } = job.data;
-        
+
         logger.info('🔄 Procesando reporte programado', {
             jobId,
             jobIdFromQueue: job.id,
@@ -181,6 +183,7 @@ const worker = new Worker(
             // Re-lanzar error para que BullMQ lo maneje (reintentos)
             throw error;
         }
+        }); // runWithSystemContext
     },
     {
         connection: connection as unknown as import('bullmq').ConnectionOptions,

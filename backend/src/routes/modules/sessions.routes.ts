@@ -23,6 +23,7 @@ import { requireFormacionCompleta } from '../../middleware/requireFormacionCompl
 import { unifiedCacheMiddleware } from '../../middleware/optimization';
 import { TelemetryV2Controller } from '../../controllers/TelemetryV2Controller';
 import { CacheService } from '../../services/CacheService';
+import { auditBusinessEvent, BusinessAction, ResourceType } from '../../harness/audit/AuditBusinessService';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { parseDateRangeForFilter } from '../../utils/dateFormatters';
@@ -572,7 +573,33 @@ router.patch('/:id/conductor', authenticate, requireOrg, requireFormacionComplet
             if (!conductor) return res.status(404).json({ success: false, message: 'Conductor no encontrado' });
         }
 
-        const updated = await prisma.session.update({ where: { id }, data: { conductorId: conductorId || null } });
+        const previousConductorId = session.conductorId;
+        const newConductorId = conductorId || null;
+        const updated = await prisma.session.update({ where: { id }, data: { conductorId: newConductorId } });
+
+        // Determinar acción semántica exacta
+        const actionType = !newConductorId
+            ? BusinessAction.SESSION_DRIVER_UNASSIGNED
+            : previousConductorId
+                ? BusinessAction.SESSION_DRIVER_REASSIGNED
+                : BusinessAction.SESSION_DRIVER_ASSIGNED;
+
+        auditBusinessEvent({
+            actionType,
+            resourceType: ResourceType.SESSION,
+            resourceId: id,
+            summary: !newConductorId
+                ? `Conductor desasignado de sesión ${id} (era ${previousConductorId})`
+                : previousConductorId
+                    ? `Conductor reasignado en sesión ${id}: ${previousConductorId} → ${newConductorId}`
+                    : `Conductor ${newConductorId} asignado a sesión ${id}`,
+            metadata: {
+                previousConductorId: previousConductorId ?? null,
+                newConductorId,
+                vehicleId: session.vehicleId,
+            },
+        });
+
         logger.info('Conductor asignado a sesión', { sessionId: id, conductorId: conductorId || 'null' });
         res.json({ success: true, data: updated });
     } catch (error: unknown) {

@@ -203,13 +203,23 @@ model Lens {
   organizationId   String?
   createdAt        DateTime           @default(now())
   updatedAt        DateTime           @updatedAt
+  effectiveDate    DateTime           @default(now())
+  expiryDate       DateTime?
+  deprecated       Boolean            @default(false)
+  createdBy        String?
+  parentLensId     String?
+
   Organization     Organization?      @relation(fields: [organizationId], references: [id])
   stability_events stability_events[]
+  ParentLens       Lens?              @relation("LensHistory", fields: [parentLensId], references: [id])
+  ChildLenses      Lens[]             @relation("LensHistory")
 
   @@unique([name, version])
   @@index([organizationId])
   @@index([isActive])
   @@index([isDefault])
+  @@index([organizationId, effectiveDate])
+  @@index([deprecated])
 }
 
 model AuditLog {

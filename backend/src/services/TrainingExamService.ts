@@ -3,6 +3,7 @@
  * Umbrales configurables por org (default) y por ruta (override).
  */
 import { EvaluationResult, TrainingExamConfig } from '@prisma/client';
+import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 import { prisma } from '../lib/prisma';
 
 const SPEED_VIOLATION_GROUP_WINDOW_MS = 30 * 1000;
@@ -229,7 +230,7 @@ export async function createManualOverride(
     overrideReason: string
 ): Promise<{ id: string; result: EvaluationResult; evaluatedAt: Date; overrideReason: string | null }> {
     const now = new Date();
-    return prisma.sessionEvaluation.create({
+    const evaluation = await prisma.sessionEvaluation.create({
         data: {
             trainingSessionId,
             evaluatedAt: now,
@@ -244,4 +245,19 @@ export async function createManualOverride(
         },
         select: { id: true, result: true, evaluatedAt: true, overrideReason: true },
     });
+
+    auditBusinessEvent({
+        actionType: BusinessAction.SESSION_MANUAL_OVERRIDE,
+        resourceType: ResourceType.SESSION_EVALUATION,
+        resourceId: evaluation.id,
+        summary: `Override manual: sesión ${trainingSessionId} marcada como ${result} por ${actorId}`,
+        metadata: {
+            trainingSessionId,
+            result,
+            overrideReason,
+            actorId,
+        },
+    });
+
+    return evaluation;
 }

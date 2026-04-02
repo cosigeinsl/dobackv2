@@ -8,6 +8,7 @@
 
 import * as cron from 'node-cron';
 import { AlertService } from '../services/AlertService';
+import { runWithSystemContext } from '../harness/audit/AuditContext';
 import { ingestionService } from '../services/IngestionService';
 import { MetricAggregationService } from '../services/MetricAggregationService';
 import { PerformanceAlertService } from '../services/PerformanceAlertService';
@@ -38,7 +39,8 @@ async function withMutex(jobName: string, fn: () => Promise<void>): Promise<void
     }
 
     try {
-        await fn();
+        // Wrappear en AuditContext para que mutaciones Prisma se correlacionen con este cron job
+        await runWithSystemContext({ type: 'cron', id: jobName }, fn);
     } finally {
         await redisService.releaseLock(lockKey);
     }

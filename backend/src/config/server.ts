@@ -3,6 +3,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import { randomUUID } from 'crypto';
 import express from 'express';
+import { runWithAuditContext } from '../harness/audit/AuditContext';
 import passport from 'passport';
 import swaggerUi from 'swagger-ui-express';
 import { prisma } from '../lib/prisma';
@@ -247,9 +248,11 @@ app.use((req, res, next) => {
 });
 
 // M3-3: Logs estructurados por request — requestId, organizationId, userId, durationMs; salida JSON (LOG_FILE o LOG_JSON=true)
+// También crea el AuditContext (AsyncLocalStorage) para correlacionar audit entries.
 app.use((req: express.Request & { requestId?: string; startTime?: number }, res, next) => {
     req.requestId = (req.headers['x-request-id'] as string) || randomUUID();
     req.headers['x-request-id'] = req.requestId;
+    res.setHeader('X-Request-Id', req.requestId);
     req.startTime = Date.now();
 
     res.on('finish', () => {
@@ -264,7 +267,10 @@ app.use((req: express.Request & { requestId?: string; startTime?: number }, res,
             statusCode: res.statusCode,
         });
     });
-    next();
+
+    // Toda la cadena downstream corre dentro del AuditContext.
+    // Actor y orgId se enriquecen después por authenticate y requireOrg.
+    runWithAuditContext({ requestId: req.requestId }, () => next());
 });
 
 // Rutas de la API (CSRF aplicado a /api salvo auth y health)

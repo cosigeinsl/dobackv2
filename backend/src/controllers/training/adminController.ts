@@ -2,6 +2,7 @@ import { Request, Response } from 'express';
 import { ZodError, z } from 'zod';
 import bcrypt from 'bcrypt';
 import { config } from '../../config/env';
+import { auditBusinessEvent, BusinessAction, ResourceType } from '../../harness/audit/AuditBusinessService';
 import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import { UploadPostProcessor } from '../../services/upload/UploadPostProcessor';
@@ -106,6 +107,18 @@ export async function reprocessSession(req: Request, res: Response) {
                             sessionId: id,
                             metadata: { reason: 'reprocess_ok' } as object,
                             organizationId: orgId,
+                        },
+                    });
+
+                    auditBusinessEvent({
+                        actionType: BusinessAction.SESSION_REPROCESSED,
+                        resourceType: ResourceType.SESSION,
+                        resourceId: id,
+                        summary: `Sesión ${id} reprocesada por admin (FINISHED → PROCESSED)`,
+                        metadata: {
+                            actorId,
+                            previousStatus: 'FINISHED',
+                            newStatus: 'PROCESSED',
                         },
                     });
                 }

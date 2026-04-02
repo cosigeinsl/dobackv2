@@ -3,6 +3,7 @@ import bcrypt from 'bcrypt';
 import { NextFunction, Request, Response } from 'express';
 import jwt, { JwtPayload, SignOptions } from 'jsonwebtoken';
 import { config } from '../config/env';
+import { enrichAuditContext } from '../harness/audit/AuditContext';
 import { prisma, withPrismaReconnect } from '../lib/prisma'; // ✅ SINGLETON DE PRISMA + WRAPPER
 import { TokenBlocklistService } from '../services/TokenBlocklistService';
 import { TokenPayload, UserRole } from '../types/auth';
@@ -126,6 +127,9 @@ export const authenticate = async (req: Request, res: Response, next: NextFuncti
             ...(decodedPayload.originalRole != null && { originalRole: decodedPayload.originalRole }),
             ...(decodedPayload.tempRole != null && { tempRole: decodedPayload.tempRole })
         };
+
+        // Enriquecer AuditContext con actor autenticado
+        enrichAuditContext({ actor: { type: 'user', id: user.id } });
 
         logger.info(`✅ AUTH: Usuario autenticado correctamente para ${req.method} ${req.path}`, {
             userId: user.id,

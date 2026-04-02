@@ -205,45 +205,45 @@ jobs:
     - name: 🗄️ Ejecutar migraciones de prueba
       working-directory: ./backend
       run: |
-        npx prisma migrate deploy --schema=../prisma/schema.prisma || true
-        npx prisma generate --schema=../prisma/schema.prisma || true
+        npx prisma generate --schema=../prisma/schema.prisma
+        npx prisma migrate deploy --schema=../prisma/schema.prisma
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
       
     - name: 🔧 Inicializar lente por defecto
       working-directory: ./backend
       run: npx ts-node src/scripts/initialize-default-lens.ts
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
       
     - name: 🧪 Ejecutar tests unitarios PLASMA
       working-directory: ./backend
       run: npm test -- --testPathPattern="(LensService|AuditService|ConfidenceCalculation|EvidencePersistence)" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
       
     - name: 🧪 Ejecutar tests de integración PLASMA
       working-directory: ./backend
       run: npm test -- --testPathPattern="integration.*plasma" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
 
     - name: 🧪 Ejecutar tests de integración Training
       working-directory: ./backend
       run: npm run test:training
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
       
     - name: 📊 Coverage PLASMA (informativo si coverage no está configurado)
       continue-on-error: true
       working-directory: ./backend
       run: npm test -- --coverage --testPathPattern="plasma" --passWithNoTests
       env:
-        DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
-        TEST_DATABASE_URL: postgresql://postgres:@localhost:5432/dobacksoft_test
+        DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
+        TEST_DATABASE_URL: postgresql://postgres:cosigein@localhost:5432/dobacksoft_test
 
   # ✅ Job 3.6: Training env check (producción no debe tener dev login ni PIN 123)
   training-env-check:
@@ -288,8 +288,7 @@ jobs:
       
     - name: 📋 Generar cliente Prisma
       working-directory: ./backend
-      run: npx prisma generate --schema=../prisma/schema.prisma || echo "Prisma generate may fail"
-      continue-on-error: true
+      run: npx prisma generate --schema=../prisma/schema.prisma
 
   # ✅ Job 5: Reporte final
   report:

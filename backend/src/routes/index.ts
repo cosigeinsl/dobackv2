@@ -117,6 +117,12 @@ router.use('/eventos', authenticate, requireOrg, gestorDeEventosRouter);
 router.use('/vehicles', authenticate, requireOrg, vehiclesRoutes);
 
 // ============================================================================
+// RUTAS DE LENS (umbrales de detección — versionado con audit trail)
+// ============================================================================
+import lensRoutes from './lens';
+router.use('/lens', lensRoutes);
+
+// ============================================================================
 // RUTAS DE SESIONES Y TELEMETRÍA
 // ============================================================================
 router.use('/sessions', authenticate, requireOrg, sessionsRoutes);

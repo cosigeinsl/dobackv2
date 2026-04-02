@@ -20,6 +20,7 @@
  */
 
 import { Request, Response, NextFunction } from 'express';
+import { enrichAuditContext } from '../harness/audit/AuditContext';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('requireOrg');
@@ -137,6 +138,9 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
 
         // 6. También asignar a user para compatibilidad con código existente
         if (req.user) req.user.organizationId = finalOrgId;
+
+        // 7. Enriquecer AuditContext con org efectiva
+        enrichAuditContext({ organizationId: finalOrgId });
 
         next();
 

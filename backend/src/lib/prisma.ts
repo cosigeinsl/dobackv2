@@ -10,7 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { createLogger } from '../utils/logger';
-import { setupAuditTrail } from '../harness/audit/AuditTrailService';
+import { createAuditedPrismaClient } from '../harness/audit/AuditTrailService';
 
 const logger = createLogger('PrismaClient');
 
@@ -26,11 +26,12 @@ try {
         throw new Error('Prisma Client no está disponible. Ejecuta: npx prisma generate');
     }
 
-    _prismaClient = new PrismaClient({
+    const _base = new PrismaClient({
         log: process.env.NODE_ENV === 'test' ? [] : (process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']),
         errorFormat: 'pretty',
     });
-    // setupAuditTrail(_prismaClient); // Disabled: Prisma 7.x removed $use() — needs migration to $extends
+    // $extends retorna un superset API-compatible; cast seguro para 250+ imports tipados como PrismaClient
+    _prismaClient = createAuditedPrismaClient(_base) as unknown as PrismaClient;
     logger.info('Prisma Client inicializado (esperando conexión desde server.ts)');
 } catch (error: unknown) {
     // ✅ MEJORA: Mensaje más descriptivo para errores de inicialización
