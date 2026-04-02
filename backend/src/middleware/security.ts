@@ -26,7 +26,7 @@ export const securityHeaders = helmet({
 });
 
 // Rate limiting para autenticación (en desarrollo más permisivo para evitar 429 al probar login)
-const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 30;
+const authMaxAttempts = process.env.NODE_ENV === 'production' ? 10 : 500;
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutos
   max: authMaxAttempts,

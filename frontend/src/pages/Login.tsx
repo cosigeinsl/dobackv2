@@ -46,7 +46,13 @@ export const Login: React.FC = () => {
     }, [isAuthenticated, navigate, location]);
 
     // Mostrar loading mientras las traducciones se cargan
-    if (translationsLoading || !isReady) {
+    // Timeout: si después de 3s no carga, mostrar login igual (fix: i18n blocking)
+    const [timedOut, setTimedOut] = React.useState(false);
+    React.useEffect(() => {
+        const timer = setTimeout(() => setTimedOut(true), 3000);
+        return () => clearTimeout(timer);
+    }, []);
+    if ((translationsLoading || !isReady) && !timedOut) {
         return (
             <Box
                 sx={{

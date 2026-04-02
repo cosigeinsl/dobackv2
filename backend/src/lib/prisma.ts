@@ -10,6 +10,7 @@
 
 import { PrismaClient } from '@prisma/client';
 import { createLogger } from '../utils/logger';
+import { setupAuditTrail } from '../harness/audit/AuditTrailService';
 
 const logger = createLogger('PrismaClient');
 
@@ -29,6 +30,7 @@ try {
         log: process.env.NODE_ENV === 'test' ? [] : (process.env.NODE_ENV === 'development' ? ['warn', 'error'] : ['error']),
         errorFormat: 'pretty',
     });
+    // setupAuditTrail(_prismaClient); // Disabled: Prisma 7.x removed $use() — needs migration to $extends
     logger.info('Prisma Client inicializado (esperando conexión desde server.ts)');
 } catch (error: unknown) {
     // ✅ MEJORA: Mensaje más descriptivo para errores de inicialización

@@ -249,10 +249,17 @@ const getFirstDayOfWeekString = (): string => {
 
 // Filtros por defecto (calculados una vez al cargar el módulo)
 // ✅ Usar principio de semana actual: cada semana muestra desde el lunes de esa semana
+// Default: último mes completo (cubre datos recientes y backups de desarrollo)
+const getOneMonthAgoString = (): string => {
+    const d = new Date();
+    d.setMonth(d.getMonth() - 1);
+    return d.toISOString().split('T')[0] || '';
+};
+
 export const DEFAULT_FILTERS: GlobalFilters = {
     vehicles: [],
     dateRange: {
-        start: getFirstDayOfWeekString(),
+        start: getOneMonthAgoString(),
         end: getTodayString()
     },
     rotativo: 'all',
