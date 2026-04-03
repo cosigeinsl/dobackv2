@@ -66,7 +66,8 @@ export interface EventFilters {
 
 // ✅ Roles del sistema - UNIFICADOS
 export enum UserRole {
-    ADMIN = 'ADMIN',      // Acceso total al sistema
+    GLOBAL_ADMIN = 'GLOBAL_ADMIN', // Cross-org access, logged to AuditLog
+    ADMIN = 'ADMIN',      // Acceso total dentro de su organización
     MANAGER = 'MANAGER',  // Admin de parque/organización específica
     OPERATOR = 'OPERATOR',// Usuario operativo (futuro)
     VIEWER = 'VIEWER'     // Solo lectura (futuro)

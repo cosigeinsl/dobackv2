@@ -128,8 +128,11 @@ export enum Permission {
 /**
  * Mapeo de roles a permisos
  */
-export const rolePermissions: Record<UserRole, Permission[]> = {
-    // ==================== ADMIN: Acceso Total ====================
+export const rolePermissions: Partial<Record<UserRole, Permission[]>> = {
+    // ==================== GLOBAL_ADMIN: Same as ADMIN + cross-org ====================
+    [UserRole.GLOBAL_ADMIN]: Object.values(Permission),
+
+    // ==================== ADMIN: Acceso Total (dentro de su org) ====================
     [UserRole.ADMIN]: [
         // Dashboard completo
         Permission.DASHBOARD_VIEW_EXECUTIVE,

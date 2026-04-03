@@ -133,8 +133,11 @@ export enum Permission {
  * ⚠️ DEBE ESTAR SINCRONIZADO CON frontend
  */
 export const rolePermissions: Record<UserRole, Permission[]> = {
-    // ==================== ADMIN: Acceso Total ====================
-    [UserRole.ADMIN]: Object.values(Permission),  // ADMIN tiene TODOS los permisos
+    // ==================== GLOBAL_ADMIN: Acceso Total + Cross-Org ====================
+    [UserRole.GLOBAL_ADMIN]: Object.values(Permission),
+
+    // ==================== ADMIN: Acceso Total (dentro de su org) ====================
+    [UserRole.ADMIN]: Object.values(Permission),
 
     // ==================== MANAGER: Admin de Parque ====================
     [UserRole.MANAGER]: [

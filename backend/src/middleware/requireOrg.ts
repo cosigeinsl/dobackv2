@@ -10,7 +10,8 @@
  * 
  * REGLAS:
  * - Requiere que `authenticate` se haya ejecutado antes
- * - ADMIN: Puede acceder a cualquier organización (si se especifica en query/body o header X-Organization-ID)
+ * - GLOBAL_ADMIN: Puede acceder a cualquier organización (cross-org, logged to AuditLog)
+ * - ADMIN: Admin de su propia organización (NO puede cross-org)
  * - MANAGER/USER: Solo puede acceder a su propia organización
  * - Siempre asigna `req.orgId` para uso downstream
  *
@@ -64,8 +65,8 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
         const userOrgId = user.organizationId;
 
         if (!userOrgId) {
-            // ADMIN sin organización: permitir acceso (controladores devuelven lista vacía u otro fallback)
-            if (user.role === 'ADMIN') {
+            // GLOBAL_ADMIN/ADMIN sin organización: permitir acceso
+            if (user.role === 'GLOBAL_ADMIN' || user.role === 'ADMIN') {
                 req.orgId = undefined;
                 req.org = { id: '', fromToken: true };
                 if (req.user) req.user.organizationId = null;
@@ -92,16 +93,30 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
         let finalOrgId: string;
 
         if (requestedOrgId && requestedOrgId !== userOrgId) {
-            // Se solicita otra organización
-            if (user.role === 'ADMIN') {
-                // ADMIN puede acceder a cualquier org
+            // Se solicita otra organización — SOLO GLOBAL_ADMIN puede
+            if (user.role === 'GLOBAL_ADMIN') {
                 finalOrgId = requestedOrgId;
-                logger.debug('✅ ADMIN accede a otra organización', {
-                    userId: user.id,
-                    userOrgId,
-                    requestedOrgId: finalOrgId
+
+                // Audit trail persistente en DB (no solo logs)
+                prisma.auditLog.create({
+                    data: {
+                        decision: 'CROSS_ORG_ACCESS',
+                        who: user.id,
+                        what: {
+                            email: user.email,
+                            sourceOrgId: userOrgId,
+                            targetOrgId: requestedOrgId,
+                            endpoint: req.method + ' ' + req.originalUrl,
+                            ip: req.ip
+                        },
+                        why: 'GLOBAL_ADMIN cross-org access',
+                        organizationId: requestedOrgId
+                    }
+                }).catch((err: unknown) => {
+                    logger.error('Failed to write cross-org AuditLog', { error: err });
                 });
-                logger.warn('ADMIN cross-org access', {
+
+                logger.warn('GLOBAL_ADMIN cross-org access', {
                     adminUserId: user.id,
                     adminEmail: user.email,
                     sourceOrgId: userOrgId,
@@ -109,8 +124,8 @@ export const requireOrg = (req: Request, res: Response, next: NextFunction) => {
                     endpoint: req.method + ' ' + req.originalUrl
                 });
             } else {
-                // MANAGER/USER NO puede acceder a otra org
-                logger.warn('🚨 Intento de acceso cross-org bloqueado', {
+                // ADMIN, MANAGER, OPERATOR, VIEWER — NO pueden cross-org
+                logger.warn('Intento de acceso cross-org bloqueado', {
                     userId: user.id,
                     userRole: user.role,
                     userOrgId,

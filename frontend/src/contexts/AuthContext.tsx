@@ -374,7 +374,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   }, []);
 
   const hasRole = useCallback((role: UserRole): boolean => authService.hasRole(role), []);
-  const isAdmin = useCallback((): boolean => authService.hasRole(UserRole.ADMIN), []);
+  const isAdmin = useCallback((): boolean => authService.hasRole(UserRole.ADMIN) || authService.hasRole(UserRole.GLOBAL_ADMIN), []);
 
   const switchRole = useCallback(async (newRole: string) => {
     try {

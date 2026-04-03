@@ -219,10 +219,11 @@ export const requireOrganizationAccess = (organizationIdParam: string = 'organiz
                 throw new AuthorizationError('No autenticado', 401);
             }
 
-            // ADMIN puede acceder a cualquier organización
-            if (req.user.role === UserRole.ADMIN) {
-                logger.debug('Acceso a organización autorizado (ADMIN)', {
+            // GLOBAL_ADMIN/ADMIN puede acceder a cualquier organización
+            if (req.user.role === UserRole.GLOBAL_ADMIN || req.user.role === UserRole.ADMIN) {
+                logger.debug('Acceso a organización autorizado (ADMIN+)', {
                     userId: req.user.id,
+                    role: req.user.role,
                     path: req.path
                 });
                 return next();
@@ -298,8 +299,8 @@ export const applyOrganizationFilter = () => {
                 throw new AuthorizationError('No autenticado', 401);
             }
 
-            // ADMIN: sin filtro (ve todo)
-            if (req.user.role === UserRole.ADMIN) {
+            // GLOBAL_ADMIN/ADMIN: sin filtro (ve todo)
+            if (req.user.role === UserRole.GLOBAL_ADMIN || req.user.role === UserRole.ADMIN) {
                 req.organizationFilter = {};
                 logger.debug('Sin filtro de organización (ADMIN)', {
                     userId: req.user.id
@@ -343,8 +344,8 @@ export function canAccessResource(
     resourceOrganizationId: string,
     userRole: UserRole
 ): boolean {
-    // ADMIN puede acceder a cualquier recurso
-    if (userRole === UserRole.ADMIN) {
+    // GLOBAL_ADMIN/ADMIN puede acceder a cualquier recurso
+    if (userRole === UserRole.GLOBAL_ADMIN || userRole === UserRole.ADMIN) {
         return true;
     }
 

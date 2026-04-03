@@ -279,7 +279,7 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
 
         const { organizacionId } = req.params;
 
-        if (req.user.role === 'ADMIN') {
+        if (req.user.role === 'GLOBAL_ADMIN' || req.user.role === 'ADMIN') {
             return next();
         }
 
@@ -300,7 +300,7 @@ export const checkOrganization = async (req: Request, res: Response, next: NextF
 // Middleware para permitir solo a ADMIN
 export function requireAdmin(req: Request, res: Response, next: NextFunction) {
     const user = req.user;
-    if (!user || user.role !== 'ADMIN') {
+    if (!user || (user.role !== 'ADMIN' && user.role !== 'GLOBAL_ADMIN')) {
         return res.status(403).json({ error: 'Permiso denegado: solo ADMIN' });
     }
     next();
