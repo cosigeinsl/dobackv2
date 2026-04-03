@@ -10,6 +10,7 @@
  */
 
 import { Request, Response, Router } from 'express';
+import rateLimit from 'express-rate-limit';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireRole } from '../middleware/authorization';
@@ -25,6 +26,16 @@ const logger = createLogger('AdminAPI');
 
 /** Middleware: solo ADMIN o MANAGER; requireOrg garantiza req.orgId */
 const adminOrManager = [requireOrg, requireRole([UserRole.ADMIN, UserRole.MANAGER])];
+
+/** Rate limiter para operaciones destructivas: 1 request por 5 minutos por IP+usuario */
+const destructiveRateLimit = rateLimit({
+    windowMs: 5 * 60 * 1000,
+    max: 1,
+    keyGenerator: (req: Request) => `${req.ip}-${req.user?.id ?? 'anon'}`,
+    message: { success: false, error: 'Límite de operaciones destructivas alcanzado. Espere 5 minutos.' },
+    standardHeaders: true,
+    legacyHeaders: false,
+});
 
 /**
  * PUT /api/admin/maintenance-mode
@@ -47,7 +58,7 @@ router.put('/maintenance-mode', authenticate, requireOrg, requireRole([UserRole.
  * Elimina TODOS los datos de una organización
  * ⚠️ ACCIÓN IRREVERSIBLE - Para ADMIN o MANAGER
  */
-router.post('/delete-all-data', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+router.post('/delete-all-data', authenticate, ...adminOrManager, destructiveRateLimit, async (req: Request, res: Response) => {
     try {
         const { confirmacion } = req.body;
 
@@ -184,7 +195,7 @@ router.post('/delete-all-data', authenticate, ...adminOrManager, async (req: Req
  * Elimina TODOS los datos de un vehículo específico
  * ⚠️ ACCIÓN IRREVERSIBLE - Para ADMIN o MANAGER
  */
-router.post('/delete-vehicle-data', authenticate, ...adminOrManager, async (req: Request, res: Response) => {
+router.post('/delete-vehicle-data', authenticate, ...adminOrManager, destructiveRateLimit, async (req: Request, res: Response) => {
     try {
         const { vehicleIdentifier, confirmacion } = req.body;
 
