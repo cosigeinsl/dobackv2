@@ -138,7 +138,7 @@ export function lookupVehicleSpec(model: string): VehicleSpec | null {
 
     for (const pattern of sortedKeys) {
         if (normalizedModel.includes(pattern.toUpperCase())) {
-            return VEHICLE_CATALOG[pattern];
+            return VEHICLE_CATALOG[pattern] ?? null;
         }
     }
 

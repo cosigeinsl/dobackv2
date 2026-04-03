@@ -128,7 +128,15 @@ export function sanitizeMeasurements(
     let lastValidAz = 9.81; // gravedad en reposo
 
     for (let i = 0; i < measurements.length; i++) {
-        const m = { ...measurements[i] };
+        const src = measurements[i]!;
+        // Normalize nullable fields to safe defaults for processing
+        const m: StabilityMeasurements = {
+            ...src,
+            roll: src.roll ?? 0,
+            pitch: src.pitch ?? 0,
+            yaw: src.yaw ?? 0,
+            timeantwifi: src.timeantwifi ?? 0,
+        };
         let wasSanitized = false;
 
         // --- PASO 1: Validar NaN/Infinity en campos críticos ---
@@ -142,46 +150,51 @@ export function sanitizeMeasurements(
         ];
 
         for (const { key, fallback } of criticalFields) {
-            const val = m[key] as number;
+            const raw = m[key];
+            const val = typeof raw === 'number' ? raw : NaN;
             if (!isFinite(val)) {
                 decisions.push({
                     index: i,
-                    timestamp: m.timestamp,
+                    timestamp: m.timestamp ?? new Date(),
                     field: key,
                     originalValue: val,
                     sanitizedValue: fallback,
                     reason: 'NAN_OR_INFINITE',
                     detail: `${key}=${val} is not a finite number, replaced with previous valid: ${fallback}`,
                 });
-                (m as Record<string, unknown>)[key] = fallback;
+                (m as unknown as Record<string, unknown>)[key] = fallback;
                 wasSanitized = true;
             }
         }
 
         // --- PASO 2: Validar rangos físicos ---
-        if (Math.abs(m.roll) > limits.maxRollAngle) {
+        const rollVal = m.roll;
+        const pitchVal = m.pitch;
+        const ts = m.timestamp;
+
+        if (Math.abs(rollVal) > limits.maxRollAngle) {
             decisions.push({
                 index: i,
-                timestamp: m.timestamp,
+                timestamp: ts,
                 field: 'roll',
-                originalValue: m.roll,
+                originalValue: rollVal,
                 sanitizedValue: lastValidRoll,
                 reason: 'OUT_OF_RANGE',
-                detail: `roll=${m.roll.toFixed(2)}° exceeds max ${limits.maxRollAngle}°, replaced with previous: ${lastValidRoll.toFixed(2)}°`,
+                detail: `roll=${rollVal.toFixed(2)}° exceeds max ${limits.maxRollAngle}°, replaced with previous: ${lastValidRoll.toFixed(2)}°`,
             });
             m.roll = lastValidRoll;
             wasSanitized = true;
         }
 
-        if (Math.abs(m.pitch) > limits.maxPitchAngle) {
+        if (Math.abs(pitchVal) > limits.maxPitchAngle) {
             decisions.push({
                 index: i,
-                timestamp: m.timestamp,
+                timestamp: ts,
                 field: 'pitch',
-                originalValue: m.pitch,
+                originalValue: pitchVal,
                 sanitizedValue: lastValidPitch,
                 reason: 'OUT_OF_RANGE',
-                detail: `pitch=${m.pitch.toFixed(2)}° exceeds max ${limits.maxPitchAngle}°, replaced with previous: ${lastValidPitch.toFixed(2)}°`,
+                detail: `pitch=${pitchVal.toFixed(2)}° exceeds max ${limits.maxPitchAngle}°, replaced with previous: ${lastValidPitch.toFixed(2)}°`,
             });
             m.pitch = lastValidPitch;
             wasSanitized = true;
@@ -190,7 +203,7 @@ export function sanitizeMeasurements(
         if (Math.abs(m.ay) > limits.maxLateralAcceleration) {
             decisions.push({
                 index: i,
-                timestamp: m.timestamp,
+                timestamp: ts,
                 field: 'ay',
                 originalValue: m.ay,
                 sanitizedValue: lastValidAy,
@@ -204,7 +217,7 @@ export function sanitizeMeasurements(
         if (Math.abs(m.ax) > limits.maxLongitudinalAcceleration) {
             decisions.push({
                 index: i,
-                timestamp: m.timestamp,
+                timestamp: ts,
                 field: 'ax',
                 originalValue: m.ax,
                 sanitizedValue: lastValidAx,
@@ -218,7 +231,7 @@ export function sanitizeMeasurements(
         if (Math.abs(m.az) > limits.maxVerticalAcceleration) {
             decisions.push({
                 index: i,
-                timestamp: m.timestamp,
+                timestamp: ts,
                 field: 'az',
                 originalValue: m.az,
                 sanitizedValue: lastValidAz,
@@ -231,11 +244,13 @@ export function sanitizeMeasurements(
 
         // --- PASO 3: Detectar spikes (cambio imposible entre muestras) ---
         if (i > 0) {
-            const rollDelta = Math.abs(m.roll - lastValidRoll);
+            const currentRoll = m.roll;
+            const currentPitch = m.pitch;
+            const rollDelta = Math.abs(currentRoll - lastValidRoll);
             if (rollDelta > limits.maxRollRatePerSample) {
                 decisions.push({
                     index: i,
-                    timestamp: m.timestamp,
+                    timestamp: ts,
                     field: 'roll',
                     originalValue: m.roll,
                     sanitizedValue: lastValidRoll,
@@ -246,11 +261,11 @@ export function sanitizeMeasurements(
                 wasSanitized = true;
             }
 
-            const pitchDelta = Math.abs(m.pitch - lastValidPitch);
+            const pitchDelta = Math.abs(currentPitch - lastValidPitch);
             if (pitchDelta > limits.maxPitchRatePerSample) {
                 decisions.push({
                     index: i,
-                    timestamp: m.timestamp,
+                    timestamp: ts,
                     field: 'pitch',
                     originalValue: m.pitch,
                     sanitizedValue: lastValidPitch,

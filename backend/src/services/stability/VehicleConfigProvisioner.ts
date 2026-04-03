@@ -55,7 +55,7 @@ export async function provisionVehicleConfig(vehicleId: string): Promise<Provisi
     // Buscar en catálogo por modelo
     const spec = lookupVehicleSpec(vehicle.model);
     const source: 'CATALOG' | 'DEFAULT' = spec ? 'CATALOG' : 'DEFAULT';
-    const fallback = VEHICLE_CATALOG['DOBACK'];
+    const fallback = VEHICLE_CATALOG['DOBACK']!;
 
     const trackWidth = spec?.trackWidth ?? fallback.trackWidth;
     const cgHeight = spec?.cgHeight ?? fallback.cgHeight;
