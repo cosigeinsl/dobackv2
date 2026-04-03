@@ -21,6 +21,8 @@ export class OrganizationService {
     async createOrganization(data: {
         name: string;
         apiKey: string;
+        apiKeyHash?: string;
+        apiKeyPrefix?: string;
         description?: string;
         formacionHabilitada?: boolean;
     }): Promise<Organization> {
@@ -28,6 +30,8 @@ export class OrganizationService {
             data: {
                 name: data.name,
                 apiKey: data.apiKey,
+                apiKeyHash: data.apiKeyHash,
+                apiKeyPrefix: data.apiKeyPrefix,
                 formacionHabilitada: data.formacionHabilitada ?? false,
                 updatedAt: new Date()
             }

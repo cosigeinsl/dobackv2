@@ -2,6 +2,7 @@ import { Strategy as GoogleStrategy } from 'passport-google-oauth20';
 import passport from 'passport';
 import { UserRole } from '@prisma/client';
 import { prisma } from '../lib/prisma';
+import { generateApiKey } from '../utils/apiKey';
 import { logger } from '../utils/logger';
 
 export const configurePassport = () => {
@@ -51,10 +52,13 @@ export const configurePassport = () => {
                         let organization = await prisma.organization.findFirst();
 
                         if (!organization) {
-                            organization = await prisma.organization.create({
+                            const { raw: rawKey, hash: keyHash, prefix: keyPrefix } = generateApiKey();
+                        organization = await prisma.organization.create({
                                 data: {
                                     name: 'Organización Principal',
-                                    apiKey: `org-${Date.now()}-${Math.random().toString(36).substring(7)}`,
+                                    apiKey: rawKey,
+                                    apiKeyHash: keyHash,
+                                    apiKeyPrefix: keyPrefix,
                                     updatedAt: new Date(),
                                 },
                             });

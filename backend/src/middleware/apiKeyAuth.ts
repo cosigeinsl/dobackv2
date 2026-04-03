@@ -19,6 +19,7 @@ import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { UserRole } from '../types/auth';
+import { hashApiKey } from '../utils/apiKey';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('apiKeyAuth');
@@ -74,9 +75,18 @@ export const apiKeyAuth = async (
     }
 
     try {
-        const org = await prisma.organization.findUnique({
-            where: { apiKey }
+        // Try hash-based lookup first (new keys), fall back to plaintext (legacy keys)
+        const keyHash = hashApiKey(apiKey);
+        let org = await prisma.organization.findUnique({
+            where: { apiKeyHash: keyHash }
         });
+
+        if (!org) {
+            // Fallback: legacy plaintext lookup (pre-migration keys)
+            org = await prisma.organization.findUnique({
+                where: { apiKey }
+            });
+        }
 
         if (!org) {
             logger.warn('API Key inválida', { path: req.path, ip: req.ip });

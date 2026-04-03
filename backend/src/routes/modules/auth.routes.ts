@@ -18,6 +18,7 @@ import { logger } from '../../utils/logger';
 import { prisma } from '../../lib/prisma';
 import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
+import { generateApiKey } from '../../utils/apiKey';
 import passport from 'passport';
 import { config } from '../../config/env';
 import { sendError, sendForbiddenError, sendNotFoundError, sendUnauthorizedError, sendValidationError } from '../../utils/apiResponse';
@@ -81,8 +82,8 @@ router.post('/register', authLimiter, async (req, res) => {
             return sendValidationError(res, 'Email, contraseña y nombre son obligatorios');
         }
 
-        if (password.length < 6) {
-            return sendValidationError(res, 'La contraseña debe tener al menos 6 caracteres');
+        if (password.length < 8) {
+            return sendValidationError(res, 'La contraseña debe tener al menos 8 caracteres');
         }
 
         const existingUser = await prisma.user.findUnique({ where: { email } });
@@ -92,10 +93,13 @@ router.post('/register', authLimiter, async (req, res) => {
 
         // SECURITY: Public registration ALWAYS creates a new organization.
         // Never assign to existing org — that would be a tenant boundary violation.
+        const { raw: rawApiKey, hash: apiKeyHash, prefix: apiKeyPrefix } = generateApiKey();
         const organization = await prisma.organization.create({
             data: {
                 name: `Org-${Date.now()}`,
-                apiKey: `org-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`,
+                apiKey: rawApiKey,
+                apiKeyHash,
+                apiKeyPrefix,
                 updatedAt: new Date()
             }
         });
