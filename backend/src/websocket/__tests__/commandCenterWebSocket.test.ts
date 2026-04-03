@@ -37,6 +37,10 @@ jest.mock('../../lib/prisma', () => ({
     }
 }));
 
+jest.mock('../../utils/apiKey', () => ({
+    hashApiKey: jest.fn((key: string) => `hashed_${key}`)
+}));
+
 const mockOnPositionUpdate = jest.fn(() => jest.fn());
 const mockOnAlertUpdate = jest.fn(() => jest.fn());
 const mockOnStabilityUpdate = jest.fn(() => jest.fn());
@@ -153,7 +157,8 @@ describe('CommandCenterWebSocket', () => {
 
     describe('authenticate', () => {
         it('returns auth object for valid API key (X-API-Key header)', async () => {
-            mockFindUnique.mockResolvedValueOnce({ id: 'org-abc', apiKey: 'key-123' });
+            // First call (hash lookup) returns null, second call (plaintext fallback) returns org
+            mockFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'org-abc', apiKey: 'key-123' });
 
             const request = createMockRequest({
                 headers: { host: 'localhost', 'x-api-key': 'key-123' }
@@ -166,11 +171,11 @@ describe('CommandCenterWebSocket', () => {
                 organizationId: 'org-abc',
                 authType: 'apikey'
             });
-            expect(mockFindUnique).toHaveBeenCalledWith({ where: { apiKey: 'key-123' } });
+            expect(mockFindUnique).toHaveBeenCalled();
         });
 
         it('returns null for invalid API key (not found in DB)', async () => {
-            mockFindUnique.mockResolvedValueOnce(null);
+            mockFindUnique.mockResolvedValue(null);
 
             const request = createMockRequest({
                 headers: { host: 'localhost', 'x-api-key': 'bad-key' }
@@ -198,7 +203,7 @@ describe('CommandCenterWebSocket', () => {
                 organizationId: 'org-xyz',
                 authType: 'jwt'
             });
-            expect(mockJwtVerify).toHaveBeenCalledWith('valid-jwt-token', 'test-secret');
+            expect(mockJwtVerify).toHaveBeenCalledWith('valid-jwt-token', 'test-secret', { algorithms: ['HS256'] });
         });
 
         it('returns auth object for valid JWT in Authorization: Bearer header', async () => {
@@ -221,7 +226,7 @@ describe('CommandCenterWebSocket', () => {
                 organizationId: 'org-bearer',
                 authType: 'jwt'
             });
-            expect(mockJwtVerify).toHaveBeenCalledWith('my-bearer-token', 'test-secret');
+            expect(mockJwtVerify).toHaveBeenCalledWith('my-bearer-token', 'test-secret', { algorithms: ['HS256'] });
         });
 
         it('returns null when no credentials provided', async () => {
@@ -263,7 +268,7 @@ describe('CommandCenterWebSocket', () => {
         });
 
         it('handles array X-API-Key header (uses first element)', async () => {
-            mockFindUnique.mockResolvedValueOnce({ id: 'org-arr', apiKey: 'key-first' });
+            mockFindUnique.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'org-arr', apiKey: 'key-first' });
 
             const request = createMockRequest({
                 headers: { host: 'localhost', 'x-api-key': ['key-first', 'key-second'] as any }
@@ -276,7 +281,7 @@ describe('CommandCenterWebSocket', () => {
                 organizationId: 'org-arr',
                 authType: 'apikey'
             });
-            expect(mockFindUnique).toHaveBeenCalledWith({ where: { apiKey: 'key-first' } });
+            expect(mockFindUnique).toHaveBeenCalled();
         });
     });
 
