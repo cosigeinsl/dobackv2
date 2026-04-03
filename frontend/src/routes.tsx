@@ -37,7 +37,7 @@ const UnifiedOperations = lazy(() => import('./pages/UnifiedOperations'));
 const SystemDiagnostics = lazy(() => import('./pages/SystemDiagnostics'));
 const ManagerAdministration = lazy(() => import('./pages/ManagerAdministration'));
 const SystemStatusPage = lazy(() => import('./pages/SystemStatusPage'));
-const IngestionDashboard = lazy(() => import('./pages/IngestionDashboard'));
+const IngestionDashboard = lazy(() => import('./pages/IngestionDashboardRefactored'));
 const _UnifiedIngestionPage = lazy(() => import('./pages/UnifiedIngestionPage'));
 const DataConsistencyChecker = lazy(() => import('./pages/DataConsistencyChecker'));
 const DebugDailyAnalysis = lazy(() => import('./pages/DebugDailyAnalysis'));

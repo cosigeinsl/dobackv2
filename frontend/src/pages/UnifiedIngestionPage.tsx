@@ -15,7 +15,7 @@
  */
 
 import React from 'react';
-import IngestionDashboard from './IngestionDashboard';
+import IngestionDashboard from './IngestionDashboardRefactored';
 
 const UnifiedIngestionPage: React.FC = () => {
     return <IngestionDashboard />;
