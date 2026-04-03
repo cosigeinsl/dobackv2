@@ -218,13 +218,24 @@ export class OpenAIResponsesService {
     }
 
     /**
-     * Genera una respuesta usando la nueva Responses API
+     * Genera una respuesta usando la nueva Responses API.
+     * CostGuard verifica límites de rate y gasto antes de cada llamada.
      */
     async createResponse(params: ResponsesInput): Promise<AIResponse> {
         try {
             const client = await this.getClient();
             if (!client || !process.env.OPENAI_API_KEY) {
                 logger.info('Generando respuesta simulada (OpenAI no configurado o no instalado)');
+                return this.simulateResponse(params);
+            }
+
+            // CostGuard: verificar límites antes de llamar a OpenAI
+            const { aiCostGuard } = await import('./ai/CostGuard');
+            const orgId = (params as unknown as Record<string, unknown>).orgId as string ?? 'unknown';
+            const userId = (params as unknown as Record<string, unknown>).userId as string ?? 'unknown';
+            const guardResult = aiCostGuard.check(orgId, userId);
+            if (!guardResult.allowed) {
+                logger.warn('OpenAI request BLOCKED by CostGuard', { reason: guardResult.reason, orgId, userId });
                 return this.simulateResponse(params);
             }
 
@@ -247,9 +258,13 @@ export class OpenAIResponsesService {
                 verbosity: params.verbosity || 'medium'
             } as unknown as Parameters<typeof client.responses.create>[0]);
 
+            // CostGuard: registrar request exitoso
+            aiCostGuard.record(orgId, userId);
+
             logger.info('Respuesta generada exitosamente', {
                 responseId: response.id,
-                outputItems: response.output.length
+                outputItems: response.output.length,
+                costGuardStats: aiCostGuard.getStats()
             });
 
             return {
