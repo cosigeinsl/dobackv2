@@ -518,29 +518,32 @@ model GestorDeEventoVehicle {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model GpsMeasurement {
-  id         String                    @id @default(dbgenerated("gen_random_uuid()"))
-  latitude   Float
-  longitude  Float
-  altitude   Float
-  speed      Float
-  satellites Int
-  quality    String?
-  sessionId  String
-  createdAt  DateTime                  @default(now())
-  hdop       Float?
-  timestamp  DateTime
-  updatedAt  DateTime
-  fix        String?
-  heading    Float?
-  accuracy   Float?
-  geog       Unsupported("geography")?
-  confidence Float?
-  Evidence   Evidence[]
-  Session    Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  id             String                    @id @default(dbgenerated("gen_random_uuid()"))
+  latitude       Float
+  longitude      Float
+  altitude       Float
+  speed          Float
+  satellites     Int
+  quality        String?
+  sessionId      String
+  organizationId String?
+  createdAt      DateTime                  @default(now())
+  hdop           Float?
+  timestamp      DateTime
+  updatedAt      DateTime
+  fix            String?
+  heading        Float?
+  accuracy       Float?
+  geog           Unsupported("geography")?
+  confidence     Float?
+  Evidence       Evidence[]
+  Session        Session                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Organization   Organization?             @relation(fields: [organizationId], references: [id])
 
   @@unique([sessionId, timestamp], map: "gpsmeasurement_sessionid_timestamp_unique")
   @@index([geog], map: "idx_gps_geog", type: Gist)
   @@index([sessionId, timestamp], map: "idx_gps_measurement_session_timestamp")
+  @@index([organizationId, timestamp], map: "idx_gps_org_timestamp")
 }
 
 model InformeGenerado {
@@ -820,6 +823,9 @@ model Organization {
   evaluations           evaluations[]
   ObservabilitySettings ObservabilitySettings?
   speed_violations      SpeedViolation[]
+  GpsMeasurement        GpsMeasurement[]
+  StabilityMeasurement  StabilityMeasurement[]
+  RotativoMeasurement   RotativoMeasurement[]
 }
 
 model ObservabilitySettings {
@@ -1023,14 +1029,16 @@ model Report {
 
 /// This model or at least one of its fields has comments in the database, and requires an additional setup for migrations: Read more: https://pris.ly/d/database-comments
 model RotativoMeasurement {
-  id        String    @id @default(dbgenerated("gen_random_uuid()"))
-  sessionId String
-  timestamp DateTime  @db.Timestamp(6)
-  state     String
-  createdAt DateTime? @default(now()) @db.Timestamp(6)
-  updatedAt DateTime? @default(now()) @db.Timestamp(6)
-  key       Int?
-  Session   Session   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rotativomeasurement_sessionid_fkey")
+  id             String        @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId      String
+  organizationId String?
+  timestamp      DateTime      @db.Timestamp(6)
+  state          String
+  createdAt      DateTime?     @default(now()) @db.Timestamp(6)
+  updatedAt      DateTime?     @default(now()) @db.Timestamp(6)
+  key            Int?
+  Session        Session       @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction, map: "rotativomeasurement_sessionid_fkey")
+  Organization   Organization? @relation(fields: [organizationId], references: [id])
 
   @@unique([sessionId, timestamp], map: "rotativomeasurement_sessionid_timestamp_unique")
   @@index([sessionId])
@@ -1038,6 +1046,7 @@ model RotativoMeasurement {
   @@index([sessionId, key, timestamp], map: "idx_rotativo_key_time")
   @@index([sessionId, timestamp], map: "idx_rotativo_measurement_session_timestamp")
   @@index([sessionId, state, timestamp], map: "idx_rotativo_state_time")
+  @@index([organizationId, timestamp], map: "idx_rotativo_org_timestamp")
 }
 
 model ScheduledReport {
@@ -1383,13 +1392,16 @@ model StabilityMeasurement {
   usciclo8            Float      @default(0)
   sif                 Float?
   confidence          Float?
+  organizationId      String?
   Evidence            Evidence[]
   Session             Session    @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Organization        Organization? @relation(fields: [organizationId], references: [id])
 
   @@unique([sessionId, timestamp], map: "stabilitymeasurement_sessionid_timestamp_unique")
   @@index([sessionId, timestamp], map: "idx_stability_measurement_session_timestamp")
   @@index([timestamp], map: "idx_stability_measurement_timestamp")
   @@index([sessionId, timestamp], map: "idx_stability_timestamp")
+  @@index([organizationId, timestamp], map: "idx_stability_org_timestamp")
 }
 
 model SugerenciaIA {
