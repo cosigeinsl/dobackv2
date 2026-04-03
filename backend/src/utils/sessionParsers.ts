@@ -505,7 +505,7 @@ export function parseGPSFile(buffer: Buffer, descartes: Record<string, unknown[]
         // ✅ NUEVO: Parsear fecha base de la sesión para usar como referencia en correcciones
         let fechaBase: Date | undefined;
         try {
-            fechaBase = parseDateTime(fechaHora);
+            fechaBase = parseDateTime(fechaHora) ?? undefined;
             if (!fechaBase) {
                 // Intentar corregir fecha de la sesión
                 const fechaParts = fechaHora.split(' ');

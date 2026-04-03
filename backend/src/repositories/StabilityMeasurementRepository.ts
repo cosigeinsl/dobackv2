@@ -161,7 +161,8 @@ export class StabilityMeasurementRepository {
                 orderBy: { timestamp: 'asc' }
             });
             logger.info(`Found ${measurements.length} measurements for session ${sessionId}`);
-            return measurements;
+            // Prisma returns nullable fields (schema Float?) but domain interface uses non-null
+            return measurements as unknown as StabilityMeasurements[];
         } catch (error) {
             logger.error('Error finding stability measurements:', error);
             throw error;

@@ -62,17 +62,36 @@ const {
     ignoredMethods: ['GET', 'HEAD', 'OPTIONS'],
     skipCsrfProtection: (req) => {
         const path = (req.originalUrl || req.url || req.path || '').split('?')[0];
+        // Only skip CSRF for public auth endpoints where no session exists yet
+        const PUBLIC_AUTH_PATHS = [
+            '/api/auth/login',
+            '/api/auth/register',
+            '/api/auth/google',
+            '/api/auth/google/callback',
+            '/api/auth/refresh-token',
+            '/api/auth/refresh',
+            '/api/auth/forgot-password',
+            '/api/auth/reset-password',
+            '/api/training/auth/start',
+            '/api/training/auth/rfid',
+            '/api/training/auth/refresh',
+            '/api/training/auth/dev-login',
+        ];
         return (
-            path.includes('/auth') ||
+            PUBLIC_AUTH_PATHS.some(p => path === p || path.startsWith(p + '/')) ||
             path.endsWith('/csrf-token') ||
             path.endsWith('/health')
         );
     },
 });
 
+// Log once at module load, not per-request
+if (config.security?.csrf === false) {
+    logger.warn('[SECURITY] CSRF protection DISABLED. Set ENABLE_CSRF=true in production.');
+}
+
 export const csrfMiddleware = (req: Request, res: Response, next: NextFunction) => {
     if (config.security?.csrf === false) {
-        logger.warn('CSRF protection is DISABLED by configuration (ENABLE_CSRF=false). This is a security risk in production.');
         return next();
     }
     return doubleCsrfProtection(req, res, next);

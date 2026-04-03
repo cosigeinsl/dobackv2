@@ -44,7 +44,7 @@ export class VehicleRepository {
                 updatedAt: new Date(),
                 identifier: (data as { identifier?: string }).identifier ?? `${(data as { licensePlate?: string }).licensePlate}-${Date.now()}`
             } as never
-        }) as Promise<Vehicle>;
+        }) as unknown as Promise<Vehicle>;
     }
 
     async update(id: string, data: Partial<Vehicle>, organizationId?: string): Promise<Vehicle> {

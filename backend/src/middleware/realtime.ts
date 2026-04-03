@@ -159,7 +159,7 @@ const processTelemetryData = async (data: Record<string, unknown>, config: Realt
         // Validar sesión activa
         const session = await prisma.session.findFirst({
             where: {
-                vehicleId: data.vehicleId,
+                vehicleId: data.vehicleId as string,
                 status: 'ACTIVE'
             }
         });

@@ -85,7 +85,7 @@ export const maintenanceCheckMiddleware = async (
             throw new AppError('ID de vehículo inválido', 400);
         }
 
-        const checks = await checkMaintenanceNeeded(vehicleId, organizationId);
+        const checks = await checkMaintenanceNeeded(vehicleId, organizationId ?? undefined);
         const maintenanceNeeded = checks.some((check) => check.result);
 
         if (maintenanceNeeded) {

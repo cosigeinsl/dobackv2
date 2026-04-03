@@ -196,7 +196,7 @@ export class ReportDataCollector {
             durationSeconds
         );
 
-        const severities = rawStabilityEvents.map(e => e.severity);
+        const severities = rawStabilityEvents.map(e => e.severity).filter((s): s is string => s != null);
         const eventsBySeverity = MetricsCalculator.countBySeverity(severities);
 
         const metrics: SessionMetrics = {

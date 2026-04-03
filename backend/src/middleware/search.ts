@@ -1,4 +1,4 @@
-import { EventType } from '@prisma/client';
+import { EventType, Prisma } from '@prisma/client';
 import { NextFunction, Request, Response } from 'express';
 import { prisma } from '../lib/prisma';
 import { AppError } from './error';
@@ -95,7 +95,7 @@ const searchEvents = async (config: SearchConfig): Promise<SearchResult> => {
 
 // Buscar sesiones (Session: Vehicle con V mayúscula; Event no tiene sessionId)
 const searchSessions = async (config: SearchConfig): Promise<SearchResult> => {
-    const whereSession: { OR: unknown[]; Vehicle?: { organizationId: string } } = {
+    const whereSession: Prisma.SessionWhereInput = {
         OR: [
             { status: { equals: config.query as never } },
             {

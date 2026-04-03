@@ -38,16 +38,18 @@ export class StabilitySessionRepository {
     }
 
     async findByVehicleId(vehicleId: string): Promise<StabilitySession[]> {
+        // Prisma Session type differs from domain StabilitySession (has nested metrics/events)
         return prisma.session.findMany({
             where: { vehicleId },
             orderBy: { startTime: 'desc' }
-        });
+        }) as unknown as Promise<StabilitySession[]>;
     }
 
     async findById(id: string): Promise<StabilitySession | null> {
+        // Prisma Session type differs from domain StabilitySession (has nested metrics/events)
         return prisma.session.findUnique({
             where: { id }
-        });
+        }) as unknown as Promise<StabilitySession | null>;
     }
 
     async getSessionsByVehicle(vehicleId: string) {

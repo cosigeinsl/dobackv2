@@ -32,7 +32,7 @@ export function requireOrganizationAccess(
     res.locals.organizationId = userOrgId;
 
     logger.debug('Acceso validado', {
-        userId: req.user.id,
+        userId: req.user?.id,
         organizationId: userOrgId,
         path: req.path
     });
@@ -60,7 +60,7 @@ export function validateGeofenceAccess(prisma: PrismaClient) {
 
             if (!geofence || geofence.organizationId !== userOrgId) {
                 logger.warn('Intento de acceso a geocerca de otra organización', {
-                    userId: req.user.id,
+                    userId: req.user?.id,
                     geofenceId,
                     userOrgId,
                     geofenceOrgId: geofence?.organizationId

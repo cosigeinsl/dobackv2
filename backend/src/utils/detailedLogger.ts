@@ -62,7 +62,7 @@ const consoleFormat = winston.format.combine(
         let output = `[${timestamp}] ${level}: ${message}`;
 
         // Añadir contexto si está disponible
-        const context = [];
+        const context: string[] = [];
         if (userId) context.push(`userId=${userId}`);
         if (organizationId) context.push(`orgId=${organizationId}`);
         if (requestId) context.push(`reqId=${requestId}`);
