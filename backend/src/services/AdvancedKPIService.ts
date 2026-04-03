@@ -2,6 +2,7 @@
 import { logger } from '../utils/logger';
 import { prisma } from '../lib/prisma';
 import { normalizeSI, resolveStabilitySeverityForEvent } from '../utils/severity';
+import { PostGISGeometryService } from './PostGISGeometryService';
 
 
 
@@ -179,7 +180,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Datos obtenidos: GPS=${sessionData.gpsPoints.length}, Rotativo=${sessionData.rotativoEvents.length}, Estabilidad=${sessionData.stabilityEvents.length}`);
 
             // 4. Calcular estados del vehículo
-            const vehicleStates = this.calculateVehicleStates(sessionData, zones as unknown as GeofenceZone[]);
+            const vehicleStates = await this.calculateVehicleStates(sessionData, organizationId, zones as unknown as GeofenceZone[]);
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
@@ -209,7 +210,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Zonas encontradas: ${zones.length}`);
 
             // 2. Obtener todas las sesiones del vehículo
-            const sessions = await this.getAllSessions(vehicleId);
+            const sessions = await this.getAllSessions(vehicleId, organizationId);
             logger.info(`[AdvancedKPI] Total de sesiones encontradas: ${sessions.length}`);
 
             if (sessions.length === 0) {
@@ -222,7 +223,7 @@ export class AdvancedKPIService {
             logger.info(`[AdvancedKPI] Datos obtenidos: GPS=${sessionData.gpsPoints.length}, Rotativo=${sessionData.rotativoEvents.length}, Estabilidad=${sessionData.stabilityEvents.length}`);
 
             // 4. Calcular estados del vehículo
-            const vehicleStates = this.calculateVehicleStates(sessionData, zones as unknown as GeofenceZone[]);
+            const vehicleStates = await this.calculateVehicleStates(sessionData, organizationId, zones as unknown as GeofenceZone[]);
             logger.info(`[AdvancedKPI] Estados calculados: ${vehicleStates.length}`);
 
             // 5. Calcular KPIs avanzados agregados
@@ -298,9 +299,9 @@ export class AdvancedKPIService {
     /**
      * Obtiene todas las sesiones de un vehículo
      */
-    private async getAllSessions(vehicleId: string) {
+    private async getAllSessions(vehicleId: string, organizationId: string) {
         const sessions = await prisma.session.findMany({
-            where: { vehicleId },
+            where: { vehicleId, organizationId },
             select: { id: true, startTime: true, endTime: true },
             orderBy: { startTime: 'asc' }
         });
@@ -340,20 +341,40 @@ export class AdvancedKPIService {
     /**
      * Calcula los estados del vehículo en cada punto GPS
      */
-    private calculateVehicleStates(sessionData: { gpsPoints: { timestamp: Date; latitude: number; longitude: number; speed: number | null }[]; rotativoEvents: RotativoEventRaw[]; canMeasurements: unknown[] }, zones: GeofenceZone[]): VehicleState[] {
-        const { gpsPoints, rotativoEvents, canMeasurements } = sessionData;
+    private async calculateVehicleStates(
+        sessionData: { gpsPoints: { timestamp: Date; latitude: number; longitude: number; speed: number | null }[]; rotativoEvents: RotativoEventRaw[]; canMeasurements: unknown[] },
+        organizationId: string,
+        _zones: GeofenceZone[]
+    ): Promise<VehicleState[]> {
+        const { gpsPoints, rotativoEvents } = sessionData;
         const states: VehicleState[] = [];
 
-        for (const gpsPoint of gpsPoints) {
+        // BATCH N+1 FIX (T4-08): Una sola query PostGIS (ST_Contains + unnest)
+        // reemplaza el bounding-box per-point anterior
+        const postGISService = new PostGISGeometryService();
+        const zoneMap = await postGISService.batchFindZonesForPoints(
+            gpsPoints.map(p => ({ lat: p.latitude, lon: p.longitude })),
+            organizationId
+        );
+
+        for (let i = 0; i < gpsPoints.length; i++) {
+            const gpsPoint = gpsPoints[i];
             const rotativo = this.getRotativoState(gpsPoint.timestamp, rotativoEvents);
-            const zone = this.getZoneForPoint(gpsPoint.latitude, gpsPoint.longitude, zones);
+            const zoneResult = zoneMap.get(i);
             const speed = gpsPoint.speed || 0;
 
+            // Mapear type de BD al label del dominio
+            let zoneLabel: 'parque' | 'taller' | 'fuera' | 'zona_sensible' = 'fuera';
+            if (zoneResult?.type === 'PARK') zoneLabel = 'parque';
+            else if (zoneResult?.type === 'WORKSHOP') zoneLabel = 'taller';
+            else if (zoneResult?.type === 'SENSITIVE') zoneLabel = 'zona_sensible';
+
             // Determinar límite de velocidad según zona
-            let speedLimit = 50; // Por defecto
-            if (zone?.type === 'parque') speedLimit = 20;
-            else if (zone?.type === 'taller') speedLimit = 10;
-            else if (zone?.type === 'zona_sensible') speedLimit = 30;
+            // 80 km/h: límite interurbano DGT para vehículos pesados fuera de zona especial
+            let speedLimit = 80; // Por defecto (fuera)
+            if (zoneLabel === 'parque') speedLimit = 20;
+            else if (zoneLabel === 'taller') speedLimit = 10;
+            else if (zoneLabel === 'zona_sensible') speedLimit = 30;
 
             const speedExceeded = speed > speedLimit;
             const speedExceededBy = speedExceeded ? speed - speedLimit : 0;
@@ -364,8 +385,8 @@ export class AdvancedKPIService {
                 lon: gpsPoint.longitude,
                 speed,
                 rotativo,
-                zone: (zone?.type || 'fuera') as 'parque' | 'taller' | 'fuera' | 'zona_sensible',
-                zoneName: zone?.name,
+                zone: zoneLabel,
+                zoneName: zoneResult?.name,
                 speedLimit,
                 speedExceeded,
                 speedExceededBy
@@ -513,6 +534,7 @@ export class AdvancedKPIService {
 
         // Calcular velocidad promedio
         velocidadPromedio = vehicleStates.length > 0 ? velocidadPromedio / vehicleStates.length : 0;
+        if (!Number.isFinite(velocidadPromedio)) velocidadPromedio = 0;
 
         // Calcular eventos por tipo y ubicación
         const eventStats = this.calculateEventStatistics(stabilityEvents, vehicleStates);

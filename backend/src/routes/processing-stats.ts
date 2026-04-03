@@ -8,7 +8,7 @@
  * @date 2025-10-22
  */
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Response, Router } from 'express';
 import { AuthRequest } from '../types/auth';
 import { authenticate } from '../middleware/auth';
@@ -20,7 +20,6 @@ const router = Router();
 // ✅ authenticate + requireOrg para que req.orgId esté disponible (evita 400 "organizationId requerido")
 router.use(authenticate);
 router.use(requireOrg);
-const prisma = new PrismaClient();
 const logger = createLogger('ProcessingStats');
 
 /**

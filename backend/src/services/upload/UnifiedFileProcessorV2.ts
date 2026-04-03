@@ -1458,8 +1458,10 @@ export class UnifiedFileProcessorV2 {
                     session.observations = ['GPS inferido automáticamente por falta de señal.'];
                 }
                 logger.warn(`   ⚠️ Sesión ${session.sessionNumber} sin GPS; se aplicó fallback con última posición conocida.`);
-            } else {
-                const referencePosition = persistedState.lastPosition || { latitude: 0, longitude: 0, altitude: 0 };
+            } else if (persistedState.lastPosition &&
+                (persistedState.lastPosition.latitude !== 0 || persistedState.lastPosition.longitude !== 0)) {
+                // Hay posición persistida válida (no es 0,0): usar para inferir
+                const referencePosition = persistedState.lastPosition;
                 const inferidos = this.generarPuntosGPSInferidos(
                     session.startTime,
                     session.endTime,
@@ -1473,13 +1475,22 @@ export class UnifiedFileProcessorV2 {
                     timestamp: session.endTime,
                     source: 'INFERRED'
                 };
-                gpsInferenceNotes.push('No se encontró posición previa reciente; se usó la última posición persistida o (0,0).');
+                gpsInferenceNotes.push('No se encontró posición previa reciente; se usó la última posición persistida.');
                 if (Array.isArray(session.observations)) {
-                    session.observations.push('Sesión sin GPS y sin posiciones previas conocidas. Se usó posición persistida o (0,0).');
+                    session.observations.push('GPS inferido a partir de última posición persistida.');
                 } else {
-                    session.observations = ['Sesión sin GPS y sin posiciones previas conocidas. Se usó posición persistida o (0,0).'];
+                    session.observations = ['GPS inferido a partir de última posición persistida.'];
                 }
-                logger.warn(`   ⚠️ Sesión ${session.sessionNumber} sin GPS ni posición previa conocida. Se aplicó posición por defecto (0,0).`);
+                logger.warn(`   ⚠️ Sesión ${session.sessionNumber} sin GPS ni posición reciente. Se aplicó posición persistida (${referencePosition.latitude.toFixed(5)}, ${referencePosition.longitude.toFixed(5)}).`);
+            } else {
+                // Sin posición conocida alguna: NO generar puntos GPS falsos en (0,0)
+                gpsInferenceNotes.push('Sin GPS ni posición previa conocida. No se generaron puntos GPS para evitar datos falsos en (0,0).');
+                if (Array.isArray(session.observations)) {
+                    session.observations.push('Sesión sin GPS y sin posiciones previas conocidas. Sin datos GPS disponibles.');
+                } else {
+                    session.observations = ['Sesión sin GPS y sin posiciones previas conocidas. Sin datos GPS disponibles.'];
+                }
+                logger.warn(`   ⚠️ Sesión ${session.sessionNumber} sin GPS ni posición previa conocida. Se omite inferencia GPS para evitar coordenadas falsas (0,0).`);
             }
         }
 
@@ -1537,7 +1548,7 @@ export class UnifiedFileProcessorV2 {
                             sessionNumber: session.sessionNumber,
                             sequence: session.sessionNumber,
                             source: trainingMode ? 'TRAINING_UNASSIGNED' : 'UPLOAD_UNIFIED_V2',
-                            status: 'ACTIVE',
+                            status: 'PAUSED', // lifecycle: PAUSED → ACTIVE after measurements; ERROR on failure
                             type: trainingMode ? 'TRAINING' : 'ROUTINE',
                             trainingStatus: trainingMode ? 'UNASSIGNED' : undefined,
                             updatedAt: new Date()
@@ -1749,19 +1760,32 @@ export class UnifiedFileProcessorV2 {
             }
         }
 
-        // Si hubo errores, marcar sesión como ERROR
+        // Transición de estado final: PAUSED → ACTIVE (éxito) o PAUSED → ERROR (fallo)
         if (hasErrors) {
             try {
                 await prisma.session.update({
                     where: { id: dbSession.id },
                     data: {
-                        status: 'ERROR', // ✅ CORREGIDO: Usar 'ERROR' en lugar de 'PARTIAL' (no existe en enum)
+                        status: 'ERROR',
                         updatedAt: new Date()
                     }
                 });
                 logger.warn(`   ⚠️ Sesión ${session.sessionNumber} marcada como ERROR debido a errores: ${errors.join('; ')}`);
             } catch (error) {
                 logger.error(`   ❌ Error marcando sesión como ERROR:`, error);
+            }
+        } else {
+            try {
+                await prisma.session.update({
+                    where: { id: dbSession.id },
+                    data: {
+                        status: 'ACTIVE',
+                        updatedAt: new Date()
+                    }
+                });
+                logger.info(`   ✅ Sesión ${session.sessionNumber} marcada como ACTIVE tras inserción exitosa de mediciones`);
+            } catch (error) {
+                logger.error(`   ❌ Error marcando sesión como ACTIVE:`, error);
             }
         }
 

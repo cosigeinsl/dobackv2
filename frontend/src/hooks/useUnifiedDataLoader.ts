@@ -673,7 +673,7 @@ export function useSessionsData(options?: {
                 }
             });
 
-            const url = `/api/telemetry-v2/sessions?${params.toString()}`;
+            const url = `/api/telemetry/v2/sessions?${params.toString()}`;
             if (import.meta.env.DEV) logger.info('🔍 useSessionsData - URL de petición:', {
                 url,
                 queryParams,

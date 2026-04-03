@@ -1,9 +1,7 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Router } from 'express';
 import { GeofenceRuleController } from '../controllers/geofenceRuleController';
 import { authenticate } from '../middleware/auth';
-
-const prisma = new PrismaClient();
 
 // Función para crear y configurar el router con el controlador
 export const createGeofenceRulesRouter = (controller: GeofenceRuleController) => {

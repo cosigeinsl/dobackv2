@@ -19,7 +19,7 @@ export class PanelAPI {
      */
     static async getKPIs(filters: PanelFilters = {}): Promise<KPIData> {
         try {
-            const response = await apiService.get<KPIData>('/api/panel/kpis', {
+            const response = await apiService.get<KPIData>('/api/dashboard/panel/kpis', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -48,7 +48,7 @@ export class PanelAPI {
         filters: PanelFilters = {}
     ): Promise<HeatmapData> {
         try {
-            const response = await apiService.get<HeatmapData>(`/api/panel/heatmap/${type}`, {
+            const response = await apiService.get<HeatmapData>(`/api/dashboard/panel/heatmap/${type}`, {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -74,7 +74,7 @@ export class PanelAPI {
      */
     static async getAlerts(filters: PanelFilters = {}): Promise<Alert[]> {
         try {
-            const response = await apiService.get<Alert[]>('/api/panel/alerts', {
+            const response = await apiService.get<Alert[]>('/api/dashboard/panel/alerts', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -101,7 +101,7 @@ export class PanelAPI {
      */
     static async getRealtimeEvents(limit = 50): Promise<RealtimeEvent[]> {
         try {
-            const response = await apiService.get<RealtimeEvent[]>('/api/panel/realtime', {
+            const response = await apiService.get<RealtimeEvent[]>('/api/dashboard/panel/realtime', {
                 params: { limit }
             });
 
@@ -121,7 +121,7 @@ export class PanelAPI {
      */
     static async getVehicleStats(filters: PanelFilters = {}): Promise<VehicleStats[]> {
         try {
-            const response = await apiService.get<VehicleStats[]>('/api/panel/vehicles/stats', {
+            const response = await apiService.get<VehicleStats[]>('/api/dashboard/panel/vehicles/stats', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -145,7 +145,7 @@ export class PanelAPI {
      */
     static async getTimeStats(filters: PanelFilters = {}): Promise<TimeStats> {
         try {
-            const response = await apiService.get<TimeStats>('/api/panel/time/stats', {
+            const response = await apiService.get<TimeStats>('/api/dashboard/panel/time/stats', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -171,7 +171,7 @@ export class PanelAPI {
      */
     static async getSpeedStats(filters: PanelFilters = {}): Promise<SpeedStats> {
         try {
-            const response = await apiService.get<SpeedStats>('/api/panel/speed/stats', {
+            const response = await apiService.get<SpeedStats>('/api/dashboard/panel/speed/stats', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -197,7 +197,7 @@ export class PanelAPI {
      */
     static async getGeofenceStats(filters: PanelFilters = {}): Promise<GeofenceStats> {
         try {
-            const response = await apiService.get<GeofenceStats>('/api/panel/geofence/stats', {
+            const response = await apiService.get<GeofenceStats>('/api/dashboard/panel/geofence/stats', {
                 params: {
                     from: filters.from,
                     to: filters.to,
@@ -223,7 +223,7 @@ export class PanelAPI {
      */
     static async markAlertAsRead(alertId: string): Promise<void> {
         try {
-            const response = await apiService.put(`/api/panel/alerts/${alertId}/read`);
+            const response = await apiService.put(`/api/dashboard/panel/alerts/${alertId}/read`);
 
             if (!response.success) {
                 throw new Error(response.error || 'No se pudo marcar la alerta como leída');
@@ -252,7 +252,7 @@ export class PanelAPI {
         }>;
     }> {
         try {
-            const response = await apiService.get('/api/panel/executive-summary', {
+            const response = await apiService.get('/api/dashboard/panel/executive-summary', {
                 params: {
                     from: filters.from,
                     to: filters.to,

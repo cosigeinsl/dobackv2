@@ -17,6 +17,7 @@
 import { prisma } from '../lib/prisma';
 import { logger } from '../utils/logger';
 import { haversineDistance } from '../utils/geo';
+import { PostGISGeometryService } from './PostGISGeometryService';
 
 type OperationalKey = 0 | 1 | 2 | 3 | 5;
 
@@ -375,6 +376,14 @@ export async function processGPSRotativoArrays(
         organizationId = session.organizationId;
     }
 
+    // BATCH N+1 FIX: Pre-resolver geocercas para todos los puntos válidos en 2 queries
+    const validGpsPoints = gpsPoints.filter(p => coordenadaValida(Number(p.latitude), Number(p.longitude)));
+    const postGISService = new PostGISGeometryService();
+    const geofenceBatchMap = await postGISService.batchFindGeofenceContextForPoints(
+        validGpsPoints.map(p => ({ lat: Number(p.latitude), lon: Number(p.longitude) })),
+        organizationId!
+    );
+
     const samples: ClassifiedPoint[] = [];
     let previousPoint: ClassifiedPoint | null = null;
     let rotativoIndex = 0;
@@ -383,6 +392,9 @@ export async function processGPSRotativoArrays(
 
     const speedBuffer: number[] = [];
     const SPEED_BUFFER_SIZE = 3;
+
+    // Índice paralelo para el batch map (solo puntos válidos)
+    let validPointIdx = 0;
 
     for (const gpsPoint of gpsPoints) {
         const lat = Number(gpsPoint.latitude);
@@ -474,8 +486,9 @@ export async function processGPSRotativoArrays(
             : 0;
 
         const movement = determineMovementState(speed, distanceMeters);
-        // ✅ MEJORADO: Usar PostGIS directamente
-        const geofenceContext = await obtenerContextoGeocercas(lat, lon, organizationId);
+        // BATCH N+1 FIX: Usar el contexto ya resuelto en el mapa batch
+        const geofenceContext = geofenceBatchMap.get(validPointIdx) ?? { enParque: false, enTaller: false };
+        validPointIdx++;
 
         let clave = determineOperationalKeyFromContext({
             enParque: geofenceContext.enParque,
@@ -582,6 +595,16 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
         return [];
     }
 
+    // BATCH N+1 FIX: Pre-resolver geocercas para todos los puntos válidos en 2 queries
+    const validMeasurements = gpsMeasurements.filter(m =>
+        coordenadaValida(Number(m.latitude), Number(m.longitude))
+    );
+    const postGISService = new PostGISGeometryService();
+    const geofenceBatchMap = await postGISService.batchFindGeofenceContextForPoints(
+        validMeasurements.map(m => ({ lat: Number(m.latitude), lon: Number(m.longitude) })),
+        session.organizationId
+    );
+
     const samples: ClassifiedPoint[] = [];
     let previousPoint: ClassifiedPoint | null = null;
     let rotativoIndex = 0;
@@ -591,6 +614,9 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
     // ✅ NUEVO: Buffer para suavizar velocidad (reduce ruido)
     const speedBuffer: number[] = [];
     const SPEED_BUFFER_SIZE = 3; // Promediar últimos 3 puntos
+
+    // Índice paralelo para el batch map (solo puntos válidos)
+    let validMeasIdx = 0;
 
     for (const measurement of gpsMeasurements) {
         const lat = Number(measurement.latitude);
@@ -683,8 +709,9 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
             : 0;
 
         const movement = determineMovementState(speed, distanceMeters);
-        // ✅ MEJORADO: Usar PostGIS directamente
-        const geofenceContext = await obtenerContextoGeocercas(lat, lon, session.organizationId);
+        // BATCH N+1 FIX: Usar el contexto ya resuelto en el mapa batch
+        const geofenceContext = geofenceBatchMap.get(validMeasIdx) ?? { enParque: false, enTaller: false };
+        validMeasIdx++;
 
         let clave = determineOperationalKeyFromContext({
             enParque: geofenceContext.enParque,
@@ -722,21 +749,17 @@ export async function generateOperationalSegments(sessionId: string): Promise<Op
     logger.info('📊 Distribución de claves (nueva lógica)', distribucion);
 
     if (segmentosOrdenados.length > 0) {
-        for (const segment of segmentosOrdenados) {
-            await prisma.$executeRaw`
-                INSERT INTO operational_state_segments (id, "sessionId", clave, "startTime", "endTime", "durationSeconds", "createdAt", "updatedAt")
-                VALUES (
-                    (gen_random_uuid())::text, 
-                    ${sessionId}, 
-                    ${segment.clave}, 
-                    ${segment.startTime}, 
-                    ${segment.endTime},
-                    EXTRACT(EPOCH FROM (${segment.endTime} - ${segment.startTime}))::int,
-                    NOW(),
-                    NOW()
-                )
-            `;
-        }
+        await prisma.operationalStateSegment.createMany({
+            data: segmentosOrdenados.map(segment => ({
+                sessionId,
+                clave: segment.clave,
+                startTime: segment.startTime,
+                endTime: segment.endTime,
+                durationSeconds: segment.endTime && segment.startTime
+                    ? Math.round((segment.endTime.getTime() - segment.startTime.getTime()) / 1000)
+                    : 0
+            }))
+        });
     }
 
     logger.info('✅ Segmentos operacionales guardados en BD', {

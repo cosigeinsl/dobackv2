@@ -95,7 +95,7 @@ export const ConductorExerciseModal: React.FC<ConductorExerciseModalProps> = ({
 
         setLoadingEvents(true);
         try {
-            const response = await apiService.get(`/api/telemetry-v2/sessions/timeline`, {
+            const response = await apiService.get(`/api/telemetry/v2/sessions/timeline`, {
                 params: {
                     sessionIds: caseStudy.sessionId
                 }

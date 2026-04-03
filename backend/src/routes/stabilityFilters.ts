@@ -1,4 +1,5 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Router } from 'express';
 import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
@@ -6,7 +7,6 @@ import { logger } from '../utils/logger';
 import { normalizeSeverityLower } from '../utils/severity';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
 router.use(authenticate);

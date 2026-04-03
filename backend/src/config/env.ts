@@ -136,6 +136,9 @@ const envSchema = z.object({
         .transform((val) => val === 'true')
         .default('false'),
 
+    // TomTom
+    TOMTOM_API_KEY: z.string().optional(),
+
     // FleetMind (RAG copilot)
     ENABLE_FLEETMIND: z
         .string()

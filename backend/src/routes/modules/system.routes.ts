@@ -31,12 +31,14 @@ router.use('/status', authenticate, requireOrg, systemStatusRoutes);
 router.use('/diagnostics', authenticate, requireOrg, diagnosticsRoutes);
 router.use('/observability', authenticate, requireOrg, observabilityRoutes);
 
-// Debug (solo si está disponible)
-try {
-    const debugRoutes = require('../debug');
-    router.use('/debug', authenticate, requireOrg, debugRoutes.default || debugRoutes);
-} catch (error) {
-    // Módulo debug no disponible
+// Debug (solo si está disponible Y habilitado por feature flag)
+if (process.env.ENABLE_DEBUG_API === 'true') {
+    try {
+        const debugRoutes = require('../debug');
+        router.use('/debug', authenticate, requireOrg, debugRoutes.default || debugRoutes);
+    } catch (error) {
+        // Módulo debug no disponible
+    }
 }
 
 export default router;

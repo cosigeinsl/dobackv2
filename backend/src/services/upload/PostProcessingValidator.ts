@@ -11,10 +11,9 @@
  * @date 2025-10-22
  */
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../../lib/prisma';
 import { createLogger } from '../../utils/logger';
 
-const prisma = new PrismaClient();
 const logger = createLogger('PostProcessingValidator');
 
 export interface ValidationResult {

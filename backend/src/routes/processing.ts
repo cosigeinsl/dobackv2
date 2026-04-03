@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { spawn } from 'child_process';
 import express from 'express';
 import fs from 'fs';
@@ -8,7 +8,6 @@ import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
 const router = express.Router();
-const prisma = new PrismaClient();
 
 router.use(authenticate);
 router.use(requireOrg);

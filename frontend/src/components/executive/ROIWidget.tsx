@@ -35,7 +35,7 @@ const ROIWidget: React.FC<ROIWidgetProps> = ({ organizationId: _organizationId }
   const loadROI = useCallback(async () => {
     try {
       setLoading(true);
-      const response = await apiService.get<{ data?: { savings?: unknown; costs?: unknown; netROI?: unknown; annualProjection?: unknown; [k: string]: unknown }; savings?: unknown }>('/api/executive-dashboard/roi');
+      const response = await apiService.get<{ data?: { savings?: unknown; costs?: unknown; netROI?: unknown; annualProjection?: unknown; [k: string]: unknown }; savings?: unknown }>('/api/dashboard/executive/roi');
 
       // Backend devuelve { success: true, data: { savings, costs, netROI, annualProjection } }
       let data: Record<string, unknown> | null = response.data && typeof response.data === 'object' && 'data' in response.data ? (response.data as { data: unknown }).data as Record<string, unknown> : null;

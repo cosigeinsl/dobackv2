@@ -212,11 +212,12 @@ class SessionRepository {
      * @param endDate Fecha final opcional
      * @returns Promise con métricas del vehículo
      */
-    async getVehicleMetrics(vehicleId: string, startDate?: Date, endDate?: Date) {
+    async getVehicleMetrics(vehicleId: string, organizationId: string, startDate?: Date, endDate?: Date) {
         try {
             const sessions = await prisma.session.findMany({
                 where: {
                     vehicleId,
+                    organizationId,
                     ...(startDate && { startTime: { gte: startDate } }),
                     ...(endDate && { startTime: { lte: endDate } })
                 },

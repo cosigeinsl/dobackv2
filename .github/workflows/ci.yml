@@ -153,12 +153,11 @@ jobs:
         echo "Backend jest: ${{ steps.tests_backend.outcome }}"
         echo "Frontend test: ${{ steps.tests_frontend.outcome }}"
 
-  # ✅ Job 3.5: Tests PLASMA (informativo - Docker service tiene problemas de compatibilidad)
+  # ✅ Job 3.5: Tests PLASMA — integration tests against real PostGIS DB
   plasma-tests:
     name: 🧪 Tests PLASMA
     runs-on: ubuntu-latest
     needs: [backend-check, dependency-audit]
-    continue-on-error: true
     
     services:
       postgres:

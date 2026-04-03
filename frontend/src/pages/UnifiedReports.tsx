@@ -59,6 +59,7 @@ import Typography from '@mui/material/Typography';
 import useMediaQuery from '@mui/material/useMediaQuery';
 import React, { useEffect, useMemo, useState } from 'react';
 import ErrorBoundary from '../components/ErrorBoundary';
+import { tokenStore } from '../services/tokenStore';
 import { logger } from '../utils/logger';
 
 // Interfaces
@@ -407,7 +408,7 @@ const UnifiedReports: React.FC = () => {
             const response = await fetch(`${API_CONFIG.BASE_URL}/api/reports/generate`, {
                 method: 'POST',
                 headers: {
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`,
+                    'Authorization': `Bearer ${tokenStore.getToken()}`,
                     'Content-Type': 'application/json'
                 },
                 body: JSON.stringify({
@@ -451,7 +452,7 @@ const UnifiedReports: React.FC = () => {
 
             const response = await fetch(`/api/reports/${report.id}/download`, {
                 headers: {
-                    'Authorization': `Bearer ${localStorage.getItem('token')}`
+                    'Authorization': `Bearer ${tokenStore.getToken()}`
                 }
             });
 

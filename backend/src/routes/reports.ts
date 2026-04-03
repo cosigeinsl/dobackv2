@@ -1,4 +1,5 @@
-import { PrismaClient, Prisma, ReportStatus } from '@prisma/client';
+import { Prisma, ReportStatus } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Router } from 'express';
 import * as fs from 'fs';
 import * as path from 'path';
@@ -10,7 +11,6 @@ import { generateVehicleFichaReport } from '../services/VehicleReportFichaServic
 import { PDFExportService } from '../services/PDFExportService';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Autenticación y organización (requireOrg asigna req.orgId)
 router.use(authenticate, requireOrg);

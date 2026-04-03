@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Request, Response, Router } from 'express';
 import fs from 'fs';
 import os from 'os';
@@ -9,7 +9,6 @@ import { Permission } from '../types/permissions';
 import { logger } from '../utils/logger';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 interface SystemStatus {
     timestamp: Date;

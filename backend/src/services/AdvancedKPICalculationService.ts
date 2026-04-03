@@ -310,14 +310,22 @@ export class AdvancedKPICalculationService {
 
     /**
      * Calcula los estados del vehículo basándose en los datos GPS y rotativo
+     * BATCH N+1 FIX: Resuelve las zonas de todos los puntos en una sola query PostGIS
      */
     private async calculateVehicleStates(sessionData: { gpsPoints: Array<{ latitude: number; longitude: number; speed: number; timestamp: Date }>; rotativoEvents: Array<{ timestamp: Date; state: string }> }, zones: { id: string; name: string; type: string; geometry: unknown }[]): Promise<VehicleState[]> {
         const states: VehicleState[] = [];
 
-        // Procesar cada punto GPS
+        // BATCH: Resolver todas las zonas en una sola query en lugar de una por punto
+        const zoneMap = await this.postGISService.batchFindZonesForPoints(
+            sessionData.gpsPoints.map(p => ({ lat: p.latitude, lon: p.longitude })),
+            this.organizationId
+        );
+
+        // Procesar cada punto GPS usando el mapa ya resuelto
         for (let i = 0; i < sessionData.gpsPoints.length; i++) {
             const gps = sessionData.gpsPoints[i];
-            const zone = await this.determineZone(gps.latitude, gps.longitude, zones);
+            const zoneResult = zoneMap.get(i);
+            const zone = this.mapZoneTypeToLabel(zoneResult?.type);
             const rotativo = this.getRotativoState(gps.timestamp, sessionData.rotativoEvents);
 
             // Calcular velocidad real basada en distancia y tiempo
@@ -384,26 +392,23 @@ export class AdvancedKPICalculationService {
     }
 
     /**
-     * Determina la zona basándose en las coordenadas GPS usando PostGIS
-     * ✅ OPTIMIZACIÓN N+1: Verifica todas las zonas en una sola query batch
+     * Mapea el type de zona de la BD al label interno del dominio.
+     * Sincrónico — se usa con el resultado del batch map.
      */
-    private async determineZone(lat: number, lon: number, zones: { id: string; name: string; type: string; geometry: unknown }[]): Promise<'parque' | 'taller' | 'fuera' | 'zona_sensible'> {
-        // ✅ OPTIMIZACIÓN: Verificar todas las zonas en una sola query PostGIS
-        const zone = await this.postGISService.findZoneForPoint(lon, lat, this.organizationId);
-        
-        if (zone) {
-            if (zone.type === 'PARK') {
-                return 'parque';
-            }
-            if (zone.type === 'WORKSHOP') {
-                return 'taller';
-            }
-            if (zone.type === 'SENSITIVE') {
-                return 'zona_sensible';
-            }
-        }
-        
+    private mapZoneTypeToLabel(type?: string): 'parque' | 'taller' | 'fuera' | 'zona_sensible' {
+        if (type === 'PARK') return 'parque';
+        if (type === 'WORKSHOP') return 'taller';
+        if (type === 'SENSITIVE') return 'zona_sensible';
         return 'fuera';
+    }
+
+    /**
+     * @deprecated Sustituido por batchFindZonesForPoints + mapZoneTypeToLabel.
+     * Se conserva por si algún caller externo lo usa directamente.
+     */
+    private async determineZone(lat: number, lon: number, _zones: { id: string; name: string; type: string; geometry: unknown }[]): Promise<'parque' | 'taller' | 'fuera' | 'zona_sensible'> {
+        const zone = await this.postGISService.findZoneForPoint(lon, lat, this.organizationId);
+        return this.mapZoneTypeToLabel(zone?.type);
     }
 
     /**
@@ -579,6 +584,7 @@ export class AdvancedKPICalculationService {
         if (vehicleStates.length > 0) {
             kpi.velocidadPromedio = kpi.velocidadPromedio / vehicleStates.length;
         }
+        if (!Number.isFinite(kpi.velocidadPromedio)) kpi.velocidadPromedio = 0;
 
         // Calcular tiempo total
         kpi.totalTiempo = kpi.tiempoEnParque + kpi.tiempoEnTaller + kpi.tiempoFueraParque + kpi.tiempoEnZonaSensible;

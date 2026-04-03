@@ -1,4 +1,4 @@
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Request, Response, Router } from 'express';
 import fs from 'fs';
 import multer, { MulterError } from 'multer';
@@ -26,7 +26,6 @@ import {
 } from '../controllers/fileSearchController';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // Configuración de multer
 const storage = multer.diskStorage({

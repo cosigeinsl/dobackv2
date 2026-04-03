@@ -35,7 +35,7 @@ import automatedReportsRoutes from './automatedReports';
 import alertRulesRoutes from './alert-rules';
 import alertsRoutes from './alerts';
 import devicesRoutes from './devices';
-import executiveDashboardRoutes from './executiveDashboard';
+// executiveDashboardRoutes removed — consolidated into modules/dashboard.routes.ts as /dashboard/executive
 import scheduledReportsRoutes from './scheduledReports';
 import geocodingRoutes from './geocoding';
 import gestorDeEventosRouter from './gestorDeEventos';
@@ -47,7 +47,7 @@ import settingsRoutes from './settings';
 import speedAnalysisRoutes from './speedAnalysis';
 import stabilityFiltersRoutes from './stabilityFilters';
 import csvExportRoutes from './csvExport';
-import diagnosticsRoutes from './diagnostics';
+// diagnosticsRoutes removed — consolidated into modules/system.routes.ts as /system/diagnostics
 import fireStationsRoutes from './fireStations';
 import formacionReportsRoutes from './formacionReports';
 import trainingRoutes from './training';
@@ -67,7 +67,7 @@ import operationalKeysRoutes from './operationalKeys';
 import pushNotificationsRoutes from './pushNotifications';
 import conductorExercisesRoutes from './conductorExercises';
 import conductoresRoutes from './conductores';
-import telemetryV2Routes from './telemetry-v2';
+// telemetryV2Routes removed — consolidated into modules/telemetry.routes.ts as /telemetry/v2
 // NOTE: massUpload, upload-unified, uploads, admin, ai, analytics, automaticUpload,
 // ingestion, observability, organizationProcessor, organizations, reports, sessionsUpload,
 // trends are imported and mounted by mountReportingUploadAdminStack — do NOT import here.
@@ -127,7 +127,7 @@ router.use('/lens', lensRoutes);
 // ============================================================================
 router.use('/sessions', authenticate, requireOrg, sessionsRoutes);
 router.use('/telemetry', authenticate, requireOrg, telemetryRoutes);
-router.use('/telemetry-v2', authenticate, requireOrg, telemetryV2Routes);
+// /telemetry-v2 removed — use /telemetry/v2 (modules/telemetry.routes.ts)
 
 // Alias para /session-route (frontend legacy)
 router.get('/session-route/:id', authenticate, requireOrg, async (req, res) => {
@@ -160,7 +160,7 @@ router.use('/stability-filters', authenticate, requireOrg, stabilityFiltersRoute
 // ============================================================================
 router.use('/speed', authenticate, requireOrg, speedAnalysisRoutes);
 router.use('/hotspots', authenticate, requireOrg, hotspotsRoutes);
-router.use('/diagnostics', authenticate, requireOrg, diagnosticsRoutes);
+// /diagnostics removed — use /system/diagnostics (modules/system.routes.ts)
 router.use('/park-kpi', authenticate, requireOrg, parkKPIRoutes);
 router.use('/kpis', authenticate, requireOrg, kpisRoutes);
 
@@ -168,7 +168,7 @@ router.use('/kpis', authenticate, requireOrg, kpisRoutes);
 // RUTAS DE DASHBOARD Y REPORTING
 // ============================================================================
 router.use('/dashboard', authenticate, requireOrg, dashboardRoutes);
-router.use('/executive-dashboard', authenticate, requireOrg, executiveDashboardRoutes);
+// /executive-dashboard removed — use /dashboard/executive (modules/dashboard.routes.ts)
 router.use('/automated-reports', authenticate, requireOrg, automatedReportsRoutes);
 router.use('/scheduled-reports', authenticate, requireOrg, scheduledReportsRoutes);
 router.use('/processing', authenticate, requireOrg, processingRoutes);

@@ -45,7 +45,7 @@ module.exports = {
     coverageDirectory: 'coverage',
     coverageReporters: ['text', 'lcov', 'html'],
     coverageThreshold: {
-        global: { branches: 20, functions: 20, lines: 20, statements: 20 }
+        global: { branches: 40, functions: 40, lines: 40, statements: 40 }
     },
     coveragePathIgnorePatterns: [
         '/node_modules/',

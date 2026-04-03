@@ -1,12 +1,12 @@
-import { PrismaClient, Prisma } from '@prisma/client';
+import { Prisma } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import { Router } from 'express';
 import { requireOrg } from '../middleware/requireOrg';
 import { authenticate } from '../middleware/auth';
 import { logger } from '../utils/logger';
-import { normalizeSeverityUpper } from '../utils/severity';
+import { normalizeSeverityUpper, classifySeverityFromSI } from '../utils/severity';
 
 const router = Router();
-const prisma = new PrismaClient();
 
 // ✅ SEGURIDAD: Middleware de autenticación para todas las rutas
 router.use(authenticate);
@@ -45,17 +45,6 @@ function formatSiDisplay(si: number): string {
     return si <= 0 ? '0.00' : si.toFixed(2);
 }
 
-function classifySeverityBySi(si: number): 'G' | 'M' | 'L' {
-    // ✅ CORRECCIÓN: Clasificación según umbrales oficiales
-    // SI <= 0.20 → grave (G)
-    // 0.20 < SI <= 0.35 → moderada (M)
-    // 0.35 < SI <= 0.50 → leve (L)
-    // SI > 0.50 → leve (L)
-    if (si <= 0.20) return 'G';
-    if (si <= 0.35) return 'M';
-    if (si <= 0.50) return 'L';
-    return 'L'; // SI > 0.50 también es leve
-}
 
 async function resolveFallbackSi(
     sessionId: string,
@@ -121,7 +110,7 @@ async function transformEvents(
             continue;
         }
 
-        const severity = normalizeSeverityUpper(classifySeverityBySi(si));
+        const severity = classifySeverityFromSI(si) ?? 'LEVE';
 
         processed.push({
             id: event.id,

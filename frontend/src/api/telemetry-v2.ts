@@ -18,7 +18,7 @@ export class TelemetryAPI {
      */
     static async getSessions(params: TelemetrySessionParams = {}): Promise<TelemetrySessionDTO[]> {
         try {
-            const response = await apiService.get<TelemetrySessionDTO[]>('/api/telemetry-v2/sessions', {
+            const response = await apiService.get<TelemetrySessionDTO[]>('/api/telemetry/v2/sessions', {
                 params: {
                     from: params.from,
                     to: params.to,
@@ -78,7 +78,7 @@ export class TelemetryAPI {
                     })[];
                     total?: number;
                 }
-            >('/api/telemetry-v2/sessions/all', {
+            >('/api/telemetry/v2/sessions/all', {
                 params: {
                     from: params.from,
                     to: params.to,
@@ -153,7 +153,7 @@ export class TelemetryAPI {
                         leve: number;
                     };
                 }>;
-            }>('/api/telemetry-v2/sessions/daily-summary', {
+            }>('/api/telemetry/v2/sessions/daily-summary', {
                 timeout: 60000,
                 params: {
                     from: params.from,
@@ -198,7 +198,7 @@ export class TelemetryAPI {
                     pagination: { page: number; limit: number; total: number; totalPages: number; hasMore: boolean };
                     dailySummary: TelemetryDailySummaryDTO[];
                 };
-            }>('/api/telemetry-v2/visor/bootstrap', {
+            }>('/api/telemetry/v2/visor/bootstrap', {
                 params: {
                     from: params.from,
                     to: params.to,
@@ -234,7 +234,7 @@ export class TelemetryAPI {
     ): Promise<TelemetryPointDTO[]> {
         try {
             const response = await apiService.get<TelemetryPointDTO[]>(
-                `/api/telemetry-v2/sessions/${sessionId}/points`,
+                `/api/telemetry/v2/sessions/${sessionId}/points`,
                 {
                     params: {
                         downsample: params.downsample || '10s'
@@ -271,7 +271,7 @@ export class TelemetryAPI {
                 totalPoints: number;
                 simplifiedPoints: number;
                 compressionRatio: string;
-            }>(`/api/telemetry-v2/sessions/${sessionId}/route/overview`);
+            }>(`/api/telemetry/v2/sessions/${sessionId}/route/overview`);
 
             if (!response.success) {
                 throw new Error(response.error || 'No se pudo obtener la ruta simplificada');
@@ -312,7 +312,7 @@ export class TelemetryAPI {
                 from: string;
                 to: string;
                 count: number;
-            }>(`/api/telemetry-v2/sessions/${sessionId}/route/range`, {
+            }>(`/api/telemetry/v2/sessions/${sessionId}/route/range`, {
                 params: {
                     from: params.from,
                     to: params.to
@@ -342,7 +342,7 @@ export class TelemetryAPI {
      */
     static async getEvents(filters: TelemetryFilters = {}): Promise<EventDTO[]> {
         try {
-            const response = await apiService.get<EventDTO[]>('/api/telemetry-v2/events', {
+            const response = await apiService.get<EventDTO[]>('/api/telemetry/v2/events', {
                 params: {
                     sessionId: filters.sessionId,
                     type: filters.type,
@@ -370,7 +370,7 @@ export class TelemetryAPI {
      */
     static async getGeofences(): Promise<GeofenceDTO[]> {
         try {
-            const response = await apiService.get<GeofenceDTO[]>('/api/telemetry-v2/radar/geofences');
+            const response = await apiService.get<GeofenceDTO[]>('/api/telemetry/v2/radar/geofences');
 
             if (!response.success) {
                 throw new Error(response.error || 'No se pudieron obtener las geocercas');
@@ -490,7 +490,7 @@ export class TelemetryAPI {
     ): Promise<Blob> {
         try {
             const response = await apiService.post<Blob>(
-                `/api/telemetry-v2/sessions/${sessionId}/export/csv`,
+                `/api/telemetry/v2/sessions/${sessionId}/export/csv`,
                 options,
                 { responseType: 'blob' }
             );
@@ -521,7 +521,7 @@ export class TelemetryAPI {
     ): Promise<Blob> {
         try {
             const response = await apiService.post<Blob>(
-                `/api/telemetry-v2/sessions/${sessionId}/export/pdf`,
+                `/api/telemetry/v2/sessions/${sessionId}/export/pdf`,
                 options,
                 { responseType: 'blob' }
             );

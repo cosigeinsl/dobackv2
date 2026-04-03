@@ -21,7 +21,7 @@ export class TomTomSpeedService {
     private cacheTTL = 24 * 60 * 60 * 1000; // 24 horas
 
     constructor() {
-        this.apiKey = process.env.TOMTOM_API_KEY || process.env.VITE_TOMTOM_API_KEY || '';
+        this.apiKey = process.env.TOMTOM_API_KEY || '';
 
         if (!this.apiKey) {
             logger.warn('TomTom API Key no configurada - usando límites estáticos');

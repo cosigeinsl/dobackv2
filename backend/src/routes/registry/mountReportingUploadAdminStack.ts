@@ -13,10 +13,10 @@ import geofenceAlertsRoutes from '../geofence-alerts';
 import geofencesRoutes from '../modules/geofences.routes';
 import ingestionRoutes from '../ingestion';
 import knowledgeRoutes from '../knowledge';
-import observabilityRoutes from '../observability';
+// observabilityRoutes removed — consolidated into modules/system.routes.ts as /system/observability
 import organizationProcessorRoutes from '../organizationProcessor';
 import { organizationRoutes } from '../organizations';
-import panelRoutes from '../panel';
+// panelRoutes removed — consolidated into modules/dashboard.routes.ts as /dashboard/panel
 import parksRoutes from '../modules/parks.routes';
 import radarRoutes from '../radar';
 import reportsLabRoutes from '../reportsLab';
@@ -36,7 +36,7 @@ export function mountReportingUploadAdminStack(
     router: Router,
     options: { debugRoutes: Router | null }
 ): void {
-    router.use('/panel', panelRoutes);
+    // /panel removed — use /dashboard/panel (modules/dashboard.routes.ts)
     router.use('/reports', reportsRoutes);
     router.use('/reports-lab', reportsLabRoutes);
     router.use('/route-analysis', routeAnalysisRoutes);
@@ -56,7 +56,7 @@ export function mountReportingUploadAdminStack(
     } else if (options.debugRoutes && !env.ENABLE_DEBUG_API) {
         logger.info('Rutas /api/debug no montadas (ENABLE_DEBUG_API=false)');
     }
-    router.use('/observability', observabilityRoutes);
+    // /observability removed — use /system/observability (modules/system.routes.ts)
     router.use('/sesion', sessionsUploadRoutes);
     router.use('/organization-processor', organizationProcessorRoutes);
     router.use('/organizations', organizationRoutes);

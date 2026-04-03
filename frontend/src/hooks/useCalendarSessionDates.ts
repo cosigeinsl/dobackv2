@@ -1,7 +1,7 @@
 /**
  * useCalendarSessionDates - Hook para cargar fechas con sesiones para marcar en el calendario
  *
- * Consulta el endpoint ligero GET /api/telemetry-v2/sessions/available-dates
+ * Consulta el endpoint ligero GET /api/telemetry/v2/sessions/available-dates
  * cuando cambia el mes visible del calendario o el vehículo seleccionado.
  * Cachea resultados por mes para evitar peticiones repetidas.
  *
@@ -83,7 +83,7 @@ export function useCalendarSessionDates(
         setLoading(true);
         try {
             const response = await apiService.get<{ success: boolean; dates: string[] }>(
-                `/api/telemetry-v2/sessions/available-dates?vehicleId=${vehicleId}&from=${from}&to=${to}`,
+                `/api/telemetry/v2/sessions/available-dates?vehicleId=${vehicleId}&from=${from}&to=${to}`,
                 { signal: abortRef.current.signal }
             );
 

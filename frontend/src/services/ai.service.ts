@@ -10,6 +10,7 @@
  */
 
 import { API_URL } from '../config/api';
+import { tokenStore } from './tokenStore';
 
 // ==================== TIPOS E INTERFACES ====================
 
@@ -91,7 +92,7 @@ class AIService {
     endpoint: string,
     options: RequestInit = {}
   ): Promise<T> {
-    const token = localStorage.getItem('token');
+    const token = tokenStore.getToken();
 
     if (!token) {
       throw new Error('No estás autenticado. Por favor, inicia sesión.');

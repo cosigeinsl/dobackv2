@@ -3,13 +3,12 @@
  * API REST completa para gestión de parques
  */
 
-import { PrismaClient } from '@prisma/client';
+import { prisma } from '../lib/prisma';
 import express, { Request, Response } from 'express';
 import { authenticate } from '../middleware/auth';
 import { requireOrg } from '../middleware/requireOrg';
 import { logger } from '../utils/logger';
 
-const prisma = new PrismaClient();
 const router = express.Router();
 
 // Autenticación + organización desde BD (consistente con vehicles y dashboard)

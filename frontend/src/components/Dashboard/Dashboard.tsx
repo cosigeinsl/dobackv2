@@ -17,6 +17,7 @@ import {
     YAxis
 } from 'recharts';
 import { DASHBOARD_ENDPOINTS, createAuthHeaders } from '../../config/api';
+import { tokenStore } from '../../services/tokenStore';
 import { t } from "../../i18n";
 import { logger } from "../../utils/logger";
 
@@ -49,7 +50,7 @@ export const Dashboard: React.FC = () => {
     useEffect(() => {
         const fetchDashboardData = async () => {
             try {
-                const token = localStorage.getItem('token');
+                const token = tokenStore.getToken();
                 if (!token) {
                     throw new Error('No authentication token found');
                 }

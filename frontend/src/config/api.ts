@@ -127,7 +127,7 @@ export const KPI_ENDPOINTS = {
 export const TELEMETRY_ENDPOINTS = {
     DATA: `${API_BASE_URL}/api/telemetry/data`,
     EVENTS: `${API_BASE_URL}/api/events`,
-    EXPORT_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/telemetry-v2/sessions/${sessionId}/export/pdf`,
+    EXPORT_SESSION_PDF: (sessionId: string) => `${API_BASE_URL}/api/telemetry/v2/sessions/${sessionId}/export/pdf`,
 } as const;
 
 // Endpoints de velocidad

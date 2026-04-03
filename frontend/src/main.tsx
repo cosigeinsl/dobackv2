@@ -1,6 +1,5 @@
 import { logger } from '@/utils/logger';
 import { CacheProvider } from '@emotion/react';
-import { ThemeProvider } from '@mui/material/styles';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
@@ -15,7 +14,7 @@ import './index.css'; // Base App styles
 import './styles/DobackSoft-v2.css'; // Comprehensive UI improvements
 import './styles/reset.css';
 import './styles/scrollbars.css'; // Scrollbar styles
-import { configureStyledComponents, emotionCache, theme } from './utils/styled-components-config';
+import { configureStyledComponents, emotionCache } from './utils/styled-components-config';
 
 // Importar i18n para inicializar la detección automática de idioma
 import './i18n';
@@ -73,7 +72,15 @@ window.addEventListener('unhandledrejection', (event) => {
 
 // Recharts is used instead of Chart.js - no global registration needed
 
-const queryClient = new QueryClient();
+const queryClient = new QueryClient({
+    defaultOptions: {
+        queries: {
+            staleTime: 60_000,
+            retry: 2,
+            refetchOnWindowFocus: false,
+        },
+    },
+});
 
 // Configurar styled-components
 configureStyledComponents();
@@ -86,7 +93,6 @@ ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
         <HelmetProvider>
             <CacheProvider value={emotionCache}>
-                <ThemeProvider theme={theme}>
                         <QueryClientProvider client={queryClient}>
                             <BrowserRouter
                                 future={{
@@ -107,7 +113,6 @@ ReactDOM.createRoot(rootEl).render(
                                     </AuthProvider>
                             </BrowserRouter>
                             </QueryClientProvider>
-                </ThemeProvider>
             </CacheProvider>
         </HelmetProvider>
     </React.StrictMode>
