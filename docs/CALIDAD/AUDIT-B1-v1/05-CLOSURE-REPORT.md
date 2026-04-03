@@ -13,7 +13,7 @@
 [x] Ningun finding del Closure Set sin estado final
 ```
 
-**RESULTADO: B1 Sprint 1 CERRADO.**
+**RESULTADO: B1 CERRADO — Sprint 1 + Sprint 2 completados. Todos los exit criteria cumplidos.**
 
 ## Estado Final por Finding
 
@@ -21,7 +21,7 @@
 |---------|----------|--------|--------|-----------|
 | B1-01: API keys hasheadas | HIGH | FIX | **CLOSED-UNTESTED** | SHA-256 en DB (4/4 orgs), dual lookup, Node===PG hash verified |
 | B1-02: Auth services duplicados | HIGH | REFACTOR | **CLOSED** | Archivos eliminados, 0 refs a `access_token` en localStorage |
-| B1-03: ADMIN cross-org audit | MEDIUM | DESIGN | **Sprint 2** | Decision: Opcion C (GLOBAL_ADMIN), 20-30h |
+| B1-03: ADMIN cross-org audit | MEDIUM | DESIGN | **CLOSED-UNTESTED** | GLOBAL_ADMIN role, AuditLog en DB, cross-org blocked for ADMIN |
 | B1-04: Password min 6→8 | MEDIUM | FIX | **CLOSED** | Ambos endpoints validados, mensajes consistentes |
 | B1-05: Dead OAuth URL code | LOW | FIX | **CLOSED** | Bloque eliminado, ref huerfana corregida en verify |
 
@@ -52,8 +52,25 @@
 | CLOSED-UNTESTED | 1 |
 | Sprint 2 (pendiente) | 1 |
 | OPEN | 0 |
-| Commits de remediacion | 2 (`cb22b291`, `81bf3016`) |
-| Archivos modificados | 10 |
+| Commits de remediacion | 3 (`cb22b291`, `81bf3016`, `89e1f136`) |
+| Archivos modificados | 15 |
 | Archivos eliminados | 2 |
 | Archivos creados | 1 |
-| Lineas netas | -138 (679 added, 817 removed) |
+| Sprint 2 (B1-03) | GLOBAL_ADMIN role + AuditLog: 9 files, 54 added, 29 removed |
+
+## Sprint 2: B1-03 GLOBAL_ADMIN + AuditLog
+
+| Cambio | Archivo |
+|--------|---------|
+| GLOBAL_ADMIN en enum Prisma | `prisma/schema.prisma` |
+| GLOBAL_ADMIN en DB | `ALTER TYPE UserRole ADD VALUE` ejecutado |
+| Cross-org solo GLOBAL_ADMIN + AuditLog | `backend/src/middleware/requireOrg.ts` |
+| GLOBAL_ADMIN hereda permisos ADMIN | `backend/src/middleware/authorization.ts` |
+| requireAdmin acepta GLOBAL_ADMIN | `backend/src/middleware/auth.ts` |
+| Enum backend | `backend/src/types/domain.ts` |
+| Permission map backend | `backend/src/types/permissions.ts` |
+| Enum frontend | `frontend/src/types/auth.ts` |
+| Permission map frontend | `frontend/src/types/permissions.ts` |
+| isAdmin() reconoce GLOBAL_ADMIN | `frontend/src/contexts/AuthContext.tsx` |
+
+**Verificado:** DB enum actualizado, AuditLog insert testeado, 0 errores TS en archivos modificados.
