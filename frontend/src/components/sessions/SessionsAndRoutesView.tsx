@@ -45,6 +45,9 @@ import { SaveCaseStudyModal } from '../formacion/SaveCaseStudyModal';
 import { StabilityHUD3D } from '../formacion/StabilityHUD3D';
 import { StabilityChartsPanel } from '../stability/StabilityChartsPanel';
 import { PageLoadingMessage } from '../ui/PageLoadingMessage';
+import { FormacionModals } from './components/FormacionModals';
+import { NarrativeSection } from './components/NarrativeSection';
+import { StabilityChartsSection } from './components/StabilityChartsSection';
 import { DailyTimelineContainer } from './DailyTimelineContainer';
 import type {
     DailySummary,
@@ -3215,117 +3218,26 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
                     )}
                 </div>
 
-                {/* ✅ NUEVO: Gráficas Avanzadas de Estabilidad */}
-                {timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData) && (
-                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-graficas">
-                        <Accordion
-                            expanded={chartsExpanded}
-                            onChange={(_, isExpanded) => setChartsExpanded(isExpanded)}
-                            sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
-                        >
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Typography variant="subtitle1" fontWeight={600}>
-                                        📊 Gráficas Avanzadas de Estabilidad
-                                    </Typography>
-                                    {loadingStabilityData ? (
-                                        <CircularProgress size={16} thickness={5} />
-                                    ) : (
-                                        <Chip
-                                            label={`${stabilityDataForCharts.length} puntos${fullStabilityData ? ' (completos)' : ' (limitados)'}`}
-                                            size="small"
-                                            color={fullStabilityData ? 'success' : 'default'}
-                                            variant="outlined"
-                                        />
-                                    )}
-                                </Box>
-                            </AccordionSummary>
-                            <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
-                                {loadingStabilityData ? (
-                                    <Box sx={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', p: 4, gap: 2 }}>
-                                        <CircularProgress />
-                                        <Typography variant="body2" color="text.secondary" sx={{ textAlign: 'center', maxWidth: '100%', whiteSpace: 'normal' }}>
-                                            Preparando gráficas de estabilidad
-                                        </Typography>
-                                        <Typography variant="caption" color="text.secondary" sx={{ opacity: 0.8 }}>
-                                            Cargando datos… Esto puede tardar unos segundos.
-                                        </Typography>
-                                    </Box>
-                                ) : stabilityDataForCharts.length > 0 ? (
-                                    <React.Suspense fallback={
-                                        <Box sx={{ display: 'flex', justifyContent: 'center', p: 4 }}>
-                                            <CircularProgress />
-                                        </Box>
-                                    }>
-                                        <StabilityChartsPanel data={stabilityDataForCharts} height={400} />
-                                    </React.Suspense>
-                                ) : (
-                                    <Box sx={{ p: 3, textAlign: 'center' }}>
-                                        <Typography variant="body1" color="text.secondary">
-                                            No hay datos de estabilidad disponibles para esta sesión
-                                        </Typography>
-                                    </Box>
-                                )}
-                            </AccordionDetails>
-                        </Accordion>
-                    </Box>
-                )}
+                {/* Gráficas Avanzadas de Estabilidad — extraído a StabilityChartsSection */}
+                <StabilityChartsSection
+                    data={stabilityDataForCharts}
+                    loading={loadingStabilityData}
+                    fullData={!!fullStabilityData}
+                    expanded={chartsExpanded}
+                    onExpandChange={setChartsExpanded}
+                    visible={!!timelineData && (stabilityDataForCharts.length > 0 || loadingStabilityData)}
+                />
 
-                {/* ✅ Reporte narrativo del día (DESPUÉS de gráficas; el de antes de gráficas está quitado en DailyTimelineContainer) */}
-                {timelineData && timelineSessionIds.length > 0 && (
-                    <Box sx={{ mx: 1, my: 1 }} data-tour="formacion-narrativas">
-                        <Accordion
-                            expanded={narrativesExpanded}
-                            onChange={(_, isExpanded) => setNarrativesExpanded(isExpanded)}
-                            sx={{ border: '1px solid', borderColor: 'divider', boxShadow: 1 }}
-                        >
-                            <AccordionSummary expandIcon={<ExpandMoreIcon />}>
-                                <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <Typography variant="subtitle1" fontWeight={600}>
-                                        📝 Reporte Narrativo del Día
-                                    </Typography>
-                                    {loadingNarrativas && (
-                                        <CircularProgress size={16} thickness={5} />
-                                    )}
-                                    {narrativas && (
-                                        <Chip
-                                            label={`${narrativas.totalSalidas} salidas, ${narrativas.totalIntervenciones} intervenciones`}
-                                            size="small"
-                                            color="primary"
-                                            variant="outlined"
-                                        />
-                                    )}
-                                </Box>
-                            </AccordionSummary>
-                            <AccordionDetails sx={{ overflow: 'visible', display: 'block' }}>
-                                <NarrativeViewer
-                                    narrativas={(narrativas as import('../../types/debug').NarrativasMetrics) || null}
-                                    isLoading={loadingNarrativas}
-                                    error={errorNarrativas ? new Error('Error al cargar narrativas') : null}
-                                    onSegmentClick={(anchorIdx, timestamp) => {
-                                        if (process.env.NODE_ENV === 'development') {
-                                            logger.info('📍 Click en segmento narrativo', { anchorIdx, timestamp });
-                                        }
-                                        if (anchorIdx !== undefined) {
-                                            const timelinePlayerElement = document.querySelector('[data-timeline-player]');
-                                            if (timelinePlayerElement) {
-                                                timelinePlayerElement.scrollIntoView({
-                                                    behavior: 'smooth',
-                                                    block: 'start'
-                                                });
-                                            }
-                                            setSnackbar({
-                                                open: true,
-                                                message: `Navegando a ${timestamp || 'punto seleccionado'}`,
-                                                severity: 'info'
-                                            });
-                                        }
-                                    }}
-                                />
-                            </AccordionDetails>
-                        </Accordion>
-                    </Box>
-                )}
+                {/* Reporte narrativo del día — extraído a NarrativeSection */}
+                <NarrativeSection
+                    narrativas={(narrativas as import('../../types/debug').NarrativasMetrics) || null}
+                    loading={loadingNarrativas}
+                    error={!!errorNarrativas}
+                    expanded={narrativesExpanded}
+                    onExpandChange={setNarrativesExpanded}
+                    onSnackbar={(message, severity) => setSnackbar({ open: true, message, severity })}
+                    visible={!!timelineData && timelineSessionIds.length > 0}
+                />
 
                 {/* ✅ ELIMINADO: Botón PDF duplicado - usar el botón PDF de GlobalFiltersBar */}
                 {/* ✅ MANTENIDO: Botón Word específico para sesiones (no duplicado, es funcionalidad diferente) */}
@@ -3367,56 +3279,18 @@ export const SessionsAndRoutesView: React.FC<SessionsAndRoutesViewProps> = ({ on
             </div>
 
 
-            {/* Modal para guardar caso de estudio - siempre montado para que "Añadir nuevo caso" lo abra */}
-            <SaveCaseStudyModal
-                open={saveCaseModalOpen}
-                onClose={() => setSaveCaseModalOpen(false)}
-                sessionData={currentDailySummary && routeData && selectedVehicleId && selectedDay ? {
-                    sessionId: currentDailySummary.sessionIds?.[0] || '',
-                    vehicleId: selectedVehicleId,
-                    vehicleName: currentDailySummary.vehicleName,
-                    date: selectedDay,
-                    duration: currentDailySummary.totalDurationSeconds || 0,
-                    distance: currentDailySummary.totalDistanceKm || 0,
-                    avgSpeed: currentDailySummary.avgSpeed || 0,
-                    maxSpeed: currentDailySummary.maxSpeed || 0,
-                    eventCount: currentDailySummary.totalEvents || 0,
-                    rotativoTime: undefined
-                } : null}
-                onSuccess={() => {
-                    setSnackbar({
-                        open: true,
-                        message: '✅ Caso de estudio guardado correctamente',
-                        severity: 'success'
-                    });
-                }}
-            />
-
-            {/* Modal para evaluar sesión - siempre montado para que "Evaluar sesión" lo abra */}
-            <EvaluateSessionModal
-                open={evaluateModalOpen}
-                onClose={() => setEvaluateModalOpen(false)}
-                sessionData={currentDailySummary && routeData && selectedVehicleId && selectedDay ? {
-                    sessionId: currentDailySummary.sessionIds?.[0] || '',
-                    vehicleId: selectedVehicleId,
-                    vehicleName: currentDailySummary.vehicleName,
-                    date: selectedDay,
-                    duration: currentDailySummary.totalDurationSeconds || 0,
-                    distance: currentDailySummary.totalDistanceKm || 0,
-                    avgSpeed: currentDailySummary.avgSpeed || 0,
-                    maxSpeed: currentDailySummary.maxSpeed || 0,
-                    eventCount: currentDailySummary.totalEvents || 0,
-                    rotativoTime: undefined // No disponible en DailySummary
-                } : null}
-                sessionsOfDay={sessionsOfDayForModal.length > 0 ? sessionsOfDayForModal : undefined}
-                sessionIdsOfDay={currentDailySummary?.sessionIds ?? undefined}
-                onSuccess={() => {
-                    setSnackbar({
-                        open: true,
-                        message: '✅ Evaluación guardada correctamente',
-                        severity: 'success'
-                    });
-                }}
+            {/* Modales de formación — extraído a FormacionModals */}
+            <FormacionModals
+                saveCaseModalOpen={saveCaseModalOpen}
+                evaluateModalOpen={evaluateModalOpen}
+                onCloseSaveCase={() => setSaveCaseModalOpen(false)}
+                onCloseEvaluate={() => setEvaluateModalOpen(false)}
+                onSuccess={(msg) => setSnackbar({ open: true, message: msg, severity: 'success' })}
+                currentDailySummary={currentDailySummary}
+                selectedVehicleId={selectedVehicleId}
+                selectedDay={selectedDay}
+                hasRouteData={!!routeData}
+                sessionsOfDay={sessionsOfDayForModal}
             />
 
             {/* ✅ MEJORA: Snackbar para mensajes (reemplazo de alert()) */}
