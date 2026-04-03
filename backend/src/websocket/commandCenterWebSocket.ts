@@ -39,6 +39,33 @@ const logger = createLogger('CommandCenterWS');
 
 const HEARTBEAT_INTERVAL_MS = 30_000;
 const MAX_CLIENTS_PER_ORG = 50;
+const WS_TICKET_TTL_MS = 10_000; // 10 seconds
+
+// ---------------------------------------------------------------------------
+// Short-lived WS ticket store (T3-03)
+// ---------------------------------------------------------------------------
+
+interface WsTicket {
+    userId: string;
+    organizationId: string;
+    expiresAt: number;
+}
+
+const wsTickets = new Map<string, WsTicket>();
+
+/**
+ * Issue a single-use, 10-second ticket for WebSocket authentication.
+ * Call from the REST layer after the user is authenticated via JWT/cookie.
+ */
+export function issueWsTicket(userId: string, organizationId: string): string {
+    const ticket = crypto.randomUUID();
+    wsTickets.set(ticket, {
+        userId,
+        organizationId,
+        expiresAt: Date.now() + WS_TICKET_TTL_MS
+    });
+    return ticket;
+}
 
 // ---------------------------------------------------------------------------
 // Client registry
@@ -223,10 +250,27 @@ export class CommandCenterWebSocket {
             return null;
         }
 
-        // 2. Try JWT from query param or Authorization header
+        // 2. Try short-lived ticket (T3-03 — preferred, avoids JWT in URL)
+        try {
+            const url = new URL(request.url ?? '', `http://${request.headers.host ?? 'localhost'}`);
+            const ticket = url.searchParams.get('ticket');
+            if (ticket) {
+                const stored = wsTickets.get(ticket);
+                if (stored && Date.now() <= stored.expiresAt) {
+                    wsTickets.delete(ticket); // single-use
+                    return { userId: stored.userId, organizationId: stored.organizationId, authType: 'jwt' };
+                }
+                // Expired or unknown ticket — reject immediately (don't fall through to token)
+                return null;
+            }
+        } catch {
+            // Malformed URL — ignore
+        }
+
+        // 3. Try JWT from query param or Authorization header
         let token: string | null = null;
 
-        // Query param: ?token=xxx
+        // Query param: ?token=xxx (legacy — still supported for backward compatibility)
         try {
             const url = new URL(request.url ?? '', `http://${request.headers.host ?? 'localhost'}`);
             token = url.searchParams.get('token');

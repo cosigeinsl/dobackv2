@@ -77,7 +77,10 @@ export async function chat(
             previous_response_id: conv.lastResponseId ?? undefined,
             reasoning_effort: 'medium',
             store: conv.lastResponseId != null,
-            tools: getFleetMindTools()
+            tools: getFleetMindTools(),
+            organizationId,
+            userId,
+            endpoint: 'fleetmind/chat'
         });
     } catch (error) {
         logger.error('[FleetMindService] LLM call failed', {

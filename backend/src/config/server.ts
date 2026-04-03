@@ -277,6 +277,29 @@ app.use((req: express.Request & { requestId?: string; startTime?: number }, res,
 app.get('/api/csrf-token', csrfTokenRoute);
 app.use('/api', csrfMiddleware, routes);
 
+// ---------------------------------------------------------------------------
+// Health helpers (T5-03)
+// ---------------------------------------------------------------------------
+
+const checkDb = async (): Promise<boolean> => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        return true;
+    } catch {
+        return false;
+    }
+};
+
+const checkRedis = async (): Promise<boolean> => {
+    if (!process.env.REDIS_URL) return true; // Redis not configured — not a critical dep
+    try {
+        const { redisService } = await import('../services/redisService');
+        return await redisService.ping();
+    } catch {
+        return false;
+    }
+};
+
 // PR-M3-2: Health. Contrato: mismo JSON en GET /health y GET /api/health (alias). 503 solo si status === 'unhealthy' (DB down).
 // Redis solo si REDIS_URL. Disk: process.cwd() + R_OK (Windows/Linux); fallo → checks.disk.error, no throw.
 const healthCheck = async (req: express.Request, res: express.Response) => {
@@ -304,6 +327,7 @@ const healthCheck = async (req: express.Request, res: express.Response) => {
             if (overallStatus === 'healthy') overallStatus = 'degraded';
         }
     }
+    // Note: overallStatus logic above intentionally matches pre-existing behavior.
 
     const diskStart = Date.now();
     try {
@@ -328,6 +352,18 @@ const healthCheck = async (req: express.Request, res: express.Response) => {
 
 app.get('/health', healthCheck);
 app.get('/api/health', healthCheck);
+
+// T5-03: Readiness probe — 200 only when ALL critical deps are up (DB + Redis).
+// Use this in Docker healthcheck instead of /api/health.
+// /api/health (liveness) still returns 200 on Redis failure to avoid restart loops.
+app.get('/api/health/ready', async (_req: express.Request, res: express.Response) => {
+    const [dbOk, redisOk] = await Promise.all([checkDb(), checkRedis()]);
+    if (dbOk && redisOk) {
+        res.json({ status: 'ready', db: true, redis: true });
+    } else {
+        res.status(503).json({ status: 'not-ready', db: dbOk, redis: redisOk });
+    }
+});
 
 // Error handling unificado (formato api-error-handling: requestId, path, method, code; sin exponer stack al cliente)
 app.use((err: Error, req: express.Request, res: express.Response, _next: express.NextFunction) => {

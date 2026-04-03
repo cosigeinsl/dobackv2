@@ -2521,3 +2521,19 @@ model TrainingEvaluationRule {
   @@index([createdBy])
   @@map("training_evaluation_rules")
 }
+
+model AIUsageLog {
+  id             String   @id @default(dbgenerated("gen_random_uuid()"))
+  organizationId String
+  userId         String?
+  model          String
+  inputTokens    Int
+  outputTokens   Int
+  totalTokens    Int
+  endpoint       String
+  responseId     String?
+  createdAt      DateTime @default(now())
+
+  @@index([organizationId, createdAt])
+  @@index([createdAt])
+}

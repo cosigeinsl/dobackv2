@@ -10,10 +10,11 @@ import MenuItem from '@mui/material/MenuItem';
 import Select from '@mui/material/Select';
 import TextField from '@mui/material/TextField';
 import Typography from '@mui/material/Typography';
-import React, { useEffect, useState } from 'react';
+import React, { Suspense, useEffect, useState } from 'react';
 import { useParkKPI } from '../hooks/useParkKPI';
 import { useParks } from '../hooks/useParks';
-import AdvancedTimeseriesChart from './AdvancedTimeseriesChart';
+
+const AdvancedTimeseriesChart = React.lazy(() => import('./AdvancedTimeseriesChart'));
 
 interface ParkKPIData {
     totalClave2?: number;
@@ -186,6 +187,7 @@ export const ParkKPIWidget: React.FC<ParkKPIWidgetProps> = ({ parkId, token, onP
                                 {kpi.timeseries && kpi.timeseries.length > 0 && (
                                     <Box>
                                         <Typography variant="subtitle2" sx={{ mb: 1 }}>Tendencias</Typography>
+                                        <Suspense fallback={<Box sx={{ height: 200, display: 'flex', alignItems: 'center', justifyContent: 'center' }}><Typography variant="body2" color="text.secondary">Cargando gráficos…</Typography></Box>}>
                                         <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 2 }}>
                                             <AdvancedTimeseriesChart
                                                 data={kpi.timeseries}
@@ -224,6 +226,7 @@ export const ParkKPIWidget: React.FC<ParkKPIWidgetProps> = ({ parkId, token, onP
                                                 maxPoints={30}
                                             />
                                         </Box>
+                                        </Suspense>
                                     </Box>
                                 )}
                             </Box>

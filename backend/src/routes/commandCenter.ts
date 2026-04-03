@@ -13,7 +13,7 @@
 import { Router, Request, Response } from 'express';
 import { commandCenterService } from '../services/CommandCenterService';
 import { authenticateApiKeyOrJwt, commandCenterRateLimit } from '../middleware/apiKeyAuth';
-import { CommandCenterWebSocket } from '../websocket/commandCenterWebSocket';
+import { CommandCenterWebSocket, issueWsTicket } from '../websocket/commandCenterWebSocket';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('CommandCenterRoutes');
@@ -96,6 +96,25 @@ router.get('/vehicle/:id', async (req: Request, res: Response) => {
         });
         res.status(500).json({ success: false, error: 'Error interno' });
     }
+});
+
+// -----------------------------------------------------------------------
+// POST /ws-ticket — Issue a short-lived ticket for WebSocket auth (T3-03)
+//
+// Clients call this REST endpoint first (JWT via cookie/header), then open
+// the WebSocket with ?ticket=<uuid> instead of ?token=<jwt>.
+// The ticket is single-use and expires in 10 seconds.
+// -----------------------------------------------------------------------
+
+router.post('/ws-ticket', (req: Request, res: Response) => {
+    const userId = req.user?.id;
+    const orgId = req.orgId;
+    if (!userId || !orgId) {
+        res.status(401).json({ success: false, error: 'Autenticación requerida' });
+        return;
+    }
+    const ticket = issueWsTicket(userId, orgId);
+    res.json({ success: true, ticket });
 });
 
 // -----------------------------------------------------------------------

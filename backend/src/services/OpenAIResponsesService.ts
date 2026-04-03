@@ -26,6 +26,7 @@
  */
 
 import { logger } from '../utils/logger';
+import { prisma } from '../lib/prisma';
 
 // ==================== TIPOS E INTERFACES ====================
 
@@ -120,9 +121,14 @@ interface ResponsesInput {
     
     // Max tokens
     max_tokens?: number;
-    
+
     // Temperature
     temperature?: number;
+
+    // Tracking: organizationId, userId, endpoint (for AI usage logging)
+    organizationId?: string;
+    userId?: string;
+    endpoint?: string;
 }
 
 /**
@@ -172,14 +178,14 @@ interface AIResponse {
     
     // Usage
     usage?: {
-        prompt_tokens: number;
-        completion_tokens: number;
+        input_tokens: number;
+        output_tokens: number;
         total_tokens: number;
     };
 }
 
 /** Cliente OpenAI (cargado dinámicamente si el paquete está instalado) */
-type OpenAIClient = { responses: { create: (opts: unknown) => Promise<{ id: string; output_text: string; output: unknown[]; model: string; created_at: number }> } } | null;
+type OpenAIClient = { responses: { create: (opts: unknown) => Promise<{ id: string; output_text: string; output: unknown[]; model: string; created_at: number; usage?: { input_tokens: number; output_tokens: number; total_tokens: number } }> } } | null;
 
 export class OpenAIResponsesService {
     private client: OpenAIClient = null;
@@ -231,8 +237,8 @@ export class OpenAIResponsesService {
 
             // CostGuard: verificar límites antes de llamar a OpenAI
             const { aiCostGuard } = await import('./ai/CostGuard');
-            const orgId = (params as unknown as Record<string, unknown>).orgId as string ?? 'unknown';
-            const userId = (params as unknown as Record<string, unknown>).userId as string ?? 'unknown';
+            const orgId = params.organizationId ?? (params as unknown as Record<string, unknown>).orgId as string ?? 'unknown';
+            const userId = params.userId ?? (params as unknown as Record<string, unknown>).userId as string ?? 'unknown';
             const guardResult = aiCostGuard.check(orgId, userId);
             if (!guardResult.allowed) {
                 logger.warn('OpenAI request BLOCKED by CostGuard', { reason: guardResult.reason, orgId, userId });
@@ -267,6 +273,33 @@ export class OpenAIResponsesService {
                 costGuardStats: aiCostGuard.getStats()
             });
 
+            // AI usage tracking: log + persist (fire-and-forget)
+            const inputTokens = response.usage?.input_tokens ?? 0;
+            const outputTokens = response.usage?.output_tokens ?? 0;
+            const endpoint = params.endpoint ?? 'unknown';
+
+            logger.info('AI usage', {
+                organizationId: orgId,
+                model: params.model ?? this.defaultModel,
+                inputTokens,
+                outputTokens,
+                totalTokens: inputTokens + outputTokens,
+                endpoint
+            });
+
+            prisma.aIUsageLog.create({
+                data: {
+                    organizationId: orgId,
+                    userId: userId !== 'unknown' ? userId : undefined,
+                    model: params.model ?? this.defaultModel,
+                    inputTokens,
+                    outputTokens,
+                    totalTokens: inputTokens + outputTokens,
+                    endpoint,
+                    responseId: response.id
+                }
+            }).catch(err => logger.error('Failed to log AI usage', { error: err }));
+
             return {
                 id: response.id,
                 object: 'response',
@@ -274,7 +307,8 @@ export class OpenAIResponsesService {
                 output: response.output as ResponseItem[],
                 reasoning_summary: this.extractReasoningSummary(response.output),
                 model: response.model,
-                created_at: response.created_at
+                created_at: response.created_at,
+                usage: response.usage
             };
 
         } catch (error: unknown) {

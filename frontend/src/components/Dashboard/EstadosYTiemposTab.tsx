@@ -25,8 +25,6 @@ import Tabs from '@mui/material/Tabs';
 import Typography from '@mui/material/Typography';
 import { useTheme } from '@mui/material/styles';
 import React, { useCallback, useEffect, useState } from 'react';
-import type { TooltipItem } from 'chart.js';
-import { Bar, Pie } from 'react-chartjs-2';
 import { toast } from 'react-hot-toast';
 import {
     Bar,
@@ -269,68 +267,6 @@ const EstadosYTiemposTab: React.FC = () => {
             }
         })
         : [];
-
-    const _barOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        scales: {
-            x: {
-                stacked: true,
-                title: {
-                    display: true,
-                    text: 'Fecha'
-                }
-            },
-            y: {
-                stacked: true,
-                title: {
-                    display: true,
-                    text: 'Horas'
-                },
-                ticks: {
-                    callback: function (tickValue: string | number) {
-                        return `${tickValue} h`;
-                    }
-                }
-            }
-        },
-        plugins: {
-            legend: {
-                position: 'top' as const,
-            },
-            tooltip: {
-                callbacks: {
-                    label: function (this: unknown, context: TooltipItem<'bar'>) {
-                        const y = context.parsed.y;
-                        const n = typeof y === 'number' ? y : Number(y);
-                        return `${context.dataset.label}: ${Number.isFinite(n) ? n.toFixed(2) : '0'} horas`;
-                    }
-                }
-            }
-        }
-    };
-
-    const _pieOptions = {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: {
-                position: 'right' as const,
-            },
-            tooltip: {
-                callbacks: {
-                    label: function (this: unknown, context: TooltipItem<'pie'>) {
-                        const label = context.label || '';
-                        const raw = context.parsed;
-                        const value = typeof raw === 'number' ? raw : 0;
-                        const stateData = Object.values(data?.summary?.byState ?? {})[context.dataIndex];
-                        const hours = stateData ? (stateData.duration / 3600).toFixed(2) : '0';
-                        return `${label}: ${value.toFixed(2)}% (${hours}h)`;
-                    }
-                }
-            }
-        }
-    };
 
     // Calcular métricas específicas para bomberos desde los datos disponibles
     const emergenciasState = data?.summary?.byState?.['EMERGENCIA'];
