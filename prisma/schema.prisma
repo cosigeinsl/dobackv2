@@ -1147,6 +1147,7 @@ model Session {
   processing_log             processing_log[]
   speed_violations           SpeedViolation[]
   stability_events           stability_events[]
+  EventSnapshot              EventSnapshot[]
 
   @@index([organizationId])
   @@index([organizationId, startTime])
@@ -2375,6 +2376,8 @@ enum TrainingAuditAction {
   SESSION_VALIDATED
   SESSION_EVALUATION_OVERRIDDEN
   UPLOAD_DUPLICATE
+  EVENTS_SNAPSHOT_CREATED
+  LENS_VERSION_CREATED
 }
 
 enum UserRole {
@@ -2486,6 +2489,7 @@ enum EvaluationResult {
 enum EvaluationSource {
   AUTOMATIC
   MANUAL_OVERRIDE
+  BACKFILL
 }
 
 /// Versión persistida de las reglas de evaluación. Se genera automáticamente cada vez
@@ -2536,4 +2540,28 @@ model AIUsageLog {
 
   @@index([organizationId, createdAt])
   @@index([createdAt])
+}
+
+model EventSnapshot {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()"))
+  sessionId          String
+  triggerReason      EventSnapshotTrigger
+  triggeredBy        String?
+  lensId             String?
+  lensConfigSnapshot Json                 @default("{}")
+  eventSummary       Json                 @default("{}")
+  eventIds           String[]
+  snapshotAt         DateTime             @default(now())
+  Session            Session              @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId])
+  @@index([snapshotAt])
+  @@map("event_snapshots")
+}
+
+enum EventSnapshotTrigger {
+  LENS_CHANGE
+  MANUAL_REPROCESS
+  ADMIN_OVERRIDE
+  SYSTEM_MIGRATION
 }

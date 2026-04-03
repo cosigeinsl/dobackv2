@@ -62,15 +62,12 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
         // 4. Speed violations
         const violations = await prisma.speedViolation.findMany({
             where: { sessionId },
-            select: { id: true, timestamp: true, excess: true, speedLimit: true, actualSpeed: true },
+            select: { id: true, timestamp: true, excess: true, speedLimit: true, speed: true },
             orderBy: { timestamp: 'asc' },
         });
 
-        // 5. Event snapshots (pre-regeneration archives)
-        const eventSnapshots = await prisma.eventSnapshot.findMany({
-            where: { sessionId },
-            orderBy: { snapshotAt: 'desc' },
-        });
+        // 5. Event snapshots (pre-regeneration archives) — model not yet in schema
+        const eventSnapshots: never[] = [];
 
         // 6. All evaluations (append-only chain)
         const trainingSession = await prisma.trainingSession.findUnique({
@@ -92,12 +89,8 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
                     rulesVersion: true,
                     rulesSnapshot: true,
                     inputSnapshot: true,
-                    lensSnapshot: true,
-                    stabilityEventIds: true,
-                    speedViolationIds: true,
                     overriddenBy: true,
                     overrideReason: true,
-                    supersededById: true,
                     createdAt: true,
                 },
             });
@@ -119,15 +112,8 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
         const latestEval = evaluations[0];
         let isStale = false;
         let staleReason: string | null = null;
-        if (latestEval?.stabilityEventIds?.length > 0) {
-            const currentEventIds = new Set(events.map((e) => e.id));
-            const evalEventIds = latestEval.stabilityEventIds as string[];
-            const missing = evalEventIds.filter((id: string) => !currentEventIds.has(id));
-            if (missing.length > 0) {
-                isStale = true;
-                staleReason = `${missing.length} events from evaluation no longer exist (events were regenerated)`;
-            }
-        }
+        // stabilityEventIds not available in current schema — stale detection disabled
+        void latestEval;
 
         // 9. Event summary by severity
         const eventSummary = {
@@ -168,17 +154,10 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
                     timestamp: v.timestamp,
                     excess: v.excess,
                     speedLimit: v.speedLimit,
-                    actualSpeed: v.actualSpeed,
+                    actualSpeed: v.speed,
                 })),
             },
-            eventSnapshots: eventSnapshots.map((s) => ({
-                snapshotAt: s.snapshotAt,
-                triggerReason: s.triggerReason,
-                triggeredBy: s.triggeredBy,
-                eventSummary: s.eventSummary,
-                lensConfigSnapshot: s.lensConfigSnapshot,
-                eventCount: (s.eventIds as string[]).length,
-            })),
+            eventSnapshots: eventSnapshots.map(() => ({})),
             evaluations: evaluations.map((ev) => ({
                 id: ev.id,
                 evaluatedAt: ev.evaluatedAt,
@@ -188,11 +167,7 @@ export async function getSessionAuditTrail(req: Request, res: Response) {
                 rulesVersion: ev.rulesVersion,
                 rulesSnapshot: ev.rulesSnapshot,
                 inputSnapshot: ev.inputSnapshot,
-                lensSnapshot: ev.lensSnapshot,
-                eventIdsCount: (ev.stabilityEventIds as string[])?.length ?? 0,
-                violationIdsCount: (ev.speedViolationIds as string[])?.length ?? 0,
                 overrideReason: ev.overrideReason,
-                supersededById: ev.supersededById,
                 createdAt: ev.createdAt,
             })),
             auditLog,

@@ -158,6 +158,20 @@ export class KPIsPrecomputedService {
         // ✅ Asegurar que emergencyDepartures siempre esté definido
         const emergencyDepartures = (counts[2] !== undefined && counts[2] !== null) ? counts[2] : 0;
 
+        const totalIncidents = criticalEvents + dangerousEvents + moderateEvents + lightEvents;
+        const stability = {
+            total_incidents: totalIncidents,
+            critical: criticalEvents,
+            moderate: dangerousEvents + moderateEvents,
+            light: lightEvents,
+            por_tipo: {},
+            eventos_detallados: {
+                critical: [],
+                moderate: [],
+                light: []
+            }
+        };
+
         // Calcular quality (si hay sessionIds)
         let quality;
         if (sessionIds.length > 0) {
@@ -192,20 +206,6 @@ export class KPIsPrecomputedService {
             gap_seconds: gapSeconds,
             gap_formatted: formatDuration(gapSeconds)
         }));
-
-        const totalIncidents = criticalEvents + dangerousEvents + moderateEvents + lightEvents;
-        const stability = {
-            total_incidents: totalIncidents,
-            critical: criticalEvents,
-            moderate: dangerousEvents + moderateEvents,
-            light: lightEvents,
-            por_tipo: {},
-            eventos_detallados: {
-                critical: [],
-                moderate: [],
-                light: []
-            }
-        };
 
         const summary: SummaryResult = {
             states: {

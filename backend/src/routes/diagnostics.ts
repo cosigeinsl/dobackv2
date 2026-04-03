@@ -37,11 +37,11 @@ async function getDiagnosticsDashboard(req: import('express').Request, res: impo
 
         // 2. Eventos sin GPS (filtrado por org via session)
         const totalEvents = await prisma.stability_events.count({
-            where: { session: { organizationId } }
+            where: { Session: { organizationId } }
         });
         const eventsWithGPS = await prisma.stability_events.count({
             where: {
-                session: { organizationId },
+                Session: { organizationId },
                 AND: [
                     { lat: { not: 0 } },
                     { lon: { not: 0 } }

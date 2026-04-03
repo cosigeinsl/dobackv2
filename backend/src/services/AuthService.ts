@@ -317,6 +317,15 @@ export class AuthService {
     private getRolePermissions(role: UserRole): string[] {
         // Mapeo de roles a permisos
         const rolePermissions: Record<UserRole, string[]> = {
+            GLOBAL_ADMIN: [
+                'read:all',
+                'write:all',
+                'delete:all',
+                'manage:users',
+                'manage:roles',
+                'manage:permissions',
+                'manage:organizations'
+            ],
             ADMIN: [
                 'read:all',
                 'write:all',

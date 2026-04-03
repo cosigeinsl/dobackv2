@@ -2,7 +2,7 @@
  * TrainingExamService — Evaluación de sesiones estilo autoescuela.
  * Umbrales configurables por org (default) y por ruta (override).
  */
-import { EvaluationResult, TrainingExamConfig } from '@prisma/client';
+import { EvaluationResult, EvaluationSource, TrainingExamConfig } from '@prisma/client';
 import { auditBusinessEvent, BusinessAction, ResourceType } from '../harness/audit/AuditBusinessService';
 import { prisma } from '../lib/prisma';
 
@@ -260,4 +260,46 @@ export async function createManualOverride(
     });
 
     return evaluation;
+}
+
+/**
+ * Evalúa una sesión de training y persiste el resultado en SessionEvaluation.
+ * Usado por backfill-evaluations.ts para sesiones legacy sin evaluación.
+ */
+export async function evaluateAndPersistSession(
+    organizationId: string,
+    sessionId: string,
+    evaluatedBy: EvaluationSource = EvaluationSource.AUTOMATIC
+): Promise<{ evaluationId: string; examResult: ExamResult } | null> {
+    const examResult = await evaluateSession(organizationId, sessionId);
+    if (!examResult) return null;
+
+    const trainingSession = await prisma.trainingSession.findUnique({
+        where: { sessionId },
+        select: { id: true },
+    });
+    if (!trainingSession) return null;
+
+    const evaluation = await prisma.sessionEvaluation.create({
+        data: {
+            trainingSessionId: trainingSession.id,
+            evaluatedAt: new Date(),
+            rulesVersion: 1,
+            rulesSnapshot: examResult.thresholds as object,
+            inputSnapshot: {
+                stabilityFaltas: examResult.stabilityFaltas,
+                speedFaltas: examResult.speedFaltas,
+            } as object,
+            result: examResult.result as EvaluationResult,
+            resultDetail: {
+                stabilityFaltas: examResult.stabilityFaltas,
+                speedFaltas: examResult.speedFaltas,
+                thresholds: examResult.thresholds,
+            } as object,
+            evaluatedBy,
+        },
+        select: { id: true },
+    });
+
+    return { evaluationId: evaluation.id, examResult };
 }

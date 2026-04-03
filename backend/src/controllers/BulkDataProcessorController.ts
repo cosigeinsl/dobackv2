@@ -5,6 +5,7 @@ import { BulkProcessingService } from '../services/BulkProcessingService';
 import { CabeceraScannerService } from '../services/CabeceraScannerService';
 import { TokenPayload } from '../types/auth';
 import { logger } from '../utils/logger';
+import { parseStabilityFile } from '../utils/sessionParsers';
 
 
 const bulkProcessingService = new BulkProcessingService();
@@ -158,7 +159,7 @@ export class BulkDataProcessorController {
                 let vehicle = await prisma.vehicle.findFirst({
                     where: {
                         name: vehicleName,
-                        organizationId: req.user!.organizationId
+                        organizationId: req.user!.organizationId ?? undefined
                     }
                 });
 
@@ -168,7 +169,7 @@ export class BulkDataProcessorController {
                         vehicle = await prisma.vehicle.create({
                             data: {
                                 name: vehicleName,
-                                organizationId: req.user!.organizationId,
+                                organizationId: req.user!.organizationId ?? undefined,
                                 userId: req.user!.id,
                                 model: 'Desconocido',
                                 licensePlate: 'Sin matrícula',
@@ -347,6 +348,10 @@ export class BulkDataProcessorController {
      */
     async getScanHeaders(req: AuthenticatedRequest, res: Response) {
         try {
+            if (!req.user) {
+                res.status(401).json({ error: 'Usuario no autenticado' });
+                return;
+            }
             const orgName = req.user.organizationName;
             const allHeaders = CabeceraScannerService.scanHeaders();
             const orgHeaders = allHeaders[orgName] || {};
@@ -372,9 +377,9 @@ export class BulkDataProcessorController {
             const stabilityBuffer = fs.readFileSync(sessionFiles.stabilityFile);
 
             // Parsear solo para obtener timestamps
-            const { parseStabilityFile } = await import('../utils/sessionParsers');
             const descartes: Record<string, unknown[]> = { ESTABILIDAD: [] };
-            const stabilityData = parseStabilityFile(stabilityBuffer, descartes);
+            const stabilityResult = parseStabilityFile(stabilityBuffer, descartes);
+            const stabilityData = stabilityResult.sessions.flatMap(s => s.data);
 
             if (stabilityData.length === 0) {
                 return false;
