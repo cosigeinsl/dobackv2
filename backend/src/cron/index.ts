@@ -238,12 +238,14 @@ export function initializeCronJobs(): void {
     cron.schedule(
         '*/5 * * * *',  // Cada 5 minutos
         async () => {
-            logger.debug('🔔 Evaluando reglas de alerta de performance');
-            try {
-                await performanceAlertService.evaluateRules();
-            } catch (error) {
-                logger.error('❌ Error evaluando alertas de performance', error);
-            }
+            await withMutex('performance-alerts', async () => {
+                logger.debug('🔔 Evaluando reglas de alerta de performance');
+                try {
+                    await performanceAlertService.evaluateRules();
+                } catch (error) {
+                    logger.error('❌ Error evaluando alertas de performance', error);
+                }
+            });
         }
     );
 

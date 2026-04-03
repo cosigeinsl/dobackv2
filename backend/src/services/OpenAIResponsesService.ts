@@ -85,7 +85,7 @@ interface ResponsesInput {
     // Instructions: system-level guidance (reemplaza system message)
     instructions?: string;
     
-    // Model: gpt-5 recomendado
+    // Model: gpt-4o recomendado
     model?: string;
     
     // Store: mantener estado (default true)
@@ -184,7 +184,7 @@ type OpenAIClient = { responses: { create: (opts: unknown) => Promise<{ id: stri
 export class OpenAIResponsesService {
     private client: OpenAIClient = null;
     private clientPromise: Promise<OpenAIClient> | null = null;
-    private defaultModel = 'gpt-5';
+    private defaultModel = 'gpt-4o';
 
     constructor() {
         const apiKey = process.env.OPENAI_API_KEY;
@@ -238,7 +238,7 @@ export class OpenAIResponsesService {
                 model: params.model || this.defaultModel,
                 input: params.input,
                 instructions: params.instructions,
-                store: params.store !== false, // Default true
+                store: params.store === true, // Default false; only true when explicitly requested
                 include: params.include,
                 tools: params.tools,
                 text: params.text,
@@ -292,10 +292,10 @@ export class OpenAIResponsesService {
 Analiza los datos de estabilidad proporcionados y genera insights profesionales.
 Usa un tono técnico pero comprensible.
 Incluye métricas, patrones, riesgos y recomendaciones.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'medium',
-            store: true
+            store: false
         });
 
         return this.parseStabilityResponse(response);
@@ -312,10 +312,10 @@ Incluye métricas, patrones, riesgos y recomendaciones.`,
             instructions: `Eres un experto en telemetría vehicular para DobackSoft.
 Analiza datos CAN y GPS, identifica patrones de conducción, anomalías y riesgos.
 Proporciona recomendaciones accionables basadas en los datos.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'medium',
-            store: true
+            store: false
         });
 
         return this.parseTelemetryResponse(response);
@@ -351,7 +351,7 @@ Ayuda al usuario con análisis de datos, interpretación de métricas, y recomen
 Sé preciso, profesional y orientado a soluciones.
 Si necesitas buscar información actualizada, usa web_search.
 Si necesitas hacer cálculos complejos, usa code_interpreter.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             previous_response_id: previousResponseId,
             reasoning_effort: 'medium',
             verbosity: 'medium',
@@ -377,7 +377,7 @@ Si necesitas hacer cálculos complejos, usa code_interpreter.`,
             instructions: `Eres un asistente de DobackSoft con acceso a la base de datos.
 Puedes consultar información de vehículos, sesiones, eventos de estabilidad y telemetría.
 Usa las funciones disponibles cuando necesites datos específicos.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             previous_response_id: previousResponseId,
             reasoning_effort: 'medium',
             verbosity: 'medium',
@@ -463,10 +463,10 @@ Usa las funciones disponibles cuando necesites datos específicos.`,
             instructions: `Eres un analista experto generando reportes profesionales para DobackSoft.
 Analiza los datos del reporte y genera un análisis ejecutivo completo.
 Incluye: resumen ejecutivo, hallazgos clave, tendencias, riesgos y recomendaciones.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'high',
-            store: true
+            store: false
         });
 
         return this.parseReportResponse(response);
@@ -498,10 +498,10 @@ Proporciona análisis detallado y recomendaciones.`;
             instructions: `Eres un científico de datos experto en análisis de patrones vehiculares.
 Usa técnicas de análisis estadístico y machine learning conceptual.
 Identifica patrones ocultos y proporciona insights accionables.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'high',
-            store: true,
+            store: false,
             tools: [
                 { type: 'code_interpreter' } // Para análisis estadístico
             ]
@@ -535,10 +535,10 @@ Usa análisis de tendencias y patrones históricos.`;
             instructions: `Eres un analista predictivo experto en mantenimiento vehicular.
 Usa datos históricos para generar predicciones precisas y útiles.
 Cuantifica probabilidades y proporciona intervalos de confianza.`,
-            model: 'gpt-5',
+            model: 'gpt-4o',
             reasoning_effort: 'high',
             verbosity: 'medium',
-            store: true,
+            store: false,
             tools: [
                 { type: 'code_interpreter' }
             ]
@@ -554,7 +554,7 @@ Cuantifica probabilidades y proporciona intervalos de confianza.`,
         const response = await this.createResponse({
             input: JSON.stringify(data),
             instructions: 'Analiza los datos y devuelve un análisis estructurado según el schema proporcionado.',
-            model: 'gpt-5',
+            model: 'gpt-4o',
             text: {
                 format: {
                     type: 'json_schema',
@@ -789,7 +789,7 @@ Consulta la documentación para más información.`;
                     role: 'assistant'
                 }
             ],
-            model: 'simulated-gpt-5',
+            model: 'simulated-gpt-4o',
             created_at: Math.floor(Date.now() / 1000)
         };
     }

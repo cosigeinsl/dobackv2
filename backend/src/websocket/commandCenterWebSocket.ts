@@ -27,6 +27,7 @@ import jwt from 'jsonwebtoken';
 import { config } from '../config/env';
 import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
+import { hashApiKey } from '../utils/apiKey';
 import { commandCenterService } from '../services/CommandCenterService';
 import {
     CCWebSocketMessage,
@@ -200,7 +201,13 @@ export class CommandCenterWebSocket {
         if (apiKey) {
             const key = Array.isArray(apiKey) ? apiKey[0] : apiKey;
             try {
-                const org = await prisma.organization.findUnique({ where: { apiKey: key } });
+                const keyHash = hashApiKey(key);
+                let org = await prisma.organization.findUnique({ where: { apiKeyHash: keyHash } });
+
+                if (!org) {
+                    org = await prisma.organization.findUnique({ where: { apiKey: key } });
+                }
+
                 if (org) {
                     return {
                         userId: `apikey:${org.id}`,

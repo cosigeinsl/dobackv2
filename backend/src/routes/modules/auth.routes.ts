@@ -353,8 +353,8 @@ router.get('/users', authenticate, requireOrg, requireRole([UserRole.ADMIN]), as
 // RUTAS PROTEGIDAS - TOKEN Y CONTRASEÑA
 // ============================================================================
 
-router.post('/refresh-token', authController.refreshToken);
-router.post('/refresh', authController.refreshToken);
+router.post('/refresh-token', authLimiter, authController.refreshToken);
+router.post('/refresh', authLimiter, authController.refreshToken);
 router.post('/change-password', authenticate, requireOrg, authController.updatePassword);
 
 router.post('/switch-role', authenticate, requireOrg, async (req, res) => {

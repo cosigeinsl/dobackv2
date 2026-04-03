@@ -76,7 +76,7 @@ export async function chat(
             model: 'gpt-4o',
             previous_response_id: conv.lastResponseId ?? undefined,
             reasoning_effort: 'medium',
-            store: true,
+            store: conv.lastResponseId != null,
             tools: getFleetMindTools()
         });
     } catch (error) {

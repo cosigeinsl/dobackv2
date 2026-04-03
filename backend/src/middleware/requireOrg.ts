@@ -22,6 +22,7 @@
 
 import { Request, Response, NextFunction } from 'express';
 import { enrichAuditContext } from '../harness/audit/AuditContext';
+import { prisma } from '../lib/prisma';
 import { createLogger } from '../utils/logger';
 
 const logger = createLogger('requireOrg');

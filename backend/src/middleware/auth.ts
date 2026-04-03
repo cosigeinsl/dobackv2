@@ -214,29 +214,11 @@ export const basicAuthMiddleware = async (req: Request, res: Response, next: Nex
     }
 };
 
-// Middleware de autenticación API Key
-export const apiKeyMiddleware = async (req: Request, res: Response, next: NextFunction) => {
-    try {
-        const apiKey = req.headers['x-api-key'];
-
-        if (!apiKey) {
-            throw new AppError('API Key requerida', 401);
-        }
-
-        const organization = await prisma.organization.findFirst({
-            where: { apiKey: apiKey as string }
-        });
-
-        if (!organization) {
-            throw new AppError('API Key inválida', 401);
-        }
-
-        req.organization = { id: organization.id, name: organization.name };
-        next();
-    } catch (error) {
-        next(error);
-    }
-};
+/**
+ * @deprecated REMOVED — Use apiKeyAuth.ts (hash-based lookup) instead.
+ * This middleware used plaintext API key lookup and has been replaced.
+ * Kept as tombstone to prevent accidental re-implementation.
+ */
 
 /**
  * @deprecated REMOVED — T3-04 audit finding: this middleware accepted ANY bearer

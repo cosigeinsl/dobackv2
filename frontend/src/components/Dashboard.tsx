@@ -8,6 +8,7 @@ import Grid from '@mui/material/Grid';
 import Stack from '@mui/material/Stack';
 import Typography from '@mui/material/Typography';
 import axios from 'axios';
+import { tokenStore } from '../services/tokenStore';
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { REPORTS_ENDPOINTS } from '../config/api';
@@ -121,7 +122,7 @@ const Dashboard: React.FC = () => {
         organizationId: localStorage.getItem('organizationId') || null
       }, {
         headers: {
-          'Authorization': `Bearer ${localStorage.getItem('token')}`,
+          'Authorization': `Bearer ${tokenStore.getToken()}`,
           'Content-Type': 'application/json'
         },
         responseType: 'blob'
