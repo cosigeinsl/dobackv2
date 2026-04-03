@@ -35,15 +35,15 @@ class SessionRepository {
     }
 
     /**
-     * Encuentra una sesión activa por ID
-     * @param id ID de la sesión
-     * @returns Promise con la sesión o null si no existe
+     * Encuentra una sesión activa por ID, scoped a organización.
+     * SECURITY: organizationId es OBLIGATORIO para aislamiento multi-tenant.
      */
-    async findActiveSession(id: string) {
+    async findActiveSession(id: string, organizationId: string) {
         try {
             return await prisma.session.findFirst({
                 where: {
                     id,
+                    organizationId,
                     status: 'ACTIVE'
                 }
             });
@@ -54,14 +54,13 @@ class SessionRepository {
     }
 
     /**
-     * Encuentra una sesión por ID (cualquier status)
-     * @param id ID de la sesión
-     * @returns Promise con la sesión o null si no existe
+     * Encuentra una sesión por ID, scoped a organización.
+     * SECURITY: organizationId es OBLIGATORIO para aislamiento multi-tenant.
      */
-    async findSessionById(id: string) {
+    async findSessionById(id: string, organizationId: string) {
         try {
-            return await prisma.session.findUnique({
-                where: { id }
+            return await prisma.session.findFirst({
+                where: { id, organizationId }
             });
         } catch (error) {
             logger.error('Error finding session by id', { error });
@@ -308,14 +307,13 @@ class SessionRepository {
     }
 
     /**
-     * Obtiene estadísticas de la sesión para el reporte
-     * @param sessionId ID de la sesión
-     * @returns Promise con estadísticas de la sesión
+     * Obtiene estadísticas de la sesión para el reporte, scoped a organización.
+     * SECURITY: organizationId es OBLIGATORIO para aislamiento multi-tenant.
      */
-    async getSessionStatistics(sessionId: string) {
+    async getSessionStatistics(sessionId: string, organizationId: string) {
         try {
-            const session = await prisma.session.findUnique({
-                where: { id: sessionId },
+            const session = await prisma.session.findFirst({
+                where: { id: sessionId, organizationId },
                 include: {
                     StabilityMeasurement: true,
                     EjecucionEvento: true
