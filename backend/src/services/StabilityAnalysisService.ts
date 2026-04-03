@@ -10,6 +10,7 @@ import {
 } from '../types/stability';
 import { StabilityProcessor, VehicleStabilityParams, DEFAULT_VEHICLE_PARAMS } from './StabilityProcessor';
 import { sanitizeMeasurements, VehiclePhysicalLimits, URBAN_TRANSPORT_LIMITS } from './stability/MeasurementSanitizer';
+import { loadVehicleParams } from './stability/VehicleParamsLoader';
 import { detectRolloverCause } from '../utils/rolloverCause';
 import { EventService } from './EventService';
 import { NotificationService } from './NotificationService';
@@ -37,7 +38,10 @@ export class StabilityAnalysisService {
     /**
      * Analiza las mediciones de estabilidad y genera eventos si es necesario
      */
-    public async analyzeData(measurements: StabilityMeasurements[]): Promise<AnalysisResult> {
+    public async analyzeData(
+        measurements: StabilityMeasurements[],
+        vehicleId?: string
+    ): Promise<AnalysisResult> {
         if (!measurements || measurements.length === 0) {
             return {
                 metrics: this.getDefaultMetrics(),
@@ -45,7 +49,20 @@ export class StabilityAnalysisService {
             };
         }
 
-        const metrics = this.calculateMetrics(measurements);
+        // Cargar parámetros reales del vehículo si se proporciona vehicleId
+        let vehicleParams: VehicleStabilityParams | undefined;
+        let physicalLimits: VehiclePhysicalLimits | undefined;
+
+        if (vehicleId) {
+            const loaded = await loadVehicleParams(vehicleId);
+            vehicleParams = loaded.stabilityParams;
+            physicalLimits = loaded.physicalLimits;
+            if (loaded.isDefault) {
+                logger.warn('Using DEFAULT vehicle params for stability analysis', { vehicleId });
+            }
+        }
+
+        const metrics = this.calculateMetrics(measurements, vehicleParams, physicalLimits);
         const events = this.detectEvents(measurements, metrics);
 
         return { metrics, events };

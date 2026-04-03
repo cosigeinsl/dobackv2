@@ -121,7 +121,8 @@ export class StabilityUploadController {
 
                 // Analyze the data
                 const { metrics, events } = await this.stabilityAnalysisService.analyzeData(
-                    measurements
+                    measurements,
+                    validatedVehicle.id
                 );
 
                 // Create or update session with the provided sessionId
