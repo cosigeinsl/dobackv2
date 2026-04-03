@@ -77,30 +77,32 @@ export class DatabaseService {
         }
     }
 
+    /** Sanitize SQL identifier — only allow alphanumeric, underscore, and known Prisma model names */
+    private sanitizeIdentifier(name: string): string {
+        const sanitized = name.replace(/[^a-zA-Z0-9_]/g, '');
+        if (sanitized !== name) {
+            throw new Error(`Invalid SQL identifier: "${name}" (contains disallowed characters)`);
+        }
+        return sanitized;
+    }
+
     async backup(): Promise<BackupResult> {
         try {
-            // Obtener lista de tablas
-            const tables = await prisma.$queryRaw`
-                SELECT table_name 
-                FROM information_schema.tables 
+            const tables = await prisma.$queryRaw<Array<{ table_name: string }>>`
+                SELECT table_name
+                FROM information_schema.tables
                 WHERE table_schema = 'public'
+                AND table_type = 'BASE TABLE'
             `;
 
-            // Obtener datos de cada tabla
-            const data: Record<string, any> = {};
-            for (const table of tables as Array<{ table_name: string }>) {
-                const tableName = table.table_name;
-                const records = await prisma.$queryRaw`
-                    SELECT * FROM "${tableName}"
-                `;
-                data[tableName] = records;
+            const data: Record<string, unknown[]> = {};
+            for (const table of tables) {
+                const safeName = this.sanitizeIdentifier(table.table_name);
+                const records = await prisma.$queryRawUnsafe<unknown[]>(`SELECT * FROM "${safeName}"`);
+                data[safeName] = records;
             }
 
-            return {
-                success: true,
-                timestamp: new Date(),
-                data
-            };
+            return { success: true, timestamp: new Date(), data };
         } catch (error) {
             logger.error('Database backup failed', { error });
             return {
@@ -113,27 +115,36 @@ export class DatabaseService {
 
     async restore(backupData: Record<string, unknown[]>): Promise<RestoreResult> {
         try {
+            // Whitelist: only allow known Prisma model table names
+            const allowedTables = await prisma.$queryRaw<Array<{ table_name: string }>>`
+                SELECT table_name FROM information_schema.tables
+                WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+            `;
+            const allowedSet = new Set(allowedTables.map(t => t.table_name));
             const restoredTables: string[] = [];
 
-            await this.transaction(async (prisma) => {
-                // Restaurar cada tabla
+            await this.transaction(async (tx) => {
                 for (const [tableName, records] of Object.entries(backupData)) {
-                    // Limpiar tabla existente
-                    await prisma.$executeRaw`TRUNCATE TABLE "${tableName}" CASCADE`;
+                    const safeName = this.sanitizeIdentifier(tableName);
+                    if (!allowedSet.has(safeName)) {
+                        logger.warn('Restore skipped unknown table', { tableName: safeName });
+                        continue;
+                    }
 
-                    // Insertar registros
+                    await tx.$executeRawUnsafe(`TRUNCATE TABLE "${safeName}" CASCADE`);
+
                     if (Array.isArray(records) && records.length > 0) {
-                        const columns = Object.keys(records[0]);
-                        const values = records.map((record) => columns.map((col) => record[col]));
-
-                        // Construir consulta de inserción
-                        const placeholders = values[0].map((_, i) => `$${i + 1}`).join(', ');
-                        await prisma.$executeRaw`
-                            INSERT INTO "${tableName}" (${columns.join(', ')})
-                            VALUES (${placeholders})
-                        `;
-
-                        restoredTables.push(tableName);
+                        for (const record of records) {
+                            const cols = Object.keys(record as Record<string, unknown>);
+                            const safeCols = cols.map(c => `"${this.sanitizeIdentifier(c)}"`).join(', ');
+                            const placeholders = cols.map((_, i) => `$${i + 1}`).join(', ');
+                            const values = cols.map(c => (record as Record<string, unknown>)[c]);
+                            await tx.$executeRawUnsafe(
+                                `INSERT INTO "${safeName}" (${safeCols}) VALUES (${placeholders})`,
+                                ...values
+                            );
+                        }
+                        restoredTables.push(safeName);
                     }
                 }
             });

@@ -16,7 +16,7 @@ model AccionDisparada {
   ejecutadoEn     DateTime        @default(now())
   createdAt       DateTime        @default(now())
   updatedAt       DateTime
-  EjecucionEvento EjecucionEvento @relation(fields: [ejecucionId], references: [id])
+  EjecucionEvento EjecucionEvento @relation(fields: [ejecucionId], references: [id], onDelete: Cascade)
 
   @@index([ejecucionId], map: "idx_AccionDisparada_ejecucionId")
 }
@@ -303,7 +303,7 @@ model EventCondition {
   unit           String?
   createdAt      DateTime               @default(now())
   updatedAt      DateTime
-  GestorDeEvento GestorDeEvento         @relation(fields: [eventId], references: [id])
+  GestorDeEvento GestorDeEvento         @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([eventId], map: "idx_EventCondition_eventId")
 }
@@ -314,8 +314,8 @@ model EventVehicle {
   vehicleId String
   createdAt DateTime @default(now())
   updatedAt DateTime
-  Event     Event    @relation(fields: [eventId], references: [id])
-  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id])
+  Event     Event    @relation(fields: [eventId], references: [id], onDelete: Cascade)
+  Vehicle   Vehicle  @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([eventId, vehicleId])
   @@index([eventId])
@@ -508,8 +508,8 @@ model GestorDeEventoVehicle {
   vehicleId        String
   createdAt        DateTime       @default(now())
   updatedAt        DateTime
-  GestorDeEvento   GestorDeEvento @relation(fields: [gestorDeEventoId], references: [id])
-  Vehicle          Vehicle        @relation(fields: [vehicleId], references: [id])
+  GestorDeEvento   GestorDeEvento @relation(fields: [gestorDeEventoId], references: [id], onDelete: Cascade)
+  Vehicle          Vehicle        @relation(fields: [vehicleId], references: [id], onDelete: Cascade)
 
   @@unique([gestorDeEventoId, vehicleId])
   @@index([gestorDeEventoId])
