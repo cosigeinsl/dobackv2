@@ -54,6 +54,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAppMode } from '../contexts/AppModeContext';
 import { useAuth } from '../contexts/AuthContext';
+import { ProfileTab } from './profile/ProfileTab';
 import { t } from "../i18n";
 import { AdminAPI } from '../api/admin';
 import { apiService } from '../services/api';
@@ -760,188 +761,21 @@ const Perfil = () => {
 
             {/* Contenido de las pestañas */}
             {activeTab === 0 && (
-                /* PESTAÑA PERFIL */
-                <Grid container spacing={3}>
-                    {/* Información básica del perfil */}
-                    <Grid item xs={12} md={4}>
-                        <Card>
-                            <CardContent sx={{ textAlign: 'center' }}>
-                                <Badge
-                                    overlap="circular"
-                                    anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-                                    badgeContent={
-                                        <IconButton
-                                            size="small"
-                                            onClick={() => fileInputRef.current?.click()}
-                                            sx={{
-                                                bgcolor: 'primary.main',
-                                                color: 'white',
-                                                '&:hover': { bgcolor: 'primary.dark' }
-                                            }}
-                                            title="Cambiar foto de perfil"
-                                        >
-                                            <CameraIcon fontSize="small" />
-                                        </IconButton>
-                                    }
-                                >
-                                    <Avatar
-                                        sx={{
-                                            width: 120,
-                                            height: 120,
-                                            margin: '0 auto 16px auto',
-                                            bgcolor: 'primary.main',
-                                            fontSize: 48,
-                                            fontWeight: 'bold'
-                                        }}
-                                    >
-                                        {user?.name ? getInitials(user.name) : <PersonIcon sx={{ fontSize: 60 }} />}
-                                    </Avatar>
-                                </Badge>
-
-                                {isEditing ? (
-                                    <TextField
-                                        fullWidth
-                                        variant="outlined"
-                                        label="Nombre completo"
-                                        value={editData.name}
-                                        onChange={(e) => setEditData(prev => ({ ...prev, name: e.target.value }))}
-                                        sx={{ mb: 2 }}
-                                    />
-                                ) : (
-                                    <Typography variant="h5" gutterBottom>
-                                        {user?.name}
-                                    </Typography>
-                                )}
-
-                                {isEditing ? (
-                                    <TextField
-                                        fullWidth
-                                        variant="outlined"
-                                        label="Email"
-                                        value={editData.email}
-                                        onChange={(e) => setEditData(prev => ({ ...prev, email: e.target.value }))}
-                                        sx={{ mb: 2 }}
-                                    />
-                                ) : (
-                                    <Typography variant="body2" color="text.secondary" sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                                        <EmailIcon fontSize="small" />
-                                        {user?.email}
-                                    </Typography>
-                                )}
-
-                                <Box sx={{ mt: 2 }}>
-                                    <Chip
-                                        label={user?.role}
-                                        color="primary"
-                                        variant="filled"
-                                        sx={{ mr: 1, mb: 1 }}
-                                    />
-                                    {(user as { tempRole?: string })?.tempRole && (
-                                        <Chip
-                                            label="TEMPORAL"
-                                            color="warning"
-                                            variant="outlined"
-                                            size="small"
-                                        />
-                                    )}
-                                </Box>
-
-                                <Typography variant="body2" color="text.secondary" sx={{ mt: 1, display: 'flex', alignItems: 'center', gap: 1 }}>
-                                    <BusinessIcon fontSize="small" />
-                                    Organización: {user?.organizationId || 'Sin asignar'}
-                                </Typography>
-                            </CardContent>
-                        </Card>
-                    </Grid>
-
-                    {/* Información adicional */}
-                    <Grid item xs={12} md={8}>
-                        <Card>
-                            <CardHeader title="Información Personal" />
-                            <CardContent>
-                                {/* Mensajes de feedback */}
-                                {saveError && (
-                                    <Alert severity="error" sx={{ mb: 2 }} onClose={() => setSaveError(null)}>
-                                        {saveError}
-                                    </Alert>
-                                )}
-                                {saveSuccess && (
-                                    <Alert severity="success" sx={{ mb: 2 }} onClose={() => setSaveSuccess(null)}>
-                                        {saveSuccess}
-                                    </Alert>
-                                )}
-
-                                <Grid container spacing={3}>
-                                    <Grid item xs={12} sm={6}>
-                                        <TextField
-                                            fullWidth
-                                            label="Teléfono"
-                                            value={editData.phone}
-                                            onChange={(e) => setEditData(prev => ({ ...prev, phone: e.target.value }))}
-                                            disabled={!isEditing}
-                                            variant={isEditing ? "outlined" : "standard"}
-                                            InputProps={{
-                                                startAdornment: <PhoneIcon sx={{ mr: 1, color: 'action.active' }} />
-                                            }}
-                                        />
-                                    </Grid>
-
-                                    <Grid item xs={12} sm={6}>
-                                        <TextField
-                                            fullWidth
-                                            label="Departamento"
-                                            value={editData.department}
-                                            onChange={(e) => setEditData(prev => ({ ...prev, department: e.target.value }))}
-                                            disabled={!isEditing}
-                                            variant={isEditing ? "outlined" : "standard"}
-                                            InputProps={{
-                                                startAdornment: <BusinessIcon sx={{ mr: 1, color: 'action.active' }} />
-                                            }}
-                                        />
-                                    </Grid>
-
-                                    <Grid item xs={12}>
-                                        <TextField
-                                            fullWidth
-                                            label="Cargo/Posición"
-                                            value={editData.position}
-                                            onChange={(e) => setEditData(prev => ({ ...prev, position: e.target.value }))}
-                                            disabled={!isEditing}
-                                            variant={isEditing ? "outlined" : "standard"}
-                                            InputProps={{
-                                                startAdornment: <AccountIcon sx={{ mr: 1, color: 'action.active' }} />
-                                            }}
-                                        />
-                                    </Grid>
-                                </Grid>
-
-                                {/* Botones de acción */}
-                                {isEditing && (
-                                    <Box sx={{ mt: 3, display: 'flex', gap: 2 }}>
-                                        <Button
-                                            variant="contained"
-                                            color="primary"
-                                            onClick={handleSave}
-                                            disabled={isSaving}
-                                            startIcon={<SaveIcon />}
-                                            sx={{ flex: 1 }}
-                                        >
-                                            {isSaving ? 'Guardando...' : 'Guardar Cambios'}
-                                        </Button>
-                                        <Button
-                                            variant="outlined"
-                                            color="secondary"
-                                            onClick={handleEditToggle}
-                                            sx={{ flex: 1 }}
-                                        >
-                                            Cancelar
-                                        </Button>
-                                    </Box>
-                                )}
-                            </CardContent>
-                        </Card>
-                    </Grid>
-                </Grid>
+                <ProfileTab
+                    user={user}
+                    isEditing={isEditing}
+                    isSaving={isSaving}
+                    editData={editData}
+                    saveError={saveError}
+                    saveSuccess={saveSuccess}
+                    onEditDataChange={(partial) => setEditData(prev => ({ ...prev, ...partial }))}
+                    onSave={handleSave}
+                    onEditToggle={handleEditToggle}
+                    onClearSaveError={() => setSaveError(null)}
+                    onClearSaveSuccess={() => setSaveSuccess(null)}
+                    onAvatarClick={() => fileInputRef.current?.click()}
+                    getInitials={getInitials}
+                />
             )}
 
             {activeTab === 1 && (
