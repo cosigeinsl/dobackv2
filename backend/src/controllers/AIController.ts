@@ -81,71 +81,10 @@ export class AIController {
 
     // Obtener explicación específica
     getExplanation = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
-
-            // Mock explanation para desarrollo
-            const mockExplanation = {
-                id,
-                orgId,
-                module: 'panel',
-                context: 'KPI Analysis',
-                data: { kpiId: 'kpi-1', value: 85, trend: 'up' },
-                explanation: 'Los KPIs muestran una mejora del 15% en la eficiencia operativa. Esta tendencia positiva se debe principalmente a la optimización de rutas y la reducción de tiempos de inactividad.',
-                confidence: 92,
-                references: [
-                    {
-                        type: 'kpi',
-                        id: 'kpi-1',
-                        name: 'Eficiencia Operativa',
-                        value: 85,
-                        description: 'Métrica principal de rendimiento'
-                    }
-                ],
-                suggestions: [
-                    {
-                        id: 'sugg-1',
-                        type: 'optimization',
-                        title: 'Optimizar rutas de vehículos',
-                        description: 'Implementar algoritmo de optimización de rutas para reducir tiempos de viaje',
-                        priority: 'medium',
-                        actionable: true,
-                        actionUrl: '/telemetria-v2',
-                        confidence: 88,
-                        reasoning: ['Reducción de 12% en tiempos de viaje', 'Ahorro de combustible estimado'],
-                        estimatedImpact: [
-                            { metric: 'Tiempo de viaje', change: -12, direction: 'decrease' },
-                            { metric: 'Consumo de combustible', change: -8, direction: 'decrease' }
-                        ]
-                    }
-                ],
-                createdAt: '2024-01-15T10:00:00Z',
-                expiresAt: '2024-01-22T10:00:00Z',
-                metadata: {
-                    model: 'gpt-4',
-                    version: '1.0.0',
-                    processingTime: 1250,
-                    tokensUsed: 450,
-                    contextSize: 1024,
-                    dataPoints: 150,
-                    analysisDepth: 'medium',
-                    language: 'es'
-                }
-            };
-
-            res.json({
-                success: true,
-                data: mockExplanation
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo explicación', { error, explanationId: req.params.id });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        res.status(501).json({
+            success: false,
+            error: 'Not implemented. Use /api/fleetmind/chat for AI conversations.'
+        });
     };
 
     // Generar explicación
@@ -408,182 +347,26 @@ export class AIController {
 
     // Obtener sesión de chat específica
     getChatSession = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const orgId = req.orgId!;
-
-            // Mock session para desarrollo
-            const mockSession = {
-                id,
-                orgId,
-                userId: 'user-1',
-                title: 'Análisis de excesos de velocidad',
-                messages: [
-                    {
-                        id: 'msg-1',
-                        sessionId: id,
-                        role: 'user',
-                        content: '¿Puedes explicarme por qué han subido los excesos de velocidad esta semana?',
-                        timestamp: '2024-01-15T10:00:00Z'
-                    },
-                    {
-                        id: 'msg-2',
-                        sessionId: id,
-                        role: 'assistant',
-                        content: 'Los excesos de velocidad han aumentado un 18% esta semana, principalmente concentrados en la zona urbana. Esto se debe a: 1) Cambios en el tráfico por obras, 2) Nuevos conductores en la flota, 3) Rutas más largas por desvíos. Te recomiendo revisar las alertas de velocidad y considerar geocercas en zonas críticas.',
-                        timestamp: '2024-01-15T10:01:00Z',
-                        metadata: {
-                            module: 'telemetry',
-                            references: [
-                                {
-                                    type: 'event',
-                                    id: 'event-1',
-                                    name: 'Exceso de velocidad',
-                                    description: 'Evento crítico detectado'
-                                }
-                            ],
-                            suggestions: [
-                                {
-                                    id: 'sugg-2',
-                                    type: 'geofence',
-                                    title: 'Crear geocerca en zona urbana',
-                                    description: 'Establecer límites de velocidad en áreas críticas',
-                                    priority: 'high',
-                                    actionable: true,
-                                    confidence: 85,
-                                    reasoning: ['Reducción de excesos en 25%', 'Mejora de seguridad'],
-                                    estimatedImpact: [
-                                        { metric: 'Excesos de velocidad', change: -25, direction: 'decrease' }
-                                    ]
-                                }
-                            ]
-                        }
-                    }
-                ],
-                context: {
-                    currentModule: 'telemetry',
-                    filters: { dateRange: 'last_week' },
-                    userPreferences: {
-                        detailLevel: 'detailed',
-                        language: 'es',
-                        includeSuggestions: true,
-                        includeReferences: true
-                    }
-                },
-                createdAt: '2024-01-15T10:00:00Z',
-                updatedAt: '2024-01-15T10:30:00Z',
-                status: 'active'
-            };
-
-            res.json({
-                success: true,
-                data: mockSession
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo sesión de chat', { error, sessionId: req.params.id });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        res.status(501).json({
+            success: false,
+            error: 'Not implemented. Use /api/fleetmind/chat for AI conversations.'
+        });
     };
 
     // Crear nueva sesión de chat
     createChatSession = async (req: AuthRequest, res: Response) => {
-        try {
-            const { title, context } = req.body;
-            const orgId = req.orgId!;
-            const userId = req.user?.id!;
-
-            const newSession = {
-                id: uuidv4(),
-                orgId,
-                userId,
-                title: title || 'Nueva conversación',
-                messages: [],
-                context: context || {
-                    userPreferences: {
-                        detailLevel: 'detailed',
-                        language: 'es',
-                        includeSuggestions: true,
-                        includeReferences: true
-                    }
-                },
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString(),
-                status: 'active'
-            };
-
-            res.json({
-                success: true,
-                data: newSession
-            });
-
-        } catch (error) {
-            logger.error('Error creando sesión de chat', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        res.status(501).json({
+            success: false,
+            error: 'Not implemented. Use /api/fleetmind/chat for AI conversations.'
+        });
     };
 
     // Enviar mensaje de chat
     sendChatMessage = async (req: Request, res: Response) => {
-        try {
-            const { id } = req.params;
-            const { content, context } = req.body;
-            const orgId = req.orgId!;
-
-            // Generar respuesta usando el servicio de IA
-            const response = await aiService.generateChatResponse(orgId, content, context);
-
-            const userMessage = {
-                id: uuidv4(),
-                sessionId: id,
-                role: 'user' as const,
-                content,
-                timestamp: new Date().toISOString()
-            };
-
-            const aiResponse = {
-                id: uuidv4(),
-                sessionId: id,
-                role: 'assistant' as const,
-                content: response.text,
-                timestamp: new Date().toISOString(),
-                metadata: {
-                    module: 'ai-analysis',
-                    data: response.data,
-                    references: response.data ? [
-                        {
-                            type: 'analysis',
-                            id: 'analysis-' + Date.now(),
-                            name: 'Análisis de Datos',
-                            description: 'Basado en datos reales del sistema'
-                        }
-                    ] : [],
-                    suggestions: response.suggestions || []
-                }
-            };
-
-            res.json({
-                success: true,
-                data: aiResponse,
-                meta: {
-                    processingTime: 500,
-                    dataSource: 'real'
-                }
-            });
-
-        } catch (error) {
-            logger.error('Error enviando mensaje de chat', { error, sessionId: req.params.id });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        res.status(501).json({
+            success: false,
+            error: 'Not implemented. Use /api/fleetmind/chat for AI conversations.'
+        });
     };
 
     // Obtener recomendaciones específicas de vehículos
@@ -641,37 +424,10 @@ export class AIController {
 
     // Obtener predicciones
     getPredictions = async (req: Request, res: Response) => {
-        try {
-            const { metric, timeframe } = req.query;
-            const orgId = req.orgId!;
-
-            // Mock predictions para desarrollo
-            const mockPredictions = [
-                {
-                    id: 'pred-1',
-                    metric: metric as string || 'efficiency',
-                    currentValue: 85,
-                    predictedValue: 92,
-                    confidence: 88,
-                    timeframe: timeframe as string || 'next_week',
-                    factors: ['Optimización de rutas', 'Reducción de inactividad'],
-                    scenario: 'realistic',
-                    data: { trend: 'up', volatility: 'low' }
-                }
-            ];
-
-            res.json({
-                success: true,
-                data: mockPredictions
-            });
-
-        } catch (error) {
-            logger.error('Error obteniendo predicciones', { error, orgId: req.orgId });
-            res.status(500).json({
-                success: false,
-                error: 'Error interno del servidor'
-            });
-        }
+        res.status(501).json({
+            success: false,
+            error: 'Not implemented. Use /api/fleetmind/chat for AI conversations.'
+        });
     };
 
     // Obtener patrones

@@ -207,12 +207,25 @@ export async function getTraceAttributes(
     const chunkResults = new Map<number, { edges: ValhallaEdge[]; matchedPoints: Array<{ edge_index?: number; distance_from_trace_point?: number; type?: string }> }>();
     let anyFailed = false;
 
-    for (const chunk of chunks) {
-        const res = await fetchChunk(chunk, url);
-        if (res) {
-            chunkResults.set(chunk.startIdx, { edges: res.edges, matchedPoints: res.matchedPoints });
+    const globalAbort = AbortSignal.timeout(120_000);
+    const settled = await Promise.allSettled(
+        chunks.map((chunk) =>
+            globalAbort.aborted
+                ? Promise.reject(new Error('Global timeout exceeded'))
+                : fetchChunk(chunk, url)
+        )
+    );
+
+    for (let i = 0; i < settled.length; i++) {
+        const result = settled[i];
+        if (result.status === 'fulfilled' && result.value) {
+            const res = result.value;
+            chunkResults.set(res.chunk.startIdx, { edges: res.edges, matchedPoints: res.matchedPoints });
         } else {
             anyFailed = true;
+            if (result.status === 'rejected') {
+                logger.warn('Valhalla chunk rejected', { chunkIndex: i, reason: String(result.reason) });
+            }
         }
     }
 

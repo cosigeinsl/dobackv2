@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { Router } from 'express';
+import { CAMION_SPEED_LIMITS } from '../config/speedLimits';
 import { prisma } from '../lib/prisma';
 import { authenticate } from '../middleware/auth';
 import { unifiedCacheMiddleware } from '../middleware/optimization';
@@ -70,25 +71,20 @@ interface SpeedFilters {
     minSpeed?: number;
 }
 
-// Categorías DGT (simplificadas para el backend)
-const DGT_CATEGORIES = {
-    'vehiculo_emergencia': {
-        urban: 50,
-        interurban: 90,
-        highway: 120,
-        emergency_urban: 80,
-        emergency_interurban: 120,
-        emergency_highway: 140
-    },
-    'default': {
-        urban: 50,
-        interurban: 90,
-        highway: 120,
-        emergency_urban: 80,
-        emergency_interurban: 120,
-        emergency_highway: 140
+// Incremento de velocidad permitido con rotativo activo (normativa DGT emergencias)
+const EMERGENCY_SPEED_INCREMENT = 30; // km/h adicionales sobre el límite base
+
+/**
+ * Mapea la taxonomía simplificada urban/interurban/highway a la clave canónica
+ * de CAMION_SPEED_LIMITS definida en config/speedLimits.ts.
+ */
+function mapRoadTypeToCanonical(roadType: 'urban' | 'interurban' | 'highway'): keyof typeof CAMION_SPEED_LIMITS {
+    switch (roadType) {
+        case 'urban':       return 'URBANA_2_CARRILES';
+        case 'interurban':  return 'AUTOPISTA_AUTOVIA';
+        case 'highway':     return 'AUTOPISTA_AUTOVIA';
     }
-};
+}
 
 function applyViolationFilters(violations: SpeedViolation[], filters: SpeedFilters): SpeedViolation[] {
     let filtered = violations;
@@ -160,15 +156,17 @@ function buildSummary(baseViolations: SpeedViolation[], filteredViolations: Spee
 
 // Función para obtener límite de velocidad
 function getSpeedLimit(vehicleId: string, roadType: 'urban' | 'interurban' | 'highway', rotativoOn: boolean, inPark: boolean): number {
-    if (inPark) return 20; // km/h dentro del parque
+    if (inPark) return CAMION_SPEED_LIMITS.PLATAFORMA_UNICA; // 20 km/h dentro del parque
 
-    const category = DGT_CATEGORIES['vehiculo_emergencia']; // Todos los vehículos DobackSoft son de emergencia
+    const canonicalType = mapRoadTypeToCanonical(roadType);
+    const baseLimit = CAMION_SPEED_LIMITS[canonicalType];
 
+    // Todos los vehículos DobackSoft son de emergencia — con rotativo se aplica incremento DGT
     if (rotativoOn) {
-        return category[`emergency_${roadType}` as keyof typeof category];
+        return baseLimit + EMERGENCY_SPEED_INCREMENT;
     }
 
-    return category[roadType];
+    return baseLimit;
 }
 
 // Función para clasificar exceso (MANDAMIENTO M6.2)
@@ -209,6 +207,14 @@ async function getParksFromDB(organizationId: string): Promise<Array<{ lat: numb
 
     if (cached && now - cached.timestamp < GEOFENCE_CACHE_TTL) {
         return cached.parques;
+    }
+
+    // Evict oldest entry to keep cache bounded at 100 organisations
+    if (geofenceCacheByOrg.size > 100) {
+        const firstKey = geofenceCacheByOrg.keys().next().value;
+        if (firstKey !== undefined) {
+            geofenceCacheByOrg.delete(firstKey);
+        }
     }
 
     try {

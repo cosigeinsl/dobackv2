@@ -158,6 +158,13 @@ async function geocodificarCoordenadas(lat: number, lng: number): Promise<string
             const address = data?.address ?? {};
             const result = composeStreetAddress(address, data?.display_name, lat, lng);
 
+            // Evict oldest entry to keep cache bounded at 100 keys
+            if (geocodeCache.size >= 100) {
+                const firstKey = geocodeCache.keys().next().value;
+                if (firstKey !== undefined) {
+                    geocodeCache.delete(firstKey);
+                }
+            }
             geocodeCache.set(cacheKey, {
                 address: result,
                 expiresAt: Date.now() + GEOCODE_CACHE_TTL_MS,
