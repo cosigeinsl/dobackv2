@@ -1488,6 +1488,7 @@ export class UnifiedFileProcessorV2 {
         const existingSession = await prisma.session.findFirst({
             where: {
                 vehicleId,
+                organizationId,
                 startTime: session.startTime,
                 endTime: session.endTime,
                 sessionNumber: session.sessionNumber
@@ -1585,6 +1586,7 @@ export class UnifiedFileProcessorV2 {
                 const existingSession = await prisma.session.findFirst({
                     where: {
                         vehicleId,
+                        organizationId,
                         sessionNumber: session.sessionNumber,
                         startTime: session.startTime,
                         endTime: session.endTime

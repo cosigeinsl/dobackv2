@@ -59,7 +59,12 @@ export class StabilityProcessor {
                 loadTransfer
             };
         } catch (error) {
-            logger.error('Error processing stability measurements', { error });
+            const msg = error instanceof Error ? error.message : String(error);
+            logger.error('Stability processing failed — returning partial results', {
+                error: msg,
+                measurementCount: measurements.length,
+            });
+            // Return zeros but with a flag so callers know this is degraded
             return {
                 ltr: 0,
                 ssf: 0,
@@ -78,13 +83,12 @@ export class StabilityProcessor {
     }
 
     public calculateLTR(measurement: StabilityMeasurements): number {
-        const rightSide = measurement.usciclo1 + measurement.usciclo2;
-        const leftSide = measurement.usciclo3 + measurement.usciclo4;
+        const rightSide = (measurement.usciclo1 || 0) + (measurement.usciclo2 || 0);
+        const leftSide = (measurement.usciclo3 || 0) + (measurement.usciclo4 || 0);
         const totalLoad = rightSide + leftSide;
-
-        if (totalLoad === 0) return 0;
-
-        return Math.abs((rightSide - leftSide) / totalLoad);
+        if (totalLoad === 0 || !isFinite(totalLoad)) return 0;
+        const result = Math.abs((rightSide - leftSide) / totalLoad);
+        return isFinite(result) ? Math.max(0, Math.min(1, result)) : 0;
     }
 
     public calculateSSF(measurement: StabilityMeasurements): number {
@@ -92,20 +96,18 @@ export class StabilityProcessor {
     }
 
     public calculateDRS(measurement: StabilityMeasurements): number {
+        if (!isFinite(measurement.ay)) return 0;
         const lateralAcceleration = measurement.ay / this.GRAVITY;
-        const rollAngle = measurement.roll;
         const ssf = this.calculateSSF(measurement);
-
-        return 1.0 - Math.abs(lateralAcceleration / (ssf * this.GRAVITY));
+        const result = 1.0 - Math.abs(lateralAcceleration / (ssf * this.GRAVITY));
+        return isFinite(result) ? Math.max(0, Math.min(1, result)) : 0;
     }
 
     public calculateRSC(measurement: StabilityMeasurements): number {
-        const lateralAcceleration = measurement.ay / this.GRAVITY;
-        const rollAngle = measurement.roll;
         const ssf = this.calculateSSF(measurement);
         const ltr = this.calculateLTR(measurement);
-
-        return ssf * (1.0 - Math.abs(ltr));
+        const result = ssf * (1.0 - Math.abs(ltr));
+        return isFinite(result) ? Math.max(0, result) : 0;
     }
 
     public calculateLoadTransfer(measurement: StabilityMeasurements): number {

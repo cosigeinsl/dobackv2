@@ -139,38 +139,15 @@ class SessionRepository {
      */
     async deleteSession(id: string) {
         try {
-            // Primero eliminamos los registros relacionados
-            await prisma.stabilityMeasurement.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.canMeasurement.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.gpsMeasurement.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.ejecucionEvento.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.archivoSubido.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.informeGenerado.deleteMany({
-                where: { sessionId: id }
-            });
-
-            await prisma.sugerenciaIA.deleteMany({
-                where: { sessionId: id }
-            });
-
-            // Finalmente eliminamos la sesión
-            return await prisma.session.delete({
-                where: { id }
+            return await prisma.$transaction(async (tx) => {
+                await tx.stabilityMeasurement.deleteMany({ where: { sessionId: id } });
+                await tx.canMeasurement.deleteMany({ where: { sessionId: id } });
+                await tx.gpsMeasurement.deleteMany({ where: { sessionId: id } });
+                await tx.ejecucionEvento.deleteMany({ where: { sessionId: id } });
+                await tx.archivoSubido.deleteMany({ where: { sessionId: id } });
+                await tx.informeGenerado.deleteMany({ where: { sessionId: id } });
+                await tx.sugerenciaIA.deleteMany({ where: { sessionId: id } });
+                return await tx.session.delete({ where: { id } });
             });
         } catch (error) {
             logger.error('Error deleting session', { error });
