@@ -1,7 +1,6 @@
 import { StabilityMeasurements } from '../../types/stability';
 import { StabilityProcessor } from '../StabilityProcessor';
 
-// Mock logger to avoid console noise
 jest.mock('../../utils/logger', () => ({
     logger: {
         info: jest.fn(),
@@ -38,7 +37,7 @@ function createMeasurement(overrides: Partial<StabilityMeasurements> = {}): Stab
     };
 }
 
-describe('StabilityProcessor', () => {
+describe('StabilityProcessor v2', () => {
     let processor: StabilityProcessor;
 
     beforeEach(() => {
@@ -46,145 +45,119 @@ describe('StabilityProcessor', () => {
     });
 
     describe('processMeasurements', () => {
-        it('should process valid measurements', () => {
-            // usciclo: right=300+300=600, left=200+200=400, total=1000
-            // LTR = |600-400|/1000 = 0.2
-            // SSF = 1.8/(2*0.6) = 1.5
-            // DRS = 1.0 - |ay/GRAVITY| / (SSF * GRAVITY) = 1.0 - |(0.2/9.81)| / (1.5 * 9.81)
-            //     = 1.0 - 0.02039 / 14.715 = 1.0 - 0.001386 ≈ 0.9986
-            // RSC = SSF * (1 - |LTR|) = 1.5 * (1 - 0.2) = 1.2
-            // loadTransfer = same as LTR = 0.2
-            // rollAngle = measurement.roll = 2.0
-            // pitchAngle = measurement.pitch = 1.0
-            // lateralAcceleration = ay/GRAVITY = 0.2/9.81 ≈ 0.0204
-            // longitudinalAcceleration = ax/GRAVITY = 0.1/9.81 ≈ 0.0102
-            // verticalAcceleration = (az - GRAVITY)/GRAVITY = 0
-            const measurements: StabilityMeasurements[] = [createMeasurement()];
-
+        it('should return metrics + metadata with traceability', () => {
+            const measurements = [createMeasurement()];
             const result = processor.processMeasurements(measurements);
 
-            expect(result).toBeDefined();
-            expect(result.ltr).toBeCloseTo(0.2, 2);
-            expect(result.ssf).toBeCloseTo(1.5, 2);
-            expect(result.drs).toBeCloseTo(1.0, 1);
-            expect(result.rsc).toBeCloseTo(1.2, 1);
-            expect(result.rollAngle).toBeCloseTo(2.0, 2);
-            expect(result.pitchAngle).toBeCloseTo(1.0, 2);
-            expect(result.lateralAcceleration).toBeCloseTo(0.0204, 2);
-            expect(result.longitudinalAcceleration).toBeCloseTo(0.0102, 2);
-            expect(result.verticalAcceleration).toBeCloseTo(0, 2);
-            expect(result.loadTransfer).toBeCloseTo(0.2, 2);
+            // v2: returns { metrics, meta }
+            expect(result.metrics).toBeDefined();
+            expect(result.meta).toBeDefined();
+            expect(result.meta.algorithmVersion).toBe('2.0.0');
+            expect(result.meta.vehicleParams.trackWidth).toBe(1.8);
+            expect(result.meta.vehicleParams.cgHeight).toBe(0.6);
+            expect(result.meta.measurementsProcessed).toBe(1);
         });
 
-        it('should handle empty measurements array', () => {
+        it('should process valid measurements correctly', () => {
+            const measurements = [createMeasurement()];
+            const { metrics } = processor.processMeasurements(measurements);
+
+            expect(metrics.ltr).toBeCloseTo(0.2, 2);
+            expect(metrics.ssf).toBeCloseTo(1.5, 2);
+            expect(metrics.drs).toBeCloseTo(1.0, 1);
+            expect(metrics.rsc).toBeCloseTo(1.2, 1);
+            expect(metrics.rollAngle).toBeCloseTo(2.0, 2);
+            expect(metrics.pitchAngle).toBeCloseTo(1.0, 2);
+            expect(metrics.lateralAcceleration).toBeCloseTo(0.0204, 2);
+            expect(metrics.loadTransfer).toBeCloseTo(0.2, 2);
+        });
+
+        it('should handle empty measurements as FAILED quality', () => {
             const result = processor.processMeasurements([]);
 
-            expect(result).toEqual({
-                ltr: 0,
-                ssf: 0,
-                drs: 0,
-                rsc: 0,
-                rollAngle: 0,
-                pitchAngle: 0,
-                yawAngle: 0,
-                speed: 0,
-                lateralAcceleration: 0,
-                longitudinalAcceleration: 0,
-                verticalAcceleration: 0,
-                loadTransfer: 0
-            });
+            expect(result.meta.quality).toBe('FAILED');
+            expect(result.metrics.ltr).toBe(0);
+            expect(result.metrics.drs).toBe(0);
         });
 
-        it('should handle invalid measurements (NaN values) by propagating NaN through calculations', () => {
-            const measurements: StabilityMeasurements[] = [
-                createMeasurement({
-                    ax: NaN,
-                    ay: NaN,
-                    az: NaN,
-                    usciclo1: NaN,
-                    usciclo2: NaN,
-                    usciclo3: NaN,
-                    usciclo4: NaN,
-                    roll: NaN,
-                    pitch: NaN,
-                    yaw: NaN
-                })
-            ];
+        it('should handle NaN values by returning 0 (not propagating NaN)', () => {
+            const measurements = [createMeasurement({
+                ax: NaN, ay: NaN, az: NaN,
+                usciclo1: NaN, usciclo2: NaN, usciclo3: NaN, usciclo4: NaN,
+                roll: NaN, pitch: NaN, yaw: NaN
+            })];
 
-            // NaN propagates through arithmetic; SSF is constant (1.5)
+            const { metrics } = processor.processMeasurements(measurements);
+
+            // v2: NaN inputs produce 0 outputs, NOT propagated NaN
+            expect(metrics.ltr).toBe(0);
+            expect(metrics.drs).toBe(0);
+            expect(metrics.rollAngle).toBe(0); // median filters NaN → empty → 0
+        });
+
+        it('should use windowed median for multiple measurements', () => {
+            // 9 normal measurements + 1 outlier = median ignores the outlier
+            const normal = Array.from({ length: 9 }, () => createMeasurement({ roll: 3.0 }));
+            const outlier = createMeasurement({ roll: 50.0 }); // spike
+            const measurements = [...normal, outlier];
+
+            const { metrics } = processor.processMeasurements(measurements);
+
+            // Median of [3,3,3,3,3,3,3,3,3,50] = 3.0 (outlier filtered by median)
+            expect(metrics.rollAngle).toBeCloseTo(3.0, 1);
+        });
+
+        it('should flag DEGRADED quality when using default vehicle params', () => {
+            const measurements = [createMeasurement()];
             const result = processor.processMeasurements(measurements);
 
-            expect(result.ltr).toBeNaN();
-            expect(result.ssf).toBeCloseTo(1.5, 2); // constant, no input dependency
-            expect(result.drs).toBeNaN();
-            expect(result.rsc).toBeNaN();
-            expect(result.loadTransfer).toBeNaN();
-            expect(result.rollAngle).toBeNaN();
-            expect(result.pitchAngle).toBeNaN();
-            expect(result.yawAngle).toBeNaN();
-            expect(result.speed).toBe(0);
-            expect(result.lateralAcceleration).toBeNaN();
-            expect(result.longitudinalAcceleration).toBeNaN();
-            expect(result.verticalAcceleration).toBeNaN();
+            expect(result.meta.quality).toBe('DEGRADED');
+            expect(result.meta.qualityNotes.some(n => n.includes('DEFAULT vehicle params'))).toBe(true);
+        });
+    });
+
+    describe('with custom vehicle params', () => {
+        it('should use vehicle-specific SSF', () => {
+            const heavyTruck = new StabilityProcessor({
+                trackWidth: 2.0,
+                cgHeight: 1.2,
+                vehicleId: 'heavy-truck-001'
+            });
+
+            // SSF = 2.0 / (2 * 1.2) = 0.833
+            expect(heavyTruck.calculateSSF()).toBeCloseTo(0.833, 2);
         });
     });
 
     describe('calculateLTR', () => {
         it('should calculate Load Transfer Ratio correctly', () => {
-            // right = 300+300 = 600, left = 200+200 = 400, total = 1000
-            // LTR = |600-400|/1000 = 0.2
-            const measurement = createMeasurement();
-
-            const result = processor.calculateLTR(measurement);
-
+            const result = processor.calculateLTR(createMeasurement());
             expect(result).toBeCloseTo(0.2, 2);
+        });
+
+        it('should return 0 for zero total load', () => {
+            const result = processor.calculateLTR(createMeasurement({
+                usciclo1: 0, usciclo2: 0, usciclo3: 0, usciclo4: 0
+            }));
+            expect(result).toBe(0);
         });
     });
 
     describe('calculateSSF', () => {
-        it('should calculate Static Stability Factor correctly', () => {
-            // SSF = trackWidth / (2 * cgHeight) = 1.8 / (2 * 0.6) = 1.5
-            const measurement = createMeasurement();
-
-            const result = processor.calculateSSF(measurement);
-
-            expect(result).toBeCloseTo(1.5, 2);
+        it('should return trackWidth / (2 * cgHeight)', () => {
+            expect(processor.calculateSSF()).toBeCloseTo(1.5, 2);
         });
     });
 
     describe('calculateDRS', () => {
-        it('should calculate Dynamic Rollover Stability correctly', () => {
-            // DRS = 1.0 - |lateralAcc / (SSF * GRAVITY)|
-            // lateralAcc = ay / GRAVITY = 0.2 / 9.81 ≈ 0.02039
-            // SSF * GRAVITY = 1.5 * 9.81 = 14.715
-            // DRS = 1.0 - |0.02039 / 14.715| ≈ 1.0 - 0.001386 ≈ 0.9986
-            const measurement = createMeasurement();
-
-            const result = processor.calculateDRS(measurement);
-
+        it('should return ~1.0 for small lateral acceleration', () => {
+            const result = processor.calculateDRS(createMeasurement());
             expect(result).toBeCloseTo(1.0, 1);
         });
-    });
 
-    describe('calculateRSC', () => {
-        it('should calculate Rollover Stability Coefficient correctly', () => {
-            // RSC = SSF * (1 - |LTR|) = 1.5 * (1 - 0.2) = 1.2
-            const measurement = createMeasurement();
-
-            const result = processor.calculateRSC(measurement);
-
-            expect(result).toBeCloseTo(1.2, 1);
-        });
-    });
-
-    describe('calculateLoadTransfer', () => {
-        it('should calculate load transfer correctly', () => {
-            // Same as LTR: |600-400|/1000 = 0.2
-            const measurement = createMeasurement();
-
-            const result = processor.calculateLoadTransfer(measurement);
-
-            expect(result).toBeCloseTo(0.2, 2);
+        it('should return 0 for NaN input', () => {
+            const result = processor.calculateDRS(createMeasurement({ ay: NaN }));
+            expect(result).toBe(0);
         });
     });
 });

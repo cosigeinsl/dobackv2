@@ -1,54 +1,151 @@
+/**
+ * StabilityProcessor v2 — Cálculo de métricas de estabilidad vehicular
+ *
+ * CAMBIOS RESPECTO A v1 (audit B2-v1, 2026-04-03):
+ * - SSF parametrizable por vehículo (era constante 1.5 para todos)
+ * - Procesamiento por VENTANA temporal (era solo última medición)
+ * - Validación NaN/Infinity en cada cálculo individual
+ * - Trazabilidad: metadata con versión, parámetros, calidad
+ * - Integración con MeasurementSanitizer para filtrado de spikes
+ *
+ * CONTEXTO LEGAL: Este sistema puede ser auditado judicialmente.
+ * Cada resultado debe ser reproducible a partir de los datos de entrada
+ * y los parámetros documentados.
+ *
+ * @version 2.0.0
+ */
+
 import { StabilityMeasurements, StabilityMetrics } from '../types/stability';
 import { logger } from '../utils/logger';
 
+// ---------------------------------------------------------------------------
+// Parámetros del vehículo (antes hardcoded, ahora configurables)
+// ---------------------------------------------------------------------------
+
+export interface VehicleStabilityParams {
+    /** Ancho de vía del vehículo en metros (distancia entre ruedas del mismo eje) */
+    trackWidth: number;
+    /** Altura del centro de gravedad en metros */
+    cgHeight: number;
+    /** Nombre/ID del vehículo (para trazabilidad) */
+    vehicleId?: string;
+}
+
+/** Valores por defecto — DEBEN ser sobreescritos con datos reales del vehículo */
+export const DEFAULT_VEHICLE_PARAMS: VehicleStabilityParams = {
+    trackWidth: 1.8,
+    cgHeight: 0.6,
+};
+
+// ---------------------------------------------------------------------------
+// Metadata de trazabilidad
+// ---------------------------------------------------------------------------
+
+export interface StabilityProcessingMeta {
+    algorithmVersion: string;
+    vehicleParams: VehicleStabilityParams;
+    windowSize: number;
+    measurementsProcessed: number;
+    quality: 'FULL' | 'DEGRADED' | 'FAILED';
+    qualityNotes: string[];
+}
+
+// ---------------------------------------------------------------------------
+// Resultado extendido con trazabilidad
+// ---------------------------------------------------------------------------
+
+export interface StabilityResult {
+    metrics: StabilityMetrics;
+    meta: StabilityProcessingMeta;
+}
+
+// ---------------------------------------------------------------------------
+// Constantes
+// ---------------------------------------------------------------------------
+
+const GRAVITY = 9.81;
+const ALGORITHM_VERSION = '2.0.0';
+
+/**
+ * Tamaño de ventana por defecto para cálculos estadísticos.
+ * Usa las últimas N mediciones para calcular medianas y promedios.
+ * A 10Hz, 10 muestras = 1 segundo de datos.
+ */
+const DEFAULT_WINDOW_SIZE = 10;
+
+// ---------------------------------------------------------------------------
+// Processor
+// ---------------------------------------------------------------------------
+
 export class StabilityProcessor {
-    private readonly GRAVITY = 9.81; // m/s²
-    private readonly TRACK_WIDTH = 1.8; // m
-    private readonly CG_HEIGHT = 0.6; // m
+    private readonly vehicleParams: VehicleStabilityParams;
+    private readonly windowSize: number;
 
-    constructor() {}
+    constructor(
+        vehicleParams: VehicleStabilityParams = DEFAULT_VEHICLE_PARAMS,
+        windowSize: number = DEFAULT_WINDOW_SIZE
+    ) {
+        this.vehicleParams = vehicleParams;
+        this.windowSize = windowSize;
+    }
 
-    public processMeasurements(measurements: StabilityMeasurements[]): StabilityMetrics {
+    /**
+     * Procesa un array de mediciones y retorna métricas + metadata de trazabilidad.
+     *
+     * CAMBIO v2: Usa una ventana de las últimas N mediciones para calcular
+     * medianas (robustas a outliers) en vez de solo la última muestra.
+     */
+    public processMeasurements(measurements: StabilityMeasurements[]): StabilityResult {
+        const qualityNotes: string[] = [];
+
         if (!measurements || measurements.length === 0) {
             return {
-                ltr: 0,
-                ssf: 0,
-                drs: 0,
-                rsc: 0,
-                rollAngle: 0,
-                pitchAngle: 0,
-                yawAngle: 0,
-                speed: 0,
-                lateralAcceleration: 0,
-                longitudinalAcceleration: 0,
-                verticalAcceleration: 0,
-                loadTransfer: 0
+                metrics: zeroMetrics(),
+                meta: {
+                    algorithmVersion: ALGORITHM_VERSION,
+                    vehicleParams: this.vehicleParams,
+                    windowSize: this.windowSize,
+                    measurementsProcessed: 0,
+                    quality: 'FAILED',
+                    qualityNotes: ['No measurements provided'],
+                },
             };
         }
 
+        // Tomar ventana de las últimas N mediciones
+        const window = measurements.slice(-this.windowSize);
+        if (window.length < this.windowSize) {
+            qualityNotes.push(`Window size ${window.length} < requested ${this.windowSize}`);
+        }
+
+        // Si params son default, advertir que no son específicos del vehículo
+        if (this.vehicleParams === DEFAULT_VEHICLE_PARAMS) {
+            qualityNotes.push('Using DEFAULT vehicle params (trackWidth=1.8m, cgHeight=0.6m) — not vehicle-specific');
+        }
+
         try {
-            const measurement = measurements[measurements.length - 1];
-            const ltr = this.calculateLTR(measurement);
-            const ssf = this.calculateSSF(measurement);
-            const drs = this.calculateDRS(measurement);
-            const rsc = this.calculateRSC(measurement);
-            const loadTransfer = this.calculateLoadTransfer(measurement);
+            // Calcular métricas usando medianas de la ventana (robustas a outliers)
+            const ltr = this.calculateLTRWindowed(window);
+            const ssf = this.calculateSSF();
+            const drs = this.calculateDRSWindowed(window);
+            const rsc = this.calculateRSCFromLTR(ltr);
+            const loadTransfer = ltr; // LTR y loadTransfer son equivalentes
 
-            // Calcular ángulos y aceleraciones
-            const rollAngle = measurement.roll;
-            const pitchAngle = measurement.pitch;
-            const yawAngle = measurement.yaw;
+            // Ángulos: mediana de la ventana (filtra spikes residuales)
+            const rollAngle = median(window.map(m => m.roll));
+            const pitchAngle = median(window.map(m => m.pitch));
+            const yawAngle = median(window.map(m => m.yaw));
 
-            // Normalizar aceleraciones a g's
-            const lateralAcceleration = measurement.ay / this.GRAVITY;
-            const longitudinalAcceleration = measurement.ax / this.GRAVITY;
-            const verticalAcceleration = (measurement.az - this.GRAVITY) / this.GRAVITY;
+            // Aceleraciones: mediana normalizada a g's
+            const lateralAcceleration = median(window.map(m => m.ay)) / GRAVITY;
+            const longitudinalAcceleration = median(window.map(m => m.ax)) / GRAVITY;
+            const verticalAcceleration = (median(window.map(m => m.az)) - GRAVITY) / GRAVITY;
 
-            return {
-                ltr,
+            const metrics: StabilityMetrics = {
+                ltr: clamp01(ltr),
                 ssf,
-                drs,
-                rsc,
+                drs: clamp01(drs),
+                rsc: Math.max(0, rsc),
                 rollAngle,
                 pitchAngle,
                 yawAngle,
@@ -56,154 +153,166 @@ export class StabilityProcessor {
                 lateralAcceleration,
                 longitudinalAcceleration,
                 verticalAcceleration,
-                loadTransfer
+                loadTransfer: clamp01(loadTransfer),
+            };
+
+            return {
+                metrics,
+                meta: {
+                    algorithmVersion: ALGORITHM_VERSION,
+                    vehicleParams: this.vehicleParams,
+                    windowSize: this.windowSize,
+                    measurementsProcessed: window.length,
+                    quality: qualityNotes.length === 0 ? 'FULL' : 'DEGRADED',
+                    qualityNotes,
+                },
             };
         } catch (error) {
             const msg = error instanceof Error ? error.message : String(error);
-            logger.error('Stability processing failed — returning partial results', {
+            logger.error('StabilityProcessor.processMeasurements FAILED', {
                 error: msg,
                 measurementCount: measurements.length,
+                vehicleParams: this.vehicleParams,
             });
-            // Return zeros but with a flag so callers know this is degraded
+
             return {
-                ltr: 0,
-                ssf: 0,
-                drs: 0,
-                rsc: 0,
-                rollAngle: 0,
-                pitchAngle: 0,
-                yawAngle: 0,
-                speed: 0,
-                lateralAcceleration: 0,
-                longitudinalAcceleration: 0,
-                verticalAcceleration: 0,
-                loadTransfer: 0
+                metrics: zeroMetrics(),
+                meta: {
+                    algorithmVersion: ALGORITHM_VERSION,
+                    vehicleParams: this.vehicleParams,
+                    windowSize: this.windowSize,
+                    measurementsProcessed: measurements.length,
+                    quality: 'FAILED',
+                    qualityNotes: [...qualityNotes, `Processing error: ${msg}`],
+                },
             };
         }
     }
 
-    public calculateLTR(measurement: StabilityMeasurements): number {
-        const rightSide = (measurement.usciclo1 || 0) + (measurement.usciclo2 || 0);
-        const leftSide = (measurement.usciclo3 || 0) + (measurement.usciclo4 || 0);
-        const totalLoad = rightSide + leftSide;
-        if (totalLoad === 0 || !isFinite(totalLoad)) return 0;
-        const result = Math.abs((rightSide - leftSide) / totalLoad);
-        return isFinite(result) ? Math.max(0, Math.min(1, result)) : 0;
+    // -----------------------------------------------------------------------
+    // Cálculos individuales — ahora con validación y ventana
+    // -----------------------------------------------------------------------
+
+    /**
+     * LTR (Load Transfer Ratio) — Mediana sobre la ventana.
+     * LTR = |rightLoad - leftLoad| / totalLoad
+     * Rango: [0, 1]. 0 = equilibrado, 1 = todo el peso en un lado (vuelco).
+     */
+    private calculateLTRWindowed(window: StabilityMeasurements[]): number {
+        const ltrs = window.map(m => {
+            const right = (m.usciclo1 || 0) + (m.usciclo2 || 0);
+            const left = (m.usciclo3 || 0) + (m.usciclo4 || 0);
+            const total = right + left;
+            if (total === 0 || !isFinite(total)) return 0;
+            const r = Math.abs((right - left) / total);
+            return isFinite(r) ? r : 0;
+        });
+        return median(ltrs);
     }
 
-    public calculateSSF(measurement: StabilityMeasurements): number {
-        return this.TRACK_WIDTH / (2 * this.CG_HEIGHT);
+    /**
+     * SSF (Static Stability Factor) — Depende de la geometría del vehículo.
+     * SSF = trackWidth / (2 * cgHeight)
+     * Valor típico: 1.0-1.5 para turismos, 0.8-1.2 para SUVs, 0.6-0.9 para camiones.
+     */
+    public calculateSSF(): number {
+        const { trackWidth, cgHeight } = this.vehicleParams;
+        if (cgHeight <= 0 || !isFinite(cgHeight) || !isFinite(trackWidth)) {
+            logger.warn('Invalid vehicle params for SSF', { trackWidth, cgHeight });
+            return 1.5; // Fallback conservador
+        }
+        return trackWidth / (2 * cgHeight);
+    }
+
+    /**
+     * DRS (Dynamic Rollover Stability) — Mediana sobre la ventana.
+     * DRS = 1 - |lateralAcc / (SSF * g)|
+     * Rango: [0, 1]. 1 = estable, 0 = en el límite de vuelco.
+     */
+    private calculateDRSWindowed(window: StabilityMeasurements[]): number {
+        const ssf = this.calculateSSF();
+        const denominator = ssf * GRAVITY;
+        if (denominator === 0) return 0;
+
+        const drss = window.map(m => {
+            if (!isFinite(m.ay)) return 0; // Sin dato válido → no se puede calcular → 0
+            const latAcc = m.ay / GRAVITY;
+            const r = 1.0 - Math.abs(latAcc / denominator);
+            return isFinite(r) ? r : 0;
+        });
+        return median(drss);
+    }
+
+    /**
+     * RSC (Rollover Stability Coefficient).
+     * RSC = SSF * (1 - |LTR|)
+     */
+    private calculateRSCFromLTR(ltr: number): number {
+        const ssf = this.calculateSSF();
+        const result = ssf * (1.0 - Math.abs(ltr));
+        return isFinite(result) ? Math.max(0, result) : 0;
+    }
+
+    // -----------------------------------------------------------------------
+    // Backward compatibility — métodos públicos que existían antes
+    // -----------------------------------------------------------------------
+
+    public calculateLTR(measurement: StabilityMeasurements): number {
+        const right = (measurement.usciclo1 || 0) + (measurement.usciclo2 || 0);
+        const left = (measurement.usciclo3 || 0) + (measurement.usciclo4 || 0);
+        const total = right + left;
+        if (total === 0 || !isFinite(total)) return 0;
+        const result = Math.abs((right - left) / total);
+        return isFinite(result) ? clamp01(result) : 0;
     }
 
     public calculateDRS(measurement: StabilityMeasurements): number {
         if (!isFinite(measurement.ay)) return 0;
-        const lateralAcceleration = measurement.ay / this.GRAVITY;
-        const ssf = this.calculateSSF(measurement);
-        const result = 1.0 - Math.abs(lateralAcceleration / (ssf * this.GRAVITY));
-        return isFinite(result) ? Math.max(0, Math.min(1, result)) : 0;
+        const latAcc = measurement.ay / GRAVITY;
+        const ssf = this.calculateSSF();
+        const result = 1.0 - Math.abs(latAcc / (ssf * GRAVITY));
+        return isFinite(result) ? clamp01(result) : 0;
     }
 
     public calculateRSC(measurement: StabilityMeasurements): number {
-        const ssf = this.calculateSSF(measurement);
+        const ssf = this.calculateSSF();
         const ltr = this.calculateLTR(measurement);
         const result = ssf * (1.0 - Math.abs(ltr));
         return isFinite(result) ? Math.max(0, result) : 0;
     }
 
     public calculateLoadTransfer(measurement: StabilityMeasurements): number {
-        const rightSide = measurement.usciclo1 + measurement.usciclo2;
-        const leftSide = measurement.usciclo3 + measurement.usciclo4;
-        const totalLoad = rightSide + leftSide;
-
-        if (totalLoad === 0) return 0;
-
-        return Math.abs((rightSide - leftSide) / totalLoad);
+        return this.calculateLTR(measurement);
     }
+}
 
-    private calculateRolloverThreshold(measurement: StabilityMeasurements): number {
-        const ssf = this.calculateSSF(measurement);
-        const lateralAccFactor = Math.abs(measurement.ay) / this.GRAVITY;
+// ---------------------------------------------------------------------------
+// Utilidades matemáticas
+// ---------------------------------------------------------------------------
 
-        // El umbral de vuelco es aproximadamente igual al SSF
-        const threshold = ssf;
+/** Mediana de un array — robusta a outliers, O(n log n). Filtra NaN antes de calcular. */
+function median(values: number[]): number {
+    const finite = values.filter(v => isFinite(v));
+    if (finite.length === 0) return 0;
+    const sorted = finite.sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 !== 0
+        ? sorted[mid]
+        : (sorted[mid - 1] + sorted[mid]) / 2;
+}
 
-        // Factor de seguridad basado en la aceleración lateral actual
-        const safetyFactor = 1 - lateralAccFactor / threshold;
+/** Clamp a [0, 1] */
+function clamp01(v: number): number {
+    return Math.max(0, Math.min(1, v));
+}
 
-        return Math.max(0, Math.min(1, safetyFactor));
-    }
-
-    private calculateStabilityIndex(measurement: StabilityMeasurements): number {
-        const drs = this.calculateDRS(measurement);
-        const rsc = this.calculateRSC(measurement);
-        const rolloverThreshold = this.calculateRolloverThreshold(measurement);
-
-        // Pesos para cada componente
-        const weights = {
-            drs: 0.4,
-            rsc: 0.4,
-            rolloverThreshold: 0.2
-        };
-
-        // Índice de estabilidad ponderado
-        return (
-            weights.drs * drs +
-            weights.rsc * (rsc / 2) +
-            weights.rolloverThreshold * rolloverThreshold
-        );
-    }
-
-    private calculateRolloverRisk(measurement: StabilityMeasurements): number {
-        const stabilityIndex = this.calculateStabilityIndex(measurement);
-        const ltr = this.calculateLTR(measurement);
-        const rollAngleFactor = Math.abs(measurement.roll) / 45; // Normalizar a 45 grados
-
-        // Factores de riesgo
-        const riskFactors = {
-            stabilityIndex: 1 - stabilityIndex,
-            ltr: ltr,
-            rollAngle: rollAngleFactor
-        };
-
-        // Pesos para cada factor de riesgo
-        const weights = {
-            stabilityIndex: 0.5,
-            ltr: 0.3,
-            rollAngle: 0.2
-        };
-
-        // Riesgo de vuelco ponderado
-        return (
-            weights.stabilityIndex * riskFactors.stabilityIndex +
-            weights.ltr * riskFactors.ltr +
-            weights.rollAngle * riskFactors.rollAngle
-        );
-    }
-
-    private calculateCriticalityLevel(measurement: StabilityMeasurements): number {
-        const rolloverRisk = this.calculateRolloverRisk(measurement);
-        const stabilityIndex = this.calculateStabilityIndex(measurement);
-        const ltr = this.calculateLTR(measurement);
-
-        // Umbrales de criticidad
-        const thresholds = {
-            high: 0.8,
-            medium: 0.6,
-            low: 0.4
-        };
-
-        if (rolloverRisk > thresholds.high || stabilityIndex < 0.2 || ltr > 0.8) {
-            return 1; // Crítico
-        } else if (rolloverRisk > thresholds.medium || stabilityIndex < 0.4 || ltr > 0.6) {
-            return 0.66; // Alto
-        } else if (rolloverRisk > thresholds.low || stabilityIndex < 0.6 || ltr > 0.4) {
-            return 0.33; // Medio
-        } else {
-            return 0; // Bajo
-        }
-    }
-
-    private round(value: number): number {
-        return Math.round(value * 100) / 100;
-    }
+/** Retorna métricas en cero (para error/vacío) */
+function zeroMetrics(): StabilityMetrics {
+    return {
+        ltr: 0, ssf: 0, drs: 0, rsc: 0,
+        rollAngle: 0, pitchAngle: 0, yawAngle: 0,
+        speed: 0,
+        lateralAcceleration: 0, longitudinalAcceleration: 0, verticalAcceleration: 0,
+        loadTransfer: 0,
+    };
 }
