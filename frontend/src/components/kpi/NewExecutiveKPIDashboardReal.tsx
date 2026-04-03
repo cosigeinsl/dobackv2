@@ -10,8 +10,10 @@ import {
     XMarkIcon
 } from '@heroicons/react/24/outline';
 import React, { useEffect, useState } from 'react';
+import { useAuth } from '../../contexts/AuthContext';
 import { useRealKPICalculation } from '../../hooks/useRealKPICalculation';
 import { useTelemetryData } from '../../hooks/useTelemetryData';
+import { apiService } from '../../services/api';
 import { logger } from '../../utils/logger';
 
 /** Fila genérica devuelta por APIs de listas (eventos, heatmap, etc.) */
@@ -100,6 +102,7 @@ const KPICard: React.FC<{
 );
 
 export const NewExecutiveKPIDashboard: React.FC = () => {
+    const { user } = useAuth();
     // Hook de telemetría para obtener sesiones reales
     const { useSessions, useSessionPoints: _useSessionPoints } = useTelemetryData();
 
@@ -172,20 +175,10 @@ export const NewExecutiveKPIDashboard: React.FC = () => {
                 logger.info('🔄 Cargando datos reales desde PostgreSQL...');
 
                 // 1. Obtener datos reales del dashboard desde PostgreSQL
-                const dashboardResponse = await fetch('/api/kpis/dashboard', {
-                    method: 'GET',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${localStorage.getItem('token')}`,
-                        'organizationId': 'a5dfb0b4-c608-4a9e-b47b-d57a2e4d8c26'
-                    }
-                });
-
-                if (!dashboardResponse.ok) {
-                    throw new Error(`Error obteniendo datos del dashboard: ${dashboardResponse.status}`);
-                }
-
-                const dashboardData = await dashboardResponse.json();
+                const dashboardResponse = await apiService.get<DashboardData>(
+                    `/api/kpis/dashboard${user?.organizationId ? `?organizationId=${user.organizationId}` : ''}`
+                );
+                const dashboardData = { data: dashboardResponse.data };
                 logger.info('✅ Datos del dashboard obtenidos:', dashboardData);
 
                 // 2. Usar datos reales del backend

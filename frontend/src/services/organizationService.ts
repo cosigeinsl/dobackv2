@@ -1,3 +1,4 @@
+import { authService } from './auth';
 import { logger } from '../utils/logger';
 
 // Tipos para información de organización
@@ -160,8 +161,13 @@ class OrganizationService {
         try {
             const organizationId = await this.getOrganizationId();
 
+            const token = authService.getToken();
             const response = await fetch(`/api/telemetry/organization-info?organizationId=${organizationId}`, {
                 method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'X-Organization-ID': organizationId
+                },
                 credentials: 'include'
             });
 
@@ -192,8 +198,13 @@ class OrganizationService {
         try {
             const organizationId = await this.getOrganizationId();
 
+            const token = authService.getToken();
             const response = await fetch(`/api/telemetry/organization-info?organizationId=${organizationId}`, {
                 method: 'GET',
+                headers: {
+                    'Authorization': `Bearer ${token}`,
+                    'X-Organization-ID': organizationId
+                },
                 credentials: 'include'
             });
 

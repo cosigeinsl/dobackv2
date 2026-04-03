@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { apiService } from '../services/api';
 
 export interface StabilityData {
     id: string;
@@ -38,9 +39,8 @@ export const useStabilityStore = create<StabilityState & StabilityActions>((set)
     fetchCurrentStability: async (vehicleId: number) => {
         set({ isLoading: true, error: null });
         try {
-            const response = await fetch(`/api/stability/current?vehicle_id=${vehicleId}`);
-            const data = await response.json();
-            set({ currentData: data as unknown as StabilityData, isLoading: false });
+            const response = await apiService.get<StabilityData>(`/api/stability/current?vehicle_id=${vehicleId}`);
+            set({ currentData: response.data, isLoading: false });
         } catch (err) {
             set({ isLoading: false, error: (err as Error).message || 'Error al cargar estabilidad actual' });
         }
@@ -49,9 +49,8 @@ export const useStabilityStore = create<StabilityState & StabilityActions>((set)
     fetchHistoricalStability: async (vehicleId: number, startDate: string, endDate: string) => {
         set({ isLoading: true, error: null });
         try {
-            const response = await fetch(`/api/stability/history?vehicle_id=${vehicleId}&start_date=${startDate}&end_date=${endDate}`);
-            const data = await response.json();
-            set({ historicalData: data as unknown as StabilityData[], isLoading: false });
+            const response = await apiService.get<StabilityData[]>(`/api/stability/history?vehicle_id=${vehicleId}&start_date=${startDate}&end_date=${endDate}`);
+            set({ historicalData: response.data, isLoading: false });
         } catch (err) {
             set({ isLoading: false, error: (err as Error).message || 'Error al cargar historial de estabilidad' });
         }
@@ -59,13 +58,8 @@ export const useStabilityStore = create<StabilityState & StabilityActions>((set)
 
     analyzeStability: async (data: Partial<StabilityData>) => {
         try {
-            const response = await fetch('/api/stability/analyze', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(data)
-            });
-            const result = await response.json();
-            set({ currentData: result as unknown as StabilityData });
+            const response = await apiService.post<StabilityData>('/api/stability/analyze', data);
+            set({ currentData: response.data });
         } catch (err) {
             set({ error: (err as Error).message || 'Error al analizar estabilidad' });
         }
