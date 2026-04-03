@@ -78,27 +78,23 @@ describe('StabilityAnalysisService', () => {
 
     describe('analyzeData', () => {
         it('should analyze stability data and return metrics and events', async () => {
-            // Arrange — LTR = |600-400|/1000 = 0.2, which is below all thresholds
-            // To trigger an event, we need LTR > 0.6 (warning) or > 0.8 (critical)
-            // SSF is always 1.8/(2*0.6) = 1.5, DRS = 1 - |LTR|
-            // For a warning: LTR > 0.6 → right=800,left=200 → LTR=0.6
+            // v2: DRS is based on ay/(SSF*g), not LTR
+            // To trigger CRITICAL: ltr > 0.8 OR ssf < 1.0 OR drs < 0.9
+            // High LTR (>0.8) triggers CRITICAL regardless of DRS
             const measurements: StabilityMeasurements[] = [
                 createMeasurement({
-                    usciclo1: 450,
-                    usciclo2: 450,
-                    usciclo3: 50,
-                    usciclo4: 50
+                    usciclo1: 500,
+                    usciclo2: 500,
+                    usciclo3: 0,
+                    usciclo4: 0
                 })
             ];
-            // LTR = |900-100|/1000 = 0.8, SSF=1.5, DRS=1-0.8=0.2
-            // This triggers CRITICAL (ltr > 0.8 is false at exactly 0.8, but drs < 0.9 is true)
+            // LTR = |1000-0|/1000 = 1.0 → CRITICAL (ltr > 0.8)
 
-            // Act
             const result = await service.analyzeData(measurements);
 
-            // Assert
             expect(result.metrics).toBeDefined();
-            expect(result.metrics.ltr).toBeCloseTo(0.8, 2);
+            expect(result.metrics.ltr).toBeCloseTo(1.0, 1);
             expect(result.events.length).toBeGreaterThan(0);
             expect(result.events[0].severity).toBe(EventSeverity.CRITICAL);
         });
@@ -176,16 +172,16 @@ describe('StabilityAnalysisService', () => {
             // But then ltr<=0.1 which is not > 0.6
             // SSF is constant at 1.5, so ssf<1.2 is false
             // DRS = 1 - LTR. If LTR=0.05, DRS=0.95 → drs<1.0 → true → WARNING
+            // v2: DRS is based on ay/(SSF*g), not LTR. LTR > 0.6 triggers WARNING.
+            // right=410+410=820, left=90+90=180 → LTR=0.64 (>0.6, <=0.8) → WARNING
             const measurements: StabilityMeasurements[] = [
                 createMeasurement({
-                    usciclo1: 260,
-                    usciclo2: 260,
-                    usciclo3: 240,
-                    usciclo4: 240
+                    usciclo1: 410,
+                    usciclo2: 410,
+                    usciclo3: 90,
+                    usciclo4: 90
                 })
             ];
-            // LTR = |520-480|/1000 = 0.04, DRS = 1 - 0.04 = 0.96 (>=0.9 → not critical)
-            // Warning check: ltr>0.6? no. ssf<1.2? no. drs<1.0? yes → WARNING
 
             const result = await service.analyzeData(measurements);
 
@@ -195,8 +191,8 @@ describe('StabilityAnalysisService', () => {
         });
 
         it('should not create events for safe metrics', async () => {
-            // Need: ltr<=0.6, ssf>=1.2, drs>=1.0
-            // DRS = 1 - LTR. For DRS>=1.0, LTR must be 0
+            // v2: DRS = 1 - |ay/(SSF*g)|. With ay=0.2, SSF=1.5: DRS ≈ 0.999
+            // Safe: ltr<=0.6 AND ssf>=1.0 AND drs>=0.9
             const measurements: StabilityMeasurements[] = [
                 createMeasurement({
                     usciclo1: 250,
@@ -205,14 +201,14 @@ describe('StabilityAnalysisService', () => {
                     usciclo4: 250
                 })
             ];
-            // LTR = 0, DRS = 1.0, SSF = 1.5 → no events
+            // LTR = 0, DRS ≈ 0.999 (small ay), SSF = 1.5 → no events
 
             const result = await service.analyzeData(measurements);
 
             expect(result.events).toEqual([]);
             expect(result.metrics.ltr).toBeCloseTo(0);
             expect(result.metrics.ssf).toBeCloseTo(1.5);
-            expect(result.metrics.drs).toBeCloseTo(1.0);
+            expect(result.metrics.drs).toBeGreaterThan(0.9);
         });
 
         it('should include correct metric values in result', async () => {
@@ -236,9 +232,10 @@ describe('StabilityAnalysisService', () => {
             expect(result.metrics.rollAngle).toBeCloseTo(5.0);
             expect(result.metrics.pitchAngle).toBeCloseTo(3.0);
             expect(result.metrics.yawAngle).toBeCloseTo(1.0);
-            expect(result.metrics.lateralAcceleration).toBeCloseTo(0.5);
-            expect(result.metrics.verticalAcceleration).toBeCloseTo(9.81);
-            expect(result.metrics.longitudinalAcceleration).toBeCloseTo(0.3);
+            // v2: accelerations are normalized to g's
+            expect(result.metrics.lateralAcceleration).toBeCloseTo(0.5 / 9.81, 2);
+            expect(result.metrics.verticalAcceleration).toBeCloseTo(0, 2); // (9.81-9.81)/9.81 = 0
+            expect(result.metrics.longitudinalAcceleration).toBeCloseTo(0.3 / 9.81, 2);
         });
     });
 

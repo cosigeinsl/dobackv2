@@ -5,9 +5,11 @@ import {
     StabilityEvent,
     StabilityMeasurements,
     StabilityMetrics,
-    StabilityProcessor,
+    StabilityProcessor as StabilityProcessorInterface,
     StabilitySession
 } from '../types/stability';
+import { StabilityProcessor, VehicleStabilityParams, DEFAULT_VEHICLE_PARAMS } from './StabilityProcessor';
+import { sanitizeMeasurements, VehiclePhysicalLimits, URBAN_TRANSPORT_LIMITS } from './stability/MeasurementSanitizer';
 import { detectRolloverCause } from '../utils/rolloverCause';
 import { EventService } from './EventService';
 import { NotificationService } from './NotificationService';
@@ -19,7 +21,7 @@ export interface AnalysisResult {
 
 export class StabilityAnalysisService {
     constructor(
-        private readonly processor: StabilityProcessor,
+        private readonly processor: StabilityProcessorInterface,
         private readonly eventService: EventService,
         private readonly notificationService: NotificationService
     ) {}
@@ -66,23 +68,43 @@ export class StabilityAnalysisService {
         };
     }
 
-    private calculateMetrics(measurements: StabilityMeasurements[]): StabilityMetrics {
-        const lastMeasurement = measurements[measurements.length - 1];
+    /**
+     * Calcula métricas usando StabilityProcessor v2:
+     * 1. Sanitiza mediciones (validación física + filtrado de spikes)
+     * 2. Procesa con ventana temporal (mediana, no última muestra)
+     * 3. Usa parámetros del vehículo si se proporcionan
+     */
+    private calculateMetrics(
+        measurements: StabilityMeasurements[],
+        vehicleParams?: VehicleStabilityParams,
+        physicalLimits?: VehiclePhysicalLimits
+    ): StabilityMetrics {
+        // Paso 1: Sanitizar — validación física + spike filtering
+        const { cleaned, report } = sanitizeMeasurements(
+            measurements,
+            physicalLimits ?? URBAN_TRANSPORT_LIMITS
+        );
 
-        return {
-            ltr: this.calculateLTR(lastMeasurement),
-            ssf: this.calculateSSF(lastMeasurement),
-            drs: this.calculateDRS(lastMeasurement),
-            rsc: this.calculateRSC(lastMeasurement),
-            loadTransfer: this.calculateLoadTransfer(lastMeasurement),
-            rollAngle: lastMeasurement.roll,
-            pitchAngle: lastMeasurement.pitch,
-            yawAngle: lastMeasurement.yaw,
-            speed: 0,
-            lateralAcceleration: lastMeasurement.ay,
-            verticalAcceleration: lastMeasurement.az,
-            longitudinalAcceleration: lastMeasurement.ax
-        };
+        if (report.sanitizedMeasurements > 0) {
+            logger.info('Measurements sanitized before stability calculation', {
+                total: report.totalMeasurements,
+                sanitized: report.sanitizedMeasurements,
+                decisions: report.decisions.length,
+            });
+        }
+
+        // Paso 2: Procesar con StabilityProcessor v2
+        const proc = new StabilityProcessor(vehicleParams ?? DEFAULT_VEHICLE_PARAMS);
+        const result = proc.processMeasurements(cleaned);
+
+        if (result.meta.quality !== 'FULL') {
+            logger.warn('Stability calculation quality degraded', {
+                quality: result.meta.quality,
+                notes: result.meta.qualityNotes,
+            });
+        }
+
+        return result.metrics;
     }
 
     private detectEvents(
@@ -106,7 +128,7 @@ export class StabilityAnalysisService {
                 acknowledged: false,
                 resolved: false
             });
-        } else if (metrics.ltr > 0.6 || metrics.ssf < 1.2 || metrics.drs < 1.0) {
+        } else if (metrics.ltr > 0.6 || metrics.ssf < 1.2 || metrics.drs < 0.95) {
             events.push({
                 id: randomUUID(),
                 timestamp: new Date(),
@@ -123,33 +145,9 @@ export class StabilityAnalysisService {
         return events;
     }
 
-    private calculateLTR(measurement: StabilityMeasurements): number {
-        const rightSide = measurement.usciclo1 + measurement.usciclo2;
-        const leftSide = measurement.usciclo3 + measurement.usciclo4;
-        const totalLoad = rightSide + leftSide;
-        return Math.abs((rightSide - leftSide) / totalLoad);
-    }
-
-    private calculateSSF(measurement: StabilityMeasurements): number {
-        const trackWidth = 1.8; // metros
-        const cgHeight = 0.6; // metros
-        return trackWidth / (2 * cgHeight);
-    }
-
-    private calculateDRS(measurement: StabilityMeasurements): number {
-        return 1.0 - Math.abs(this.calculateLTR(measurement));
-    }
-
-    private calculateRSC(measurement: StabilityMeasurements): number {
-        return this.calculateSSF(measurement) * this.calculateDRS(measurement);
-    }
-
-    private calculateLoadTransfer(measurement: StabilityMeasurements): number {
-        const rightSide = measurement.usciclo1 + measurement.usciclo2;
-        const leftSide = measurement.usciclo3 + measurement.usciclo4;
-        const totalLoad = rightSide + leftSide;
-        return Math.abs((rightSide - leftSide) / totalLoad);
-    }
+    // calculateLTR, calculateSSF, calculateDRS, calculateRSC, calculateLoadTransfer
+    // REMOVED — delegated to StabilityProcessor v2 via calculateMetrics()
+    // See commit history for previous inline implementations
 
     public parseStabilityFile(content: string): StabilityMeasurements[] {
         if (!content || typeof content !== 'string') {
@@ -409,23 +407,11 @@ export class StabilityAnalysisService {
             endTime: null,
             metrics: params.metrics,
             events: eventsWithVehicleId,
-            measurements: params.measurements.map((m) => ({
-                timestamp: m.timestamp,
-                metrics: {
-                    ltr: this.calculateLTR(m),
-                    ssf: this.calculateSSF(m),
-                    drs: this.calculateDRS(m),
-                    rsc: this.calculateRSC(m),
-                    loadTransfer: this.calculateLoadTransfer(m),
-                    rollAngle: m.roll,
-                    pitchAngle: m.pitch,
-                    yawAngle: m.yaw,
-                    speed: 0,
-                    lateralAcceleration: m.ay,
-                    verticalAcceleration: m.az,
-                    longitudinalAcceleration: m.ax
-                }
-            }))
+            measurements: params.measurements.map((m) => {
+                const proc = new StabilityProcessor();
+                const r = proc.processMeasurements([m]);
+                return { timestamp: m.timestamp, metrics: r.metrics };
+            })
         };
     }
 }
