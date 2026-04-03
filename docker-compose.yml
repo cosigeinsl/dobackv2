@@ -26,7 +26,7 @@ services:
     restart: unless-stopped
 
   valhalla:
-    image: ghcr.io/nilsnolde/docker-valhalla/valhalla:latest
+    image: ghcr.io/nilsnolde/docker-valhalla/valhalla:3.5.1
     container_name: dobacksoft-valhalla
     ports:
       - "127.0.0.1:8002:8002"
@@ -69,7 +69,7 @@ services:
     restart: unless-stopped
 
   backend:
-    image: ${BACKEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-backend:latest}
+    image: ${BACKEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-backend:3.0.0}
     container_name: dobacksoft-backend
     environment:
       NODE_ENV: production
@@ -113,7 +113,7 @@ services:
       - ${DATOS_DOBACK_HOST_PATH:-/home/doback/datosDoback}:${DATOS_DOBACK_CONTAINER_PATH:-/home/doback/datosDoback}:rw
 
   frontend:
-    image: ${FRONTEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-frontend:latest}
+    image: ${FRONTEND_IMAGE:-ghcr.io/hermoso92/dobacksoft-frontend:3.0.0}
     container_name: dobacksoft-frontend
     ports:
       - "5174:80"

@@ -42,7 +42,7 @@ services:
     restart: unless-stopped
 
   valhalla:
-    image: ghcr.io/nilsnolde/docker-valhalla/valhalla:latest
+    image: ghcr.io/nilsnolde/docker-valhalla/valhalla:3.5.1
     container_name: dobacksoft-valhalla-dev
     profiles:
       - valhalla
