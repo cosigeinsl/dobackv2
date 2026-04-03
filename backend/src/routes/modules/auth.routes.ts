@@ -507,8 +507,9 @@ router.post('/create-test-organization', async (req, res) => {
     try {
         logger.info('Creando organización de prueba...');
 
+        const { raw: testRawKey, hash: testKeyHash, prefix: testKeyPrefix } = generateApiKey();
         const organization = await prisma.organization.create({
-            data: { name: 'Empresa de Pruebas S.L.', apiKey: 'api_key_pruebas_2024_' + Date.now(), updatedAt: new Date() }
+            data: { name: 'Empresa de Pruebas S.L.', apiKey: testRawKey, apiKeyHash: testKeyHash, apiKeyPrefix: testKeyPrefix, updatedAt: new Date() }
         });
 
         const devPass = process.env.DEV_TEST_USER_PASSWORD ?? 'test1234';

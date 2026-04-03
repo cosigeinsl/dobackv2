@@ -210,7 +210,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
           userRole: user?.role,
           isAuthenticated,
           isInitialized,
-          hadOAuthToken: !!oauthToken,
           hasToken: !!token,
           localStorageUser: JSON.parse(localStorage.getItem('auth_user') || 'null')
         });
