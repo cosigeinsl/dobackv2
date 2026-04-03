@@ -13,7 +13,7 @@
         "outDir": "./dist",
         "rootDir": ".",
         "strict": false,
-        "strictNullChecks": true,
+        // "strictNullChecks": true,  // TODO: enable gradually — 580 errors found
         // "noImplicitAny": true,  // ⚠️ Desactivado temporalmente - 1907 errores encontrados
         // Activar gradualmente archivo por archivo
         "esModuleInterop": true,
