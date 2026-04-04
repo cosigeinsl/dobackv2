@@ -448,6 +448,393 @@
      TAB 1: PORTFOLIO
      ═══════════════════════════════════════════════════════ -->
 <div id="panel-portfolio" class="uni-panel active">
+
+<!-- ─── Additional portfolio CSS ─── -->
+<style>
+  /* Gradient accent borders on card hover */
+  #panel-portfolio .impact-card{position:relative;overflow:hidden}
+  #panel-portfolio .impact-card::before{
+    content:'';position:absolute;top:0;left:0;width:100%;height:3px;
+    background:linear-gradient(90deg,transparent,var(--accent),transparent);
+    opacity:0;transition:opacity 0.3s
+  }
+  #panel-portfolio .impact-card:hover::before{opacity:1}
+
+  /* Section color theming */
+  #story .section-num{color:rgba(77,159,255,0.06)}
+  #method .section-num{color:rgba(56,193,114,0.06)}
+  #project .section-num{color:rgba(149,97,226,0.06)}
+  #transformation .section-num{color:rgba(246,153,63,0.06)}
+  #issues .section-num{color:rgba(227,52,47,0.06)}
+  #features .section-num{color:rgba(77,200,181,0.06)}
+  #hours .section-num{color:rgba(242,208,36,0.06)}
+  #timeline .section-num{color:rgba(246,109,155,0.06)}
+  #data .section-num{color:rgba(188,140,255,0.06)}
+
+  /* Hero improvements */
+  #panel-portfolio .hero h1{
+    font-size:5.5rem;font-weight:900;line-height:1;letter-spacing:-3px;
+    background:linear-gradient(135deg,#ffffff 0%,#4d9fff 35%,#9561e2 70%,#f66d9b 100%);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent;
+    animation:countUp 1s ease 0.4s both
+  }
+  @media(max-width:768px){#panel-portfolio .hero h1{font-size:3rem;letter-spacing:-1px}}
+
+  /* Cinematic hero overlay */
+  #panel-portfolio .hero::after{
+    content:'';position:absolute;inset:0;
+    background:radial-gradient(ellipse at 20% 60%,rgba(77,159,255,0.06) 0%,transparent 55%),
+               radial-gradient(ellipse at 80% 20%,rgba(149,97,226,0.05) 0%,transparent 45%),
+               radial-gradient(ellipse at 60% 90%,rgba(246,109,155,0.04) 0%,transparent 40%);
+    pointer-events:none;z-index:0
+  }
+
+  /* Hero inner above overlay */
+  #panel-portfolio .hero-inner{z-index:2;position:relative}
+
+  /* Premium badge */
+  #panel-portfolio .hero-badge{
+    display:inline-flex;align-items:center;gap:0.5rem;
+    padding:0.5rem 1.4rem;
+    border:1px solid rgba(77,159,255,0.35);border-radius:30px;
+    color:var(--accent);font-size:0.8rem;font-weight:600;
+    letter-spacing:0.5px;text-transform:uppercase;
+    background:rgba(77,159,255,0.07);
+    backdrop-filter:blur(8px);
+    animation:countUp 1s ease 0.2s both
+  }
+  #panel-portfolio .hero-badge .dot{
+    width:7px;height:7px;border-radius:50%;background:var(--green);
+    box-shadow:0 0 8px rgba(56,193,114,0.8);
+    animation:pulse 2s ease-in-out infinite
+  }
+
+  /* Hero stats grid */
+  #panel-portfolio .hero-stats{
+    display:grid;
+    grid-template-columns:repeat(6,1fr);
+    gap:0;
+    margin-top:3rem;
+    border:1px solid rgba(255,255,255,0.07);
+    border-radius:16px;
+    overflow:hidden;
+    background:rgba(255,255,255,0.02);
+    backdrop-filter:blur(10px);
+    max-width:900px
+  }
+  @media(max-width:900px){#panel-portfolio .hero-stats{grid-template-columns:repeat(3,1fr)}}
+  @media(max-width:500px){#panel-portfolio .hero-stats{grid-template-columns:repeat(2,1fr)}}
+  #panel-portfolio .hero-stat{
+    padding:1.5rem 1rem;text-align:center;
+    border-right:1px solid rgba(255,255,255,0.06);
+    transition:background 0.3s
+  }
+  #panel-portfolio .hero-stat:last-child{border-right:none}
+  #panel-portfolio .hero-stat:hover{background:rgba(255,255,255,0.04)}
+  #panel-portfolio .hero-stat .val{font-size:2.2rem;font-weight:800;line-height:1;margin-bottom:0.3rem}
+  #panel-portfolio .hero-stat .lbl{font-size:0.72rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px;line-height:1.3}
+
+  /* Tagline */
+  #panel-portfolio .hero .tagline{
+    font-size:1.4rem;color:rgba(228,232,240,0.9);max-width:800px;
+    margin:1.5rem 0 0.8rem;font-weight:300;letter-spacing:0.3px;
+    animation:countUp 1s ease 0.6s both;line-height:1.5
+  }
+  #panel-portfolio .hero .subtitle{
+    font-size:0.95rem;color:var(--dim);max-width:680px;
+    margin-bottom:0;line-height:1.8;
+    animation:countUp 1s ease 0.8s both
+  }
+
+  /* Story section premium */
+  #panel-portfolio .origin-text{
+    font-size:1.05rem;line-height:2;color:rgba(228,232,240,0.75)
+  }
+  #panel-portfolio .origin-text p{margin-bottom:1.4rem}
+  #panel-portfolio .origin-text strong{color:var(--text)}
+  #panel-portfolio .blockquote{
+    border-left:3px solid var(--accent);
+    padding:1.2rem 1.8rem;margin:2rem 0;
+    background:rgba(77,159,255,0.04);
+    border-radius:0 12px 12px 0;
+    font-style:italic;font-size:1.05rem;
+    color:rgba(228,232,240,0.9);
+    position:relative
+  }
+  #panel-portfolio .blockquote::before{
+    content:'\201C';position:absolute;
+    top:-0.5rem;left:1rem;font-size:4rem;
+    color:rgba(77,159,255,0.15);font-style:normal;line-height:1
+  }
+
+  /* Story mini cards */
+  #panel-portfolio .mini-cards{display:grid;grid-template-columns:1fr 1fr;gap:1rem}
+  #panel-portfolio .mini-card{
+    background:rgba(24,29,39,0.7);
+    border:1px solid rgba(37,45,58,0.8);
+    border-radius:14px;padding:1.5rem;
+    transition:transform 0.3s,border-color 0.3s,box-shadow 0.3s;
+    text-align:center
+  }
+  #panel-portfolio .mini-card:hover{
+    transform:translateY(-4px);
+    border-color:rgba(77,159,255,0.25);
+    box-shadow:0 12px 32px rgba(0,0,0,0.35)
+  }
+  #panel-portfolio .mini-card .mc-icon{font-size:2rem;margin-bottom:0.6rem;display:block}
+  #panel-portfolio .mini-card h4{font-size:0.9rem;font-weight:700;margin-bottom:0.3rem}
+  #panel-portfolio .mini-card p{font-size:0.8rem;color:var(--dim);line-height:1.6}
+
+  /* Philosophy block */
+  #panel-portfolio .philo-pill{
+    display:inline-flex;align-items:flex-start;gap:0.8rem;
+    background:rgba(18,22,30,0.8);border:1px solid var(--border);
+    border-radius:12px;padding:1.2rem 1.4rem;margin-bottom:1rem;
+    transition:border-color 0.3s
+  }
+  #panel-portfolio .philo-pill:hover{border-color:rgba(77,159,255,0.2)}
+  #panel-portfolio .philo-pill .pp-icon{font-size:1.4rem;flex-shrink:0;margin-top:0.1rem}
+  #panel-portfolio .philo-pill .pp-body strong{display:block;margin-bottom:0.3rem;font-size:0.9rem}
+  #panel-portfolio .philo-pill .pp-body p{font-size:0.83rem;color:var(--dim);line-height:1.7;margin:0}
+
+  /* Stack pills */
+  #panel-portfolio .stack-pill{
+    display:inline-flex;align-items:center;
+    padding:0.3rem 1rem;margin:0.25rem;
+    border-radius:8px;font-size:0.82rem;font-weight:600;
+    transition:transform 0.2s,box-shadow 0.2s
+  }
+  #panel-portfolio .stack-pill:hover{transform:translateY(-2px);box-shadow:0 4px 12px rgba(0,0,0,0.3)}
+
+  /* Investment cards */
+  #panel-portfolio .invest-card{
+    background:rgba(18,22,30,0.8);border:1px solid var(--border);
+    border-radius:12px;padding:1.2rem;text-align:center;
+    transition:transform 0.3s,border-color 0.3s
+  }
+  #panel-portfolio .invest-card:hover{transform:translateY(-3px);border-color:rgba(77,159,255,0.2)}
+  #panel-portfolio .invest-card .iv-amount{font-size:1.6rem;font-weight:800;line-height:1;margin-bottom:0.3rem}
+  #panel-portfolio .invest-card .iv-label{font-size:0.73rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.4px}
+
+  /* Method steps — enhanced */
+  #panel-portfolio .method-flow{
+    display:flex;align-items:stretch;gap:0;flex-wrap:nowrap;
+    justify-content:center;margin:2.5rem 0;position:relative
+  }
+  #panel-portfolio .method-step{
+    background:rgba(18,22,30,0.8);
+    border:1px solid rgba(37,45,58,0.9);
+    border-radius:0;padding:2rem 1.2rem;
+    text-align:center;flex:1;min-width:0;
+    transition:background 0.3s,box-shadow 0.3s;
+    position:relative
+  }
+  #panel-portfolio .method-step:first-child{border-radius:14px 0 0 14px}
+  #panel-portfolio .method-step:last-child{border-radius:0 14px 14px 0}
+  #panel-portfolio .method-step:hover{
+    background:rgba(77,159,255,0.05);
+    box-shadow:0 0 30px rgba(77,159,255,0.08)
+  }
+  #panel-portfolio .method-step.glow{
+    background:rgba(77,159,255,0.07);
+    border-color:rgba(77,159,255,0.2)
+  }
+  #panel-portfolio .method-step .step-num{
+    font-size:0.65rem;color:var(--accent);font-weight:800;
+    letter-spacing:1px;text-transform:uppercase;margin-bottom:0.6rem;opacity:0.7
+  }
+  #panel-portfolio .method-step .step-icon{font-size:2.4rem;margin-bottom:0.7rem}
+  #panel-portfolio .method-step .step-title{font-size:0.92rem;font-weight:700;margin-bottom:0.4rem}
+  #panel-portfolio .method-step .step-desc{font-size:0.76rem;color:var(--dim);line-height:1.5}
+  #panel-portfolio .method-arrow{
+    display:flex;align-items:center;font-size:1rem;
+    color:rgba(77,159,255,0.4);padding:0 0.15rem;flex-shrink:0
+  }
+  @media(max-width:900px){
+    #panel-portfolio .method-flow{flex-wrap:wrap;gap:0.5rem}
+    #panel-portfolio .method-step{min-width:140px;border-radius:12px!important}
+    #panel-portfolio .method-arrow{display:none}
+  }
+
+  /* Bombero badge */
+  #panel-portfolio .bombero-badge{
+    display:inline-flex;align-items:center;gap:0.7rem;
+    padding:0.7rem 1.5rem;border-radius:12px;
+    background:rgba(246,153,63,0.08);
+    border:1px solid rgba(246,153,63,0.2);
+    font-size:0.9rem;font-weight:600;color:var(--orange);
+    margin-top:1.5rem
+  }
+
+  /* Transformation — enhanced */
+  #panel-portfolio .transform-grid{
+    display:grid;grid-template-columns:1fr 90px 1fr;
+    gap:2rem;align-items:start;margin-top:2rem
+  }
+  @media(max-width:900px){#panel-portfolio .transform-grid{grid-template-columns:1fr;gap:1rem}}
+  #panel-portfolio .transform-box{
+    background:rgba(18,22,30,0.8);
+    border:1px solid var(--border);
+    border-radius:18px;padding:2.2rem;
+    transition:box-shadow 0.3s
+  }
+  #panel-portfolio .transform-box:hover{box-shadow:0 10px 40px rgba(0,0,0,0.4)}
+  #panel-portfolio .transform-box .tb-label{
+    font-size:0.72rem;text-transform:uppercase;letter-spacing:1.5px;
+    font-weight:700;margin-bottom:1.2rem
+  }
+  #panel-portfolio .transform-box .score{
+    font-size:5.5rem;font-weight:900;line-height:1;letter-spacing:-3px
+  }
+  #panel-portfolio .transform-box .score sup{font-size:1.5rem;font-weight:400;letter-spacing:0;vertical-align:super}
+  #panel-portfolio .transform-box .score-desc{
+    font-size:0.8rem;color:var(--dim);margin-top:0.4rem;margin-bottom:1.5rem
+  }
+  #panel-portfolio .transform-box ul{list-style:none;font-size:0.85rem;line-height:2.4}
+  #panel-portfolio .transform-box li{
+    padding-left:1.3rem;position:relative;color:rgba(228,232,240,0.7)
+  }
+  #panel-portfolio .transform-box li::before{
+    content:'';position:absolute;left:0;top:0.8rem;
+    width:6px;height:6px;border-radius:50%
+  }
+  #panel-portfolio .before-list li::before{background:var(--red)}
+  #panel-portfolio .after-list li::before{background:var(--green)}
+  #panel-portfolio .transform-arrow{
+    display:flex;flex-direction:column;align-items:center;
+    justify-content:center;padding-top:3rem;gap:0.8rem
+  }
+  #panel-portfolio .transform-arrow .arr-main{font-size:2.5rem;color:var(--accent)}
+  #panel-portfolio .transform-arrow .arr-meta{
+    font-size:0.75rem;color:var(--dim);text-align:center;line-height:1.8
+  }
+  #panel-portfolio .transform-arrow .arr-days{
+    font-size:1.1rem;font-weight:800;color:var(--accent)
+  }
+
+  /* Impact cards color dots */
+  #panel-portfolio .ic-icon{font-size:1.8rem;margin-bottom:0.5rem}
+
+  /* Hours — ring enhanced */
+  #panel-portfolio .hours-ring{width:160px;height:160px;position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+  #panel-portfolio .hours-ring svg{position:absolute;top:0;left:0;width:100%;height:100%;transform:rotate(-90deg)}
+  #panel-portfolio .hours-ring circle{fill:none;stroke-width:8}
+  #panel-portfolio .hours-ring .track{stroke:rgba(37,45,58,0.8)}
+  #panel-portfolio .hours-ring .fill{stroke:var(--gold);stroke-dasharray:452;stroke-dashoffset:452;transition:stroke-dashoffset 2s cubic-bezier(0.34,1.56,0.64,1);stroke-linecap:round}
+  #panel-portfolio .hours-ring.visible .fill{stroke-dashoffset:45}
+  #panel-portfolio .hours-ring .ring-center{text-align:center;z-index:1}
+  #panel-portfolio .hours-ring .ring-center .rn{font-size:1.9rem;font-weight:800;color:var(--gold);line-height:1}
+  #panel-portfolio .hours-ring .ring-center .rl{font-size:0.65rem;color:var(--dim);text-transform:uppercase;letter-spacing:0.5px}
+
+  /* Signal table */
+  #panel-portfolio .signal-table{width:100%;border-collapse:collapse;font-size:0.85rem;margin-top:1.2rem}
+  #panel-portfolio .signal-table th,#panel-portfolio .signal-table td{padding:0.7rem 1rem;text-align:left;border-bottom:1px solid rgba(37,45,58,0.6)}
+  #panel-portfolio .signal-table th{color:var(--dim);font-size:0.72rem;text-transform:uppercase;letter-spacing:0.5px;font-weight:600}
+  #panel-portfolio .signal-table tr:hover{background:rgba(77,159,255,0.03)}
+  #panel-portfolio .signal-table tfoot tr{border-top:2px solid var(--accent)}
+  #panel-portfolio .signal-table .num{text-align:right;font-variant-numeric:tabular-nums}
+
+  /* Timeline — premium */
+  #panel-portfolio .timeline{position:relative;padding-left:3rem;max-width:860px;margin:0 auto}
+  #panel-portfolio .timeline::before{
+    content:'';position:absolute;left:10px;top:10px;bottom:10px;width:2px;
+    background:linear-gradient(to bottom,var(--accent),var(--purple),var(--pink),rgba(246,109,155,0.1))
+  }
+  #panel-portfolio .tl-item{position:relative;padding:0 0 2.5rem 2rem}
+  #panel-portfolio .tl-item:last-child{padding-bottom:0}
+  #panel-portfolio .tl-dot{
+    position:absolute;left:-3rem;top:4px;
+    width:22px;height:22px;border-radius:50%;
+    border:3px solid rgba(37,45,58,0.8);
+    background:var(--bg);transition:all 0.3s;z-index:1;
+    display:flex;align-items:center;justify-content:center
+  }
+  #panel-portfolio .tl-item.major .tl-dot{
+    background:var(--accent);border-color:var(--accent);
+    box-shadow:0 0 0 4px rgba(77,159,255,0.15),0 0 20px rgba(77,159,255,0.3)
+  }
+  #panel-portfolio .tl-item.major .tl-dot::after{
+    content:'';width:6px;height:6px;border-radius:50%;background:#fff;opacity:0.8
+  }
+  #panel-portfolio .tl-card{
+    background:rgba(18,22,30,0.7);border:1px solid rgba(37,45,58,0.6);
+    border-radius:12px;padding:1.2rem 1.5rem;
+    transition:border-color 0.3s,transform 0.3s
+  }
+  #panel-portfolio .tl-item.major .tl-card{border-color:rgba(77,159,255,0.15)}
+  #panel-portfolio .tl-card:hover{transform:translateX(4px);border-color:rgba(77,159,255,0.25)}
+  #panel-portfolio .tl-date{font-size:0.72rem;color:var(--accent);font-weight:800;letter-spacing:1px;text-transform:uppercase;margin-bottom:0.4rem}
+  #panel-portfolio .tl-title{font-size:1rem;font-weight:700;margin-bottom:0.3rem}
+  #panel-portfolio .tl-detail{font-size:0.82rem;color:var(--dim);line-height:1.7}
+  #panel-portfolio .tl-chips{display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.6rem}
+  #panel-portfolio .tl-chip{
+    background:rgba(37,45,58,0.8);border-radius:6px;
+    padding:0.15rem 0.6rem;font-size:0.72rem;color:var(--dim)
+  }
+
+  /* Data section headers */
+  #panel-portfolio .data-section-header{
+    font-size:0.75rem;text-transform:uppercase;letter-spacing:1px;
+    font-weight:700;color:var(--dim);margin-bottom:1rem;
+    display:flex;align-items:center;gap:0.5rem
+  }
+  #panel-portfolio .data-section-header::after{
+    content:'';flex:1;height:1px;background:rgba(37,45,58,0.6)
+  }
+
+  /* Closing section */
+  #panel-portfolio #closing{
+    background:linear-gradient(180deg,var(--bg) 0%,rgba(10,14,20,0.95) 100%);
+    position:relative;overflow:hidden
+  }
+  #panel-portfolio #closing::before{
+    content:'';position:absolute;top:50%;left:50%;
+    width:600px;height:600px;
+    background:radial-gradient(circle,rgba(77,159,255,0.04) 0%,transparent 70%);
+    transform:translate(-50%,-50%);pointer-events:none
+  }
+  #panel-portfolio .closing-inner{
+    max-width:760px;margin:0 auto;text-align:center;position:relative;z-index:1
+  }
+  #panel-portfolio .closing-headline{
+    font-size:3rem;font-weight:900;line-height:1.1;letter-spacing:-1.5px;
+    margin-bottom:2rem;
+    background:linear-gradient(135deg,#fff 40%,var(--accent) 100%);
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent
+  }
+  @media(max-width:768px){#panel-portfolio .closing-headline{font-size:2rem}}
+  #panel-portfolio .closing-body{
+    font-size:1.05rem;color:var(--dim);line-height:2;margin-bottom:1.5rem
+  }
+  #panel-portfolio .closing-body strong{color:var(--text)}
+  #panel-portfolio .closing-sig{
+    margin-top:3.5rem;padding-top:2rem;
+    border-top:1px solid rgba(37,45,58,0.5)
+  }
+  #panel-portfolio .sig-name{
+    font-size:2.2rem;font-weight:800;letter-spacing:-1px;
+    background:linear-gradient(90deg,var(--accent),var(--purple));
+    -webkit-background-clip:text;-webkit-text-fill-color:transparent
+  }
+  #panel-portfolio .sig-role{color:var(--dim);margin-top:0.4rem;font-size:0.95rem;font-weight:300}
+  #panel-portfolio .sig-date{color:rgba(122,133,153,0.6);font-size:0.85rem;margin-top:0.2rem}
+
+  /* Footer */
+  #panel-portfolio .pf-footer{
+    padding:2.5rem 2rem;text-align:center;
+    color:var(--dim);font-size:0.8rem;
+    border-top:1px solid rgba(37,45,58,0.5);
+    background:rgba(10,14,20,0.98)
+  }
+  #panel-portfolio .pf-footer strong{color:rgba(228,232,240,0.7)}
+  #panel-portfolio .pf-footer .footer-stats{
+    display:flex;justify-content:center;gap:2rem;flex-wrap:wrap;
+    margin-top:0.8rem
+  }
+  #panel-portfolio .pf-footer .fs{font-size:0.78rem;color:rgba(122,133,153,0.7)}
+  #panel-portfolio .pf-footer .fs strong{color:var(--accent)}
+</style>
+
 <!-- Scroll progress bar -->
 <div class="scroll-progress" id="scrollProgress"></div>
 
@@ -456,33 +843,59 @@
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <div class="hero" id="hero">
   <div class="particles" id="particles"></div>
-  <div class="hero-inner">
-    <div class="hero-badge" style="animation: pulse 2s ease-in-out infinite">🎯 Engineering Portfolio · 1 Year + 1 Month at Company</div>
-    <h1 style="font-size:4rem;background:linear-gradient(135deg,#fff 0%,#4d9fff 30%,#9561e2 70%,#f66d9b 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent">DobackSoft V3</h1>
-    <div class="tagline" style="font-size:1.5rem;color:#fff;max-width:900px;margin:1rem auto">
-      🚛 <strong>Vehicle Telemetry & Stability Analysis Platform</strong>
+  <div class="hero-inner" style="max-width:1100px;margin:0 auto;padding:0 2rem">
+
+    <div class="hero-badge">
+      <span class="dot"></span>
+      Portfolio de Ingenieria &nbsp;·&nbsp; 1 Ano y 1 Mes
     </div>
-    <div class="subtitle" style="font-size:1.1rem;color:rgba(255,255,255,0.8);max-width:800px;margin-bottom:2rem;line-height:1.8">
-      <span style="display:inline-block;padding:0.5rem 1rem;background:rgba(77,159,255,0.15);border-radius:8px;border:1px solid rgba(77,159,255,0.3)">
-        <strong>What is DobackSoft?</strong> Real-time monitoring for vehicle fleets. Detects harsh braking, vehicle tilt, sensor failures — alerts fleet managers instantly.
-      </span>
-      <br><br>
-      Think 500 trucks on the road. DobackSoft watches them all — analyzing GPS, CAN bus, stability sensors. In 17 days, one person leading AI transformed this entire system.
+
+    <h1>DobackSoft<br>V3</h1>
+
+    <div class="tagline">
+      Plataforma de Telemetria Vehicular &amp; Analisis de Estabilidad<br>
+      <span style="font-size:0.85em;color:var(--dim)">Multi-tenant · Tiempo real · Sensores CAN/GPS · IA Dirigida</span>
     </div>
+
+    <div class="subtitle" style="margin-top:0.8rem">
+      500 vehiculos en ruta. Un sistema que los observa a todos — GPS, bus CAN, sensores de estabilidad —
+      alertando en tiempo real. Transformado de 3.2/10 a produccion en 17 dias, con una sola persona
+      dirigiendo multiples agentes de inteligencia artificial en paralelo.
+    </div>
+
     <div class="hero-stats">
-      <div class="hero-stat"><div class="val" style="color:var(--green)"><span class="counter" data-target="130">0</span>h</div><div class="lbl">Verified Hours</div></div>
-      <div class="hero-stat"><div class="val" style="color:var(--accent)"><span class="counter" data-target="236">0</span></div><div class="lbl">Commits (AI-Assisted)</div></div>
-      <div class="hero-stat"><div class="val" style="color:var(--cyan)"><span class="counter" data-target="180">0</span></div><div class="lbl">Claude Code</div></div>
-      <div class="hero-stat"><div class="val" style="color:var(--purple)"><span class="counter" data-target="56">0</span></div><div class="lbl">OpenCode</div></div>
-      <div class="hero-stat"><div class="val" style="color:var(--red)"><span class="counter" data-target="143">0</span></div><div class="lbl">Issues Fixed</div></div>
-      <div class="hero-stat"><div class="val" style="color:var(--orange)"><span class="counter" data-target="33">0</span></div><div class="lbl">New Features</div></div>
+      <div class="hero-stat" style="animation-delay:1s">
+        <div class="val" style="color:var(--green)"><span class="counter" data-target="130">0</span>h</div>
+        <div class="lbl">Horas<br>Verificadas</div>
+      </div>
+      <div class="hero-stat" style="animation-delay:1.1s">
+        <div class="val" style="color:var(--accent)"><span class="counter" data-target="236">0</span></div>
+        <div class="lbl">Commits<br>con IA</div>
+      </div>
+      <div class="hero-stat" style="animation-delay:1.2s">
+        <div class="val" style="color:var(--red)"><span class="counter" data-target="143">0</span></div>
+        <div class="lbl">Issues<br>Cerrados</div>
+      </div>
+      <div class="hero-stat" style="animation-delay:1.3s">
+        <div class="val" style="color:var(--orange)"><span class="counter" data-target="33">0</span></div>
+        <div class="lbl">Nuevas<br>Features</div>
+      </div>
+      <div class="hero-stat" style="animation-delay:1.4s">
+        <div class="val" style="color:var(--cyan)"><span class="counter" data-target="711">0</span></div>
+        <div class="lbl">Puntos de<br>Dato</div>
+      </div>
+      <div class="hero-stat" style="animation-delay:1.5s">
+        <div class="val" style="color:var(--purple)">8.5<span style="font-size:1.2rem">+</span></div>
+        <div class="lbl">Score<br>Final</div>
+      </div>
     </div>
+
   </div>
   <div class="scroll-hint"><span class="arrow">↓</span>Scroll para descubrir</div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- LA HISTORIA                                                        -->
+<!-- 01 · SOBRE MI                                                     -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="story">
   <div class="container">
@@ -490,81 +903,89 @@
     <div class="section-title reveal">Sobre Mi</div>
     <div class="section-sub reveal">Antonio Hermoso — La persona detras del sistema</div>
 
-    <!-- Bloque 1: Origen -->
+    <!-- Origen + mini cards -->
     <div class="story-grid">
-      <div class="story-text reveal-left">
-        <p>Siempre fui un enamorado de la informatica y la <strong>fotografia</strong>. Desde que tengo memoria, he estado creando cosas: juegos, aplicaciones, soluciones para problemas que la gente tenia. La fotografia me enseno a ver el detalle, la composicion, lo que otros pasan por alto. Esa misma mirada es la que aplico al codigo.</p>
+      <div class="origin-text reveal-left">
+        <p>Siempre fui un enamorado de la informatica y la <strong>fotografia</strong>. Desde que tengo memoria he estado creando cosas: juegos, aplicaciones, soluciones para problemas que la gente tenia. La fotografia me enseno a ver el detalle, la composicion, lo que otros pasan por alto. Esa misma mirada la aplico al codigo.</p>
 
-        <div class="quote">Mi trabajo no es programar. Mi trabajo es observar, dirigir, auditar y comprender lo que la inteligencia artificial puede hacer en nuestro flujo de trabajo. Con mis ojos.</div>
+        <div class="blockquote">
+          Mi trabajo no es programar. Mi trabajo es observar, dirigir, auditar y comprender lo que la inteligencia artificial puede hacer en nuestro flujo de trabajo. Con mis ojos.
+        </div>
 
-        <p>Durante anos trabaje en <strong>soporte tecnico en Andalucia</strong>, ayudando a personas que a veces ni sabian encender un ordenador. Cada usuario tenia una historia detras. El ordenador que no funciona puede significar perder un dia de trabajo, una reunion importante, la comunicacion con un familiar. Ahi aprendi que <strong>la tecnologia existe para servir a las personas</strong>, no al reves.</p>
+        <p>Durante anos trabaje en <strong>soporte tecnico en Andalucia</strong> — ayudando a personas que a veces ni sabian encender un ordenador. Cada usuario tenia una historia detras. Ahi aprendi que <strong>la tecnologia existe para servir a las personas</strong>, no al reves.</p>
 
-        <p>De ahi fui creciendo: programacion, bases de datos, sistemas, diseno. <strong>+10 anos en tecnologia.</strong> Miles de horas resolviendo problemas, viendo codigo, entendiendo sistemas. No fue un camino rapido — fue un camino deliberado.</p>
+        <p>De ahi fui creciendo: programacion, bases de datos, sistemas, diseno. <strong>+10 anos en tecnologia.</strong> Miles de horas resolviendo problemas reales. No fue un camino rapido — fue deliberado.</p>
       </div>
 
       <div class="reveal-right">
-        <div class="cards-col stagger">
-          <div class="story-card">
-            <div class="icon">📸</div>
-            <h4>Fotografia & Arte</h4>
-            <p>El ojo para el detalle viene de ahi. Composicion, luz, encuadre — la misma precision que aplico a la arquitectura de software.</p>
+        <div class="mini-cards stagger">
+          <div class="mini-card">
+            <span class="mc-icon">📸</span>
+            <h4>Fotografia</h4>
+            <p>El ojo para el detalle. Composicion, luz, encuadre — la misma precision aplicada a la arquitectura de software.</p>
           </div>
-          <div class="story-card">
-            <div class="icon">🤝</div>
+          <div class="mini-card">
+            <span class="mc-icon">🤝</span>
             <h4>Soporte Tecnico</h4>
-            <p>Anos ayudando a personas con tecnologia. Empatia, paciencia y la conviccion de que la tecnologia debe ser accesible para todos.</p>
+            <p>Anos con personas reales. Empatia y la conviccion de que la tecnologia debe ser accesible para todos.</p>
           </div>
-          <div class="story-card">
-            <div class="icon">💻</div>
+          <div class="mini-card">
+            <span class="mc-icon">💻</span>
             <h4>Full-Stack Senior</h4>
             <p>TypeScript, React, Node.js, PostgreSQL, Docker. +10 anos construyendo sistemas de principio a fin.</p>
           </div>
-          <div class="story-card">
-            <div class="icon">🤖</div>
+          <div class="mini-card">
+            <span class="mc-icon">🤖</span>
             <h4>AI Engineering Lead</h4>
-            <p>Hoy dirijo equipos de inteligencia artificial. Multiples agentes en paralelo, cada uno con su rol. Yo dirijo, reviso, decido.</p>
+            <p>Dirijo multiples agentes en paralelo. Claude, Gemini, OpenAI. Yo pienso — ellos ejecutan — yo reviso.</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Bloque 2: Filosofia -->
+    <!-- Filosofia -->
     <div class="reveal" style="margin-top:4rem">
-      <div class="highlight-box" style="padding:2rem">
-        <div style="font-size:1.3rem;font-weight:700;margin-bottom:1rem;text-align:center">Mi Filosofia</div>
-        <div class="philo-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;max-width:900px;margin:0 auto">
-          <div>
-            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9;margin-bottom:1rem">
-              <strong style="color:var(--accent)">La IA es una herramienta, no un reemplazo.</strong><br>
-              Cualquier IA puede tener todo el contexto del mundo. Pero no tendra una mente humana dedicada a tiempo completo dirigiendola con criterio. Eso es lo que yo aporto.
-            </p>
-            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9">
-              <strong style="color:var(--green)">Obsesion con la calidad.</strong><br>
-              No descanso hasta que esta bien. Cada linea revisada, cada decision documentada, cada vulnerabilidad cerrada con evidencia verificable.
-            </p>
+      <div style="font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:1.5rem">Mi Filosofia</div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem" class="stagger">
+        <div class="philo-pill">
+          <span class="pp-icon">🔧</span>
+          <div class="pp-body">
+            <strong style="color:var(--accent)">La IA es una herramienta, no un reemplazo</strong>
+            <p>Cualquier IA puede tener todo el contexto del mundo. Pero no tendra una mente humana dedicada a tiempo completo dirigiendola con criterio. Eso es lo que yo aporto.</p>
           </div>
-          <div>
-            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9;margin-bottom:1rem">
-              <strong style="color:var(--purple)">Fundamentos antes que frameworks.</strong><br>
-              Si no sabes que es el DOM, no uses React. Si no entendes SQL, no uses un ORM. Los atajos sin fundamentos generan deuda tecnica.
-            </p>
-            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9">
-              <strong style="color:var(--orange)">El detalle importa.</strong><br>
-              De la fotografia a la arquitectura de software: la diferencia entre algo que funciona y algo excepcional esta siempre en los detalles que otros ignoran.
-            </p>
+        </div>
+        <div class="philo-pill">
+          <span class="pp-icon">🎯</span>
+          <div class="pp-body">
+            <strong style="color:var(--green)">Obsesion con la calidad</strong>
+            <p>No descanso hasta que esta bien. Cada linea revisada, cada decision documentada, cada vulnerabilidad cerrada con evidencia verificable.</p>
+          </div>
+        </div>
+        <div class="philo-pill">
+          <span class="pp-icon">🏗️</span>
+          <div class="pp-body">
+            <strong style="color:var(--purple)">Fundamentos antes que frameworks</strong>
+            <p>Si no sabes que es el DOM, no uses React. Si no entendes SQL, no uses un ORM. Los atajos sin fundamentos generan deuda tecnica.</p>
+          </div>
+        </div>
+        <div class="philo-pill">
+          <span class="pp-icon">🔍</span>
+          <div class="pp-body">
+            <strong style="color:var(--orange)">El detalle importa</strong>
+            <p>De la fotografia a la arquitectura de software: la diferencia entre algo que funciona y algo excepcional esta siempre en los detalles que otros ignoran.</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Bloque 3: Ecosistema de proyectos -->
-    <div class="reveal" style="margin-top:3rem">
-      <div style="font-size:1.15rem;font-weight:700;margin-bottom:1.5rem;text-align:center">Ecosistema de Proyectos</div>
+    <!-- Ecosistema -->
+    <div class="reveal" style="margin-top:4rem">
+      <div style="font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:1.5rem">Ecosistema de Proyectos</div>
       <div class="impact-grid stagger">
         <div class="impact-card">
           <div class="ic-num" style="color:var(--accent)">DobackSoft</div>
           <h4>Plataforma SaaS de Telemetria Vehicular</h4>
-          <p>554K lineas de codigo. Multi-tenant, tiempo real, sensores CAN/GPS, alertas, reportes PDF, modulo de formacion. El proyecto principal.</p>
+          <p>554K lineas. Multi-tenant, tiempo real, sensores CAN/GPS, alertas, reportes PDF, modulo de formacion. El proyecto principal.</p>
           <span class="ic-tag b-blue">PRODUCCION</span>
         </div>
         <div class="impact-card">
@@ -600,179 +1021,213 @@
       </div>
     </div>
 
-    <!-- Bloque 4: Stack -->
-    <div class="reveal" style="margin-top:3rem">
-      <div class="highlight-box" style="text-align:center;padding:2rem">
-        <div style="font-size:1.15rem;font-weight:700;margin-bottom:1rem">Stack Tecnologico</div>
-        <p style="color:var(--dim);max-width:900px;margin:0 auto;font-size:0.95rem;line-height:2.4">
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">TypeScript</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">React 18</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Node.js + Express</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">PostgreSQL + PostGIS</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,200,181,0.12);color:var(--cyan);font-weight:600;font-size:0.85rem">Prisma ORM</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,109,155,0.12);color:var(--pink);font-weight:600;font-size:0.85rem">Redis + BullMQ</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(227,52,47,0.12);color:var(--red);font-weight:600;font-size:0.85rem">Docker</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">WebSocket</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(242,208,36,0.12);color:var(--gold);font-weight:600;font-size:0.85rem">Claude Code / AI Agents</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">Jest + Playwright</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Swift / SwiftUI / SpriteKit</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">Python</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,200,181,0.12);color:var(--cyan);font-weight:600;font-size:0.85rem">Valhalla / Map Matching</span>
-          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,109,155,0.12);color:var(--pink);font-weight:600;font-size:0.85rem">Chart.js / D3 / Leaflet</span>
-        </p>
+    <!-- Stack -->
+    <div class="reveal" style="margin-top:4rem">
+      <div style="font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:1.5rem">Stack Tecnologico</div>
+      <div style="line-height:0;padding:1.5rem;background:rgba(18,22,30,0.5);border:1px solid rgba(37,45,58,0.5);border-radius:14px">
+        <span class="stack-pill" style="background:rgba(77,159,255,0.12);color:var(--accent)">TypeScript</span>
+        <span class="stack-pill" style="background:rgba(56,193,114,0.12);color:var(--green)">React 18</span>
+        <span class="stack-pill" style="background:rgba(149,97,226,0.12);color:var(--purple)">Node.js + Express</span>
+        <span class="stack-pill" style="background:rgba(246,153,63,0.12);color:var(--orange)">PostgreSQL + PostGIS</span>
+        <span class="stack-pill" style="background:rgba(77,200,181,0.12);color:var(--cyan)">Prisma ORM</span>
+        <span class="stack-pill" style="background:rgba(246,109,155,0.12);color:var(--pink)">Redis + BullMQ</span>
+        <span class="stack-pill" style="background:rgba(227,52,47,0.12);color:var(--red)">Docker</span>
+        <span class="stack-pill" style="background:rgba(77,159,255,0.12);color:var(--accent)">WebSocket</span>
+        <span class="stack-pill" style="background:rgba(242,208,36,0.12);color:var(--gold)">Claude Code / AI Agents</span>
+        <span class="stack-pill" style="background:rgba(56,193,114,0.12);color:var(--green)">Jest + Playwright</span>
+        <span class="stack-pill" style="background:rgba(149,97,226,0.12);color:var(--purple)">Swift / SwiftUI / SpriteKit</span>
+        <span class="stack-pill" style="background:rgba(246,153,63,0.12);color:var(--orange)">Python</span>
+        <span class="stack-pill" style="background:rgba(77,200,181,0.12);color:var(--cyan)">Valhalla / Map Matching</span>
+        <span class="stack-pill" style="background:rgba(246,109,155,0.12);color:var(--pink)">Chart.js / D3 / Leaflet</span>
       </div>
     </div>
 
-    <!-- Bloque 5: La inversion -->
-    <div class="reveal" style="margin-top:3rem">
-      <div style="font-size:1.15rem;font-weight:700;margin-bottom:1.5rem;text-align:center">La Inversion</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.8rem;max-width:800px;margin:0 auto">
-        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
-          <div style="font-size:1.4rem;font-weight:800;color:var(--accent)">$100</div>
-          <div style="font-size:0.75rem;color:var(--dim)">Claude API + Code</div>
+    <!-- Inversion -->
+    <div class="reveal" style="margin-top:4rem">
+      <div style="font-size:1rem;font-weight:700;text-transform:uppercase;letter-spacing:1px;color:var(--dim);margin-bottom:1.5rem">Inversion Mensual en Herramientas</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.8rem;max-width:820px">
+        <div class="invest-card">
+          <div class="iv-amount" style="color:var(--accent)">$100</div>
+          <div class="iv-label">Claude API + Code</div>
         </div>
-        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
-          <div style="font-size:1.4rem;font-weight:800;color:var(--green)">$35</div>
-          <div style="font-size:0.75rem;color:var(--dim)">Gemini</div>
+        <div class="invest-card">
+          <div class="iv-amount" style="color:var(--green)">$35</div>
+          <div class="iv-label">Gemini</div>
         </div>
-        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
-          <div style="font-size:1.4rem;font-weight:800;color:var(--purple)">$20</div>
-          <div style="font-size:0.75rem;color:var(--dim)">OpenCode Zen</div>
+        <div class="invest-card">
+          <div class="iv-amount" style="color:var(--purple)">$20</div>
+          <div class="iv-label">OpenCode Zen</div>
         </div>
-        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
-          <div style="font-size:1.4rem;font-weight:800;color:var(--orange)">$100</div>
-          <div style="font-size:0.75rem;color:var(--dim)">Filmora</div>
+        <div class="invest-card">
+          <div class="iv-amount" style="color:var(--orange)">$100</div>
+          <div class="iv-label">Filmora</div>
         </div>
-        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
-          <div style="font-size:1.4rem;font-weight:800;color:var(--pink)">VPS</div>
-          <div style="font-size:0.75rem;color:var(--dim)">Ubuntu Produccion</div>
+        <div class="invest-card">
+          <div class="iv-amount" style="color:var(--pink)">VPS</div>
+          <div class="iv-label">Ubuntu Produccion</div>
         </div>
       </div>
-      <p style="text-align:center;color:var(--dim);font-size:0.85rem;margin-top:1rem">Inversion mensual en herramientas. La vision, la direccion y las 10,000+ horas de experiencia son mias.</p>
+      <p style="color:var(--dim);font-size:0.83rem;margin-top:1rem">La vision, la direccion y las 10,000+ horas de experiencia son mias.</p>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- MÉTODO                                                             -->
+<!-- 02 · METODO                                                        -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="method">
   <div class="container">
     <div class="section-num">02</div>
-    <div class="section-title reveal">Método de Trabajo</div>
-    <div class="section-sub reveal">Cómo una persona hace el trabajo de un equipo completo.</div>
+    <div class="section-title reveal">Metodo de Trabajo</div>
+    <div class="section-sub reveal">Como una persona hace el trabajo de un equipo completo — con disciplina, no magia.</div>
 
     <div class="method-flow stagger">
       <div class="method-step glow">
-        <div class="step-num">PASO 1</div>
+        <div class="step-num">Paso 01</div>
         <div class="step-icon">🧠</div>
         <div class="step-title">Yo Pienso</div>
-        <div class="step-desc">Problema, arquitectura, decisiones estratégicas</div>
+        <div class="step-desc">Problema, arquitectura, decisiones estrategicas. El humano siempre lidera.</div>
       </div>
-      <div class="method-arrow">→</div>
+      <div class="method-arrow">›</div>
       <div class="method-step">
-        <div class="step-num">PASO 2</div>
+        <div class="step-num">Paso 02</div>
         <div class="step-icon">💬</div>
         <div class="step-title">ChatGPT Traduce</div>
-        <div class="step-desc">Convierte mi visión en instrucciones técnicas</div>
+        <div class="step-desc">Convierte mi vision en instrucciones tecnicas precisas para el agente.</div>
       </div>
-      <div class="method-arrow">→</div>
+      <div class="method-arrow">›</div>
       <div class="method-step">
-        <div class="step-num">PASO 3</div>
+        <div class="step-num">Paso 03</div>
         <div class="step-icon">⚡</div>
         <div class="step-title">Claude Ejecuta</div>
-        <div class="step-desc">Código, tests, auditorías, documentación</div>
+        <div class="step-desc">Codigo, tests, auditorias, documentacion — en paralelo si es necesario.</div>
       </div>
-      <div class="method-arrow">→</div>
+      <div class="method-arrow">›</div>
       <div class="method-step">
-        <div class="step-num">PASO 4</div>
+        <div class="step-num">Paso 04</div>
         <div class="step-icon">👁️</div>
         <div class="step-title">Yo Reviso</div>
-        <div class="step-desc">Verifico en múltiples terminales simultáneas</div>
+        <div class="step-desc">Multiples terminales, cruce de evidencias. Nada pasa sin mi aprobacion.</div>
       </div>
-      <div class="method-arrow">→</div>
+      <div class="method-arrow">›</div>
       <div class="method-step">
-        <div class="step-num">PASO 5</div>
+        <div class="step-num">Paso 05</div>
         <div class="step-icon">✅</div>
         <div class="step-title">Commit</div>
-        <div class="step-desc">Solo si pasa revisión + auditoría</div>
+        <div class="step-desc">Solo si pasa revision + auditoria. Sin excepciones.</div>
       </div>
     </div>
 
-    <div class="reveal" style="margin-top:2rem">
-      <div class="highlight-box" style="text-align:center">
-        <div style="font-size:1.1rem;font-weight:700;margin-bottom:0.5rem">No es copiar y pegar de una IA</div>
-        <p style="color:var(--dim);max-width:600px;margin:0 auto">Es dirigir, revisar, corregir, auditar y tomar decisiones. Cuando se termina el límite de una IA, tengo otra lista para continuar. Es una <strong>obsesión productiva</strong> — la máquina no para, y yo tampoco.</p>
+    <div class="reveal" style="display:flex;align-items:center;gap:2rem;flex-wrap:wrap;margin-top:2rem">
+      <div class="highlight-box" style="flex:1;min-width:280px">
+        <div style="font-size:1rem;font-weight:700;margin-bottom:0.5rem">No es copiar y pegar de una IA</div>
+        <p style="color:var(--dim);font-size:0.88rem;line-height:1.8;margin:0">Es dirigir, revisar, corregir, auditar y tomar decisiones. Cuando se termina el limite de una IA, tengo otra lista para continuar. Es una <strong>obsesion productiva</strong> — la maquina no para, y yo tampoco.</p>
+      </div>
+      <div style="flex-shrink:0;text-align:center">
+        <div class="bombero-badge">
+          🚒 &nbsp;<span><strong>Modo Bombero</strong> — 1 dia ON, 2 dias OFF.<br>
+          <span style="font-size:0.78rem;font-weight:400;color:rgba(246,153,63,0.7)">Sostenible como los bomberos reales. Sesiones intensas que cierran hallazgos.</span></span>
+        </div>
       </div>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- EL PROYECTO                                                        -->
+<!-- 03 · QUE ES DOBACKSOFT                                            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="project">
   <div class="container">
     <div class="section-num">03</div>
-    <div class="section-title reveal">¿Qué es DobackSoft?</div>
-    <div class="section-sub reveal">Imagina que gestionas una flota de 500 vehículos. Necesitas saber en tiempo real si circulan de forma segura, si algún sensor falla, si un conductor frena demasiado brusco. Eso es DobackSoft.</div>
+    <div class="section-title reveal">Que es DobackSoft?</div>
+    <div class="section-sub reveal">Imagina que gestionas una flota de 500 vehiculos. Necesitas saber en tiempo real si circulan de forma segura, si algun sensor falla, si un conductor frena demasiado brusco. Eso es DobackSoft.</div>
 
     <div class="impact-grid stagger">
-      <div class="impact-card"><div class="ic-num" style="color:var(--accent)">93</div><h4>Tipos de Información</h4><p>Vehículos, conductores, viajes, sensores, alertas, zonas geográficas, indicadores de rendimiento, formación. Todo organizado en una base de datos con mapas integrados.</p></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--green)">122</div><h4>Servicios del Sistema</h4><p>122 "ventanillas" donde cada parte del sistema pide o envía información. Como las ventanillas de un banco, pero automáticas y protegidas con contraseña.</p></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--purple)">554K</div><h4>Líneas de Código</h4><p>Como un libro de 11,000 páginas. La pantalla que ven los usuarios + el motor que lo procesa todo por detrás. En un lenguaje que detecta errores antes de que ocurran.</p></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--orange)">117</div><h4>Pruebas Automáticas</h4><p>117 inspectores que revisan que el sistema funciona correctamente cada vez que se hace un cambio. Si algo se rompe, lo detectan al instante.</p></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--cyan)">7</div><h4>Entornos Empaquetados</h4><p>Todo el sistema — base de datos, caché, mapas, aplicación — empaquetado para funcionar igual en cualquier ordenador o servidor del mundo.</p></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--pink)">660</div><h4>Cambios Registrados</h4><p>Cada mejora queda registrada como en un libro de actas. Los últimos 236 (36% del total) se hicieron en solo 17 días.</p></div>
+      <div class="impact-card">
+        <div class="ic-icon">🗄️</div>
+        <div class="ic-num" style="color:var(--accent)">93</div>
+        <h4>Modelos de Datos</h4>
+        <p>Vehiculos, conductores, viajes, sensores, alertas, zonas geograficas, KPIs, formacion. Todo organizado en una base de datos con mapas integrados.</p>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">⚙️</div>
+        <div class="ic-num" style="color:var(--green)">122</div>
+        <h4>Servicios del Sistema</h4>
+        <p>122 servicios especializados donde cada parte del sistema pide o envia informacion. Automaticos y protegidos en cada capa.</p>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">📄</div>
+        <div class="ic-num" style="color:var(--purple)">554K</div>
+        <h4>Lineas de Codigo</h4>
+        <p>Como un libro de 11,000 paginas. La pantalla que ven los usuarios + el motor que procesa todo por detras. TypeScript end-to-end.</p>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🧪</div>
+        <div class="ic-num" style="color:var(--orange)">117</div>
+        <h4>Pruebas Automaticas</h4>
+        <p>117 inspectores que verifican que el sistema funciona correctamente en cada cambio. Si algo se rompe, lo detectan antes de llegar al usuario.</p>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">📦</div>
+        <div class="ic-num" style="color:var(--cyan)">7</div>
+        <h4>Entornos Docker</h4>
+        <p>Todo el sistema — base de datos, cache, mapas, aplicacion — empaquetado para funcionar igual en cualquier servidor del mundo.</p>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">📝</div>
+        <div class="ic-num" style="color:var(--pink)">660</div>
+        <h4>Cambios Registrados</h4>
+        <p>Cada mejora queda registrada como en un libro de actas. Los ultimos 236 (36% del total) se hicieron en solo 17 dias.</p>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- TRANSFORMACIÓN                                                     -->
+<!-- 04 · LA TRANSFORMACION                                            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="transformation">
   <div class="container">
     <div class="section-num">04</div>
-    <div class="section-title reveal">La Transformación</div>
-    <div class="section-sub reveal">17 días. De una auditoría de 3.2/10 a producción.</div>
+    <div class="section-title reveal">La Transformacion</div>
+    <div class="section-sub reveal">17 dias. 130 horas verificadas. De auditoria forense a produccion.</div>
 
     <div class="transform-grid">
-      <div class="transform-box reveal-left" style="border-color:rgba(227,52,47,0.3)">
-        <h4 style="color:var(--red)">Antes — 18 Marzo</h4>
-        <div class="score" style="color:var(--red)">3.2<span style="font-size:1.2rem">/10</span></div>
-        <div class="score-label">Score Auditoría Forense</div>
+      <div class="transform-box reveal-left" style="border-color:rgba(227,52,47,0.25)">
+        <div class="tb-label" style="color:var(--red)">Antes — 18 Marzo 2026</div>
+        <div class="score" style="color:var(--red)">3.2<sup>/10</sup></div>
+        <div class="score-desc">Score Auditoria Forense</div>
         <ul class="before-list">
-          <li>14 fallos de seguridad GRAVES</li>
-          <li>Un hacker podría robar datos de la base de datos</li>
-          <li>Contraseñas visibles en el código</li>
-          <li>Sin protección contra ataques masivos</li>
-          <li>1,151 partes del código sin verificar</li>
-          <li>13 funciones duplicadas (confusión)</li>
-          <li>Las pruebas automáticas estaban rotas</li>
-          <li>Sin sistema de auditoría de seguridad</li>
+          <li>14 fallos de seguridad CRITICOS</li>
+          <li>Datos de clientes expuestos a ataques SQL</li>
+          <li>Contrasenas visibles en el codigo fuente</li>
+          <li>Sin proteccion contra ataques masivos</li>
+          <li>1,151 partes del codigo sin verificar</li>
+          <li>13 servicios duplicados generando confusion</li>
+          <li>Las pruebas automaticas estaban rotas o eran falsas</li>
+          <li>Sin sistema de auditoria propio</li>
         </ul>
       </div>
 
       <div class="transform-arrow reveal-scale">
-        <div class="arr-label">17 días</div>
-        <div class="float" style="font-size:3rem">→</div>
-        <div class="arr-label">130 horas</div>
+        <div class="arr-days">17</div>
+        <div class="arr-main float">→</div>
+        <div class="arr-meta">dias<br>130 horas<br>236 commits</div>
       </div>
 
-      <div class="transform-box reveal-right" style="border-color:rgba(56,193,114,0.3)">
-        <h4 style="color:var(--green)">Después — 3 Abril</h4>
-        <div class="score" style="color:var(--green)">8.5+<span style="font-size:1.2rem">/10</span></div>
-        <div class="score-label">Score Post-Remediación</div>
+      <div class="transform-box reveal-right" style="border-color:rgba(56,193,114,0.25)">
+        <div class="tb-label" style="color:var(--green)">Despues — 3 Abril 2026</div>
+        <div class="score" style="color:var(--green)">8.5<sup>+/10</sup></div>
+        <div class="score-desc">Score Post-Remediacion</div>
         <ul class="after-list">
-          <li>40+ fallos de seguridad corregidos</li>
-          <li>Base de datos protegida contra ataques</li>
-          <li>Contraseñas cifradas y eliminadas del código</li>
-          <li>Protección contra ataques masivos activa</li>
-          <li>400+ verificaciones de código añadidas</li>
-          <li>Funciones limpias, sin duplicados</li>
-          <li>117 pruebas automáticas funcionando</li>
-          <li>Sistema de auditoría propio con cierre verificable</li>
+          <li>40+ fallos de seguridad corregidos con evidencia</li>
+          <li>Base de datos protegida contra inyecciones</li>
+          <li>Contrasenas cifradas y eliminadas del codigo</li>
+          <li>Rate limiting y proteccion CSRF activos</li>
+          <li>400+ verificaciones de tipo anadidas</li>
+          <li>Servicios limpios, sin duplicados</li>
+          <li>117 pruebas reales — zero fallos</li>
+          <li>Sistema de auditoria propio v9.0-CLOSABLE</li>
         </ul>
       </div>
     </div>
@@ -780,73 +1235,198 @@
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- PROBLEMAS RESUELTOS                                                -->
+<!-- 05 · PROBLEMAS RESUELTOS                                          -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="issues">
   <div class="container">
     <div class="section-num">05</div>
-    <div class="section-title reveal"><span class="counter" data-target="143">0</span> Issues Detected & Fixed</div>
-    <div class="section-sub reveal">Cada uno encontrado por auditoría forense y resuelto con evidencia verificable.</div>
+    <div class="section-title reveal"><span class="counter" data-target="143">0</span> Issues Detectados y Cerrados</div>
+    <div class="section-sub reveal">Cada uno encontrado por auditoria forense y resuelto con evidencia verificable — no basta con "arreglado", hay que demostrarlo.</div>
 
     <div class="impact-grid stagger">
-      <div class="impact-card"><div class="ic-num" style="color:var(--red)">57</div><h4>Fallos de Seguridad</h4><p>El sistema tenía puertas abiertas: contraseñas visibles, datos accesibles sin permiso, conexiones sin proteger. Todo cerrado y asegurado.</p><span class="ic-tag b-red">SEGURIDAD</span></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--orange)">14</div><h4>Fallos Graves de Auditoría</h4><p>14 problemas que podrían tumbar el sistema o exponer datos de clientes. 11 se resolvieron en una sola sesión de trabajo.</p><span class="ic-tag b-orange">AUDITORÍA</span></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--purple)">400+</div><h4>Verificaciones de Código</h4><p>Había 1,151 partes del código sin verificar — como coches sin pasar la ITV. Se verificaron 400+ en 6 fases. Cada una es un error potencial evitado.</p><span class="ic-tag b-purple">CALIDAD</span></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--cyan)">11</div><h4>Despliegue Roto</h4><p>El sistema no podía instalarse correctamente en servidores de producción. Se arreglaron 11 problemas del proceso de empaquetado y publicación.</p><span class="ic-tag b-blue">INFRAESTRUCTURA</span></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--pink)">6</div><h4>Problemas de Velocidad</h4><p>Páginas que tardaban 10 segundos en cargar. Consultas a la base de datos repetidas innecesariamente. Optimizados para responder en milisegundos.</p><span class="ic-tag b-gold">RENDIMIENTO</span></div>
-      <div class="impact-card"><div class="ic-num" style="color:var(--green)">13</div><h4>Funciones Duplicadas</h4><p>13 servicios del sistema estaban repetidos, causando confusión y errores. Limpiados. El panel de administración usaba datos falsos — ahora usa datos reales.</p><span class="ic-tag b-green">INTEGRIDAD</span></div>
+      <div class="impact-card">
+        <div class="ic-icon">🔐</div>
+        <div class="ic-num" style="color:var(--red)">57</div>
+        <h4>Fallos de Seguridad</h4>
+        <p>Contrasenas visibles, datos accesibles sin permiso, conexiones sin proteger. Todo cerrado, cifrado y asegurado con evidencia de cierre.</p>
+        <span class="ic-tag b-red">SEGURIDAD</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">⚠️</div>
+        <div class="ic-num" style="color:var(--orange)">14</div>
+        <h4>Fallos CRITICOS de Auditoria</h4>
+        <p>14 hallazgos que podrian tumbar el sistema o exponer datos de clientes. 11 se resolvieron en una sola sesion de trabajo intensa.</p>
+        <span class="ic-tag b-orange">AUDITORIA</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">✅</div>
+        <div class="ic-num" style="color:var(--purple)">400+</div>
+        <h4>Verificaciones de Codigo</h4>
+        <p>1,151 partes sin verificar — como coches sin ITV. Se verificaron 400+ en 6 fases sistematicas. Cada una es un error potencial evitado.</p>
+        <span class="ic-tag b-purple">CALIDAD</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🐳</div>
+        <div class="ic-num" style="color:var(--cyan)">11</div>
+        <h4>Despliegue Roto</h4>
+        <p>El sistema no podia instalarse correctamente en servidores de produccion. 11 problemas de empaquetado y publicacion corregidos.</p>
+        <span class="ic-tag b-blue">INFRAESTRUCTURA</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">⚡</div>
+        <div class="ic-num" style="color:var(--pink)">6</div>
+        <h4>Problemas de Rendimiento</h4>
+        <p>Paginas que tardaban 10 segundos. Consultas N+1 a la base de datos. Optimizados para responder en milisegundos.</p>
+        <span class="ic-tag b-gold">RENDIMIENTO</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🧹</div>
+        <div class="ic-num" style="color:var(--green)">13</div>
+        <h4>Servicios Duplicados</h4>
+        <p>13 servicios repetidos causando confusion y errores silenciosos. Limpiados. El panel de admin usaba datos falsos — ahora usa datos reales.</p>
+        <span class="ic-tag b-green">INTEGRIDAD</span>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- FEATURES                                                           -->
+<!-- 06 · FEATURES                                                     -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="features">
   <div class="container">
     <div class="section-num">06</div>
-    <div class="section-title reveal"><span class="counter" data-target="33">0</span> Features & Improvements</div>
-    <div class="section-sub reveal">Nuevas funcionalidades construidas durante el sprint.</div>
+    <div class="section-title reveal"><span class="counter" data-target="33">0</span> Features Construidas</div>
+    <div class="section-sub reveal">Nuevas funcionalidades desarrolladas durante el sprint — no parches, sino sistemas completos.</div>
 
     <div class="impact-grid stagger">
-      <div class="impact-card"><h4>🛰️ Centro de Control en Vivo</h4><p>Un mapa en tiempo real donde el gestor de flota ve todos sus vehículos moviéndose. Si un camión se desvía o se para, lo sabe al instante.</p><span class="ic-tag b-green">FUNCIONALIDAD ESTRELLA</span></div>
-      <div class="impact-card"><h4>🔧 Motor de Estabilidad v2</h4><p>El cerebro que analiza si un vehículo es estable. Reescrito desde cero para ser preciso y legalmente auditable — si un juez pregunta por qué se activó una alerta, hay evidencia.</p><span class="ic-tag b-purple">MOTOR PRINCIPAL</span></div>
-      <div class="impact-card"><h4>💰 CostGuard — Control de Gastos de IA</h4><p>El sistema usa inteligencia artificial para análisis avanzados. CostGuard vigila que no se gaste de más — como un contable automático para el consumo de IA.</p><span class="ic-tag b-orange">CONTROL FINANCIERO</span></div>
-      <div class="impact-card"><h4>👨‍🎓 Módulo de Formación</h4><p>Sistema completo para evaluar conductores: cursos, exámenes, puntuaciones. Los conductores entran con un PIN en una pantalla táctil. Todo el historial queda registrado.</p><span class="ic-tag b-blue">FORMACIÓN</span></div>
-      <div class="impact-card"><h4>🛡️ Administración Global + Registro</h4><p>Un superadministrador puede ver todas las organizaciones. Pero cada acción queda registrada — quién accedió, cuándo, a qué datos. Transparencia total.</p><span class="ic-tag b-red">SEGURIDAD</span></div>
-      <div class="impact-card"><h4>📡 Lectura de Datos del Vehículo</h4><p>Los vehículos generan archivos con datos de sensores (acelerómetro, GPS, bus CAN). El sistema ahora lee todos los formatos y los procesa automáticamente.</p><span class="ic-tag b-green">INGESTA DE DATOS</span></div>
-      <div class="impact-card"><h4>🔬 Sistema de Auditoría Propio</h4><p>Un sistema que revisa el propio software: detecta problemas, los clasifica por gravedad, y verifica que se resuelven. Como una inspección técnica interna permanente.</p><span class="ic-tag b-gold">CALIDAD INTERNA</span></div>
-      <div class="impact-card"><h4>🧪 117 Pruebas Automáticas</h4><p>Antes las pruebas estaban rotas o eran falsas. Ahora hay 117 pruebas reales que verifican que todo funciona. Zero fallos — si algo se rompe, se detecta antes de llegar al usuario.</p><span class="ic-tag b-purple">CALIDAD</span></div>
+      <div class="impact-card">
+        <div class="ic-icon">🛰️</div>
+        <h4>Centro de Control en Vivo</h4>
+        <p>Un mapa en tiempo real donde el gestor ve todos sus vehiculos moviendose. Si un camion se desvía o para, lo sabe al instante via WebSocket.</p>
+        <span class="ic-tag b-green">FUNCIONALIDAD ESTRELLA</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🔧</div>
+        <h4>Motor de Estabilidad v2</h4>
+        <p>El cerebro que analiza si un vehiculo es estable. Reescrito desde cero para ser preciso y legalmente auditable — evidencia para juzgados si se requiere.</p>
+        <span class="ic-tag b-purple">MOTOR PRINCIPAL</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">💰</div>
+        <h4>CostGuard — Control de Gasto IA</h4>
+        <p>El sistema usa IA para analisis avanzados. CostGuard vigila que no se gaste de mas — contable automatico para el consumo de inteligencia artificial.</p>
+        <span class="ic-tag b-orange">CONTROL FINANCIERO</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">👨‍🎓</div>
+        <h4>Modulo de Formacion</h4>
+        <p>Sistema completo para evaluar conductores: cursos, examenes, puntuaciones. PIN en pantalla tactil. Todo el historial queda registrado y trazable.</p>
+        <span class="ic-tag b-blue">FORMACION</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🛡️</div>
+        <h4>Administracion Global + Registro</h4>
+        <p>Un superadministrador puede ver todas las organizaciones. Cada accion queda registrada — quien accedio, cuando, a que datos. Transparencia total.</p>
+        <span class="ic-tag b-red">SEGURIDAD</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">📡</div>
+        <h4>Pipeline CAN + Ingesta Universal</h4>
+        <p>Los vehiculos generan archivos con datos de sensores (acelerometro, GPS, bus CAN). El sistema lee todos los formatos y los procesa automaticamente.</p>
+        <span class="ic-tag b-green">INGESTA</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🔬</div>
+        <h4>Sistema de Auditoria v9.0-CLOSABLE</h4>
+        <p>Auditoria forense con exit criteria: detecta, clasifica, verifica cierre. No es un linter — es una inspeccion tecnica interna con evidencia verificable.</p>
+        <span class="ic-tag b-gold">CALIDAD INTERNA</span>
+      </div>
+      <div class="impact-card">
+        <div class="ic-icon">🧪</div>
+        <h4>117 Pruebas Automaticas</h4>
+        <p>Antes estaban rotas o eran falsas. Ahora son 117 pruebas reales — zero fallos. Si algo se rompe, se detecta antes de llegar al usuario final.</p>
+        <span class="ic-tag b-purple">TESTING</span>
+      </div>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- HORAS VERIFICADAS                                                  -->
+<!-- 07 · HORAS VERIFICADAS                                            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="hours">
   <div class="container">
     <div class="section-num">07</div>
-    <div class="section-title reveal">Jornada Laboral — Horas Verificadas</div>
-    <div class="section-sub reveal">Cada hora verificada con 3 fuentes independientes cruzadas.</div>
+    <div class="section-title reveal">Horas Verificadas</div>
+    <div class="section-sub reveal">Cada hora verificada con 3 fuentes independientes cruzadas — no es una estimacion, es evidencia.</div>
 
     <div class="data-grid">
       <div class="reveal-left">
+        <!-- Hours ring -->
+        <div class="hours-visual" style="display:flex;align-items:center;gap:2rem;margin-bottom:1.5rem">
+          <div class="hours-ring" id="hoursRing">
+            <svg viewBox="0 0 160 160">
+              <circle class="track" cx="80" cy="80" r="72"/>
+              <circle class="fill" cx="80" cy="80" r="72"/>
+            </svg>
+            <div class="ring-center">
+              <div class="rn"><span class="counter" data-target="130">0</span></div>
+              <div class="rl">horas</div>
+            </div>
+          </div>
+          <div>
+            <div style="font-size:2rem;font-weight:800;color:var(--gold);line-height:1"><span class="counter" data-target="711">0</span></div>
+            <div style="font-size:0.8rem;color:var(--dim);margin-top:0.2rem;text-transform:uppercase;letter-spacing:0.5px">Puntos de dato cruzados</div>
+            <div style="margin-top:1rem;font-size:0.83rem;color:var(--dim);line-height:1.8">
+              236 commits en Git<br>
+              252 mensajes a Claude<br>
+              223 snapshots de sesion
+            </div>
+          </div>
+        </div>
+
         <div id="weeklyBars"></div>
-        <div class="highlight-box" style="margin-top:1rem;font-size:0.85rem">
-          <strong>3 señales cruzadas:</strong> Git commits (236) + Claude messages (252) + Session snapshots (223) = 711 puntos de dato verificando actividad real.
+
+        <div class="highlight-box" style="margin-top:1.2rem;font-size:0.85rem;line-height:1.8">
+          <strong>3 senales cruzadas:</strong> Git (timestamps de cada commit) + Claude messages (cada instruccion a la IA) + Session snapshots (actividad real de cada sesion) = 711 puntos de dato verificando actividad real.
         </div>
       </div>
+
       <div class="reveal-right">
         <div class="chart-container"><canvas id="pf-hoursChart"></canvas></div>
-        <table style="margin-top:1rem">
-          <thead><tr><th>Señal</th><th class="num">Puntos</th><th>Qué verifica</th></tr></thead>
+        <table class="signal-table" style="margin-top:1.2rem">
+          <thead>
+            <tr>
+              <th>Senal</th>
+              <th class="num">Puntos</th>
+              <th>Que verifica</th>
+            </tr>
+          </thead>
           <tbody>
-            <tr><td><span class="badge b-green">Git</span></td><td class="num">236</td><td>Timestamp de cada commit</td></tr>
-            <tr><td><span class="badge b-blue">Claude</span></td><td class="num">252</td><td>Cada mensaje al asistente IA</td></tr>
-            <tr><td><span class="badge b-purple">Snapshots</span></td><td class="num">223</td><td>Actividad de cada sesión de trabajo</td></tr>
+            <tr>
+              <td><span class="badge b-green">Git</span></td>
+              <td class="num">236</td>
+              <td>Timestamp de cada commit</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-blue">Claude</span></td>
+              <td class="num">252</td>
+              <td>Cada mensaje al asistente IA</td>
+            </tr>
+            <tr>
+              <td><span class="badge b-purple">Snapshots</span></td>
+              <td class="num">223</td>
+              <td>Actividad de cada sesion de trabajo</td>
+            </tr>
           </tbody>
-          <tfoot><tr style="border-top:2px solid var(--accent)"><th>TOTAL</th><th class="num">711</th><th>Señales de actividad verificada</th></tr></tfoot>
+          <tfoot>
+            <tr>
+              <th>TOTAL</th>
+              <th class="num">711</th>
+              <th>Senales de actividad verificada</th>
+            </tr>
+          </tfoot>
         </table>
       </div>
     </div>
@@ -854,79 +1434,213 @@
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- CRONOLOGÍA                                                         -->
+<!-- 08 · CRONOLOGIA                                                   -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="timeline">
   <div class="container">
     <div class="section-num">08</div>
-    <div class="section-title reveal">Cronología del Sprint</div>
-    <div class="section-sub reveal">17 días. De 3.2/10 a producción.</div>
+    <div class="section-title reveal">Cronologia del Sprint</div>
+    <div class="section-sub reveal">17 dias. De score 3.2/10 a produccion. Cada hito documentado.</div>
 
     <div class="timeline stagger">
-      <div class="tl-item major"><div class="tl-date">18 MARZO</div><div class="tl-title">Inicio — Ingestion Pipeline + Training</div><div class="tl-detail">Primeros commits. Regeneración de estabilidad, fixes de ingestion, training Docker.</div><div class="tl-stats"><span>3 commits</span><span>4.7K líneas</span></div></div>
-      <div class="tl-item"><div class="tl-date">22-23 MARZO</div><div class="tl-title">Rebranding → DobackSoft</div><div class="tl-detail">Renombre completo. Platform foundation merge.</div><div class="tl-stats"><span>5 commits</span><span>30K ins</span></div></div>
-      <div class="tl-item major"><div class="tl-date">25-26 MARZO</div><div class="tl-title" style="color:var(--red)">SPRINT INTENSIVO — Type Safety</div><div class="tl-detail">9,350 mensajes a la IA en 2 días. 400+ casts eliminados. Migración UI. El pico absoluto.</div><div class="tl-stats"><span>30 commits</span><span>175K líneas</span><span>1.5M tokens</span></div></div>
-      <div class="tl-item major"><div class="tl-date">27 MARZO</div><div class="tl-title" style="color:var(--orange)">33 Commits en Un Día</div><div class="tl-detail">TypeScript ruta por ruta. Training schema + security. El día con más commits del proyecto.</div><div class="tl-stats"><span>33 commits</span><span>98 sesiones IA</span></div></div>
-      <div class="tl-item major"><div class="tl-date">28 MARZO</div><div class="tl-title" style="color:var(--purple)">Live Command Center</div><div class="tl-detail">Feature más compleja: GPS en tiempo real + WebSocket. Training audit 35 findings.</div><div class="tl-stats"><span>20 commits</span><span>19K adds en PR</span></div></div>
-      <div class="tl-item"><div class="tl-date">29-30 MARZO</div><div class="tl-title">Testing + Security Judgment Day</div><div class="tl-detail">Zero test failures. GeofenceService tests. Security review round 2.</div><div class="tl-stats"><span>13 commits</span></div></div>
-      <div class="tl-item major"><div class="tl-date">31 MARZO</div><div class="tl-title" style="color:var(--green)">MEGA MERGE DAY — 65 Commits</div><div class="tl-detail">Command Center merge. Audit System v5. 24K líneas dead code eliminadas. CI enforcement.</div><div class="tl-stats"><span>65 commits</span><span>41K ins</span><span>6.9M del</span></div></div>
-      <div class="tl-item major"><div class="tl-date">1 ABRIL</div><div class="tl-title" style="color:var(--red)">11 CRITICAL Findings Cerrados</div><div class="tl-detail">PR #137 merged. TypeScript 6.0 compat. 41 commits de remediación pura.</div><div class="tl-stats"><span>41 commits</span><span>PR #137</span></div></div>
-      <div class="tl-item"><div class="tl-date">2 ABRIL</div><div class="tl-title">Pipeline CAN + Dashboard Real</div><div class="tl-detail">CAN support. N+1 fix. Auth en todas las rutas. Dashboard con data real.</div><div class="tl-stats"><span>12 commits</span></div></div>
-      <div class="tl-item major"><div class="tl-date">3 ABRIL</div><div class="tl-title" style="color:var(--accent)">Audit v9.0-CLOSABLE + Stability v2</div><div class="tl-detail">Framework de auditoría con exit criteria. StabilityProcessor reescrito. Multi-tenant denormalizado.</div><div class="tl-stats"><span>17 commits</span><span>Production ready</span></div></div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date">18 MARZO — Dia 1</div>
+          <div class="tl-title">Inicio — Ingestion Pipeline + Training</div>
+          <div class="tl-detail">Primeros commits. Regeneracion de estabilidad, fixes de ingestion, training Docker.</div>
+          <div class="tl-chips"><span class="tl-chip">3 commits</span><span class="tl-chip">4.7K lineas</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date">22-23 MARZO</div>
+          <div class="tl-title">Rebranding → DobackSoft</div>
+          <div class="tl-detail">Renombre completo del proyecto. Platform foundation merge.</div>
+          <div class="tl-chips"><span class="tl-chip">5 commits</span><span class="tl-chip">30K inserciones</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--red)">25-26 MARZO — PICO ABSOLUTO</div>
+          <div class="tl-title" style="color:var(--red)">Sprint Intensivo — Type Safety</div>
+          <div class="tl-detail">9,350 mensajes a la IA en 2 dias. 400+ casts eliminados. Migracion UI completa. El pico maximo del sprint.</div>
+          <div class="tl-chips"><span class="tl-chip">30 commits</span><span class="tl-chip">175K lineas</span><span class="tl-chip">1.5M tokens</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--orange)">27 MARZO — Dia Record</div>
+          <div class="tl-title" style="color:var(--orange)">33 Commits en Un Solo Dia</div>
+          <div class="tl-detail">TypeScript ruta por ruta. Training schema + security hardening. El dia con mas commits del proyecto.</div>
+          <div class="tl-chips"><span class="tl-chip">33 commits</span><span class="tl-chip">98 sesiones IA</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--purple)">28 MARZO — Feature Estrella</div>
+          <div class="tl-title" style="color:var(--purple)">Live Command Center</div>
+          <div class="tl-detail">Feature mas compleja del sprint: GPS en tiempo real + WebSocket. Training audit 35 findings. PR con 19K lineas.</div>
+          <div class="tl-chips"><span class="tl-chip">20 commits</span><span class="tl-chip">19K adds en PR</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date">29-30 MARZO</div>
+          <div class="tl-title">Testing + Security Judgment Day</div>
+          <div class="tl-detail">Zero test failures. GeofenceService tests. Security review round 2.</div>
+          <div class="tl-chips"><span class="tl-chip">13 commits</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--green)">31 MARZO — Mega Merge Day</div>
+          <div class="tl-title" style="color:var(--green)">65 Commits en Un Dia</div>
+          <div class="tl-detail">Command Center merge. Audit System v5. 24K lineas de dead code eliminadas. CI enforcement activo.</div>
+          <div class="tl-chips"><span class="tl-chip">65 commits</span><span class="tl-chip">41K inserciones</span><span class="tl-chip">6.9M eliminaciones</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--red)">1 ABRIL — Cierre CRITICO</div>
+          <div class="tl-title" style="color:var(--red)">11 Findings CRITICOS Cerrados</div>
+          <div class="tl-detail">PR #137 merged. TypeScript 6.0 compat. 41 commits de remediacion pura — el cierre mas intenso del sprint.</div>
+          <div class="tl-chips"><span class="tl-chip">41 commits</span><span class="tl-chip">PR #137</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date">2 ABRIL</div>
+          <div class="tl-title">Pipeline CAN + Dashboard Real</div>
+          <div class="tl-detail">CAN support. N+1 fix. Auth en todas las rutas. Dashboard con data real en lugar de datos de prueba.</div>
+          <div class="tl-chips"><span class="tl-chip">12 commits</span></div>
+        </div>
+      </div>
+
+      <div class="tl-item major">
+        <div class="tl-dot"></div>
+        <div class="tl-card">
+          <div class="tl-date" style="color:var(--accent)">3 ABRIL — Dia 17 · Produccion</div>
+          <div class="tl-title" style="color:var(--accent)">Audit v9.0-CLOSABLE + Stability v2</div>
+          <div class="tl-detail">Framework de auditoria con exit criteria verificables. StabilityProcessor reescrito para auditabilidad judicial. Multi-tenant denormalizado.</div>
+          <div class="tl-chips"><span class="tl-chip">17 commits</span><span class="tl-chip" style="background:rgba(77,159,255,0.15);color:var(--accent)">PRODUCTION READY</span></div>
+        </div>
+      </div>
+
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- DATOS DETALLADOS                                                   -->
+<!-- 09 · DATOS DETALLADOS                                             -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
 <section id="data">
   <div class="container">
     <div class="section-num">09</div>
     <div class="section-title reveal">Datos Detallados</div>
-    <div class="section-sub reveal">Los números en profundidad.</div>
+    <div class="section-sub reveal">Los numeros que cuentan la historia completa — 11,310 instrucciones, 210 sesiones, 3,547 acciones ejecutadas y verificadas.</div>
 
     <div class="data-grid">
-      <div class="reveal-left"><h4 style="margin-bottom:1rem;color:var(--dim)">Por Tipo de Commit</h4><div class="chart-container"><canvas id="pf-typesChart"></canvas></div></div>
-      <div class="reveal-right"><h4 style="margin-bottom:1rem;color:var(--dim)">Áreas de Código</h4><div class="chart-container"><canvas id="pf-scopesChart"></canvas></div></div>
+      <div class="reveal-left">
+        <div class="data-section-header">Por Tipo de Commit</div>
+        <div class="chart-container"><canvas id="pf-typesChart"></canvas></div>
+      </div>
+      <div class="reveal-right">
+        <div class="data-section-header">Areas de Codigo</div>
+        <div class="chart-container"><canvas id="pf-scopesChart"></canvas></div>
+      </div>
     </div>
-    <div class="data-grid reveal" style="margin-top:2rem">
-      <div><h4 style="margin-bottom:1rem;color:var(--dim)">Actividad Diaria</h4><div class="chart-container"><canvas id="pf-dailyChart"></canvas></div></div>
-      <div><h4 style="margin-bottom:1rem;color:var(--dim)">Distribución Horaria</h4><div class="chart-container"><canvas id="pf-hourlyChart"></canvas></div></div>
+
+    <div class="data-grid reveal" style="margin-top:2.5rem">
+      <div>
+        <div class="data-section-header">Actividad Diaria</div>
+        <div class="chart-container"><canvas id="pf-dailyChart"></canvas></div>
+      </div>
+      <div>
+        <div class="data-section-header">Distribucion Horaria</div>
+        <div class="chart-container"><canvas id="pf-hourlyChart"></canvas></div>
+      </div>
     </div>
-    <div class="reveal">
-      <div class="highlight-box" style="text-align:center;margin-top:2rem">
-        <strong>La IA como herramienta:</strong> 11,310 instrucciones enviadas a la IA · 210 sesiones de trabajo · 3,547 acciones ejecutadas y verificadas. Cada acción queda registrada — no es magia, es trabajo dirigido.
+
+    <div class="reveal" style="margin-top:2.5rem">
+      <div class="highlight-box" style="text-align:center;padding:2rem">
+        <div style="font-size:1rem;font-weight:700;margin-bottom:0.8rem">La IA como herramienta — los numeros reales</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1rem;max-width:700px;margin:0 auto">
+          <div>
+            <div style="font-size:2rem;font-weight:800;color:var(--accent)">11,310</div>
+            <div style="font-size:0.78rem;color:var(--dim)">Instrucciones enviadas a la IA</div>
+          </div>
+          <div>
+            <div style="font-size:2rem;font-weight:800;color:var(--green)">210</div>
+            <div style="font-size:0.78rem;color:var(--dim)">Sesiones de trabajo</div>
+          </div>
+          <div>
+            <div style="font-size:2rem;font-weight:800;color:var(--purple)">3,547</div>
+            <div style="font-size:0.78rem;color:var(--dim)">Acciones ejecutadas y verificadas</div>
+          </div>
+        </div>
+        <p style="color:var(--dim);font-size:0.85rem;margin-top:1.2rem;margin-bottom:0">Cada accion queda registrada — no es magia, es trabajo dirigido.</p>
       </div>
     </div>
   </div>
 </section>
 
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- CIERRE                                                             -->
+<!-- CIERRE                                                            -->
 <!-- ═══════════════════════════════════════════════════════════════════ -->
-<section id="closing" style="padding:6rem 0">
-  <div class="container reveal" style="text-align:center;max-width:800px">
-    <div class="section-title" style="margin-bottom:1.5rem">El Futuro es Ahora</div>
-    <p style="font-size:1.1rem;color:var(--dim);line-height:2;margin-bottom:1.5rem">
-      Lo que ves en este documento no es el trabajo de un equipo de 5 personas durante un trimestre.
-      Es el trabajo de <strong style="color:var(--text)">una persona dirigiendo inteligencia artificial durante 17 días</strong>.
-    </p>
-    <p style="font-size:1.1rem;color:var(--dim);line-height:2;margin-bottom:2rem">
-      El mundo sigue haciendo las cosas como hace 50 años.
-      Nosotros no. <strong style="color:var(--text)">Nosotros dirigimos máquinas con experiencia humana.</strong>
-      Y los datos hablan por sí solos.
-    </p>
-    <div style="margin-top:3rem">
-      <div style="font-size:2rem;font-weight:800;background:linear-gradient(90deg,var(--accent),var(--purple));-webkit-background-clip:text;-webkit-text-fill-color:transparent">Antonio Hermoso</div>
-      <div style="color:var(--dim);margin-top:0.5rem;font-size:1rem">AI-Directed Engineering</div>
-      <div style="color:var(--dim);font-size:0.88rem;margin-top:0.3rem">DobackSoft V3 · Abril 2026</div>
+<section id="closing" style="padding:7rem 0">
+  <div class="container">
+    <div class="closing-inner reveal">
+      <div class="closing-headline">El Futuro<br>es Ahora</div>
+      <p class="closing-body">
+        Lo que ves en este documento no es el trabajo de un equipo de 5 personas durante un trimestre.
+        Es el trabajo de <strong>una persona dirigiendo inteligencia artificial durante 17 dias</strong>.
+      </p>
+      <p class="closing-body">
+        El mundo sigue haciendo las cosas como hace 50 anos.
+        Nosotros no. <strong>Nosotros dirigimos maquinas con experiencia humana.</strong>
+        Y los datos hablan por si solos.
+      </p>
+      <div style="margin:2rem 0;padding:1.5rem 2rem;background:rgba(77,159,255,0.05);border:1px solid rgba(77,159,255,0.12);border-radius:14px;font-size:0.95rem;color:var(--dim);line-height:1.9">
+        El ojo que lo ve todo viene de la fotografia.<br>
+        La paciencia viene del soporte tecnico.<br>
+        El criterio viene de +10 anos en tecnologia.<br>
+        <strong style="color:var(--text)">La velocidad viene de saber exactamente que decirle a la IA.</strong>
+      </div>
+      <div class="closing-sig">
+        <div class="sig-name">Antonio Hermoso</div>
+        <div class="sig-role">Senior Full-Stack Developer &amp; AI Engineering Lead</div>
+        <div class="sig-date">DobackSoft V3 &nbsp;·&nbsp; Abril 2026</div>
+      </div>
     </div>
   </div>
 </section>
 
-<div class="footer">
-  DobackSoft V3 Engineering Portfolio · <strong>711 señales cruzadas</strong> verifican las horas · <strong>236 commits</strong> documentan cada cambio · <strong>660 commits</strong> totales
+<div class="pf-footer">
+  <div><strong>DobackSoft V3 — Engineering Portfolio</strong></div>
+  <div class="footer-stats">
+    <span class="fs"><strong>711</strong> senales cruzadas verifican las horas</span>
+    <span class="fs"><strong>236</strong> commits documentan cada cambio</span>
+    <span class="fs"><strong>660</strong> commits totales en el proyecto</span>
+    <span class="fs"><strong>17 dias</strong> · 3.2 → 8.5+</span>
+  </div>
 </div>
 
 </div>
