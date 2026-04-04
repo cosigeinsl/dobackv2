@@ -103,6 +103,9 @@ temp_*.txt
 *.tmp
 reports/
 !backend/src/pdfEngine/reports/
+!docs/reports/
+docs/reports/*
+!docs/reports/dobacksoft-complete.html
 local-storage/
 local-logs/
 
