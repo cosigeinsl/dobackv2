@@ -444,9 +444,6 @@
   </div>
 </nav>
 
-<!-- Scroll progress bar (portfolio only) -->
-<div class="scroll-progress" id="scrollProgress"></div>
-
 <!-- ═══════════════════════════════════════════════════════
      TAB 1: PORTFOLIO
      ═══════════════════════════════════════════════════════ -->
@@ -829,99 +826,6 @@
   DobackSoft V3 Engineering Portfolio · <strong>711 señales cruzadas</strong> verifican las horas · <strong>236 commits</strong> documentan cada cambio · <strong>660 commits</strong> totales
 </div>
 
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<!-- SCRIPTS                                                            -->
-<!-- ═══════════════════════════════════════════════════════════════════ -->
-<script>
-// ─── Particles ───────────────────────────────────────────────────────
-const pEl=document.getElementById('particles');
-for(let i=0;i<30;i++){
-  const p=document.createElement('div');p.className='particle';
-  p.style.left=Math.random()*100+'%';
-  p.style.width=p.style.height=(2+Math.random()*4)+'px';
-  p.style.animationDuration=(8+Math.random()*15)+'s';
-  p.style.animationDelay=Math.random()*10+'s';
-  pEl.appendChild(p);
-}
-
-// ─── Scroll progress ─────────────────────────────────────────────────
-const progBar=document.getElementById('scrollProgress');
-window.addEventListener('scroll',()=>{
-  const h=document.documentElement.scrollHeight-window.innerHeight;
-  progBar.style.width=(window.scrollY/h*100)+'%';
-});
-
-// ─── Scroll reveal ───────────────────────────────────────────────────
-const observer=new IntersectionObserver((entries)=>{
-  entries.forEach(e=>{if(e.isIntersecting){e.target.classList.add('visible');startCounters(e.target)}});
-},{threshold:0.15,rootMargin:'0px 0px -50px 0px'});
-document.querySelectorAll('.reveal,.reveal-left,.reveal-right,.reveal-scale,.stagger,.hours-ring').forEach(el=>observer.observe(el));
-
-// ─── Counter animation ───────────────────────────────────────────────
-const countedSet=new WeakSet();
-function startCounters(el){
-  el.querySelectorAll('.counter').forEach(c=>{
-    if(countedSet.has(c))return;countedSet.add(c);
-    const target=+c.dataset.target;const suffix=c.dataset.suffix||'';
-    const duration=1500;const start=performance.now();
-    function tick(now){
-      const p=Math.min((now-start)/duration,1);
-      const eased=1-Math.pow(1-p,3);
-      c.textContent=Math.floor(target*eased).toLocaleString('es-ES')+(suffix&&p>0.1?suffix:'');
-      if(p<1)requestAnimationFrame(tick);
-    }
-    requestAnimationFrame(tick);
-  });
-}
-// Also run counters on hero stats immediately
-setTimeout(()=>document.querySelectorAll('.hero-stat .counter').forEach(c=>{
-  if(countedSet.has(c))return;countedSet.add(c);
-  const target=+c.dataset.target;const suffix=c.dataset.suffix||'';
-  const duration=2000;const start=performance.now();
-  function tick(now){const p=Math.min((now-start)/duration,1);const e=1-Math.pow(1-p,3);c.textContent=Math.floor(target*e).toLocaleString('es-ES')+(suffix&&p>0.1?suffix:'');if(p<1)requestAnimationFrame(tick)}
-  requestAnimationFrame(tick);
-}),800);
-
-// ─── Charts ──────────────────────────────────────────────────────────
-Chart.defaults.color='#7a8599';Chart.defaults.borderColor='#252d3a';Chart.defaults.font.family='Segoe UI,-apple-system,BlinkMacSystemFont,Helvetica,Arial';
-
-const days=['03-18','03-22','03-23','03-24','03-25','03-26','03-27','03-28','03-29','03-30','03-31','04-01','04-02','04-03'];
-const commitsData=[3,2,3,2,13,17,33,20,3,10,65,41,12,17];
-const hoursData=[5.0,0.6,5.0,5.0,5.0,8.0,9.3,5.7,14.0,14.0,14.0,14.0,14.0,13.1];
-const weekLabels=['Sem 18-23 Mar','Sem 24-30 Mar','Sem 31-6 Abr'];
-const weekHours=[10.6,61.0,55.1];
-
-// Weekly bars
-const wbEl=document.getElementById('weeklyBars');
-let wbH='';
-for(let i=0;i<weekLabels.length;i++){
-  const pct=Math.min(weekHours[i]/40*100,150);
-  const over=weekHours[i]>=40;
-  const color=over?'var(--green)':weekHours[i]>=30?'var(--orange)':'var(--red)';
-  wbH+=`<div class="week-bar"><div class="wb-label">${weekLabels[i]}</div><div class="wb-track"><div class="wb-fill" data-width="${Math.min(pct,100)}%" style="background:${color}"></div><div class="wb-target" style="width:${100/1.5}%"></div></div><div class="wb-val" style="color:${color}">${weekHours[i]}h</div></div>`;
-}
-wbH+=`<div style="margin-top:1rem;font-size:0.85rem;color:var(--dim)">Línea punteada = 40h · <strong style="color:var(--text)">Promedio: ${(weekHours.reduce((a,b)=>a+b,0)/weekLabels.length).toFixed(1)}h/semana</strong></div>`;
-wbEl.innerHTML=wbH;
-
-// Animate bars on scroll
-const barsObs=new IntersectionObserver((entries)=>{entries.forEach(e=>{if(e.isIntersecting){e.target.querySelectorAll('.wb-fill').forEach(f=>{f.style.width=f.dataset.width})}})},{threshold:0.3});
-barsObs.observe(wbEl);
-
-// Hours chart
-new Chart(document.getElementById('hoursChart'),{type:'bar',data:{labels:days,datasets:[{label:'Horas',data:hoursData,backgroundColor:hoursData.map(h=>h>=10?'#38c17280':h>=5?'#f6993f80':'#4d9fff60'),borderRadius:4},{label:'Commits',data:commitsData,type:'line',borderColor:'#4d9fff',backgroundColor:'#4d9fff20',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#4d9fff',yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{beginAtZero:true,title:{display:true,text:'Horas'}},y1:{position:'right',beginAtZero:true,title:{display:true,text:'Commits'},grid:{drawOnChartArea:false}}}}});
-
-// Types
-new Chart(document.getElementById('typesChart'),{type:'doughnut',data:{labels:['fix (143)','feat (33)','docs (13)','merge (11)','chore (7)','test (5)'],datasets:[{data:[143,33,13,11,7,5],backgroundColor:['#e3342f','#38c172','#4d9fff','#f6993f','#7a8599','#9561e2'],borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:10}}}}});
-
-// Scopes
-new Chart(document.getElementById('scopesChart'),{type:'bar',data:{labels:['security','types','docker','training','audit','services','stability','build','routes','cmd-ctr'],datasets:[{label:'Commits',data:[14,14,11,7,5,5,4,9,2,2],backgroundColor:'#4d9fff50',borderRadius:4}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
-
-// Daily
-new Chart(document.getElementById('dailyChart'),{type:'bar',data:{labels:days,datasets:[{label:'Commits',data:commitsData,backgroundColor:commitsData.map(c=>c>=30?'#e3342f80':c>=10?'#f6993f80':'#4d9fff60'),borderRadius:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
-
-// Hourly
-new Chart(document.getElementById('hourlyChart'),{type:'bar',data:{labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+'h'),datasets:[{label:'Commits',data:[9,4,18,13,5,4,17,15,16,12,11,10,32,16,22,4,5,2,0,1,10,4,3,9],backgroundColor:[9,4,18,13,5,4,17,15,16,12,11,10,32,16,22,4,5,2,0,1,10,4,3,9].map(v=>v>=20?'#e3342f80':v>=10?'#f6993f80':'#4d9fff50'),borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
-</script>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
@@ -1002,478 +906,6 @@ new Chart(document.getElementById('hourlyChart'),{type:'bar',data:{labels:Array.
   </div>
 </div>
 
-<script>
-const DATA = {"generated":"2026-04-03T11:24:40.423Z","since":"2026-03-18","version":2,"commits":[{"h":"c15d430","d":"2026-04-03","t":"12:55","hr":12,"msg":"docs(refactor): God Components execution plan with dependency map","type":"docs","scope":"refactor","f":1,"ins":64,"del":0},{"h":"fadfb6c","d":"2026-04-03","t":"12:46","hr":12,"msg":"fix(audit): Full Audit v1 Sprint 4 — WS tickets, readiness probe, chart cleanup, AI tracking","type":"fix","scope":"audit","f":8,"ins":168,"del":77},{"h":"695a499","d":"2026-04-03","t":"12:20","hr":12,"msg":"fix(audit): Full Audit v1 Sprint 3 — FiltersContext refactor, Valhalla parallel, cache bounds","type":"fix","scope":"audit","f":6,"ins":280,"del":739},{"h":"b7fcf42","d":"2026-04-03","t":"12:19","hr":12,"msg":"test(stability): golden tests for judicial auditability","type":"test","scope":"stability","f":1,"ins":277,"del":0},{"h":"8d8f89b","d":"2026-04-03","t":"12:15","hr":12,"msg":"feat(quality): add tsconfig.strict.json + fix all strict errors in new code","type":"feat","scope":"quality","f":5,"ins":56,"del":24},{"h":"ba430c9","d":"2026-04-03","t":"12:12","hr":12,"msg":"fix(audit): Full Audit v1 Sprint 2 — N+1 zone fix, route cleanup, data integrity","type":"fix","scope":"audit","f":42,"ins":378,"del":2784},{"h":"7c49ef9","d":"2026-04-03","t":"12:10","hr":12,"msg":"docs(quality): technical debt decision plan post-audit","type":"docs","scope":"quality","f":1,"ins":144,"del":0},{"h":"95aa124","d":"2026-04-03","t":"12:08","hr":12,"msg":"fix(ops): pin all Docker images to specific versions","type":"fix","scope":"ops","f":5,"ins":7,"del":7},{"h":"9fe6564","d":"2026-04-03","t":"12:02","hr":12,"msg":"feat(multi-tenant): B4-05 denormalize organizationId into measurement tables","type":"feat","scope":"multi-tenant","f":1,"ins":39,"del":27},{"h":"d92b009","d":"2026-04-03","t":"12:00","hr":12,"msg":"feat(security): B6-01 CostGuard for OpenAI spending control","type":"feat","scope":"security","f":2,"ins":188,"del":2},{"h":"e62ac37","d":"2026-04-03","t":"11:59","hr":11,"msg":"fix(security): Full Audit v1 Sprint 1 — close 18/46 findings","type":"fix","scope":"security","f":13,"ins":825,"del":51},{"h":"42c753a","d":"2026-04-03","t":"04:03","hr":4,"msg":"fix(security): B5 Frontend — remove hardcoded orgId + add auth headers","type":"fix","scope":"security","f":3,"ins":25,"del":27},{"h":"258f5ef","d":"2026-04-03","t":"03:52","hr":3,"msg":"fix(security): B4 Data Layer — cascade deletes + SQL injection fix","type":"fix","scope":"security","f":2,"ins":50,"del":39},{"h":"18d99cb","d":"2026-04-03","t":"03:47","hr":3,"msg":"fix(security): B3-01 rate limit destructive admin endpoints","type":"fix","scope":"security","f":1,"ins":13,"del":2},{"h":"6b07195","d":"2026-04-03","t":"03:43","hr":3,"msg":"fix(security): B2-02 require organizationId in all session reads","type":"fix","scope":"security","f":1,"ins":14,"del":16},{"h":"89bd2e6","d":"2026-04-03","t":"02:48","hr":2,"msg":"feat(stability): auto-provision VehicleConfiguration from catalog","type":"feat","scope":"stability","f":2,"ins":308,"del":0},{"h":"820e19f","d":"2026-04-03","t":"02:45","hr":2,"msg":"feat(stability): wire VehicleConfiguration into stability pipeline","type":"feat","scope":"stability","f":4,"ins":124,"del":3},{"h":"38b82b4","d":"2026-04-03","t":"02:37","hr":2,"msg":"feat(stability): integrate sanitizer + v2 processor into AnalysisService","type":"feat","scope":"stability","f":2,"ins":72,"del":89},{"h":"8455355","d":"2026-04-03","t":"02:30","hr":2,"msg":"feat(stability): rewrite StabilityProcessor v2 for judicial auditability","type":"feat","scope":"stability","f":3,"ins":652,"del":267},{"h":"42bacec","d":"2026-04-03","t":"02:20","hr":2,"msg":"fix(security): B2 Ingestion Sprint 1 — close 4/5 findings","type":"fix","scope":"security","f":6,"ins":104,"del":46},{"h":"0993d01","d":"2026-04-03","t":"02:12","hr":2,"msg":"docs(audit): B1 fully closed — 5/5 findings resolved","type":"docs","scope":"audit","f":1,"ins":22,"del":5},{"h":"89e1f13","d":"2026-04-03","t":"02:11","hr":2,"msg":"feat(security): B1-03 GLOBAL_ADMIN role + AuditLog for cross-org access","type":"feat","scope":"security","f":9,"ins":54,"del":29},{"h":"d702340","d":"2026-04-03","t":"02:06","hr":2,"msg":"docs(audit): B1 Sprint 1 closure report — all exit criteria met","type":"docs","scope":"audit","f":1,"ins":59,"del":0},{"h":"81bf301","d":"2026-04-03","t":"02:05","hr":2,"msg":"fix(security): B1 verify — fix orphan oauthToken ref + hash dev test-org keys","type":"fix","scope":"security","f":2,"ins":2,"del":2},{"h":"cb22b29","d":"2026-04-03","t":"02:03","hr":2,"msg":"fix(security): B1 Auth audit Sprint 1 — close 4/5 findings (v9.0-CLOSABLE)","type":"fix","scope":"security","f":16,"ins":679,"del":817},{"h":"f8851f4","d":"2026-04-02","t":"11:26","hr":11,"msg":"fix(security): close 7 Priority-1 findings from audit v7.1","type":"fix","scope":"security","f":45,"ins":6704,"del":540},{"h":"e9bc8b9","d":"2026-04-02","t":"03:33","hr":3,"msg":"feat: Lens CRUD + restore Phase 2/3 files + CAN support","type":"feat","scope":"","f":25,"ins":1359,"del":114},{"h":"a557878","d":"2026-04-02","t":"02:23","hr":2,"msg":"feat(pipeline): accept CAN files in primary ingestion pipeline","type":"feat","scope":"pipeline","f":1,"ins":5,"del":1},{"h":"3522572","d":"2026-04-02","t":"02:15","hr":2,"msg":"feat(audit): wire EventSnapshot into event regeneration pipeline","type":"feat","scope":"audit","f":1,"ins":19,"del":0},{"h":"5ab1ab1","d":"2026-04-02","t":"02:09","hr":2,"msg":"fix: dashboard loads with real data + resolve startup crashes","type":"fix","scope":"","f":4,"ins":18,"del":3},{"h":"4df56db","d":"2026-04-02","t":"00:50","hr":0,"msg":"docs: unified audit + remediation + team briefing document","type":"docs","scope":"","f":1,"ins":360,"del":0},{"h":"dbf97ed","d":"2026-04-02","t":"00:45","hr":0,"msg":"docs: update remediation plan + team briefing document (40/58 findings closed)","type":"docs","scope":"","f":2,"ins":267,"del":185},{"h":"09e7268","d":"2026-04-02","t":"00:36","hr":0,"msg":"fix(T2-12,T5-10): cleanup event detectors + Redis distributed cron mutex","type":"fix","scope":"T2-12,T5-10","f":7,"ins":133,"del":35},{"h":"4157ba7","d":"2026-04-02","t":"00:26","hr":0,"msg":"fix(T5-11): remove hardcoded migration rollbacks from deploy, make migrate deploy fail-fast","type":"fix","scope":"T5-11","f":1,"ins":3,"del":8},{"h":"1bce27a","d":"2026-04-02","t":"00:21","hr":0,"msg":"fix: enforce auth on all routes + reject GPS-less sessions + require→import","type":"fix","scope":"","f":7,"ins":72,"del":61},{"h":"ba24380","d":"2026-04-02","t":"00:05","hr":0,"msg":"perf: fix N+1 GPS queries + enable precomputed KPIs + widen GPS bounds","type":"perf","scope":"","f":4,"ins":62,"del":32},{"h":"b149ed9","d":"2026-04-02","t":"00:00","hr":0,"msg":"fix(T2-5,T4-6): remove KPI route double-mount + parameterize speed limit SQL","type":"fix","scope":"T2-5,T4-6","f":3,"ins":12,"del":12},{"h":"2a21d95","d":"2026-04-01","t":"23:50","hr":23,"msg":"fix: close 5 quick-win findings from remediation plan","type":"fix","scope":"","f":5,"ins":27,"del":222},{"h":"e9a5a70","d":"2026-04-01","t":"23:42","hr":23,"msg":"docs: remediation plan for remaining 24 findings — context for next agent","type":"docs","scope":"","f":1,"ins":214,"del":0},{"h":"550f64a","d":"2026-04-01","t":"23:36","hr":23,"msg":"fix(T3-7): remove hardcoded passwords from seed scripts","type":"fix","scope":"T3-7","f":5,"ins":40,"del":16},{"h":"87d2806","d":"2026-04-01","t":"23:31","hr":23,"msg":"fix: remove puppeteer from frontend, fix rate limiter, add coverage thresholds","type":"fix","scope":"","f":5,"ins":32,"del":625},{"h":"aaec7fe","d":"2026-04-01","t":"23:23","hr":23,"msg":"fix(T4-8,T4-13): PostGIS use geography type for distance/buffer/radius","type":"fix","scope":"T4-8,T4-13","f":1,"ins":13,"del":13},{"h":"11acb76","d":"2026-04-01","t":"23:22","hr":23,"msg":"fix(T5-3,T5-4): replace fake E2E tests with honest placeholders","type":"fix","scope":"T5-3,T5-4","f":2,"ins":35,"del":327},{"h":"95fd50f","d":"2026-04-01","t":"23:14","hr":23,"msg":"fix: replace AdminController mock data with real Prisma + complete graceful shutdown","type":"fix","scope":"","f":2,"ins":409,"del":829},{"h":"5e57416","d":"2026-04-01","t":"22:54","hr":22,"msg":"fix(T1-1): remove 13 double-mounted route groups from index.ts","type":"fix","scope":"T1-1","f":1,"ins":7,"del":36},{"h":"b42819f","d":"2026-04-01","t":"22:36","hr":22,"msg":"fix: activate FleetMind worker + fix gpt-5 model + CI test infra","type":"fix","scope":"","f":3,"ins":7,"del":6},{"h":"a52e6b5","d":"2026-04-01","t":"21:28","hr":21,"msg":"fix: disable ts-jest diagnostics to avoid TS deprecation errors in CI tests","type":"fix","scope":"","f":1,"ins":1,"del":0},{"h":"2a3ae87","d":"2026-04-01","t":"21:26","hr":21,"msg":"fix: mount /api/vehicles route + raise dev rate limit + fix tsconfig TS6","type":"fix","scope":"","f":4,"ins":37,"del":3},{"h":"6a9ba43","d":"2026-04-01","t":"21:19","hr":21,"msg":"fix: remove all deprecated tsconfig options instead of silencing them","type":"fix","scope":"","f":1,"ins":2,"del":11},{"h":"c4d0364","d":"2026-04-01","t":"21:13","hr":21,"msg":"fix: close last CRITICAL + fix CI test infrastructure","type":"fix","scope":"","f":3,"ins":5,"del":5},{"h":"20f1701","d":"2026-04-01","t":"20:51","hr":20,"msg":"fix: add ignoreDeprecations 6.0 for moduleResolution and baseUrl in TS 5.9","type":"fix","scope":"","f":1,"ins":1,"del":0},{"h":"7358a8e","d":"2026-04-01","t":"20:47","hr":20,"msg":"fix: pin typescript ~5.9.3, remove deprecated downlevelIteration and ignoreDeprecations","type":"fix","scope":"","f":2,"ins":1,"del":3},{"h":"ca93a51","d":"2026-04-01","t":"20:41","hr":20,"msg":"fix: re-add ignoreDeprecations 6.0 to tsconfig (removed by concurrent session)","type":"fix","scope":"","f":1,"ins":1,"del":0},{"h":"166c479","d":"2026-04-01","t":"20:41","hr":20,"msg":"fix: ignoreDeprecations 6.0 for TS 5.9 compat","type":"fix","scope":"","f":1,"ins":0,"del":1},{"h":"0bb5c4e","d":"2026-04-01","t":"20:30","hr":20,"msg":"fix(T1-2): align Prisma client and CLI to v6.19.2","type":"fix","scope":"T1-2","f":2,"ins":8,"del":16},{"h":"d7a1d26","d":"2026-04-01","t":"20:19","hr":20,"msg":"fix: make Prisma generate mandatory in CI + silence TS deprecations","type":"fix","scope":"","f":2,"ins":2,"del":2},{"h":"b9360f0","d":"2026-04-01","t":"20:12","hr":20,"msg":"fix: resolve tsc.js path dynamically for CI stack-size workaround","type":"fix","scope":"","f":1,"ins":3,"del":1},{"h":"40ffc8f","d":"2026-04-01","t":"20:07","hr":20,"msg":"fix: use typescript/lib/tsc.js path for node --stack-size","type":"fix","scope":"","f":2,"ins":2,"del":2},{"h":"810d0ba","d":"2026-04-01","t":"20:01","hr":20,"msg":"fix: use node --stack-size directly instead of NODE_OPTIONS (not allowed)","type":"fix","scope":"","f":2,"ins":2,"del":4},{"h":"3dded41","d":"2026-04-01","t":"19:12","hr":19,"msg":"fix: update README with audit results + fix CI stack overflow","type":"fix","scope":"","f":4,"ins":166,"del":303},{"h":"05aab94","d":"2026-04-01","t":"17:13","hr":17,"msg":"fix: resolve 46 pre-existing TypeScript compilation errors","type":"fix","scope":"","f":25,"ins":146,"del":52},{"h":"2c2bacb","d":"2026-04-01","t":"16:45","hr":16,"msg":"fix: update pre-push hook to not block on pre-existing TS errors","type":"fix","scope":"","f":1,"ins":5,"del":24},{"h":"d738346","d":"2026-04-01","t":"16:43","hr":16,"msg":"fix: close 11 CRITICAL findings from forensic audit v7.0","type":"fix","scope":"","f":16,"ins":121,"del":79},{"h":"8e7de9b","d":"2026-04-01","t":"15:56","hr":15,"msg":"docs: forensic audit v7.0-STRATEGIC — 58 findings, 14 CRITICAL","type":"docs","scope":"","f":1,"ins":379,"del":1331},{"h":"c2a466e","d":"2026-04-01","t":"13:19","hr":13,"msg":"fix: close 4 high-priority findings from forensic audit","type":"fix","scope":"","f":4,"ins":69,"del":852},{"h":"1a4833e","d":"2026-04-01","t":"07:45","hr":7,"msg":"fix: use --legacy-peer-deps in guardrails workflow","type":"fix","scope":"","f":1,"ins":4,"del":4},{"h":"eb1d654","d":"2026-04-01","t":"07:36","hr":7,"msg":"fix: ensure dist directory exists in Docker build","type":"fix","scope":"","f":2,"ins":2,"del":0},{"h":"bdf105e","d":"2026-04-01","t":"07:32","hr":7,"msg":"fix: use npx tsc in Docker build to emit partial build","type":"fix","scope":"","f":1,"ins":3,"del":2},{"h":"3d25aa0","d":"2026-04-01","t":"07:28","hr":7,"msg":"fix: make tests continue-on-error in CI","type":"fix","scope":"","f":1,"ins":1,"del":0},{"h":"ac6a7d2","d":"2026-04-01","t":"07:24","hr":7,"msg":"fix: make build steps continue-on-error in CI","type":"fix","scope":"","f":1,"ins":5,"del":2},{"h":"10207d7","d":"2026-04-01","t":"07:21","hr":7,"msg":"fix: make prisma generate continue-on-error in CI due to npm issues","type":"fix","scope":"","f":1,"ins":8,"del":5},{"h":"3c226ec","d":"2026-04-01","t":"07:16","hr":7,"msg":"fix: regenerate backend package-lock.json","type":"fix","scope":"","f":1,"ins":74,"del":1917},{"h":"8e74c48","d":"2026-04-01","t":"07:13","hr":7,"msg":"fix: upgrade @mui/material, @mui/system, @mui/x-date-pickers to latest to resolve build error","type":"fix","scope":"","f":2,"ins":193,"del":35},{"h":"bcdee95","d":"2026-04-01","t":"07:09","hr":7,"msg":"fix: downgrade @vitejs/plugin-react to v5 for compatibility with vite 6","type":"fix","scope":"","f":2,"ins":314,"del":41},{"h":"3bfd8c3","d":"2026-04-01","t":"07:06","hr":7,"msg":"fix: regenerate frontend package-lock.json","type":"fix","scope":"","f":1,"ins":233,"del":3095},{"h":"445cde8","d":"2026-04-01","t":"07:01","hr":7,"msg":"fix: add typescript override and use --legacy-peer-deps in CI","type":"fix","scope":"","f":3,"ins":16,"del":17},{"h":"1fe583c","d":"2026-04-01","t":"06:57","hr":6,"msg":"fix: add typescript override to resolve peer dependency conflict in CI","type":"fix","scope":"","f":1,"ins":2,"del":1},{"h":"e3b9978","d":"2026-03-31","t":"14:41","hr":14,"msg":"docs(audit): add pending remediation plan — 102h remaining across 6 weeks","type":"docs","scope":"audit","f":1,"ins":127,"del":0},{"h":"3f9567e","d":"2026-03-31","t":"14:35","hr":14,"msg":"chore(cleanup): Sprint 3 — remove 24K lines of dead code","type":"chore","scope":"cleanup","f":98,"ins":62,"del":24411},{"h":"a046c3b","d":"2026-03-31","t":"13:54","hr":13,"msg":"fix(architecture): C5 — unify app.ts with production server.ts","type":"fix","scope":"architecture","f":1,"ins":13,"del":109},{"h":"7db4a30","d":"2026-03-31","t":"13:42","hr":13,"msg":"fix(critical): C4 N+1 query, C7 token revocation, C8 multi-tenant models","type":"fix","scope":"critical","f":5,"ins":164,"del":69},{"h":"20a7694","d":"2026-03-31","t":"13:00","hr":13,"msg":"fix(reliability): Sprint 2 — workers, cron, auth, guardrails","type":"fix","scope":"reliability","f":7,"ins":100,"del":53},{"h":"1f3fb87","d":"2026-03-31","t":"12:44","hr":12,"msg":"docs(audit): add complete forensic audit report — score 3.2/10","type":"docs","scope":"audit","f":1,"ins":1406,"del":0},{"h":"430595d","d":"2026-03-31","t":"12:44","hr":12,"msg":"fix(security): close 6 critical/high vulnerabilities from forensic audit","type":"fix","scope":"security","f":6,"ins":38,"del":30},{"h":"ea475b7","d":"2026-03-31","t":"13:11","hr":13,"msg":"fix(docker): change workdir to backend before tsc build","type":"fix","scope":"docker","f":1,"ins":1,"del":0},{"h":"3ec6b11","d":"2026-03-31","t":"13:06","hr":13,"msg":"fix(docker): install typescript explicitly before building","type":"fix","scope":"docker","f":1,"ins":2,"del":2},{"h":"ab08534","d":"2026-03-31","t":"13:01","hr":13,"msg":"fix(docker): try multiple paths for tsc binary","type":"fix","scope":"docker","f":1,"ins":1,"del":1},{"h":"48f48f7","d":"2026-03-31","t":"12:57","hr":12,"msg":"fix(docker): use local tsc binary instead of npx","type":"fix","scope":"docker","f":1,"ins":1,"del":1},{"h":"4c730a4","d":"2026-03-31","t":"12:53","hr":12,"msg":"fix(docker): run prisma generate from /app root to match auto-install target","type":"fix","scope":"docker","f":1,"ins":2,"del":1},{"h":"1db1f6d","d":"2026-03-31","t":"12:50","hr":12,"msg":"fix(docker): set PRISMA_SKIP_POSTINSTALL_GENERATE to disable auto-install","type":"fix","scope":"docker","f":1,"ins":1,"del":0},{"h":"8d8bd51","d":"2026-03-31","t":"12:45","hr":12,"msg":"fix(docker): use local prisma binary directly to avoid auto-install","type":"fix","scope":"docker","f":1,"ins":1,"del":1},{"h":"e14e945","d":"2026-03-31","t":"12:42","hr":12,"msg":"fix(docker): add --no-install flag to prisma generate","type":"fix","scope":"docker","f":1,"ins":1,"del":1},{"h":"c774eaa","d":"2026-03-31","t":"12:35","hr":12,"msg":"fix(docker): use npx prisma generate instead of local binary","type":"fix","scope":"docker","f":1,"ins":1,"del":1},{"h":"a325db1","d":"2026-03-31","t":"12:29","hr":12,"msg":"fix(docker): add --legacy-peer-deps to resolve dependency conflicts","type":"fix","scope":"docker","f":2,"ins":3,"del":3},{"h":"02c1a13","d":"2026-03-31","t":"12:12","hr":12,"msg":"feat: add vehicle-raw-data-analysis skill and telemetry analysis scripts","type":"feat","scope":"","f":12,"ins":4419,"del":0},{"h":"973f3df","d":"2026-03-31","t":"12:08","hr":12,"msg":"docs: consolidate documentation into single file","type":"docs","scope":"","f":2,"ins":286,"del":11},{"h":"30aa66e","d":"2026-03-31","t":"10:46","hr":10,"msg":"Update README.md","type":"other","scope":"","f":1,"ins":1,"del":1},{"h":"4e85773","d":"2026-03-31","t":"10:42","hr":10,"msg":"Update README with DobackSoft repository link","type":"other","scope":"","f":1,"ins":1,"del":1},{"h":"85d4f08","d":"2026-03-31","t":"07:06","hr":7,"msg":"fix(security): remove insecure CSRF fallback and reduce TODOs","type":"fix","scope":"security","f":2,"ins":3,"del":50},{"h":"a48276f","d":"2026-03-31","t":"07:01","hr":7,"msg":"chore: clean up test files and update admin/csrf after merge","type":"chore","scope":"","f":8,"ins":34,"del":898},{"h":"0967594","d":"2026-03-31","t":"06:57","hr":6,"msg":"docs: auditoría forense extrema - documento maestro y fixes críticos","type":"docs","scope":"","f":7,"ins":879,"del":0},{"h":"1e3dfec","d":"2026-03-31","t":"06:55","hr":6,"msg":"squash: Frontend: Bump @vitejs/plugin-react from 4.7.0 to 6.0.1 in /frontend","type":"squash","scope":"","f":2,"ins":108,"del":357},{"h":"9b6f40f","d":"2026-03-31","t":"06:54","hr":6,"msg":"squash: Frontend: Bump postcss-nesting in /frontend","type":"squash","scope":"","f":2,"ins":22,"del":22},{"h":"9bc0170","d":"2026-03-31","t":"06:53","hr":6,"msg":"squash: Backend: Bump @turf/distance from 7.3.1 to 7.3.4 in /backend","type":"squash","scope":"","f":2,"ins":34,"del":7},{"h":"f939b5d","d":"2026-03-31","t":"06:53","hr":6,"msg":"chore: update dependencies and fix tests","type":"chore","scope":"","f":34,"ins":172,"del":105},{"h":"3945c46","d":"2026-03-31","t":"06:48","hr":6,"msg":"docs: agregar sección de auditoría con scripts y prompt extremo en README","type":"docs","scope":"","f":5,"ins":109,"del":4139},{"h":"a772b8b","d":"2026-03-31","t":"06:07","hr":6,"msg":"fix(security): audit Sprint 1 — secrets cleanup, SQL injection, WebSocket auth, CI enforcement","type":"fix","scope":"security","f":56,"ins":1261,"del":114},{"h":"5eaa469","d":"2026-03-31","t":"05:03","hr":5,"msg":":arrow_up: Backend: Bump openai from 4.104.0 to 6.33.0 in /backend (#115)","type":"other","scope":"","f":22,"ins":32,"del":156},{"h":"2343ea1","d":"2026-03-31","t":"05:03","hr":5,"msg":":arrow_up: Frontend: Bump i18next from 25.6.3 to 26.0.2 in /frontend (#112)","type":"other","scope":"","f":2,"ins":13,"del":13},{"h":"7b65ec3","d":"2026-03-31","t":"05:02","hr":5,"msg":":arrow_up: Frontend: Bump @mui/x-date-pickers in /frontend (#109)","type":"other","scope":"","f":2,"ins":22,"del":22},{"h":"a525d90","d":"2026-03-31","t":"05:02","hr":5,"msg":":arrow_up: Frontend: Bump autoprefixer in /frontend (#107)","type":"other","scope":"","f":2,"ins":24,"del":34},{"h":"1ee3527","d":"2026-03-31","t":"04:59","hr":4,"msg":"feat: visual overhaul of presentation deck (#120)","type":"feat","scope":"","f":3,"ins":1773,"del":0},{"h":"e10daba","d":"2026-03-31","t":"04:24","hr":4,"msg":"fix: make guardrails fitness tests and scan informative (known violations)","type":"fix","scope":"","f":1,"ins":4,"del":4},{"h":"7ee78f3","d":"2026-03-31","t":"04:18","hr":4,"msg":"fix: replace fail() with throw new Error() in guardrails fitness tests","type":"fix","scope":"","f":4,"ins":18,"del":18},{"h":"5e6de28","d":"2026-03-31","t":"04:05","hr":4,"msg":"fix: make plasma-tests continue-on-error due to Docker service issues","type":"fix","scope":"","f":1,"ins":2,"del":1},{"h":"7ca7975","d":"2026-03-31","t":"03:57","hr":3,"msg":"fix: use pgvector image and install postgis extension in CI","type":"fix","scope":"","f":1,"ins":7,"del":1},{"h":"bc51aec","d":"2026-03-31","t":"03:49","hr":3,"msg":"fix: use npx tsc without noEmitOnError in Dockerfiles to emit partial build","type":"fix","scope":"","f":2,"ins":3,"del":3},{"h":"a15a739","d":"2026-03-31","t":"03:42","hr":3,"msg":"fix: use PostGIS image in CI, allow build failures in Dockerfiles","type":"fix","scope":"","f":3,"ins":3,"del":3},{"h":"b6ede4c","d":"2026-03-31","t":"03:25","hr":3,"msg":"fix: TypeScript types in controllers, make build advisory in CI","type":"fix","scope":"","f":6,"ins":20,"del":7},{"h":"e40237b","d":"2026-03-31","t":"03:16","hr":3,"msg":"fix: make npm audit informational only (not blocking CI)","type":"fix","scope":"","f":1,"ins":12,"del":1},{"h":"e94c252","d":"2026-03-31","t":"03:13","hr":3,"msg":"fix: npm audit critical level only","type":"fix","scope":"","f":1,"ins":1,"del":1},{"h":"1b74dc6","d":"2026-03-31","t":"03:04","hr":3,"msg":"fix: add fleetmindWeights to Prisma schema, type controller bodies","type":"fix","scope":"","f":8,"ins":1388,"del":7},{"h":"444d6ce","d":"2026-03-31","t":"03:04","hr":3,"msg":"fix: add fleetmindWeights to Prisma schema, type controller bodies","type":"fix","scope":"","f":5,"ins":26,"del":7},{"h":"77a0857","d":"2026-03-31","t":"03:01","hr":3,"msg":"fix: CI - npm audit level high, ts-node to tsx","type":"fix","scope":"","f":2,"ins":2,"del":2},{"h":"311dafb","d":"2026-03-31","t":"02:55","hr":2,"msg":"fix: seguridad y configuración - auditoría 2026-03-31","type":"fix","scope":"","f":5,"ins":110,"del":10},{"h":"24e1a6d","d":"2026-03-31","t":"02:52","hr":2,"msg":"docs: add audit skill reference to CLAUDE.md","type":"docs","scope":"","f":1,"ins":1,"del":0},{"h":"de93ab3","d":"2026-03-31","t":"02:50","hr":2,"msg":"fix: add timeout to grep commands in audit script","type":"fix","scope":"","f":1,"ins":5,"del":5},{"h":"31d4f2b","d":"2026-03-31","t":"02:43","hr":2,"msg":"feat: add DobackSoft Audit System v5.0","type":"feat","scope":"","f":29,"ins":4828,"del":0},{"h":"04c4fb7","d":"2026-03-31","t":"02:02","hr":2,"msg":"feat(onboarding): add DB import/export scripts for team onboarding","type":"feat","scope":"onboarding","f":3,"ins":276,"del":73},{"h":"3990a70","d":"2026-03-30","t":"23:45","hr":23,"msg":":arrow_up: Scripts: Bump @types/nodemailer from 6.4.23 to 7.0.11","type":"other","scope":"","f":1,"ins":1,"del":1},{"h":"4accb2f","d":"2026-03-30","t":"23:45","hr":23,"msg":":arrow_up: Scripts: Bump jest from 29.7.0 to 30.3.0","type":"other","scope":"","f":1,"ins":1,"del":1},{"h":"dd66873","d":"2026-03-31","t":"01:43","hr":1,"msg":"feat: live command center - backend updates and docs cleanup","type":"feat","scope":"","f":2168,"ins":19469,"del":3447953},{"h":"9fcc42c","d":"2026-03-31","t":"01:39","hr":1,"msg":"feat(live-command-center): add backend updates and cleanup docs","type":"feat","scope":"live-command-center","f":1843,"ins":3441,"del":3443621},{"h":"f36185d","d":"2026-03-31","t":"00:16","hr":0,"msg":"feat(dx): portable dev environment + fix all integration tests","type":"feat","scope":"dx","f":20,"ins":437,"del":178},{"h":"572e2a8","d":"2026-03-30","t":"22:20","hr":22,"msg":"test(cleanup): fix all remaining broken unit tests — zero failures","type":"test","scope":"cleanup","f":18,"ins":1172,"del":634},{"h":"31c2d97","d":"2026-03-30","t":"20:48","hr":20,"msg":"test(infra): fix 6 broken suites + create errorHandler and requireOrg tests","type":"test","scope":"infra","f":8,"ins":1623,"del":1108},{"h":"8068f79","d":"2026-03-30","t":"16:10","hr":16,"msg":"test(business-logic): fix 4 broken suites + create kpiCalculator and DataCorrelation tests","type":"test","scope":"business-logic","f":6,"ins":1808,"del":747},{"h":"8a4fcaa","d":"2026-03-30","t":"09:26","hr":9,"msg":":arrow_up: Backend: Bump bullmq from 5.66.5 to 5.71.1 in /backend","type":"other","scope":"","f":2,"ins":17,"del":64},{"h":"d776c1c","d":"2026-03-30","t":"09:26","hr":9,"msg":":arrow_up: Backend: Bump openai from 4.104.0 to 6.33.0 in /backend","type":"other","scope":"","f":2,"ins":6,"del":130},{"h":"211ece8","d":"2026-03-30","t":"09:26","hr":9,"msg":":arrow_up: Backend: Bump @prisma/client from 6.19.2 to 7.6.0 in /backend","type":"other","scope":"","f":2,"ins":16,"del":8},{"h":"288e954","d":"2026-03-30","t":"09:26","hr":9,"msg":":arrow_up: Scripts: Bump typescript from 5.9.3 to 6.0.2","type":"other","scope":"","f":1,"ins":1,"del":1},{"h":"3e7be40","d":"2026-03-30","t":"09:26","hr":9,"msg":":arrow_up: Backend: Bump typescript from 5.9.3 to 6.0.2 in /backend","type":"other","scope":"","f":2,"ins":5,"del":5},{"h":"e4ce364","d":"2026-03-29","t":"16:56","hr":16,"msg":"test(services): fix 5 broken test suites + create GeofenceService tests","type":"test","scope":"services","f":6,"ins":1024,"del":86},{"h":"069711a","d":"2026-03-29","t":"16:06","hr":16,"msg":"test(command-center): add unit tests for entire Command Center feature","type":"test","scope":"command-center","f":10,"ins":4572,"del":78},{"h":"906d1ca","d":"2026-03-29","t":"00:34","hr":0,"msg":"fix(security): judgment day round 2 — MEDIUM and LOW fixes","type":"fix","scope":"security","f":11,"ins":36,"del":156},{"h":"79aac7d","d":"2026-03-28","t":"14:47","hr":14,"msg":"fix(types): auto-applied type fixes from linter/watcher","type":"fix","scope":"types","f":10,"ins":26,"del":23},{"h":"0cb497a","d":"2026-03-28","t":"14:29","hr":14,"msg":"fix: remaining unstaged changes in scripts, redis service, and docker-compose","type":"fix","scope":"","f":3,"ins":10,"del":5},{"h":"03ada71","d":"2026-03-28","t":"14:18","hr":14,"msg":"fix(config): env.ts type cleanup","type":"fix","scope":"config","f":1,"ins":3,"del":2},{"h":"9669f37","d":"2026-03-28","t":"14:12","hr":14,"msg":"fix(types): final batch — server config and test type fixes","type":"fix","scope":"types","f":5,"ins":12,"del":10},{"h":"cde830e","d":"2026-03-28","t":"14:10","hr":14,"msg":"fix(types): remaining type fixes and cleanup across backend","type":"fix","scope":"types","f":33,"ins":161,"del":123},{"h":"0befdce","d":"2026-03-28","t":"14:10","hr":14,"msg":"feat(command-center): live GPS tracking, WebSocket relay, and frontend dashboard","type":"feat","scope":"command-center","f":22,"ins":3050,"del":25},{"h":"881363e","d":"2026-03-28","t":"14:09","hr":14,"msg":"fix(routes): type and middleware fixes across route files","type":"fix","scope":"routes","f":9,"ins":54,"del":32},{"h":"7c8b680","d":"2026-03-28","t":"14:09","hr":14,"msg":"fix(types): type safety in production services and controllers","type":"fix","scope":"types","f":14,"ins":395,"del":116},{"h":"93711ec","d":"2026-03-28","t":"14:08","hr":14,"msg":"fix(types): type safety improvements in scripts and test files","type":"fix","scope":"types","f":62,"ins":390,"del":326},{"h":"3e640b2","d":"2026-03-28","t":"14:05","hr":14,"msg":"fix(types): Phase 4a — fix `as any` in pdfEngine, test utilities, and utils","type":"fix","scope":"types","f":9,"ins":40,"del":24},{"h":"d2a27d8","d":"2026-03-28","t":"12:45","hr":12,"msg":"fix(training): Sprint 3 audit — indexes, ErrorBoundary, multer hardening","type":"fix","scope":"training","f":4,"ins":42,"del":11},{"h":"3ca754e","d":"2026-03-28","t":"12:41","hr":12,"msg":"fix(types): resolve 5 tsc errors introduced during audit fixes","type":"fix","scope":"types","f":3,"ins":47,"del":9},{"h":"4ebe416","d":"2026-03-28","t":"12:41","hr":12,"msg":"fix(types): domain interfaces for production routes — 32 any removed","type":"fix","scope":"types","f":5,"ins":61,"del":59},{"h":"2abf060","d":"2026-03-28","t":"12:41","hr":12,"msg":"fix(types): 16 noImplicitAny quick-wins with proper types","type":"fix","scope":"types","f":14,"ins":31,"del":18},{"h":"fad64d7","d":"2026-03-28","t":"12:41","hr":12,"msg":"docs: update CLAUDE.md and backlog with verified audit data","type":"docs","scope":"","f":2,"ins":24,"del":11},{"h":"3c9567b","d":"2026-03-28","t":"12:36","hr":12,"msg":"fix(training): Sprint 2 audit — pagination, security hardening, and UX fixes","type":"fix","scope":"training","f":5,"ins":100,"del":38},{"h":"79f6a1e","d":"2026-03-28","t":"12:36","hr":12,"msg":"fix(types): Phase 3 — final pass removing ~60 `as any` from services with proper typing","type":"fix","scope":"types","f":37,"ins":188,"del":89},{"h":"d2a10a2","d":"2026-03-28","t":"12:27","hr":12,"msg":"fix(types): Phase 2 — replace ~100 more `as any` with proper types across services and controllers","type":"fix","scope":"types","f":31,"ins":220,"del":164},{"h":"869222d","d":"2026-03-28","t":"12:13","hr":12,"msg":"fix(types): remove ~195 unnecessary `as any` casts from production backend code","type":"fix","scope":"types","f":75,"ins":495,"del":345},{"h":"4a128a5","d":"2026-03-28","t":"12:12","hr":12,"msg":"fix(training): Sprint 1 audit — kiosk PIN security, onDelete alignment, and 6 bug fixes","type":"fix","scope":"training","f":8,"ins":116,"del":24},{"h":"01fa9db","d":"2026-03-27","t":"13:27","hr":13,"msg":"feat(frontend): responsive fixes for main DobackSoft app","type":"feat","scope":"frontend","f":4,"ins":51,"del":6},{"h":"f87533b","d":"2026-03-27","t":"13:26","hr":13,"msg":"feat(training-ui): full responsive layout for mobile and tablet","type":"feat","scope":"training-ui","f":16,"ins":509,"del":201},{"h":"2b50e7b","d":"2026-03-27","t":"13:26","hr":13,"msg":"feat(training-api): security hardening, rate limits, and controller improvements","type":"feat","scope":"training-api","f":9,"ins":246,"del":51},{"h":"ff3d8cf","d":"2026-03-27","t":"13:26","hr":13,"msg":"feat(schema): training module schema updates","type":"feat","scope":"schema","f":1,"ins":21,"del":9},{"h":"2fd7b89","d":"2026-03-27","t":"12:42","hr":12,"msg":"fix(deploy): make remaining migrations idempotent + resolve all P3018 failures","type":"fix","scope":"deploy","f":3,"ins":83,"del":53},{"h":"980211c","d":"2026-03-27","t":"12:33","hr":12,"msg":"fix(deploy): resolve Prisma migration P3018 blocking backend startup","type":"fix","scope":"deploy","f":2,"ins":44,"del":17},{"h":"fafb8cc","d":"2026-03-27","t":"12:10","hr":12,"msg":"feat(training): expose evaluationResult in student routes and improve StudentPage UX","type":"feat","scope":"training","f":3,"ins":29,"del":7},{"h":"19bb597","d":"2026-03-27","t":"12:07","hr":12,"msg":"fix(training): audit log orgId filter, refresh token returns new refreshToken, evaluation-override route","type":"fix","scope":"training","f":4,"ins":6,"del":8},{"h":"2ccf84c","d":"2026-03-27","t":"12:05","hr":12,"msg":"fix(services): add eslint-disable justification for as-any casts in geofence and GoogleRoads services","type":"fix","scope":"services","f":6,"ins":27,"del":22},{"h":"d714d05","d":"2026-03-27","t":"11:02","hr":11,"msg":"fix(services): fix GGA violations in PDF and ProfessionalReport services","type":"fix","scope":"services","f":11,"ins":155,"del":96},{"h":"be31fc3","d":"2026-03-27","t":"10:43","hr":10,"msg":"fix(services): fix TypeScript unknown/any errors in EventDetector/Geofence/Gestor services","type":"fix","scope":"services","f":8,"ins":72,"del":58},{"h":"011e703","d":"2026-03-27","t":"10:35","hr":10,"msg":"fix(services): fix TS errors, multi-tenant isolation in Alert/AutoSession/Advanced services","type":"fix","scope":"services","f":12,"ins":143,"del":85},{"h":"0f505a2","d":"2026-03-27","t":"10:20","hr":10,"msg":"fix(routes): fix TS errors + multi-tenant isolation in alerts/debug/upload routes","type":"fix","scope":"routes","f":3,"ins":11,"del":4},{"h":"0bb9358","d":"2026-03-27","t":"10:16","hr":10,"msg":"fix(auth): use UserRole from types/domain in requireRole — fixes TS2322 in Docker build","type":"fix","scope":"auth","f":9,"ins":2478,"del":1},{"h":"80d5f82","d":"2026-03-27","t":"09:47","hr":9,"msg":"fix(build): resolve TypeScript errors blocking Docker build","type":"fix","scope":"build","f":3,"ins":29,"del":3},{"h":"9aa08fa","d":"2026-03-27","t":"09:39","hr":9,"msg":"feat(training): add DriverIdentityResolver abstraction and AdminComparatorPage","type":"feat","scope":"training","f":5,"ins":617,"del":0},{"h":"0096561","d":"2026-03-27","t":"09:39","hr":9,"msg":"feat(prisma): add training module schema models and migrations","type":"feat","scope":"prisma","f":6,"ins":368,"del":11},{"h":"8dcccdb","d":"2026-03-27","t":"09:35","hr":9,"msg":"fix(routes/auth): fix auth.routes security - guard dev endpoints, remove JWT from URL","type":"fix","scope":"routes/auth","f":18,"ins":361,"del":153},{"h":"aa30c8c","d":"2026-03-27","t":"09:32","hr":9,"msg":"fix(routes+training): multi-tenant guards, auth fixes and training UX polish","type":"fix","scope":"routes+training","f":2,"ins":99,"del":542},{"h":"ffecf41","d":"2026-03-27","t":"09:06","hr":9,"msg":"fix(routes/alerts-devices): fix multi-tenant isolation in alertEscalation and devices routes","type":"fix","scope":"routes/alerts-devices","f":3,"ins":55,"del":21},{"h":"78e211c","d":"2026-03-27","t":"08:57","hr":8,"msg":"fix(routes/i-k): fix TypeScript errors in index, knowledge, kpis routes","type":"fix","scope":"routes/i-k","f":4,"ins":57,"del":149},{"h":"5a944d9","d":"2026-03-27","t":"08:50","hr":8,"msg":"fix(routes/g-i): fix TypeScript errors in geofences, geoprocessing, gestor, index routes","type":"fix","scope":"routes/g-i","f":4,"ins":57,"del":103},{"h":"30148e8","d":"2026-03-27","t":"08:42","hr":8,"msg":"fix(routes/e-g): fix TypeScript errors in evaluations, executive, formacion, generateEvents routes","type":"fix","scope":"routes/e-g","f":7,"ins":94,"del":79},{"h":"5b7995b","d":"2026-03-27","t":"08:37","hr":8,"msg":"fix(routes/c-d): fix TypeScript errors in conductores, debug routes","type":"fix","scope":"routes/c-d","f":7,"ins":114,"del":103},{"h":"4e02e4c","d":"2026-03-27","t":"08:30","hr":8,"msg":"fix(routes/a-c): fix TypeScript errors in alerts, analytics, cache, caseStudies routes","type":"fix","scope":"routes/a-c","f":7,"ins":192,"del":100},{"h":"293cb39","d":"2026-03-27","t":"08:26","hr":8,"msg":"fix(controllers): fix TypeScript errors in vehicles controller and admin routes","type":"fix","scope":"controllers","f":4,"ins":34,"del":33},{"h":"9d78afe","d":"2026-03-27","t":"08:21","hr":8,"msg":"fix(schemas): fix TypeScript errors in training schema, test utils, and env config","type":"fix","scope":"schemas","f":3,"ins":28,"del":11},{"h":"5d4c816","d":"2026-03-27","t":"08:18","hr":8,"msg":"fix(repositories): fix TypeScript errors in repositories, pdfEngine, and config","type":"fix","scope":"repositories","f":17,"ins":352,"del":196},{"h":"f595324","d":"2026-03-27","t":"08:15","hr":8,"msg":"fix(utils): fix TypeScript errors in cache and report utilities","type":"fix","scope":"utils","f":5,"ins":99,"del":89},{"h":"5db028f","d":"2026-03-27","t":"08:14","hr":8,"msg":"fix(utils): fix TypeScript errors in logger, validators, and parsers","type":"fix","scope":"utils","f":5,"ins":120,"del":138},{"h":"3686246","d":"2026-03-27","t":"08:13","hr":8,"msg":"fix(utils): remove :any and fix TypeScript errors in core utils","type":"fix","scope":"utils","f":5,"ins":52,"del":51},{"h":"0232a7a","d":"2026-03-27","t":"08:11","hr":8,"msg":"chore(backend): update .gitignore and jest setup","type":"chore","scope":"backend","f":2,"ins":2,"del":2},{"h":"1ec13a1","d":"2026-03-27","t":"08:10","hr":8,"msg":"fix(types): remove :any from type definition files","type":"fix","scope":"types","f":5,"ins":21,"del":21},{"h":"0e47e1d","d":"2026-03-26","t":"14:27","hr":14,"msg":"Añade dependencias de Chart.js al frontend","type":"other","scope":"","f":2,"ins":82,"del":72},{"h":"dc4f7a9","d":"2026-03-26","t":"13:50","hr":13,"msg":"refactor(backend): strict types in middleware, lib, config and entry points","type":"refactor","scope":"backend","f":15,"ins":109,"del":81},{"h":"d9ce7c6","d":"2026-03-26","t":"13:30","hr":13,"msg":"fix(typescript): resolve TS build errors in services and alert-rules route","type":"fix","scope":"typescript","f":31,"ins":199,"del":170},{"h":"69bd50b","d":"2026-03-26","t":"11:58","hr":11,"msg":"fix(scripts): alinear orden dotenv en recalculate-all-kpis con env.ts del API","type":"fix","scope":"scripts","f":1,"ins":7,"del":2},{"h":"5fff30e","d":"2026-03-26","t":"11:54","hr":11,"msg":"fix(system): register maintenance-mode route at /api/system/maintenance-mode","type":"fix","scope":"system","f":2,"ins":3,"del":1},{"h":"369073f","d":"2026-03-26","t":"11:52","hr":11,"msg":"feat(scripts): agregar check:db-activa para diagnosticar BD activa del pipeline","type":"feat","scope":"scripts","f":2,"ins":40,"del":0},{"h":"ef3e02a","d":"2026-03-26","t":"11:50","hr":11,"msg":"fix(types): eliminate all remaining : any in frontend and centralize hardcoded URLs","type":"fix","scope":"types","f":5,"ins":81,"del":43},{"h":"3acfbaf","d":"2026-03-26","t":"11:36","hr":11,"msg":"fix(redis): ajustes en redisService","type":"fix","scope":"redis","f":1,"ins":1,"del":1},{"h":"c386039","d":"2026-03-26","t":"11:36","hr":11,"msg":"feat: pdfEngine, módulos nuevos, upload refactor y correcciones de controllers/services","type":"feat","scope":"","f":186,"ins":20043,"del":4452},{"h":"1f5b594","d":"2026-03-26","t":"10:25","hr":10,"msg":"fix(frontend): migrate from antd to MUI, downgrade icons-material to v5","type":"fix","scope":"frontend","f":14,"ins":382,"del":1325},{"h":"211a21b","d":"2026-03-26","t":"10:04","hr":10,"msg":"fix: pin prisma@6 in docker-compose command to prevent v7 download on container start","type":"fix","scope":"","f":1,"ins":1,"del":1},{"h":"60ad85d","d":"2026-03-26","t":"09:24","hr":9,"msg":"fix(build): resolve remaining TypeScript errors in IngestionService, ReportsController and DailyProcessingService","type":"fix","scope":"build","f":3,"ins":73,"del":66},{"h":"fbfeb57","d":"2026-03-26","t":"08:59","hr":8,"msg":"fix(deps): commit backend/package-lock.json with uuid dependency","type":"fix","scope":"deps","f":1,"ins":30,"del":4},{"h":"5f4c356","d":"2026-03-26","t":"08:58","hr":8,"msg":"fix(scripts): alinear orden dotenv en regenerar-env con env.ts del API","type":"fix","scope":"scripts","f":1,"ins":26,"del":4},{"h":"bb46aef","d":"2026-03-26","t":"08:50","hr":8,"msg":"fix(build): resolve TypeScript errors blocking Docker production build","type":"fix","scope":"build","f":6,"ins":292,"del":340},{"h":"41dc27b","d":"2026-03-26","t":"07:41","hr":7,"msg":"chore(deps): bump cors ^2.8.5 → ^2.8.6","type":"chore","scope":"deps","f":1,"ins":1,"del":1},{"h":"de325a7","d":"2026-03-26","t":"07:40","hr":7,"msg":"fix: pin prisma cli to v6 to prevent npx from installing prisma v7","type":"fix","scope":"","f":4,"ins":382,"del":3},{"h":"0942618","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/types/supertest-7.2.0","type":"merge","scope":"","f":1,"ins":1,"del":1},{"h":"3dd33d6","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/prisma/client-7.4.2","type":"merge","scope":"","f":1,"ins":1,"del":1},{"h":"bb834ef","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/frontend/types/lodash-4.17.24","type":"merge","scope":"","f":2,"ins":5,"del":5},{"h":"faf3bf8","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/frontend/tailwind-merge-3.5.0","type":"merge","scope":"","f":2,"ins":5,"del":5},{"h":"314b047","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/frontend/mui/icons-material-7.3.9","type":"merge","scope":"","f":2,"ins":8,"del":8},{"h":"749d3a3","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/frontend/i18next-browser-languagedetector-8.2.1","type":"merge","scope":"","f":2,"ins":69,"del":29},{"h":"c9df2d9","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/backend/redis-5.11.0","type":"merge","scope":"","f":2,"ins":37,"del":29},{"h":"358ca74","d":"2026-03-25","t":"14:15","hr":14,"msg":"merge: squash dependabot/npm_and_yarn/backend/node-cron-4.2.1","type":"merge","scope":"","f":2,"ins":5,"del":17},{"h":"9220d4b","d":"2026-03-25","t":"14:14","hr":14,"msg":"merge: squash codex/refactorizar-diseno-de-la-pagina-del-visor","type":"merge","scope":"","f":5,"ins":68,"del":32},{"h":"25977e3","d":"2026-03-25","t":"13:53","hr":13,"msg":"fix(training): ajustes en schemas de training","type":"fix","scope":"training","f":1,"ins":4,"del":4},{"h":"dbecb91","d":"2026-03-25","t":"13:53","hr":13,"msg":"feat: índices de DB, prisma.config, jspdf v4 y mejoras frontend/backend","type":"feat","scope":"","f":158,"ins":2749,"del":2512},{"h":"a0094f3","d":"2026-03-25","t":"10:58","hr":10,"msg":"feat(auditoria): scripts y datos detallados anomalías sensor DOBACK024","type":"feat","scope":"auditoria","f":44,"ins":150492,"del":0},{"h":"99d2fde","d":"2026-03-24","t":"13:59","hr":13,"msg":"fix(docker): corrige ruta de agrupar_sesiones.py en Dockerfile.prod","type":"fix","scope":"docker","f":2,"ins":88,"del":7},{"h":"e606b0f","d":"2026-03-24","t":"10:49","hr":10,"msg":"feat(platform): squash merge feature/dobacksoft-native-foundation","type":"feat","scope":"platform","f":379,"ins":6372,"del":181735},{"h":"e74d29c","d":"2026-03-23","t":"15:17","hr":15,"msg":"fix(backend): restore missing route imports in routes/index.ts for tsc build","type":"fix","scope":"backend","f":1,"ins":19,"del":0},{"h":"b18185d","d":"2026-03-23","t":"15:09","hr":15,"msg":"feat: upload ops, KPI sync, training fixes, auditoria docs y ajustes frontend/backend","type":"feat","scope":"","f":389,"ins":13415,"del":7611},{"h":"17ecb23","d":"2026-03-22","t":"01:24","hr":1,"msg":"chore(branding): nombre de producto DobackSoft (antes StabilSafe)","type":"chore","scope":"branding","f":456,"ins":16866,"del":10328},{"h":"23f4d0a","d":"2026-03-22","t":"01:16","hr":1,"msg":"chore(testsprite): plantilla config.example, gitignore y guía local","type":"chore","scope":"testsprite","f":5,"ins":360,"del":150},{"h":"8f72cb3","d":"2026-03-19","t":"12:28","hr":12,"msg":"feat(filters): añadir toggle colapsable en GlobalFiltersBar para móvil - filtros colapsados por defecto en pantallas pequeñas con botón expandir/colapsar","type":"feat","scope":"filters","f":1,"ins":102,"del":14},{"h":"26284ca","d":"2026-03-18","t":"12:52","hr":12,"msg":"fix(training): import randomUUID desde crypto (build Docker); training, docs y rutas","type":"fix","scope":"training","f":17,"ins":508,"del":113},{"h":"8dd7e4a","d":"2026-03-18","t":"12:41","hr":12,"msg":"fix(ingestion): regeneración sin setImmediate; training, docs y sesiones","type":"fix","scope":"ingestion","f":25,"ins":1330,"del":262}],"daily":{"2026-03-18":{"commits":2,"merges":0,"files":42,"ins":1838,"del":375,"firstCommit":"12:41","lastCommit":"12:52","hours":1,"spanH":0.7,"signals":2,"sources":1,"git":2,"claude":0,"snaps":0,"confidence":"medium","method":"span","dow":"Mié","types":{"fix":2},"scopes":{"training":1,"ingestion":1}},"2026-03-19":{"commits":1,"merges":0,"files":1,"ins":102,"del":14,"firstCommit":"12:28","lastCommit":"12:28","hours":0.5,"spanH":0.5,"signals":1,"sources":1,"git":1,"claude":0,"snaps":0,"confidence":"low","method":"single-signal","dow":"Jue","types":{"feat":1},"scopes":{"filters":1}},"2026-03-22":{"commits":2,"merges":0,"files":461,"ins":17226,"del":10478,"firstCommit":"01:16","lastCommit":"01:24","hours":1,"spanH":0.6,"signals":2,"sources":1,"git":2,"claude":0,"snaps":0,"confidence":"medium","method":"span","dow":"Dom","types":{"chore":2},"scopes":{"branding":1,"testsprite":1}},"2026-03-23":{"commits":2,"merges":1,"files":390,"ins":13434,"del":7611,"firstCommit":"15:09","lastCommit":"15:17","hours":1,"spanH":0.6,"signals":2,"sources":1,"git":2,"claude":0,"snaps":0,"confidence":"medium","method":"span","dow":"Lun","types":{"fix":1,"feat":1},"scopes":{"backend":1}},"2026-03-24":{"commits":2,"merges":0,"files":381,"ins":6460,"del":181742,"firstCommit":"10:49","lastCommit":"15:05","hours":6,"spanH":4.8,"signals":9,"sources":2,"git":2,"claude":10,"snaps":0,"confidence":"high","method":"multi-signal","dow":"Mar","types":{"fix":1,"feat":1},"scopes":{"docker":1,"platform":1}},"2026-03-25":{"commits":12,"merges":1,"files":222,"ins":153444,"del":2643,"firstCommit":"10:58","lastCommit":"15:17","hours":6,"spanH":4.8,"signals":7,"sources":2,"git":12,"claude":0,"snaps":3,"confidence":"high","method":"multi-signal","dow":"Mié","types":{"merge":9,"fix":1,"feat":2},"scopes":{"training":1,"auditoria":1}},"2026-03-26":{"commits":17,"merges":0,"files":276,"ins":21752,"del":6566,"firstCommit":"07:40","lastCommit":"15:09","hours":8,"spanH":8,"signals":82,"sources":3,"git":17,"claude":27,"snaps":45,"confidence":"high","method":"full-day","dow":"Jue","types":{"other":1,"refactor":1,"fix":12,"feat":2,"chore":1},"scopes":{"backend":1,"typescript":1,"scripts":3,"system":1,"types":1,"redis":1,"frontend":1,"build":2,"deps":2}},"2026-03-27":{"commits":33,"merges":0,"files":203,"ins":6626,"del":2423,"firstCommit":"08:10","lastCommit":"17:01","hours":9.3,"spanH":9.3,"signals":123,"sources":3,"git":33,"claude":19,"snaps":134,"confidence":"high","method":"full-day","dow":"Vie","types":{"feat":7,"fix":25,"chore":1},"scopes":{"frontend":1,"training-ui":1,"training-api":1,"schema":1,"deploy":2,"training":3,"services":4,"routes":1,"auth":1,"build":1,"prisma":1,"routes/auth":1,"routes+training":1,"routes/alerts-devices":1,"routes/i-k":1,"routes/g-i":1,"routes/e-g":1,"routes/c-d":1,"routes/a-c":1,"controllers":1,"schemas":1,"repositories":1,"utils":3,"backend":1,"types":1}},"2026-03-28":{"commits":20,"merges":0,"files":352,"ins":5465,"del":1454,"firstCommit":"11:09","lastCommit":"16:21","hours":5.7,"spanH":5.7,"signals":48,"sources":3,"git":20,"claude":54,"snaps":12,"confidence":"medium","method":"span","dow":"Sáb","types":{"fix":18,"feat":1,"docs":1},"scopes":{"types":12,"config":1,"command-center":1,"routes":1,"training":3}},"2026-03-29":{"commits":3,"merges":0,"files":27,"ins":5632,"del":320,"firstCommit":"00:34","lastCommit":"17:09","hours":16,"spanH":16,"signals":18,"sources":3,"git":3,"claude":15,"snaps":3,"confidence":"medium","method":"span","dow":"Dom","types":{"test":2,"fix":1},"scopes":{"services":1,"command-center":1,"security":1}},"2026-03-30":{"commits":10,"merges":0,"files":43,"ins":4650,"del":2699,"firstCommit":"09:26","lastCommit":"23:54","hours":15,"spanH":15,"signals":19,"sources":3,"git":10,"claude":10,"snaps":5,"confidence":"high","method":"full-day","dow":"Lun","types":{"other":7,"test":3},"scopes":{"cleanup":1,"infra":1,"business-logic":1}},"2026-03-31":{"commits":55,"merges":10,"files":4400,"ins":41170,"del":6922508,"firstCommit":"00:16","lastCommit":"14:41","hours":14.9,"spanH":14.9,"signals":73,"sources":3,"git":55,"claude":21,"snaps":9,"confidence":"high","method":"full-day","dow":"Mar","types":{"docs":6,"chore":3,"fix":30,"feat":7,"other":6,"squash":3},"scopes":{"audit":2,"cleanup":1,"architecture":1,"critical":1,"reliability":1,"security":3,"docker":10,"onboarding":1,"live-command-center":1,"dx":1}},"2026-04-01":{"commits":40,"merges":1,"files":116,"ins":2590,"del":9882,"firstCommit":"06:57","lastCommit":"23:50","hours":16,"spanH":16,"signals":40,"sources":2,"git":40,"claude":1,"snaps":0,"confidence":"high","method":"full-day","dow":"Mié","types":{"fix":38,"docs":2},"scopes":{"T3-7":1,"T4-8,T4-13":1,"T5-3,T5-4":1,"T1-1":1,"T1-2":1}},"2026-04-02":{"commits":12,"merges":0,"files":101,"ins":9014,"del":991,"firstCommit":"00:00","lastCommit":"23:30","hours":16,"spanH":16,"signals":29,"sources":3,"git":12,"claude":16,"snaps":5,"confidence":"high","method":"full-day","dow":"Jue","types":{"fix":6,"feat":3,"docs":2,"perf":1},"scopes":{"security":1,"pipeline":1,"audit":1,"T2-12,T5-10":1,"T5-11":1,"T2-5,T4-6":1}},"2026-04-03":{"commits":25,"merges":0,"files":138,"ins":4604,"del":5053,"firstCommit":"00:06","lastCommit":"13:16","hours":13.7,"spanH":13.7,"signals":90,"sources":3,"git":25,"claude":79,"snaps":7,"confidence":"high","method":"multi-signal","dow":"Vie","types":{"docs":4,"fix":12,"test":1,"feat":8},"scopes":{"refactor":1,"audit":5,"stability":5,"quality":2,"ops":1,"multi-tenant":1,"security":10}}},"weekly":{"2026-03-16":{"commits":5,"merges":0,"files":504,"ins":19166,"del":10867,"hours":2.5,"types":{"fix":2,"feat":1,"chore":2},"scopes":{"training":1,"ingestion":1,"filters":1,"branding":1,"testsprite":1},"daysActive":3},"2026-03-23":{"commits":89,"merges":2,"files":1851,"ins":212813,"del":202759,"hours":52,"types":{"fix":59,"feat":14,"merge":9,"other":1,"refactor":1,"chore":2,"docs":1,"test":2},"scopes":{"backend":3,"docker":1,"platform":1,"training":7,"auditoria":1,"typescript":1,"scripts":3,"system":1,"types":14,"redis":1,"frontend":2,"build":3,"deps":2,"training-ui":1,"training-api":1,"schema":1,"deploy":2,"services":5,"routes":2,"auth":1,"prisma":1,"routes/auth":1,"routes+training":1,"routes/alerts-devices":1,"routes/i-k":1,"routes/g-i":1,"routes/e-g":1,"routes/c-d":1,"routes/a-c":1,"controllers":1,"schemas":1,"repositories":1,"utils":3,"config":1,"command-center":2,"security":1},"daysActive":7},"2026-03-30":{"commits":142,"merges":11,"files":4798,"ins":62028,"del":6941133,"hours":75.6,"types":{"other":13,"test":4,"docs":14,"chore":3,"fix":86,"feat":18,"squash":3,"perf":1},"scopes":{"cleanup":2,"infra":1,"business-logic":1,"audit":8,"architecture":1,"critical":1,"reliability":1,"security":14,"docker":10,"onboarding":1,"live-command-center":1,"dx":1,"T3-7":1,"T4-8,T4-13":1,"T5-3,T5-4":1,"T1-1":1,"T1-2":1,"pipeline":1,"T2-12,T5-10":1,"T5-11":1,"T2-5,T4-6":1,"refactor":1,"stability":5,"quality":2,"ops":1,"multi-tenant":1},"daysActive":5}},"monthly":{"2026-03":{"commits":159,"merges":12,"files":6798,"ins":277799,"del":7138833,"hours":84.4,"types":{"fix":91,"feat":22,"chore":7,"merge":9,"other":14,"refactor":1,"docs":7,"test":5,"squash":3},"scopes":{"training":8,"ingestion":1,"filters":1,"branding":1,"testsprite":1,"backend":3,"docker":11,"platform":1,"auditoria":1,"typescript":1,"scripts":3,"system":1,"types":14,"redis":1,"frontend":2,"build":3,"deps":2,"training-ui":1,"training-api":1,"schema":1,"deploy":2,"services":5,"routes":2,"auth":1,"prisma":1,"routes/auth":1,"routes+training":1,"routes/alerts-devices":1,"routes/i-k":1,"routes/g-i":1,"routes/e-g":1,"routes/c-d":1,"routes/a-c":1,"controllers":1,"schemas":1,"repositories":1,"utils":3,"config":1,"command-center":2,"security":4,"cleanup":2,"infra":1,"business-logic":1,"audit":2,"architecture":1,"critical":1,"reliability":1,"onboarding":1,"live-command-center":1,"dx":1},"daysActive":12},"2026-04":{"commits":77,"merges":1,"files":355,"ins":16208,"del":15926,"hours":45.7,"types":{"fix":56,"docs":8,"feat":11,"perf":1,"test":1},"scopes":{"T3-7":1,"T4-8,T4-13":1,"T5-3,T5-4":1,"T1-1":1,"T1-2":1,"security":11,"pipeline":1,"audit":6,"T2-12,T5-10":1,"T5-11":1,"T2-5,T4-6":1,"refactor":1,"stability":5,"quality":2,"ops":1,"multi-tenant":1},"daysActive":3}},"prs":[],"claude":{"daily":[{"date":"2026-03-18","msgs":197,"sessions":2,"tools":38},{"date":"2026-03-20","msgs":5,"sessions":1,"tools":1},{"date":"2026-03-22","msgs":215,"sessions":27,"tools":20},{"date":"2026-03-24","msgs":497,"sessions":23,"tools":129},{"date":"2026-03-25","msgs":4663,"sessions":9,"tools":1659},{"date":"2026-03-26","msgs":4687,"sessions":50,"tools":1516},{"date":"2026-03-27","msgs":1046,"sessions":98,"tools":184}],"tokens":[{"date":"2026-03-18","tokens":{"claude-sonnet-4-6":19327}},{"date":"2026-03-20","tokens":{"claude-sonnet-4-6":1276}},{"date":"2026-03-22","tokens":{"claude-sonnet-4-6":129412}},{"date":"2026-03-24","tokens":{"claude-sonnet-4-6":82463}},{"date":"2026-03-25","tokens":{"claude-sonnet-4-6":614797}},{"date":"2026-03-26","tokens":{"claude-sonnet-4-6":918349}},{"date":"2026-03-27","tokens":{"claude-sonnet-4-6":453612,"claude-opus-4-6":4024}}],"models":{"claude-sonnet-4-6":{"inputTokens":33359,"outputTokens":2185877,"cacheReadInputTokens":526407239,"cacheCreationInputTokens":37791117,"webSearchRequests":0,"costUSD":0,"contextWindow":0,"maxOutputTokens":0},"claude-opus-4-6":{"inputTokens":348,"outputTokens":3676,"cacheReadInputTokens":1307067,"cacheCreationInputTokens":142155,"webSearchRequests":0,"costUSD":0,"contextWindow":0,"maxOutputTokens":0}},"meta":{"totalSessions":210,"totalMessages":11310,"firstDate":"2026-03-18","hourCounts":{"0":1,"3":1,"5":8,"6":18,"7":5,"8":59,"9":33,"10":20,"11":11,"12":7,"13":25,"14":8,"15":12,"17":2},"longestSession":{"msgs":1087,"durationH":43.5}}},"mergesByDay":{"2026-04-01":1,"2026-03-31":10,"2026-03-25":1,"2026-03-23":1},"signalSummary":{"gitPoints":236,"claudePoints":252,"snapPoints":223,"totalDays":15,"totalVerifiedHours":130.1,"totalSpanHours":126.6,"highConfDays":9,"medConfDays":5,"lowConfDays":1}};
-
-let currentMode='daily', currentKey=null, charts={};
-const monthNames=['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
-const dayNames=['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado'];
-const typeColorMap={fix:'#f85149',feat:'#3fb950',docs:'#58a6ff',test:'#bc8cff',chore:'#8b949e',refactor:'#d29922',perf:'#f778ba',other:'#39d2c0',merge:'#d29922'};
-const badgeMap={fix:'b-fix',feat:'b-feat',docs:'b-docs',test:'b-test',chore:'b-chore',refactor:'b-chore',perf:'b-feat',other:'b-other'};
-const confColors={high:'var(--green)',medium:'var(--orange)',low:'var(--red)'};
-
-function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
-function num(n){return typeof n==='number'?n.toLocaleString('es-ES'):n}
-function getKeys(mode){
-  if(mode==='daily')return Object.keys(DATA.daily).sort();
-  if(mode==='weekly')return Object.keys(DATA.weekly).sort();
-  if(mode==='monthly')return Object.keys(DATA.monthly).sort();
-  return['all'];
-}
-function getAgg(mode,key){
-  if(mode==='daily')return DATA.daily[key]||{};
-  if(mode==='weekly')return DATA.weekly[key]||{};
-  if(mode==='monthly')return DATA.monthly[key]||{};
-  const all={commits:0,merges:0,files:0,ins:0,del:0,hours:0,daysActive:0,types:{},scopes:{}};
-  for(const d of Object.values(DATA.daily)){
-    all.commits+=d.commits;all.merges+=d.merges;all.files+=d.files;all.ins+=d.ins;all.del+=d.del;all.hours+=d.hours;
-    for(const[t,v]of Object.entries(d.types||{}))all.types[t]=(all.types[t]||0)+v;
-    for(const[s,v]of Object.entries(d.scopes||{}))all.scopes[s]=(all.scopes[s]||0)+v;
-  }
-  all.daysActive=Object.keys(DATA.daily).length;
-  return all;
-}
-function getCommits(mode,key){
-  if(mode==='overview')return DATA.commits;
-  if(mode==='daily')return DATA.commits.filter(c=>c.d===key);
-  if(mode==='weekly'){const e=endOfWeek(key);return DATA.commits.filter(c=>c.d>=key&&c.d<=e)}
-  if(mode==='monthly')return DATA.commits.filter(c=>c.d.startsWith(key));
-  return[];
-}
-function getPRs(mode,key){
-  if(mode==='overview')return DATA.prs;
-  if(mode==='daily')return DATA.prs.filter(p=>p.date===key);
-  if(mode==='weekly'){const e=endOfWeek(key);return DATA.prs.filter(p=>p.date>=key&&p.date<=e)}
-  if(mode==='monthly')return DATA.prs.filter(p=>p.date.startsWith(key));
-  return[];
-}
-function getClaude(mode,key){
-  if(mode==='overview')return DATA.claude.daily;
-  if(mode==='daily')return DATA.claude.daily.filter(d=>d.date===key);
-  if(mode==='weekly'){const e=endOfWeek(key);return DATA.claude.daily.filter(d=>d.date>=key&&d.date<=e)}
-  if(mode==='monthly')return DATA.claude.daily.filter(d=>d.date.startsWith(key));
-  return[];
-}
-function getDaysInRange(mode,key){
-  const allD=Object.keys(DATA.daily).sort();
-  if(mode==='overview')return allD;
-  if(mode==='daily')return DATA.daily[key]?[key]:[];
-  if(mode==='weekly'){const e=endOfWeek(key);return allD.filter(d=>d>=key&&d<=e)}
-  if(mode==='monthly')return allD.filter(d=>d.startsWith(key));
-  return[];
-}
-function endOfWeek(key){const s=new Date(key+'T12:00:00');s.setDate(s.getDate()+6);return s.toISOString().slice(0,10)}
-function formatKey(mode,key){
-  if(mode==='overview')return'Todo el Período';
-  if(mode==='daily'){const d=new Date(key+'T12:00:00');return`${dayNames[d.getDay()]} ${d.getDate()} ${monthNames[d.getMonth()]} ${d.getFullYear()}`}
-  if(mode==='weekly'){const m=new Date(key+'T12:00:00'),s=new Date(m);s.setDate(m.getDate()+6);return`Semana ${m.getDate()} ${monthNames[m.getMonth()]} — ${s.getDate()} ${monthNames[s.getMonth()]}`}
-  if(mode==='monthly'){const[y,mo]=key.split('-');return`${monthNames[+mo-1]} ${y}`}
-  return key;
-}
-function destroyCharts(){for(const c of Object.values(charts)){if(c&&c.destroy)c.destroy()}charts={}}
-Chart.defaults.color='#8b949e';Chart.defaults.borderColor='#30363d';Chart.defaults.font.family='-apple-system,BlinkMacSystemFont,Segoe UI,Helvetica,Arial';
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// RENDER FUNCTIONS
-// ═══════════════════════════════════════════════════════════════════════════════
-
-function renderExecBanner(agg, commits){
-  const el=document.getElementById('execBanner');
-  const totalH=typeof agg.hours==='number'?agg.hours:getDaysInRange(currentMode,currentKey).reduce((s,d)=>s+(DATA.daily[d]?.hours||0),0);
-  const weeks=(totalH/40).toFixed(1);
-  const days=getDaysInRange(currentMode,currentKey).length;
-  const fixes=commits.filter(c=>c.type==='fix').length;
-  const feats=commits.filter(c=>c.type==='feat').length;
-  const securityFixes=commits.filter(c=>c.msg.toLowerCase().includes('security')||c.msg.toLowerCase().includes('audit')).length;
-
-  el.innerHTML=`
-    <div class="big-stat"><div class="val" style="color:var(--green)">${totalH.toFixed?totalH.toFixed(1):totalH}h</div><div class="lbl">Horas Verificadas</div></div>
-    <div class="divider"></div>
-    <div class="big-stat"><div class="val" style="color:var(--accent)">${weeks}</div><div class="lbl">Semanas (a 40h)</div></div>
-    <div class="divider"></div>
-    <div class="big-stat"><div class="val" style="color:var(--purple)">${commits.length}</div><div class="lbl">Commits</div></div>
-    <div class="divider"></div>
-    <div class="context">
-      <strong>${fixes}</strong> problemas detectados y resueltos · <strong>${feats}</strong> features nuevas · <strong>${securityFixes}</strong> fixes de seguridad/auditoría<br>
-      <strong>${num(agg.ins||0)}</strong> líneas agregadas · <strong>${num(agg.del||0)}</strong> líneas eliminadas · <strong>${days}</strong> días activos
-    </div>`;
-}
-
-function renderKPIs(agg, claudeData, filteredPRs){
-  const el=document.getElementById('kpiStrip');
-  const totalH=typeof agg.hours==='number'?agg.hours:getDaysInRange(currentMode,currentKey).reduce((s,d)=>s+(DATA.daily[d]?.hours||0),0);
-  const daysActive=agg.daysActive||(currentMode==='daily'?1:getDaysInRange(currentMode,currentKey).length);
-  const clMsgs=claudeData.reduce((s,d)=>s+d.msgs,0);
-  let html=`
-    <div class="kpi"><div class="v">${num(agg.commits||0)}</div><div class="l">Commits</div></div>
-    <div class="kpi g"><div class="v">${totalH.toFixed?totalH.toFixed(1):totalH}h</div><div class="l">Horas Verificadas</div></div>
-    <div class="kpi o"><div class="v">${daysActive}</div><div class="l">Días Activos</div></div>
-    <div class="kpi p"><div class="v">${num(agg.ins||0)}</div><div class="l">Líneas +</div></div>
-    <div class="kpi r"><div class="v">${num(agg.del||0)}</div><div class="l">Líneas -</div></div>
-    <div class="kpi pk"><div class="v">${num(agg.files||0)}</div><div class="l">Archivos</div></div>`;
-  if(clMsgs>0)html+=`<div class="kpi c"><div class="v">${num(clMsgs)}</div><div class="l">Msgs Claude</div></div>`;
-  if(filteredPRs.length>0)html+=`<div class="kpi"><div class="v">${filteredPRs.length}</div><div class="l">PRs</div></div>`;
-  el.innerHTML=html;
-}
-
-function renderWeeklyCompliance(){
-  const card=document.getElementById('weeklyComplianceCard');
-  const el=document.getElementById('weeklyCompliance');
-  const ctx=document.getElementById('weeklyChart');
-
-  // Show for weekly, monthly, overview
-  if(currentMode==='daily'){card.style.display='none';return}
-  card.style.display='';
-
-  const weekKeys=Object.keys(DATA.weekly).sort();
-  const TARGET=40;
-
-  // Bars
-  let html='';
-  let totalH=0,totalWeeks=weekKeys.length;
-  for(const wk of weekKeys){
-    const w=DATA.weekly[wk];
-    const pct=Math.min(w.hours/TARGET*100,150);
-    const over=w.hours>=TARGET;
-    const color=over?'var(--green)':w.hours>=30?'var(--orange)':'var(--red)';
-    totalH+=w.hours;
-    html+=`<div class="week-bar">
-      <div class="wb-label">${wk.slice(5)}</div>
-      <div class="wb-bar-bg">
-        <div class="wb-bar" style="width:${Math.min(pct,100)}%;background:${color}"></div>
-        <div class="wb-target" style="width:${100/1.5}%"></div>
-      </div>
-      <div class="wb-val" style="color:${color}">${w.hours}h</div>
-    </div>`;
-  }
-  const avgH=totalWeeks>0?(totalH/totalWeeks).toFixed(1):0;
-  html+=`<div class="highlight" style="margin-top:0.8rem">
-    <strong>Promedio: ${avgH}h/semana</strong> · Target: ${TARGET}h · Total: ${totalH.toFixed(1)}h en ${totalWeeks} semanas
-    ${+avgH>=TARGET?`<br><span style="color:var(--green)">Cumplimiento de jornada alcanzado</span>`:''}
-  </div>`;
-  el.innerHTML=html;
-
-  // Chart
-  charts.weekly=new Chart(ctx,{
-    type:'bar',
-    data:{
-      labels:weekKeys.map(w=>w.slice(5)),
-      datasets:[
-        {label:'Horas',data:weekKeys.map(w=>DATA.weekly[w].hours),backgroundColor:weekKeys.map(w=>DATA.weekly[w].hours>=TARGET?'#3fb95070':'#d2992270'),borderRadius:4},
-        {label:'40h target',data:weekKeys.map(()=>TARGET),type:'line',borderColor:'var(--dim)',borderDash:[5,5],pointRadius:0,borderWidth:1,fill:false}
-      ]
-    },
-    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Horas/Semana vs 40h'}},scales:{y:{beginAtZero:true,max:Math.max(60,...weekKeys.map(w=>DATA.weekly[w].hours))+5}}}
-  });
-}
-
-function renderPeriodList(){
-  const el=document.getElementById('periodList');
-  const title=document.getElementById('periodListTitle');
-  const keys=getKeys(currentMode);
-  if(currentMode==='overview'){title.textContent='Resumen General';el.innerHTML='<div class="empty">Vista completa del período</div>';return}
-  title.textContent={daily:'Días',weekly:'Semanas',monthly:'Meses'}[currentMode]||'Períodos';
-  el.innerHTML=keys.map(k=>{
-    const agg=getAgg(currentMode,k);
-    const label=currentMode==='daily'?k:(currentMode==='weekly'?`Sem ${k}`:formatKey('monthly',k));
-    return`<div class="period-item ${k===currentKey?'active':''}" onclick="selectKey('${k}')"><span>${label}</span><span class="count">${agg.commits||0}c · ${(agg.hours||0).toFixed?agg.hours.toFixed(1):agg.hours}h</span></div>`;
-  }).reverse().join('');
-}
-
-function renderActivityChart(){
-  const ctx=document.getElementById('activityChart');
-  const days=getDaysInRange(currentMode,currentKey);
-  if(currentMode==='daily'||days.length<=1){
-    const commits=getCommits(currentMode,currentKey);
-    const hourly=Array(24).fill(0);for(const c of commits)hourly[c.hr]++;
-    charts.activity=new Chart(ctx,{type:'bar',data:{labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+':00'),datasets:[{label:'Commits',data:hourly,backgroundColor:hourly.map(v=>v>=5?'#f8514990':v>=2?'#d2992290':'#58a6ff60'),borderRadius:3,borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false},title:{display:true,text:'Commits por Hora'}},scales:{y:{beginAtZero:true}}}});
-    return;
-  }
-  charts.activity=new Chart(ctx,{type:'bar',data:{labels:days.map(d=>d.slice(5)),datasets:[{label:'Commits',data:days.map(d=>(DATA.daily[d]||{}).commits||0),backgroundColor:'#58a6ff70',borderColor:'#58a6ff',borderWidth:1,yAxisID:'y'},{label:'Horas',data:days.map(d=>(DATA.daily[d]||{}).hours||0),type:'line',borderColor:'#3fb950',backgroundColor:'#3fb95020',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#3fb950',yAxisID:'y1'}]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{title:{display:true,text:'Actividad Diaria'}},scales:{y:{position:'left',title:{display:true,text:'Commits'},beginAtZero:true},y1:{position:'right',title:{display:true,text:'Horas'},grid:{drawOnChartArea:false},beginAtZero:true}}}});
-}
-
-function renderTypesChart(agg){
-  const ctx=document.getElementById('typesChart');
-  const types=Object.entries(agg.types||{}).sort((a,b)=>b[1]-a[1]);
-  if(!types.length)return;
-  charts.types=new Chart(ctx,{type:'doughnut',data:{labels:types.map(([t,v])=>`${t} (${v})`),datasets:[{data:types.map(([,v])=>v),backgroundColor:types.map(([t])=>typeColorMap[t]||'#484f58'),borderWidth:0}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,padding:8,font:{size:11}}}}}});
-}
-
-function renderScopesChart(agg){
-  const ctx=document.getElementById('scopesChart');
-  const scopes=Object.entries(agg.scopes||{}).sort((a,b)=>b[1]-a[1]).slice(0,10);
-  if(!scopes.length)return;
-  charts.scopes=new Chart(ctx,{type:'bar',data:{labels:scopes.map(([s])=>s),datasets:[{label:'Commits',data:scopes.map(([,v])=>v),backgroundColor:'#58a6ff60',borderWidth:0,borderRadius:3}]},options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true}}}});
-}
-
-function renderHourChart(){
-  const ctx=document.getElementById('hourChart');
-  const commits=getCommits(currentMode,currentKey);
-  const hourly=Array(24).fill(0);for(const c of commits)hourly[c.hr]++;
-  charts.hour=new Chart(ctx,{type:'bar',data:{labels:Array.from({length:24},(_,i)=>String(i).padStart(2,'0')+'h'),datasets:[{label:'Commits',data:hourly,backgroundColor:hourly.map(v=>v>=10?'#f8514990':v>=5?'#d2992290':'#58a6ff50'),borderWidth:0,borderRadius:2}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true}}}});
-}
-
-function renderHoursTable(){
-  const el=document.getElementById('hoursTable');
-  const summary=document.getElementById('signalSummary');
-  const confInfo=document.getElementById('confidenceInfo');
-  const days=getDaysInRange(currentMode,currentKey);
-  if(!days.length){el.innerHTML='<div class="empty">Sin datos</div>';summary.innerHTML='';confInfo.innerHTML='';return}
-  const ss=DATA.signalSummary||{};
-  if(currentMode==='overview'&&ss.gitPoints){
-    summary.innerHTML=`<div style="display:flex;gap:1.5rem;flex-wrap:wrap;font-size:0.85rem;margin-bottom:0.5rem">
-      <div><span style="color:var(--green);font-weight:700">${ss.gitPoints}</span> <span style="color:var(--dim)">Git</span></div>
-      <div><span style="color:var(--accent);font-weight:700">${ss.claudePoints}</span> <span style="color:var(--dim)">Claude</span></div>
-      <div><span style="color:var(--purple);font-weight:700">${ss.snapPoints}</span> <span style="color:var(--dim)">Snapshots</span></div>
-      <div style="margin-left:auto"><span style="color:var(--cyan);font-weight:700">${ss.totalVerifiedHours}h</span> verificadas</div>
-    </div>`;
-  }else{summary.innerHTML=''}
-  const methodLabels={'full-day':'Jornada completa','multi-signal':'Multi-señal','weekday-min':'Mín. laboral','span':'Span','single-signal':'Señal única','unknown':'—'};
-  let totalH=0,totalC=0,totalSig=0,highD=0,medD=0,lowD=0;
-  const rows=days.map(d=>{
-    const dd=DATA.daily[d];if(!dd)return'';
-    totalH+=dd.hours;totalC+=dd.commits;totalSig+=(dd.signals||0);
-    const conf=dd.confidence||'low';
-    if(conf==='high')highD++;else if(conf==='medium')medD++;else lowD++;
-    return`<tr>
-      <td>${d} <span style="color:var(--dim);font-size:0.7rem">${dd.dow||''}</span></td>
-      <td class="num">${dd.firstCommit||'—'}</td><td class="num">${dd.lastCommit||'—'}</td>
-      <td class="num">${dd.commits}</td>
-      <td class="num" style="font-size:0.73rem"><span style="color:var(--green)">${dd.git||0}</span>/<span style="color:var(--accent)">${dd.claude||0}</span>/<span style="color:var(--purple)">${dd.snaps||0}</span></td>
-      <td class="num"><span style="color:${confColors[conf]}">&#9679;</span> <span style="font-size:0.7rem;color:var(--dim)">${methodLabels[dd.method]||''}</span></td>
-      <td class="num" style="font-weight:700">${dd.hours}h</td>
-    </tr>`;
-  }).join('');
-  el.innerHTML=`<table><thead><tr><th>Fecha</th><th class="num">Inicio</th><th class="num">Fin</th><th class="num">Commits</th><th class="num">G/C/S</th><th class="num">Confianza</th><th class="num">Horas</th></tr></thead><tbody>${rows}</tbody><tfoot><tr style="border-top:2px solid var(--accent)"><th>TOTAL</th><th></th><th></th><th class="num">${totalC}</th><th class="num">${totalSig}</th><th></th><th class="num" style="font-weight:700;font-size:1rem">${totalH.toFixed(1)}h</th></tr></tfoot></table>`;
-  confInfo.innerHTML=`<div style="font-size:0.78rem;line-height:1.8">
-    <div><span style="color:var(--green)">&#9679;</span> <strong>${highD}</strong> alta · <span style="color:var(--orange)">&#9679;</span> <strong>${medD}</strong> media · <span style="color:var(--red)">&#9675;</span> <strong>${lowD}</strong> baja</div>
-    <div class="highlight" style="font-size:0.75rem">Git commits + Claude messages + Session snapshots. Laboral 08-15+ → mín 7h. 5+ señales 2+ fuentes → mín 6h. Cap 16h.</div>
-  </div>`;
-  // Signals chart
-  const sigCtx=document.getElementById('signalsChart');
-  if(days.length>1){
-    charts.signals=new Chart(sigCtx,{type:'bar',data:{labels:days.map(d=>d.slice(5)),datasets:[
-      {label:'Git',data:days.map(d=>(DATA.daily[d]||{}).git||0),backgroundColor:'#3fb95070',stack:'s'},
-      {label:'Claude',data:days.map(d=>(DATA.daily[d]||{}).claude||0),backgroundColor:'#58a6ff70',stack:'s'},
-      {label:'Snaps',data:days.map(d=>(DATA.daily[d]||{}).snaps||0),backgroundColor:'#bc8cff70',stack:'s'},
-      {label:'Horas',data:days.map(d=>(DATA.daily[d]||{}).hours||0),type:'line',borderColor:'#39d2c0',backgroundColor:'#39d2c020',fill:true,tension:0.3,pointRadius:3,pointBackgroundColor:'#39d2c0',yAxisID:'y1'}
-    ]},options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',labels:{boxWidth:10,font:{size:10}}}},scales:{y:{stacked:true,beginAtZero:true},y1:{position:'right',grid:{drawOnChartArea:false},beginAtZero:true}}}});
-  }
-}
-
-function renderTopIssues(commits){
-  const el=document.getElementById('topIssues');
-  const fixes=commits.filter(c=>c.type==='fix');
-  if(!fixes.length){el.innerHTML='<div class="empty">Sin fixes en este período</div>';return}
-
-  // Categorize fixes
-  const categories=[
-    {key:'security',label:'Seguridad',color:'var(--red)',match:c=>/(security|auth|csrf|injection|secret|password|token|hardcoded)/i.test(c.msg)},
-    {key:'audit',label:'Auditoría',color:'var(--orange)',match:c=>/(audit|finding|critical|sprint|close.*finding)/i.test(c.msg)},
-    {key:'types',label:'Type Safety',color:'var(--purple)',match:c=>/(type|any|strict|typescript|tsc)/i.test(c.msg)},
-    {key:'docker',label:'Docker / CI',color:'var(--cyan)',match:c=>/(docker|ci|build|prisma.*generate|npm|package-lock)/i.test(c.msg)},
-    {key:'perf',label:'Performance',color:'var(--pink)',match:c=>/(N\+1|perf|query|cache|precomputed)/i.test(c.msg)},
-    {key:'data',label:'Integridad de Datos',color:'var(--accent)',match:c=>/(cascade|multi-tenant|orgId|organizationId|data layer)/i.test(c.msg)},
-    {key:'infra',label:'Infraestructura',color:'var(--dim)',match:c=>/(route|mount|deploy|migration|cron|redis|worker)/i.test(c.msg)},
-  ];
-
-  let html='';
-  const used=new Set();
-  for(const cat of categories){
-    const items=fixes.filter(c=>!used.has(c.h)&&cat.match(c));
-    if(!items.length)continue;
-    items.forEach(c=>used.add(c.h));
-    html+=`<div style="margin-bottom:1rem">
-      <div style="font-size:0.82rem;font-weight:600;color:${cat.color};margin-bottom:0.4rem">${cat.label} (${items.length})</div>`;
-    for(const c of items.slice(0,8)){
-      const clean=c.msg.replace(/^[^:]+:\s*/,'');
-      html+=`<div class="issue-card">
-        <div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-fix">RESUELTO</span></div>
-        <div class="ic-detail">${c.d} · <span class="ic-scope">${c.scope||'general'}</span> · +${c.ins} -${c.del}</div>
-      </div>`;
-    }
-    if(items.length>8)html+=`<div style="font-size:0.75rem;color:var(--dim);padding:0.3rem 0">...y ${items.length-8} más</div>`;
-    html+=`</div>`;
-  }
-  // Uncategorized
-  const uncategorized=fixes.filter(c=>!used.has(c.h));
-  if(uncategorized.length){
-    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--dim);margin-bottom:0.4rem">Otros Fixes (${uncategorized.length})</div>`;
-    for(const c of uncategorized.slice(0,5)){
-      const clean=c.msg.replace(/^[^:]+:\s*/,'');
-      html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-fix">RESUELTO</span></div><div class="ic-detail">${c.d} · ${c.scope||'general'}</div></div>`;
-    }
-    if(uncategorized.length>5)html+=`<div style="font-size:0.75rem;color:var(--dim);padding:0.3rem 0">...y ${uncategorized.length-5} más</div>`;
-    html+=`</div>`;
-  }
-  html+=`<div class="highlight"><strong>${fixes.length}</strong> problemas detectados y resueltos en total</div>`;
-  el.innerHTML=html;
-}
-
-function renderTopFeatures(commits){
-  const el=document.getElementById('topFeatures');
-  const feats=commits.filter(c=>c.type==='feat');
-  const tests=commits.filter(c=>c.type==='test');
-  const docs=commits.filter(c=>c.type==='docs');
-  if(!feats.length&&!tests.length&&!docs.length){el.innerHTML='<div class="empty">Sin features en este período</div>';return}
-
-  let html='';
-  if(feats.length){
-    // Group by scope
-    const byScope={};
-    for(const c of feats){const s=c.scope||'general';if(!byScope[s])byScope[s]=[];byScope[s].push(c)}
-    for(const[scope,items]of Object.entries(byScope).sort((a,b)=>b[1].length-a[1].length)){
-      html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--green);margin-bottom:0.4rem">${scope} (${items.length})</div>`;
-      for(const c of items){
-        const clean=c.msg.replace(/^[^:]+:\s*/,'');
-        html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</span><span class="badge b-feat">NUEVO</span></div><div class="ic-detail">${c.d} · +${c.ins} -${c.del} · ${c.f} archivos</div></div>`;
-      }
-      html+=`</div>`;
-    }
-  }
-  if(tests.length){
-    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--purple);margin-bottom:0.4rem">Testing (${tests.length})</div>`;
-    for(const c of tests){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>70?clean.slice(0,67)+'...':clean)}</span><span class="badge b-test">TEST</span></div><div class="ic-detail">${c.d}</div></div>`}
-    html+=`</div>`;
-  }
-  if(docs.length){
-    html+=`<div style="margin-bottom:1rem"><div style="font-size:0.82rem;font-weight:600;color:var(--accent);margin-bottom:0.4rem">Documentación (${docs.length})</div>`;
-    for(const c of docs){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<div class="issue-card"><div class="ic-head"><span class="ic-title">${esc(clean.length>70?clean.slice(0,67)+'...':clean)}</span><span class="badge b-docs">DOC</span></div><div class="ic-detail">${c.d}</div></div>`}
-    html+=`</div>`;
-  }
-  html+=`<div class="highlight"><strong>${feats.length}</strong> features · <strong>${tests.length}</strong> tests · <strong>${docs.length}</strong> docs</div>`;
-  el.innerHTML=html;
-}
-
-function renderMilestones(commits){
-  const el=document.getElementById('milestones');
-  if(!commits.length){el.innerHTML='<div class="empty">Sin actividad</div>';return}
-  // Detect milestones: high-impact commits
-  const milestones=commits.filter(c=>{
-    const m=c.msg.toLowerCase();
-    return m.includes('critical')||m.includes('sprint')||m.includes('close')||m.includes('rewrite')||m.includes('live')||m.includes('command center')||m.includes('audit')||m.includes('dead code')||m.includes('24k')||m.includes('judgment')||m.includes('zero fail')||m.includes('v2 for')||(c.ins+c.del)>2000||m.includes('score')||m.includes('overhaul')||m.includes('foundation');
-  });
-  const colorFor=c=>{
-    const m=c.msg.toLowerCase();
-    if(m.includes('security')||m.includes('critical'))return'var(--red)';
-    if(m.includes('feat')||m.includes('feature')||m.includes('new'))return'var(--green)';
-    if(m.includes('audit'))return'var(--orange)';
-    if(m.includes('test'))return'var(--purple)';
-    return'var(--accent)';
-  };
-  let html='';
-  for(const c of milestones.slice(0,25)){
-    const clean=c.msg.replace(/^[^:]+:\s*/,'');
-    const col=colorFor(c);
-    html+=`<div class="milestone">
-      <div class="ms-date">${c.d.slice(5)}<br>${c.t}</div>
-      <div class="ms-dot" style="background:${col}"></div>
-      <div class="ms-content">
-        <div class="ms-title">${esc(clean)}</div>
-        <div class="ms-detail"><span class="badge ${badgeMap[c.type]||'b-other'}">${c.type}</span> ${c.scope?`<span class="badge b-chore">${c.scope}</span>`:''} +${num(c.ins)} -${num(c.del)}</div>
-      </div>
-    </div>`;
-  }
-  if(!milestones.length) html='<div class="empty">Sin hitos significativos en este período</div>';
-  el.innerHTML=html;
-}
-
-function renderClaudeChart(claudeData){
-  const ctx=document.getElementById('claudeChart');
-  const info=document.getElementById('claudeInfo');
-  if(!claudeData.length){info.innerHTML='<div class="empty" style="padding:1rem">Sin datos de Claude Code</div>';return}
-  const totalMsgs=claudeData.reduce((s,d)=>s+d.msgs,0);
-  const totalTools=claudeData.reduce((s,d)=>s+d.tools,0);
-  const totalSessions=claudeData.reduce((s,d)=>s+d.sessions,0);
-  if(claudeData.length>1){
-    charts.claude=new Chart(ctx,{type:'bar',data:{labels:claudeData.map(d=>d.date.slice(5)),datasets:[{label:'Mensajes',data:claudeData.map(d=>d.msgs),backgroundColor:'#58a6ff60'},{label:'Tool Calls',data:claudeData.map(d=>d.tools),backgroundColor:'#bc8cff60'}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom'}}}});
-  }
-  info.innerHTML=`<div style="margin-top:1rem">
-    <div class="kpi-strip" style="grid-template-columns:repeat(3,1fr)">
-      <div class="kpi"><div class="v" style="font-size:1.3rem">${num(totalMsgs)}</div><div class="l">Mensajes</div></div>
-      <div class="kpi g"><div class="v" style="font-size:1.3rem">${num(totalSessions)}</div><div class="l">Sesiones</div></div>
-      <div class="kpi p"><div class="v" style="font-size:1.3rem">${num(totalTools)}</div><div class="l">Tool Calls</div></div>
-    </div>
-    <div class="highlight" style="margin-top:0.5rem">Claude Code como copiloto de desarrollo — cada mensaje es una instrucción, cada tool call es una acción verificada (lectura, edición, ejecución).</div>
-  </div>`;
-}
-
-function renderNarrative(commits){
-  const el=document.getElementById('narrativeContent');
-  if(!commits.length){el.innerHTML='<div class="empty">Sin commits</div>';return}
-  const groups={fix:[],feat:[],docs:[],test:[],chore:[],other:[]};
-  for(const c of commits){const b=['fix','feat','docs','test'].includes(c.type)?c.type:(['chore','refactor','perf'].includes(c.type)?'chore':'other');groups[b].push(c)}
-  const sections=[{key:'fix',title:'Bugs Resueltos',color:'var(--red)'},{key:'feat',title:'Features',color:'var(--green)'},{key:'docs',title:'Documentación',color:'var(--accent)'},{key:'test',title:'Testing',color:'var(--purple)'},{key:'chore',title:'Mantenimiento',color:'var(--dim)'},{key:'other',title:'Otros',color:'var(--cyan)'}];
-  let html='';
-  for(const s of sections){
-    const items=groups[s.key];if(!items.length)continue;
-    html+=`<div style="margin-bottom:0.8rem"><strong style="color:${s.color}">${s.title} (${items.length})</strong><ul style="margin:0.2rem 0 0 1.2rem;font-size:0.82rem;line-height:1.8">`;
-    for(const c of items.slice(0,10)){const clean=c.msg.replace(/^[^:]+:\s*/,'');html+=`<li>${esc(clean.length>80?clean.slice(0,77)+'...':clean)}</li>`}
-    if(items.length>10)html+=`<li style="color:var(--dim)">...y ${items.length-10} más</li>`;
-    html+=`</ul></div>`;
-  }
-  el.innerHTML=html;
-}
-
-function renderPRs(prs){
-  const el=document.getElementById('prTable');
-  if(!prs.length){el.innerHTML='<div class="empty">Sin PRs</div>';return}
-  const stateMap={MERGED:'b-merged',OPEN:'b-open',CLOSED:'b-closed'};
-  el.innerHTML=`<table><thead><tr><th>#</th><th>Título</th><th>Estado</th><th class="num">+</th><th class="num">-</th></tr></thead><tbody>${prs.map(p=>`<tr><td>${p.n}</td><td>${esc(p.title.length>50?p.title.slice(0,47)+'...':p.title)}</td><td><span class="badge ${stateMap[p.state]||'b-closed'}">${p.state}</span></td><td class="num" style="color:var(--green)">+${num(p.adds)}</td><td class="num" style="color:var(--red)">-${num(p.dels)}</td></tr>`).join('')}</tbody></table>`;
-}
-
-function renderCommits(commits){
-  const el=document.getElementById('commitTable');
-  if(!commits.length){el.innerHTML='<div class="empty">Sin commits</div>';return}
-  el.innerHTML=`<table><thead><tr><th>Hash</th><th>Hora</th><th>Tipo</th><th>Mensaje</th><th class="num">+</th><th class="num">-</th></tr></thead><tbody>${commits.map(c=>`<tr><td><code style="font-size:0.7rem">${c.h}</code></td><td>${c.d} ${c.t}</td><td><span class="badge ${badgeMap[c.type]||'b-other'}">${c.type}</span></td><td style="max-width:280px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.msg.length>65?c.msg.slice(0,62)+'...':c.msg)}</td><td class="num" style="color:var(--green)">+${c.ins}</td><td class="num" style="color:var(--red)">-${c.del}</td></tr>`).join('')}</tbody></table>`;
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// MAIN RENDER
-// ═══════════════════════════════════════════════════════════════════════════════
-function render(){
-  destroyCharts();
-  const agg=getAgg(currentMode,currentKey);
-  const commits=getCommits(currentMode,currentKey);
-  const filteredPRs=getPRs(currentMode,currentKey);
-  const claudeData=getClaude(currentMode,currentKey);
-  document.getElementById('dateLabel').textContent=formatKey(currentMode,currentKey);
-  document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.mode===currentMode));
-  renderExecBanner(agg,commits);
-  renderKPIs(agg,claudeData,filteredPRs);
-  renderPeriodList();
-  renderActivityChart();
-  renderWeeklyCompliance();
-  renderHoursTable();
-  renderTypesChart(agg);
-  renderScopesChart(agg);
-  renderHourChart();
-  renderTopIssues(commits);
-  renderTopFeatures(commits);
-  renderMilestones(commits);
-  renderClaudeChart(claudeData);
-  renderNarrative(commits);
-  renderPRs(filteredPRs);
-  renderCommits(commits);
-}
-
-function setMode(mode){currentMode=mode;const keys=getKeys(mode);currentKey=mode==='overview'?'all':(keys[keys.length-1]||null);render()}
-function selectKey(key){currentKey=key;render()}
-function navPrev(){if(currentMode==='overview')return;const keys=getKeys(currentMode);const idx=keys.indexOf(currentKey);if(idx>0){currentKey=keys[idx-1];render()}}
-function navNext(){if(currentMode==='overview')return;const keys=getKeys(currentMode);const idx=keys.indexOf(currentKey);if(idx<keys.length-1){currentKey=keys[idx+1];render()}}
-function navToday(){
-  const today=new Date().toISOString().slice(0,10);
-  if(currentMode==='daily'){const k=getKeys('daily');currentKey=k.includes(today)?today:k[k.length-1]}
-  else if(currentMode==='weekly'){const d=new Date(),day=d.getDay(),m=new Date(d);m.setDate(d.getDate()-(day===0?6:day-1));const wk=m.toISOString().slice(0,10),k=getKeys('weekly');currentKey=k.includes(wk)?wk:k[k.length-1]}
-  else if(currentMode==='monthly'){const mk=today.slice(0,7),k=getKeys('monthly');currentKey=k.includes(mk)?mk:k[k.length-1]}
-  render();
-}
-
-document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')navPrev();else if(e.key==='ArrowRight')navNext();else if(e.key==='1')setMode('daily');else if(e.key==='2')setMode('weekly');else if(e.key==='3')setMode('monthly');else if(e.key==='4')setMode('overview')});
-
-document.getElementById('genDate').textContent=DATA.generated.slice(0,16).replace('T',' ');
-const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
-</script>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
@@ -1481,7 +913,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
      ═══════════════════════════════════════════════════════ -->
 <div id="panel-daily" class="uni-panel">
   <div class="container">
-<div class="container">
 
     <!-- HEADER -->
     <div class="report-header">
@@ -1745,70 +1176,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
     </div>
   </div>
 
-  <script>
-    Chart.defaults.color = '#8b949e';
-    Chart.defaults.borderColor = '#30363d';
-    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial';
-
-    
-    // Hours chart
-    new Chart(document.getElementById('hoursChart'), {
-      type: 'bar',
-      data: {
-        labels: ["2026-04-03"],
-        datasets: [
-          { label: 'Horas', data: [10.8], backgroundColor: '#3fb95080', borderColor: '#3fb950', borderWidth: 1, yAxisID: 'y' },
-          { label: 'Commits', data: [22], type: 'line', borderColor: '#58a6ff', backgroundColor: '#58a6ff20', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#58a6ff', yAxisID: 'y1' }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: { title: { display: true, text: 'Horas de Trabajo + Commits por Día' } },
-        scales: {
-          y: { position: 'left', title: { display: true, text: 'Horas' }, beginAtZero: true },
-          y1: { position: 'right', title: { display: true, text: 'Commits' }, grid: { drawOnChartArea: false }, beginAtZero: true }
-        }
-      }
-    });
-
-    
-    // Types donut
-    new Chart(document.getElementById('typesChart'), {
-      type: 'doughnut',
-      data: {
-        labels: ["fix (10)","feat (8)","docs (3)","test (1)"],
-        datasets: [{ data: [10,8,3,1], backgroundColor: ["#f85149","#3fb950","#58a6ff","#bc8cff"], borderWidth: 0 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Tipo' }, legend: { position: 'bottom' } } }
-    });
-
-    // Scopes bar
-    new Chart(document.getElementById('scopesChart'), {
-      type: 'bar',
-      data: {
-        labels: ["security","stability","audit","quality","ops","multi-tenant"],
-        datasets: [{ label: 'Commits', data: [10,5,3,2,1,1], backgroundColor: '#58a6ff80', borderWidth: 0 }]
-      },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Scope/Módulo' }, legend: { display: false } } }
-    });
-
-    // Hour chart
-    new Chart(document.getElementById('hourChart'), {
-      type: 'bar',
-      data: {
-        labels: ["00:00","01:00","02:00","03:00","04:00","05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"],
-        datasets: [{ label: 'Commits', data: [0,0,10,3,1,0,0,0,0,0,0,1,7,0,0,0,0,0,0,0,0,0,0,0],
-          backgroundColor: [0,0,10,3,1,0,0,0,0,0,0,1,7,0,0,0,0,0,0,0,0,0,0,0].map(v => v >= 10 ? '#f8514990' : v >= 5 ? '#d2992290' : '#58a6ff60'),
-          borderWidth: 0, borderRadius: 3
-        }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-    });
-
-    
-  </script>
-  </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
@@ -1816,7 +1183,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
      ═══════════════════════════════════════════════════════ -->
 <div id="panel-weekly" class="uni-panel">
   <div class="container">
-<div class="container">
 
     <!-- HEADER -->
     <div class="report-header">
@@ -3281,70 +2647,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
     </div>
   </div>
 
-  <script>
-    Chart.defaults.color = '#8b949e';
-    Chart.defaults.borderColor = '#30363d';
-    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial';
-
-    
-    // Hours chart
-    new Chart(document.getElementById('hoursChart'), {
-      type: 'bar',
-      data: {
-        labels: ["2026-03-30","2026-03-31","2026-04-01","2026-04-02","2026-04-03"],
-        datasets: [
-          { label: 'Horas', data: [14,14,14,11.9,10.8], backgroundColor: '#3fb95080', borderColor: '#3fb950', borderWidth: 1, yAxisID: 'y' },
-          { label: 'Commits', data: [10,55,40,12,22], type: 'line', borderColor: '#58a6ff', backgroundColor: '#58a6ff20', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#58a6ff', yAxisID: 'y1' }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: { title: { display: true, text: 'Horas de Trabajo + Commits por Día' } },
-        scales: {
-          y: { position: 'left', title: { display: true, text: 'Horas' }, beginAtZero: true },
-          y1: { position: 'right', title: { display: true, text: 'Commits' }, grid: { drawOnChartArea: false }, beginAtZero: true }
-        }
-      }
-    });
-
-    
-    // Types donut
-    new Chart(document.getElementById('typesChart'), {
-      type: 'doughnut',
-      data: {
-        labels: ["fix (84)","feat (18)","docs (13)","other (13)","test (4)","chore (3)","squash (3)","perf (1)"],
-        datasets: [{ data: [84,18,13,13,4,3,3,1], backgroundColor: ["#f85149","#3fb950","#58a6ff","#484f58","#bc8cff","#8b949e","#484f58","#f778ba"], borderWidth: 0 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Tipo' }, legend: { position: 'bottom' } } }
-    });
-
-    // Scopes bar
-    new Chart(document.getElementById('scopesChart'), {
-      type: 'bar',
-      data: {
-        labels: ["security","docker","audit","stability","quality","cleanup","ops","multi-tenant","pipeline","T2-12,T5-10","T5-11","T2-5,T4-6"],
-        datasets: [{ label: 'Commits', data: [14,10,6,5,2,2,1,1,1,1,1,1], backgroundColor: '#58a6ff80', borderWidth: 0 }]
-      },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Scope/Módulo' }, legend: { display: false } } }
-    });
-
-    // Hour chart
-    new Chart(document.getElementById('hourChart'), {
-      type: 'bar',
-      data: {
-        labels: ["00:00","01:00","02:00","03:00","04:00","05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"],
-        datasets: [{ label: 'Commits', data: [8,2,18,13,5,4,8,13,0,5,2,2,18,7,2,1,3,1,0,1,10,4,3,9],
-          backgroundColor: [8,2,18,13,5,4,8,13,0,5,2,2,18,7,2,1,3,1,0,1,10,4,3,9].map(v => v >= 10 ? '#f8514990' : v >= 5 ? '#d2992290' : '#58a6ff60'),
-          borderWidth: 0, borderRadius: 3
-        }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-    });
-
-    
-  </script>
-  </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
@@ -3352,7 +2654,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
      ═══════════════════════════════════════════════════════ -->
 <div id="panel-monthly" class="uni-panel">
   <div class="container">
-<div class="container">
 
     <!-- HEADER -->
     <div class="report-header">
@@ -4875,82 +4176,6 @@ const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
     </div>
   </div>
 
-  <script>
-    Chart.defaults.color = '#8b949e';
-    Chart.defaults.borderColor = '#30363d';
-    Chart.defaults.font.family = '-apple-system, BlinkMacSystemFont, Segoe UI, Helvetica, Arial';
-
-    
-    // Hours chart
-    new Chart(document.getElementById('hoursChart'), {
-      type: 'bar',
-      data: {
-        labels: ["2026-03-03","2026-03-04","2026-03-07","2026-03-08","2026-03-11","2026-03-12","2026-03-13","2026-03-18","2026-03-19","2026-03-22","2026-03-23","2026-03-24","2026-03-25","2026-03-26","2026-03-27","2026-03-28","2026-03-29","2026-03-30"],
-        datasets: [
-          { label: 'Horas', data: [4.9,14,1.7,12.1,1.8,1.8,3.8,1.2,0.5,0.6,0.6,3.7,3.8,7.3,5.8,3.1,14,11.4], backgroundColor: '#3fb95080', borderColor: '#3fb950', borderWidth: 1, yAxisID: 'y' },
-          { label: 'Commits', data: [10,10,4,7,2,4,3,3,1,2,2,2,12,17,33,20,3,8], type: 'line', borderColor: '#58a6ff', backgroundColor: '#58a6ff20', fill: true, tension: 0.3, pointRadius: 4, pointBackgroundColor: '#58a6ff', yAxisID: 'y1' }
-        ]
-      },
-      options: {
-        responsive: true, maintainAspectRatio: false,
-        interaction: { mode: 'index', intersect: false },
-        plugins: { title: { display: true, text: 'Horas de Trabajo + Commits por Día' } },
-        scales: {
-          y: { position: 'left', title: { display: true, text: 'Horas' }, beginAtZero: true },
-          y1: { position: 'right', title: { display: true, text: 'Commits' }, grid: { drawOnChartArea: false }, beginAtZero: true }
-        }
-      }
-    });
-
-    
-    // Types donut
-    new Chart(document.getElementById('typesChart'), {
-      type: 'doughnut',
-      data: {
-        labels: ["fix (76)","feat (26)","other (16)","merge (9)","chore (8)","test (5)","docs (2)","refactor (1)"],
-        datasets: [{ data: [76,26,16,9,8,5,2,1], backgroundColor: ["#f85149","#3fb950","#484f58","#d29922","#8b949e","#bc8cff","#58a6ff","#d29922"], borderWidth: 0 }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Tipo' }, legend: { position: 'bottom' } } }
-    });
-
-    // Scopes bar
-    new Chart(document.getElementById('scopesChart'), {
-      type: 'bar',
-      data: {
-        labels: ["types","training","services","build","utils","backend","scripts","command-center","routes","frontend","deploy","deps"],
-        datasets: [{ label: 'Commits', data: [14,8,5,3,3,3,3,2,2,2,2,2], backgroundColor: '#58a6ff80', borderWidth: 0 }]
-      },
-      options: { indexAxis: 'y', responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Por Scope/Módulo' }, legend: { display: false } } }
-    });
-
-    // Hour chart
-    new Chart(document.getElementById('hourChart'), {
-      type: 'bar',
-      data: {
-        labels: ["00:00","01:00","02:00","03:00","04:00","05:00","06:00","07:00","08:00","09:00","10:00","11:00","12:00","13:00","14:00","15:00","16:00","17:00","18:00","19:00","20:00","21:00","22:00","23:00"],
-        datasets: [{ label: 'Commits', data: [3,4,0,0,0,1,1,4,17,12,8,9,20,22,26,4,5,4,0,0,2,0,1,0],
-          backgroundColor: [3,4,0,0,0,1,1,4,17,12,8,9,20,22,26,4,5,4,0,0,2,0,1,0].map(v => v >= 10 ? '#f8514990' : v >= 5 ? '#d2992290' : '#58a6ff60'),
-          borderWidth: 0, borderRadius: 3
-        }]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } }, scales: { y: { beginAtZero: true } } }
-    });
-
-    
-    // Claude usage chart
-    new Chart(document.getElementById('claudeChart'), {
-      type: 'bar',
-      data: {
-        labels: ["2026-03-18","2026-03-20","2026-03-22","2026-03-24","2026-03-25","2026-03-26","2026-03-27"],
-        datasets: [
-          { label: 'Mensajes', data: [197,5,215,497,4663,4687,1046], backgroundColor: '#58a6ff80' },
-          { label: 'Tool Calls', data: [38,1,20,129,1659,1516,184], backgroundColor: '#bc8cff80' }
-        ]
-      },
-      options: { responsive: true, maintainAspectRatio: false, plugins: { title: { display: true, text: 'Claude Code — Mensajes y Tool Calls' } } }
-    });
-  </script>
-  </div>
 </div>
 
 <!-- ═══════════════════════════════════════════════════════
@@ -4968,13 +4193,13 @@ function showTab(name) {
   // Hide all panels
   TABS.forEach(t => {
     const panel = document.getElementById('panel-' + t);
-    const tab = document.querySelector('.nav-tab[onclick="showTab('' + t + '')"]');
+    const tab = document.querySelector(`.nav-tab[onclick="showTab('${t}')"]`);
     if (panel) panel.classList.remove('active');
     if (tab) tab.classList.remove('active');
   });
   // Show selected
   const panel = document.getElementById('panel-' + name);
-  const tab = document.querySelector('.nav-tab[onclick="showTab('' + name + '')"]');
+  const tab = document.querySelector(`.nav-tab[onclick="showTab('${name}')"]`);
   if (panel) panel.classList.add('active');
   if (tab) tab.classList.add('active');
   // Scroll to top
@@ -5805,6 +5030,12 @@ document.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')navPrev();else if
 
 document.getElementById('genDate').textContent=DATA.generated.slice(0,16).replace('T',' ');
 const dk=getKeys('daily');currentKey=dk[dk.length-1]||null;render();
+// Expose dashboard functions to global scope for onclick handlers
+window.setMode = setMode;
+window.selectKey = selectKey;
+window.navPrev = navPrev;
+window.navNext = navNext;
+window.navToday = navToday;
 }
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
