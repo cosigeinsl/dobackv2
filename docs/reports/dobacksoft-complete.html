@@ -140,7 +140,7 @@
 
     /* ─── STORY ─── */
     .story-grid{display:grid;grid-template-columns:1fr 1fr;gap:3rem;align-items:center}
-    @media(max-width:900px){.story-grid{grid-template-columns:1fr}}
+    @media(max-width:900px){.story-grid{grid-template-columns:1fr}.philo-grid{grid-template-columns:1fr!important}}
     .story-text{font-size:1rem;line-height:1.9;color:var(--dim)}
     .story-text p{margin-bottom:1.2rem}
     .story-text strong{color:var(--text)}
@@ -488,64 +488,167 @@
   <div class="container">
     <div class="section-num">01</div>
     <div class="section-title reveal">Sobre Mi</div>
-    <div class="section-sub reveal">Antonio Hermoso — Senior Full-Stack Developer & AI Engineering Lead</div>
+    <div class="section-sub reveal">Antonio Hermoso — La persona detras del sistema</div>
 
+    <!-- Bloque 1: Origen -->
     <div class="story-grid">
       <div class="story-text reveal-left">
-        <p><strong>Antonio Hermoso</strong> — desarrollador senior full-stack con <strong>+10 años en tecnología</strong>. Especializado en TypeScript, React, Node.js, PostgreSQL y arquitectura de software a escala.</p>
+        <p>Siempre fui un enamorado de la informatica y la <strong>fotografia</strong>. Desde que tengo memoria, he estado creando cosas: juegos, aplicaciones, soluciones para problemas que la gente tenia. La fotografia me enseno a ver el detalle, la composicion, lo que otros pasan por alto. Esa misma mirada es la que aplico al codigo.</p>
 
-        <div class="quote">La diferencia entre un desarrollador y un ingeniero es que el ingeniero sabe por qué funciona lo que construye.</div>
+        <div class="quote">Mi trabajo no es programar. Mi trabajo es observar, dirigir, auditar y comprender lo que la inteligencia artificial puede hacer en nuestro flujo de trabajo. Con mis ojos.</div>
 
-        <p>Actualmente lidero el desarrollo completo de <strong>DobackSoft V3</strong>, una plataforma comercial de telemetria vehicular y analisis de estabilidad utilizada por empresas de transporte para monitorizar flotas en tiempo real.</p>
+        <p>Durante anos trabaje en <strong>soporte tecnico en Andalucia</strong>, ayudando a personas que a veces ni sabian encender un ordenador. Cada usuario tenia una historia detras. El ordenador que no funciona puede significar perder un dia de trabajo, una reunion importante, la comunicacion con un familiar. Ahi aprendi que <strong>la tecnologia existe para servir a las personas</strong>, no al reves.</p>
 
-        <p>Mi enfoque combina <strong>arquitectura de software solida</strong> (Clean Architecture, SOLID, patrones de diseno) con un uso estrategico de <strong>inteligencia artificial como herramienta de productividad</strong>. No es copiar y pegar — es dirigir, auditar y tomar decisiones con criterio tecnico.</p>
+        <p>De ahi fui creciendo: programacion, bases de datos, sistemas, diseno. <strong>+10 anos en tecnologia.</strong> Miles de horas resolviendo problemas, viendo codigo, entendiendo sistemas. No fue un camino rapido — fue un camino deliberado.</p>
       </div>
 
       <div class="reveal-right">
         <div class="cards-col stagger">
           <div class="story-card">
-            <div class="icon">🏗️</div>
-            <h4>Arquitectura</h4>
-            <p>Clean Architecture, Hexagonal, SOLID. Sistemas diseñados para escalar y mantenerse.</p>
+            <div class="icon">📸</div>
+            <h4>Fotografia & Arte</h4>
+            <p>El ojo para el detalle viene de ahi. Composicion, luz, encuadre — la misma precision que aplico a la arquitectura de software.</p>
+          </div>
+          <div class="story-card">
+            <div class="icon">🤝</div>
+            <h4>Soporte Tecnico</h4>
+            <p>Anos ayudando a personas con tecnologia. Empatia, paciencia y la conviccion de que la tecnologia debe ser accesible para todos.</p>
           </div>
           <div class="story-card">
             <div class="icon">💻</div>
-            <h4>Full-Stack</h4>
-            <p>TypeScript, React, Node.js, Express, Prisma, PostgreSQL + PostGIS. Frontend y backend.</p>
+            <h4>Full-Stack Senior</h4>
+            <p>TypeScript, React, Node.js, PostgreSQL, Docker. +10 anos construyendo sistemas de principio a fin.</p>
           </div>
           <div class="story-card">
             <div class="icon">🤖</div>
             <h4>AI Engineering Lead</h4>
-            <p>Dirijo agentes de IA como equipo de desarrollo. Claude Code, OpenAI, pipelines automatizados.</p>
-          </div>
-          <div class="story-card">
-            <div class="icon">🔒</div>
-            <h4>Seguridad & Calidad</h4>
-            <p>Auditorias forenses propias, remediacion verificable, testing automatizado. Zero tolerance.</p>
+            <p>Hoy dirijo equipos de inteligencia artificial. Multiples agentes en paralelo, cada uno con su rol. Yo dirijo, reviso, decido.</p>
           </div>
         </div>
       </div>
     </div>
 
-    <!-- Stack & expertise -->
+    <!-- Bloque 2: Filosofia -->
     <div class="reveal" style="margin-top:4rem">
+      <div class="highlight-box" style="padding:2rem">
+        <div style="font-size:1.3rem;font-weight:700;margin-bottom:1rem;text-align:center">Mi Filosofia</div>
+        <div class="philo-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:2rem;max-width:900px;margin:0 auto">
+          <div>
+            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9;margin-bottom:1rem">
+              <strong style="color:var(--accent)">La IA es una herramienta, no un reemplazo.</strong><br>
+              Cualquier IA puede tener todo el contexto del mundo. Pero no tendra una mente humana dedicada a tiempo completo dirigiendola con criterio. Eso es lo que yo aporto.
+            </p>
+            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9">
+              <strong style="color:var(--green)">Obsesion con la calidad.</strong><br>
+              No descanso hasta que esta bien. Cada linea revisada, cada decision documentada, cada vulnerabilidad cerrada con evidencia verificable.
+            </p>
+          </div>
+          <div>
+            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9;margin-bottom:1rem">
+              <strong style="color:var(--purple)">Fundamentos antes que frameworks.</strong><br>
+              Si no sabes que es el DOM, no uses React. Si no entendes SQL, no uses un ORM. Los atajos sin fundamentos generan deuda tecnica.
+            </p>
+            <p style="color:var(--dim);font-size:0.92rem;line-height:1.9">
+              <strong style="color:var(--orange)">El detalle importa.</strong><br>
+              De la fotografia a la arquitectura de software: la diferencia entre algo que funciona y algo excepcional esta siempre en los detalles que otros ignoran.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloque 3: Ecosistema de proyectos -->
+    <div class="reveal" style="margin-top:3rem">
+      <div style="font-size:1.15rem;font-weight:700;margin-bottom:1.5rem;text-align:center">Ecosistema de Proyectos</div>
+      <div class="impact-grid stagger">
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--accent)">DobackSoft</div>
+          <h4>Plataforma SaaS de Telemetria Vehicular</h4>
+          <p>554K lineas de codigo. Multi-tenant, tiempo real, sensores CAN/GPS, alertas, reportes PDF, modulo de formacion. El proyecto principal.</p>
+          <span class="ic-tag b-blue">PRODUCCION</span>
+        </div>
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--green)">gentle-ai</div>
+          <h4>AI Coding Agent Configurator</h4>
+          <p>Ecosistema de configuracion para agentes de IA. Skills, protocolos, memoria persistente. El proyecto mas sano del portfolio (9/10).</p>
+          <span class="ic-tag b-green">PRODUCCION</span>
+        </div>
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--purple)">Artificial World</div>
+          <h4>Simulacion Multi-Agente</h4>
+          <p>Monorepo Python + Express + React + Swift. ~52K LOC. Simulacion de mundo con entidades sociales y relaciones autonomas.</p>
+          <span class="ic-tag b-purple">PRODUCCION</span>
+        </div>
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--orange)">Atrapa un Cuadrado</div>
+          <h4>Juego iOS Nativo</h4>
+          <p>Arcade con SpriteKit + SwiftData. Zero dependencias externas — 100% codigo nativo. Publicado en App Store.</p>
+          <span class="ic-tag b-orange">PRODUCCION</span>
+        </div>
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--pink)">Reloom</div>
+          <h4>Memoria Personal con IA</h4>
+          <p>App iOS con busqueda semantica NLEmbedding. Tu memoria personal potenciada por inteligencia artificial.</p>
+          <span class="ic-tag b-dim">EN DESARROLLO</span>
+        </div>
+        <div class="impact-card">
+          <div class="ic-num" style="color:var(--cyan)">NOW</div>
+          <h4>Anti-Procrastinacion</h4>
+          <p>Micro-app minimalista. 389 lineas de codigo, 2 commits. Hace una cosa y la hace bien: te pone a trabajar.</p>
+          <span class="ic-tag b-dim">PROTOTIPO</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Bloque 4: Stack -->
+    <div class="reveal" style="margin-top:3rem">
       <div class="highlight-box" style="text-align:center;padding:2rem">
-        <div style="font-size:1.3rem;font-weight:700;margin-bottom:1rem">Stack Tecnologico</div>
-        <p style="color:var(--dim);max-width:800px;margin:0 auto;font-size:0.95rem;line-height:2.2">
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">TypeScript</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">React 18</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Node.js + Express</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">PostgreSQL + PostGIS</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(77,200,181,0.12);color:var(--cyan);font-weight:600;font-size:0.85rem">Prisma ORM</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(246,109,155,0.12);color:var(--pink);font-weight:600;font-size:0.85rem">Redis + BullMQ</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(227,52,47,0.12);color:var(--red);font-weight:600;font-size:0.85rem">Docker</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">WebSocket</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(242,208,36,0.12);color:var(--gold);font-weight:600;font-size:0.85rem">Claude Code / AI Agents</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">Jest + Playwright</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Valhalla / Map Matching</span>
-          <span style="display:inline-block;padding:0.2rem 0.8rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">Chart.js / D3 / Leaflet</span>
+        <div style="font-size:1.15rem;font-weight:700;margin-bottom:1rem">Stack Tecnologico</div>
+        <p style="color:var(--dim);max-width:900px;margin:0 auto;font-size:0.95rem;line-height:2.4">
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">TypeScript</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">React 18</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Node.js + Express</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">PostgreSQL + PostGIS</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,200,181,0.12);color:var(--cyan);font-weight:600;font-size:0.85rem">Prisma ORM</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,109,155,0.12);color:var(--pink);font-weight:600;font-size:0.85rem">Redis + BullMQ</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(227,52,47,0.12);color:var(--red);font-weight:600;font-size:0.85rem">Docker</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,159,255,0.12);color:var(--accent);font-weight:600;font-size:0.85rem">WebSocket</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(242,208,36,0.12);color:var(--gold);font-weight:600;font-size:0.85rem">Claude Code / AI Agents</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(56,193,114,0.12);color:var(--green);font-weight:600;font-size:0.85rem">Jest + Playwright</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(149,97,226,0.12);color:var(--purple);font-weight:600;font-size:0.85rem">Swift / SwiftUI / SpriteKit</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,153,63,0.12);color:var(--orange);font-weight:600;font-size:0.85rem">Python</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(77,200,181,0.12);color:var(--cyan);font-weight:600;font-size:0.85rem">Valhalla / Map Matching</span>
+          <span style="display:inline-block;padding:0.25rem 0.9rem;margin:0.2rem;border-radius:6px;background:rgba(246,109,155,0.12);color:var(--pink);font-weight:600;font-size:0.85rem">Chart.js / D3 / Leaflet</span>
         </p>
       </div>
+    </div>
+
+    <!-- Bloque 5: La inversion -->
+    <div class="reveal" style="margin-top:3rem">
+      <div style="font-size:1.15rem;font-weight:700;margin-bottom:1.5rem;text-align:center">La Inversion</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0.8rem;max-width:800px;margin:0 auto">
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+          <div style="font-size:1.4rem;font-weight:800;color:var(--accent)">$100</div>
+          <div style="font-size:0.75rem;color:var(--dim)">Claude API + Code</div>
+        </div>
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+          <div style="font-size:1.4rem;font-weight:800;color:var(--green)">$35</div>
+          <div style="font-size:0.75rem;color:var(--dim)">Gemini</div>
+        </div>
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+          <div style="font-size:1.4rem;font-weight:800;color:var(--purple)">$20</div>
+          <div style="font-size:0.75rem;color:var(--dim)">OpenCode Zen</div>
+        </div>
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+          <div style="font-size:1.4rem;font-weight:800;color:var(--orange)">$100</div>
+          <div style="font-size:0.75rem;color:var(--dim)">Filmora</div>
+        </div>
+        <div style="background:var(--card2);border:1px solid var(--border);border-radius:10px;padding:1rem;text-align:center">
+          <div style="font-size:1.4rem;font-weight:800;color:var(--pink)">VPS</div>
+          <div style="font-size:0.75rem;color:var(--dim)">Ubuntu Produccion</div>
+        </div>
+      </div>
+      <p style="text-align:center;color:var(--dim);font-size:0.85rem;margin-top:1rem">Inversion mensual en herramientas. La vision, la direccion y las 10,000+ horas de experiencia son mias.</p>
     </div>
   </div>
 </section>
