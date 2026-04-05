@@ -427,6 +427,14 @@
       .hero-stats { flex-wrap: wrap; }
       .hero-stat { flex: 1; min-width: 100px; }
       .container { padding: 0 1rem; }
+      .nav-links { gap: 0.5rem; }
+      .nav-links a {
+        font-size: 1.2rem;
+        padding: 0.25rem 0.5rem;
+        text-decoration: none;
+      }
+      .nav-links a span { display: none; }
+      .nav-logo { font-size: 0.8rem; }
     }
   </style>
 </head>
@@ -444,11 +452,11 @@
       antonio
     </div>
     <div class="nav-links">
-      <a href="#producto">Caso de estudio</a>
-      <a href="#evidencia">Pruebas</a>
-      <a href="#ingeniero">Arquitectura</a>
-      <a href="#ai">Mi proceso</a>
-      <a href="diagrama.html" target="_blank">📊 Diagrama</a>
+      <a href="#producto" title="Caso de estudio">📋<span> Caso</span></a>
+      <a href="#evidencia" title="Pruebas">✅<span> Pruebas</span></a>
+      <a href="#ingeniero" title="Arquitectura">🏗️<span> Arquitectura</span></a>
+      <a href="#ai" title="Mi proceso">⚡<span> Proceso</span></a>
+      <a href="diagrama.html" target="_blank" title="Diagrama">📊</a>
     </div>
   </nav>
 
