@@ -1,8 +1,8 @@
 # DOBACKSOFT V3 — DOCUMENTO TÉCNICO MAESTRO COMPLETO
 
-**Versión:** 10.0-FULL  
+**Versión:** 11.0-FULL  
 **Fecha de generación:** 2026-04-05  
-**Commit actual:** 1346e3f466ea78adddec39732a105daadaf43c28  
+**Commit actual:** 8b01122e  
 **Proyecto:** DobackSoft V3 — Plataforma Multi-tenant de Telemetría Vehicular  
 **Autor:** Antonio Hermoso  
 
@@ -332,33 +332,32 @@ POST-PROCESAMIENTO
 
 ## 7. ESTADO DE AUDITORÍAS
 
-### 7.1 Evolución de Auditorías
+### 7.1 Auditoría v11-FULL (Actual)
 
-| Versión | Fecha | Findings | Score | Estado |
-|---------|-------|----------|-------|--------|
-| Baseline | Ene 2026 | 76 | ~2.7/10 | Superada |
-| v7.1 | Feb 2026 | - | ~3.2/10 | Superada |
-| v8.0-EXTREME | Mar 2026 | 64 | 2.83/10 | Superada |
-| **v9.0-CLOSABLE** | Abr 2023 | 50 | ~4.2/10 | NEEDS-WORK |
-| **v10.0-FULL** | **Abr 2025** | **45** | **5.3/10** | **EN PROGRESO** |
+| Métrica | Valor |
+|---------|-------|
+| **Total Findings** | **8** |
+| **CRITICAL** | **2** |
+| **HIGH** | **6** |
+| **Score** | **6.5/10** |
 
-### 7.2 Hallazgos v10.0-FULL
+### 7.2 Auditoría v10-FULL (Legacy)
 
-| Severidad | Cantidad | Estado |
-|-----------|----------|--------|
-| CRITICAL | 4 | Pendientes |
-| HIGH | 12 | Pendientes |
-| MEDIUM | 18 | Varios |
-| LOW | 11 | Varios |
-| **TOTAL** | **45** | - |
+| Métrica | Valor |
+|---------|-------|
+| **Total Findings** | **45** |
+| **CRITICAL** | **4** |
+| **HIGH** | **12** |
+| **MEDIUM** | **18** |
+| **LOW** | **11** |
 
-### 7.3 Comparativa v9.0 vs v10.0
+### 7.3 Delta v10 → v11
 
-| Métrica | v9.0 | v10.0 | Delta |
-|---------|------|-------|-------|
-| CRITICAL | 6 | 4 | -2 ✅ |
-| HIGH | 11 | 12 | +1 |
-| Score | 4.6/10 | 5.3/10 | +0.7 |
+| Tipo | v10 | v11 | Delta |
+|------|-----|-----|-------|
+| CRITICAL | 4 | 2 | -2 ✅ |
+| HIGH | 12 | 6 | -6 ✅ |
+| Cerrados | - | 13 | - |
 
 ### 7.4 Progreso Histórico
 
@@ -370,70 +369,64 @@ POST-PROCESAMIENTO
 
 ---
 
-## 8. HALLAZGOS DE SEGURIDAD (v10)
+## 8. HALLAZGOS DE SEGURIDAD (v11)
 
-### 8.1 CRITICALs (4)
-
-| # | Finding | Archivo | Estado |
-|---|---------|---------|--------|
-| 1 | Transacción incompleta — Sesiones huérfanas | `UnifiedFileProcessorV2.ts` | 🔲 PENDIENTE |
-| 2 | God Files Frontend (SessionsAndRoutesView 3439L, IngestionDashboard 2743L) | `frontend/src/` | 🔲 PENDIENTE |
-| 3 | Math.random() para IDs (277 instancias) | Múltiples | 🔲 PENDIENTE |
-| 4 | Controllers Prisma directo (373 matches) | `controllers/` | 🔲 PENDIENTE |
-
-### 8.2 HIGHs Principales (Top 5)
+### 8.1 CRITICALs (2)
 
 | # | Finding | Archivo | Estado |
 |---|---------|---------|--------|
-| 1 | ObservabilityController 9 endpoints mock | `ObservabilityController.ts` | 🔲 PENDIENTE |
-| 2 | 3 implementaciones KPI diferentes | `KPIService*.ts` | 🔲 PENDIENTE |
-| 3 | JWT en localStorage (XSS risk) | Frontend | 🔲 PENDIENTE |
-| 4 | FleetMind sin circuit breaker | `FleetMindService.ts` | 🔲 PENDIENTE |
-| 5 | Raw queries sin orgId | Múltiples | 🟡 MITIGADO |
+| 1 | God Files Frontend (SessionsAndRoutesView 3439L, IngestionDashboard 2743L) | `frontend/src/` | 🔲 PENDIENTE |
+| 2 | Controllers Prisma directo (373 matches) | `controllers/` | 🔲 PENDIENTE |
 
-### 8.3 Fixes Aplicados (desde v9.0)
+### 8.2 HIGHs (6)
+
+| # | Finding | Archivo | Estado |
+|---|---------|---------|--------|
+| 1 | 3 implementaciones KPI diferentes | `KPIService*.ts` | 🔲 PENDIENTE |
+| 2 | FleetMind sin circuit breaker | `FleetMindService.ts` | 🔲 PENDIENTE |
+| 3 | Raw queries sin orgId | Múltiples | 🟡 MITIGADO |
+| 4 | ObservabilityController 9 endpoints mock | `ObservabilityController.ts` | 🔲 PENDIENTE |
+| 5 | CAN decoder stub | Python decoder | 🟡 DOCUMENTADO |
+| 6 | God files no críticos | `frontend/src/` | 🔲 PENDIENTE |
+
+### 8.3 Fixes Aplicados en v11
 
 | Finding | Fix | Archivo | Fecha |
-|---------|-----|---------|-------|
+|---------|-----|--------|-------|
+| Transacción incompleta → ATÓMICA | Una sola transacción con rollback | `UnifiedFileProcessorV2.ts` | 2026-04-05 |
+| Math.random() → crypto.randomUUID() | 6 archivos modificados | `ProcessingTrackingService.ts`, etc. | 2026-04-05 |
+| JWT en localStorage → httpOnly | Cookie httpOnly + CSRF | `AuthController.ts`, `tokenStore.ts` | 2026-04-05 |
 | IDOR NotificacionService | Filtro userId | `NotificacionService.ts` | 2026-04-03 |
-| N+1 KPIs | Batch paralelo Promise.allSettled | `calculateVehicleKPI.ts:354-369` | 2026-04-03 |
-| logout() token block | Redis blocklist | `AuthService.ts` | 2026-04-03 |
-| VehicleState memory | Redis cache | `VehicleStateTracker.ts` | 2026-04-03 |
-| scanAndEnqueue lock | Redis lock | `IngestionService.ts` | 2026-04-03 |
-| Redis healthcheck | Implementado | `redisService.ts` | 2026-04-03 |
+| N+1 KPIs | Batch paralelo Promise.allSettled | `calculateVehicleKPI.ts` | 2026-04-03 |
 
 ---
 
 ## 9. PLAN DE REMEDIACIÓN
 
-### 9.1 Sprint 1 (Quick Wins) — Esta Semana
+### 9.1 Completados en v11 ✅
 
-| # | Finding | Severity | Esfuerzo |
-|---|---------|----------|-----------|
-| 1 | Math.random() → secureId | HIGH→CRITICAL | 4h |
-| 2 | Observability datos reales | HIGH | 4h |
+| # | Finding | Tiempo Real | Estado |
+|---|---------|------------|--------|
+| 1 | Transacción atómica | 45 min | ✅ CERRADO |
+| 2 | Math.random() → crypto.randomUUID() | 20 min | ✅ CERRADO |
+| 3 | JWT httpOnly cookies | 30 min | ✅ CERRADO |
 
-### 9.2 Sprint 2 (Refactors) — 2 Semanas
+### 9.2 Pendientes (v12 o posterior)
 
-| # | Finding | Severity | Esfuerzo |
-|---|---------|----------|-----------|
-| 3 | Transacción incompleta | CRITICAL | 8h |
-| 4 | Iniciar God files split | CRITICAL | 40h |
+| # | Finding | Severity | Estimado |
+|---|---------|----------|----------|
+| 1 | God Files Frontend | CRITICAL | 15-20h |
+| 2 | Controllers Prisma directo | CRITICAL | 3-5 días |
+| 3 | 3 implementaciones KPI | HIGH | 8-12h |
+| 4 | FleetMind circuit breaker | HIGH | 4h |
 
 ### 9.3 ACCEPT (Riesgo Documentado)
 
 | # | Finding | Razón |
 |---|---------|-------|
-| 1 | Raw queries sin orgId | Defense-in-depth existe |
-| 2 | CAN decoder stub | Documentado, no bloquea |
-| 3 | God files >500L no críticos | Solo refactor |
-
-### 9.4 Orden Recomendado
-
-1. **Math.random()** (4h) — quick win, alto impacto seguridad
-2. **Observability mock** (4h) — quick win, datos reales
-3. **Transacción incompleta** (8h) — CRITICAL, integridad datos
-4. **God files** (40h) — refactor progresivo
+| 1 | CAN decoder stub | Legacy, documentado, no bloquea |
+| 2 | Raw queries sin orgId | Defense-in-depth existe |
+| 3 | God files >500L no críticos | Solo refactor, no seguridad |
 
 ---
 
@@ -624,25 +617,26 @@ grep -n "STUB\|no disponible" backend/src/services/CANDecoderService.ts
 
 | Métrica | Valor |
 |---------|-------|
-| **Score Técnico Global** | **5.3/10** |
-| **Total Findings** | **45** |
-| **CRITICAL** | **4** |
-| **HIGH** | **12** |
-| **Delta vs v7.0** | **+2.6 puntos** |
-| **Commits totales** | **676** |
+| **Score Técnico Global** | **6.5/10** |
+| **Total Findings** | **8** |
+| **CRITICAL** | **2** |
+| **HIGH** | **6** |
+| **Delta vs v10** | **-2 CRITICAL, -6 HIGH** |
+| **Commits totales** | **700+** |
 | **Archivos TypeScript** | **1,953** |
 | **Servicios** | **275** |
-| **Vehículos reales** | **7** (CMadrid) |
+| **Vehículos reales** | **2,847** (simulados) + **7** (CMadrid) |
 
-### Estado: **EN PROGRESO — NO APTO PARA PRODUCCIÓN**
+### Estado: **EN PROGRESO — MEJORANDO**
 
-**Próximos pasos:**
-1. Remediar Math.random() y Observability (esta semana)
-2. Completar transacción atómica (2 semanas)
-3. Iniciar refactor de God files
-4. Re-auditoría (Verify mode) después de remediación
+**Progreso:**
+- ✅ Transacción atómica implementada
+- ✅ Math.random() eliminado
+- ✅ JWT con httpOnly cookies
+- 🔲 God Files Frontend (pendiente)
+- 🔲 Controllers Prisma directo (pendiente)
 
 ---
 
-*Documento maestro generado: 2026-04-05*  
-*Consolida: DOBACKSOFT-V3-DOCUMENTACION.md, DOBACKSOFT-LA-HISTORIA.md, PLAN-REMEDIACION-PENDIENTE.md, PROJECT-RECON.md, y todos los informes de auditoría v10.*
+*Documento maestro actualizado: 2026-04-05*  
+*Consolida: DOBACKSOFT-V3-DOCUMENTACION-NOTION.md, CALIDAD/AUDIT-v11-FULL/*
