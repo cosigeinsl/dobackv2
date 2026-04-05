@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Cómo funciona Claude Code — Antonio Hermoso</title>
+  <meta name="description" content="El agent loop de Claude Code explicado: 50+ herramientas, multi-agente, y ejecución autónoma.">
+  <meta property="og:title" content="Cómo funciona Claude Code">
+  <meta property="og:description" content="El agent loop de Claude Code explicado: 50+ herramientas, multi-agente, y ejecución autónoma.">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#09090b">
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:         #09090b;
+      --surface:    #18181b;
+      --surface2:   #1f1f23;
+      --surface3:   #27272a;
+      --border:     #27272a;
+      --text:       #fafafa;
+      --text2:      #a1a1aa;
+      --text3:      #71717a;
+      --accent:     #22c55e;
+      --accent2:    #10b981;
+      --blue:       #3b82f6;
+      --purple:     #a855f7;
+      --amber:      #f59e0b;
+      --red:        #ef4444;
+    }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: 'Inter', -apple-system, system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.7;
+      overflow-x: hidden;
+    }
+
+    /* ─── NAV ─── */
+    nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 100;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2rem;
+      height: 60px;
+      transition: background 0.3s, backdrop-filter 0.3s;
+    }
+    nav.scrolled {
+      background: rgba(9,9,11,0.85);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-name {
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+    .nav-back {
+      font-size: 0.875rem;
+      color: var(--text2);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      transition: color 0.2s;
+    }
+    .nav-back:hover { color: var(--text); }
+
+    /* ─── HERO ─── */
+    .hero {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      padding: 8rem 2rem 4rem;
+      max-width: 900px;
+      margin: 0 auto;
+    }
+
+    .hero-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: rgba(34,197,94,0.1);
+      border: 1px solid rgba(34,197,94,0.25);
+      border-radius: 20px;
+      padding: 0.35rem 0.85rem;
+      font-size: 0.75rem;
+      font-weight: 500;
+      color: var(--accent);
+      letter-spacing: 0.02em;
+      margin-bottom: 1.5rem;
+      width: fit-content;
+      animation: fadeUp 0.6s ease 0.1s forwards;
+      opacity: 0;
+    }
+
+    .hero-title {
+      font-size: clamp(2.5rem, 6vw, 4.5rem);
+      font-weight: 800;
+      letter-spacing: -0.04em;
+      line-height: 1.05;
+      margin-bottom: 1.25rem;
+      animation: fadeUp 0.6s ease 0.2s forwards;
+      opacity: 0;
+    }
+
+    .hero-title .highlight {
+      background: linear-gradient(135deg, var(--accent) 0%, var(--blue) 100%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+    }
+
+    .hero-subtitle {
+      font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+      color: var(--text2);
+      font-weight: 400;
+      line-height: 1.5;
+      max-width: 640px;
+      margin-bottom: 2.5rem;
+      animation: fadeUp 0.6s ease 0.35s forwards;
+      opacity: 0;
+    }
+
+    .hero-subtitle strong {
+      color: var(--text);
+    }
+
+    .hero-scroll {
+      position: absolute;
+      bottom: 2.5rem;
+      left: 50%;
+      transform: translateX(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      color: var(--text3);
+      font-size: 0.7rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      animation: fadeIn 1s ease 1s forwards;
+      opacity: 0;
+    }
+    .hero-scroll-line {
+      width: 1px;
+      height: 30px;
+      background: linear-gradient(to bottom, var(--accent), transparent);
+    }
+
+    /* ─── ANIMATION ─── */
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(20px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    /* ─── SECTIONS ─── */
+    .container {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: 0 2rem;
+    }
+
+    section {
+      padding: 5rem 0;
+    }
+    section + section {
+      border-top: 1px solid var(--border);
+    }
+
+    .section-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: var(--accent);
+      margin-bottom: 1rem;
+    }
+
+    .section-title {
+      font-size: clamp(1.8rem, 4vw, 2.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      margin-bottom: 0.75rem;
+    }
+
+    .section-desc {
+      font-size: 1.05rem;
+      color: var(--text2);
+      line-height: 1.6;
+      margin-bottom: 2.5rem;
+    }
+
+    /* ─── AGENT LOOP ─── */
+    .loop-container {
+      display: grid;
+      gap: 0.75rem;
+      margin-top: 2rem;
+    }
+
+    .loop-step {
+      display: grid;
+      grid-template-columns: 60px 1fr;
+      gap: 1.25rem;
+      align-items: start;
+      padding: 1.25rem 1.5rem;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .loop-step:hover {
+      background: var(--surface2);
+      border-color: rgba(34,197,94,0.3);
+      transform: translateX(4px);
+    }
+
+    .loop-step.active {
+      background: var(--surface2);
+      border-color: var(--accent);
+      box-shadow: 0 0 20px rgba(34,197,94,0.1);
+    }
+
+    .step-num {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 1.75rem;
+      font-weight: 600;
+      color: var(--text3);
+      line-height: 1;
+      opacity: 0.4;
+    }
+
+    .loop-step.active .step-num {
+      color: var(--accent);
+      opacity: 1;
+    }
+
+    .step-content {
+      flex: 1;
+    }
+
+    .step-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.25rem;
+    }
+
+    .step-detail {
+      font-size: 0.875rem;
+      color: var(--text2);
+      line-height: 1.5;
+    }
+
+    .step-file {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text3);
+      background: var(--bg);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      margin-top: 0.5rem;
+      display: inline-block;
+    }
+
+    /* ─── TOOLS GRID ─── */
+    .tools-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .tool-category {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .tool-cat-name {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .tool-cat-count {
+      font-size: 0.7rem;
+      color: var(--text3);
+      background: var(--bg);
+      padding: 0.15rem 0.45rem;
+      border-radius: 10px;
+    }
+
+    .tool-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+    }
+
+    .tool-item {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      color: var(--text2);
+      background: var(--bg);
+      border: 1px solid var(--border);
+      padding: 0.25rem 0.5rem;
+      border-radius: 4px;
+    }
+
+    /* ─── COMMANDS GRID ─── */
+    .commands-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .cmd-group {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.25rem;
+    }
+
+    .cmd-group-title {
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.75rem;
+    }
+
+    .cmd-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+
+    .cmd-item {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.72rem;
+      color: var(--accent);
+      background: rgba(34,197,94,0.08);
+      border: 1px solid rgba(34,197,94,0.2);
+      padding: 0.2rem 0.45rem;
+      border-radius: 4px;
+    }
+
+    .cmd-item.restricted {
+      color: var(--amber);
+      background: rgba(245,158,11,0.08);
+      border-color: rgba(245,158,11,0.2);
+    }
+
+    /* ─── FEATURES ─── */
+    .features-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+      gap: 1rem;
+      margin-top: 2rem;
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.5rem;
+      transition: all 0.25s ease;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(168,85,247,0.4);
+      transform: translateY(-2px);
+    }
+
+    .feature-icon {
+      font-size: 1.75rem;
+      margin-bottom: 0.75rem;
+    }
+
+    .feature-title {
+      font-size: 1rem;
+      font-weight: 600;
+      color: var(--text);
+      margin-bottom: 0.4rem;
+    }
+
+    .feature-desc {
+      font-size: 0.85rem;
+      color: var(--text2);
+      line-height: 1.5;
+    }
+
+    /* ─── CTA ─── */
+    .cta-section {
+      text-align: center;
+      padding: 6rem 0 4rem;
+    }
+
+    .cta-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--accent);
+      color: #000;
+      font-size: 0.95rem;
+      font-weight: 600;
+      text-decoration: none;
+      padding: 0.85rem 1.75rem;
+      border-radius: 8px;
+      transition: opacity 0.2s, transform 0.2s;
+    }
+
+    .cta-btn:hover {
+      opacity: 0.85;
+      transform: translateY(-1px);
+    }
+
+    .cta-links {
+      display: flex;
+      justify-content: center;
+      gap: 1.5rem;
+      margin-top: 2rem;
+    }
+
+    .cta-links a {
+      font-size: 0.875rem;
+      color: var(--text2);
+      text-decoration: none;
+      transition: color 0.2s;
+    }
+
+    .cta-links a:hover {
+      color: var(--text);
+    }
+
+    /* ─── FOOTER ─── */
+    footer {
+      padding: 2rem;
+      text-align: center;
+      font-size: 0.8rem;
+      color: var(--text3);
+      border-top: 1px solid var(--border);
+    }
+
+    /* ─── RESPONSIVE ─── */
+    @media (max-width: 640px) {
+      .hero { padding: 7rem 1.25rem 4rem; }
+      .container { padding: 0 1.25rem; }
+      .loop-step { grid-template-columns: 1fr; gap: 0.5rem; }
+      .step-num { font-size: 1.25rem; }
+      nav { padding: 0 1rem; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- NAV -->
+  <nav id="nav">
+    <span class="nav-name">Antonio Hermoso</span>
+    <a href="index.html" class="nav-back">
+      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+        <path d="M10 12L6 8l4-4"/>
+      </svg>
+      Volver
+    </a>
+  </nav>
+
+  <!-- HERO -->
+  <div class="hero">
+    <div class="hero-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+      </svg>
+      50+ herramientas disponibles
+    </div>
+    <h1 class="hero-title">
+      Claude Code lo entiende <span class="highlight">todo en 1</span>
+    </h1>
+    <p class="hero-subtitle">
+      <strong>Input → Reasoning → Execution → Output</strong><br>
+      En una sola iteración, Claude Code puede leer tu codebase completo, entender la arquitectura, detectar bugs, y generar el fix. Sin prompts intermedios. Sin herramientas externas.
+    </p>
+    <div class="hero-scroll">
+      <span>explora</span>
+      <div class="hero-scroll-line"></div>
+    </div>
+  </div>
+
+  <!-- AGENT LOOP -->
+  <div class="container">
+    <section>
+      <p class="section-label">El Agent Loop</p>
+      <h2 class="section-title">De tu mensaje a la ejecución</h2>
+      <p class="section-desc">
+        Esto es lo que sucede cuando le pedís algo a Claude Code. Cada paso es código real, auditable, y modificable.
+      </p>
+
+      <div class="loop-container">
+        <div class="loop-step" data-step="1">
+          <span class="step-num">01</span>
+          <div class="step-content">
+            <div class="step-title">User Input</div>
+            <div class="step-detail">
+              El usuario escribe un mensaje o piping input a través de stdin. En modo interactivo usa Ink's TextInput. En modo no-interactivo, lee directamente del flujo de entrada.
+            </div>
+            <div class="step-file">src/components/TextInput.tsx</div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="2">
+          <span class="step-num">02</span>
+          <div class="step-content">
+            <div class="step-title">Message Creation</div>
+            <div class="step-detail">
+              El mensaje se formatea con el contexto de la conversación, historial, y system prompt. Se construye el payload completo para la API de Anthropic.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="3">
+          <span class="step-num">03</span>
+          <div class="step-content">
+            <div class="step-title">History Loading</div>
+            <div class="step-detail">
+              Se carga el historial de conversación completo. El contexto se trunca si excede el window de tokens disponibles.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="4">
+          <span class="step-num">04</span>
+          <div class="step-content">
+            <div class="step-title">System Prompt</div>
+            <div class="step-detail">
+              Se inyecta el system prompt con las instrucciones del usuario, contexto del proyecto, y configuración de herramientas disponibles.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="5">
+          <span class="step-num">05</span>
+          <div class="step-content">
+            <div class="step-title">API Call</div>
+            <div class="step-detail">
+              Se llama a la API de Anthropic con el mensaje completo. La API responde con contenido: texto, tool use, o ambos.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="6">
+          <span class="step-num">06</span>
+          <div class="step-content">
+            <div class="step-title">Token Calculation</div>
+            <div class="step-detail">
+              Se calcula el uso de tokens para decidir si hay contexto suficiente para continuar o si hay que truncar el historial.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="7">
+          <span class="step-num">07</span>
+          <div class="step-content">
+            <div class="step-title">Tool Execution?</div>
+            <div class="step-detail">
+              Si la respuesta incluye tool_calls, se ejecutan. Si no, se renderiza el texto y termina el loop.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="8">
+          <span class="step-num">08</span>
+          <div class="step-content">
+            <div class="step-title">Loop</div>
+            <div class="step-detail">
+              El resultado de la tool se añade al contexto y se repite el ciclo. Claude razona sobre el resultado de la tool y decide el siguiente paso.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="9">
+          <span class="step-num">09</span>
+          <div class="step-content">
+            <div class="step-title">Render</div>
+            <div class="step-detail">
+              El output final se renderiza en el terminal. Markdown, código con syntax highlighting, tablas, y más.
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="10">
+          <span class="step-num">10</span>
+          <div class="step-content">
+            <div class="step-title">Hooks</div>
+            <div class="step-detail">
+              Se ejecutan hooks configurados (pre/post commands, auto-save, compact, etc.).
+            </div>
+          </div>
+        </div>
+
+        <div class="loop-step" data-step="11">
+          <span class="step-num">11</span>
+          <div class="step-content">
+            <div class="step-title">Await Next Input</div>
+            <div class="step-detail">
+              Claude Code queda esperando el siguiente input del usuario. En modo daemon corre en background.
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TOOLS -->
+    <section>
+      <p class="section-label">Tool System</p>
+      <h2 class="section-title">50+ herramientas nativas</h2>
+      <p class="section-desc">
+        Cada tool es una función que Claude Code puede llamar para interactuar con tu sistema. Desde leer archivos hasta ejecutar código.
+      </p>
+
+      <div class="tools-grid">
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
+            File Operations
+            <span class="tool-cat-count">6</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">FileRead</span>
+            <span class="tool-item">FileEdit</span>
+            <span class="tool-item">FileWrite</span>
+            <span class="tool-item">Glob</span>
+            <span class="tool-item">Grep</span>
+            <span class="tool-item">NotebookEdit</span>
+          </div>
+        </div>
+
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+            Execution
+            <span class="tool-cat-count">3</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">Bash</span>
+            <span class="tool-item">PowerShell</span>
+            <span class="tool-item">REPL</span>
+          </div>
+        </div>
+
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+            Search & Fetch
+            <span class="tool-cat-count">4</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">WebBrowser</span>
+            <span class="tool-item">WebFetch</span>
+            <span class="tool-item">WebSearch</span>
+            <span class="tool-item">ToolSearch</span>
+          </div>
+        </div>
+
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+            Agents & Tasks
+            <span class="tool-cat-count">11</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">Agent</span>
+            <span class="tool-item">SendMessage</span>
+            <span class="tool-item">TaskCreate</span>
+            <span class="tool-item">TaskGet</span>
+            <span class="tool-item">TaskList</span>
+            <span class="tool-item">TaskUpdate</span>
+            <span class="tool-item">TaskStop</span>
+            <span class="tool-item">TaskOutput</span>
+            <span class="tool-item">TeamCreate</span>
+            <span class="tool-item">TeamDelete</span>
+            <span class="tool-item">ListPeers</span>
+          </div>
+        </div>
+
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 11.5a8.38 8.38 0 0 1-.9 3.8 8.5 8.5 0 0 1-7.6 4.7 8.38 8.38 0 0 1-3.8-.9L3 21l1.9-5.7a8.38 8.38 0 0 1-.9-3.8 8.5 8.5 0 0 1 4.7-7.6 8.38 8.38 0 0 1 3.8-.9h.5a8.48 8.48 0 0 1 8 8v.5z"/></svg>
+            Planning
+            <span class="tool-cat-count">5</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">EnterPlanMode</span>
+            <span class="tool-item">ExitPlanMode</span>
+            <span class="tool-item">EnterWorktree</span>
+            <span class="tool-item">ExitWorktree</span>
+            <span class="tool-item">VerifyPlanExecution</span>
+          </div>
+        </div>
+
+        <div class="tool-category">
+          <div class="tool-cat-name">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2" ry="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+            MCP
+            <span class="tool-cat-count">4</span>
+          </div>
+          <div class="tool-list">
+            <span class="tool-item">McpList</span>
+            <span class="tool-item">McpResourcesRead</span>
+            <span class="tool-item">McpResource</span>
+            <span class="tool-item">McpAuth</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- COMMANDS -->
+    <section>
+      <p class="section-label">Command Catalog</p>
+      <h2 class="section-title">100+ slash commands</h2>
+      <p class="section-desc">
+        Comandos directos que invocan funcionalidades específicas. Desde /test hasta /compact, /plan, /review, y más.
+      </p>
+
+      <div class="commands-grid">
+        <div class="cmd-group">
+          <div class="cmd-group-title">Setup & Config</div>
+          <div class="cmd-list">
+            <span class="cmd-item">/init</span>
+            <span class="cmd-item">/login</span>
+            <span class="cmd-item">/logout</span>
+            <span class="cmd-item">/config</span>
+            <span class="cmd-item">/permissions</span>
+            <span class="cmd-item">/model</span>
+            <span class="cmd-item">/theme</span>
+            <span class="cmd-item">/terminal-setup</span>
+            <span class="cmd-item">/doctor</span>
+            <span class="cmd-item">/onboarding</span>
+            <span class="cmd-item">/mcp</span>
+            <span class="cmd-item">/hooks</span>
+          </div>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-title">Daily Workflow</div>
+          <div class="cmd-list">
+            <span class="cmd-item">/compact</span>
+            <span class="cmd-item">/memory</span>
+            <span class="cmd-item">/context</span>
+            <span class="cmd-item">/plan</span>
+            <span class="cmd-item">/resume</span>
+            <span class="cmd-item">/session</span>
+            <span class="cmd-item">/files</span>
+            <span class="cmd-item">/add-dir</span>
+            <span class="cmd-item">/copy</span>
+            <span class="cmd-item">/export</span>
+            <span class="cmd-item">/summary</span>
+            <span class="cmd-item">/clear</span>
+            <span class="cmd-item">/brief</span>
+          </div>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-title">Code Review & Git</div>
+          <div class="cmd-list">
+            <span class="cmd-item">/status</span>
+            <span class="cmd-item">/stats</span>
+            <span class="cmd-item">/cost</span>
+            <span class="cmd-item">/usage</span>
+            <span class="cmd-item">/review</span>
+            <span class="cmd-item">/commit</span>
+            <span class="cmd-item">/commit-push-pr</span>
+            <span class="cmd-item">/diff</span>
+            <span class="cmd-item">/pr_comments</span>
+            <span class="cmd-item">/branch</span>
+            <span class="cmd-item">/issue</span>
+            <span class="cmd-item">/security-review</span>
+          </div>
+        </div>
+
+        <div class="cmd-group">
+          <div class="cmd-group-title">Debugging</div>
+          <div class="cmd-list">
+            <span class="cmd-item">/think-back</span>
+            <span class="cmd-item">/rewind</span>
+            <span class="cmd-item">/ctx_viz</span>
+            <span class="cmd-item">/debug-tool-call</span>
+            <span class="cmd-item">/perf-issue</span>
+            <span class="cmd-item">/heapdump</span>
+            <span class="cmd-item">/env</span>
+            <span class="cmd-item">/version</span>
+            <span class="cmd-item">/feedback</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HIDDEN FEATURES -->
+    <section>
+      <p class="section-label">Hidden Features</p>
+      <h2 class="section-title">Features no publicados</h2>
+      <p class="section-desc">
+        Funcionalidades que existen en el código pero no están publicadas. Feature-flagged, env-gated, o simplemente comentadas.
+      </p>
+
+      <div class="features-grid">
+        <div class="feature-card">
+          <div class="feature-icon">🎮</div>
+          <div class="feature-title">Buddy</div>
+          <div class="feature-desc">Un virtual pet que vive en tu terminal. La especie y rareza se derivan de tu account ID.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🧠</div>
+          <div class="feature-title">Kairos</div>
+          <div class="feature-desc">Modo persistente con consolidación de memoria entre sesiones y acciones autónomas en background.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🚀</div>
+          <div class="feature-title">UltraPlan</div>
+          <div class="feature-desc">Sesiones largas de planificación en modelos Opus, con ventanas de ejecución de hasta 30 minutos.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🎯</div>
+          <div class="feature-title">Coordinator Mode</div>
+          <div class="feature-desc">Un lead agent divide tareas, spawnea workers paralelos en worktrees git aislados, y colecta resultados.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">📱</div>
+          <div class="feature-title">Bridge</div>
+          <div class="feature-desc">Controla Claude Code desde tu teléfono o navegador. Sesión remota completa con aprobaciones de permisos.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">⚙️</div>
+          <div class="feature-title">Daemon Mode</div>
+          <div class="feature-desc">Ejecuta sesiones en background con --bg. Usa tmux por debajo.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">💬</div>
+          <div class="feature-title">UDS Inbox</div>
+          <div class="feature-desc">Las sesiones hablan entre ellas a través de Unix domain sockets.</div>
+        </div>
+
+        <div class="feature-card">
+          <div class="feature-icon">🌙</div>
+          <div class="feature-title">Auto-Dream</div>
+          <div class="feature-desc">Entre sesiones, la IA revisa lo que pasó y organiza lo que aprendió.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CTA -->
+    <section class="cta-section">
+      <p class="section-label">¿Querés saber más?</p>
+      <h2 class="section-title">Hablame de tu proyecto</h2>
+      <p class="section-desc" style="margin-bottom: 2rem;">
+        Si te interesa cómo aplico estas tecnologías en proyectos reales, charlamos.
+      </p>
+      <a href="mailto:ia@cosigein.es" class="cta-btn">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/>
+          <polyline points="22,6 12,13 2,6"/>
+        </svg>
+        Contactame
+      </a>
+      <div class="cta-links">
+        <a href="index.html">← Volver al portfolio</a>
+        <a href="ingeniero.html">Ver mi perfil</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- FOOTER -->
+  <footer>
+    Antonio Hermoso González · 2026
+  </footer>
+
+  <script>
+    // NAV scroll blur
+    const nav = document.getElementById('nav');
+    window.addEventListener('scroll', () => {
+      nav.classList.toggle('scrolled', window.scrollY > 20);
+    }, { passive: true });
+
+    // Step interaction
+    document.querySelectorAll('.loop-step').forEach(step => {
+      step.addEventListener('click', () => {
+        step.classList.toggle('active');
+      });
+    });
+  </script>
+</body>
+</html>
