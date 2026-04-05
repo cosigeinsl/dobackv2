@@ -4,14 +4,14 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Evidencia Técnica — DobackSoft V3</title>
-  <meta name="description" content="DobackSoft V3 — Evidencia técnica verificable. 676 commits, 94 modelos, 12 módulos funcionales. Cada número con comando de verificación.">
+  <meta name="description" content="DobackSoft V3 — Evidencia técnica verificable. 694 commits, 94 modelos, 12 módulos funcionales. Cada número con comando de verificación.">
   <meta property="og:title" content="DobackSoft V3 — Evidencia Técnica">
-  <meta property="og:description" content="Datos verificados contra código real. 676 commits, 1,952 archivos TypeScript, 94 modelos Prisma. Nada inventado.">
+  <meta property="og:description" content="Datos verificados contra código real. 694 commits, 1,953 archivos TypeScript, 94 modelos Prisma. Nada inventado.">
   <meta property="og:type" content="website">
   <meta property="og:locale" content="es_ES">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="DobackSoft V3 — Evidencia Técnica">
-  <meta name="twitter:description" content="Cada número verificable con un comando. 676 commits, 94 modelos, 12 módulos funcionales.">
+  <meta name="twitter:description" content="Cada número verificable con un comando. 694 commits, 94 modelos, 12 módulos funcionales.">
   <meta name="theme-color" content="#09090b">
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -495,14 +495,14 @@
       <div class="metrics-grid">
 
         <div class="metric-card">
-          <div class="metric-number">676</div>
+          <div class="metric-number">694</div>
           <div class="metric-label">Commits</div>
           <div class="metric-cmd-static">git log --oneline | wc -l</div>
           <div class="metric-cmd">git log --oneline | wc -l</div>
         </div>
 
         <div class="metric-card">
-          <div class="metric-number">1,952</div>
+          <div class="metric-number">1,953</div>
           <div class="metric-label">Archivos TypeScript</div>
           <div class="metric-cmd-static">fd -e ts -e tsx</div>
           <div class="metric-cmd">fd -e ts -e tsx</div>
@@ -530,21 +530,21 @@
         </div>
 
         <div class="metric-card">
-          <div class="metric-number">40</div>
+          <div class="metric-number">41</div>
           <div class="metric-label">Migraciones</div>
           <div class="metric-cmd-static">ls prisma/migrations</div>
           <div class="metric-cmd">ls prisma/migrations | wc -l</div>
         </div>
 
         <div class="metric-card">
-          <div class="metric-number">381</div>
+          <div class="metric-number">358</div>
           <div class="metric-label">Archivos de test</div>
           <div class="metric-cmd-static">fd -g "*test*" + "*spec*"</div>
           <div class="metric-cmd">fd -g "*test*" -o -g "*spec*" | wc -l</div>
         </div>
 
         <div class="metric-card">
-          <div class="metric-number">548</div>
+          <div class="metric-number">552</div>
           <div class="metric-label">Scripts</div>
           <div class="metric-cmd-static">fd . scripts/ --type f</div>
           <div class="metric-cmd">fd . scripts/ --type f | wc -l</div>
@@ -868,7 +868,7 @@
     const ctx = document.getElementById('chartMonthly').getContext('2d');
 
     const months = ['Oct', 'Nov', 'Dic', 'Ene', 'Feb', 'Mar', 'Abr'];
-    const values = [23, 163, 57, 22, 101, 214, 96];
+    const values = [23, 168, 52, 22, 101, 227, 101];
 
     const bgColors = values.map((v, i) => {
       if (i === 5) return 'rgba(168, 85, 247, 0.85)'; // Mar — peak
